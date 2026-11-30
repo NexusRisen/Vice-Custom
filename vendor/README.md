@@ -40,5 +40,8 @@ Changes made for Save Garage:
   value from there, or from the file `DT_USER_REGISTRY` names. When the save's own download has no value for the user,
   the app names the newest download from that PS5 that has one, since a save deleted from the PS5 can't be downloaded
   again. Every other key gets the same answer as before, and so does `0x8c0` without a value.
+- `dt_backend.py` (from GarlicTransfer PR #51, commit `05f14835`): after Data Transfer approval, `open_data_channel()`
+  tries the selected host and then the console's IPv4 address on port 1005, retrying for up to 120 seconds while the
+  console finishes preparing instead of failing immediately with `ConnectionRefusedError`.
 - Modules this app doesn't use (`dt_export_zip.py`, `dt_ftp_server.py`, `dt_save_editor.py`) and the `local_worker`
   and `ncdt_oracle` folders for jailbroken consoles are not included.
