@@ -2451,10 +2451,22 @@ def upload_lines(stream, deadline):
         yield line
 
 
+def b2_request_type(line):
+    """If line is dt_source's "[data] body (8 bytes): ..." for a 0xB2 request, return its little-endian u32 file_type
+    (1 = transfer catalogue metadata.db, 2 = save files, 3 = save file headers only); else None."""
+    m = re.match(r'\[data\] body \(\d+ bytes\): ([0-9a-fA-F]{8,})$', line.strip())
+    if not m:
+        return None
+    try:
+        return struct.unpack_from('<I', bytes.fromhex(m[1][:8]), 0)[0]
+    except (ValueError, struct.error):
+        return None
+
+
 def prepare_overwrite_upload(meta_db, manifest_path, now=None):
     """Experimental overwrite test: update the temporary upload catalogue and GFP5 file headers so the outgoing save
-    carries a strictly newer timestamp than the console's existing save, with a fresh source device ID. Leaves the
-    downloaded library's metadata.db and manifests untouched."""
+    carries a non-future timestamp strictly newer than the console's existing save, clears PS Plus cloud auto-sync
+    flags, and assigns a fresh source device ID. Leaves the downloaded library's metadata.db and manifests untouched."""
     now_ts = int(time.time() if now is None else now)
     meta_db = Path(meta_db)
     manifest_path = Path(manifest_path)
@@ -2486,11 +2498,20 @@ def prepare_overwrite_upload(meta_db, manifest_path, now=None):
                     old_times.append(t)
 
     old_max = max(old_times) if old_times else 0
-    new_ts = max(now_ts, old_max) + 3600    # stay strictly ahead of console clock skew
+    # Stay strictly newer than the console's save without jumping into the future (+3600 caused PS5 Data Transfer
+    # to reject the catalogue on live hardware). Only step +1s past old_max if the PC clock trails the console's.
+    new_ts = now_ts if now_ts > old_max else old_max + 1
+    if new_ts >= savetimes.LATEST:
+        new_ts = savetimes.LATEST - 1
 
     db = sqlite3.connect(str(meta_db))
     try:
-        db.execute('UPDATE users_savedata_tbl SET last_modified_time = ?, already_exists = 0', (new_ts,))
+        db.execute('PRAGMA journal_mode = DELETE')
+        db.execute(
+            'UPDATE users_savedata_tbl SET last_modified_time = ?, already_exists = 0, upload_setting = 0',
+            (new_ts,),
+        )
+        db.execute('UPDATE user_info_tbl SET savedata_auto_upload = 0, savedata_auto_sync = 0')
         db.execute('UPDATE device_info_tbl SET device_id = ?', (secrets.token_hex(16),))
         db.commit()
     finally:
@@ -2542,7 +2563,7 @@ def job_upload(target=None, ipv4=False, global_ipv6=False, overwrite=False):
         old_ts, new_ts, hdr_count = prepare_overwrite_upload(
             up / 'generated-metadata.db', up / 'generated-upload-manifest.json'
         )
-        log('Replace without deleting is on (Experimental): stamped transfer time %s (was %s) on the catalogue and %d file headers with a fresh source device ID.'
+        log('Replace without deleting is on (Experimental): stamped current time %s (was %s), cleared auto-sync flags, and updated %d file headers with a fresh source device ID.'
             % (savetimes.iso(new_ts) or str(new_ts), savetimes.iso(old_ts) or 'none', hdr_count))
     manifest = json.loads((up / 'generated-upload-manifest.json').read_text('utf-8'))
     expected = {(str(key), row['path']): int(row['size']) for key, entry in manifest.items() for row in entry['files']}
@@ -2577,8 +2598,23 @@ def job_upload(target=None, ipv4=False, global_ipv6=False, overwrite=False):
     unsupported = False
     disconnects = 0
     searched = False
+    pending_b2 = False
+    catalogue_sent = False
+    stat_seen = False
+    transfer_logged = False
     for line in upload_lines(p.stdout, lambda: drain_until):
         line = line.rstrip(); low = line.lower()
+        if low.startswith('[data] cmd='):
+            pending_b2 = low.startswith('[data] cmd=0xb2 ')
+        elif pending_b2 and low.startswith('[data] body ('):
+            pending_b2 = False
+            ftype = b2_request_type(line)
+            if ftype == 1 and not catalogue_sent:
+                catalogue_sent = True
+                log('The PS5 downloaded the transfer catalogue.')
+            elif ftype == 3 and not stat_seen:
+                stat_seen = True
+                log('The PS5 requested save file headers before transferring.')
         if low.startswith(UNSUPPORTED_REQUEST):
             # a note for the hint of a close before any file. The source ends the control connection after a request it
             # doesn't support, so the PS5 closes on a new one: the note waits for that close, or goes with a file.
@@ -2627,14 +2663,24 @@ def job_upload(target=None, ipv4=False, global_ipv6=False, overwrite=False):
                 files, finished, closed = 0, False, False
                 with LOCK:
                     JOB['progress'] = {'files': 0, 'total': total}
+            pending_b2 = False
+            catalogue_sent = False
+            stat_seen = False
+            transfer_logged = False
             drain_until = None
             if disconnects < 2:
                 stage('console_connected', hint=None)
         elif 'gfp5 id=' in low and ' path=' in low and files == 0:
-            if overwrite:
-                log('The PS5 accepted the catalogue and started requesting save files.')
-            unsupported = False
-            stage('transferring', hint=None, keyBusy=False)
+            if ' type=3 ' in low:
+                if not stat_seen:
+                    stat_seen = True
+                    log('The PS5 requested save file headers before transferring.')
+            else:
+                if overwrite and not transfer_logged:
+                    transfer_logged = True
+                    log('The PS5 accepted the catalogue and started transferring save files.')
+                unsupported = False
+                stage('transferring', hint=None, keyBusy=False)
         elif drain_until is not None and '[data] gfp5 chunk' in low:
             drain_until = time.monotonic() + UPLOAD_RECEIPT_WAIT
         elif 'gfp5 file complete' in low:
@@ -2669,8 +2715,16 @@ def job_upload(target=None, ipv4=False, global_ipv6=False, overwrite=False):
                 with LOCK:
                     network_hint = isinstance(JOB.get('hint'), dict)
                 if not network_hint:
-                    stage('waiting_console', hint='upload_no_files_unsupported' if unsupported else 'upload_no_files_yet')
-                    log('Control session ended before the first file completed (0 of %d).' % total)
+                    if overwrite and not unsupported and (catalogue_sent or stat_seen):
+                        hint_code = 'upload_overwrite_rejected'
+                        if stat_seen:
+                            log('Replace without deleting: the PS5 read the catalogue and save headers, then stopped before transferring files (0 of %d).' % total)
+                        else:
+                            log('Replace without deleting: the PS5 downloaded the catalogue and stopped without requesting save files (0 of %d).' % total)
+                    else:
+                        hint_code = 'upload_no_files_unsupported' if unsupported else 'upload_no_files_yet'
+                        log('Control session ended before the first file completed (0 of %d).' % total)
+                    stage('waiting_console', hint=hint_code)
                 unsupported = False             # it was this close's: a later attempt starts without it
         elif 'address already in use' in low or 'winerror 10048' in low:
             raise Fail('port_in_use', line)
