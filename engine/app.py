@@ -2451,7 +2451,81 @@ def upload_lines(stream, deadline):
         yield line
 
 
-def job_upload(target=None, ipv4=False, global_ipv6=False):
+def prepare_overwrite_upload(meta_db, manifest_path, now=None):
+    """Experimental overwrite test: update the temporary upload catalogue and GFP5 file headers so the outgoing save
+    carries a strictly newer timestamp than the console's existing save, with a fresh source device ID. Leaves the
+    downloaded library's metadata.db and manifests untouched."""
+    now_ts = int(time.time() if now is None else now)
+    meta_db = Path(meta_db)
+    manifest_path = Path(manifest_path)
+    doc = json.loads(manifest_path.read_text('utf-8'))
+
+    old_times = []
+    db = sqlite3.connect(str(meta_db))
+    try:
+        for (ts,) in db.execute('SELECT last_modified_time FROM users_savedata_tbl'):
+            if isinstance(ts, int) and savetimes.EARLIEST <= ts < savetimes.LATEST:
+                old_times.append(ts)
+    finally:
+        db.close()
+
+    for entry in doc.values():
+        if not isinstance(entry, dict):
+            continue
+        for item in entry.get('files') or ():
+            hdr_hex = item.get('header')
+            if not isinstance(hdr_hex, str):
+                continue
+            try:
+                hdr = bytes.fromhex(hdr_hex)
+            except ValueError:
+                continue
+            if len(hdr) == savetimes.HEADER_SIZE and struct.unpack_from('<I', hdr, 0)[0] == savetimes.HEADER_MAGIC:
+                t = struct.unpack_from('<Q', hdr, savetimes.HEADER_MTIME)[0]
+                if savetimes.EARLIEST <= t < savetimes.LATEST:
+                    old_times.append(t)
+
+    old_max = max(old_times) if old_times else 0
+    new_ts = max(now_ts, old_max) + 3600    # stay strictly ahead of console clock skew
+
+    db = sqlite3.connect(str(meta_db))
+    try:
+        db.execute('UPDATE users_savedata_tbl SET last_modified_time = ?, already_exists = 0', (new_ts,))
+        db.execute('UPDATE device_info_tbl SET device_id = ?', (secrets.token_hex(16),))
+        db.commit()
+    finally:
+        db.close()
+
+    updated_headers = 0
+    for entry in doc.values():
+        if not isinstance(entry, dict):
+            continue
+        for item in entry.get('files') or ():
+            hdr_hex = item.get('header')
+            if not isinstance(hdr_hex, str):
+                continue
+            try:
+                hdr = bytearray.fromhex(hdr_hex)
+            except ValueError:
+                continue
+            if len(hdr) != savetimes.HEADER_SIZE or struct.unpack_from('<I', hdr, 0)[0] != savetimes.HEADER_MAGIC:
+                continue
+            struct.pack_into('<Q', hdr, savetimes.HEADER_MTIME, new_ts)
+            # Also advance adjacent stat timestamps (atime at 0xC0, ctime at 0xE0) only when they already hold a Unix time
+            for off in (0xC0, 0xE0):
+                t = struct.unpack_from('<Q', hdr, off)[0]
+                if savetimes.EARLIEST <= t < savetimes.LATEST:
+                    struct.pack_into('<Q', hdr, off, new_ts)
+            item['header'] = hdr.hex()
+            updated_headers += 1
+
+    tmp = manifest_path.with_name(manifest_path.name + '.overwrite.tmp')
+    tmp.write_text(json.dumps(doc, indent=2) + '\n', 'utf-8')
+    os.replace(tmp, manifest_path)
+    return old_max or None, new_ts, updated_headers
+
+
+def job_upload(target=None, ipv4=False, global_ipv6=False, overwrite=False):
     """Send the session's saves back to the PS5: to the account they came from, or, with target (another user on this PS5,
     an 8-hex user ID), as that account's saves, signed for it first (copy_to_user)."""
     c = STATE['console']; sess = Path(STATE['session']); lib = sess / 'lib'; up = sess / 'upload'; up.mkdir(exist_ok=True)
@@ -2464,6 +2538,12 @@ def job_upload(target=None, ipv4=False, global_ipv6=False):
     run_tool(['poc.dt_metadata', '--output', str(up / 'generated-metadata.db'), '--user-id', user['id'], '--assets', str(lib),
               '--user-name', user['name'], '--manifest-output', str(up / 'generated-upload-manifest.json'),
               '--source', str(lib / 'Transfer-Metadata' / 'metadata.db'), '--entry-id', str(entry_id)])
+    if overwrite:
+        old_ts, new_ts, hdr_count = prepare_overwrite_upload(
+            up / 'generated-metadata.db', up / 'generated-upload-manifest.json'
+        )
+        log('Replace without deleting is on (Experimental): stamped transfer time %s (was %s) on the catalogue and %d file headers with a fresh source device ID.'
+            % (savetimes.iso(new_ts) or str(new_ts), savetimes.iso(old_ts) or 'none', hdr_count))
     manifest = json.loads((up / 'generated-upload-manifest.json').read_text('utf-8'))
     expected = {(str(key), row['path']): int(row['size']) for key, entry in manifest.items() for row in entry['files']}
     total = len(expected)
@@ -2551,6 +2631,8 @@ def job_upload(target=None, ipv4=False, global_ipv6=False):
             if disconnects < 2:
                 stage('console_connected', hint=None)
         elif 'gfp5 id=' in low and ' path=' in low and files == 0:
+            if overwrite:
+                log('The PS5 accepted the catalogue and started requesting save files.')
             unsupported = False
             stage('transferring', hint=None, keyBusy=False)
         elif drain_until is not None and '[data] gfp5 chunk' in low:
@@ -3672,7 +3754,8 @@ class H(BaseHTTPRequestHandler):
                     raise Fail('nothing_to_upload')
                 ipv4 = isinstance(body, dict) and body.get('ipv4') is True     # IPv4 send-back (issue #48)
                 global_ipv6 = isinstance(body, dict) and body.get('globalIpv6') is True  # global IPv6 send-back (issue #56)
-                return self._send(200, {'job': start_job('upload', lambda: job_upload(to, ipv4, global_ipv6))})
+                overwrite = isinstance(body, dict) and body.get('overwrite') is True     # experimental overwrite-without-deleting test
+                return self._send(200, {'job': start_job('upload', lambda: job_upload(to, ipv4, global_ipv6, overwrite))})
             self._send(404, {'error': 'not_found'})
         except Fail as e:
             self._send(409, {'error': e.code, 'detail': str(e.detail)})
