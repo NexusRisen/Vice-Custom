@@ -251,20 +251,36 @@ def _pending_chunks(amount, chunk_size, max_entries=PENDING_MAX_ENTRIES):
     return [step] * (n - 1) + [amount - step * (n - 1)]
 
 
+def _is_pending_active(entry):
+    return isinstance(entry, dict) and entry.get(K_DELTA, 0) > 0 and entry.get(K_BALANCE) == -1
+
+
+def _is_pending_placeholder(entry):
+    return (isinstance(entry, dict) and entry.get(K_ENTRY, 0) == 0
+            and entry.get(K_DELTA, 0) == 0 and entry.get(K_BALANCE, 0) == 0)
+
+
 def _ledger_set_pending(txt, target, chunk_size, pend_info):
     """Replace the ScriptBankLedger pending queue ($0x92a8e532) in place so its chunks sum to target.
-    When target is 0, writes the single all-zero placeholder entry the game keeps in an empty queue.
-    When raising above an active queue whose active entries already sum to old, keeps the existing queue verbatim
-    (its completed and placeholder entries included) and appends new chunks after it when they fit within
-    PENDING_MAX_ENTRIES; otherwise rebuilds the queue in chunks of chunk_size."""
-    prefix = b'"%s":[' % LEDGER_PENDING.encode()
-    s = txt.find(prefix)
-    if s < 0:
+    When target is 0, preserves any completed non-active entries verbatim (or writes the game's single all-zero
+    placeholder when none remain). When raising above an active queue whose active entries sum to old, keeps the whole
+    existing queue verbatim and appends new chunks when the combined entry count stays within PENDING_MAX_ENTRIES;
+    otherwise rebuilds active chunks of at most chunk_size while keeping as many completed non-active entries as fit."""
+    import featurelib as fl                     # imported here: featurelib imports this module
+    try:
+        arr_s, arr_e = fl.walk(txt, '$0x24d043f2', fl.key(SEC_LEDGER), '$0x45a134ec', LEDGER_PENDING)
+        raw_els = [txt[a:z] for a, z in fl.elements(txt, arr_s)]
+    except fl.FeatureError:
         raise SaveError('ledger_not_found')
-    inner_s = s + len(prefix)
-    e = txt.index(b']', inner_s)
+    inner_s, e = arr_s + 1, arr_e - 1
+    non_active = []
+    for raw in raw_els:
+        ent = json.loads(raw)
+        if not _is_pending_active(ent) and not _is_pending_placeholder(ent):
+            non_active.append(raw)
     if target == 0:
-        return txt[:inner_s] + PENDING_ZERO_ENTRY + txt[e:], 0
+        body = b','.join(non_active[-PENDING_MAX_ENTRIES:]) if non_active else PENDING_ZERO_ENTRY
+        return txt[:inner_s] + body + txt[e:], 0
     existing = pend_info.get('active') or []
     existing_sum = sum(x[K_DELTA] for x in existing)
     next_id = pend_info.get('max_entry', 0) + 1
@@ -273,19 +289,22 @@ def _ledger_set_pending(txt, target, chunk_size, pend_info):
     rem = target
     if existing and target > existing_sum and existing_sum == pend_info.get('old', -1):
         extra = _pending_chunks(target - existing_sum, chunk_size, PENDING_MAX_ENTRIES)
-        if len(existing) + len(extra) <= PENDING_MAX_ENTRIES:
+        if len(raw_els) + len(extra) <= PENDING_MAX_ENTRIES and all(c <= chunk_size for c in extra):
             keep_raw = txt[inner_s:e]           # the whole existing queue verbatim: completed/placeholder entries too
             chunks = extra
             rem = 0
     if rem:
         chunks = _pending_chunks(target, chunk_size, PENDING_MAX_ENTRIES)
+        keep_hist = non_active[-(PENDING_MAX_ENTRIES - len(chunks)):] if len(chunks) < PENDING_MAX_ENTRIES else []
+        if keep_hist:
+            keep_raw = b','.join(keep_hist)
     added = []
     for k, amt in enumerate(chunks):
         eid = next_id + k
         uid = str(uuid.uuid5(uuid.NAMESPACE_OID, 'save-garage:pending:%d:%d:%d' % (eid, amt, k)))
         added.append(_pending_entry_bytes(eid, owner_id, amt, uid))
     body = (keep_raw + b',' + b','.join(added)) if (keep_raw and added) else (keep_raw or b','.join(added))
-    count = (len(existing) if keep_raw else 0) + len(added)
+    count = (len(existing) if not rem else 0) + len(added)
     return txt[:inner_s] + body + txt[e:], count
 
 
@@ -445,6 +464,7 @@ def scan(b):
     inv_txt = secs[_sec(ents, SEC_INV)]
     n_inv = len(json.loads(inv_txt)['$0x7a47cb05']['$0xd3f59a5e']['$0x789bdd41'])
     items = []
+    pend_qty = {}
     for n in range(n_inv):
         v = _inventory(inv_txt, n)
         if not v['qty']:
@@ -488,12 +508,13 @@ def scan(b):
         pend = _pending(v)
         if pend is not None:
             seen |= set(pend['rows'])           # account for the pending currency row so it is never an 'other' row
+            pend_qty[n] = pend['qty']
         if pend is not None and bank_it is not None:
             chunk = max(1, bank_it['max'] // 2)
             cap = min(BANK_CEILING, chunk * PENDING_MAX_ENTRIES)
             items.append({'inv': n, 'idx': pend['money_row'] if pend['money_row'] is not None else pend['root_row'],
                           'type': v['slot'][pend['money_row']] if pend['money_row'] is not None else PENDING_SLOT,
-                          'kind': 'pending', 'value': pend['qty'], 'max': max(cap, pend['qty']),
+                          'kind': 'pending', 'value': pend['qty'], 'max': cap,
                           'chunkSize': chunk, 'maxEntries': PENDING_MAX_ENTRIES, 'entries': 0,
                           'empty': pend['money_row'] is None, 'experimental': True})
         sboxes = _stash(v)
@@ -518,33 +539,43 @@ def scan(b):
     info = {'items': items, 'stats': stats, 'statIds': ids, 'statChars': chars, 'statBases': bases,
             'statStashBase': stash_base(stat_names),
             'statCash': cash,                               # Lucia's and Jason's cash stat (None where the save has none)
-            'ledger': None, 'savings': None, 'ledgers': {}, 'ledger_last': None, 'pending_ledger': None}
+            'ledger': None, 'savings': None, 'ledgers': {}, 'ledger_last': None, 'pending_ledger': None,
+            'pending_qty': pend_qty}
+    book = None
     try:
         book = json.loads(secs[_sec(ents, SEC_LEDGER)])['$0x24d043f2']['$0x6296c122']['$0x45a134ec']
-        for l in book.get(LEDGER_CHECKING) or ():           # both protagonists' checking entries are mixed; take the last one of each
-            info['ledgers'][l[K_OWNER] - 0xc0000002] = {'entry': l[K_ENTRY], 'amount': l[K_DELTA], 'balance': l[K_BALANCE]}
-        info['ledger'] = info['ledgers'].get(0)
-        both = [l for l in (book.get(LEDGER_CHECKING) or ()) if l[K_OWNER] in (0xc0000002, 0xc0000003)]
-        if both:                                            # one running balance for the shared account: the newest entry of either
-            l = max(both, key=lambda l: l[K_ENTRY])
-            info['ledger_last'] = {'entry': l[K_ENTRY], 'amount': l[K_DELTA], 'balance': l[K_BALANCE], 'owner': l[K_OWNER]}
-        sav_list = book.get(LEDGER_SAVINGS) or ()
-        if sav_list:
-            l = sav_list[-1]
-            info['savings'] = {'entry': l[K_ENTRY], 'amount': l[K_DELTA], 'balance': l[K_BALANCE]}
+    except Exception:
+        pass
+    if isinstance(book, dict):
+        try:
+            for l in book.get(LEDGER_CHECKING) or ():       # both protagonists' checking entries are mixed; take the last one of each
+                info['ledgers'][l[K_OWNER] - 0xc0000002] = {'entry': l[K_ENTRY], 'amount': l[K_DELTA], 'balance': l[K_BALANCE]}
+            info['ledger'] = info['ledgers'].get(0)
+            both = [l for l in (book.get(LEDGER_CHECKING) or ()) if l[K_OWNER] in (0xc0000002, 0xc0000003)]
+            if both:                                        # one running balance for the shared account: the newest entry of either
+                l = max(both, key=lambda l: l[K_ENTRY])
+                info['ledger_last'] = {'entry': l[K_ENTRY], 'amount': l[K_DELTA], 'balance': l[K_BALANCE], 'owner': l[K_OWNER]}
+        except Exception:
+            pass
+        try:
+            sav_list = book.get(LEDGER_SAVINGS) or ()
+            if sav_list:
+                l = sav_list[-1]
+                info['savings'] = {'entry': l[K_ENTRY], 'amount': l[K_DELTA], 'balance': l[K_BALANCE]}
+        except Exception:
+            pass
         if isinstance(book.get(LEDGER_PENDING), list):
             raw_pend = book[LEDGER_PENDING]
-            active = [l for l in raw_pend if isinstance(l, dict) and l.get(K_DELTA, 0) > 0 and l.get(K_BALANCE) == -1]
+            active = [l for l in raw_pend if _is_pending_active(l)]
             max_eid = max((l.get(K_ENTRY, 0) for k in (LEDGER_PENDING, LEDGER_CHECKING, LEDGER_SAVINGS)
                            for l in (book.get(k) or ()) if isinstance(l, dict)), default=0)
             owner = (info['ledger_last'] or {}).get('owner', 0xc0000002)
-            info['pending_ledger'] = {'active': active, 'all_active': bool(raw_pend) and len(active) == len(raw_pend),
-                                      'max_entry': max_eid, 'owner': owner}
+            info['pending_ledger'] = {'active': active, 'total': len(raw_pend), 'max_entry': max_eid, 'owner': owner}
             for x in items:
                 if x['kind'] == 'pending':
                     x['entries'] = len(active)
-    except Exception:
-        pass
+    if info['pending_ledger'] is None:                      # without $0x92a8e532 in ScriptBankLedger, pending cannot clear
+        items[:] = [x for x in items if x['kind'] != 'pending']
     return info
 
 
@@ -895,8 +926,11 @@ def patch(b, changes):
         it = next((x for x in info['items'] if same_item(x, ch)), None)
         return it is not None and (it['kind'] in ACCOUNTS or it['kind'] in ('stash', 'pending'))
 
-    # Current pending balance per inventory: the game includes pending in moneyownednowbank (262) and moneyownednow (274).
-    pend_now = {x['inv']: x['value'] for x in info['items'] if x['kind'] == 'pending'}
+    # Current checking and pending balances per inventory: the game includes pending in moneyownednowbank (262)
+    # and moneyownednow (274), and counts checking's own boxes (spendable), not stuck Family Savings boxes.
+    bank_now = {x['inv']: (x['value'], x.get('spendable', x['value']), x.get('max', x['value']))
+                for x in info['items'] if x['kind'] == 'bank'}
+    pend_now = dict(info.get('pending_qty') or {})
 
     # A cash (or other) change names its row by index, as the save was read. An account change finds its boxes itself
     # and can take rows out (the bank's repair: _remove_foreign), which moves the rows after them, so it goes last.
@@ -931,6 +965,8 @@ def patch(b, changes):
         elif it['kind'] == 'stash':
             secs[i_inv] = _set_stash(secs[i_inv], it['inv'], nv)
         elif it['kind'] == 'pending':
+            if info['pending_ledger'] is None:
+                raise SaveError('ledger_not_found')
             secs[i_inv] = _set_pending(secs[i_inv], it['inv'], nv)
         else:
             secs[i_inv] = _set(secs[i_inv], _qty_span(secs[i_inv], it['inv']), it['idx'], old, nv)
@@ -938,15 +974,29 @@ def patch(b, changes):
         if it['kind'] == 'bank':
             spend = it.get('spendable', old)    # the game writes stat 262 from checking's own boxes (plus pending): after an earlier edit it is this, not old
             p_cur = pend_now.get(it['inv'], 0)
-            for si, sid in enumerate(ids):                  # stats owners 1 / 2 are inventories 0 / 1
-                if chars[si] != it['inv'] + 1:
+            bank_basis = None
+            for si in own_rows(bases['checking'], it['inv']):
+                if vals[si] == spend + p_cur:
+                    basis = spend
+                elif vals[si] == old + p_cur:
+                    basis = old
+                elif vals[si] == spend:
+                    basis = spend
+                elif vals[si] == old:
+                    basis = old
+                else:
                     continue
-                if sid == bases['checking'] and vals[si] in (old, spend, old + p_cur, spend + p_cur):
-                    basis = old if vals[si] in (old, old + p_cur) else spend
-                    stat(si, vals[si] - basis + nv); log.append({'what': 'stat_bank'})
-                elif sid == bases['combined'] and vals[si] >= spend:
-                    basis = old if vals[si] >= old else spend
-                    stat(si, vals[si] - basis + nv); log.append({'what': 'stat_bank'})
+                bank_basis = basis
+                stat(si, vals[si] - basis + nv); log.append({'what': 'stat_bank'})
+            for si in own_rows(bases['combined'], it['inv']):
+                if vals[si] >= spend:
+                    if bank_basis is not None:
+                        basis = bank_basis
+                    else:
+                        basis = old if vals[si] >= old + p_cur else spend
+                    if vals[si] >= basis:
+                        stat(si, vals[si] - basis + nv); log.append({'what': 'stat_bank'})
+            bank_now[it['inv']] = (nv, nv, it.get('max', nv))
             led = info['ledger_last']
             if led:     # the newest ledger entry's balance must equal checking (the account is shared); also fixes mismatches left by older inventory-only edits
                 i_led = _sec(ents, SEC_LEDGER)
@@ -955,20 +1005,21 @@ def patch(b, changes):
             else:
                 log.append({'what': 'ledger_skipped'})
         elif it['kind'] == 'pending':
-            for si, sid in enumerate(ids):
-                if chars[si] != it['inv'] + 1:
-                    continue
-                if sid in (bases['checking'], bases['combined']) and vals[si] >= old:
-                    stat(si, vals[si] - old + nv); log.append({'what': 'stat_pending'})
+            b_old, b_spend, b_max = bank_now.get(it['inv'], (0, 0, 0))
+            expected = {b_old + old, b_spend + old, b_max + old}
+            moved = False
+            for si in own_rows(bases['checking'], it['inv']):
+                if vals[si] in expected and vals[si] >= old:
+                    stat(si, vals[si] - old + nv); moved = True; log.append({'what': 'stat_pending'})
+            if moved:
+                for si in own_rows(bases['combined'], it['inv']):
+                    if vals[si] >= old:
+                        stat(si, vals[si] - old + nv); log.append({'what': 'stat_pending'})
             pend_now[it['inv']] = nv
-            pled = info['pending_ledger']
-            if pled is not None:
-                i_led = _sec(ents, SEC_LEDGER)
-                pinfo = dict(pled, old=old)
-                secs[i_led], n_ent = _ledger_set_pending(secs[i_led], nv, it.get('chunkSize', 1), pinfo)
-                log.append({'what': 'pending_ledger', 'entries': n_ent})
-            else:
-                log.append({'what': 'pending_ledger_skipped'})
+            i_led = _sec(ents, SEC_LEDGER)
+            pinfo = dict(info['pending_ledger'], old=old)
+            secs[i_led], n_ent = _ledger_set_pending(secs[i_led], nv, it.get('chunkSize', 1), pinfo)
+            log.append({'what': 'pending_ledger', 'entries': n_ent})
         elif it['kind'] == 'savings':
             for si, sid in enumerate(ids):
                 if sid == bases['savings'] and vals[si] == old:
