@@ -209,14 +209,52 @@ UPGRADE_KEYS = {'upgrades', 'upgrade', 'engine', 'transmission', 'turbo', 'nitro
                 'armour', 'armor', 'stage', 'mods', 'kers'}
 UPGRADE_KEYS_TOP = UPGRADE_KEYS - {'upgrades'}
 # Upgrades whose inventory item and record word are identical across every vehicle class (cars, SUVs, pickups, coupes,
-# sports, supercars, bikes) in the game-written saves and garagedata.DONORS. Not tested on a PS5 yet.
+# sports, supercars, bikes) in the game-written saves and garagedata.DONORS. Confirmed on a PS5.
 UPGRADES = {
-    'turbo': {'label': 'Turbo', 'slot': 'induction', 'item': 0xd543d54b, 'word': 0x03b0dbd7},
-    'transmission': {'label': 'Transmission', 'slot': 'transmission', 'item': 0xd82793df, 'word': 0x20d4dd0a},
-    'nitrous': {'label': 'Nitrous', 'slot': 'boost', 'item': J('vehiclemod_nitrous_boost_basic'),
+    'turbo': {'label': 'Turbo', 'slot': 'induction', 'category': 'Performance',
+              'detail': 'Forced induction for stronger acceleration',
+              'item': 0xd543d54b, 'word': 0x03b0dbd7},
+    'transmission': {'label': 'Transmission', 'slot': 'transmission', 'category': 'Performance',
+                     'detail': 'Upgraded gearbox for quicker shifts',
+                     'item': 0xd82793df, 'word': 0x20d4dd0a},
+    'nitrous': {'label': 'Nitrous', 'slot': 'boost', 'category': 'Performance',
+                'detail': 'Nitrous oxide boost system',
+                'item': J('vehiclemod_nitrous_boost_basic'),
                 'word': J('nitrous_boost_basic')},
 }
 UPGRADE_ORDER = ('turbo', 'transmission', 'nitrous')
+# Known GTA VI mod-shop slot suffixes (slotid_vmod_<model>_base_<slot>) surfaced read-only in the Customize panel
+# when a parked car already holds a child row for them in inventory 0. Excludes trunk, registration, and UPGRADES.
+INSTALLED_PART_SLOTS = (
+    ('engine', 'Engine'),
+    ('brakediscs', 'Brake discs'),
+    ('exhaust', 'Exhaust'),
+    ('intakes', 'Intakes'),
+    ('body_kit', 'Body kit'),
+    ('bumper_f', 'Front bumper'),
+    ('bumper_r', 'Rear bumper'),
+    ('bonnet', 'Hood'),
+    ('bonnet_catches', 'Hood catches'),
+    ('splitter', 'Splitter'),
+    ('spoiler', 'Spoiler'),
+    ('roof', 'Roof'),
+    ('roof_attachments', 'Roof rack'),
+    ('aerials', 'Aerial'),
+    ('truckbed_accessories', 'Truck bed'),
+    ('livery', 'Livery'),
+    ('manufacturer_window_tints', 'Window tint'),
+    ('light_tint_front', 'Headlight tint'),
+    ('rims', 'Rims'),
+    ('wheel_rim_size', 'Wheel size'),
+    ('tyre_presets', 'Tyres'),
+    ('tyres_sidewall_sticker', 'Tyre lettering'),
+    ('seats', 'Seats'),
+    ('steering', 'Steering wheel'),
+    ('interior_shifter_head', 'Shifter'),
+    ('plaques', 'Interior plaque'),
+    ('paynspray_paint', 'Custom paint'),
+    ('manufacturer_paint', 'Factory paint'),
+)
 _HEX = re.compile(r'(?:0x)?([0-9a-fA-F]{8})')
 _SPOT = re.compile(r'(?:0x)?([0-9a-fA-F]{8})(?::(ambient))?(?::([0-9]))?')
 
@@ -720,6 +758,15 @@ def _write_plates(t, recs, plan):
     for (s, e), new in sorted(edits, key=lambda x: -x[0][0]):        # from the end, so the earlier spans stay valid
         t = t[:s] + new + t[e:]
     return t
+
+
+def _installed_parts(model_name, kids):
+    """Plain-English labels of other mod-shop slots already populated under a vehicle row (read-only)."""
+    if not model_name or not kids:
+        return []
+    slots = {c['slot'] for c in kids}
+    return [label for suffix, label in INSTALLED_PART_SLOTS
+            if J('slotid_vmod_%s_base_%s' % (model_name, suffix)) in slots]
 
 
 def _upgrades(v, recs, cars):
@@ -1890,7 +1937,8 @@ def read(b):
     out = {'feature': FEATURE, 'problem': None, 'risk': 'experimental', 'size': len(b), 'autosaveMax': AUTOSAVE_MAX,
            'itemLimit': ITEM_LIMIT, 'itemReserve': ITEM_RESERVE, 'itemMax': ITEM_BUDGET, 'maxVehicles': MAX_VEHICLES,
            'upgrades': {'supported': list(UPGRADE_ORDER),
-                        'items': [{'id': k, 'label': UPGRADES[k]['label']} for k in UPGRADE_ORDER],
+                        'items': [{'id': k, 'label': UPGRADES[k]['label'], 'category': UPGRADES[k]['category'],
+                                   'detail': UPGRADES[k]['detail']} for k in UPGRADE_ORDER],
                         'experimental': True, 'tested': True, 'why': UPGRADES_NOTE},
            'trunks': {'supported': 'the model\'s own size only', 'why': 'No game-written row gives a model another trunk size.'},
            'plates': {'length': PLATE_LEN, 'half': PLATE_HALF, 'gap': PLATE_GAP, 'chars': PLATE_CHARS, 'donor': plate_text(DONOR_BYTES)}}
@@ -1934,6 +1982,8 @@ def read(b):
                 pid = r['cols'][V_PROP] & M32
                 spot_id = _spot_id(pid, (pid, False) not in main_garage and (pid, True) in main_garage, SPOT_INDEX[r['cols'][V_PARK] & M32])
             up = ups.get(r['guid'])
+            m_info = MODELS.get(mh) if mh is not None else None
+            installed_parts = _installed_parts(m_info['name'] if m_info else None, v['kids'].get(r['guid'], ()))
             vehicles.append({'model': fl.hexid(mh) if mh is not None else None, 'item': fl.hexid(r['item']),
                              'label': model_label(mh) if mh is not None else fl.hexid(r['item']), 'where': where,
                              'property': fl.hexid(r['cols'][V_PROP]) if r['cols'][V_PROP] else None,
@@ -1943,7 +1993,8 @@ def read(b):
                              'plateWhy': (cars.get(r['guid']) or {'why': 'layout'})['why'],
                              'upgradeEdit': bool(up) and not up['why'],
                              'upgradeWhy': (up or {'why': 'layout'})['why'],
-                             'upgrades': {'installed': up['installed'], 'canAdd': up['canAdd'], 'blocked': up['blocked']} if up and not up['why'] else None})
+                             'upgrades': {'installed': up['installed'], 'canAdd': up['canAdd'], 'blocked': up['blocked']} if up and not up['why'] else None,
+                             'installedParts': installed_parts})
         out['vehicles'] = vehicles
         spots = []
         for g in _garages(v):

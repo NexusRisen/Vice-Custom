@@ -295,6 +295,31 @@ class GarageUpgrades(unittest.TestCase):
         skipped = []
         self.assertEqual(copyedits._garage(b, edits['garage'], skipped), {})
 
+    def test_installed_parts_and_upgrade_metadata(self):
+        b = _make_garage_save([
+            {'model': 'ganado', 'spot': 0, 'key': 0x4001, 'plate': b'EN4  76T',
+             'words': (0x11111111, garage.UPGRADES['turbo']['word']),
+             'kids': [
+                 (garage.S_TRUNK, garage.TRUNK_ITEM[4]),
+                 (garage.S_REGISTRATION, 0x11111111),
+                 (garage.J('slotid_vmod_ganado_base_induction'), garage.UPGRADES['turbo']['item']),
+                 (garage.J('slotid_vmod_ganado_base_exhaust'), 0x8b6e3a02),
+                 (garage.J('slotid_vmod_ganado_base_spoiler'), 0xbc77d50a),
+                 (garage.J('slotid_vmod_ganado_base_manufacturer_window_tints'), 0x12345678),
+                 (garage.J('slotid_vmod_ganado_base_rims'), 0xd9c6cd24),
+                 (0xdeadbeef, 0x22222222),  # unknown slot ignored
+             ]},
+            {'model': 'comet7', 'spot': 1, 'key': 0x4002, 'plate': b'AR2  28X'},
+        ])
+        r = garage.read(b)
+        for item in r['upgrades']['items']:
+            self.assertIn('category', item)
+            self.assertTrue(item['detail'])
+        by_key = {v['key']: v for v in r['vehicles']}
+        # Excludes trunk, registration, unknown slots, and writable upgrade slots (induction/turbo)
+        self.assertEqual(by_key['00004001']['installedParts'], ['Exhaust', 'Spoiler', 'Window tint', 'Rims'])
+        self.assertEqual(by_key['00004002']['installedParts'], [])
+
 
 if __name__ == '__main__':
     unittest.main()

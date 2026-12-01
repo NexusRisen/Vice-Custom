@@ -729,7 +729,13 @@ img[src$="jason-portrait-1200.webp"] { --eyes-x: .525; --eyes-y: .275; }
 /* Garage: the garages as cards with their numbered spots, the cars to add with their spot and record, the models by
    class, the edition cars and the properties. Shares the Wardrobe's summary, category list, tags and switch. */
 .ga-sub { margin: var(--sg-space-6) 0 var(--sg-space-3); font-size: calc(var(--sg-display-scale) * 1.25rem); }
-.ga-garages { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(15.5rem, 1fr)); gap: var(--sg-space-3); }
+.ga-up-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem var(--sg-space-4); margin-bottom: var(--sg-space-4);
+  padding: .6rem .9rem; border-radius: var(--sg-radius-md); background: var(--sg-surface-1); border: 1px solid var(--sg-line-2); }
+.ga-up-bar-txt { display: inline-flex; align-items: center; gap: .5rem; font-size: var(--sg-text-small); color: var(--sg-text-2); }
+.ga-up-bar-txt .icon { width: 1.05rem; height: 1.05rem; color: var(--sg-lagoon); flex: none; }
+.ga-up-bar-txt b { color: var(--sg-text-1); font-weight: 650; }
+.ga-up-bar-acts { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.ga-garages { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: var(--sg-space-4); }
 .ga-garage { display: grid; align-content: start; gap: var(--sg-space-2); padding: var(--sg-space-3) var(--sg-space-4) var(--sg-space-4); border-radius: var(--sg-radius-md);
   background: var(--sg-surface-1); border: 1px solid var(--sg-line-1); box-shadow: var(--sg-elev-1); min-width: 0; }
 .ga-garage.is-new { border-color: rgb(253 93 98 / .55); border-style: dashed; }
@@ -741,10 +747,12 @@ img[src$="jason-portrait-1200.webp"] { --eyes-x: .525; --eyes-y: .275; }
   color: var(--sg-text-2); font-size: .75rem; font-weight: 600; line-height: 1.15; white-space: nowrap; }
 .ga-flag.new { color: var(--sg-text-projected); border-color: rgb(255 196 92 / .45); }
 .ga-flag.free { color: var(--sg-lagoon); border-color: rgb(70 222 214 / .38); }
-.ga-spots { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
-.ga-spots li { display: grid; grid-template-columns: 4.25rem minmax(0, 1fr); align-items: center; gap: .5rem; min-height: 2.75rem; padding: .28rem .5rem;
-  border-radius: var(--sg-radius-sm); background: var(--sg-surface-sunken); transition: background-color var(--sg-dur-fast); }
+.ga-spots { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+.ga-spots li { display: grid; grid-template-columns: 4.25rem minmax(0, 1fr); align-items: center; gap: .4rem .55rem; min-height: 2.75rem; padding: .42rem .6rem;
+  border-radius: var(--sg-radius-sm); background: var(--sg-surface-sunken); transition: background-color var(--sg-dur-fast), box-shadow var(--sg-dur-fast); }
 @media (hover: hover) and (pointer: fine) { .ga-spots li.is-free:hover { background: color-mix(in oklab, var(--sg-surface-sunken) 70%, var(--sg-surface-2)); } }
+.ga-spots li.is-open { background: color-mix(in oklab, var(--sg-surface-2) 55%, var(--sg-surface-sunken)); box-shadow: inset 2px 0 0 var(--sg-lagoon); }
+[dir="rtl"] .ga-spots li.is-open { box-shadow: inset -2px 0 0 var(--sg-lagoon); }
 .ga-spots li.is-new { background: rgb(255 196 92 / .08); box-shadow: inset 2px 0 0 var(--sg-sun-gold); }
 [dir="rtl"] .ga-spots li.is-new { box-shadow: inset -2px 0 0 var(--sg-sun-gold); }
 /* the spot picked for the next car ("Add a car here"), a parked car's plate, and a model's "parked here" link (pull
@@ -786,13 +794,61 @@ img[src$="jason-portrait-1200.webp"] { --eyes-x: .525; --eyes-y: .275; }
 .ga-pplate .ga-plate-lbl { line-height: 1.2; }
 .ga-pplate .ga-plate-row { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .5rem; }
 .ga-plate-err { grid-column: 2; color: var(--sg-sign-red-text); font-size: var(--sg-text-label); }
-.ga-up { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .6rem; font-size: var(--sg-text-label); color: var(--sg-text-2); }
-.ga-up-lbl { color: var(--sg-text-2); }
-.ga-up label { display: inline-flex; align-items: center; gap: .3rem; padding: .15rem .45rem; border-radius: var(--sg-radius-sm);
-  border: 1px solid var(--sg-input-border); background: var(--sg-input-bg); color: var(--sg-text-1); cursor: pointer; }
-.ga-up label.is-have { opacity: .65; cursor: default; }
-.ga-up label.is-on { border-color: var(--sg-sun-gold); background: rgb(255 196 92 / .12); }
-.ga-up input { margin: 0; accent-color: var(--sg-sun-gold); }
+/* Compact summary strip under a parked car's name: mini Leonida plate + installed/pending upgrade chips */
+.ga-car-meta { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .4rem; min-width: 0; }
+.ga-mini-plate { display: inline-flex; align-items: center; padding: .1rem .45rem; border-radius: 4px;
+  background: linear-gradient(#fbf9f2, #e9e4d6); border: 1px solid #a8a190; color: #16212e;
+  font: 700 .72rem/1.25 var(--sg-font-mono); letter-spacing: .08em; white-space: pre; }
+.ga-mini-plate.is-edited { border-color: var(--sg-sun-gold); box-shadow: 0 0 0 1.5px rgb(251 210 107 / .55); }
+.ga-mod-chip { display: inline-flex; align-items: center; gap: .25rem; min-height: 1.35rem; padding: .05rem .48rem;
+  border-radius: var(--sg-radius-pill); border: 1px solid var(--sg-line-2); font-size: .72rem; font-weight: 600; line-height: 1.15; white-space: nowrap; }
+.ga-mod-chip .icon { width: .75rem; height: .75rem; flex: none; }
+.ga-mod-chip.is-done, .ga-mod-chip.is-have { color: var(--sg-sign-green-text); border-color: rgb(53 194 109 / .4); background: rgb(53 194 109 / .1); }
+.ga-mod-chip.is-new { color: var(--sg-text-projected); border-color: rgb(251 210 107 / .5); background: rgb(251 210 107 / .12); }
+.ga-mod-chip.is-stock { color: var(--sg-text-3); border-color: var(--sg-line-1); }
+.ga-mod-chip.is-part { color: var(--sg-text-2); border-color: var(--sg-line-2); background: var(--sg-surface-1); }
+/* Customize workshop toggle button + expandable workshop drawer */
+.ga-cust-btn { gap: .35rem; }
+.ga-cust-btn .icon:last-child { width: .85rem; height: .85rem; transition: transform var(--sg-dur-fast) var(--sg-ease-out); }
+.ga-cust-btn.is-open { border-color: rgb(70 222 214 / .55); background: rgb(70 222 214 / .1); color: var(--sg-text-1); }
+.ga-cust-btn.is-open .icon:last-child { transform: rotate(180deg); }
+.ga-cust-btn.has-edits { border-color: rgb(251 210 107 / .55); color: var(--sg-text-projected); }
+.ga-cust-n { display: inline-grid; place-items: center; min-width: 1.15rem; height: 1.15rem; padding: 0 .3rem; border-radius: var(--sg-radius-pill);
+  background: rgb(251 210 107 / .22); color: var(--sg-text-projected); font-size: .7rem; font-weight: 700; line-height: 1; }
+.ga-mod-panel { grid-column: 1 / -1; margin-top: .25rem; padding: .75rem .8rem; border-radius: var(--sg-radius-sm);
+  background: var(--sg-surface-1); border: 1px solid var(--sg-line-2); display: grid; gap: .75rem; }
+.ga-mod-sec { display: grid; gap: .45rem; }
+.ga-mod-sec + .ga-mod-sec { padding-top: .65rem; border-top: 1px solid var(--sg-line-1); }
+.ga-mod-sec-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .35rem .5rem; }
+.ga-mod-sec-title { font-size: var(--sg-text-label); font-weight: 700; color: var(--sg-text-1); }
+.ga-mod-done { display: inline-flex; align-items: center; gap: .3rem; font-size: .75rem; font-weight: 600; color: var(--sg-sign-green-text); }
+.ga-mod-done .icon { width: .85rem; height: .85rem; }
+.ga-mod-ro { font-size: .72rem; font-weight: 600; color: var(--sg-text-3); }
+.ga-mod-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: .45rem; }
+.ga-mod-tile { position: relative; display: grid; gap: .2rem; align-content: start; padding: .55rem .65rem; border-radius: var(--sg-radius-sm);
+  border: 1px solid var(--sg-line-2); background: var(--sg-surface-sunken); cursor: pointer;
+  transition: border-color var(--sg-dur-fast) var(--sg-ease-out), background-color var(--sg-dur-fast) var(--sg-ease-out), box-shadow var(--sg-dur-fast) var(--sg-ease-out); }
+.ga-mod-tile input { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; }
+@media (hover: hover) and (pointer: fine) {
+  .ga-mod-tile:not(.is-have):not(.is-blocked):hover { border-color: var(--sg-line-control); background: var(--sg-surface-2); }
+}
+.ga-mod-tile:has(input:focus-visible) { outline: 2px solid var(--sg-focus); outline-offset: 2px; }
+.ga-mod-tile.is-on { border-color: var(--sg-sun-gold); background: rgb(251 210 107 / .12); box-shadow: inset 0 0 0 1px rgb(251 210 107 / .25); }
+.ga-mod-tile.is-have { border-color: rgb(53 194 109 / .4); background: rgb(53 194 109 / .08); cursor: default; }
+.ga-mod-tile.is-blocked { border-style: dashed; opacity: .62; cursor: not-allowed; }
+.ga-mod-tile-top { display: flex; align-items: center; justify-content: space-between; gap: .35rem; }
+.ga-mod-name { font-size: var(--sg-text-small); font-weight: 650; color: var(--sg-text-1); }
+.ga-mod-st { display: inline-flex; align-items: center; gap: .2rem; font-size: .72rem; font-weight: 650; color: var(--sg-text-3); white-space: nowrap; }
+.ga-mod-st .icon { width: .75rem; height: .75rem; }
+.ga-mod-tile.is-on .ga-mod-st { color: var(--sg-text-projected); }
+.ga-mod-tile.is-have .ga-mod-st { color: var(--sg-sign-green-text); }
+.ga-mod-desc { font-size: .75rem; line-height: 1.3; color: var(--sg-text-3); }
+.ga-mod-note { margin: 0; font-size: .75rem; line-height: 1.35; color: var(--sg-text-3); }
+.ga-mod-panel .ga-plate, .ga-mod-panel .ga-plate-err { grid-column: auto; }
+.ga-mod-panel .ga-plate-lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.ga-parts-list { display: flex; flex-wrap: wrap; gap: .3rem; }
+.ga-part-pill { display: inline-flex; align-items: center; min-height: 1.4rem; padding: .08rem .52rem; border-radius: var(--sg-radius-pill);
+  background: var(--sg-surface-sunken); border: 1px solid var(--sg-line-1); color: var(--sg-text-2); font-size: .75rem; font-weight: 500; }
 .ga-picks .ga-plate-err { grid-column: 1 / -1; }
 .ga-ed .ga-plate-err { flex-basis: 100%; }
 /* Remove / Replace a parked car: the buttons flow under the car's name, in the car column */
@@ -922,6 +978,9 @@ img[src$="jason-portrait-1200.webp"] { --eyes-x: .525; --eyes-y: .275; }
 .ga-exp-risk { margin-top: var(--sg-space-2); }
 @media (max-width: 600px) {
   .ga-garages, .ga-ed-list { grid-template-columns: minmax(0, 1fr); }
+  .ga-spots li { grid-template-columns: minmax(0, 1fr); }
+  .ga-car-meta, .ga-car-acts { grid-column: auto; }
+  .ga-mod-grid { grid-template-columns: minmax(0, 1fr); }
   .ga-grid { grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); gap: var(--sg-space-2); }
   .ga-picks li { grid-template-columns: auto minmax(0, 1fr); }
   .ga-pick-ctl { grid-column: 1 / -1; justify-content: flex-start; }
