@@ -2502,7 +2502,7 @@
   const GA_PAGE = 60;
   const GA_TAG = {garage_seen: 'Seen in a game garage', garage_unseen: 'Never in a game garage', edition: 'Edition, GTA+ or pack'};
   const GA_LEGEND = {garage_seen: 'Its kind of vehicle is parked in garages the game wrote.', garage_unseen: 'Never seen in a garage the game wrote: it may not spawn.',
-    edition: 'Edition, GTA+ or pack vehicle.', record: 'Comes with a record of its look and parts from a save.'};
+    edition: 'Edition, GTA+ or pack vehicle.', record: 'Comes with a complete stock or saved parts record so the car spawns with wheels, doors and bodywork.'};
   // the catalogue's classes: the road classes seen in game garages first
   const GA_CLASSES = ['Sports', 'Supercars', 'Muscle Cars', 'Coupes', 'Sedans', 'SUVs', 'Pickups', 'Vans', 'Bikes', 'Off-Road Vehicles', 'Trucks', 'Utility',
     'Industrial', 'Transport Vehicles', 'Emergency', 'Military', 'Other land vehicles', 'Aircraft', 'Watercraft', 'Trains', 'Trailers', 'Unclassified'];
@@ -2680,11 +2680,12 @@
     g.exp = gaNeedsExp(file);
   }
   const gaTagChip = t => `<span class="wd-tag ga-tag--${esc(t)}">${GA_TAG[t] || esc(t)}</span>`;
-  // what a car gets without asking (garage.py's "auto"): a garage_seen civilian car takes no record, so the game treats
-  // it as undelivered and rebuilds it complete and registered (wheels/tyres and its mod subtree); any other car keeps the
-  // donor record when it carries no upgrade words. Mirrors garage._record_mode so the picker sends what the engine resolves.
-  const gaAutoRecord = m => m && m.tag === 'garage_seen' && !m.edition ? 'none'
-    : (m?.donor && !(m.donor.upgrades || []).length ? 'donor' : 'none');
+  // what a car gets without asking (garage.py's "auto"): a garage_seen civilian car takes its stock or donor record
+  // whenever one is available so it spawns complete (wheels, doors and bodywork) and registered; any other car keeps
+  // a native stock record or a clean donor record. Mirrors garage._record_mode so the picker sends what the engine resolves.
+  const gaAutoRecord = m => !m || m.edition ? 'none'
+    : m.tag === 'garage_seen' ? (m.donor ? 'donor' : 'none')
+    : (m.donor && (m.donor.source === 'native' || !(m.donor.upgrades || []).length) ? 'donor' : 'none');
   // a model's picture, by its model name, or by its hash for the few models known only by their hash; without one, a class icon
   const GA_TRUCK_CLASSES = new Set(['Trucks', 'Pickups', 'Vans', 'Industrial', 'Utility', 'Trailers', 'Transport Vehicles']);
   const gaIcon = m => !m?.class ? 'car' : m.class === 'Bikes' ? 'bike' : m.class === 'Aircraft' ? 'plane' : m.class === 'Watercraft' ? 'boat' : GA_TRUCK_CLASSES.has(m.class) ? 'truck' : 'car';
@@ -2732,7 +2733,9 @@
         continue;
       }
       row(true);
-      if (m?.trunk) row(false);
+      const kids = typeof m?.childRows === 'number' ? m.childRows : (m?.trunk ? 1 : 0);
+      for (let i = 0; i < kids; i++) row(false, i === 0 && !!m?.registered);
+      if (kids) out.bytes += 22;                                                    // the car enters ParentGuids once it has child rows
       if (a.record === 'donor' && m?.donor) record(m.donor.bytes);
       const o = a.spot && plan.spots.get(a.spot), gk = o ? o.garage.key : null;
       if (gk && !firstIn.has(gk) && !o.garage.spots.some(x => x.car?.v)) { firstIn.add(gk); out.bytes += 22; }   // the garage's first car
@@ -2928,7 +2931,7 @@
   const gaPickPlateNote = id => `<p class="note ga-pplate-note" id="${id}">A plate for a car you add isn’t working yet: when you first call the car with the phone, the game gives it a plate of its own. Once the car is parked in one of your garages you can set its plate like any car already there.</p>`;
   function gaRecordSelect(key, a, m) {
     if (!m?.donor) return `<span class="ga-sel ga-none"><span>Record</span><span class="ga-val">Without a car record</span></span>`;
-    const up = (m.donor.upgrades || []).length;
+    const up = m.donor.source !== 'native' && (m.donor.upgrades || []).length;
     return `<label class="ga-sel"><span>Record</span><select id="ga-rec-${a.uid}" data-ga-record="${esc(key)}">
       <option value="donor" ${a.record === 'donor' ? 'selected' : ''}>${esc(T(up ? 'With a car record that has upgrades' : 'With a car record'))}</option>
       <option value="none" ${a.record !== 'donor' ? 'selected' : ''}>${esc(T('Without a car record'))}</option></select></label>`;

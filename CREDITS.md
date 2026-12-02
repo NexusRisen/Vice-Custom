@@ -16,6 +16,8 @@ app's Credits view lists the same projects and contributors.
 | **[GarlicTransfer](https://github.com/earthonion/GarlicTransfer)** | [earthonion](https://github.com/earthonion) | GPL-3.0 | Save Garage uses its PS5 Data Transfer code and signs in to GarlicSaves the way it does. |
 | **[GTA-VI-61-CheatCodes-Unlocker](https://github.com/Eizovoid/GTA-VI-61-CheatCodes-Unlocker)** | [EizoVoid](https://github.com/Eizovoid) | GPL-3.0 | Save Garage unlocks the 61 story cheats with its list of where the save keeps each one. |
 | **[gta6-ps5-to-victory](https://github.com/Noamb15/gta6-ps5-to-victory)** | [Noamb15](https://github.com/Noamb15) | MIT | Save Garage reads and writes the game's save container with code ported from it, for saves from an Xbox, VIctory and Whiplash. |
+| **[SaveRift native vehicle catalog](https://github.com/Joshhooger/HTOS-web/tree/main/static/gta6-cars/native)** | SaveRift contributors | Apache-2.0 | Stock vehicle part lists and configuration hashes (`engine/garagestock.py`) so added garage cars spawn complete with wheels, tyres, doors and bodywork. |
+| **[Neon Tide](https://github.com/NeonTideVI/neon-tide)** | [NeonTideVI](https://github.com/NeonTideVI) | GPL-3.0-or-later | Registration (`slotid_registration`) and base wear-row findings, plus shared community vehicle part lists for `garage_seen` models absent from the native catalog and `garagedata.DONORS`. |
 
 In detail:
 
@@ -38,6 +40,14 @@ In detail:
   checks and error codes, the LZ4 packer, SHA-256 from a given state, the key-file reading and the API) is Save
   Garage's own. The experimental saves from VIctory and Whiplash (`engine/platforms.py`) write a slot's files ("0",
   the "Save Game Header" as "1", and the "manifest") the way its `src/victory.rs` does.
+- **SaveRift native vehicle catalog:** `engine/garagestock.py` uses the Apache-2.0 indexed native vehicle part lists and
+  configuration hashes published by SaveRift contributors (`native-catalog.mjs` and `landstalker-xl.mjs` in
+  `Joshhooger/HTOS-web/static/gta6-cars/native`; no player saves or saved donor records) to build complete garage-form
+  vehicle records when adding vehicles in `engine/garage.py`.
+- **Neon Tide:** `engine/garage.py` and `engine/garagestock.py` build on its GPL-3.0-or-later vehicle registration,
+  base wear-row, `VehicleBitSets` (`48`) and omitted-part (`0xbcd8a25f`) findings, plus shared community vehicle part
+  lists (`neon-save-editor/src/builds.rs`) for `garage_seen` models absent from both the SaveRift native catalog and
+  `garagedata.DONORS`. Only part-hash, configuration and preset hashes are kept, never account or console data.
 
 ### Services and libraries
 
