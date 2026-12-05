@@ -6450,23 +6450,30 @@
     if (!SM) return '';
     const sum = SM.summary || {}, F = SM.filters || {}, f = S.sm;
     const pick = draftOf(s.file).completion.sidemissions;
+    const mcDone = (sum.liquorDone ?? 0) + (sum.rangePoolsDone ?? 0) + (sum.activityBlipsDone ?? 0);
+    const mcTotal = (sum.liquorTotal ?? 14) + (sum.rangePoolsTotal ?? 12) + (sum.activityBlipsTotal ?? 63);
+    const mcTip = `Liquor ${sum.liquorDone ?? 0}/${sum.liquorTotal ?? 14} · Shooting Ranges ${sum.rangePoolsDone ?? 0}/${sum.rangePoolsTotal ?? 12} · Activity & Hub Blips ${sum.activityBlipsDone ?? 0}/${sum.activityBlipsTotal ?? 63}`;
+    const gangsReg = sum.gangsRegistered ?? 0, gangsSync = sum.gangsSynced ?? 0;
+    const mapAllDone = sum.mapCheckmarksAllDone ?? true;
     const allComplete = sum.optional99Done >= sum.optional99Total && sum.subTasksDone >= sum.subTasksTotal
       && sum.ambientObjectivesDone >= sum.ambientObjectivesTotal && sum.racesAllFirstPlace
-      && sum.checklistDoneLines >= sum.checklistTotalLines;
+      && sum.checklistDoneLines >= sum.checklistTotalLines && mapAllDone;
     const opt = (vals, cur, allLabel) => `<option value="">${esc(allLabel)}</option>`
       + (vals || []).map(v => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(v)}</option>`).join('');
     const stagedDesc = !pick ? '' : pick.mode === 'all'
-      ? 'Staged: All 99 optional side missions, 186 sub-tasks/labs, 10 ambient objectives, 1st-place all 41 races/series, 13 gold race challenges, 42 drone trials & full 100% checklist. ScriptFlow & story locks stay untouched.'
+      ? 'Staged: All 99 optional side missions, 186 sub-tasks/labs, 10 ambient objectives, 1st-place all 41 races/series, 13 gold race challenges, 42 drone trials, full 100% checklist, verified map checkmarks (14 liquor, 12 shooting range pools, 63 activity/hub blips, verified AOs) & 3-way Gang Operations sync. ScriptFlow & story locks stay untouched.'
       : pick.mode === 'missions99'
       ? 'Staged: All 99 optional side missions, 186 sub-tasks/labs & 10 ambient objectives (Completed + Victory).'
       : pick.mode === 'races'
       ? 'Staged: 1st-Place (Rank = 1) on all 41 races, all 6 series, race ContentPools, VC persistent records, 13 gold race challenges & 42 drone time trials.'
+      : pick.mode === 'mapcheckmarks'
+      ? 'Staged: Verified PS5 map checkmarks (14 liquor stores, 12 shooting range ContentPools / 42 gold tiers, 63 activity & race hub Discovery blips, verified active AOs) + 3-way Gang Operations sync (Enterprises + FlagState + Stats). ScriptFlow & ContentTags stay untouched.'
       : `Staged: ${(pick.hashes || []).length} selected optional side mission hash${(pick.hashes || []).length === 1 ? '' : 'es'} (Completed + Victory).`;
     const filtered = smFilteredMissions(SM), openFiltered = filtered.filter(m => !m.done).length;
     return `<div class="group sm-panel">
       <div class="section-head">
-        <h3>PS5 Side Missions, 1st-Place Races & 100% Checklist <span class="sm-ps5-tag">PS5 JSAV ONLY</span></h3>
-        <p>Upserts every side mission, missable task, sub-stage, and race individually by its unique 32-bit <code>joaat</code> hash into PS5 <code>ScriptGameCompletion</code>, <code>ScriptAmbientObjective</code>, <code>Discovery</code>, <code>ContentPools</code>, <code>ScriptContentPersistent</code>, and <code>Stats</code>. Existing story records, <code>ScriptFlow</code>, and story-chapter locks are never modified, and every write is verified on read-back.</p>
+        <h3>PS5 Side Missions, 1st-Place Races, Map Checkmarks & 100% <span class="sm-ps5-tag">PS5 JSAV ONLY</span></h3>
+        <p>Upserts every side mission, missable task, sub-stage, race, map checkmark, and registered gang operation by its unique 32-bit <code>joaat</code> hash into PS5 <code>ScriptGameCompletion</code>, <code>ScriptAmbientObjective</code>, <code>Discovery</code>, <code>ContentPools</code>, <code>ScriptContentPersistent</code>, <code>Enterprises</code>, and <code>Stats</code>. Existing story records, <code>ScriptFlow</code>, <code>ContentTags</code>, and story-chapter locks are never modified, and every write is verified on read-back.</p>
       </div>
       <div class="sm-metrics">
         <div class="sm-metric"><span>99 Optional Missions</span><strong>${sum.optional99Done} / ${sum.optional99Total}</strong></div>
@@ -6475,11 +6482,14 @@
         <div class="sm-metric"><span>1st-Place Races</span><strong>${sum.racesWon} / ${sum.racesTotal} ${sum.racesAllFirstPlace ? '✓ 1st' : '⚠'}</strong></div>
         <div class="sm-metric"><span>Race Challenges Gold</span><strong>${sum.raceChallengesGold} / ${sum.raceChallengesTotal}</strong></div>
         <div class="sm-metric"><span>Drone Time Trials</span><strong>${sum.droneRoutesDone} / ${sum.droneRoutesTotal}</strong></div>
+        <div class="sm-metric" title="${esc(mcTip)}"><span>Map Checkmarks</span><strong>${mcDone} / ${mcTotal} ${mcDone >= mcTotal ? '✓' : '⚠'}</strong></div>
+        <div class="sm-metric" title="Registered gang operations synced across Enterprises, Discovery FlagState & Stats"><span>Gang Map Sync</span><strong>${gangsSync} / ${gangsReg} ${gangsReg === 0 || gangsSync >= gangsReg ? '✓' : '⚠'}</strong></div>
       </div>
       <div class="row sm-actions">
-        <button class="btn primary" data-act="sm-preset" data-mode="all" ${allComplete && !pick ? 'disabled' : ''}>${allComplete ? 'All 99 Side Missions, Races & 100% Complete' : 'Complete All 99 Side Missions, 1st-Place Races & 100% Checklist'}</button>
+        <button class="btn primary" data-act="sm-preset" data-mode="all" ${allComplete && !pick ? 'disabled' : ''}>${allComplete ? 'All 99 Side Missions, Races, Map Checkmarks & 100% Complete' : 'Complete All 99 Side Missions, Races, Map Checkmarks & 100%'}</button>
         <button class="btn small" data-act="sm-preset" data-mode="missions99" ${sum.totalOptionalDone >= sum.totalOptionalTotal && sum.ambientObjectivesDone >= sum.ambientObjectivesTotal ? 'disabled' : ''}>Complete All 99 Side Missions</button>
         <button class="btn small" data-act="sm-preset" data-mode="races" ${sum.racesAllFirstPlace ? 'disabled' : ''}>1st-Place All Races & Time Trials</button>
+        <button class="btn small" data-act="sm-preset" data-mode="mapcheckmarks" ${mapAllDone ? 'disabled' : ''}>Complete Map Checkmarks & Gang Sync</button>
         ${pick ? '<button class="btn small" data-act="sm-clear">Clear PS5 Pick</button>' : ''}
       </div>
       ${stagedDesc ? `<div class="callout">${esc(stagedDesc)} Save edits to apply.</div>` : ''}
@@ -8630,9 +8640,10 @@
       cp.hoops && {label: 'Basketball hoops: all', value: '', newValue: 'scored'},
       cp.vehicles && {label: cp.vehicles.count === 'all' ? 'Vehicle compendium: every vehicle' : 'Vehicle compendium: up to 200 base models', value: '', newValue: 'discovered'},
       cp.collectibles && {label: 'Collectibles: ' + cp.collectibles.categories.join(', '), value: '', newValue: 'found'},
-      cp.sidemissions && {label: cp.sidemissions.mode === 'all' ? 'PS5: All 99 side missions, 1st-place races & 100% checklist'
+      cp.sidemissions && {label: cp.sidemissions.mode === 'all' ? 'PS5: All 99 side missions, 1st-place races, map checkmarks & 100% checklist'
         : cp.sidemissions.mode === 'missions99' ? 'PS5: All 99 side missions & sub-tasks'
         : cp.sidemissions.mode === 'races' ? 'PS5: 1st-place all races, race challenges & drone trials'
+        : cp.sidemissions.mode === 'mapcheckmarks' ? 'PS5: Verified map checkmarks & 3-way Gang Operations sync'
         : `PS5: ${(cp.sidemissions.hashes || []).length} selected side missions`, value: '', newValue: 'completed + audited'},
       cp.awards && {label: 'Profile awards: all ' + (S.trophies[s.file]?.awards?.of ?? 54), value: S.trophies[s.file]?.awards?.done ?? '', newValue: 'completed'},
       ...Object.keys(cp.storyFixes || {}).filter(k => cp.storyFixes[k]).map(k => ({label: 'Story fix: ' + (S.comp[s.file]?.storyFixes?.fixes?.find(f => f.key === k)?.name || k), value: '', newValue: 'applied'})),
@@ -9070,9 +9081,13 @@
     if (a === 'trophy-set-all') { setAllTrophies(S.slot); return; }
     if (a === 'sm-preset') {
       const s = slotOf(S.slot), d = draftOf(s.file).completion, mode = b.dataset.mode;
-      d.sidemissions = mode === 'all' ? {mode: 'all', include_subtasks: true, include_races: true, include_checklist: true}
-        : mode === 'missions99' ? {mode: 'missions99', include_subtasks: true, include_races: false, include_checklist: false}
-        : {mode: 'races', include_subtasks: false, include_races: true, include_checklist: false};
+      d.sidemissions = mode === 'all'
+        ? {mode: 'all', include_subtasks: true, include_races: true, include_checklist: true, include_map_checkmarks: true, include_gang_sync: true}
+        : mode === 'missions99'
+        ? {mode: 'missions99', include_subtasks: true, include_races: false, include_checklist: false, include_map_checkmarks: false, include_gang_sync: false}
+        : mode === 'mapcheckmarks'
+        ? {mode: 'mapcheckmarks', include_subtasks: false, include_races: false, include_checklist: false, include_map_checkmarks: true, include_gang_sync: true}
+        : {mode: 'races', include_subtasks: false, include_races: true, include_checklist: false, include_map_checkmarks: false, include_gang_sync: false};
       S.mainKey = ''; renderMain(); renderPending(); renderCounts();
       return;
     }

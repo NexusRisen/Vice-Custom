@@ -95,6 +95,7 @@ SEC_DISCOVERY = tasks.SEC_DISCOVERY          # 0x940e954d Discovery
 SEC_AMBIENT = tasks.SEC_AMBIENT              # 0x86572177 ScriptAmbientObjective
 SEC_POOLS = activities2.POOLS                # 0xba7a26ca ContentPools
 SEC_PERSISTENT = activities2.SCRIPT_PERSISTENT  # 0xc5c89169 ScriptContentPersistent
+SEC_ENTERPRISES = gangs.SEC_ENTERPRISES      # 0xdee848ca Enterprises
 
 SCRIPT_WRAP = '$0x24d043f2'
 SCRIPT_INNER = '$0x45a134ec'
@@ -112,10 +113,148 @@ K_AO_STATE = '$0x53261866'
 AO_STATE_COMPLETED = 3
 AO_FLAG_DONE_MASK = 0x41                     # 65 (verified across completed PS5 AOs)
 
-K_DISC_FLAGSTATE = fl.key('FlagState')       # $0xc612dc38
+K_DISC_FLAGSTATE = fl.key('FlagState')       # $0xe7c7e525
 K_DISC_NAME = fl.key('Name')                 # $0xacec22be
 K_DISC_FLAGS = fl.key('StateFlags')          # $0x56df0684
-DISC_FLAG_DONE = 0x80                        # 128
+DISC_FLAG_ACTIVE = 0x40                      # 64 (active/new blip badge)
+DISC_FLAG_DONE = 0x80                        # 128 (completed/cleared/checked)
+
+# Shooting range ContentPools medal unlocks (verified joaat, PS5 SARC0000)
+RANGE_BRONZE = fl.joaat('passed_bronze')     # 0x9d6d8fb4
+RANGE_SILVER = fl.joaat('passed_silver')     # 0xc9640383
+RANGE_GOLD = fl.joaat('passed_gold')         # 0x8e75a817
+RANGE_MEDALS = (activities2.FINISHED, RANGE_BRONZE, RANGE_SILVER, RANGE_GOLD)
+
+# All 12 Shooting Range ContentPools + all 42 exact 64-bit ContentIds (verified from PS5 100% SARC0000)
+SHOOTING_RANGE_POOLS = {
+    0x04568609: (1266998497607000677, 6342875203752408810, 7112492926169769459, 17755525892020059654),
+    0x221f58b9: (2908334972579631325, 4286371680943094641, 16522880508720091561),
+    0x29599ac6: (6850977082086619714, 9192273206800276847, 13058373672855897417, 18234754049824416322),
+    0x497a0275: (383217073626607894, 4093830732807198962, 9592705838641115843, 12518284252023920304),
+    0x63acff42: (10557320226159751714, 16150325733209210039, 16602979514217345571, 16888870782849082784),
+    0x757835cd: (1269590257762147020, 2399550262736985747, 10345690698236803592),
+    0x7dd2739b: (3955991114221052024, 10223261383821064265, 14598885440337317649),
+    0xb3583c6e: (3909298865207905063, 9245209368774687383, 10900087899059952685, 12599801405407404151),
+    0xb4f50292: (1541248851683874159, 4988272920934956961, 5947786715749315982),
+    0xd18158f7: (8229224806223751813, 10443663353677035379, 12798492895183194883),
+    0xe4621753: (12372877472561642149, 12717927685298038575, 15480239481353023918),
+    0xeafc3832: (2885215567372060597, 3255546525470252280, 8243069277582074320, 11545445617655797326),
+}
+
+# Verified PS5 Discovery.FlagState map blip hashes (63 activity blips across ranges, trials, race hubs, meditations, pool, golf)
+SHOOTING_RANGE_BLIPS = (
+    0x40848eaf,  # 3-Point Range
+    0x0404506d,  # Alien Range
+    0x32468987,  # Compound Range
+    0x56ef80e6,  # Cops & Robbers Range
+    0x6de7f4b9,  # Free Fire Range
+    0x6f1dfc45,  # Hook Range
+    0x7612350f,  # Hunting Range
+    0xabd9ef40,  # Loop Range
+    0xdf428bda,  # Market Range
+    0x1a8bccca,  # Maze Range
+    0x7b86b5d0,  # Saloon Range
+    0x687b69e4,  # Villa Range
+    0xd9449166,  # Zombie Range
+)
+RACE_CHALLENGE_BLIPS = (
+    0xee369c24,  # Cycling Trial
+    0xed11f1e5,  # Dirt Track Trial (acrc_tmc_mx)
+    0x9702770e,  # Drag Trial
+    0xcffa0472,  # Dragway Trial
+    0x0ece52ce,  # Hill Climb Trial
+    0x025f4f0d,  # Oval Trial
+    0x47138630,  # Raceway Trial (1)
+    0x6fff74b8,  # Raceway Trial (2)
+    0xfbc2fc24,  # Speedway Trial
+    0x44921520,  # Swamp Run Trial
+    0xff0ca0e9,  # Air Time Stunt Run
+    0x92e57720,  # BMX Stunt Run
+    0x29ebe70a,  # Motocross Stunt Run
+)
+RACE_HUB_BLIPS = (
+    0x534de859,  # Oval Track Races (acrdr_hub_mud)
+    0xf13dbbb8,  # Dirt Track Races (acrdr_hub_mx)
+    0x1b03afde,  # Elimination Races (acrdr_hub_ham)
+    0xda361677,  # Keep It PG Races (acrsr_hub_gr)
+    0xc36784c5,  # Supercar Races (acrsr_hub_grc)
+    0xb0205e37,  # Superbike Races (acrsr_hub_grb)
+    0xa14a79ca,  # Raceway Introduction
+)
+MEDITATION_BLIPS = (
+    0xf86abe86,  # Jutting Cliff Meditation
+    0x15187901,  # Red Rocks Meditation
+    0x2fff33f2,  # Seaside Meditation
+    0x801fd042,  # Smooth Sand Meditation
+    0xd47c7bc2,  # Swamp Meditation
+    0xe6ea3151,  # Water Wheel Meditation
+    0xd8f106eb,  # Waterfall Meditation
+    0x1ff61108,  # Worn Stone Meditation
+)
+POOL_BLIPS = (
+    0x0bdac1fa,  # Pool - Dalton Island
+    0x36847191,  # Pool - Delights
+    0xb8a80116,  # Pool - Grand Majestic
+    0x1ba69a41,  # Pool - Isla Tropical
+    0xd644ae95,  # Pool - Jacob's Tavern
+    0xc6e1b959,  # Pool - Kowaachobee
+    0xeb28ff69,  # Pool - Pegassi Residences
+    0x6a857d2a,  # Pool - Riquezas Keys
+    0xfbd419b5,  # Pool - Rusty Anchor
+    0x6b397be2,  # Pool - Sands Of Time
+    0xd2d4caff,  # Pool - Skeeter's Bar
+    0xc489c7ce,  # Pool - The Sumerian Hotel
+    0x283796a6,  # Pool - The Thirsty Wolf
+    0x1f3987ba,  # Pool - The White Clam
+    0x87abc264,  # Pool - Tiki Touchdown
+    0x4d7eef27,  # Pool - Tisha-Wocka Flea Market
+    0x82aa1e47,  # Pool - Zotico's
+)
+GOLF_BLIPS = (
+    0x5b2f2226,  # Dino Golf
+    0xa89e2559,  # Frontier Adventure Golf
+    0x79fd92f9,  # King Gator Adventure Golf
+    0x51002680,  # Leaf Links Golf Course
+    0x7d5dbff4,  # Mount Hailes Golf Course
+)
+ACTIVITY_MAP_BLIPS = (
+    SHOOTING_RANGE_BLIPS
+    + RACE_CHALLENGE_BLIPS
+    + RACE_HUB_BLIPS
+    + MEDITATION_BLIPS
+    + POOL_BLIPS
+    + GOLF_BLIPS
+)
+DRONE_MAP_BLIPS = (
+    0xe5a6d40c,  # Ambrosia (act_drn_aac)
+    0xd8bb47df,  # Balsero (act_drn_bty)
+    0xc6b06619,  # Buckskin Swamp (act_drn_bs)
+    0x0112749f,  # Capri (act_drn_c)
+    0xaf48437d,  # Dalton Island (act_drn_dai)
+    0xcb58092b,  # Downtown (act_drn_d)
+    0xaa003741,  # Draper Island (act_drn_di)
+    0xa412baa1,  # Hamlet (act_drn_h)
+    0x7363d940,  # Millport (act_drn_m)
+    0x00ad684e,  # Moreau Sawmill (act_drn_ms)
+    0x5d0888ef,  # Port Gellhorn (act_drn_pg)
+    0x99cb7e2c,  # Vice Beach (act_drn_vb)
+    0x63809753,  # Waning Sands (act_drn_ws)
+    0x4d10ea8c,  # Watson Bay (act_drn_wb)
+)
+
+# 18 active AmbientObjectives verified completed (State=3, Flags=1089=0x441, non-story) in PS5 100% SARC0000;
+# upgraded ONLY when already present in the save's ScriptAmbientObjective table (never fabricated on early saves).
+VERIFIED_ACTIVE_AOS = (
+    0x0c98115c, 0x3c4716c9, 0x40d5dcc2, 0x51f19d2a, 0x54de21eb, 0x5adb77ea,
+    0x7a40ecb0, 0x85808673, 0x85bc816b, 0x8a0c5e29, 0x9851fab4, 0xa3806da0,
+    0xa9b30008, 0xad8fd465, 0xbba97098, 0xd3f4235d, 0xe698dbf6, 0xf4855efb,
+)
+AO_FLAG_VERIFIED_MASK = 0x441                # 1089 (0x400 | 0x41, verified on all 18 in PS5 SARC0000)
+
+# Enterprises (0xdee848ca) status constants for 3-way Gang Operations map checkmark sync
+ENT_ST_CLEARED_BASE = 0x8ba                  # discovered (0x10) | hit (0x80) | cleared (0x800) | base flags (0x2a); preserves tip (0x04) -> 0x8be
+ENT_ST_TRANSIENT = 0x400                     # transient post-clear flag stripped to match settled PS5 saves
+DISC_GANG_TRANSIENT = 0xc00                  # transient FlagState bits (0x400 | 0x800) stripped to settle at 0x380 / 0x280
 
 # Race placement hashes (verified joaat)
 RACE_FINISHED = activities2.FINISHED         # 0x5bf7f75e
@@ -138,7 +277,7 @@ RACING_POOL_IDS = frozenset((
 DRONE_POOL_ID = 0x49400941                   # droneracing (results live in Stats; only strip dnf/failed)
 
 NON_PS5_SOURCES = frozenset(('xbox', 'victory', 'whiplash'))
-VALID_MODES = frozenset(('all', 'missions99', 'races', 'selected'))
+VALID_MODES = frozenset(('all', 'missions99', 'races', 'mapcheckmarks', 'selected'))
 
 # Pre-indexed manifest lookups (all hashes normalized to uint32)
 ALL_SGC_ITEMS = SMD.OPTIONAL_99 + SMD.SUB_TASKS
@@ -341,6 +480,123 @@ def _read_race_status(s, st):
     }
 
 
+def _read_map_checkmarks_status(s, st, disc_map, ao_map, ao_active):
+    """Read live PS5 map checkmark status: Liquor robberies (14), Shooting Range ContentPools
+    (12 pools / 42 gold tiers), Activity FlagState blips (63), Verified active AOs (18), and
+    3-way Gang Operations sync (for operations already registered in Enterprises)."""
+    # 1. Liquor stores (14)
+    liquor_ids = [x[0] for x in robberies.LOCATIONS if x[1] == 'liquor']
+    liquor_done = sum(1 for h in liquor_ids if (disc_map.get(h) or 0) & robberies.FULL)
+
+    # 2. Shooting Range ContentPools (12 pools / 42 Gold ContentIds)
+    range_pools_done = 0
+    range_tiers_done = 0
+    range_tiers_total = sum(len(cids) for cids in SHOOTING_RANGE_POOLS.values())
+    ptxt = _try_section_text(s, SEC_POOLS)
+    if ptxt is not None:
+        try:
+            cp_list = json.loads(ptxt)[fl.CODE][fl.key(SEC_POOLS)][fl.key(activities2.K_POOL_STATES)]
+            cp_by_key = {int(p['$key'], 16): p for p in cp_list}
+            for pk, cids in SHOOTING_RANGE_POOLS.items():
+                pobj = cp_by_key.get(pk)
+                if not pobj:
+                    continue
+                pairs = {
+                    (int(x[fl.key(activities2.K_CONTENT_ID)]), int(x[fl.key(activities2.K_UNLOCK)]['$data'], 16))
+                    for x in pobj.get(fl.key(activities2.K_CONTENT_UNLOCKS), [])
+                }
+                bad = any(u in RACE_BAD_UNLOCKS for _, u in pairs)
+                pool_ok = not bad
+                for cid in cids:
+                    if all((cid, u) in pairs for u in RANGE_MEDALS):
+                        range_tiers_done += 1
+                    else:
+                        pool_ok = False
+                if pool_ok:
+                    range_pools_done += 1
+        except Exception:
+            pass
+
+    # 3. Activity Map-Blip FlagState hashes (63 blips: 0x80 set and stale 0x40 cleared)
+    blips_done = sum(
+        1 for h in ACTIVITY_MAP_BLIPS
+        if h in disc_map and (disc_map[h] & DISC_FLAG_DONE) and not (disc_map[h] & DISC_FLAG_ACTIVE)
+    )
+
+    # 4. Verified active AOs (18 non-story AOs upgraded only if present in the save)
+    ver_ao_present = [h for h in VERIFIED_ACTIVE_AOS if h in ao_map]
+    ver_ao_done = sum(
+        1 for h in ver_ao_present
+        if ao_map[h]['state'] == AO_STATE_COMPLETED and bool(ao_map[h]['flags'] & AO_FLAG_DONE_MASK) and h not in ao_active
+    )
+
+    # 5. Gang Operations 3-way sync (all gang locations already registered in Enterprises)
+    gangs_reg_total = 0
+    gangs_reg_synced = 0
+    ent_txt = _try_section_text(s, SEC_ENTERPRISES)
+    if ent_txt is not None:
+        try:
+            ent = fl.payload(ent_txt, SEC_ENTERPRISES)
+            ent_data = {e[gangs.K_ID] & fl.M32: e for e in ent.get(gangs.K_DATA, [])}
+            for name, gang_key, _, _, _ in gangs.LOCATIONS:
+                if gang_key is None:
+                    continue
+                h = gangs._owner(name)
+                rec = ent_data.get(h)
+                if rec is None:
+                    continue
+                gangs_reg_total += 1
+                st_bits = rec.get(gangs.K_STATUS, 0)
+                tks = rec.get(gangs.K_TASKS) or []
+                ent_ok = (
+                    (st_bits & (gangs.ST_DISCOVERED | gangs.ST_HIT | gangs.ST_CLEARED))
+                    == (gangs.ST_DISCOVERED | gangs.ST_HIT | gangs.ST_CLEARED)
+                    and not (st_bits & ENT_ST_TRANSIENT)
+                    and bool(rec.get(fl.key('TasksUnlocked')))
+                    and all(t.get(gangs.K_TASK_RESOLVED) for t in tks)
+                )
+                fs_v = disc_map.get(h)
+                fs_ok = (
+                    fs_v is not None
+                    and (fs_v & (gangs.FS_DISCOVERED | gangs.FS_CLEARED)) == (gangs.FS_DISCOVERED | gangs.FS_CLEARED)
+                    and not (fs_v & DISC_GANG_TRANSIENT)
+                )
+                st_ok = (
+                    bool(st.value('ganglocationdiscovered', 0, h))
+                    and bool(st.value('ganglocationcleared', 0, h))
+                    and (st.value('successfulhits', 0, h) or 0) >= 1
+                )
+                if ent_ok and fs_ok and st_ok:
+                    gangs_reg_synced += 1
+        except Exception:
+            pass
+
+    all_verified_done = (
+        liquor_done == len(liquor_ids)
+        and range_pools_done == len(SHOOTING_RANGE_POOLS)
+        and blips_done == len(ACTIVITY_MAP_BLIPS)
+        and ver_ao_done == len(ver_ao_present)
+    )
+    all_gangs_synced = gangs_reg_synced == gangs_reg_total
+    return {
+        'liquorDone': liquor_done,
+        'liquorTotal': len(liquor_ids),
+        'rangePoolsDone': range_pools_done,
+        'rangePoolsTotal': len(SHOOTING_RANGE_POOLS),
+        'rangeTiersDone': range_tiers_done,
+        'rangeTiersTotal': range_tiers_total,
+        'activityBlipsDone': blips_done,
+        'activityBlipsTotal': len(ACTIVITY_MAP_BLIPS),
+        'verifiedAosDone': ver_ao_done,
+        'verifiedAosPresent': len(ver_ao_present),
+        'gangsRegisteredSynced': gangs_reg_synced,
+        'gangsRegisteredTotal': gangs_reg_total,
+        'allVerifiedDone': all_verified_done,
+        'allGangsSynced': all_gangs_synced,
+        'allDone': all_verified_done and all_gangs_synced,
+    }
+
+
 def _enrich_item(item, sgc_map, ao_map, ao_active, disc_map, st):
     h = int(item['hash'], 16)
     sgc_type = sgc_map.get(h)
@@ -416,6 +672,7 @@ def read(b, platform_info=None):
         })
 
     race_status = _read_race_status(s, st)
+    map_status = _read_map_checkmarks_status(s, st, disc_map, ao_map, ao_active)
     cl = checklist.read(b, items=False)
     cl_done = sum(1 for ln in cl['lines'] if ln.get('done'))
 
@@ -464,6 +721,15 @@ def read(b, platform_info=None):
             'checklistDoneLines': cl_done,
             'checklistTotalLines': len(cl['lines']),
             'overall': cl['overall'].get('stored'),
+            'liquorDone': map_status['liquorDone'],
+            'liquorTotal': map_status['liquorTotal'],
+            'rangePoolsDone': map_status['rangePoolsDone'],
+            'rangePoolsTotal': map_status['rangePoolsTotal'],
+            'activityBlipsDone': map_status['activityBlipsDone'],
+            'activityBlipsTotal': map_status['activityBlipsTotal'],
+            'gangsSynced': map_status['gangsRegisteredSynced'],
+            'gangsRegistered': map_status['gangsRegisteredTotal'],
+            'mapCheckmarksAllDone': map_status['allDone'],
         },
         'filters': {
             'givers': sorted({m['giver'] for m in missions_99}),
@@ -477,6 +743,7 @@ def read(b, platform_info=None):
         'subTasks': sub_tasks,
         'ambientObjectives': named_aos,
         'races': race_status,
+        'mapCheckmarks': map_status,
         'manifestCounts': dict(SMD.MANIFEST_COUNTS),
     }
 
@@ -703,6 +970,464 @@ def _edit_script_persistent_races(txt):
     return fl.splice(txt, arr_s, arr_e, b'[' + b','.join(entries) + b']'), added, upgraded
 
 
+def _edit_shooting_range_pools(txt):
+    """Upsert all 12 Shooting Range ContentPools (42 exact Gold ContentIds from PS5 SARC0000),
+    stripping dnf/failed unlocks and keeping contentPoolStates sorted by unsigned 32-bit $key."""
+    doc = json.loads(txt)
+    pools_list = doc[fl.CODE][fl.key(SEC_POOLS)][fl.key(activities2.K_POOL_STATES)]
+    k_unlocks = fl.key(activities2.K_CONTENT_UNLOCKS)
+    k_cid = fl.key(activities2.K_CONTENT_ID)
+    k_u = fl.key(activities2.K_UNLOCK)
+
+    by_key = {int(p['$key'], 16): p for p in pools_list}
+    pools_added = 0
+    pairs_added = 0
+    pairs_stripped = 0
+
+    for pk, known_cids in sorted(SHOOTING_RANGE_POOLS.items()):
+        pobj = by_key.get(pk)
+        if pobj is None:
+            new_pairs = [
+                {k_cid: cid, k_u: {'$data': '0x%08x' % u}}
+                for cid in known_cids
+                for u in RANGE_MEDALS
+            ]
+            pobj = {'$key': '0x%08x' % pk, '$0x9147ec30': [], k_unlocks: new_pairs}
+            by_key[pk] = pobj
+            pools_added += 1
+            pairs_added += len(new_pairs)
+        else:
+            raw_pairs = pobj.get(k_unlocks, [])
+            clean = []
+            held = set()
+            existing_cids = []
+            for entry in raw_pairs:
+                cid = int(entry[k_cid])
+                u = int(entry[k_u]['$data'], 16)
+                if u in RACE_BAD_UNLOCKS:
+                    pairs_stripped += 1
+                    continue
+                if (cid, u) not in held:
+                    held.add((cid, u))
+                    clean.append(entry)
+                if cid not in existing_cids:
+                    existing_cids.append(cid)
+            all_cids = list(dict.fromkeys(list(known_cids) + existing_cids))
+            added_here = 0
+            for cid in all_cids:
+                for u in RANGE_MEDALS:
+                    if (cid, u) not in held:
+                        held.add((cid, u))
+                        clean.append({k_cid: cid, k_u: {'$data': '0x%08x' % u}})
+                        added_here += 1
+            if added_here or len(clean) != len(raw_pairs):
+                pobj[k_unlocks] = clean
+                pairs_added += added_here
+
+    if not pools_added and not pairs_added and not pairs_stripped:
+        return txt, 0, 0, 0
+
+    doc[fl.CODE][fl.key(SEC_POOLS)][fl.key(activities2.K_POOL_STATES)] = [
+        by_key[k] for k in sorted(by_key)
+    ]
+    return json.dumps(doc, separators=(',', ':')).encode('utf-8'), pools_added, pairs_added, pairs_stripped
+
+
+def _edit_activity_discovery_flags(txt):
+    """Ensure all 63 verified activity map blips (13 shooting ranges, 13 race challenges,
+    7 race hubs incl. Oval Track Races, 8 meditations, 17 pool tables, 5 golf courses)
+    have FlagState bit 0x80 set with stale 0x40 cleared, and normalize any present
+    Drone Venue blips to 0x80 (matching post-PS5-reload state)."""
+    fs_s, fs_e = fl.walk(txt, fl.CODE, fl.key(SEC_DISCOVERY), K_DISC_FLAGSTATE)
+    act_set = set(ACTIVITY_MAP_BLIPS)
+    drone_set = set(DRONE_MAP_BLIPS)
+    entries = []
+    seen = set()
+    updated = 0
+    appended = 0
+
+    for es, ee in fl.elements(txt, fs_s):
+        raw = txt[es:ee]
+        obj = json.loads(raw)
+        h = int(obj[K_DISC_NAME]['$data'], 16)
+        flags = int(obj[K_DISC_FLAGS])
+        seen.add(h)
+        if h in act_set or h in drone_set:
+            new_flags = (flags & ~DISC_FLAG_ACTIVE) | DISC_FLAG_DONE
+            if new_flags != flags:
+                raw = b'{"%s":{"$data":"0x%08x"},"%s":%d}' % (K_DISC_NAME.encode(), h, K_DISC_FLAGS.encode(), new_flags)
+                updated += 1
+        entries.append(raw)
+
+    for h in ACTIVITY_MAP_BLIPS:
+        if h not in seen:
+            seen.add(h)
+            entries.append(b'{"%s":{"$data":"0x%08x"},"%s":%d}' % (K_DISC_NAME.encode(), h, K_DISC_FLAGS.encode(), DISC_FLAG_DONE))
+            appended += 1
+
+    if not updated and not appended:
+        return txt, 0, 0
+    return fl.splice(txt, fs_s, fs_e, b'[' + b','.join(entries) + b']'), updated, appended
+
+
+def _edit_verified_active_aos(txt):
+    """Upgrade any of the 18 SARC0000-verified non-story active AmbientObjectives that are
+    already present in the save to State=3, Flags|=0x441 (1089), and prune from $0x94a3467d."""
+    ver_set = set(VERIFIED_ACTIVE_AOS)
+    list_s, list_e = fl.walk(txt, SCRIPT_WRAP, fl.key(SEC_AMBIENT), SCRIPT_INNER, K_AO_LIST)
+    entries = []
+    completed_ids = set()
+    upgraded = 0
+
+    for es, ee in fl.elements(txt, list_s):
+        raw = txt[es:ee]
+        obj = json.loads(raw)
+        h = int(obj[K_AO_ID]['$data'], 16)
+        state = int(obj[K_AO_STATE])
+        flags = int(obj[K_AO_FLAGS])
+        tval = int(obj[K_AO_TIME])
+        if h in ver_set:
+            new_flags = flags | AO_FLAG_VERIFIED_MASK
+            if state != AO_STATE_COMPLETED or new_flags != flags:
+                raw = (
+                    b'{"%s":{"$data":"0x%08x"},"%s":%d,"%s":%d,"%s":%d}'
+                    % (K_AO_ID.encode(), h, K_AO_TIME.encode(), tval, K_AO_FLAGS.encode(), new_flags,
+                       K_AO_STATE.encode(), AO_STATE_COMPLETED)
+                )
+                upgraded += 1
+            completed_ids.add(h)
+        elif state == AO_STATE_COMPLETED:
+            completed_ids.add(h)
+        entries.append(raw)
+
+    if upgraded:
+        txt = fl.splice(txt, list_s, list_e, b'[' + b','.join(entries) + b']')
+
+    act_s, act_e = fl.walk(txt, SCRIPT_WRAP, fl.key(SEC_AMBIENT), SCRIPT_INNER, K_AO_ACTIVE)
+    kept_active = []
+    removed_active = 0
+    for es, ee in fl.elements(txt, act_s):
+        raw = txt[es:ee]
+        obj = json.loads(raw)
+        h = int(obj[K_AO_ID]['$data'], 16)
+        if h in completed_ids:
+            removed_active += 1
+        else:
+            kept_active.append(raw)
+
+    if removed_active:
+        txt = fl.splice(txt, act_s, act_e, b'[' + b','.join(kept_active) + b']')
+
+    return txt, upgraded, removed_active
+
+
+def _apply_map_checkmarks(b):
+    """Part 1 (Verified/Safe PS5 Map Checkmarks):
+      - All 14 Liquor Stores (+ any remaining Banks, Payday Loans, Jewelry, Pawn, Convenience, Vaults)
+      - All 12 Shooting Range ContentPools + 42 exact Gold ContentIds
+      - All 63 Activity Map-Blip FlagState hashes (incl. Oval Track Races 0x534de859) -> 0x80
+      - Present SARC0000-verified active AmbientObjectives (up to 18) -> State=3, Flags|=0x441"""
+    out = b
+    log = []
+
+    # 1. Robberies including all 14 Liquor Stores (guard for minimal synthetic saves without robbery stats)
+    s0 = fl.Save(out)
+    st0 = fl.Stats(s0.text(fl.STATS))
+    if st0.row(robberies.FULLYHIT, 'liquorstorerobberylocations') is not None:
+        nb, rlog = robberies.apply(out, {'lines': 'all', 'stickups': 'convenience_liquor'})
+        if rlog:
+            out = nb
+            locs_upd = sum(1 for x in rlog if x.get('what') == 'location')
+            log.append({
+                'what': 'map_robberies_liquor',
+                'label': 'Map checkmarks: robberies & all 14 liquor stores',
+                'from': '',
+                'to': '%d locations flagged (0x80080/0x80680)' % locs_upd if locs_upd else 'counters synced',
+            })
+
+    # 2. Shooting Range ContentPools + Activity FlagState + Verified active AOs
+    s = fl.Save(out)
+    changed = False
+
+    ptxt = _try_section_text(s, SEC_POOLS)
+    if ptxt is not None:
+        ptxt2, p_add, u_add, u_strip = _edit_shooting_range_pools(ptxt)
+        if ptxt2 != ptxt:
+            s.set_text(SEC_POOLS, ptxt2)
+            changed = True
+            log.append({
+                'what': 'map_shooting_range_pools',
+                'label': 'Map checkmarks: 12 shooting range ContentPools (42 Gold tiers)',
+                'from': '',
+                'to': '+%d pools, +%d medal unlocks%s'
+                      % (p_add, u_add, (', -%d dnf/failed' % u_strip) if u_strip else ''),
+            })
+
+    dtxt = _try_section_text(s, SEC_DISCOVERY)
+    if dtxt is not None:
+        dtxt2, d_upd, d_app = _edit_activity_discovery_flags(dtxt)
+        if dtxt2 != dtxt:
+            s.set_text(SEC_DISCOVERY, dtxt2)
+            changed = True
+            log.append({
+                'what': 'map_activity_blips',
+                'label': 'Map checkmarks: 63 activity & race hub Discovery blips (0x80)',
+                'from': '',
+                'to': '+%d added, %d updated' % (d_app, d_upd),
+            })
+
+    aotxt = _try_section_text(s, SEC_AMBIENT)
+    if aotxt is not None:
+        aotxt2, ao_upd, ao_pruned = _edit_verified_active_aos(aotxt)
+        if aotxt2 != aotxt:
+            s.set_text(SEC_AMBIENT, aotxt2)
+            changed = True
+            log.append({
+                'what': 'map_verified_aos',
+                'label': 'Map checkmarks: verified active ambient objectives cleared',
+                'from': '',
+                'to': '%d completed, %d removed from active list' % (ao_upd, ao_pruned),
+            })
+
+    if changed:
+        out = s.build()
+    return out, log
+
+
+def _apply_gang_map_sync(b):
+    """Part 2 (PS5 Gang Operations 3-Way Map Checkmarks Sync):
+    Syncs every gang operation already registered in Enterprises (0xdee848ca) across
+    Enterprises, Discovery.FlagState (0x380/0x280), Stats (discovered/cleared/hits +
+    per-gang & allgangs counters), and completed Discovery gang categories. Never invents
+    unregistered Enterprises records (preserving real TipIds & Tasks)."""
+    s = fl.Save(b)
+    ent_txt = _try_section_text(s, SEC_ENTERPRISES)
+    disc_txt = _try_section_text(s, SEC_DISCOVERY)
+    if ent_txt is None or disc_txt is None:
+        return b, []
+
+    st = fl.Stats(s.text(fl.STATS))
+    if st.row('ganglocationscleared', 'allgangs') is None:
+        return b, []
+
+    ent_doc = json.loads(ent_txt)
+    ent_root = ent_doc[fl.CODE][fl.key(SEC_ENTERPRISES)]
+    ent_data = ent_root.get(gangs.K_DATA, [])
+    ent_by_id = {e[gangs.K_ID] & fl.M32: e for e in ent_data}
+
+    k_tasks_unlocked = fl.key('TasksUnlocked')
+    gang_by_owner = {}
+    for name, gang_key, _, _, _ in gangs.LOCATIONS:
+        if gang_key is not None:
+            gang_by_owner[gangs._owner(name)] = gang_key
+
+    # 1. Update Enterprises records & collect target Discovery.FlagState masks
+    fs_targets = {}
+    ent_changed = 0
+    synced_gangs = set()
+    synced_owners = []
+
+    for h, gang_key in gang_by_owner.items():
+        rec = ent_by_id.get(h)
+        if rec is None:
+            continue
+        synced_owners.append((h, gang_key))
+        synced_gangs.add(gang_key)
+
+        cur_st = int(rec.get(gangs.K_STATUS, 0))
+        new_st = (cur_st & ~ENT_ST_TRANSIENT) | ENT_ST_CLEARED_BASE
+        rec_dirty = False
+        if new_st != cur_st:
+            rec[gangs.K_STATUS] = new_st
+            rec_dirty = True
+        if not rec.get(k_tasks_unlocked):
+            rec[k_tasks_unlocked] = True
+            rec_dirty = True
+        for t in rec.get(gangs.K_TASKS) or []:
+            if not t.get(gangs.K_TASK_RESOLVED):
+                t[gangs.K_TASK_RESOLVED] = True
+                rec_dirty = True
+            if int(t.get(gangs.K_TASK_PROGRESS, 0)) < 1:
+                t[gangs.K_TASK_PROGRESS] = 1
+                rec_dirty = True
+        if rec_dirty:
+            ent_changed += 1
+
+        has_tip = bool(new_st & gangs.ST_TIP)
+        fs_targets[h] = (gangs.FS_TIP | gangs.FS_DISCOVERED | gangs.FS_CLEARED) if has_tip else (gangs.FS_DISCOVERED | gangs.FS_CLEARED)
+
+    if not synced_owners:
+        return b, []
+
+    # Mark active gangs known in Enterprises.GangsData
+    gang_q_by_key = {key: q for key, q, _, _ in gangs.GANGS}
+    known_qs = {gang_q_by_key[gk] for gk in synced_gangs if gk in gang_q_by_key}
+    for gd in ent_root.get(gangs.K_GANGS, []):
+        gid = gd.get(gangs.K_ID, 0) & fl.M32
+        if gid in known_qs and not gd.get(gangs.K_KNOWN):
+            gd[gangs.K_KNOWN] = True
+            ent_changed += 1
+
+    # 2. Update Discovery.FlagState (0x380 for tipped, 0x280 for untipped, clearing transient 0xc00)
+    fs_s, fs_e = fl.walk(disc_txt, fl.CODE, fl.key(SEC_DISCOVERY), K_DISC_FLAGSTATE)
+    fs_entries = []
+    fs_seen = set()
+    fs_updated = 0
+    fs_appended = 0
+
+    for es, ee in fl.elements(disc_txt, fs_s):
+        raw = disc_txt[es:ee]
+        obj = json.loads(raw)
+        h = int(obj[K_DISC_NAME]['$data'], 16)
+        flags = int(obj[K_DISC_FLAGS])
+        fs_seen.add(h)
+        if h in fs_targets:
+            want = fs_targets[h]
+            if flags & gangs.FS_TIP:
+                want |= gangs.FS_TIP
+            new_flags = (flags & ~DISC_GANG_TRANSIENT) | want
+            if new_flags != flags:
+                raw = b'{"%s":{"$data":"0x%08x"},"%s":%d}' % (K_DISC_NAME.encode(), h, K_DISC_FLAGS.encode(), new_flags)
+                fs_updated += 1
+        fs_entries.append(raw)
+
+    for h, _ in synced_owners:
+        if h not in fs_seen:
+            fs_seen.add(h)
+            fs_entries.append(b'{"%s":{"$data":"0x%08x"},"%s":%d}' % (K_DISC_NAME.encode(), h, K_DISC_FLAGS.encode(), fs_targets[h]))
+            fs_appended += 1
+
+    disc_new = disc_txt
+    if fs_updated or fs_appended:
+        disc_new = fl.splice(disc_txt, fs_s, fs_e, b'[' + b','.join(fs_entries) + b']')
+
+    # 3. Update Stats (per-location discovered/cleared/hits + per-gang & allgangs recounts)
+    stat_locs_updated = 0
+    for h, _ in synced_owners:
+        if st.row('ganglocationdiscovered', 0, h) is None:
+            continue
+        loc_dirty = False
+        if not st.value('ganglocationdiscovered', 0, h):
+            st.set('ganglocationdiscovered', 0, True, 'Gang op 0x%08x discovered' % h, h)
+            loc_dirty = True
+        if not st.value('ganglocationcleared', 0, h):
+            st.set('ganglocationcleared', 0, True, 'Gang op 0x%08x cleared' % h, h)
+            loc_dirty = True
+        hits = st.value('successfulhits', 0, h)
+        if hits is not None and hits < 1:
+            st.set('successfulhits', 0, 1, 'Gang op 0x%08x hit' % h, h)
+            loc_dirty = True
+        if loc_dirty:
+            stat_locs_updated += 1
+
+    # Recompute per-gang & allgangs floors from all locations (never lowering higher existing values)
+    per_gang_sums = {}
+    for name, gang_key, _, _, _ in gangs.LOCATIONS:
+        if gang_key is None:
+            continue
+        h = gangs._owner(name)
+        gsum = per_gang_sums.setdefault(gang_key, {'disc': 0, 'clr': 0, 'hits': 0, 'uhits': 0})
+        d_val = bool(st.value('ganglocationdiscovered', 0, h))
+        c_val = bool(st.value('ganglocationcleared', 0, h))
+        h_val = st.value('successfulhits', 0, h) or 0
+        gsum['disc'] += int(d_val)
+        gsum['clr'] += int(c_val)
+        gsum['hits'] += h_val
+        gsum['uhits'] += int(bool(h_val))
+
+    for gkey, q, display, _ in gangs.GANGS:
+        gsum = per_gang_sums.get(gkey, {'disc': 0, 'clr': 0, 'hits': 0, 'uhits': 0})
+        for base, want, label in (
+            ('ganglocationsdiscovered', gsum['disc'], '%s: operations discovered' % display),
+            ('ganglocationscleared', gsum['clr'], '%s: operations cleared' % display),
+            ('successfulhits', gsum['hits'], '%s: successful hits' % display),
+            ('uniquehits', gsum['uhits'], '%s: unique hits' % display),
+        ):
+            cur = st.value(base, q)
+            if cur is not None and cur < want:
+                st.set(base, q, want, label)
+
+    all_disc = sum(v['disc'] for v in per_gang_sums.values())
+    all_clr = sum(v['clr'] for v in per_gang_sums.values())
+    all_hits = sum(v['hits'] for v in per_gang_sums.values())
+    all_uhits = sum(v['uhits'] for v in per_gang_sums.values())
+    for base, want, label in (
+        ('ganglocationsdiscovered', all_disc, 'Gang operations discovered'),
+        ('ganglocationscleared', all_clr, 'Gang operations cleared'),
+        ('successfulhits', all_hits, 'Gang operations hit'),
+        ('uniquehits', all_uhits, 'Gang operations unique hits'),
+    ):
+        cur = st.value(base, 'allgangs')
+        if cur is not None and cur < want:
+            st.set(base, 'allgangs', want, label)
+    cur_all_clr = st.value('ganglocationscleared', 'allgangs')
+    if cur_all_clr is not None:
+        want_pct = fl.pct32(cur_all_clr, gangs.OF)
+        cur_pct = st.value('totalprogressmade', 'allgangs')
+        if cur_pct is not None and abs(cur_pct - want_pct) > 1e-5:
+            st.set('totalprogressmade', 'allgangs', want_pct, 'Gang operations, part of 100% completion')
+    checklist.refresh_overall(st)
+
+    st_txt, slog = st.apply()
+
+    # 4. Complete any partial Discovery gang/fronts category whose locations are now discovered/cleared
+    changed = False
+    if ent_changed:
+        s.set_text(SEC_ENTERPRISES, json.dumps(ent_doc, separators=(',', ':')).encode('utf-8'))
+        changed = True
+    if disc_new != disc_txt:
+        s.set_text(SEC_DISCOVERY, disc_new)
+        changed = True
+    if slog:
+        s.set_text(fl.STATS, st_txt)
+        changed = True
+
+    if not changed:
+        return b, []
+
+    out = s.build()
+
+    # Check if any gang/fronts partial Discovery category is ready to move to Discovered
+    s_cat = fl.Save(out)
+    d_names, d_recs = discovery._state(s_cat.text(SEC_DISCOVERY))
+    done_cats = set(d_names)
+    gang_cats_to_move = []
+    for gkey, _, _, cat_h in gangs.GANGS:
+        if cat_h in d_recs and cat_h not in done_cats:
+            mine = [gangs._owner(n) for n, gk, _, _, _ in gangs.LOCATIONS if gk == gkey and gangs._owner(n) in gangs._MAP]
+            if mine and all(h in fs_targets for h in mine):
+                gang_cats_to_move.append(cat_h)
+    if gangs.FRONTS_CATEGORY in d_recs and gangs.FRONTS_CATEGORY not in done_cats:
+        fronts = [gangs._owner(n) for n, _, kind, _, _ in gangs.LOCATIONS if kind == 'front' and gangs._owner(n) in gangs._MAP]
+        if fronts and all(h in fs_targets for h in fronts):
+            gang_cats_to_move.append(gangs.FRONTS_CATEGORY)
+
+    if gang_cats_to_move:
+        dt = s_cat.text(SEC_DISCOVERY)
+        root, _ = fl.walk(dt, fl.CODE, fl.key(SEC_DISCOVERY))
+        rs, re_ = fl.member(dt, root, discovery.K_RECORDS)
+        els = fl.elements(dt, rs)
+        drop = {d_recs[h]['index'] for h in gang_cats_to_move}
+        keep = [i for i in range(len(els)) if i not in drop]
+        dt = dt[:rs] + b'[' + b','.join(dt[els[i][0]:els[i][1]] for i in keep) + b']' + dt[re_:]
+        root, _ = fl.walk(dt, fl.CODE, fl.key(SEC_DISCOVERY))
+        ds, de = fl.member(dt, root, discovery.K_DISCOVERED)
+        toks = b','.join(b'{"$data":"0x%08x"}' % h for h in gang_cats_to_move)
+        dt = dt[:de - 1] + (b',' if de - ds > 2 else b'') + toks + dt[de - 1:]
+        s_cat.set_text(SEC_DISCOVERY, dt)
+        out = s_cat.build()
+
+    counted_synced = sum(1 for h, _ in synced_owners if h in gangs._MAP)
+    log = [{
+        'what': 'map_gang_sync',
+        'label': 'Map checkmarks: Gang operations 3-way sync (Enterprises + FlagState + Stats)',
+        'from': '',
+        'to': '%d / %d counted ops synced (%d Enterprises, +%d/%d FlagState, %d Stats)'
+              % (counted_synced, gangs.OF, ent_changed, fs_appended, fs_updated, stat_locs_updated),
+    }]
+    return out, log
+
+
 def _apply_races_first_place(b):
     """Enforce strict Completed + Victory + 1st Place (Rank = 1 / first = 0x6d65fff1)
     across all 41 races, all 6 race series groups, ContentPools, ScriptContentPersistent,
@@ -879,7 +1604,7 @@ def _apply_full_checklist(b):
          'level': 'full', 'unverified_ok': True, 'extras': ['unlocks']},
     )
     run_step('Basketball hoops (100/100)', hoops.apply, {'hoops': 'all'})
-    run_step('Robberies & vaults (banks, payday loans, smash n grabs, stick ups)', robberies.apply, {'lines': 'all'})
+    run_step('Robberies & vaults (banks, payday loans, smash n grabs, stick ups, liquor)', robberies.apply, {'lines': 'all', 'stickups': 'convenience_liquor'})
     run_step('Fencing thresholds (narcotics, jewelry, marked bills, vehicles)', fencing.apply, {'lines': 'all'})
     run_step('Gang operations checklist counter (39/39)', gangs.apply, {'counter_only': True})
     run_step('Challenges (80/80)', challenges.apply, {'categories': 'all'})
@@ -912,7 +1637,7 @@ def _apply_full_checklist(b):
 
 
 # ---------------------------------------------------------------- post-write audit & verification
-def verify(orig_bytes, out_bytes, target_sgc_hashes=None, target_ao_hashes=None, check_races=True, check_checklist=False):
+def verify(orig_bytes, out_bytes, target_sgc_hashes=None, target_ao_hashes=None, check_races=True, check_checklist=False, check_map_checkmarks=False, check_gang_sync=False):
     """Re-parse the patched PS5 JSAV save from bytes and run exhaustive pass/fail assertions.
     Returns an audit dictionary with explicit passed/total counts ('X / X Completed')."""
     require_ps5(orig_bytes)
@@ -1069,6 +1794,54 @@ def verify(orig_bytes, out_bytes, target_sgc_hashes=None, target_ao_hashes=None,
             pct = ln.get('percent') or 0.0
             check(pct >= 100.0 - 1e-4, 'Checklist line %s percent=%.4f < 100.0' % (ln['key'], pct))
 
+    # 6. Map Checkmarks verification (Liquor robberies, 12 Shooting Range ContentPools, 63 activity blips, verified AOs)
+    if check_map_checkmarks:
+        if st1.row(robberies.FULLYHIT, 'liquorstorerobberylocations') is not None:
+            liquor_ids = [x[0] for x in robberies.LOCATIONS if x[1] == 'liquor']
+            for h in liquor_ids:
+                check(bool((disc1_map.get(h) or 0) & robberies.FULL), 'Liquor robbery 0x%08x missing FULL flag (0x80)' % h)
+
+        ptxt1 = _try_section_text(s1, SEC_POOLS)
+        if ptxt1 is not None:
+            cp1 = json.loads(ptxt1)[fl.CODE][fl.key(SEC_POOLS)][fl.key(activities2.K_POOL_STATES)]
+            cp_keys = [int(p['$key'], 16) for p in cp1]
+            check(cp_keys == sorted(cp_keys), 'ContentPools keys are not unsigned sorted')
+            cp_by_k = {int(p['$key'], 16): p for p in cp1}
+            k_u_list = fl.key(activities2.K_CONTENT_UNLOCKS)
+            k_cid = fl.key(activities2.K_CONTENT_ID)
+            k_u = fl.key(activities2.K_UNLOCK)
+            for pk, cids in sorted(SHOOTING_RANGE_POOLS.items()):
+                pobj = cp_by_k.get(pk)
+                check(pobj is not None, 'Shooting Range ContentPool 0x%08x missing' % pk)
+                if pobj is not None:
+                    pairs = {(int(x[k_cid]), int(x[k_u]['$data'], 16)) for x in pobj.get(k_u_list, [])}
+                    check(not any(u in RACE_BAD_UNLOCKS for _, u in pairs), 'Shooting Range pool 0x%08x has dnf/failed' % pk)
+                    for cid in cids:
+                        check(all((cid, u) in pairs for u in RANGE_MEDALS), 'Shooting Range pool 0x%08x cid %d missing gold unlocks' % (pk, cid))
+
+        for h in ACTIVITY_MAP_BLIPS:
+            fv = disc1_map.get(h)
+            check(fv is not None and bool(fv & DISC_FLAG_DONE) and not (fv & DISC_FLAG_ACTIVE),
+                  'Activity map blip 0x%08x not marked 0x80 clean (got %r)' % (h, fv))
+
+        for h in VERIFIED_ACTIVE_AOS:
+            if h in ao1_map:
+                ao = ao1_map[h]
+                check(ao['state'] == AO_STATE_COMPLETED and bool(ao['flags'] & AO_FLAG_DONE_MASK) and h not in ao1_active,
+                      'Verified AO 0x%08x not completed (ao=%r, active=%r)' % (h, ao, h in ao1_active))
+
+    # 7. Gang Operations 3-way sync verification (every registered Enterprises gang operation)
+    if check_gang_sync and _try_section_text(s1, SEC_ENTERPRISES) is not None and st1.row('ganglocationscleared', 'allgangs') is not None:
+        g1 = gangs.read(out_bytes)
+        for loc in g1['locations']:
+            if loc['gang'] is not None and loc['enterprise'] is not None:
+                check(
+                    loc['inSync'] and loc['cleared'] and loc['discovered']
+                    and loc['enterprise']['cleared'] and loc['enterprise']['tasks']['resolved'] == loc['enterprise']['tasks']['of'],
+                    'Gang operation %s (%s) not cleanly synced (sync=%r, clr=%r, fs=%r, ent=%r)'
+                    % (loc['id'], loc['label'], loc['inSync'], loc['cleared'], loc['mapFlags'], loc['enterprise']),
+                )
+
     return {
         'ok': len(failures) == 0,
         'passed': passed,
@@ -1090,11 +1863,13 @@ def apply(b, choice=None, platform_info=None):
 
     choice:
       {
-        'mode': 'all' | 'missions99' | 'races' | 'selected',
+        'mode': 'all' | 'missions99' | 'races' | 'mapcheckmarks' | 'selected',
         'hashes': ['0x...', ...],          # used when mode == 'selected'
         'include_subtasks': bool,          # default True for 'all' / 'missions99'
         'include_races': bool,             # default True for 'all' / 'races'
         'include_checklist': bool,         # default True for 'all'
+        'include_map_checkmarks': bool,    # default True for 'all' / 'mapcheckmarks'
+        'include_gang_sync': bool,         # default True for 'all' / 'mapcheckmarks'
       }
     """
     require_ps5(b, platform_info)
@@ -1109,7 +1884,9 @@ def apply(b, choice=None, platform_info=None):
     include_subtasks = choice.get('include_subtasks', mode in ('all', 'missions99'))
     include_races = choice.get('include_races', mode in ('all', 'races'))
     include_checklist = choice.get('include_checklist', mode == 'all')
-    if not all(isinstance(x, bool) for x in (include_subtasks, include_races, include_checklist)):
+    include_map_checkmarks = choice.get('include_map_checkmarks', mode in ('all', 'mapcheckmarks'))
+    include_gang_sync = choice.get('include_gang_sync', mode in ('all', 'mapcheckmarks'))
+    if not all(isinstance(x, bool) for x in (include_subtasks, include_races, include_checklist, include_map_checkmarks, include_gang_sync)):
         raise fl.FeatureError('bad_request')
 
     # Build unique individual target hash list (zero template reuse)
@@ -1132,8 +1909,9 @@ def apply(b, choice=None, platform_info=None):
                 target_ao.append(h)
             else:
                 target_sgc.append(h)
-        if not target_sgc and not target_ao and not include_races and not include_checklist:
-            raise fl.FeatureError('bad_request', 'No side missions, races, or checklist actions selected')
+        if (not target_sgc and not target_ao and not include_races and not include_checklist
+                and not include_map_checkmarks and not include_gang_sync):
+            raise fl.FeatureError('bad_request', 'No side missions, races, map checkmarks, or checklist actions selected')
 
     target_sgc = list(dict.fromkeys(target_sgc))
     target_ao = list(dict.fromkeys(target_ao))
@@ -1233,6 +2011,16 @@ def apply(b, choice=None, platform_info=None):
         out, cllog = _apply_full_checklist(out)
         log += cllog
 
+    # Step 3b: Verified PS5 Map Checkmarks (Liquor stores, 12 Shooting Range ContentPools, 63 activity blips, 18 verified AOs)
+    if include_map_checkmarks:
+        out, mlog = _apply_map_checkmarks(out)
+        log += mlog
+
+    # Step 3c: Gang Operations 3-Way Map Checkmarks Sync (registered Enterprises + FlagState + Stats)
+    if include_gang_sync:
+        out, glog = _apply_gang_map_sync(out)
+        log += glog
+
     # Step 4: Mandatory post-write read-back audit on rebuilt JSAV bytes
     audit = verify(
         b, out,
@@ -1240,6 +2028,8 @@ def apply(b, choice=None, platform_info=None):
         target_ao_hashes=target_ao,
         check_races=include_races,
         check_checklist=include_checklist,
+        check_map_checkmarks=include_map_checkmarks,
+        check_gang_sync=include_gang_sync,
     )
     if not audit['ok']:
         raise fl.FeatureError('verify_failed', '; '.join(audit['failures'][:5]))
@@ -1295,6 +2085,8 @@ def patch_jsav_file(path, choice=None, repad=True):
     include_subtasks = choice.get('include_subtasks', mode in ('all', 'missions99'))
     include_races = choice.get('include_races', mode in ('all', 'races'))
     include_checklist = choice.get('include_checklist', mode == 'all')
+    include_map_checkmarks = choice.get('include_map_checkmarks', mode in ('all', 'mapcheckmarks'))
+    include_gang_sync = choice.get('include_gang_sync', mode in ('all', 'mapcheckmarks'))
     if mode in ('all', 'missions99'):
         target_sgc = list(OPTIONAL_99_HASHES) + (list(SUB_TASK_HASHES) if include_subtasks else [])
         target_ao = list(NAMED_AO_HASHES)
@@ -1311,6 +2103,8 @@ def patch_jsav_file(path, choice=None, repad=True):
         target_ao_hashes=target_ao,
         check_races=include_races,
         check_checklist=include_checklist,
+        check_map_checkmarks=include_map_checkmarks,
+        check_gang_sync=include_gang_sync,
     )
     if not audit['ok']:
         raise fl.FeatureError('verify_failed', '; '.join(audit['failures'][:5]))
