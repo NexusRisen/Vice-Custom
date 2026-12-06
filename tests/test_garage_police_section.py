@@ -22,7 +22,7 @@ import garagepolicevariants as gpv
 import models3d
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-TESTED = {"Police '19 Buffalo", 'Police Tempesta', 'Enforcer Coquette', 'Valiant Tempesta', "Police '19 Buffalo slicktop (config 7)"}
+TESTED = {"Police '19 Buffalo", 'Police Tempesta', 'Enforcer Coquette', 'Valiant Tempesta', "Police '19 Buffalo slicktop (config 7)", 'Brigade'}
 MESHOPT = {   # npm meshoptimizer 1.3.0: its plain-JavaScript reference decoder (no WebAssembly)
     'LICENSE.md': 'f03037ca7bad1e3eb7f4a63fa6084a8baabd5ba30d3c239a9a7f35705d873e26',
     'meshopt_decoder_reference.js': '207f64595be3d5d0c0d728a981673c3fee8b4d9e671341831d556485d96de8dc',
@@ -66,7 +66,9 @@ class Looks(unittest.TestCase):
         self.assertEqual(by['Police Lowline']['roofBar'], ['cmn_siren_roofbar1_02'])
         self.assertEqual((by['Police Lowline']['model'], by['Police Lowline']['group'], by['Police Lowline']['tested']),
                          ('57a536c6', 'police', False))
-        self.assertEqual(len(self.looks), 24)
+        self.assertEqual((by['Brigade']['model'], by['Brigade']['kind'], by['Brigade']['group'], by['Brigade']['tested']),
+                         ('5a9ec131', 'fire', 'fire_ems', True))
+        self.assertEqual(len(self.looks), 25)
 
     @unittest.skipUnless(tpv.HAVE[tpv.GAME], 'the game-written save A6a is not on this machine')
     def test_read_has_them(self):
@@ -258,19 +260,21 @@ const gaAdd = (f, model, police, variant) => {
 };
 """ + code + r"""
 const mPol = gpMissing('F', 'police').map(x => x.id);
+const mFire = gpMissing('F', 'fire_ems').map(x => x.id);
 const mAll = gpMissing('F', 'all').map(x => x.id);
 const mSlick = gpMissing('F', 'group', 'slicktop').map(x => x.id);
 const r1 = gpAddAll('F', 'all');
 const mAfter = gpMissing('F', 'all').map(x => x.id);
 freeSpots = 5;
 const r2 = gpAddAll('F', 'all');
-console.log(JSON.stringify({mPol, mAll, mSlick, r1, mAfter, r2, picked: Object.keys(g.add).length}));
+console.log(JSON.stringify({mPol, mFire, mAll, mSlick, r1, mAfter, r2, picked: Object.keys(g.add).length}));
 """
         r = subprocess.run(['node', '-e', script], capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
         out = json.loads(r.stdout)
-        # owned Police Tempesta is skipped; only Lowline + slicktop are missing for 'police', plus Ambulance for 'all'
+        # owned Police Tempesta is skipped; only Lowline + slicktop are missing for 'police', Ambulance for 'fire_ems'
         self.assertEqual(out['mPol'], ['57a536c6', '28a11052'])
+        self.assertEqual(out['mFire'], ['f0c2ed76'])
         self.assertEqual(out['mAll'], ['57a536c6', '28a11052', 'f0c2ed76'])
         self.assertEqual(out['mSlick'], ['28a11052'])
         # first click fills 2 free spots and reports 1 left with 'nospot'

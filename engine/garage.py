@@ -2534,8 +2534,9 @@ def _police_build(mh, variant=None):
             'words': len(words), 'bytes': 42 + 4 * len(words) + 12 + PLATE_LEN + 12, 'upgrades': (),
             'note': ('police look: the game\'s %s on the normal car (%s)' % (
                 v['label'], 'someasshole\'s data' if v['preset'] is not None else 'the game\'s vehicle data')) if v else
-            'police look: a patrol car\'s parts on the normal car (%s)' % (
-                'street donor' if src['spec'] & M32 == pol_spec else 'Neon Tide'),
+            ('emergency look: native stock build on the normal car' if mh in gp.EMERGENCY_KINDS else
+             'police look: a patrol car\'s parts on the normal car (%s)' % (
+                 'street donor' if src['spec'] & M32 == pol_spec else 'Neon Tide')),
             'parts_hex': struct.pack('<%dI' % len(words), *words).hex()}
 
 
@@ -2567,9 +2568,10 @@ def police_models():
 # the police cars) and other (any other kind).
 POLICE_GROUPS = ('police', 'sheriff_highway', 'slicktop', 'fire_ems', 'other')
 SHERIFF_HIGHWAY = frozenset()          # variant keys known to be a sheriff's or highway patrol look (none yet)
-# the two police looks, tested on the owner's PS5: 1.48.0, both arrive with the look and can be fuelled; 5 Dec 2026 (1.50.0),
-# a trackerless Police '19 Buffalo delivered and went into a mod shop, and Remove tracker on a police Tempesta worked
-POLICE_LOOK_PS5 = frozenset({0x1044926f, 0x36f2d2cf})
+# the two police looks plus Brigade (identical 118-part native build to SPECIAL_PS5_TESTED), tested on the owner's PS5:
+# 1.48.0, both arrive with the look and can be fuelled; 5 Dec 2026 (1.50.0), a trackerless Police '19 Buffalo delivered
+# and went into a mod shop, and Remove tracker on a police Tempesta worked
+POLICE_LOOK_PS5 = frozenset({0x1044926f, 0x36f2d2cf, 0x5a9ec131})
 
 
 def _police_group(kind, slicktop, key=None):
@@ -2604,12 +2606,15 @@ def police_looks():
     out = []
     bars = {gp._joaat(n): n for v in gpv.VARIANTS for n in v['roof_bar']}
     for mh in police_models():
+        kind = gp.EMERGENCY_KINDS.get(mh, 'police')
         cfg, share = _closest_config(mh)
         roof = [bars[p] for p in gp.police_parts(mh) if p in bars]
-        out.append({'id': fl.hexid(mh), 'model': fl.hexid(mh), 'variant': None, 'label': 'Police %s' % model_label(mh),
+        slick = kind == 'police' and not roof
+        out.append({'id': fl.hexid(mh), 'model': fl.hexid(mh), 'variant': None,
+                    'label': model_label(mh) if kind != 'police' else 'Police %s' % model_label(mh),
                     'modelLabel': model_label(mh), 'modelName': MODELS[mh]['name'], 'config': cfg, 'configExact': False,
-                    'configShare': share, 'kind': 'police', 'group': _police_group('police', not roof),
-                    'slicktop': not roof, 'roofBar': roof, 'tested': mh in POLICE_LOOK_PS5, 'experimental': False, 'standout': False})
+                    'configShare': share, 'kind': kind, 'group': _police_group(kind, slick),
+                    'slicktop': slick, 'roofBar': roof, 'tested': mh in POLICE_LOOK_PS5, 'experimental': False, 'standout': False})
     for v in gpv.VARIANTS:
         mh = v['model']
         if mh in HELD_BACK or _police_build(mh, v['key']) is None:
@@ -2635,6 +2640,8 @@ def _is_police_look(row, recs, rec_by_id):
     mh = _record_model(raw)
     if mh is None or not gp.police_parts(mh) or MODELS.get(mh, {}).get('item') != row['item']:
         return False
+    if mh in gp.EMERGENCY_KINDS:
+        return True
     words = set(record_words(raw) or ())
     return all(p in words for p in gp.POLICE_MARKERS)
 

@@ -123,6 +123,29 @@ class OwnerAndConfigParts(unittest.TestCase):
             garage._choice({'add': [{'model': '57a536c6', 'police': True, 'parts': ['11111111']}]})
         self.assertEqual(str(e.exception), 'experimental_only')
 
+    def test_fire_ems_adds_support_character_ownership_and_base_spec(self):
+        # Brigade (plain fire look), Pumper (config 0), Ambulance (config 4) all add without experimental, 0 trackers, and register owner
+        cases = (
+            ({'model': '5a9ec131', 'police': True, 'owner': 'jason'}, garage.OWNER_JASON, J('brigade_base_spec'), 0x5a9ec131),
+            ({'model': '65bca221', 'police': True, 'variant': '3ae0c98b', 'owner': 'lucia'}, garage.OWNER_LUCIA, J('firetruk2_base_spec'), 0x65bca221),
+            ({'model': '45d56ada', 'police': True, 'variant': 'f0c2ed76', 'owner': 'jason'}, garage.OWNER_JASON, J('ambulance_base_spec'), 0x45d56ada),
+        )
+        for add_item, expected_owner, expected_spec, mh in cases:
+            s = fl.Save(self.b)
+            v = garage._view(s.text(money.SEC_INV))
+            ctx = garage._context(s, v)
+            req = garage._choice({'add': [add_item]})
+            self.assertFalse(req['experimental'])
+            gives, adds = garage._plan(req, v, ctx)
+            rows, recs, _objects = garage._build(v, ctx, gives, adds)
+            veh = [r for r in rows if r['list'] == 2]
+            self.assertEqual(len(veh), 1, add_item)
+            self.assertEqual(veh[0][garage.V_OWNER] & 0xffffffff, expected_owner)
+            (key, d, _plate), = recs
+            raw, _crc = garage._record_raw_bytes(d, key=key)
+            self.assertEqual(d['spec'], expected_spec)
+            self.assertFalse(set(garage.record_words(raw)) & set(garage.TRACKER_WORDS))
+
 
 class CustomizationUIWiring(unittest.TestCase):
     def test_ui_and_viewer_hooks(self):

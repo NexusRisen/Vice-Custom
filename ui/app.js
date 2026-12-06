@@ -5613,8 +5613,14 @@
     const base = [...G.catalogue].map(m => ({...m, text: `${m.label} ${m.name} ${m.model} 0x${m.model} ${m.class}`.toLowerCase()}));
     // the police look as rows of their own (1.48.0, PS5-tested): "Police Tempesta" and "Police ’19 Buffalo", which a
     // search for police finds first, each adding the model with the look picked (garage.py POLICE LOOK)
-    const police = base.filter(m => m.policeLook).map(m => ({...m, label: `Police ${m.label || m.name}`, policeRow: true,
-      text: `police ${m.label} ${m.name} ${m.model} 0x${m.model} ${m.class}`.toLowerCase()}));
+    const lookByModel = new Map((G.policeLooks || []).filter(x => !x.variant).map(x => [x.model, x]));
+    const police = base.filter(m => m.policeLook).map(m => {
+      const lk = lookByModel.get(m.model);
+      const lbl = lk ? lk.label : (m.class === 'Emergency' ? (m.label || m.name) : `Police ${m.label || m.name}`);
+      const kwd = lk && lk.kind !== 'police' ? `emergency ${lk.kind}` : 'police';
+      return {...m, label: lbl, policeRow: true, kind: lk?.kind || 'police',
+        text: `${kwd} ${lbl} ${m.label} ${m.name} ${m.model} 0x${m.model} ${m.class}`.toLowerCase()};
+    });
     // the police variants (garage.py POLICE VARIANTS): a row each, named as the game names it, found by a search for police
     const variants = base.flatMap(m => (m.policeVariants || []).map(v => ({...m, label: v.label, policeRow: true, variant: v.id, variantInfo: v,
       text: `police ${v.slicktop ? 'slicktop ' : ''}${v.kind && v.kind !== 'police' ? `emergency ${v.kind} ` : ''}${v.label} ${m.label} ${m.name} ${m.model} 0x${m.model} ${m.class}`.toLowerCase()})));
@@ -5826,7 +5832,7 @@
       ['mine', 'Your garages', 'car', nf.format(totalCars), mineStaged],
       ['studio', 'Mod shop', 'wrench', nf.format(geCars(s, plan).length), Object.keys(g.mods || {}).length + Object.keys(g.sirens || {}).length + Object.values(g.add).filter(a => (a.mods && Object.keys(a.mods).length) || (a.siren && Object.keys(a.siren).length)).length],
       ['add', 'Add a car', 'plus', nf.format(visCatalog), addPicks, addActive],
-      ['police', 'Police & emergency', 'wanted', nf.format((G.policeLooks || []).filter(x => x.kind === 'police').length), polPicks],
+      ['police', 'Police & emergency', 'wanted', nf.format((G.policeLooks || []).length), polPicks],
       ['special', 'Edition & Special', 'trophy', nf.format(edSpecCount), specPicks],
       ['props', 'Garages and properties', 'grid', `${nf.format(ownedProps)}/${nf.format(normProps.length)}`, propStaged],
     ];
@@ -6540,9 +6546,11 @@
     return `<h4 class="ga-sub" id="${id}-picks-h">Cars to add</h4>${picks.some(([, a]) => a.record === 'donor') ? gaPickPlateNote(id + '-pplate-note') : ''}<ul class="ga-picks" aria-labelledby="${id}-picks-h">${picks.map(([key, a]) => {
       const m = X.byId.get(a.model);
       const pv = a.police && a.variant ? gaVariant(m, a.variant) : null, so = gaStandout(X, a);
+      const pl = a.police && !a.variant ? (S.garage[s.file]?.policeLooks || []).find(x => !x.variant && x.model === a.model) : null;
+      const pickLbl = a.cfgLabel || (so ? so.name : pv ? pv.label : pl ? pl.label : a.police && m ? (m.class === 'Emergency' ? (m.label || m.name) : `Police ${m.label || m.name}`) : m?.label || a.model);
       const pickOwner = `<label class="ga-sel"><span>Register to</span><select id="ga-own-${a.uid}" data-ga-pick-owner="${esc(key)}"><option value=""${!a.owner ? ' selected' : ''}>Shared</option><option value="jason"${a.owner === 'jason' ? ' selected' : ''}>Jason</option><option value="lucia"${a.owner === 'lucia' ? ' selected' : ''}>Lucia</option></select></label>`;
-      return `<li>${gaPic(m, 'ga-thumb', so)}<span class="ga-pick-nm"><span class="nm" data-no-i18n>${esc(a.cfgLabel || (so ? so.name : pv ? pv.label : a.police && m ? `Police ${m.label || m.name}` : m?.label || a.model))}</span>${so && m ? `<span class="sub" data-no-i18n>${esc(m.label || m.name)}</span>` : m ? `<span class="sub">${esc(gaClass(m.class))}</span>` : ''}</span>
-        <span class="ga-pick-ctl">${gaSpotSelect(s.file, plan, key, a)}${pickOwner}${so || a.parts ? '' : gaLookSelect(s.file, key, a, m)}${a.police || so || a.parts ? '' : gaRecordSelect(key, a, m)}${gaPickPlate(key, a, so?.plate || GA_DONOR)}
+      return `<li>${gaPic(m, 'ga-thumb', so)}<span class="ga-pick-nm"><span class="nm" data-no-i18n>${esc(pickLbl)}</span>${so && m ? `<span class="sub" data-no-i18n>${esc(m.label || m.name)}</span>` : m ? `<span class="sub">${esc(gaClass(m.class))}</span>` : ''}</span>
+        <span class="ga-pick-ctl">${gaSpotSelect(s.file, plan, key, a)}${pickOwner}${so || a.parts || (pl && pl.kind !== 'police') ? '' : gaLookSelect(s.file, key, a, m)}${a.police || so || a.parts ? '' : gaRecordSelect(key, a, m)}${gaPickPlate(key, a, so?.plate || GA_DONOR)}
         <button class="btn small quiet" data-act="ga-remove" data-key="${esc(key)}">Remove</button></span>${a.record === 'donor' ? gaPlateErr('ga-pplate-err-' + a.uid) : ''}</li>`;
     }).join('')}</ul>${gaAddNote(picks.some(([, a]) => a.police))}`;
   }
@@ -6655,7 +6663,7 @@
       && words.every(w => { const t = text(m); return t.includes(w) || squash(t).includes(squash(w)); }));
   }
   // a search in Add a car that finds police or emergency looks (their words, or a look's name) points to their section
-  const GP_WORDS = ['police', 'cop', 'sheriff', 'highway', 'patrol', 'slicktop', 'unmarked', 'emergency', 'ambulance', 'fire', 'pumper', 'siren', 'light bar'];
+  const GP_WORDS = ['police', 'cop', 'sheriff', 'highway', 'patrol', 'slicktop', 'unmarked', 'emergency', 'ambulance', 'ems', 'fire', 'pumper', 'brigade', 'siren', 'light bar', 'fbi', 'fib', 'noose', 'swat', 'coast', 'stockade'];
   function gaPoliceHint(file) {
     const q = S.ga.q.toLowerCase().trim(), X = gaIndex(S.garage[file]);
     if (q.length < 3) return '';
@@ -6760,7 +6768,9 @@
         <div class="ga-ed-act">${state}</div></li>`;
     }).join('');
     const intro = `<p>Military, emergency and service vehicles the game gives no way to own in the story. Each is added like any car, with a record so the game can deliver it. The Rhino Tank, Brigade and ’20 Marshall have been confirmed on a PS5 — they show in your phone’s vehicle app (ScooterBrothers) and you call them from there. They’re too big to drive out of a garage, so always summon them with the app rather than fetching them from the garage. The rest take the same route but no PS5 has shown them yet.</p>`;
+    const spPicks = Object.entries(g.add).filter(([, a]) => !a.edition && !a.standout && !a.police && X.byId.get(a.model)?.special).sort((p, q) => p[1].uid - q[1].uid);
     const rest = `${gaBlockNote(s.file, plan, why)}
+        ${gaPickList(s, plan, spPicks, 'sp')}
         <ul class="ga-ed-list">${cards}</ul>`;
     if (openByDefault) {
       return `<div class="group ga-specials"><div class="section-head"><h3>Special vehicles</h3>${intro}</div>${rest}</div>`;
@@ -6803,6 +6813,7 @@
       if (have.has(gpLookKey(x))) return false;
       if (mode === 'group') return !grp || x.group === grp;
       if (mode === 'police') return x.kind === 'police';
+      if (mode === 'fire_ems') return x.kind === 'fire' || x.kind === 'ambulance';
       return true;
     });
   }
@@ -6895,18 +6906,18 @@
   }
   function gaPolice(s, plan) {
     const G = S.garage[s.file], g = gaDraft(s.file), P = S.ga.pol, expOn = gaExpOn(s.file);
-    const looks = gpLooks(G).filter(x => x.kind === 'police');
-    if (!looks.length) return '<div class="group"><p class="note">No police looks for this save.</p></div>';
+    const looks = gpLooks(G);
+    if (!looks.length) return '<div class="group"><p class="note">No police or emergency looks for this save.</p></div>';
     if (!P.sel || !looks.some(x => x.id === P.sel)) P.sel = looks[0].id;
     const why = gaAddBlock(s.file, plan), can = !why;
     const n = {};
     for (const a of Object.values(g.add)) if (!a.edition && a.police) n[gaPickKey(a)] = (n[gaPickKey(a)] || 0) + 1;
-    const polGroups = GP_GROUPS.filter(([k]) => k === 'police' || k === 'slicktop');
-    const counts = Object.fromEntries(polGroups.map(([k]) => [k, looks.filter(x => x.group === k).length]));
-    const grp = polGroups.some(([k]) => k === P.group) ? P.group : '';
-    const nav = `<div class="ga-prop-filters gp-groups" role="group" aria-label="Groups">${[['', 'All police', looks.length], ...polGroups.map(([k, l]) => [k, l, counts[k]])].map(([k, l, c]) => `
+    const visGroups = GP_GROUPS.filter(([k]) => k === 'police' || k === 'slicktop' || k === 'fire_ems');
+    const counts = Object.fromEntries(visGroups.map(([k]) => [k, looks.filter(x => x.group === k).length]));
+    const grp = visGroups.some(([k]) => k === P.group) ? P.group : '';
+    const nav = `<div class="ga-prop-filters gp-groups" role="group" aria-label="Groups">${[['', 'All', looks.length], ...visGroups.map(([k, l]) => [k, l, counts[k]])].map(([k, l, c]) => `
       <button type="button" class="ga-pill small${grp === k ? ' is-on' : ''}" data-act="ga-pol-group" data-group="${k}" aria-pressed="${grp === k}"><span>${esc(l)}</span><span class="n" data-no-i18n>${nf.format(c)}</span></button>`).join('')}</div>`;
-    const groups = polGroups.filter(([k]) => !grp || grp === k).map(([k, l]) => {
+    const groups = visGroups.filter(([k]) => !grp || grp === k).map(([k, l]) => {
       const list = looks.filter(x => x.group === k);
       if (!list.length && !grp) return '';
       return `<section class="gp-group" aria-labelledby="gp-g-${k}"><h4 class="ga-sub" id="gp-g-${k}">${esc(l)} <span class="n" data-no-i18n>${nf.format(list.length)}</span></h4>
@@ -6915,20 +6926,23 @@
     const picks = Object.entries(g.add).filter(([, a]) => !a.edition && a.police).sort((p, q) => p[1].uid - q[1].uid);
     const nExp = looks.filter(x => x.experimental).length;
     const repMode = !!(S.ga.replaceFor && S.ga.replaceFor.file === s.file);
-    const missPol = gpMissing(s.file, 'police'), missGrp = grp ? gpMissing(s.file, 'group', grp) : missPol;
+    const missPol = gpMissing(s.file, 'police'), missFire = gpMissing(s.file, 'fire_ems'), missAll = gpMissing(s.file, 'all');
+    const missGrp = grp ? gpMissing(s.file, 'group', grp) : missAll;
     const freeNow = [...plan.spots.values()].filter(o => !o.car && (!o.garage.ambient || expOn) && o.garage.kind !== 'impound').length;
     const capNow = Math.min(freeNow, Math.max(0, (G.maxVehicles || 40) - gaVehicles(s.file, plan)));
     const missMain = grp ? missGrp : missPol;
     const bulkBtns = grp
       ? `<button type="button" class="btn small primary" data-act="ga-pol-add-all" data-mode="group" ${can && !repMode && missGrp.length ? '' : 'disabled'}>${ic('plus')}${esc(missGrp.length ? `Add all in group (${nf.format(missGrp.length)})` : 'All in group added')}</button>`
-      : `<button type="button" class="btn small primary" data-act="ga-pol-add-all" data-mode="police" ${can && !repMode && missPol.length ? '' : 'disabled'}>${ic('plus')}${esc(missPol.length ? `Add all police (${nf.format(missPol.length)})` : 'All police added')}</button>`;
-    const bulkClear = picks.length ? `<button type="button" class="btn small quiet" data-act="ga-pol-clear">${esc(`Clear police picks (${nf.format(picks.length)})`)}</button>` : '';
+      : `<button type="button" class="btn small primary" data-act="ga-pol-add-all" data-mode="police" ${can && !repMode && missPol.length ? '' : 'disabled'}>${ic('plus')}${esc(missPol.length ? `Add all police (${nf.format(missPol.length)})` : 'All police added')}</button>
+         <button type="button" class="btn small" data-act="ga-pol-add-all" data-mode="fire_ems" ${can && !repMode && missFire.length ? '' : 'disabled'}>${ic('plus')}${esc(missFire.length ? `Add all Fire & EMS (${nf.format(missFire.length)})` : 'All Fire & EMS added')}</button>
+         <button type="button" class="btn small quiet" data-act="ga-pol-add-all" data-mode="all" ${can && !repMode && missAll.length ? '' : 'disabled'}>${ic('plus')}${esc(missAll.length ? `Add all (${nf.format(missAll.length)})` : 'All added')}</button>`;
+    const bulkClear = picks.length ? `<button type="button" class="btn small quiet" data-act="ga-pol-clear">${esc(`Clear picks (${nf.format(picks.length)})`)}</button>` : '';
     const bulkHint = !repMode && capNow > 0 && missMain.length > capNow
       ? `<span class="gp-bulk-note">${esc(`Fills up to ${nf.format(capNow)} open spot${capNow === 1 ? '' : 's'} now (${nf.format(missMain.length)} remaining).`)}</span>` : '';
-    const bulkBar = `<div class="gp-bulk" role="group" aria-label="Bulk add police vehicles">${bulkBtns}${bulkClear}${bulkHint}</div>`;
+    const bulkBar = `<div class="gp-bulk" role="group" aria-label="Bulk add police and emergency vehicles">${bulkBtns}${bulkClear}${bulkHint}</div>`;
     return `<div class="group gp"><div class="section-head"><h3>Police and emergency vehicles</h3>${riskTag('caution')}
-        <p>Police-only cards: every patrol and slicktop look builds on the model’s normal civilian spec with 0 trackers so it takes fuel and can be customized in auto body shops. Pick a target garage, spot and character below, then add cards or inject any 3D configuration directly.</p>
-        <p>Tested on a PS5: the Police ’19 Buffalo and Police Tempesta, the Enforcer Coquette, the Valiant Tempesta and the ’19 Buffalo slicktop (config 7) are delivered and work, and Remove tracker works on them. The other looks are not tested yet.</p></div>
+        <p>Every police, unmarked slicktop, tactical Stockade, fire truck and EMS look builds on the model’s normal base spec with 0 trackers so it takes fuel and can be customized in auto body shops. Pick a target garage, spot and character below, then add cards or inject any 3D configuration directly.</p>
+        <p>Tested on a PS5: the Police ’19 Buffalo and Police Tempesta, the Enforcer Coquette, the Valiant Tempesta and the ’19 Buffalo slicktop (config 7) are delivered and work, and Remove tracker works on them. The other looks are not tested yet.</p><p class="note">Fire and EMS: Brigade (PS5-confirmed), Pumper and Ambulance support the same target garage, spot and character registration. Summon oversized trucks like Brigade or Pumper from ScooterBrothers.</p></div>
       ${expOn || !nExp ? '' : `<div class="callout ga-target" id="gp-exp-note"><span>${esc(`${nf.format(nExp)} of these are the game’s own police and emergency looks, added only with Experimental on. Turn it on under Garages and properties to add them.`)}</span><button type="button" class="btn small primary" data-act="ga-sub" data-sub="props">Garages and properties</button></div>`}
       ${!S.ga.replaceFor ? gaBlockNote(s.file, plan, why) : ''}
       ${!repMode ? gpTargetBar(s, plan) : ''}
@@ -7117,7 +7131,7 @@
       const parts = src.gv?.configs?.[src.cfg]?.parts || [];
       if (!parts.length) { toast('This configuration has no part list in the 3D assets.'); return; }
       S.ga.exp = true;
-      const label = `Police ${look.modelLabel} (config ${src.cfg})`;
+      const label = `${look.kind === 'police' ? 'Police ' : ''}${look.modelLabel} (config ${src.cfg})`;
       gaPut(g, {model: look.model, spot: spot.id, record: 'donor', police: true, parts: [...parts], cfgLabel: label, ...(own ? {owner: own} : {}), ...(livOk ? {mods: {livery: liv}} : {})});
       gaTidy(s.file); gaRender();
       toast(`Queued ${label} into ${gaPropText(spot.garage?.prop)} (Spot ${spot.index + 1})${own ? ` for ${gaOwnerLabel(own)}` : ''}.`);
@@ -7215,7 +7229,9 @@
     for (const [key, a] of Object.entries(g.add)) {
       if (a.edition) continue;
       const m = X.byId.get(a.model);
-      out.push({id: 'a:' + key, kind: 'add', a, key, model: a.model, label: (a.police ? 'Police ' : '') + (m?.label || a.model), where: T('Will be added')});
+      const pv = a.police && a.variant ? gaVariant(m, a.variant) : null;
+      const lbl = a.cfgLabel || (pv ? pv.label : (a.police && m?.class !== 'Emergency' ? 'Police ' : '') + (m?.label || a.model));
+      out.push({id: 'a:' + key, kind: 'add', a, key, model: a.model, label: lbl, where: T('Will be added')});
     }
     // any other car of the game opened from Add a car, Edition & Special or Police & emergency: tried on here only
     const sel = S.ga.ge.sel;
@@ -7466,7 +7482,8 @@
       const parts = src.gv?.configs?.[src.cfg]?.parts || [];
       if (!parts.length) { toast('This configuration has no part list in the 3D assets.'); return; }
       const g = gaDraft(s.file), own = gaOwnerOk(S.ga.pol.owner), isEm = !!src.gv.configs[src.cfg].emergency;
-      const label = `${isEm ? 'Police ' : ''}${car.label} (config ${src.cfg})`;
+      const m_ = gaIndex(G).byId.get(car.model);
+      const label = `${isEm && m_?.class !== 'Emergency' && !String(car.label).startsWith('Police ') ? 'Police ' : ''}${car.label} (config ${src.cfg})`;
       S.ga.exp = true;
       gaPut(g, {model: car.model, spot: spot.id, record: 'donor', ...(isEm ? {police: true} : {}), parts: [...parts], cfgLabel: label, ...(own ? {owner: own} : {})});
       gaTidy(s.file); gaRender();
@@ -7733,7 +7750,7 @@
     if (!m) return false;
     const pv = police && variant ? gaVariant(m, variant) : null;
     const g = gaDraft(file), pol = !!(pv || (police && m.policeLook));
-    g.replace[rf.spot] = {spot: rf.spot, ident: rf.ident, model, label: pv ? pv.label : `${pol ? 'Police ' : ''}${m.label || m.name || model}`,
+    g.replace[rf.spot] = {spot: rf.spot, ident: rf.ident, model, label: pv ? pv.label : `${pol && m.class !== 'Emergency' ? 'Police ' : ''}${m.label || m.name || model}`,
       ...(pol ? {police: true} : {}), ...(pv ? {variant: pv.id} : {})};
     delete g.remove[rf.spot];
     S.ga.replaceFor = null;
@@ -7897,7 +7914,9 @@
       if (a.edition) { const e = (G.editionCars || []).find(x => x.model === a.model); return {label: `Edition car added: ${e?.label || name(a.model)} (${e?.edition || ''})`, value: '', newValue: (a.record === 'donor' ? 'delivered' : 'waiting for delivery') + plate(a)}; }
       const [pid, x, y] = (a.spot || '').split(':');
       const pv = a.police && a.variant ? gaVariant(X.byId.get(a.model), a.variant) : null;
-      return {label: `Vehicle added: ${a.cfgLabel || gaStandout(X, a)?.name || name(a.model)}${!a.cfgLabel && pv ? ` (${pv.label}, police look)` : !a.cfgLabel && a.police ? ' (police look)' : ''}${a.spot ? ` (${prop(pid)}${x === 'ambient' ? ', parking' : ''}, spot ${Number(y ?? x) + 1})` : ''}${a.owner ? ` · ${gaOwnerLabel(a.owner)}` : ''}`, value: '', newValue: (a.spot ? 'added' : 'first free spot') + plate(a)};
+      const isEmLook = (pv && pv.kind && pv.kind !== 'police') || X.byId.get(a.model)?.class === 'Emergency';
+      const lookKind = isEmLook ? 'emergency look' : 'police look';
+      return {label: `Vehicle added: ${a.cfgLabel || gaStandout(X, a)?.name || name(a.model)}${!a.cfgLabel && pv ? ` (${pv.label}, ${lookKind})` : !a.cfgLabel && a.police ? ` (${lookKind})` : ''}${a.spot ? ` (${prop(pid)}${x === 'ambient' ? ', parking' : ''}, spot ${Number(y ?? x) + 1})` : ''}${a.owner ? ` · ${gaOwnerLabel(a.owner)}` : ''}`, value: '', newValue: (a.spot ? 'added' : 'first free spot') + plate(a)};
     }), ...rems.map(r => ({label: `Vehicle removed: ${r.label || r.ident}`, value: r.from || 'parked', newValue: 'removed'})),
     ...reps.map(r => ({label: `Vehicle replaced: ${carAt(r.spot)}`, value: carAt(r.spot), newValue: `${name(r.model)}${r.police && r.variant ? ` (${gaVariant(X.byId.get(r.model), r.variant)?.label || r.variant}, police look)` : r.police ? ' (police look)' : ''}`})),
     ...gives.map(pid => ({label: `Property given: ${prop(pid)}`, value: '', newValue: 'owned'})),

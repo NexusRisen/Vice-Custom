@@ -124,6 +124,23 @@ _POLICE_PARTS = {
         0x454727a6, 0xb7ec0dd7, 0x8d5b9a64, 0x4ecdcfa6, 0x5e87be7f, 0x7e6c0562, 0x9e57e129, 0xe4607688,
         0x882f98e8, 0x216d337a, 0x04f82ca9, 0x6cd224d5, 0x9d6d6b4c, 0xbbde1e93, 0x9aead1e9,
     ),
+    0x5a9ec131: (   # brigade: Brigade fire truck (native stock build from garagestock.STOCK, zero trackers)
+        0xd14c048a, 0x8f6c99f0, 0xb0ce883c, 0x3a5e7f0c, 0xc59a03ab, 0x0d4b6f95, 0x94d0c52d, 0x29282632,
+        0xfa62e35f, 0x08659f9d, 0x8b1ea617, 0xa47c7007, 0x0c880796, 0x00d34c67, 0x80dea2ce, 0x24d289d8,
+        0x79bd3c46, 0x05f50f71, 0xe4b53d8d, 0x09ad1256, 0x582ae550, 0x13dfa405, 0x1771567a, 0x5e7b5550,
+        0x6ea34e7b, 0x022dfb78, 0xbcf151cd, 0x2a99048e, 0x19e54102, 0xc37bfb6b, 0x93148aa2, 0x78a686bb,
+        0x80a306cf, 0x0f6f331d, 0x9dbf0777, 0x7f8f4e97, 0x8cb3fb2d, 0xff264962, 0xfe2c6d59, 0xf36e3644,
+        0x630af3e6, 0x58b554bc, 0x2b2c47f5, 0xe04db9f2, 0x16f1ee64, 0x9aa0f688, 0x73070847, 0x6f2fdc35,
+        0xf3228b66, 0x1eb7deb8, 0xf44a16b7, 0x97452b3f, 0x69d1b87b, 0x65221437, 0x99f16c5d, 0x1c034816,
+        0x67258400, 0x53090e84, 0xae79a167, 0xabafccff, 0x8e1b6a8d, 0xa8770f49, 0xd7419304, 0x82ee83b8,
+        0xdef5d9c1, 0x82ed0cf0, 0x151aa2d5, 0xa70104d4, 0x232be68a, 0xeaa8af33, 0x1a0723f2, 0x49f20aac,
+        0x47202894, 0xfa728998, 0xa28fc36b, 0x3c0b8bc1, 0xb1fcd15f, 0x2caa6afb, 0x1fba8aba, 0xcc607c55,
+        0x7d531eed, 0xa99fb9ce, 0x77f205b7, 0x69f4d17a, 0x39c92275, 0x42f9fbfd, 0xf3dd47ef, 0x1c06d296,
+        0xd2a86560, 0xcba0e700, 0x7062ded2, 0xd8f61c7f, 0x86dc1a2a, 0xa4075776, 0x68bc3b8f, 0x9f2c2be3,
+        0x4b253772, 0x847f6076, 0xfd4e0aa4, 0xcada0a1c, 0x01477e15, 0x876f6d18, 0x19f49b7b, 0x83f17461,
+        0xde6c6db6, 0x3d6b5b2b, 0x951d9c0c, 0x4260a2ca, 0xebca8308, 0xd10fed8f, 0xf95b2eb3, 0x172cc303,
+        0xf20d3e14, 0xb6f9540b, 0x1d845b1f, 0x9d6d6b4c, 0xbbde1e93, 0x9aead1e9,
+    ),
 }
 _MOD_ROWS = {
     0x1044926f: (   # tempesta: the rows under a Tempesta the game made, as Neon Tide read them (item, slot, equipped)
@@ -189,7 +206,8 @@ def _joaat(s):
 # {item hash: model name}. read() uses it to name a police car the game parked (0x4e72e665 is the Gauntlet Hellfire's).
 # Only three of these are known to be taken by the phone in a row (see the notes): the rest are names, nothing more.
 POLICE_ITEMS = {_joaat('vehiclespec_%s_police_spec_item' % m): m for m in POLICE_MODELS}
-POLICE_MODEL_HASHES = frozenset(_joaat(m) for m in POLICE_MODELS) | frozenset(_joaat(m) for m in ('ambulance', 'firetruk2'))
+POLICE_MODEL_HASHES = frozenset(_joaat(m) for m in POLICE_MODELS) | frozenset(_joaat(m) for m in ('ambulance', 'firetruk2', 'brigade'))
+EMERGENCY_KINDS = {0x5a9ec131: 'fire'}
 
 
 def police_parts(model_hash):
