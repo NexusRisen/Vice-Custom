@@ -1473,6 +1473,13 @@ button.w3e-wpic { cursor: pointer; }
 .of-ready { margin: var(--sg-space-4) 0; }
 .of-ready h4 { margin: 0 0 var(--sg-space-1); }
 .of-ready > .note { margin: 0 0 var(--sg-space-2); }
+.wd-trunk-card { margin-top: var(--sg-space-4); }
+.wd-trunk-cat { margin: var(--sg-space-3) 0; }
+.wd-trunk-cat h4 { margin: 0 0 var(--sg-space-2); display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; font-size: var(--sg-text-body); }
+.wd-trunk-badge { display: inline-flex; align-items: center; padding: .1rem .45rem; border-radius: 999px; font-size: var(--sg-text-label); font-weight: 600; background: var(--sg-surface-2); color: var(--sg-text-2); border: 1px solid var(--sg-line-1); }
+.wd-trunk-ghost { display: inline-flex; align-items: center; padding: .1rem .45rem; border-radius: 999px; font-size: var(--sg-text-label); font-weight: 600; background: rgb(253 93 98 / .14); color: #ff8c90; border: 1px solid rgb(253 93 98 / .45); }
+.wd-trunk-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.wd-trunk-jump { margin: var(--sg-space-3) 0; }
 /* Outfit editor: the slot picker (the outfit worn now and the 11 outfit slots), the chosen slot's panel with its name,
    flag and garments (readable name first, the numbers, where it goes and the hash, which copies; how it is worn; Remove),
    the add-a-garment search, the slot's tools, and the bar that checks and undoes the changes. Built from the Wardrobe's

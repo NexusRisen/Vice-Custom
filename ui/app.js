@@ -173,6 +173,7 @@
     save_consumables_layout: 'This character’s inventory doesn’t look the way Save Garage expects, so its consumables are left as they are.',
     save_ammo_layout: 'This character’s inventory doesn’t look the way Save Garage expects, so missing ammo is left as it is.',
     save_outfits_layout: 'The saved outfits in this save don’t look the way Save Garage expects, so none are added.',
+    save_trunk_outfits_layout: 'The car trunk outfits in this save don’t look the way Save Garage expects, so none were changed.',
     save_unverified_slot: 'This item’s slot is unverified, so it wasn’t equipped. Tick “I understand this slot is unverified” under Equip item by hash.',
     save_not_owned: 'The character doesn’t have this item, so it wasn’t equipped.', save_no_wardrobe_row: 'The item has no wardrobe row at its own slot, so it wasn’t equipped.',
     save_unknown_item: 'Save Garage doesn’t know this item, so it wasn’t equipped.', save_not_compatible: 'This item isn’t for this character.',
@@ -2033,7 +2034,7 @@
   // ---- drafts: what the user wants each save to look like, always relative to the original save
   function seedDraft(s) {
     if (S.drafts[s.file]) return;
-    const d = {money: {}, ammo: {}, stats: {}, world: {}, raw: {}, completion: {}, guns: {}, items: {}, removeItems: {}, consumables: {}, missingAmmo: {}, outfits: {}, equip: {}, outfitEditor: {}, stacksOn: {}, repairOn: {}};
+    const d = {money: {}, ammo: {}, stats: {}, world: {}, raw: {}, completion: {}, guns: {}, items: {}, removeItems: {}, consumables: {}, missingAmmo: {}, outfits: {}, trunkOutfits: {}, equip: {}, outfitEditor: {}, stacksOn: {}, repairOn: {}};
     const a = s.applied || {};
     if (a.outfitEditor) d.outfitEditor = JSON.parse(JSON.stringify(a.outfitEditor));
     for (const [who, v] of Object.entries(a.equip || {})) if (v && typeof v === 'object') d.equip[who] = JSON.parse(JSON.stringify(v));
@@ -2049,6 +2050,7 @@
     for (const [who, ids] of Object.entries(a.consumables || {})) if (Array.isArray(ids) && ids.length) d.consumables[who] = [...ids];
     for (const [who, ids] of Object.entries(a.missingAmmo || {})) if (Array.isArray(ids) && ids.length) d.missingAmmo[who] = [...ids];
     for (const [who, v] of Object.entries(a.outfits || {})) { const w = ofWho(v); if (w.add.length || w.clear.length) d.outfits[who] = ofShape(w); }
+    if (a.trunkOutfits && typeof a.trunkOutfits === 'object') d.trunkOutfits = JSON.parse(JSON.stringify(a.trunkOutfits));
     for (const c of a.raw || []) d.raw[rawKey(c.section, c.path)] = c;
     for (const c of a.money || []) {
       d.money[`${c.inv}:${c.idx}`] = c;
@@ -2066,7 +2068,7 @@
   }
 
   const rawKey = (sec, path) => sec + ':' + JSON.stringify(path);
-  const draftOf = file => S.drafts[file] || (S.drafts[file] = {money: {}, ammo: {}, stats: {}, world: {}, raw: {}, completion: {}, guns: {}, items: {}, removeItems: {}, consumables: {}, missingAmmo: {}, outfits: {}, equip: {}, outfitEditor: {}, stacksOn: {}, repairOn: {}});
+  const draftOf = file => S.drafts[file] || (S.drafts[file] = {money: {}, ammo: {}, stats: {}, world: {}, raw: {}, completion: {}, guns: {}, items: {}, removeItems: {}, consumables: {}, missingAmmo: {}, outfits: {}, trunkOutfits: {}, equip: {}, outfitEditor: {}, stacksOn: {}, repairOn: {}});
   // the bank's experimental extra stacks, ticked for this bank field ("inv:idx"); its changes then carry stacks: true
   const stacksOn = (file, key) => !!draftOf(file).stacksOn?.[key];
   // the BuckMe limit fix for this bank field: its change carries repair: true, and stays a change at the same amount
@@ -2085,6 +2087,32 @@
   const ofEdit = o => { const out = {}; for (const w of ['lucia', 'jason']) { const x = ofWho(o?.[w]); if (x.add.length || x.clear.length) out[w] = ofShape(x); } return out; };
   const ofKey = o => stable(Object.fromEntries(['lucia', 'jason'].map(w => { const x = ofWho(o?.[w]);
     return [w, {add: [...x.add].sort(), clear: [...x.clear].sort(), place: Object.entries(x.place).sort()}]; }).filter(([, v]) => v.add.length || v.clear.length)));
+  // Car trunk outfits & loadout (trunkoutfits.py, experimental) draft: d.trunkOutfits[who][cat] = [hex item hashes] | 'all'
+  const trCatItems = (t, who, cat) => { const v = t?.[who]?.[cat]; return Array.isArray(v) ? v : []; };
+  const trWhoCount = (t, who) => Object.values(t?.[who] || {}).reduce((n, v) => n + (Array.isArray(v) ? v.length : v === 'all' ? 1 : 0), 0);
+  const trCount = t => ['lucia', 'jason'].reduce((n, w) => n + trWhoCount(t, w), 0);
+  const trEdit = t => {
+    const out = {};
+    for (const w of ['lucia', 'jason']) {
+      const cats = {};
+      for (const [k, v] of Object.entries(t?.[w] || {})) {
+        if (v === 'all') cats[k] = 'all';
+        else if (Array.isArray(v) && v.length) cats[k] = [...new Set(v)];
+      }
+      if (Object.keys(cats).length) out[w] = cats;
+    }
+    return out;
+  };
+  const trKey = t => stable(Object.fromEntries(['lucia', 'jason'].map(w => {
+    const cats = Object.fromEntries(Object.entries(t?.[w] || {}).map(([k, v]) => [k, v === 'all' ? 'all' : Array.isArray(v) ? [...new Set(v)].sort() : []])
+      .filter(([, v]) => v === 'all' || v.length));
+    return [w, cats];
+  }).filter(([, v]) => Object.keys(v).length)));
+  const trTidy = (d, who) => {
+    if (!d.trunkOutfits?.[who]) return;
+    for (const [k, v] of Object.entries(d.trunkOutfits[who])) if (v !== 'all' && (!Array.isArray(v) || !v.length)) delete d.trunkOutfits[who][k];
+    if (!Object.keys(d.trunkOutfits[who]).length) delete d.trunkOutfits[who];
+  };
   // Equip item by hash (equip.py) draft: d.equip[who] = {equip: [hash], unequip: [hash], addIfMissing, acknowledgeUnverified}
   const eqCount = e => Object.values(e || {}).reduce((n, v) => n + (v?.equip?.length || 0) + (v?.unequip?.length || 0), 0);
   // Custom Outfit Editor (outfiteditor.py) draft: d.outfitEditor[who] = {slots: {slotHex: target | null}, acknowledgeUnverified, allowUntested}
@@ -2107,6 +2135,7 @@
                            ...(consCount(d.consumables) ? {consumables: JSON.parse(JSON.stringify(d.consumables))} : {}),
                            ...(consCount(d.missingAmmo) ? {missingAmmo: JSON.parse(JSON.stringify(d.missingAmmo))} : {}),
                            ...(ofCount(d.outfits) ? {outfits: ofEdit(d.outfits)} : {}),
+                           ...(trCount(d.trunkOutfits) ? {trunkOutfits: trEdit(d.trunkOutfits)} : {}),
                            ...(eqCount(d.equip) ? {equip: JSON.parse(JSON.stringify(d.equip))} : {}),
                            ...(oeCount(d.outfitEditor) ? {outfitEditor: oeEdit(d.outfitEditor)} : {})});
   // the Completion parts the 100% checklist counts, one change each
@@ -2148,7 +2177,7 @@
   const editCount = (d, file) => Object.keys(d.money).length + Object.keys(d.ammo).length + Object.keys(d.stats).length + worldCount(d.world)
                          + Object.keys(d.raw || {}).length + compCount(d.completion, file) + gunCount(d.guns) + wdCount(d.items) + rmCount(d.removeItems) + (d.fixVariants ? 1 : 0) + gaCount(d.garage)
                          + shCount(d.storyHair) + fiCount(d.fixInventory)
-                         + consCount(d.consumables) + consCount(d.missingAmmo) + ofCount(d.outfits) + eqCount(d.equip) + oeCount(d.outfitEditor);
+                         + consCount(d.consumables) + consCount(d.missingAmmo) + ofCount(d.outfits) + trCount(d.trunkOutfits) + eqCount(d.equip) + oeCount(d.outfitEditor);
   const stable = v => v && typeof v === 'object' && !Array.isArray(v) ? `{${Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + stable(v[k])).join(',')}}` : JSON.stringify(v);
   const worldKey = w => stable(w || {});
   const mapListKey = m => Object.fromEntries(Object.entries(m || {}).filter(([, v]) => Array.isArray(v) && v.length).map(([k, v]) => [k, [...v].sort()]));
@@ -2166,7 +2195,7 @@
   const norm = e => JSON.stringify(['money', 'ammo', 'stats'].map(k => (e?.[k] || []).map(c => [c.inv, c.idx, c.group, c.row, c.newValue]).sort())) + worldKey(e?.world)
     + JSON.stringify((e?.raw || []).map(c => [rawKey(c.section, c.path), c.newValue]).sort()) + worldKey(e?.completion) + gunsKey(e?.guns) + '|' + itemsKey(e?.items) + '|' + rmKey(e?.removeItems) + '|' + gaSig(e?.garage)
     + '|' + stable(shEdit(e?.storyHair))
-    + '|' + gunsKey(e?.consumables) + '|' + gunsKey(e?.missingAmmo) + '|' + ofKey(e?.outfits) + '|' + stable(eqEdit(e?.equip)) + '|' + stable(oeEdit(e?.outfitEditor)) + '|' + (e?.fixVariants === true ? 'v' : '') + '|' + [...(e?.fixInventory?.characters || [])].sort().join(',');          // consumables' and missing ammo's picks have the guns' shape {who: [ids]}; outfits add {who: {add, clear}}
+    + '|' + gunsKey(e?.consumables) + '|' + gunsKey(e?.missingAmmo) + '|' + ofKey(e?.outfits) + '|' + trKey(e?.trunkOutfits) + '|' + stable(eqEdit(e?.equip)) + '|' + stable(oeEdit(e?.outfitEditor)) + '|' + (e?.fixVariants === true ? 'v' : '') + '|' + [...(e?.fixInventory?.characters || [])].sort().join(',');          // consumables' and missing ammo's picks have the guns' shape {who: [ids]}; outfits add {who: {add, clear}}
   const dirty = s => norm(draftList(draftOf(s.file))) !== norm(s.applied);
 
   // a numeric input cell. kind: money|ammo|stat; init = value shown in the field
@@ -3994,7 +4023,7 @@
     const wepAvail = wdOffered(s.file, who, 'weapons').length + gunsHere.reduce((a, g) => a + wdGear(s.file, who, g).length, 0);
     const wepStaged = wdPicks(s.file, who).filter(p => { const c = X.byId.get(p.item)?.cat; return c === 'weapons' || c === 'gear'; }).length;
     const outfitAvail = ofOpen(s.file, who).length;
-    const outfitStaged = ofPicks(s.file, who).length + ofClears(s.file, who).length;
+    const outfitStaged = ofPicks(s.file, who).length + ofClears(s.file, who).length + trWhoCount(d.trunkOutfits, who);
     const oc = ofChar(s.file, who), edCount = oc && !oc.problem && oc.inUse != null ? `${nf.format(oc.inUse)}/${nf.format(ofData(s.file)?.slots || 11)}` : '';
     const edStaged = Object.keys(d.outfitEditor?.[who]?.slots || {}).length;
     const tools = wdToolsCount(s, who);
@@ -4084,7 +4113,7 @@
     if (!gunsHere.includes(W.gun)) W.gun = gunsHere[0] || null;
     const sub = ['clothing', 'weapons', 'outfits', 'editor', 'tools'].includes(W.sub) ? W.sub : 'clothing';
     const stage = sub === 'weapons' ? wdWeaponsStage(s, gunsHere)
-      : sub === 'outfits' ? `<div class="group wd-stage-card">${ofMain(s, who)}</div>`
+      : sub === 'outfits' ? `<div class="group wd-stage-card">${ofMain(s, who)}</div>${wdTrunkOutfits(s, who)}`
       : sub === 'editor' ? `<div class="group wd-stage-card">${oeMain(s, who)}</div>`
       : sub === 'tools' ? wdToolsStage(s, who)
       : wdClothingStage(s, gunsHere);
@@ -5287,6 +5316,73 @@
   // the part's page: the intro (with the car trunk tip and the Discord's outfit showcase), the room left under the game's
   // limit of 10 (and a warning when a save has 11 filled), the actions, the ready-made outfits' cards, then the occupied
   // slots' clear/replace controls (below the cards, so the outfits are what people see first)
+  // ---- Car trunk outfits & loadout (engine/trunkoutfits.py, experimental): stowed vehicle trunk outfits (5 slots)
+  // and hats, eyewear and masks (3 slots each) from ScriptOutfits (0xe20d2759 -> $0x49c1a68a).
+  function wdTrunkBanner(s, who) {
+    const T = S.items[s.file]?.trunkOutfits;
+    const c = T && !T.problem ? (T.characters || []).find(x => x.key === who) : null;
+    if (!c || !c.used) return '';
+    const outCat = (c.categories || []).find(x => x.key === 'outfits');
+    const outUsed = outCat?.used || 0, outCap = outCat?.capacity || 5;
+    const ghosts = c.ghostCount || 0;
+    const staged = trWhoCount(draftOf(s.file).trunkOutfits, who);
+    const summary = ghosts
+      ? `${whoName(who)} has ${nf.format(outUsed)}/${nf.format(outCap)} trunk outfits stowed (${nf.format(ghosts)} not in wardrobe / possible ghost slot).`
+      : `${whoName(who)} has ${nf.format(c.used)} stowed trunk loadout item${c.used === 1 ? '' : 's'} (${nf.format(outUsed)}/${nf.format(outCap)} outfits).`;
+    return `<div class="ga-up-bar wd-trunk-jump"><span class="ga-up-bar-txt">${ic('hanger')}<span><b>Car trunk outfits</b> ${esc(summary)}${staged ? ` (${nf.format(staged)} staged to clear)` : ''}</span></span>
+      <span class="ga-up-bar-acts"><button type="button" class="btn small" data-act="wd-trunk-jump">Manage car trunk${ic('chevron-right', 1)}</button></span></div>`;
+  }
+  function wdTrunkOutfits(s, who) {
+    const T = S.items[s.file]?.trunkOutfits;
+    if (!T) return '';
+    const head = `<div class="section-head of-head"><h3 id="wd-trunk-heading" tabindex="-1">Car trunk outfits &amp; loadout</h3>${riskTag('experimental')}
+      <p>Stowed outfits (5 slots) and hats, eyewear and masks (3 slots each) stored in ${whoName(who)}’s vehicle trunk (ScriptOutfits). Removing a slot clears only its trunk entry and shifts the remaining slots forward without touching wardrobe items.</p></div>`;
+    if (T.problem) return `<div class="group wd-stage-card wd-trunk-card" id="wd-trunk-card">${head}<div class="callout danger">${esc(ERR['save_' + T.problem] || ERR.save_trunk_outfits_layout)}</div></div>`;
+    const c = (T.characters || []).find(x => x.key === who);
+    if (!c) return '';
+    const d = draftOf(s.file), dt = d.trunkOutfits?.[who] || {};
+    const isStaged = (catKey, item) => dt[catKey] === 'all' || trCatItems(d.trunkOutfits, who, catKey).includes(item);
+    const cats = c.categories || [];
+    const outCat = cats.find(x => x.key === 'outfits');
+    const outItems = (outCat?.slots || []).filter(sl => sl.item).map(sl => sl.item);
+    const allOutStaged = outItems.length > 0 && outItems.every(h => isStaged('outfits', h));
+    const ghostPairs = cats.flatMap(cat => (cat.slots || []).filter(sl => sl.item && sl.ghost).map(sl => [cat.key, sl.item]));
+    const allGhostStaged = ghostPairs.length > 0 && ghostPairs.every(([ck, h]) => isStaged(ck, h));
+    const stagedCount = trWhoCount(d.trunkOutfits, who);
+    const acts = c.used ? `<div class="row of-acts">
+      ${outItems.length ? `<button type="button" class="btn small${allOutStaged ? ' quiet' : ' primary'}" data-act="wd-trunk-clear-cat" data-who="${who}" data-cat="outfits">${allOutStaged ? 'Keep trunk outfits' : `Clear all trunk outfits (${nf.format(outItems.length)})`}</button>` : ''}
+      ${ghostPairs.length ? `<button type="button" class="btn small${allGhostStaged ? ' quiet' : ''}" data-act="wd-trunk-clear-ghosts" data-who="${who}">${allGhostStaged ? 'Keep missing/ghost slots' : `Remove missing/ghost slots (${nf.format(ghostPairs.length)})`}</button>` : ''}
+      ${stagedCount ? `<button type="button" class="btn small quiet" data-act="wd-trunk-undo" data-who="${who}">Undo trunk changes</button>` : ''}
+    </div>` : '';
+    const nonEmpty = cats.filter(cat => cat.used > 0);
+    const emptyCats = cats.filter(cat => cat.used === 0);
+    const body = nonEmpty.map(cat => {
+      const rows = cat.slots.filter(sl => sl.item).map(sl => {
+        const on = isStaged(cat.key, sl.item);
+        const ghostMsg = sl.ghostReason === 'saved_outfit_empty' ? 'Saved outfit slot is empty' : 'Not in wardrobe';
+        return `<li class="of-slot${on ? ' on' : ''}">
+          <div class="of-slot-held">
+            <div class="wd-trunk-meta">
+              <span class="wd-trunk-badge">Slot ${nf.format(sl.index + 1)}</span>
+              <b class="of-slot-n" data-no-i18n>${esc(sl.label || `0x${sl.item.toUpperCase()}`)}</b>
+              <span class="fig" data-no-i18n>0x${esc(sl.item.toUpperCase())}</span>
+              ${sl.ghost ? `<span class="wd-trunk-ghost">${esc(ghostMsg)}</span>` : ''}
+            </div>
+            ${on ? '<span class="of-slot-kits">Staged to remove from the car trunk (remaining slots shift forward).</span>' : ''}
+          </div>
+          <div class="of-slot-acts">
+            <button type="button" class="btn small${on ? ' quiet' : ''}" data-act="wd-trunk-toggle" data-who="${who}" data-cat="${cat.key}" data-item="${sl.item}" aria-pressed="${on}">${on ? 'Keep' : 'Remove'}</button>
+          </div>
+        </li>`;
+      }).join('');
+      return `<div class="wd-trunk-cat"><h4><span>${esc(cat.label)}</span><span class="wd-trunk-badge" data-no-i18n>${nf.format(cat.used)}/${nf.format(cat.capacity)}</span></h4>
+        <ul class="of-slot-list" aria-label="${esc(cat.label)}">${rows}</ul></div>`;
+    }).join('');
+    const emptyNote = emptyCats.length
+      ? `<p class="note">${nonEmpty.length ? 'Empty trunk categories: ' : `${whoName(who)} has no stowed items in the car trunk. `}${emptyCats.map(cat => cat.capacity ? `${cat.label} (${nf.format(cat.used)}/${nf.format(cat.capacity)})` : `${cat.label} (none yet)`).join(', ')}.</p>`
+      : '';
+    return `<div class="group wd-stage-card wd-trunk-card" id="wd-trunk-card">${head}${acts}${body}${emptyNote}</div>`;
+  }
   function ofMain(s, who) {
     const O = ofData(s.file), lim = ofLimit(s.file);
     const ps5 = w => O?.characters?.find(x => x.key === w)?.outfits.filter(o => o.src === 'leonida').length || 0;
@@ -5366,6 +5462,7 @@
       <p class="note of-note-all">Add all saved outfits fills the empty outfit slots Lucia and Jason have, in the order listed, up to the ${nf.format(lim)} the game shows.</p>
       <div class="ga-up-bar of-to-editor"><span class="ga-up-bar-txt">${ic('sliders')}<span><b>Want your own outfit?</b> Build one from any garments, or change a saved one, in the Outfit editor.</span></span>
         <span class="ga-up-bar-acts"><button type="button" class="btn small" data-act="wd-sub" data-sub="editor">Open the Outfit editor${ic('chevron-right', 1)}</button></span></div>
+      ${wdTrunkBanner(s, who)}
       ${open.length || picks.size || occupied.length ? '' : empty('Nothing to add: each outfit is in this save already, or its slot holds another outfit.', 'check')}
       <div class="of-ready"><h4>Ready-made outfits</h4>
         <p class="note">“Found in 2 players’ saves” or “1 player’s save”: copied from saves other players shared. “Tested on PS5”: listed and worn in the game on a PS5.</p>
@@ -9685,7 +9782,7 @@
     const n = {money: Object.keys(d.money).length, ammo: Object.keys(d.ammo).length + gunCount(d.guns) + consCount(d.missingAmmo), consumables: consCount(d.consumables), stats: 0, all: 0};
     const feat = new Set((S.detail[S.slot]?.featured || []).flatMap(f => f.entries.map(e => `${e.group}:${e.row}`)));
     const stunt = S.stuntKeys[S.slot] || new Set();
-    n.completion = compCount(d.completion, S.slot); n.world = worldCount(d.world) - (d.world?.teleport ? 1 : 0); n.teleport = d.world?.teleport ? 1 : 0; n.data = Object.keys(d.raw || {}).length; n.wardrobe = wdCount(d.items) + rmCount(d.removeItems) + ofCount(d.outfits) + eqCount(d.equip) + oeCount(d.outfitEditor) + (d.fixVariants ? 1 : 0) + fiCount(d.fixInventory); n.garage = gaCount(d.garage);
+    n.completion = compCount(d.completion, S.slot); n.world = worldCount(d.world) - (d.world?.teleport ? 1 : 0); n.teleport = d.world?.teleport ? 1 : 0; n.data = Object.keys(d.raw || {}).length; n.wardrobe = wdCount(d.items) + rmCount(d.removeItems) + ofCount(d.outfits) + trCount(d.trunkOutfits) + eqCount(d.equip) + oeCount(d.outfitEditor) + (d.fixVariants ? 1 : 0) + fiCount(d.fixInventory); n.garage = gaCount(d.garage);
     n.wardrobe += shCount(d.storyHair);                             // a story hairstyle (storyhair.py)
     for (const k of Object.keys(d.stats)) n[stunt.has(k) ? 'completion' : feat.has(k) ? 'stats' : 'all']++;
     for (const el of $$('[data-count]')) el.textContent = n[el.dataset.count] || '';
@@ -10095,7 +10192,7 @@
   // page names it, so a report says where to look. The field is the engine's own words, left in English.
   const BAD_PART = {garage: 'Garage', guns: 'Weapons', items: 'Wardrobe and gear', removeItems: 'Wardrobe and gear',
     fixInventory: 'Wardrobe and gear', storyHair: 'Wardrobe and gear', fixVariants: 'Weapon variants', consumables: 'Consumables',
-    missingAmmo: 'Ammo', ammo: 'Ammo', money: 'Money', stats: 'Stats', raw: 'Save data', outfits: 'Saved outfits',
+    missingAmmo: 'Ammo', ammo: 'Ammo', money: 'Money', stats: 'Stats', raw: 'Save data', outfits: 'Saved outfits', trunkOutfits: 'Car trunk outfits',
     outfitEditor: 'Outfit editor', equip: 'Equip item by hash', 'completion.missedEvents': 'Missed events',
     'completion.storyFixes': 'Story fixes', 'completion.hideoutWatches': 'Hideout watch repair', 'completion.cheats': 'Cheats', 'completion.sidemissions': 'Record optional tasks', 'world.teleport': 'Teleport', 'world.fog': 'Map',
     'world.levels': 'Strength, cardio and focus', 'world.growth': 'Health, stamina, melee and focus bars'};
@@ -10933,11 +11030,23 @@
       return [w.add.length ? {label: `Saved outfits added (${nm})`, value: '', newValue: w.add.length} : null,
               cleared ? {label: `Saved outfit slots cleared (${nm})`, value: '', newValue: cleared} : null].filter(Boolean);
     });
+    const trunkList = ['lucia', 'jason'].flatMap(k => {
+      const cats = d.trunkOutfits?.[k] || {}, nm = whoName(k);
+      const T = S.items[s.file]?.trunkOutfits?.characters?.find(x => x.key === k);
+      return Object.entries(cats).flatMap(([ck, val]) => {
+        const catInfo = T?.categories?.find(x => x.key === ck), cl = catInfo?.label || ck;
+        if (val === 'all') return [{label: `${cl} cleared (${nm})`, value: '', newValue: 'all'}];
+        return (Array.isArray(val) ? val : []).map(h => {
+          const sl = catInfo?.slots?.find(x => x.item === h);
+          return {label: `${cl} cleared (${nm})`, value: sl?.label || `0x${h.toUpperCase()}`, newValue: 'cleared'};
+        });
+      });
+    });
     const eqList = ['lucia', 'jason'].flatMap(k => ['equip', 'unequip'].flatMap(m => (d.equip?.[k]?.[m] || []).map(h =>
       ({label: `${m === 'equip' ? 'Equip' : 'Unequip'} 0x${h.toUpperCase()} (${k === 'lucia' ? 'Lucia' : 'Jason'})`, value: m === 'equip' ? 'off' : 'worn', newValue: m === 'equip' ? 'worn' : 'off'}))));
     const oeList = ['lucia', 'jason'].flatMap(k => Object.entries(d.outfitEditor?.[k]?.slots || {}).map(([sl, t]) =>
       ({label: `Outfit slot ${sl} ${t ? 'set' : 'emptied'} (${k === 'lucia' ? 'Lucia' : 'Jason'})`, value: '', newValue: t ? t.kits.length + ' garments' : 'empty'})));
-    const list = [...Object.values(d.money), ...Object.values(d.ammo), ...mammoList, ...gunList, ...consList, ...itemList, ...outfitList, ...eqList, ...oeList, ...(gaCount(d.garage) ? gaReview(s.file) : []), ...Object.values(d.stats), ...worldList, ...Object.values(d.raw || {}), ...compList];
+    const list = [...Object.values(d.money), ...Object.values(d.ammo), ...mammoList, ...gunList, ...consList, ...itemList, ...outfitList, ...trunkList, ...eqList, ...oeList, ...(gaCount(d.garage) ? gaReview(s.file) : []), ...Object.values(d.stats), ...worldList, ...Object.values(d.raw || {}), ...compList];
     // a PS5 save opened on its own goes straight to the PS5 from the bar (pull request #87); an encrypted one (a jailbroken
     // PS5's, encrypted again on the Edit step) and one from another platform (its destinations there) keep the Edit step
     const direct = !xboxUI() && st.localEdit && !st.encrypted && !otherPlatform(st.platform?.source);
@@ -11561,6 +11670,63 @@
         wdRender(true);
         return;
       }
+      if (a === 'wd-trunk-jump') {
+        const card = $('#wd-trunk-card'), hd = $('#wd-trunk-heading');
+        card?.scrollIntoView({block: 'start', behavior: motionOK() ? 'smooth' : 'auto'});
+        hd?.focus({preventScroll: true});
+        return;
+      }
+      if (a === 'wd-trunk-toggle') {
+        const who = b.dataset.who, cat = b.dataset.cat, item = b.dataset.item;
+        if (!who || !cat || !item) return;
+        d.trunkOutfits ||= {};
+        const byCat = d.trunkOutfits[who] ||= {};
+        const cur = new Set(byCat[cat] === 'all'
+          ? ((S.items[s.file]?.trunkOutfits?.characters?.find(x => x.key === who)?.categories?.find(x => x.key === cat)?.slots || []).filter(sl => sl.item).map(sl => sl.item))
+          : (Array.isArray(byCat[cat]) ? byCat[cat] : []));
+        if (cur.has(item)) cur.delete(item); else cur.add(item);
+        if (cur.size) byCat[cat] = [...cur]; else delete byCat[cat];
+        trTidy(d, who);
+        wdRender(true);
+        return;
+      }
+      if (a === 'wd-trunk-clear-cat') {
+        const who = b.dataset.who, cat = b.dataset.cat;
+        const catObj = S.items[s.file]?.trunkOutfits?.characters?.find(x => x.key === who)?.categories?.find(x => x.key === cat);
+        const occ = (catObj?.slots || []).filter(sl => sl.item).map(sl => sl.item);
+        if (!occ.length) return;
+        d.trunkOutfits ||= {};
+        const byCat = d.trunkOutfits[who] ||= {};
+        const cur = new Set(byCat[cat] === 'all' ? occ : (Array.isArray(byCat[cat]) ? byCat[cat] : []));
+        if (occ.every(h => cur.has(h))) delete byCat[cat]; else byCat[cat] = [...new Set(occ)];
+        trTidy(d, who);
+        wdRender(true);
+        return;
+      }
+      if (a === 'wd-trunk-clear-ghosts') {
+        const who = b.dataset.who;
+        const cObj = S.items[s.file]?.trunkOutfits?.characters?.find(x => x.key === who);
+        const pairs = (cObj?.categories || []).flatMap(cat => (cat.slots || []).filter(sl => sl.item && sl.ghost).map(sl => [cat.key, sl.item]));
+        if (!pairs.length) return;
+        d.trunkOutfits ||= {};
+        const byCat = d.trunkOutfits[who] ||= {};
+        const hasAll = pairs.every(([ck, h]) => byCat[ck] === 'all' || (Array.isArray(byCat[ck]) && byCat[ck].includes(h)));
+        for (const [ck, h] of pairs) {
+          const occ = (cObj.categories.find(x => x.key === ck)?.slots || []).filter(sl => sl.item).map(sl => sl.item);
+          const cur = new Set(byCat[ck] === 'all' ? occ : (Array.isArray(byCat[ck]) ? byCat[ck] : []));
+          if (hasAll) cur.delete(h); else cur.add(h);
+          if (cur.size) byCat[ck] = [...cur]; else delete byCat[ck];
+        }
+        trTidy(d, who);
+        wdRender(true);
+        return;
+      }
+      if (a === 'wd-trunk-undo') {
+        const who = b.dataset.who;
+        if (d.trunkOutfits && who) delete d.trunkOutfits[who];
+        wdRender(true);
+        return;
+      }
       if (a === 'wd-fix-inventory') {             // stage or unstage repairing a character's inventory (invrepair.py)
         const who = b.dataset.who, cur = new Set(d.fixInventory || []);
         if (cur.has(who)) cur.delete(who); else cur.add(who);
@@ -11932,7 +12098,7 @@
     const s = slotOf(S.slot);
     if (!s) return false;
     const d = draftList(draftOf(s.file));
-    const none = !d.money.length && !d.ammo.length && !d.stats.length && !Object.keys(d.world).length && !d.raw.length && !compCount(d.completion, s.file) && !gunCount(d.guns) && !d.items?.add?.length && !d.removeItems?.remove?.length && !d.fixVariants && !d.fixInventory && !d.garage && !d.consumables && !d.missingAmmo && !d.outfits && !d.equip && !d.outfitEditor && !d.storyHair;
+    const none = !d.money.length && !d.ammo.length && !d.stats.length && !Object.keys(d.world).length && !d.raw.length && !compCount(d.completion, s.file) && !gunCount(d.guns) && !d.items?.add?.length && !d.removeItems?.remove?.length && !d.fixVariants && !d.fixInventory && !d.garage && !d.consumables && !d.missingAmmo && !d.outfits && !d.trunkOutfits && !d.equip && !d.outfitEditor && !d.storyHair;
     if (none && !s.modified) return false;
     if (none) {
       // this save's original only: the other saves keep their edits, saved or not
