@@ -424,6 +424,9 @@ def count(edits):
     n += sum(len(v) if isinstance(v, list) else                                                         # [ids] | 'all', or
              (len(v.get('add')) if isinstance(v.get('add'), list) else 0) + len(v.get('clear') or [])   # {'add': [ids] | 'all', 'clear': [...]}
              for v in (edits.get('outfits') or {}).values() if isinstance(v, (list, dict)))
+    for cats in (edits.get('trunkOutfits') or {}).values():
+        if isinstance(cats, dict):
+            n += sum(len(v) if isinstance(v, list) else (1 if v == 'all' else 0) for v in cats.values())
     ga = edits.get('garage') or {}
     n += len(ga.get('add') or []) + len((ga.get('properties') or {}).get('give') or []) + len(ga.get('plates') or []) + (ga.get('tracker') is True)
     n += sum(len(u.get('add') or []) for u in (ga.get('upgrades') or []) if isinstance(u, dict))

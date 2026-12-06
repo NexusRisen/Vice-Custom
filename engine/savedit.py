@@ -462,6 +462,10 @@ def apply(b, edits):
         import outfits                               # after the Wardrobe items, so it adds only the garments still missing
         b, olog = _step('outfits', outfits.apply, b, saved_outfits)
         log += olog
+    if edits.get('trunkOutfits'):                    # stowed car trunk outfits and loadout cleaner (trunkoutfits.py, experimental)
+        import trunkoutfits
+        b, trlog = _step('trunkOutfits', trunkoutfits.apply, b, edits['trunkOutfits'])
+        log += trlog
     if edits.get('equip'):                           # equip/unequip an item by hash (equip.py, experimental); after the items and
         import equip                                 # outfits, so an item added above is there to be worn
         b, elog = _step('equip', equip.apply, b, edits['equip'], evidence=looks0)
