@@ -63,6 +63,10 @@ class Looks(unittest.TestCase):
         self.assertEqual((by['Police Tempesta']['config'], by['Police Tempesta']['configExact']), (3, False))
         self.assertEqual(by['Police Tempesta']['roofBar'], ['cmn_siren_roofbar1_01'])
         self.assertEqual(by["Police '19 Buffalo"]['roofBar'], ['cmn_siren_roofbar1_02'])
+        self.assertEqual(by['Police Lowline']['roofBar'], ['cmn_siren_roofbar1_02'])
+        self.assertEqual((by['Police Lowline']['model'], by['Police Lowline']['group'], by['Police Lowline']['tested']),
+                         ('57a536c6', 'police', False))
+        self.assertEqual(len(self.looks), 24)
 
     @unittest.skipUnless(tpv.HAVE[tpv.GAME], 'the game-written save A6a is not on this machine')
     def test_read_has_them(self):
@@ -217,6 +221,64 @@ class ThePage(unittest.TestCase):
         self.assertIn('new mod.Showroom(GP.el', app)
         for g in garage.POLICE_GROUPS:
             self.assertIn("['%s', " % g, app)
+        self.assertIn('data-act="ga-pol-add-all"', app)
+        self.assertIn('data-act="ga-pol-clear"', app)
+
+    @unittest.skipUnless(shutil.which('node'), 'Node.js is not installed')
+    def test_bulk_add_helpers(self):
+        app = (ROOT / 'ui' / 'app.js').read_text('utf-8')
+        start = app.index('  const gpLooks = ')
+        end = app.index('  function gpCard(', start)
+        code = app[start:end]
+        script = r"""
+const gaPickKey = a => a.model + (a.police ? ':police' : '') + (a.police && a.variant ? ':' + a.variant : '');
+const G = {
+  maxVehicles: 40,
+  vehicles: [{model: '1044926f', policeLook: true, policeVariant: null}],
+  policeLooks: [
+    {id: '1044926f', model: '1044926f', variant: null, kind: 'police', group: 'police', experimental: false},
+    {id: '57a536c6', model: '57a536c6', variant: null, kind: 'police', group: 'police', experimental: false},
+    {id: '28a11052', model: '36f2d2cf', variant: '28a11052', kind: 'police', group: 'slicktop', experimental: false},
+    {id: 'f0c2ed76', model: '45d56ada', variant: 'f0c2ed76', kind: 'ambulance', group: 'fire_ems', experimental: false},
+  ],
+};
+const g = {add: {}};
+const S = {garage: {F: G}};
+let freeSpots = 2;
+const gaDraft = () => g;
+const gaExpOn = () => false;
+const gaIndex = () => ({police: G.policeLooks.map(x => ({model: x.model, variant: x.variant || ''}))});
+const gaPlan = () => ({free: freeSpots});
+const gaAddBlock = () => freeSpots > 0 ? null : 'nospot';
+const gaAdd = (f, model, police, variant) => {
+  if (freeSpots <= 0) return false;
+  freeSpots--;
+  g.add['k' + Object.keys(g.add).length] = {model, police, variant: variant || undefined};
+  return true;
+};
+""" + code + r"""
+const mPol = gpMissing('F', 'police').map(x => x.id);
+const mAll = gpMissing('F', 'all').map(x => x.id);
+const mSlick = gpMissing('F', 'group', 'slicktop').map(x => x.id);
+const r1 = gpAddAll('F', 'all');
+const mAfter = gpMissing('F', 'all').map(x => x.id);
+freeSpots = 5;
+const r2 = gpAddAll('F', 'all');
+console.log(JSON.stringify({mPol, mAll, mSlick, r1, mAfter, r2, picked: Object.keys(g.add).length}));
+"""
+        r = subprocess.run(['node', '-e', script], capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        out = json.loads(r.stdout)
+        # owned Police Tempesta is skipped; only Lowline + slicktop are missing for 'police', plus Ambulance for 'all'
+        self.assertEqual(out['mPol'], ['57a536c6', '28a11052'])
+        self.assertEqual(out['mAll'], ['57a536c6', '28a11052', 'f0c2ed76'])
+        self.assertEqual(out['mSlick'], ['28a11052'])
+        # first click fills 2 free spots and reports 1 left with 'nospot'
+        self.assertEqual(out['r1'], {'added': 2, 'left': 1, 'why': 'nospot'})
+        self.assertEqual(out['mAfter'], ['f0c2ed76'])
+        # second click after freeing spots adds only the 1 remaining car
+        self.assertEqual(out['r2'], {'added': 1, 'left': 0, 'why': None})
+        self.assertEqual(out['picked'], 3)
 
     def test_every_language_has_the_sentences(self):
         en = ['Police & emergency', 'Police and emergency vehicles', 'Sheriff and highway patrol', 'Slicktops (unmarked)',

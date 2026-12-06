@@ -3074,6 +3074,8 @@ div.help { display: grid; gap: var(--sg-space-6); align-items: start; }   /* the
 .gp-group .ga-sub .n { color: var(--sg-text-3); font-weight: 600; font-variant-numeric: tabular-nums; }
 .gp-card.is-sel { border-color: rgb(70 222 214 / .7); }
 .gp-hint { margin-bottom: var(--sg-space-3); }
+.gp-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: var(--sg-space-4); }
+.gp-bulk-note { font-size: var(--sg-text-small); color: var(--sg-text-2); }
 @media (max-width: 420px) {
   .gp-editor { padding: var(--sg-space-3); }
   .gp-stage { aspect-ratio: 4 / 3; }

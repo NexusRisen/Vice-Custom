@@ -34,7 +34,7 @@ M32 = 0xffffffff
 SAVES = '/home/helm/projects/gta-6-save/research_scratch/features/saves/'
 GAME_ONLY = ['A0', 'A1', 'A2', 'A3', 'A4', 'A5', 'A5as', 'A6a', 'A6as', 'A6b', 'A6c_as', 'B7a', 'B7as_a', 'B7as_b', 'B7b']
 HAVE_SAVES = all(os.path.exists(SAVES + n) for n in GAME_ONLY)
-TEMPESTA, BUFFALO6, GAUNTLET4 = 0x1044926f, 0x36f2d2cf, 0x734c5e50
+TEMPESTA, BUFFALO6, LOWLINE, GAUNTLET4 = 0x1044926f, 0x36f2d2cf, 0x57a536c6, 0x734c5e50
 COMET_S2, BALLER_STD, IMPALER80 = garage.J('comet7'), garage.J('baller8'), garage.J('impaler6')
 
 
@@ -154,9 +154,9 @@ class Police(unittest.TestCase):
         self.base = tu._make_garage_save([{'model': 'chavosxs', 'spot': 0, 'key': 0x1001}])
 
     def test_offered_models(self):
-        self.assertEqual(set(garage.police_models()), {TEMPESTA, BUFFALO6})
+        self.assertEqual(set(garage.police_models()), {TEMPESTA, BUFFALO6, LOWLINE})
         cat = {c['model']: c['policeLook'] for c in garage.read(self.base)['catalogue']}
-        self.assertEqual({m for m, on in cat.items() if on}, {'%08x' % TEMPESTA, '%08x' % BUFFALO6})
+        self.assertEqual({m for m, on in cat.items() if on}, {'%08x' % TEMPESTA, '%08x' % BUFFALO6, '%08x' % LOWLINE})
 
     def test_refusals(self):
         for add, exp, code in (({'model': '%08x' % tr.GS_NATIVE, 'police': True}, False, 'no_police_build'),
@@ -166,7 +166,7 @@ class Police(unittest.TestCase):
             with self.assertRaises(fl.FeatureError) as e:
                 garage._choice({'add': [add], 'experimental': exp})
             self.assertEqual(str(e.exception), code, add)
-        for mh in (TEMPESTA, BUFFALO6):                     # PS5-tested (1.48.0): no experimental needed
+        for mh in (TEMPESTA, BUFFALO6, LOWLINE):            # police looks require no experimental
             req = garage._choice({'add': [{'model': '%08x' % mh, 'police': True}]})
             self.assertTrue(req['add'][0]['police'] and not req['experimental'])
 
@@ -207,6 +207,22 @@ class Police(unittest.TestCase):
         words = garage.record_words(garage._record_raw_bytes(d, key=key)[0])
         self.assertEqual(len(words), 156)                                           # the patrol car's 157 less its
         self.assertNotIn(garage.INTEGRATED_TRACKER, words)                         # integrated tracker (TRACKERS)
+        self.assertIn(0xb7ec0dd7, words)                                            # cmn_siren_roofbar1_02
+
+    def test_lowline_police_look_uses_base_spec_and_strips_tracker(self):
+        rows, recs = self.add(LOWLINE)
+        veh = [r for r in rows if r['list'] == 2]
+        self.assertEqual(len(veh), 1)
+        self.assertEqual(veh[0][garage.I], garage.MODELS[LOWLINE]['item'])          # vehiclespec_lowline_base_spec_item
+        kids = [(r[garage.I], r[garage.S], r[garage.F]) for r in rows if r['list'] == 1]
+        self.assertEqual(kids, garage._vehicle_child_rows(LOWLINE))
+        (key, d, _plate), = recs
+        raw, _crc = garage._record_raw_bytes(d, key=key)
+        self.assertEqual(struct.unpack_from('<II', raw, 16), (garage.J('lowline_base_spec'), LOWLINE))
+        words = garage.record_words(raw)
+        self.assertEqual(len(words), 158)                                           # 159 street donor parts less integrated tracker
+        self.assertNotIn(garage.INTEGRATED_TRACKER, words)
+        self.assertTrue(set(gp.POLICE_MARKERS) <= set(words))
         self.assertIn(0xb7ec0dd7, words)                                            # cmn_siren_roofbar1_02
 
 

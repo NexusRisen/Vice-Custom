@@ -6677,6 +6677,41 @@
   const gpLooks = G => G.policeLooks || [];
   const gpLook = (G, id) => gpLooks(G).find(x => x.id === id) || null;
   const gpRowOf = (X, look) => X.police.find(m => m.model === look.model && (look.variant ? m.variant === look.variant : !m.variant)) || null;
+  const gpLookKey = look => look.model + ':police' + (look.variant ? ':' + look.variant : '');
+  const gpOwnedKeys = G => {
+    const set = new Set();
+    for (const v of G.vehicles || []) {
+      if (v.policeVariant) set.add(v.model + ':police:' + v.policeVariant);
+      else if (v.policeLook) set.add(v.model + ':police');
+    }
+    return set;
+  };
+  function gpMissing(file, mode = 'police', grp = '') {
+    const G = S.garage[file], g = gaDraft(file), X = gaIndex(G), expOn = gaExpOn(file);
+    const have = gpOwnedKeys(G);
+    for (const a of Object.values(g.add)) if (!a.edition && a.police) have.add(gaPickKey(a));
+    return gpLooks(G).filter(x => {
+      if (x.experimental && !expOn) return false;
+      if (!gpRowOf(X, x)) return false;
+      if (have.has(gpLookKey(x))) return false;
+      if (mode === 'group') return !grp || x.group === grp;
+      if (mode === 'police') return x.kind === 'police';
+      return true;
+    });
+  }
+  function gpAddAll(file, mode = 'police', grp = '') {
+    const list = gpMissing(file, mode, grp);
+    if (!list.length) return {added: 0, left: 0, why: null};
+    let added = 0, why = null;
+    for (const look of list) {
+      const plan = gaPlan(file);
+      why = gaAddBlock(file, plan);
+      if (why) break;
+      if (!gaAdd(file, look.model, true, look.variant || '')) { why = gaAddBlock(file, gaPlan(file)) || 'nospot'; break; }
+      added++;
+    }
+    return {added, left: list.length - added, why};
+  }
   function gpCard(s, plan, look, can, expOn, n) {
     const X = gaIndex(S.garage[s.file]), m = X.byId.get(look.model), row = gpRowOf(X, look);
     const picked = n[look.model + ':police' + (look.variant ? ':' + look.variant : '')] || 0;
@@ -6719,11 +6754,24 @@
     }).join('');
     const picks = Object.entries(g.add).filter(([, a]) => !a.edition && a.police).sort((p, q) => p[1].uid - q[1].uid);
     const nExp = looks.filter(x => x.experimental).length;
+    const repMode = !!(S.ga.replaceFor && S.ga.replaceFor.file === s.file);
+    const missPol = gpMissing(s.file, 'police'), missAll = gpMissing(s.file, 'all'), missGrp = grp ? gpMissing(s.file, 'group', grp) : missPol;
+    const freeNow = [...plan.spots.values()].filter(o => !o.car && (!o.garage.ambient || expOn) && o.garage.kind !== 'impound').length;
+    const capNow = Math.min(freeNow, Math.max(0, (G.maxVehicles || 40) - gaVehicles(s.file, plan)));
+    const missMain = grp ? missGrp : missPol;
+    const bulkBtns = grp
+      ? `<button type="button" class="btn small primary" data-act="ga-pol-add-all" data-mode="group" ${can && !repMode && missGrp.length ? '' : 'disabled'}>${ic('plus')}${esc(missGrp.length ? `Add all in group (${nf.format(missGrp.length)})` : 'All in group added')}</button>`
+      : `<button type="button" class="btn small primary" data-act="ga-pol-add-all" data-mode="police" ${can && !repMode && missPol.length ? '' : 'disabled'}>${ic('plus')}${esc(missPol.length ? `Add all police (${nf.format(missPol.length)})` : 'All police added')}</button>${missAll.length > missPol.length ? `<button type="button" class="btn small" data-act="ga-pol-add-all" data-mode="all" ${can && !repMode ? '' : 'disabled'}>${ic('plus')}${esc(`Add all incl. Fire & EMS (${nf.format(missAll.length)})`)}</button>` : ''}`;
+    const bulkClear = picks.length ? `<button type="button" class="btn small quiet" data-act="ga-pol-clear">${esc(`Clear police picks (${nf.format(picks.length)})`)}</button>` : '';
+    const bulkHint = !repMode && capNow > 0 && missMain.length > capNow
+      ? `<span class="gp-bulk-note">${esc(`Fills up to ${nf.format(capNow)} open spot${capNow === 1 ? '' : 's'} now (${nf.format(missMain.length)} remaining).`)}</span>` : '';
+    const bulkBar = `<div class="gp-bulk" role="group" aria-label="Bulk add police vehicles">${bulkBtns}${bulkClear}${bulkHint}</div>`;
     return `<div class="group gp"><div class="section-head"><h3>Police and emergency vehicles</h3>${riskTag('caution')}
         <p>Every police and emergency look Save Garage can add: a patrol car’s or the game’s own police parts (light bar where it has one, markings, lamps) on the normal car, so it takes fuel and a mod shop can work on it. Each goes in without a tracker. Pick a spot for it under Cars to add, as in Add a car.</p>
         <p>Tested on a PS5: the Police ’19 Buffalo and Police Tempesta, the Enforcer Coquette, the Valiant Tempesta and the ’19 Buffalo slicktop (config 7) are delivered and work, and Remove tracker works on them. The other looks are not tested yet.</p></div>
       ${expOn || !nExp ? '' : `<div class="callout ga-target" id="gp-exp-note"><span>${esc(`${nf.format(nExp)} of these are the game’s own police and emergency looks, added only with Experimental on. Turn it on under Garages and properties to add them.`)}</span><button type="button" class="btn small primary" data-act="ga-sub" data-sub="props">Garages and properties</button></div>`}
       ${!S.ga.replaceFor ? gaBlockNote(s.file, plan, why) : ''}
+      ${bulkBar}
       ${gaPickList(s, plan, picks, 'gp')}
       ${gpEditor(s)}
       ${nav}${groups}</div>`;
@@ -6864,6 +6912,26 @@
   function gpAct(b) {
     const P = S.ga.pol, a = b.dataset.act, v = GP.viewer;
     if (a === 'ga-pol-group') { P.group = b.dataset.group || ''; gaRender(); return; }
+    if (a === 'ga-pol-add-all') {
+      const s = slotOf(S.slot), G = s && S.garage[s.file];
+      if (!s || !G) return;
+      const res = gpAddAll(s.file, b.dataset.mode || 'police', P.group || '');
+      gaRender();
+      if (!res.added) toast('Nothing to add right now.');
+      else if (!res.left) toast(`Added ${nf.format(res.added)} police/emergency look${res.added === 1 ? '' : 's'} to Cars to add.`);
+      else if (res.why === 'limit') toast(`Added ${nf.format(res.added)}; stopped at the ${nf.format(G.maxVehicles || 40)}-vehicle limit (${nf.format(res.left)} left).`);
+      else if (res.why === 'parking') toast(`Added ${nf.format(res.added)}; ${nf.format(res.left)} left (turn on Experimental for safehouse parking spots or unlock more garages).`);
+      else toast(`Added ${nf.format(res.added)}; no more free spots (${nf.format(res.left)} left).`);
+      return;
+    }
+    if (a === 'ga-pol-clear') {
+      const s = slotOf(S.slot);
+      if (!s) return;
+      const g = gaDraft(s.file);
+      for (const [k, a_] of Object.entries(g.add)) if (!a_.edition && a_.police) delete g.add[k];
+      gaTidy(s.file); gaRender();
+      return;
+    }
     if (a === 'ga-pol-view') {
       P.sel = b.dataset.id; P.want = true; gaRender();
       const ed = $('#gp-editor');

@@ -2212,7 +2212,10 @@ def _police_build(mh, variant=None):
         return None
     src = gs.STOCK.get(mh) or gd.DONORS.get(mh)
     spec = J(m['name'] + '_base_spec')
-    if src is None or src['spec'] & M32 != spec:
+    pol_spec = J(m['name'] + '_police_spec')
+    if src is None or src['spec'] & M32 not in (spec, pol_spec):
+        return None
+    if src['spec'] & M32 == pol_spec and m['item'] != J('vehiclespec_%s_base_spec_item' % m['name']):
         return None
     # with WRITE_TRACKERS on, what 1.49.0 left out of a police look: the marker and the advanced tracker, not the integrated
     # one; a variant (new in 1.50.0) never carries one
@@ -2221,7 +2224,8 @@ def _police_build(mh, variant=None):
             'words': len(words), 'bytes': 42 + 4 * len(words) + 12 + PLATE_LEN + 12, 'upgrades': (),
             'note': ('police look: the game\'s %s on the normal car (%s)' % (
                 v['label'], 'someasshole\'s data' if v['preset'] is not None else 'the game\'s vehicle data')) if v else
-            'police look: a patrol car\'s parts on the normal car (Neon Tide)',
+            'police look: a patrol car\'s parts on the normal car (%s)' % (
+                'street donor' if src['spec'] & M32 == pol_spec else 'Neon Tide'),
             'parts_hex': struct.pack('<%dI' % len(words), *words).hex()}
 
 
