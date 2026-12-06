@@ -6259,10 +6259,17 @@
     const allOutStaged = outItems.length > 0 && outItems.every(h => isStaged('outfits', h));
     const ghostPairs = cats.flatMap(cat => (cat.slots || []).filter(sl => sl.item && sl.ghost).map(sl => [cat.key, sl.item]));
     const allGhostStaged = ghostPairs.length > 0 && ghostPairs.every(([ck, h]) => isStaged(ck, h));
+    const otherWho = who === 'lucia' ? 'jason' : 'lucia';
+    const otherChar = (T.characters || []).find(x => x.key === otherWho);
+    const otherGhosts = (otherChar?.categories || []).flatMap(cat => (cat.slots || []).filter(sl => sl.item && sl.ghost).map(sl => [cat.key, sl.item]));
+    const otherIsStaged = (ck, h) => d.trunkOutfits?.[otherWho]?.[ck] === 'all' || trCatItems(d.trunkOutfits, otherWho, ck).includes(h);
+    const bothGhostCount = ghostPairs.length + otherGhosts.length;
+    const allBothGhostStaged = bothGhostCount > 0 && allGhostStaged && otherGhosts.every(([ck, h]) => otherIsStaged(ck, h));
     const stagedCount = trWhoCount(d.trunkOutfits, who);
-    const acts = c.used ? `<div class="row of-acts">
+    const acts = (c.used || otherGhosts.length) ? `<div class="row of-acts">
       ${outItems.length ? `<button type="button" class="btn small${allOutStaged ? ' quiet' : ' primary'}" data-act="wd-trunk-clear-cat" data-who="${who}" data-cat="outfits">${allOutStaged ? 'Keep trunk outfits' : `Clear all trunk outfits (${nf.format(outItems.length)})`}</button>` : ''}
       ${ghostPairs.length ? `<button type="button" class="btn small${allGhostStaged ? ' quiet' : ''}" data-act="wd-trunk-clear-ghosts" data-who="${who}">${allGhostStaged ? 'Keep missing/ghost slots' : `Remove missing/ghost slots (${nf.format(ghostPairs.length)})`}</button>` : ''}
+      ${ghostPairs.length && otherGhosts.length ? `<button type="button" class="btn small${allBothGhostStaged ? ' quiet' : ''}" data-act="wd-trunk-clear-ghosts-both">${allBothGhostStaged ? 'Keep missing/ghost slots for both' : `Remove missing/ghost slots for both (${nf.format(bothGhostCount)})`}</button>` : ''}
       ${stagedCount ? `<button type="button" class="btn small quiet" data-act="wd-trunk-undo" data-who="${who}">Undo trunk changes</button>` : ''}
     </div>` : '';
     const nonEmpty = cats.filter(cat => cat.used > 0);
@@ -6292,7 +6299,9 @@
     const emptyNote = emptyCats.length
       ? `<p class="note">${nonEmpty.length ? 'Empty trunk categories: ' : `${whoName(who)} has no stowed items in the car trunk. `}${emptyCats.map(cat => cat.capacity ? `${cat.label} (${nf.format(cat.used)}/${nf.format(cat.capacity)})` : `${cat.label} (none yet)`).join(', ')}.</p>`
       : '';
-    return `<div class="group wd-stage-card wd-trunk-card" id="wd-trunk-card">${head}${acts}${body}${emptyNote}</div>`;
+    const otherNote = otherGhosts.length && !otherGhosts.every(([ck, h]) => otherIsStaged(ck, h))
+      ? `<p class="note">${whoName(otherWho)} also has ${nf.format(otherGhosts.length)} missing/ghost trunk slot${otherGhosts.length === 1 ? '' : 's'} not staged yet. Switch to ${whoName(otherWho)} or remove for both above.</p>` : '';
+    return `<div class="group wd-stage-card wd-trunk-card" id="wd-trunk-card">${head}${acts}${otherNote}${body}${emptyNote}</div>`;
   }
   function ofMain(s, who) {
     const O = ofData(s.file), lim = ofLimit(s.file);
@@ -11902,6 +11911,16 @@
       const add = [...new Set([...cur.add, ...inc.add])], clear = [...new Set([...cur.clear, ...inc.clear])], place = {...cur.place, ...inc.place};
       if (add.length || clear.length) d.outfits[who] = ofShape({add, clear, place});
     }
+    d.trunkOutfits ||= {};
+    for (const [who, cats] of Object.entries(e.trunkOutfits || {})) {
+      if (!cats || typeof cats !== 'object') continue;
+      const dst = d.trunkOutfits[who] ||= {};
+      for (const [ck, val] of Object.entries(cats)) {
+        if (val === 'all') dst[ck] = 'all';
+        else if (Array.isArray(val) && val.length && dst[ck] !== 'all') dst[ck] = [...new Set([...(Array.isArray(dst[ck]) ? dst[ck] : []), ...val])];
+      }
+      trTidy(d, who);
+    }
     if (e.garage) { gaMerge(d, e.garage); if (S.garage[file] && !S.garage[file].failed && !S.garage[file].problem) gaTidy(file); }
   }
 
@@ -12730,6 +12749,24 @@
           if (cur.size) byCat[ck] = [...cur]; else delete byCat[ck];
         }
         trTidy(d, who);
+        wdRender(true);
+        return;
+      }
+      if (a === 'wd-trunk-clear-ghosts-both') {
+        const chars = S.items[s.file]?.trunkOutfits?.characters || [];
+        const allPairs = chars.flatMap(c => (c.categories || []).flatMap(cat => (cat.slots || []).filter(sl => sl.item && sl.ghost).map(sl => [c.key, cat.key, sl.item])));
+        if (!allPairs.length) return;
+        d.trunkOutfits ||= {};
+        const hasAll = allPairs.every(([w, ck, h]) => d.trunkOutfits[w]?.[ck] === 'all' || (Array.isArray(d.trunkOutfits[w]?.[ck]) && d.trunkOutfits[w][ck].includes(h)));
+        for (const [w, ck, h] of allPairs) {
+          const byCat = d.trunkOutfits[w] ||= {};
+          const cObj = chars.find(x => x.key === w);
+          const occ = (cObj?.categories?.find(x => x.key === ck)?.slots || []).filter(sl => sl.item).map(sl => sl.item);
+          const cur = new Set(byCat[ck] === 'all' ? occ : (Array.isArray(byCat[ck]) ? byCat[ck] : []));
+          if (hasAll) cur.delete(h); else cur.add(h);
+          if (cur.size) byCat[ck] = [...cur]; else delete byCat[ck];
+          trTidy(d, w);
+        }
         wdRender(true);
         return;
       }

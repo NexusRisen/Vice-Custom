@@ -236,7 +236,16 @@ class TrunkOutfitsApplyTests(unittest.TestCase):
         edits = {'trunkOutfits': {'lucia': {'outfits': ['525c5035']}, 'jason': {'outfits': ['8d2da743']}}}
         self.assertEqual(copyedits.count(edits), 2)
         self.assertEqual(copyedits.count({'trunkOutfits': {'jason': {'outfits': 'all'}}}), 1)
+        self.assertIn('trunkOutfits', copyedits.PARTS)
+        skipped = []
+        copied = copyedits._trunk_outfits(b, edits['trunkOutfits'], skipped)
+        self.assertEqual(copied, edits['trunkOutfits'])
+        self.assertEqual(skipped, [])
+        self.assertEqual(copyedits._trunk_outfits(b, {'jason': {'outfits': 'all'}}, []), {'jason': {'outfits': 'all'}})
+        # Absent hashes are dropped cleanly when copying to a save where they are already gone
         out, log = savedit.apply(b, edits)
+        copied_after = copyedits._trunk_outfits(out, edits['trunkOutfits'], [])
+        self.assertEqual(copied_after, {})
         self.assertEqual(len(log), 2)
         summary = web_app.summarize(log)
         self.assertEqual(len(summary), 2)
@@ -253,8 +262,10 @@ class TrunkOutfitsApplyTests(unittest.TestCase):
             'wd-trunk-toggle',
             'wd-trunk-clear-cat',
             'wd-trunk-clear-ghosts',
+            'wd-trunk-clear-ghosts-both',
             'wd-trunk-undo',
             'wd-trunk-jump',
+            'e.trunkOutfits',
             'trunkOutfits:',
             'save_trunk_outfits_layout',
         ):

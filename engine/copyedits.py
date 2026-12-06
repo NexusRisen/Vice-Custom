@@ -37,7 +37,7 @@ from collections import Counter
 import money
 import savedit
 
-PARTS = ('money', 'ammo', 'stats', 'world', 'completion', 'guns', 'items', 'consumables', 'missingAmmo', 'outfits', 'garage')
+PARTS = ('money', 'ammo', 'stats', 'world', 'completion', 'guns', 'items', 'consumables', 'missingAmmo', 'outfits', 'trunkOutfits', 'garage')
 
 
 def _stat_index(b):
@@ -261,6 +261,48 @@ def _outfits(dst, choice, skipped):
     return out
 
 
+def _trunk_outfits(dst, choice, skipped):
+    """A trunkOutfits choice as that save can take it: per character and category, 'all' when that category has stowed
+    items there, or the requested item hashes that are actually stowed in that save (already-absent ones are dropped)."""
+    if not choice:
+        return {}
+    import trunkoutfits
+    if not isinstance(choice, dict):
+        skipped.append({'part': 'trunkOutfits', 'label': 'Car trunk outfits', 'why': 'bad_request'})
+        return {}
+    r = trunkoutfits.read(dst)
+    if r.get('problem'):
+        skipped.append({'part': 'trunkOutfits', 'label': 'Car trunk outfits', 'why': r['problem']})
+        return {}
+    by_who = {c['key']: {cat['key']: [sl['item'] for sl in cat['slots'] if sl['item']] for cat in c['categories']}
+              for c in r.get('characters') or []}
+    out = {}
+    for who in ('lucia', 'jason'):
+        cats = choice.get(who)
+        if not isinstance(cats, dict):
+            continue
+        dst_cats = by_who.get(who) or {}
+        kept_cats = {}
+        for cat_key, val in cats.items():
+            present = dst_cats.get(cat_key) or []
+            if not present:
+                continue
+            if val == 'all':
+                kept_cats[cat_key] = 'all'
+            elif isinstance(val, list):
+                pset = set(present)
+                keep = []
+                for x in val:
+                    h = str(x).lower().replace('0x', '').zfill(8)
+                    if h in pset and h not in keep:
+                        keep.append(h)
+                if keep:
+                    kept_cats[cat_key] = keep
+        if kept_cats:
+            out[who] = kept_cats
+    return out
+
+
 def _garage(dst, choice, skipped):
     """A garage choice as that save can take it: every add without its spot (spots are one save's own), and without
     what that save has already (a property, an edition car, a car of a model it has, which garage.py would skip)."""
@@ -361,6 +403,9 @@ def translate(src, dst, edits, limit=None):
     of = _outfits(dst, edits.get('outfits'), skipped)
     if of:
         out['outfits'] = of
+    tr = _trunk_outfits(dst, edits.get('trunkOutfits'), skipped)
+    if tr:
+        out['trunkOutfits'] = tr
     ga = _garage(dst, edits.get('garage'), skipped)
     if ga:
         out['garage'] = ga
@@ -377,6 +422,7 @@ def translate(src, dst, edits, limit=None):
     pieces += [('consumables', None)] if out.get('consumables') else []
     pieces += [('missingAmmo', None)] if out.get('missingAmmo') else []
     pieces += [('outfits', None)] if out.get('outfits') else []
+    pieces += [('trunkOutfits', None)] if out.get('trunkOutfits') else []
     pieces += [('garage', None)] if out.get('garage') else []
     bad = []
     for part, k in pieces:
@@ -397,7 +443,7 @@ def translate(src, dst, edits, limit=None):
             out[part].pop(k, None)
             skipped.append({'part': part, 'label': k, 'why': why})
         else:
-            out.pop(part, None) if part in ('guns', 'items', 'consumables', 'missingAmmo', 'outfits', 'garage') else out.__setitem__(part, [])
+            out.pop(part, None) if part in ('guns', 'items', 'consumables', 'missingAmmo', 'outfits', 'trunkOutfits', 'garage') else out.__setitem__(part, [])
             skipped.append({'part': part, 'label': part, 'why': why})
     for part in ('world', 'completion'):
         if part in out and not out[part]:
