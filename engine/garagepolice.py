@@ -163,6 +163,16 @@ _MOD_ROWS = {
 # (0x5d95d924); the bars differ, so neither is a marker (tests/test_garage_trackers.py checks both).
 POLICE_MARKERS = (0xbae6a806, 0xe98f6ca0)
 
+# Proven cross-model roof light bar parts (joaat-verified against the game's emergency configurations).
+ROOF_BARS = (
+    (0x5d95d924, 'cmn_siren_roofbar1_01', 'Low-profile LED bar'),
+    (0xb7ec0dd7, 'cmn_siren_roofbar1_02', 'Standard patrol bar'),
+    (0x60199928, 'cmn_siren_roofbar1_02_tinted_rb', 'Tinted red/blue bar'),
+    (0xe858eeb0, 'cmn_siren_roofbar1_03', 'Wide truck bar'),
+    (0x2d16f82b, 'cmn_siren_roofbar1_05', 'Fire / EMS bar'),
+)
+ROOF_BAR_BY_HASH = {h: (name, label) for h, name, label in ROOF_BARS}
+
 
 def _joaat(s):
     h = 0
@@ -179,6 +189,7 @@ def _joaat(s):
 # {item hash: model name}. read() uses it to name a police car the game parked (0x4e72e665 is the Gauntlet Hellfire's).
 # Only three of these are known to be taken by the phone in a row (see the notes): the rest are names, nothing more.
 POLICE_ITEMS = {_joaat('vehiclespec_%s_police_spec_item' % m): m for m in POLICE_MODELS}
+POLICE_MODEL_HASHES = frozenset(_joaat(m) for m in POLICE_MODELS) | frozenset(_joaat(m) for m in ('ambulance', 'firetruk2'))
 
 
 def police_parts(model_hash):

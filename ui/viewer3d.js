@@ -802,7 +802,7 @@ export class Showroom extends Viewer {
     this.fadeTex = floorFade();
     this.quality = quality === 'hd' ? 'hd' : 'web';
     this.spin = !REDUCED();
-    this.sirens = {on: false, meshes: [], lights: [], t0: 0};
+    this.sirens = {on: false, pattern: 'patrol', audio: 'off', ac: null, osc: null, lfo: null, gain: null, meshes: [], lights: [], t0: 0};
     this.mirror = null;
     this.raf = 0;
     this.controls.autoRotateSpeed = 1.2;
@@ -1031,21 +1031,63 @@ export class Showroom extends Viewer {
     S.on = !!on && S.meshes.length > 0;
     S.t0 = performance.now();
     this.lightUp(S.on ? 0 : -1);
+    if (!S.on) this.setSirenAudio('off');
     this.tick();
     return S.on;
   }
-  // phase -1: off (the lamps as the file has them); otherwise red side on in even phases, blue in odd ones, both when
-  // the system asks for reduced motion (no flashing)
+  setSirenPattern(pattern) {
+    const ok = ['patrol', 'strobe', 'wigwag', 'amber', 'steady'];
+    this.sirens.pattern = ok.includes(pattern) ? pattern : 'patrol';
+    this.sirens.t0 = performance.now();
+    if (this.sirens.on) { this.lightUp(0); this.tick(); }
+    return this.sirens.pattern;
+  }
+  setSirenAudio(mode) {
+    const S = this.sirens;
+    const ok = ['off', 'wail', 'yelp', 'phaser'];
+    const m = ok.includes(mode) ? mode : 'off';
+    if (S.osc) { try { S.osc.stop(); S.osc.disconnect(); } catch {} S.osc = null; }
+    if (S.lfo) { try { S.lfo.stop(); S.lfo.disconnect(); } catch {} S.lfo = null; }
+    if (S.gain) { try { S.gain.disconnect(); } catch {} S.gain = null; }
+    S.audio = m;
+    if (m === 'off' || typeof AudioContext === 'undefined') return 'off';
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!S.ac) S.ac = new AC();
+      if (S.ac.state === 'suspended') S.ac.resume().catch(() => {});
+      const osc = S.ac.createOscillator(), lfo = S.ac.createOscillator(), lfoGain = S.ac.createGain();
+      const filter = S.ac.createBiquadFilter(), gain = S.ac.createGain();
+      osc.type = 'sawtooth';
+      filter.type = 'bandpass'; filter.frequency.value = 1150; filter.Q.value = 1.6;
+      const cfg = m === 'wail' ? {base: 950, span: 380, rate: 0.28, wave: 'sine'}
+        : m === 'yelp' ? {base: 1050, span: 420, rate: 2.6, wave: 'sine'}
+        : {base: 1120, span: 460, rate: 9.5, wave: 'triangle'};
+      osc.frequency.value = cfg.base;
+      lfo.type = cfg.wave; lfo.frequency.value = cfg.rate; lfoGain.gain.value = cfg.span;
+      gain.gain.value = 0.045;
+      lfo.connect(lfoGain); lfoGain.connect(osc.frequency);
+      osc.connect(filter); filter.connect(gain); gain.connect(S.ac.destination);
+      osc.start(); lfo.start();
+      S.osc = osc; S.lfo = lfo; S.gain = gain;
+    } catch { S.audio = 'off'; }
+    return S.audio;
+  }
+  // phase -1: off (the lamps as the file has them); otherwise patterns drive red/blue, amber or wig-wag phases
   lightUp(phase) {
-    const S = this.sirens, steady = REDUCED();
+    const S = this.sirens, pat = S.pattern || 'patrol', steady = REDUCED() || pat === 'steady';
+    const colors = pat === 'amber' ? [0xff9800, 0xffd166] : [0xff2020, 0x2050ff];
     for (const {o, side} of S.meshes) for (const m of [].concat(o.material)) {
       if (!m.emissive) continue;
-      if (phase < 0) { const e = m.userData.sgEmissive; if (e) { m.emissive.copy(e.c); m.emissiveIntensity = e.i; } continue; }
-      const lit = steady || (phase % 2) === side;
-      m.emissive.set(side ? 0x2050ff : 0xff2020);
+      if (phase === -1) { const e = m.userData.sgEmissive; if (e) { m.emissive.copy(e.c); m.emissiveIntensity = e.i; } continue; }
+      const lit = steady || (phase >= 0 && ((pat === 'wigwag' && phase === 2) || (phase % 2) === side));
+      m.emissive.set(pat === 'wigwag' && phase === 2 ? 0xffffff : colors[side]);
       m.emissiveIntensity = lit ? 6 : 0.15;
     }
-    S.lights.forEach((l, i) => { l.intensity = phase < 0 ? 0 : (steady || (phase % 2) === i) ? 4 : 0; });
+    S.lights.forEach((l, i) => {
+      if (phase < 0) { l.intensity = 0; return; }
+      l.color.set(pat === 'wigwag' && phase === 2 ? 0xffffff : colors[i]);
+      l.intensity = (steady || (pat === 'wigwag' && phase === 2) || (phase % 2) === i) ? 4 : 0;
+    });
   }
   setSpin(on, byUser = false) {
     this.spin = !!on;
@@ -1055,17 +1097,24 @@ export class Showroom extends Viewer {
   }
   // the frame loop runs only while something moves (the turntable, flashing lamps) and the page is visible
   tick() {
-    const moving = this.renderer && (this.spin || (this.sirens.on && !REDUCED())) && document.visibilityState !== 'hidden';
+    const moving = this.renderer && (this.spin || (this.sirens.on && !REDUCED() && this.sirens.pattern !== 'steady')) && document.visibilityState !== 'hidden';
     this.controls.autoRotate = !!this.spin;
     if (!moving) { if (this.raf) cancelAnimationFrame(this.raf); this.raf = 0; this.render(); return; }
     if (this.raf) return;
     const step = () => {
       this.raf = 0;
       if (!this.renderer) return;
-      if (this.sirens.on && !REDUCED()) this.lightUp(Math.floor((performance.now() - this.sirens.t0) / 160) % 4 < 2 ? 0 : 1);
+      if (this.sirens.on && !REDUCED()) {
+        const dt = performance.now() - this.sirens.t0, pat = this.sirens.pattern || 'patrol';
+        const ph = pat === 'strobe' ? ([0, -2, 0, -2, 1, -2, 1, -2][Math.floor(dt / 70) % 8])
+          : pat === 'wigwag' ? ([0, 1, 2, 1, 0, 2][Math.floor(dt / 110) % 6])
+          : pat === 'amber' ? (Math.floor(dt / 180) % 2)
+          : (Math.floor(dt / 160) % 4 < 2 ? 0 : 1);
+        this.lightUp(ph);
+      }
       this.controls.update();
       this.render();
-      if ((this.spin || (this.sirens.on && !REDUCED())) && document.visibilityState !== 'hidden') this.raf = requestAnimationFrame(step);
+      if ((this.spin || (this.sirens.on && !REDUCED() && this.sirens.pattern !== 'steady')) && document.visibilityState !== 'hidden') this.raf = requestAnimationFrame(step);
     };
     this.raf = requestAnimationFrame(step);
   }
@@ -1098,12 +1147,15 @@ export class Showroom extends Viewer {
     return n > 0;
   }
   clear() {
+    this.setSirenAudio('off');
     if (this.mirror) { this.floor.remove(this.mirror); this.mirror = null; }
     for (const l of this.sirens?.lights || []) l.parent?.remove(l);
     if (this.sirens) { this.sirens.meshes = []; this.sirens.lights = []; }
     super.clear();
   }
   dispose() {
+    this.setSirenAudio('off');
+    if (this.sirens?.ac) { try { this.sirens.ac.close(); } catch {} this.sirens.ac = null; }
     if (this.raf) cancelAnimationFrame(this.raf);
     this.raf = 0;
     document.removeEventListener('visibilitychange', this.vis);

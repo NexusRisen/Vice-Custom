@@ -1698,6 +1698,170 @@ def _mods_for_build(mh, d, pairs):
     return d2, [(item, slot, False) for item, slot in add]
 
 
+def _siren_spec(raw):
+    """Parse a siren/light-bar customization dict: {'bar'?: 8-hex | None, 'markers'?: bool}."""
+    if not isinstance(raw, dict) or not raw or set(raw) - {'bar', 'markers'}:
+        raise fl.FeatureError('bad_request')
+    out = {}
+    if 'bar' in raw:
+        b = raw['bar']
+        if b is None or b == '':
+            out['bar'] = None
+        else:
+            bh = _hexid(b, 'bad_request')
+            if bh not in gp.ROOF_BAR_BY_HASH:
+                raise fl.FeatureError('unknown_siren_bar')
+            out['bar'] = bh
+    if 'markers' in raw:
+        if not isinstance(raw['markers'], bool):
+            raise fl.FeatureError('bad_request')
+        out['markers'] = raw['markers']
+    return out
+
+
+def _siren_words(words, spec):
+    """Apply a siren/light-bar spec ({'bar'?, 'markers'?}) to a record's part-word list, preserving order and never
+    writing a tracker word."""
+    new = list(words)
+    if 'bar' in spec:
+        idx = next((i for i, w in enumerate(new) if w in gp.ROOF_BAR_BY_HASH), None)
+        new = [w for w in new if w not in gp.ROOF_BAR_BY_HASH]
+        if spec['bar'] is not None:
+            if idx is not None and idx <= len(new):
+                new.insert(idx, spec['bar'])
+            else:
+                new.append(spec['bar'])
+    if 'markers' in spec:
+        if spec['markers']:
+            for pm in gp.POLICE_MARKERS:
+                if pm not in new:
+                    new.append(pm)
+        else:
+            new = [w for w in new if w not in gp.POLICE_MARKERS]
+    if set(new) & set(TRACKER_WORDS) - set(words):
+        raise fl.FeatureError('verify_failed')
+    return new
+
+
+def _siren_for_build(d, spec):
+    """Apply a siren/light-bar spec to an added car's build record (stock/police build or donor record)."""
+    if not spec:
+        return d
+    words = _build_words(d)
+    new = _siren_words(words, spec)
+    if new == words:
+        return d
+    if set(new) & set(TRACKER_WORDS):
+        raise fl.FeatureError('verify_failed')
+    if d.get('kind') == 'stock':
+        return dict(d, parts_hex=struct.pack('<%dI' % len(new), *new).hex(), words=len(new),
+                    bytes=d['bytes'] + 4 * (len(new) - len(words)))
+    raw, crc = record_set_words(bytes.fromhex(d['hex']), new)
+    return dict(d, hex=raw.hex(), crc=crc, words=len(new), bytes=len(raw))
+
+
+def _car_sirens(v, recs, cars=None):
+    """{vehicle row GUID: state} for editing roof light bars and police markers on parked cars (EXPERIMENTAL)."""
+    cars = _plates(v, recs) if cars is None else cars
+    by_item = {m['item']: m for m in MODELS.values()}
+    out = {}
+    for r in v['vehicles']:
+        car = cars.get(r['guid']) or {'key': None, 'index': None, 'why': 'layout'}
+        m = by_item.get(r['item'])
+        why = None if car['why'] in (None, 'no_plate') else car['why']
+        st = {'key': car['key'], 'index': car['index'], 'model': m['hash'] if m else None, 'why': why, 'words': None,
+              'bar': None, 'markers': False, 'police_model': bool(m and m['hash'] in gp.POLICE_MODEL_HASHES)}
+        out[r['guid']] = st
+        if why is not None:
+            continue
+        raw = _record_raw(recs[car['index']])
+        words = record_words(raw) if raw is not None else None
+        if words is None:
+            st['why'] = 'layout'
+            continue
+        st['words'] = list(words)
+        st['bar'] = next((w for w in words if w in gp.ROOF_BAR_BY_HASH), None)
+        st['markers'] = set(gp.POLICE_MARKERS) <= set(words)
+    return out
+
+
+def _siren_view(st):
+    """read()'s view of a parked car's roof light bar and police markers, or None when not editable."""
+    if not st or st['why'] is not None:
+        return None
+    bar = st['bar']
+    return {'bar': fl.hexid(bar) if bar is not None else None,
+            'barName': gp.ROOF_BAR_BY_HASH[bar][0] if bar is not None else None,
+            'barLabel': gp.ROOF_BAR_BY_HASH[bar][1] if bar is not None else None,
+            'markers': st['markers'], 'policeModel': st['police_model']}
+
+
+def _apply_sirens(b, req):
+    """Apply roof light bar and police marker edits on parked cars in place (EXPERIMENTAL)."""
+    s = fl.Save(b)
+    v = _view(s.text(SEC_INV))
+    vt = s.text(SEC_VEH)
+    try:
+        whole = fl.payload(vt, SEC_VEH)
+        old = whole[K_RECORDS]
+        if not isinstance(old, list):
+            raise ValueError
+    except (KeyError, ValueError, TypeError, money.SaveError):
+        raise fl.FeatureError('garage_layout')
+    state = _car_sirens(v, old)
+    plan = []
+    for e in req['sirens']:
+        hits = [r for r in v['vehicles'] if r['cols'][V_KEY] & M32 == e['key']]
+        if not hits:
+            raise fl.FeatureError('stale_item')
+        if len(hits) != 1:
+            raise fl.FeatureError('record_shared')
+        r = hits[0]
+        st = state[r['guid']]
+        if st['why'] is not None:
+            raise fl.FeatureError('read_only')
+        new_words = _siren_words(st['words'], e['spec'])
+        if new_words != st['words']:
+            plan.append({'guid': r['guid'], 'row': r, 'state': st, 'words': new_words, 'spec': e['spec']})
+    if not plan:
+        return b, []
+    sets = [{'index': p['state']['index'], 'words': p['words']} for p in plan]
+    vt2, edited = _write_record_edits(vt, old, [], [], sets=sets)
+    whole2 = fl.payload(vt2, SEC_VEH)
+    expect = list(old)
+    for idx, (raw_bytes, crc) in edited.items():
+        expect[idx] = dict(old[idx], **{K_REC_CRC: _s32(crc) if old[idx][K_REC_CRC] < 0 else crc,
+                                        K_REC_BYTES: {'$content': 'char_array', '$data': list(raw_bytes)}})
+    if whole2[K_RECORDS] != expect or set(edited) != {x['index'] for x in sets} or \
+            {k: x for k, x in whole2.items() if k != K_RECORDS} != {k: x for k, x in whole.items() if k != K_RECORDS}:
+        raise fl.FeatureError('verify_failed')
+    s.set_text(SEC_VEH, vt2)
+    out = s.build()
+    s2 = fl.Save(out)
+    v2 = _view(s2.text(SEC_INV))
+    recs2 = fl.payload(s2.text(SEC_VEH), SEC_VEH)[K_RECORDS]
+    after = _car_sirens(v2, recs2)
+    for p in plan:
+        st2 = after.get(p['guid'])
+        if st2 is None or st2['why'] is not None or list(st2['words']) != list(p['words']):
+            raise fl.FeatureError('verify_failed')
+    log = []
+    for p in plan:
+        r, st = p['row'], p['state']
+        cont = v['by_guid'][v['by_guid'][r['parent_guid']]['parent_guid']]
+        mh = st['model']
+        old_bar = gp.ROOF_BAR_BY_HASH[st['bar']][1] if st['bar'] in gp.ROOF_BAR_BY_HASH else 'None'
+        new_bar_h = next((w for w in p['words'] if w in gp.ROOF_BAR_BY_HASH), None)
+        new_bar = gp.ROOF_BAR_BY_HASH[new_bar_h][1] if new_bar_h in gp.ROOF_BAR_BY_HASH else 'None'
+        log.append({'what': 'garage', 'step': 'sirens', 'model': fl.hexid(mh) if mh is not None else None,
+                    'key': st['key'], 'experimental': True, 'tested': False,
+                    'label': 'Lights & siren (experimental): %s (%s, spot %d)' % (
+                        model_label(mh) if mh is not None else st['key'],
+                        property_label(v['by_guid'][cont['parent_guid']]['item']), SPOT_INDEX[r['slot']] + 1),
+                    'from': old_bar, 'to': new_bar})
+    return out, log
+
+
 def _write_record_edits(t, recs, plates, upgrades, drops=(), sets=()):
     """Apply plate changes, upgrade word appends, tracker word removals (drops: {'index', 'words'}, REMOVE TRACKER)
     and/or whole word lists (sets: {'index', 'words'}, MODS) in place to existing records in the Vehicles section."""
@@ -1805,7 +1969,7 @@ def _choice(choice):
     if set(choice) & UPGRADE_KEYS_TOP:
         raise fl.FeatureError('not_supported_yet')
     if set(choice) - {'add', 'properties', 'plates', 'upgrades', 'remove', 'replace', 'untag', 'untrack', 'tracker', 'experimental',
-                      'autosave', 'mods'}:
+                      'autosave', 'mods', 'sirens'}:
         raise fl.FeatureError('bad_request')
     # untrack: the record ids of parked cars whose tracker to take out (REMOVE TRACKER, _plan_untrack)
     untrack_raw = choice.get('untrack')
@@ -1894,6 +2058,21 @@ def _choice(choice):
         mods.append({'key': key, 'set': _mod_set(x['set'])})
     if mods and not exp:
         raise fl.FeatureError('experimental_only')
+    # sirens: roof light bar and police marker edits on parked cars (EXPERIMENTAL)
+    sirens_raw = choice.get('sirens')
+    sirens_raw = [] if sirens_raw is None else sirens_raw
+    if not isinstance(sirens_raw, list):
+        raise fl.FeatureError('bad_request')
+    sirens = []
+    for x in sirens_raw:
+        if not isinstance(x, dict) or 'key' not in x or set(x) - {'key', 'bar', 'markers'}:
+            raise fl.FeatureError('bad_request')
+        key = _hexid(x['key'], 'bad_request')
+        if not key or any(e['key'] == key for e in sirens):
+            raise fl.FeatureError('bad_request')
+        sirens.append({'key': key, 'spec': _siren_spec({k: v for k, v in x.items() if k != 'key'})})
+    if sirens and not exp:
+        raise fl.FeatureError('experimental_only')
     adds = choice.get('add')
     props = choice.get('properties')
     adds = [] if adds is None else adds
@@ -1920,7 +2099,7 @@ def _choice(choice):
             raise fl.FeatureError('bad_request')
         if set(a) & UPGRADE_KEYS_ADD:
             raise fl.FeatureError('not_supported_yet')
-        if 'model' not in a or set(a) - {'model', 'spot', 'record', 'edition', 'trunk', 'plate', 'police', 'variant', 'standout', 'mods'}:
+        if 'model' not in a or set(a) - {'model', 'spot', 'record', 'edition', 'trunk', 'plate', 'police', 'variant', 'standout', 'mods', 'siren'}:
             raise fl.FeatureError('bad_request')
         mh = _hexid(a['model'], 'bad_request')
         if mh not in MODELS:
@@ -1977,8 +2156,14 @@ def _choice(choice):
             if edition or record == 'none' or 'standout' in a:
                 raise fl.FeatureError('bad_request')
             _check_mods(mh, amods)
+        asiren = _siren_spec(a['siren']) if a.get('siren') is not None else None
+        if asiren:
+            if not exp:
+                raise fl.FeatureError('experimental_only')
+            if edition or record == 'none' or 'standout' in a:
+                raise fl.FeatureError('bad_request')
         pick = {'model': mh, 'edition': edition, 'record': record, 'spot': spot, 'plate': plate, 'police': police,
-                'variant': variant, 'mods': amods}
+                'variant': variant, 'mods': amods, 'siren': asiren}
         if 'standout' in a:
             # a Standout Vehicle (STANDOUT VEHICLES in the module notes): its generated recipe, checked here, before
             # anything in the request is written
@@ -2042,7 +2227,7 @@ def _choice(choice):
                         'police': police, 'variant': variant})
     return {'add': out, 'give': gives, 'ledger': ledger, 'experimental': exp, 'autosave': autosave, 'plates': edits,
             'upgrades': upgrades, 'remove': remove, 'replace': replace, 'untag': untag, 'untrack': untrack, 'tracker': tracker,
-            'mods': mods}
+            'mods': mods, 'sirens': sirens}
 
 
 def _variant_of(a, mh, police, exp):
@@ -2851,6 +3036,10 @@ def _build(v, ctx, gives, adds, upgrades=()):
             if rec_src is None:
                 raise fl.FeatureError('mod_no_record')
             rec_src, mod_rows = _mods_for_build(mh, rec_src, a['mods'])
+        if a.get('siren'):                              # roof light bar & police markers on an added car (EXPERIMENTAL)
+            if rec_src is None:
+                raise fl.FeatureError('mod_no_record')
+            rec_src = _siren_for_build(rec_src, a['siren'])
         block = guids.block(1 + len(child_specs) + len(mod_rows))
         gguid = g['row']['guid'] if g['row'] is not None else garage_guid[(g['pid'], g['ambient'])]
         # a serial of its own, never the build's configuration hash: no row of the owner's game-written saves has a
@@ -3546,6 +3735,9 @@ def _apply(b, req):
     if req['mods']:                                     # the mods of parked cars (MODS; EXPERIMENTAL), in place
         b, mlog = _apply_mods(b, req)
         log += mlog
+    if req['sirens']:                                   # roof light bar & police markers on parked cars (EXPERIMENTAL)
+        b, slog = _apply_sirens(b, req)
+        log += slog
     if not req['add'] and not req['give'] and not req['plates'] and not req['upgrades'] and not req['untag']:
         return b, log
     s = fl.Save(b)
@@ -3799,8 +3991,9 @@ def read(b):
             ups = _upgrades(v, recs_list, cars)
             trackers = _car_trackers(v, recs_list)
             car_mods = _car_mods(v, recs_list, cars)
+            car_sirens = _car_sirens(v, recs_list, cars)
         except (KeyError, ValueError, TypeError, money.SaveError):
-            recs_list, cars, ups, trackers, car_mods = [], {}, {}, {}, {}
+            recs_list, cars, ups, trackers, car_mods, car_sirens = [], {}, {}, {}, {}, {}
         rec_by_id = {}
         for i, rec in enumerate(recs_list):
             if isinstance(rec, dict) and isinstance(rec.get(K_REC_ID), int):
@@ -3884,7 +4077,10 @@ def read(b):
                              # shop item under the car for it
                              'modEdit': r['guid'] in car_mods and car_mods[r['guid']]['why'] is None,
                              'modWhy': (car_mods.get(r['guid']) or {'why': 'layout'})['why'],
-                             'mods': _mods_view(car_mods.get(r['guid']))})
+                             'mods': _mods_view(car_mods.get(r['guid'])),
+                             'sirenEdit': r['guid'] in car_sirens and car_sirens[r['guid']]['why'] is None,
+                             'sirenWhy': (car_sirens.get(r['guid']) or {'why': 'layout'})['why'],
+                             'siren': _siren_view(car_sirens.get(r['guid']))})
             if mh is not None:
                 mod_models.add(mh)
         out['vehicles'] = vehicles
@@ -3952,6 +4148,9 @@ def read(b):
     # this payload small)
     out['mods'] = dict(mod_catalogue(sorted(mod_models)),
                        addModels=[c['model'] for c in cat if not c['noRecord'] and not c['edition'] and gmods.slots(int(c['model'], 16))])
+    out['sirens'] = {'experimental': True, 'tested': False,
+                     'options': [{'hash': fl.hexid(h), 'name': name, 'label': label} for h, name, label in gp.ROOF_BARS],
+                     'markers': [fl.hexid(h) for h in gp.POLICE_MARKERS]}
     out['policeLooks'] = police_looks()                  # the Police & emergency section (POLICE AND EMERGENCY SECTION)
     # the Experimental special-vehicle set, in a fixed curated order: only the ones that still have a donor record, each
     # flagged with whether a PS5 has shown it. The UI offers these on their own, never mixed into the normal car list.

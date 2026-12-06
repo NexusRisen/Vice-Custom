@@ -1,0 +1,105 @@
+"""Roof light bar, police markers, and full customization controls (engine/garage.py sirens + UI workshop)."""
+import pathlib
+import sys
+import unittest
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+
+import synth  # noqa: F401
+import test_garage_upgrades as tu
+import copyedits
+import featurelib as fl
+import garage
+import garagepolice as gp
+import money
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+J = money.joaat
+BAR_01 = 0x5d95d924
+BAR_02 = 0xb7ec0dd7
+BAR_03 = 0xe858eeb0
+
+
+class SirenCatalog(unittest.TestCase):
+    def test_roof_bars_match_joaat_and_contain_no_tracker(self):
+        self.assertEqual(len(gp.ROOF_BARS), 5)
+        for h, name, label in gp.ROOF_BARS:
+            self.assertEqual(h, J(name), name)
+            self.assertTrue(label)
+            self.assertNotIn(h, garage.TRACKER_WORDS)
+            self.assertNotIn(h, garage.TRACKER_ITEMS)
+
+
+class SirenEdits(unittest.TestCase):
+    def setUp(self):
+        self.b = tu._make_garage_save([
+            {'model': 'buffalo6', 'spot': 0, 'key': 0x1001, 'words': (0x11111111, BAR_02, 0x22222222) + gp.POLICE_MARKERS},
+            {'model': 'chavosxs', 'spot': 1, 'key': 0x1002, 'words': (0x33333333, 0x44444444)},
+        ])
+
+    def car(self, b, key):
+        return next(v for v in garage.read(b)['vehicles'] if v['key'] == key)
+
+    def test_read_reports_sirens_and_bars(self):
+        r = garage.read(self.b)
+        self.assertEqual(len(r['sirens']['options']), 5)
+        pol = self.car(self.b, '00001001')
+        civ = self.car(self.b, '00001002')
+        self.assertTrue(pol['sirenEdit'])
+        self.assertEqual(pol['siren']['bar'], '%08x' % BAR_02)
+        self.assertTrue(pol['siren']['markers'])
+        self.assertTrue(pol['siren']['policeModel'])
+        self.assertTrue(civ['sirenEdit'])
+        self.assertIsNone(civ['siren']['bar'])
+        self.assertFalse(civ['siren']['markers'])
+        self.assertFalse(civ['siren']['policeModel'])
+
+    def test_swap_remove_inject_and_idempotency(self):
+        # Swap bar in place on buffalo6
+        out1, log1 = garage.apply(self.b, {'experimental': True, 'sirens': [{'key': '00001001', 'bar': '%08x' % BAR_01}]})
+        self.assertEqual(len(log1), 1)
+        self.assertEqual(log1[0]['step'], 'sirens')
+        self.assertEqual(self.car(out1, '00001001')['siren']['bar'], '%08x' % BAR_01)
+        self.assertTrue(self.car(out1, '00001001')['siren']['markers'])
+        # Idempotent re-apply
+        self.assertEqual(garage.apply(out1, {'experimental': True, 'sirens': [{'key': '00001001', 'bar': '%08x' % BAR_01}]}), (out1, []))
+        # Remove bar + clear markers
+        out2, _ = garage.apply(out1, {'experimental': True, 'sirens': [{'key': '00001001', 'bar': None, 'markers': False}]})
+        c2 = self.car(out2, '00001001')
+        self.assertIsNone(c2['siren']['bar'])
+        self.assertFalse(c2['siren']['markers'])
+        # Inject bar + markers onto civilian car
+        out3, _ = garage.apply(out2, {'experimental': True, 'sirens': [{'key': '00001002', 'bar': '%08x' % BAR_03, 'markers': True}]})
+        c3 = self.car(out3, '00001002')
+        self.assertEqual(c3['siren']['bar'], '%08x' % BAR_03)
+        self.assertTrue(c3['siren']['markers'])
+        self.assertIsNone(c3['trackerKind'])
+
+    def test_refusals_and_copyedits_count(self):
+        for choice, code in (
+            ({'sirens': [{'key': '00001001', 'bar': '%08x' % BAR_01}]}, 'experimental_only'),
+            ({'experimental': True, 'sirens': [{'key': '00001001', 'bar': '12345678'}]}, 'unknown_siren_bar'),
+            ({'experimental': True, 'sirens': [{'key': '00001001'}]}, 'bad_request'),
+            ({'experimental': True, 'sirens': [{'key': '0000beef', 'bar': None}]}, 'stale_item'),
+            ({'experimental': True, 'sirens': [{'key': '00001001', 'bar': None}, {'key': '00001001', 'markers': False}]}, 'bad_request'),
+        ):
+            with self.assertRaises(fl.FeatureError) as e:
+                garage.apply(self.b, choice)
+            self.assertEqual(str(e.exception), code, choice)
+        self.assertEqual(copyedits.count({'garage': {'sirens': [{'key': '00001001', 'bar': '%08x' % BAR_01}]}}), 1)
+
+
+class CustomizationUIWiring(unittest.TestCase):
+    def test_ui_and_viewer_hooks(self):
+        app = (ROOT / 'ui' / 'app.js').read_text(encoding='utf-8')
+        v3 = (ROOT / 'ui' / 'viewer3d.js').read_text(encoding='utf-8')
+        for s in ('function gaSirenCtl(', 'function gaVisualModsCtl(', 'data-ga-siren-bar', 'data-ga-siren-markers',
+                  'data-ga-mod-slot', 'data-act="ga-mod-rand"', 'data-act="ga-mod-stock"', 'data-act="ga-siren-reset"',
+                  'data-act="ge-rand"', 'data-gp-sel="pattern"', 'data-gp-sel="audio"', 'data-ge-sel="pattern"'):
+            self.assertIn(s, app)
+        for s in ('setSirenPattern(', 'setSirenAudio('):
+            self.assertIn(s, v3)
+        self.assertNotIn('\u2014', v3)
+
+
+if __name__ == '__main__':
+    unittest.main()
