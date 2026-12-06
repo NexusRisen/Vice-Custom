@@ -88,13 +88,52 @@ class SirenEdits(unittest.TestCase):
         self.assertEqual(copyedits.count({'garage': {'sirens': [{'key': '00001001', 'bar': '%08x' % BAR_01}]}}), 1)
 
 
+class OwnerAndConfigParts(unittest.TestCase):
+    def setUp(self):
+        self.b = tu._make_garage_save([
+            {'model': 'buffalo6', 'spot': 0, 'key': 0x1001, 'words': (0x11111111, BAR_02, 0x22222222) + gp.POLICE_MARKERS},
+        ])
+
+    def car(self, b, key):
+        return next(v for v in garage.read(b)['vehicles'] if v['key'] == key)
+
+    def test_register_owner_in_place_and_idempotent(self):
+        self.assertIsNone(self.car(self.b, '00001001')['owner'])
+        out1, log1 = garage.apply(self.b, {'owners': [{'key': '00001001', 'owner': 'jason'}]})
+        self.assertEqual(self.car(out1, '00001001')['owner'], 'jason')
+        self.assertEqual(log1[0]['step'], 'owner')
+        self.assertEqual(garage.apply(out1, {'owners': [{'key': '00001001', 'owner': 'jason'}]}), (out1, []))
+        out2, _ = garage.apply(out1, {'owners': [{'key': '00001001', 'owner': 'lucia'}]})
+        self.assertEqual(self.car(out2, '00001001')['owner'], 'lucia')
+        out3, _ = garage.apply(out2, {'owners': [{'key': '00001001', 'owner': None}]})
+        self.assertIsNone(self.car(out3, '00001001')['owner'])
+        self.assertEqual(copyedits.count({'garage': {'owners': [{'key': '00001001', 'owner': 'jason'}]}}), 1)
+
+    def test_custom_config_parts_build_strips_trackers_and_uses_base_spec(self):
+        parts = ('11111111', '%08x' % BAR_02, '41c9fac3', 'bcd8a25f', '3a402c7e')
+        req = garage._choice({'experimental': True, 'add': [{'model': '57a536c6', 'police': True, 'parts': list(parts), 'owner': 'jason'}]})
+        self.assertEqual(req['add'][0]['owner'], garage.OWNER_JASON)
+        self.assertNotIn(0x41c9fac3, req['add'][0]['parts'])
+        self.assertNotIn(garage.ADVANCED_TRACKER, req['add'][0]['parts'])
+        self.assertNotIn(garage.INTEGRATED_TRACKER, req['add'][0]['parts'])
+        d = garage._custom_parts_build(0x57a536c6, req['add'][0]['parts'])
+        self.assertEqual(d['spec'], J('lowline_base_spec'))
+        self.assertEqual(d['words'], 2)
+        with self.assertRaises(fl.FeatureError) as e:
+            garage._choice({'add': [{'model': '57a536c6', 'police': True, 'parts': ['11111111']}]})
+        self.assertEqual(str(e.exception), 'experimental_only')
+
+
 class CustomizationUIWiring(unittest.TestCase):
     def test_ui_and_viewer_hooks(self):
         app = (ROOT / 'ui' / 'app.js').read_text(encoding='utf-8')
         v3 = (ROOT / 'ui' / 'viewer3d.js').read_text(encoding='utf-8')
-        for s in ('function gaSirenCtl(', 'function gaVisualModsCtl(', 'data-ga-siren-bar', 'data-ga-siren-markers',
-                  'data-ga-mod-slot', 'data-act="ga-mod-rand"', 'data-act="ga-mod-stock"', 'data-act="ga-siren-reset"',
-                  'data-act="ge-rand"', 'data-gp-sel="pattern"', 'data-gp-sel="audio"', 'data-ge-sel="pattern"'):
+        for s in ('function gaSirenCtl(', 'function gaVisualModsCtl(', 'function gaOwnerCtl(', 'function gpTargetBar(',
+                  'data-ga-siren-bar', 'data-ga-siren-markers', 'data-ga-mod-slot', 'data-ga-owner=', 'data-ga-pick-owner=',
+                  'data-gp-sel="target-garage"', 'data-gp-sel="target-owner"', 'data-act="ga-pol-inject-cfg"',
+                  'data-act="ge-inject-cfg"', 'data-act="ga-mod-rand"', 'data-act="ga-mod-stock"', 'data-act="ga-siren-reset"',
+                  'data-act="ge-rand"', 'data-gp-sel="pattern"', 'data-gp-sel="audio"', 'data-ge-sel="pattern"',
+                  'Auto body shop ready'):
             self.assertIn(s, app)
         for s in ('setSirenPattern(', 'setSirenAudio('):
             self.assertIn(s, v3)

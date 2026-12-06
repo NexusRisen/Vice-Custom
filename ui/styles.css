@@ -3076,6 +3076,12 @@ div.help { display: grid; gap: var(--sg-space-6); align-items: start; }   /* the
 .gp-hint { margin-bottom: var(--sg-space-3); }
 .gp-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: var(--sg-space-4); }
 .gp-bulk-note { font-size: var(--sg-text-small); color: var(--sg-text-2); }
+.gp-target-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .6rem .9rem; padding: .7rem .85rem; margin-bottom: var(--sg-space-3); border-radius: var(--sg-radius-sm, 8px); background: var(--sg-surface-2, rgb(255 255 255 / .04)); border: 1px solid var(--sg-border, rgb(255 255 255 / .12)); }
+.gp-target-field { display: grid; gap: .2rem; font-size: var(--sg-text-small); color: var(--sg-text-2); min-width: 11rem; }
+.gp-target-field select { min-width: 0; width: 100%; }
+.gp-bodyshop-badge { margin-left: auto; align-self: center; }
+.gp-inject-btn { align-self: flex-end; }
+.ga-owner-row { max-width: 18rem; }
 .ga-exp-inline { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; padding: .55rem .75rem; margin-bottom: .6rem; border-radius: var(--sg-radius-sm, 8px); background: rgb(255 184 77 / .1); border: 1px solid rgb(255 184 77 / .3); font-size: var(--sg-text-small); color: var(--sg-text-2); }
 .ga-siren-grid { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .6rem 1rem; align-items: end; }
 .ga-siren-field { display: grid; gap: .25rem; font-size: var(--sg-text-small); color: var(--sg-text-2); }

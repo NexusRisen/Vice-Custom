@@ -530,6 +530,8 @@ LEDGER_CAP = 100
 PROPERTY_STORAGE, IMPOUND_STORAGE, EXCLUSIVE = J('property_storage'), J('property_storage_impound'), J('vehicle_storage_exclusive')
 VEHICLE_STORAGE_PERSONAL, VEHICLE_STORAGE_POOL = J('vehicle_storage_personal'), 0xd74179c5
 OWNER_JASON, OWNER_LUCIA = J('player_jason'), J('player_lucia')
+OWNER_MAP = {'jason': OWNER_JASON, 'lucia': OWNER_LUCIA}
+OWNER_LABEL = {0: 'Shared', OWNER_JASON: 'Jason', OWNER_LUCIA: 'Lucia'}
 # ScriptVehicleTracking (39f9d084): $0x45a134ec wraps five lists that name a vehicle by its SerialNumber ($0xfc9de891).
 # How the game itself empties each one (167 decrypted saves read, 3 Dec 2026; pull request #86): DROP lists lose the
 # entry (0e889caa, the personal vehicles, holds 1 or 2 and never a 0 serial; e2508dec, the world positions, 1 to 5),
@@ -1698,6 +1700,98 @@ def _mods_for_build(mh, d, pairs):
     return d2, [(item, slot, False) for item, slot in add]
 
 
+def _owner_val(raw):
+    """Parse a vehicle character owner ('jason', 'lucia', None/'' -> shared 0)."""
+    if raw is None or raw == '':
+        return 0
+    if isinstance(raw, str) and raw.lower() in OWNER_MAP:
+        return OWNER_MAP[raw.lower()]
+    raise fl.FeatureError('bad_request')
+
+
+def _parts_list(raw):
+    """Parse a custom 3D configuration parts list (1..600 32-bit hashes); strips marker & tracker words."""
+    if not isinstance(raw, list) or not 0 < len(raw) <= 600:
+        raise fl.FeatureError('bad_request')
+    out, seen = [], set()
+    for x in raw:
+        w = _hexid(x, 'bad_request')
+        if not w or w in seen:
+            continue
+        seen.add(w)
+        if w not in VARIANT_OMITTED:
+            out.append(w)
+    if not out:
+        raise fl.FeatureError('bad_request')
+    return tuple(out)
+
+
+def _custom_parts_build(mh, parts):
+    """Build a trackerless garage-form record on the model's normal base spec from a 3D configuration's part list."""
+    m = MODELS.get(mh)
+    if not m or not m['name'] or not parts:
+        raise fl.FeatureError('bad_request')
+    words = [p for p in parts if p not in VARIANT_OMITTED]
+    if not words:
+        raise fl.FeatureError('bad_request')
+    return {'kind': 'stock', 'model': mh, 'spec': J(m['name'] + '_base_spec'), 'config': 0, 'preset': 0,
+            'source': 'config_parts', 'words': len(words), 'bytes': 42 + 4 * len(words) + 12 + PLATE_LEN + 12,
+            'upgrades': (), 'note': 'game configuration parts on the normal car',
+            'parts_hex': struct.pack('<%dI' % len(words), *words).hex()}
+
+
+def _plan_owners(req, v):
+    """The cars whose V_OWNER (character registration: Jason, Lucia, or Shared 0) to update: [(row, old, new)]."""
+    if not req['owners']:
+        return []
+    plan = []
+    for e in req['owners']:
+        if e['kind'] == 'guid':
+            r = v['by_guid'].get(e['val'])
+            if r is None or r['list'] != 2:
+                raise fl.FeatureError('stale_item')
+        else:
+            hits = [x for x in v['vehicles'] if x['cols'][V_KEY] & M32 == e['val']]
+            if not hits:
+                raise fl.FeatureError('stale_item')
+            if len(hits) != 1:
+                raise fl.FeatureError('record_shared')
+            r = hits[0]
+        old = r['cols'][V_OWNER]
+        new = _s32(e['owner'])
+        if old != new:
+            plan.append((r, old, new))
+    return plan
+
+
+def _write_owners(t, v, plan):
+    """Update V_OWNER in place for each planned vehicle row, verifying every other row and column is unchanged."""
+    k = b'"%s":' % K_VEH.encode()
+    for r, old, new in plan:
+        vs = t.index(k, money._main(t, 0)) + len(k)
+        cols = {kk: a for kk, a, _z in fl.members(t, vs)}
+        if tuple(cols) != VEH_COLUMNS:
+            raise fl.FeatureError('garage_layout')
+        t = fl.typed_set(t, cols[V_OWNER], r['pos'], _tok(old), _tok(new))
+    v2 = _view(t)
+    want = {r['guid']: new for r, _old, new in plan}
+    if len(v2['rows']) != len(v['rows']):
+        raise fl.FeatureError('verify_failed')
+    for a, b in zip(v['rows'], v2['rows']):
+        if a['list'] != b['list'] or a['guid'] != b['guid'] or a['parent_guid'] != b['parent_guid'] or a['item'] != b['item'] \
+                or a['slot'] != b['slot']:
+            raise fl.FeatureError('verify_failed')
+        if a['list'] == 2:
+            exp = dict(a['cols'], **({V_OWNER: want[a['guid']]} if a['guid'] in want else {}))
+            if b['cols'] != exp:
+                raise fl.FeatureError('verify_failed')
+        elif (a['qty'], a['eq']) != (b['qty'], b['eq']):
+            raise fl.FeatureError('verify_failed')
+    if v2['items'] != v['items'] or v2['parents'] != v['parents']:
+        raise fl.FeatureError('verify_failed')
+    return t, v2
+
+
 def _siren_spec(raw):
     """Parse a siren/light-bar customization dict: {'bar'?: 8-hex | None, 'markers'?: bool}."""
     if not isinstance(raw, dict) or not raw or set(raw) - {'bar', 'markers'}:
@@ -1969,7 +2063,7 @@ def _choice(choice):
     if set(choice) & UPGRADE_KEYS_TOP:
         raise fl.FeatureError('not_supported_yet')
     if set(choice) - {'add', 'properties', 'plates', 'upgrades', 'remove', 'replace', 'untag', 'untrack', 'tracker', 'experimental',
-                      'autosave', 'mods', 'sirens'}:
+                      'autosave', 'mods', 'sirens', 'owners'}:
         raise fl.FeatureError('bad_request')
     # untrack: the record ids of parked cars whose tracker to take out (REMOVE TRACKER, _plan_untrack)
     untrack_raw = choice.get('untrack')
@@ -2073,6 +2167,30 @@ def _choice(choice):
         sirens.append({'key': key, 'spec': _siren_spec({k: v for k, v in x.items() if k != 'key'})})
     if sirens and not exp:
         raise fl.FeatureError('experimental_only')
+    # owners: register parked/owned cars to Jason, Lucia, or Shared (V_OWNER)
+    owners_raw = choice.get('owners')
+    owners_raw = [] if owners_raw is None else owners_raw
+    if not isinstance(owners_raw, list):
+        raise fl.FeatureError('bad_request')
+    owners, owner_seen = [], set()
+    for x in owners_raw:
+        if not isinstance(x, dict) or set(x) != {'key', 'owner'}:
+            raise fl.FeatureError('bad_request')
+        raw_k = x['key']
+        if isinstance(raw_k, str) and _GUID.fullmatch(raw_k):
+            kind, val = 'guid', int(_GUID.fullmatch(raw_k).group(1), 16)
+            if not val:
+                raise fl.FeatureError('bad_request')
+            tid = 'guid:%016x' % (val & M64)
+        else:
+            kind, val = 'key', _hexid(raw_k, 'bad_request')
+            if not val:
+                raise fl.FeatureError('bad_request')
+            tid = fl.hexid(val)
+        if tid in owner_seen:
+            raise fl.FeatureError('bad_request')
+        owner_seen.add(tid)
+        owners.append({'kind': kind, 'val': val, 'owner': _owner_val(x['owner'])})
     adds = choice.get('add')
     props = choice.get('properties')
     adds = [] if adds is None else adds
@@ -2099,7 +2217,7 @@ def _choice(choice):
             raise fl.FeatureError('bad_request')
         if set(a) & UPGRADE_KEYS_ADD:
             raise fl.FeatureError('not_supported_yet')
-        if 'model' not in a or set(a) - {'model', 'spot', 'record', 'edition', 'trunk', 'plate', 'police', 'variant', 'standout', 'mods', 'siren'}:
+        if 'model' not in a or set(a) - {'model', 'spot', 'record', 'edition', 'trunk', 'plate', 'police', 'variant', 'standout', 'mods', 'siren', 'parts', 'owner'}:
             raise fl.FeatureError('bad_request')
         mh = _hexid(a['model'], 'bad_request')
         if mh not in MODELS:
@@ -2118,13 +2236,20 @@ def _choice(choice):
         police = a.get('police', False)
         if not isinstance(police, bool):
             raise fl.FeatureError('bad_request')
+        aparts = _parts_list(a['parts']) if a.get('parts') is not None else None
+        if aparts is not None:
+            if not exp:
+                raise fl.FeatureError('experimental_only')
+            if edition or record == 'none' or 'standout' in a or 'variant' in a or not MODELS[mh]['name']:
+                raise fl.FeatureError('bad_request')
+        aowner = _owner_val(a.get('owner'))
         variant = _variant_of(a, mh, police, exp)
         if police:
             # the police look (POLICE LOOK in the module notes): a patrol car's parts on the normal car, Neon Tide's
             # method; only for a model with a police list and a known normal spec, with its record (PS5-tested, 1.48.0)
             if edition or record == 'none':
                 raise fl.FeatureError('bad_request')
-            if variant is None and _police_build(mh) is None:
+            if variant is None and aparts is None and _police_build(mh) is None:
                 raise fl.FeatureError('no_police_build')
         if edition:
             if mh not in EDITIONS:
@@ -2163,7 +2288,7 @@ def _choice(choice):
             if edition or record == 'none' or 'standout' in a:
                 raise fl.FeatureError('bad_request')
         pick = {'model': mh, 'edition': edition, 'record': record, 'spot': spot, 'plate': plate, 'police': police,
-                'variant': variant, 'mods': amods, 'siren': asiren}
+                'variant': variant, 'mods': amods, 'siren': asiren, 'parts': aparts, 'owner': aowner}
         if 'standout' in a:
             # a Standout Vehicle (STANDOUT VEHICLES in the module notes): its generated recipe, checked here, before
             # anything in the request is written
@@ -2227,7 +2352,7 @@ def _choice(choice):
                         'police': police, 'variant': variant})
     return {'add': out, 'give': gives, 'ledger': ledger, 'experimental': exp, 'autosave': autosave, 'plates': edits,
             'upgrades': upgrades, 'remove': remove, 'replace': replace, 'untag': untag, 'untrack': untrack, 'tracker': tracker,
-            'mods': mods, 'sirens': sirens}
+            'mods': mods, 'sirens': sirens, 'owners': owners}
 
 
 def _variant_of(a, mh, police, exp):
@@ -2523,8 +2648,8 @@ def _record_mode(a):
     stock build or clean (un-upgraded) donor record exists (keeping the Rhino Tank's PS5-confirmed route). A
     non-edition 'none' is only written with experimental (no_parts_record, checked in _plan): see CARS WITHOUT A RECORD
     in the module notes."""
-    if a.get('police') or a.get('standout'):
-        return 'donor'                                  # a variant supplies its own record
+    if a.get('police') or a.get('standout') or a.get('parts'):
+        return 'donor'                                  # a variant or custom config supplies its own record
     d = _donor(a['model'], a['edition'])
     if a['record'] == 'donor':
         if d is None:
@@ -2980,10 +3105,10 @@ def _main_row(guid, parent_guid, item, slot, qty=1, eq=False):
     return {'list': 1, 'guid': guid, 'parent_guid': parent_guid, G: guid, I: item & M32, S: slot & M32, Q: qty, F: eq}
 
 
-def _vehicle_row(guid, parent_guid, item, slot, park, serial, key, bits, prop, preset):
+def _vehicle_row(guid, parent_guid, item, slot, park, serial, key, bits, prop, preset, owner=0):
     return {'list': 2, 'guid': guid, 'parent_guid': parent_guid, G: guid, I: item & M32, S: slot & M32, Q: 1, F: False,
             V_IMPOUND: 0, V_PARK: _s32(park), V_SERIAL: _s32(serial), V_B3: 0, V_A5: 0, V_KEY: _s32(key), V_BITS: bits,
-            V_OWNER: 0, V_PROP: _s32(prop), V_REPAIR: 0, V_PRESET: _s32(preset), V_X95: True, V_RADIO: 0}
+            V_OWNER: _s32(owner), V_PROP: _s32(prop), V_REPAIR: 0, V_PRESET: _s32(preset), V_X95: True, V_RADIO: 0}
 
 
 def _build(v, ctx, gives, adds, upgrades=()):
@@ -3030,7 +3155,7 @@ def _build(v, ctx, gives, adds, upgrades=()):
         police = bool(a.get('police'))
         variant = a.get('variant')
         child_specs = list(so['children']) if so else _vehicle_child_rows(mh, police, variant)
-        rec_src = (so or (_police_build(mh, variant) if police else _donor(mh, False))) if a['mode'] == 'donor' else None
+        rec_src = (so or (_custom_parts_build(mh, a['parts']) if a.get('parts') else _police_build(mh, variant) if police else _donor(mh, False))) if a['mode'] == 'donor' else None
         mod_rows = []
         if a.get('mods'):                               # MODS on an added car (EXPERIMENTAL): its build's words and rows
             if rec_src is None:
@@ -3051,7 +3176,7 @@ def _build(v, ctx, gives, adds, upgrades=()):
             key = _fresh32('sgarage/record/%08x/%d' % (mh, block[0] & M32), key_taken)
             records.append((key, rec_src, a['plate']))
         rows.append(_vehicle_row(block[0], gguid, MODELS[mh]['item'], SPOT[k], SPOT[k], serial, key,
-                                 PARKED_BITS if key else 0, g['pid'], preset))
+                                 PARKED_BITS if key else 0, g['pid'], preset, owner=a.get('owner', 0)))
         for idx, (item, slot_h, eq) in enumerate(child_specs, 1):
             if item in TRACKER_ITEMS and not WRITE_TRACKERS:
                 continue                                # TRACKERS: never written; its GUID stays unused, so the car's
@@ -3738,7 +3863,7 @@ def _apply(b, req):
     if req['sirens']:                                   # roof light bar & police markers on parked cars (EXPERIMENTAL)
         b, slog = _apply_sirens(b, req)
         log += slog
-    if not req['add'] and not req['give'] and not req['plates'] and not req['upgrades'] and not req['untag']:
+    if not req['add'] and not req['give'] and not req['plates'] and not req['upgrades'] and not req['untag'] and not req['owners']:
         return b, log
     s = fl.Save(b)
     t = s.text(SEC_INV)
@@ -3757,12 +3882,22 @@ def _apply(b, req):
                         'label': 'Red tag cleared: %s (%s, spot %d)' % (model_label(mh) if mh is not None else fl.hexid(r['item']),
                                                                        property_label(v['by_guid'][cont['parent_guid']]['item']),
                                                                        SPOT_INDEX[r['slot']] + 1)})
+    owners_plan = _plan_owners(req, v)
+    if owners_plan:
+        t, v = _write_owners(t, v, owners_plan)
+        s.set_text(SEC_INV, t)
+        for r, old, new in owners_plan:
+            mh = next((m['hash'] for m in MODELS.values() if m['item'] == r['item']), None)
+            log.append({'what': 'garage', 'step': 'owner', 'model': fl.hexid(mh) if mh is not None else None,
+                        'key': fl.hexid(r['cols'][V_KEY]) if r['cols'][V_KEY] else 'guid:%016x' % (r['guid'] & M64),
+                        'from': OWNER_LABEL.get(old & M32, fl.hexid(old)), 'to': OWNER_LABEL.get(new & M32, fl.hexid(new)),
+                        'label': 'Registered character: %s' % (model_label(mh) if mh is not None else fl.hexid(r['item']))})
     ctx = _context(s, v)
     gives, adds = _plan(req, v, ctx)
     plates = _plan_plates(req, s, v)
     upgrades = _plan_upgrades(req, s, v)
     if not gives and not adds and not plates and not upgrades:
-        return (s.build() if untag else b), log
+        return (s.build() if (untag or owners_plan) else b), log
     rows, records, objects = _build(v, ctx, gives, adds, upgrades)
     if len(v['items']) + len(rows) > ITEM_BUDGET and rows:
         raise fl.FeatureError('item_limit')
