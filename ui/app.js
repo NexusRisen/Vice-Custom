@@ -4634,7 +4634,17 @@
   const w3dRgb = g => Array.isArray(g?.rgb) ? `rgb(${g.rgb.join(' ')})` : typeof g?.rgb === 'string' ? g.rgb : 'var(--sg-surface-1)';
   // whether Save Garage would write a garment into this character's outfit: the catalogue has it for them, or the game
   // has written it for them (the Outfit editor's own rule, oeFind); the others show on the model only
-  const w3dWritable = (c, who, id) => { const e = WDX?.byId?.get(id); return !!(c?.shown?.[id] || (e && e.l === 4 && e.c.includes(who === 'jason' ? 'J' : 'L'))); };
+  // armor-cutaway pieces worn without their vest/pads to leave the covered torso or legs invisible
+  const W3E_CUTAWAY = {
+    c3cfb786: {who: 'jason', cat: 'tops', state: 'eb7ff01d', tag: 'Invisible torso', words: ['invisible', 'invisible torso', 'invisible arms', 'cutaway', 'glitch', 'swat', 'modded']},
+    fffc9516: {who: 'jason', cat: 'bottoms', state: '3b218482', tag: 'Invisible legs', words: ['invisible', 'invisible legs', 'cutaway', 'glitch', 'swat', 'modded']},
+    '7824ca27': {who: 'jason', cat: 'bottoms', state: '44e21c90', tag: 'SWAT leg pads', words: ['swat', 'leg pads', 'knee pads', 'pads', 'armour', 'armor']},
+    '0516a00e': {who: 'jason', cat: 'tops', state: 'dd6cf7cc', tag: 'Cutaway', words: ['invisible', 'cutaway', 'glitch', 'soldier', 'quarter zip', 'tactical']},
+    '18b2f3a2': {who: 'lucia', cat: 'tops', state: '64fd3727', tag: 'Invisible torso', words: ['invisible', 'invisible torso', 'cutaway', 'glitch', 'motocross', 'dirt bike', 'modded']},
+    '7e7b7381': {who: 'lucia', cat: 'bottoms', state: '44e21c90', tag: 'Dirt Bike', words: ['motocross', 'dirt bike', 'white', 'trousers', 'pants']},
+    e5690c42: {who: 'lucia', cat: 'tops', state: '2b487652', tag: 'Invisible torso', words: ['invisible', 'invisible torso', 'cutaway', 'glitch', 'base layer', 'long sleeve', 'modded']},
+  };
+  const w3dWritable = (c, who, id) => { const e = WDX?.byId?.get(id); return !!(c?.shown?.[id] || W3E_CUTAWAY[id]?.who === who || (e && e.l === 4 && e.c.includes(who === 'jason' ? 'J' : 'L'))); };
   // a pick: into the outfit slot being edited, in place of what that part of the body wore (an accessory: the same
   // accessory in another colour), or that part taken off
   async function w3dDress(a, b) {
@@ -4653,7 +4663,7 @@
       if (kits.some(k => k[0] === id)) return;
       if (!g) { await oeAddHash(s, who, sel, id); $(`.w3e-picker [data-id="${CSS.escape(id)}"]`)?.focus({preventScroll: true}); return; }   // no 3D models: the catalogue's piece
       const seen = [c.current, ...c.slots].flatMap(x => x?.kits || []).find(k => k.id === id);
-      let st = seen?.state || c.shown?.[id]?.[0] || c.modelStates?.[id] || c.guessStates?.[id];   // guessStates: an untested piece (UNTESTED)
+      let st = seen?.state || c.shown?.[id]?.[0] || W3E_CUTAWAY[id]?.state || c.modelStates?.[id] || c.guessStates?.[id];   // guessStates: an untested piece (UNTESTED)
       if (!st) {                                               // never worn here: the engine's state for it (as Add by code does)
         try { st = (await api(`/api/equip?file=${encodeURIComponent(s.file)}&who=${who}&hash=${id}`)).item?.state; } catch { /* BASE, which the check flags */ }
         if (!st) {                                             // the one way the model's other colours are worn (outfiteditor.family_state)
@@ -4733,8 +4743,9 @@
   }
   // {top: the picker's category, sub: its subcategory}
   function w3eCatOf(who, id) {
-    const e = WDX?.byId?.get(id), t = tryOnOf(id);
+    const e = WDX?.byId?.get(id), t = tryOnOf(id), cu = W3E_CUTAWAY[id];
     if (t) return {top: t.cat || 'full', sub: 'more', type: 'costume', npc: true};
+    if (!e && cu && cu.who === who) return {top: cu.cat || 'tops', sub: 'more', type: 'costume', npc: false};
     return {...w3eCatOf1(who, id), npc: !!(e?.wb || e?.wm)};
   }
   function w3eCatOf1(who, id) {
@@ -4886,13 +4897,19 @@
       const gf = gg3Of(id);
       out.push({id, model: gf ? 'f' + gf.fam.key : 'i' + id, ...named(id, () => gnParts(id)?.[0] || ''), tag: '', rgb: null, ...w3eCatOf(who, id)});
     }
+    // armor-cutaway pieces for invisible torso/legs mixes (searchable with or without 3D models)
+    for (const [id, cu] of Object.entries(W3E_CUTAWAY)) {
+      if (cu.who !== who || out.some(x => x.id === id)) continue;
+      const gf = gg3Of(id);
+      out.push({id, model: gf ? 'f' + gf.fam.key : 'i' + id, ...named(id, () => gnParts(id)?.[0] || ''), tag: '', rgb: null, ...w3eCatOf(who, id)});
+    }
     return (W3EC[who] = out);
   }
   // a colour word of the 3D models ("black"), in the page's language where it has it
   const w3eTag = t => (t ? T(t.charAt(0).toUpperCase() + t.slice(1)) : '');
   // what the search looks through: the name in both languages, the colour, the type word and the categories, the code
   const w3eHay = x => (x.hay ||= window.SGSearch?.prep([x.name, x.en, x.tag, w3eTag(x.tag), x.type, w3eTopName(x.top), T(w3eTopName(x.top)),
-    W3E_SUB_NAME[x.sub] || '', W3E_SUB_NAME[x.sub] ? T(W3E_SUB_NAME[x.sub]) : '', x.id, ...gg3Hay(x.id), ...(tryOnOf(x.id)?.words || [])]) || null);
+    W3E_SUB_NAME[x.sub] || '', W3E_SUB_NAME[x.sub] ? T(W3E_SUB_NAME[x.sub]) : '', x.id, ...gg3Hay(x.id), ...(tryOnOf(x.id)?.words || []), ...(W3E_CUTAWAY[x.id]?.words || [])]) || null);
   // ---- 1.53.1 (tb3): garment pictures zoomed to what they show. The renders frame a ring or a glove with a lot of empty
   // space; when a picture loads, the box of its non-transparent pixels is found (once a picture: kept in memory and in
   // this browser), and the picture is drawn again cropped to that box with 10% around it, square and centred (at most
@@ -5218,7 +5235,7 @@
         <button type="button" class="w3e-tpic" data-act="${act}" data-id="${x.id}" aria-pressed="${w}" aria-label="${esc(lab)}" ${readOnly ? 'disabled' : ''}>
           ${w3ePic(who, x.id, 'w3e-img gg3-img')}${w ? `<span class="w3e-badge">${ic('check')}<span>Wearing</span></span><span class="w3e-over" aria-hidden="true">${ic('minus')}<span>Tap to remove</span></span>` : ''}</button>
         <span class="w3e-tnm" data-no-i18n>${esc(name)}</span>${swx.length ? `<span class="gg3-cur" data-no-i18n>${esc(cname(x))}</span>` : ''}<span class="w3e-tsub gg3-n" data-no-i18n>${esc(sub)}</span>
-        ${mesh.length || tryOnOf(x.id) ? `<span class="gg3-words">${mesh.map(m => `<span class="gg3-word" data-no-i18n>${esc(m)}</span>`).join('')}${tryOnOf(x.id) ? `<span class="gg3-word" title="${esc(T(tryOnLine(x.id)))}">${esc(T('Experimental'))}</span>` : ''}</span>` : ''}${sw}
+        ${mesh.length || tryOnOf(x.id) || W3E_CUTAWAY[x.id]?.tag ? `<span class="gg3-words">${mesh.map(m => `<span class="gg3-word" data-no-i18n>${esc(m)}</span>`).join('')}${W3E_CUTAWAY[x.id]?.tag ? `<span class="gg3-word">${esc(W3E_CUTAWAY[x.id].tag)}</span>` : ''}${tryOnOf(x.id) ? `<span class="gg3-word" title="${esc(T(tryOnLine(x.id)))}">${esc(T('Experimental'))}</span>` : ''}</span>` : ''}${sw}
         ${bad ? w3eChip(st, who, true) : ''}</li>`;
     };
     // the other character's garments: shown so a search finds them, but not wearable here (the picker's tiles, without
@@ -7152,7 +7169,7 @@
     }
     const known = oeKitInfo(c, id);
     const seen = [c.current, ...c.slots].flatMap(x => x?.kits || []).find(k => k.id === id);
-    const state = seen?.state || c.shown?.[id]?.[0] || st || c.modelStates?.[id] || c.guessStates?.[id] || '44e21c90';   // unknown: BASE, which the check flags as unverified
+    const state = seen?.state || c.shown?.[id]?.[0] || W3E_CUTAWAY[id]?.state || st || c.modelStates?.[id] || c.guessStates?.[id] || '44e21c90';   // unknown: BASE, which the check flags as unverified
     const t = oeNow(s.file, who, c, slot) || {kits: [], label: c.labels.find(l => l.name === 'Outfit')?.hash || 'cbe62f7c', flag: 0};
     if (t.kits.some(k => k[0] === id)) return;
     oeSet(s.file, who, slot, {...t, kits: [...t.kits, [id, state]]});
@@ -7911,7 +7928,7 @@
           ${addWhy ? `<span class="note" id="of-these-why">${esc(addWhy)}</span>` : ''}</div>
         ${open.length || picks.size || occupied.length ? '' : empty('Nothing to add: each outfit is in this save already, or its slot holds another outfit.', 'check')}
         ${ofBar}
-        <div id="of-list-wrap">${cards ? `<ul class="of-list wd3-of-list" aria-label="Saved outfits">${cards}</ul>` : '<p class="note">No outfits match.</p>'}</div>
+        <div id="of-list-wrap">${cards ? `<ul class="of-list wd3-of-list" aria-label="Saved outfits">${cards}</ul>` : (S.wd.ofQ && ofModded(s, c) ? '' : '<p class="note">No outfits match.</p>')}</div>
         ${wd3Fold('wd3-of-more', 'About these outfits', `<p class="note">“Found in 2 players’ saves” or “1 player’s save”: copied from saves other players shared. “Tested on PS5”: listed and worn in the game on a PS5.</p>
           <p class="note">Most of their garments are costume pieces that no save holds as an item. Those can’t be added to the wardrobe, so the outfits keep them as the two saves do. Garments that are wardrobe items are added first, if the character hasn’t got them.</p>
           <p class="note of-note-all">Add all saved outfits fills the empty outfit slots Lucia and Jason have, in the order listed, up to the ${nf.format(lim)} the game shows.</p>${artTip}`)}
@@ -8049,7 +8066,13 @@
   function ofModded(s, c) {
     if (!MD.data) { if (!MD.failed) mdLoad(); return ''; }
     // 1.54.0: the costume looks (engine moddedlooks.py, group 'costume') have their own list, Costume looks
-    const all = mdLooks(c.key), list = all.filter(lk => lk.group !== 'costume'), cos = all.filter(lk => lk.group === 'costume');
+    const q = (S.wd.ofQ || '').trim(), qm = q ? window.SGSearch?.compile(q) : null, qw = q.toLowerCase().split(/\s+/).filter(Boolean);
+    const mdHit = lk => {
+      if (!q) return true;
+      const txt = `${lk.title} ${T(lk.title)} ${lk.target.kits.map(([id]) => mdName(c.key, id)).join(' ')} ${lk.combos.map(x => `${x.id} ${x.note}`).join(' ')}`.toLowerCase();
+      return qm ? qm.test(txt) > 0 : qw.every(w => txt.includes(w));
+    };
+    const all = mdLooks(c.key).filter(mdHit), list = all.filter(lk => lk.group !== 'costume'), cos = all.filter(lk => lk.group === 'costume');
     if (!all.length) return '';
     const room = !!mdFreeSlot(s.file, c.key) && ofLeft(s.file, c.key) > 0;
     return (list.length ? `<div class="of-story of-modded" id="of-modded"><h4>Tryhard and modded</h4>
@@ -14351,7 +14374,8 @@
     ['Ready-made outfits', [W_EDIT, W_WD, 'Saved outfits'], 'ready made outfits share codes import', {tab: 'wardrobe', wd: 'outfits', ofv: 'ready', find: 'Ready-made outfits'}],
     ['Your outfit slots', [W_EDIT, W_WD, 'Saved outfits'], 'empty replace remove outfit slot download outfits file', {tab: 'wardrobe', wd: 'outfits', ofv: 'slots', find: 'Your outfit slots'}],
     ['Import a shared outfit', [W_EDIT, W_WD, 'Outfit editor'], 'share code SG1 outfit file import paste', {tab: 'wardrobe', wd: 'editor', find: 'Import a shared outfit'}],
-    ['Outfit editor', [W_EDIT, W_WD], 'outfit editor build custom outfit hash pieces 3d costume bondage suit gimp latex bodysuit furry mascot animal onesie fursuit tail mermaid antlers werewolf rabbit bunny mask try on other characters', {tab: 'wardrobe', wd: 'editor'}],
+    ['Outfit editor', [W_EDIT, W_WD], 'outfit editor build custom outfit hash pieces 3d invisible torso legs cutaway glitch swat motocross costume bondage suit gimp latex bodysuit furry mascot animal onesie fursuit tail mermaid antlers werewolf rabbit bunny mask try on other characters', {tab: 'wardrobe', wd: 'editor'}],
+    ['Tryhard and modded', [W_EDIT, W_WD, 'Saved outfits'], 'invisible torso invisible legs cutaway glitch swat motocross modded tryhard outfits masks gloves all black', {tab: 'wardrobe', wd: 'outfits', ofv: 'ready', find: 'Tryhard and modded'}],
     // 1.54.0: the costume looks under Ready-made outfits (moddedlooks.py, group 'costume')
     ['Costume looks', [W_EDIT, W_WD, 'Saved outfits'], 'costume costumes furry fursuit mascot animal onesie bunny rabbit werewolf cat eagle reindeer merman mermaid firefighter pilot doctor maid devil demon halloween dress up', {tab: 'wardrobe', wd: 'outfits', ofv: 'ready', find: 'Costume looks'}],
     ['Tools & hair', [W_EDIT, W_WD], 'tools hair salon tattoos', {tab: 'wardrobe', wd: 'tools'}],

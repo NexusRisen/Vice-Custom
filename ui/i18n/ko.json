@@ -5995,5 +5995,10 @@
 "Armed (experimental)": "무장(실험적)",
 "Armed: the game’s version with its weapons fitted (gun and rocket pods on the Buzzard). Not tested on a PS5 yet. Pick vehicle weapons on the weapon wheel.": "무장: 무기가 장착된 게임 속 버전입니다(Buzzard는 기관포 포드와 로켓 포드). 아직 PS5에서 테스트되지 않았습니다. 차량 무기는 무기 휠에서 고릅니다.",
 "Vehicle weapons are picked on the weapon wheel: hold the weapon wheel button while in the vehicle.": "차량 무기는 무기 휠에서 고릅니다. 차량에 탄 상태에서 무기 휠 버튼을 길게 누르세요.",
-"Will be armed": "무장 예정"
+"Will be armed": "무장 예정",
+"Armor cutaway piece worn without its vest or pads, leaving the covered torso or legs invisible.": "조끼나 보호대 없이 착용하는 방어구 컷아웃 의상으로, 가려지는 상체나 다리가 투명하게 보입니다.",
+"Invisible torso (Motocross)": "투명 상체 (모토크로스)",
+"Invisible torso (Base layer)": "투명 상체 (베이스 레이어)",
+"Invisible torso (SWAT)": "투명 상체 (SWAT)",
+"Invisible torso and legs (SWAT)": "투명 상체 및 다리 (SWAT)"
 }

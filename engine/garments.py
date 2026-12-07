@@ -126,7 +126,7 @@ EVIDENCE = {
     '57083a58': {'label': 'Motocross arm guards', 'grade': 'ps5',
                  'note': 'Part of Lucia’s Dirt Bike (PS5 test, 2026-12-02).'},
     '18b2f3a2': {'label': 'Motocross top', 'grade': 'ps5',
-                 'note': 'Part of Lucia’s Dirt Bike (PS5 test, 2026-12-02).'},
+                 'note': 'Part of Lucia’s Dirt Bike. Its state cuts away what the chest armour covers (PS5 test, 2026-12-02).'},
     'd047460f': {'label': 'Motocross gloves, white and dark', 'grade': 'ps5',
                  'note': 'Part of Lucia’s Dirt Bike (PS5 test, 2026-12-02).'},
     '7e7b7381': {'label': 'Motocross trousers', 'grade': 'ps5',

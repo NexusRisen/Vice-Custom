@@ -5995,5 +5995,10 @@
 "Armed (experimental)": "مسلّحة (تجريبي)",
 "Armed: the game’s version with its weapons fitted (gun and rocket pods on the Buzzard). Not tested on a PS5 yet. Pick vehicle weapons on the weapon wheel.": "مسلّحة: نسخة اللعبة المزوّدة بأسلحتها (حاويات المدفع والصواريخ على الـ Buzzard). لم تُختبر على PS5 بعد. تُختار أسلحة المركبة من عجلة الأسلحة.",
 "Vehicle weapons are picked on the weapon wheel: hold the weapon wheel button while in the vehicle.": "تُختار أسلحة المركبة من عجلة الأسلحة: اضغط مطولًا على زر عجلة الأسلحة وأنت داخل المركبة.",
-"Will be armed": "ستكون مسلّحة"
+"Will be armed": "ستكون مسلّحة",
+"Armor cutaway piece worn without its vest or pads, leaving the covered torso or legs invisible.": "قطعة درع مقصوصة تُرتدى بدون السترة أو الواقيات، مما يجعل الجذع أو الساقين المغطاة غير مرئية.",
+"Invisible torso (Motocross)": "جذع غير مرئي (موتوكروس)",
+"Invisible torso (Base layer)": "جذع غير مرئي (طبقة أساسية)",
+"Invisible torso (SWAT)": "جذع غير مرئي (SWAT)",
+"Invisible torso and legs (SWAT)": "جذع وساقان غير مرئية (SWAT)"
 }
