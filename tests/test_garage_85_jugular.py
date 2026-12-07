@@ -146,6 +146,28 @@ class EditionGate(unittest.TestCase):
         copied = copyedits._garage(self.b, {'add': [elegy]}, [])
         self.assertNotIn('experimental', copied)
 
+    def test_copy_keeps_experimental_for_scooterbrothers_and_armed_even_when_owned(self):
+        buzzard, banshee = garage.J('buzzard'), garage.J('banshee')
+        dst = tu._make_garage_save([{'model': 'buzzard', 'spot': 0, 'key': 0x1001}])
+        call = {'model': '%08x' % buzzard, 'slotModel': '%08x' % banshee, 'armed': True, 'spot': '00000040:0'}
+        copied = copyedits._garage(dst, {'add': [call], 'experimental': True}, [])
+        self.assertTrue(copied.get('experimental'))
+        self.assertEqual(len(copied.get('add') or []), 1)
+        self.assertEqual(copied['add'][0]['slotModel'], '%08x' % banshee)
+        self.assertTrue(copied['add'][0]['armed'])
+        self.assertEqual(len(plan(dst, copied)[1]), 1)
+
+    def test_copy_keeps_experimental_for_record_none_and_unseen_native_models(self):
+        baller_none = {'model': '%08x' % BALLER, 'record': 'none'}
+        copied_none = copyedits._garage(self.b, {'add': [baller_none], 'experimental': True}, [])
+        self.assertTrue(copied_none.get('experimental'))
+        self.assertEqual(len(plan(self.b, copied_none)[1]), 1)
+
+        ambulance = {'model': '%08x' % garage.J('ambulance')}
+        copied_unseen = copyedits._garage(self.b, {'add': [ambulance], 'experimental': True}, [])
+        self.assertTrue(copied_unseen.get('experimental'))
+        self.assertEqual(len(plan(self.b, copied_unseen)[1]), 1)
+
     def test_other_edition_cars_are_not_gated(self):
         for name in gd.EDITION_CARS:
             if garage.J(name) == ELEGY:
