@@ -296,6 +296,27 @@ class SpecialVehicles(unittest.TestCase):
         raw, _ = garage._record_raw_bytes(d, garage.plate_bytes('PAT IOT'))
         self.assertEqual(garage.record_plate(raw)[::2], ('garage', b'PAT  IOT'))
 
+    def test_pulsebike_rocket_bike_is_special_vehicle_with_native_stock_build(self):
+        # Papa Audacity's rocket bike (pulsebike, 0x0535315e): native garagestock build, registered cleanly in garage
+        mh = 0x0535315e
+        self.assertEqual(garage.MODELS[mh]['name'], 'pulsebike')
+        self.assertIn(mh, garage.SPECIAL_VEHICLES)
+        self.assertNotIn(mh, garage.SPECIAL_PS5_TESTED)
+        d = garage._donor(mh, False)
+        self.assertEqual((d['kind'], d['source']), ('stock', 'native'))
+        raw, _ = garage._record_raw_bytes(d, garage.plate_bytes('ROCKET'))
+        self.assertEqual(garage.record_plate(raw)[::2], ('garage', b'ROC  KET'))
+        # Can be added without experimental: true and is registered cleanly (no tracker, no red tag)
+        from test_garage_upgrades import _make_garage_save
+        from test_garage_rebuild import _add_rows
+        b = _make_garage_save([])
+        mode, out, n_recs, nv, kids = _add_rows(b, '0535315e', experimental=False, plate='ROCKET')
+        self.assertEqual((mode, n_recs), ('donor', 1))
+        pb = [v for v in garage.read(out)['vehicles'] if v['model'] == '0535315e']
+        self.assertEqual(len(pb), 1)
+        self.assertEqual((pb[0]['where'], pb[0]['record'], pb[0]['tracked'], pb[0]['tagged'], pb[0]['ownerEdit'], pb[0]['plate']),
+                         ('garage', True, False, False, True, 'ROC  KET'))
+
 
 class EveryCar(unittest.TestCase):
     """1.51.0 (NeoK182: "most of my cars didn't even show a plate ... the couple that did show plates I couldn't edit.
