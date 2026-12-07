@@ -74,3 +74,57 @@ class SavedGarageDraft(unittest.TestCase):
     def test_reopen_keeps_edits_local_to_the_original_save(self):
         result = subprocess.run(['node', '-e', SCRIPT, str(UI)], capture_output=True, text=True, timeout=60)
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_gaTidy_drops_per_car_edits_on_spot_remove_and_shared_replace(self):
+        tidy_script = r"""
+const assert = require('node:assert/strict');
+const js = require('node:fs').readFileSync(process.argv[1], 'utf8');
+const take = (a, b) => js.slice(js.indexOf(a), js.indexOf(b));
+const spotA = '00000040:0', spotB = '00000040:1', spotC = '00000040:2';
+const vehicles = [
+  {key: '00000001', spotId: spotA, model: '17b17bf8', plateEdit: true, upgradeEdit: true, modEdit: true, sirenEdit: true, ownerEdit: true, specEdit: true, policeSpec: false, untagEdit: true, trackerEdit: true},
+  {key: '00000002', spotId: spotB, model: '17b17bf8', plateEdit: true, upgradeEdit: true, modEdit: true, sirenEdit: true, ownerEdit: true, specEdit: true, policeSpec: false, untagEdit: true, trackerEdit: true},
+  {key: '00000003', spotId: spotC, model: '17b17bf8', plateEdit: true, upgradeEdit: true, modEdit: true, sirenEdit: true, ownerEdit: true, specEdit: true, policeSpec: false, untagEdit: true, trackerEdit: true},
+];
+const S = {drafts: {}, garage: {save: {vehicles, spots: [{id: spotA}, {id: spotB}, {id: spotC}]}}};
+const draftOf = file => S.drafts[file];
+const gaPlan = () => ({bad: []});
+const gaNeedsExp = () => false;
+const gaCarAt = () => ({label: 'Bison 1800'});
+const gaLooseCar = () => ({label: 'Bison 1800', from: 'phone list'});
+const gaIndex = () => ({byId: new Map()});
+const gaVariant = () => null;
+const gaSirenOk = x => (x && (x.bar !== undefined || x.livery || x.lights || x.sound) ? x : null);
+const wdKey = () => '';
+eval(take('  function seedDraft(s)', '  const draftList') +
+     take('  const gaDraft =', '  // a plate as read()') +
+     take('  function gaTidy(file)', '  const gaTagChip') +
+     take('  function gaLooseId(v)', '  // the Dominator Buggy') + `
+  S.drafts.save = {garage: {
+    add: {}, give: {},
+    plates: {
+      '00000001': {key: '00000001', from: 'AAA 111', to: 'BBB 222'},
+      '00000002': {key: '00000002', from: 'AAA 111', to: 'CCC 333'},
+      '00000003': {key: '00000003', from: 'AAA 111', to: 'DDD 444'},
+    },
+    upgrades: {'00000001': ['turbo'], '00000002': ['turbo'], '00000003': ['turbo']},
+    mods: {'00000001': {spoiler: '11111111'}, '00000002': {spoiler: '11111111'}, '00000003': {spoiler: '11111111'}},
+    sirens: {'00000001': {bar: null}, '00000002': {bar: null}, '00000003': {bar: null}},
+    owners: {'00000001': 'jason', '00000002': 'jason', '00000003': 'jason'},
+    specs: {'00000001': true, '00000002': true, '00000003': true},
+    untag: {'00000001': true, '00000002': true, '00000003': true},
+    untrack: {'00000001': true, '00000002': true, '00000003': true},
+    remove: {[spotA]: {ident: spotA}},
+    replace: {},
+    shared: {'1': {uid: '1', car: {model: '17b17bf8'}, replace: spotB}},
+    moves: [], exp: true, seq: 1
+  }};
+  gaTidy('save');
+  const g = S.drafts.save.garage;
+  for (const field of ['plates', 'upgrades', 'mods', 'sirens', 'owners', 'specs', 'untag', 'untrack']) {
+    assert.deepEqual(Object.keys(g[field]), ['00000003'], field + ' kept stale edit for removed/shared-replaced car');
+  }
+`);
+"""
+        result = subprocess.run(['node', '-e', tidy_script, str(UI)], capture_output=True, text=True, timeout=60)
+        self.assertEqual(result.returncode, 0, result.stderr)
