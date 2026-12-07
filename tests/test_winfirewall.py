@@ -171,6 +171,23 @@ class StatusAndAllow(unittest.TestCase):
         cmd = W.elevate_command(Path("C:/Users/O'Neil/SaveGarage/firewall_rules.txt"))
         self.assertIn("O''Neil", cmd)
 
+    def test_allow_writes_single_crlf_without_double_cr(self):
+        written = {}
+
+        def capture(cmd, **kw):
+            script = cmd[-1]
+            if 'Start-Process' in script and "'netsh.exe'" in script:
+                path = re.search(r"'-f', '\"(.+?)\"'", script)[1]
+                written['bytes'] = Path(path).read_bytes()
+                return subprocess.CompletedProcess(cmd, 0, '', '')
+            return subprocess.CompletedProcess(cmd, 0, json.dumps(raw()), '')
+
+        W.allow(self.data, PROG, run=capture, public=True, private=True)
+        data = written.get('bytes', b'')
+        self.assertIn(b'localport=1004-1005\r\n', data)
+        self.assertIn(b'localport=1006\r\n', data)
+        self.assertNotIn(b'\r\r\n', data)
+
 
 class Api(unittest.TestCase):
     def call(self, method, path, body=None):
