@@ -268,7 +268,7 @@ def allow(data_dir, program=None, run=subprocess.run, public=False, private=True
         return {'result': 'failed', 'status': status(program, run)}
     script = Path(data_dir) / 'firewall_rules.txt'
     try:
-        script.write_text(netsh_script(program, private, public), encoding='utf-8')
+        script.write_text(netsh_script(program, private, public), encoding='utf-8', newline='')
         code = _powershell(elevate_command(script), run, 300)
     except (OSError, subprocess.SubprocessError):
         code = -1

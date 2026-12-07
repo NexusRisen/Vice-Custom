@@ -304,7 +304,7 @@ def _garage(dst, choice, skipped):
             continue
         a = {k: v for k, v in a.items() if k != 'spot'}
         m = hexid(a['model'])
-        if m in (have_editions if a.get('edition') else have_models):
+        if not a.get('slotModel') and m in (have_editions if a.get('edition') else have_models):
             continue                                            # that save has it: garage.py would skip it (as items do)
         adds.append(a)
     out = {}
@@ -337,7 +337,10 @@ def _garage(dst, choice, skipped):
 
 
 def _garage_exp_add(garage, a):
-    """True for an add only garage.py's experimental lets in since 1.54.0 (game data build, new police look, police spec)."""
+    """True for an add only garage.py's experimental lets in (ScooterBrothers calls, no-record adds, unseen models,
+    game data builds, new police looks, police specs)."""
+    if a.get('slotModel') or a.get('armed') or a.get('record') == 'none':
+        return True
     try:
         mh = int(str(a['model']).lower().replace('0x', ''), 16)
         var = int(str(a['variant']).lower().replace('0x', ''), 16) if a.get('variant') else None
@@ -346,6 +349,9 @@ def _garage_exp_add(garage, a):
     if a.get('policeSpec') and mh not in garage.POLICE_SPEC_PS5:
         return True
     if var is not None and garage.gpv.BY_KEY.get(var, {}).get('experimental'):
+        return True
+    if not a.get('edition') and not a.get('police') and not a.get('policeSpec') \
+            and garage.MODELS.get(mh, {}).get('tag') == 'garage_unseen' and mh not in garage.SPECIAL_VEHICLES:
         return True
     return not a.get('police') and not a.get('edition') and (garage._donor(mh, False) or {}).get('source') == 'gamedata'
 

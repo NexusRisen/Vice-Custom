@@ -4768,16 +4768,23 @@ def _apply(b, req):
     if req['untrack']:                                  # trackers out of parked cars (REMOVE TRACKER), in place
         b, ulog = _apply_untrack(b, req)
         log += ulog
+    specs_off = [x for x in req.get('specs') or () if not x['police']]
+    specs_on = [x for x in req.get('specs') or () if x['police']]
+    if specs_off:                                       # switch back to base spec before mods/sirens/plates/upgrades
+        b, plog = _apply_specs(b, dict(req, specs=specs_off))
+        log += plog
     if req['mods']:                                     # the mods of parked cars (MODS; EXPERIMENTAL), in place
         b, mlog = _apply_mods(b, req)
         log += mlog
     if req['sirens']:                                   # the roof light bar of parked police cars (EXPERIMENTAL)
         b, slog = _apply_sirens(b, req)
         log += slog
-    if req.get('specs'):                                # parked cars on or off their police spec (POLICE SPEC, #155)
-        b, plog = _apply_specs(b, req)
-        log += plog
-    if not req['add'] and not req['give'] and not req['plates'] and not req['upgrades'] and not req['untag'] and not req['owners'] and not req['moves'] and not req.get('specs'):
+    if not req['add'] and not req['give'] and not req['plates'] and not req['upgrades'] and not req['untag'] and not req['owners'] and not req['moves']:
+        if specs_on:                                    # switch to police spec after mods/sirens/plates/upgrades
+            b, plog = _apply_specs(b, dict(req, specs=specs_on))
+            log += plog
+        if req['autosave'] and len(b) > AUTOSAVE_MAX:
+            raise fl.FeatureError('autosave_too_big')
         return b, log
     s = fl.Save(b)
     t = s.text(SEC_INV)
@@ -4837,7 +4844,13 @@ def _apply(b, req):
     plates = _plan_plates(req, s, v)
     upgrades = _plan_upgrades(req, s, v)
     if not gives and not adds and not plates and not upgrades:
-        return (s.build() if (untag or owners_plan or moves_plan) else b), log
+        out = s.build() if (untag or owners_plan or moves_plan) else b
+        if specs_on:                                    # switch to police spec last, after moves/owners/plates/upgrades
+            out, plog = _apply_specs(out, dict(req, specs=specs_on))
+            log += plog
+        if req['autosave'] and len(out) > AUTOSAVE_MAX:
+            raise fl.FeatureError('autosave_too_big')
+        return out, log
     rows, records, objects = _build(v, ctx, gives, adds, upgrades)
     if len(v['items']) + len(rows) > ITEM_BUDGET and rows:
         raise fl.FeatureError('item_limit')
@@ -5048,6 +5061,9 @@ def _apply(b, req):
     shared = [o for o in objects if (o.get('add') or {}).get('shared')]
     if shared:
         _verify_shared(out, shared)
+    if specs_on:                                        # switch to police spec last, after plates and upgrades
+        out, plog = _apply_specs(out, dict(req, specs=specs_on))
+        log += plog
     if req['autosave'] and len(out) > AUTOSAVE_MAX:     # app.py checks every Autosave edit by its slot; a caller that has no
         raise fl.FeatureError('autosave_too_big')       # slot says "autosave": true to get the same check here
     return out, log

@@ -8520,13 +8520,21 @@
       const label = variant?.label || `${r.police ? 'Police ' : ''}${m?.label || m?.name || r.model}`;
       return [[spot, {...r, spot, label}]];
     }));
+    for (const [uid, sh] of Object.entries(g.shared || {})) if (sh.replace && !spotIds.has(sh.replace)) delete g.shared[uid];   // its car's spot is gone
+    // every id (ident, record key, spotId, looseId) of a car being removed or replaced, including by a shared car
+    const going = new Set();
+    for (const ident of [...Object.values(g.remove || {}).map(r => r.ident), ...Object.values(g.replace || {}).map(r => r.ident), ...Object.values(g.shared || {}).map(sh => sh.replace).filter(Boolean)]) {
+      going.add(ident);
+      const v = target(ident);
+      if (v) { if (v.key) going.add(v.key); if (v.spotId) going.add(v.spotId); const lid = gaLooseId(v); if (lid) going.add(lid); }
+    }
+    for (const k of Object.keys(g.plates || {})) if (going.has(k)) delete g.plates[k];
+    for (const k of Object.keys(g.upgrades || {})) if (going.has(k)) delete g.upgrades[k];
     // a red-tag repair only for a car read() still offers it on, and not on a car going out
-    const going = new Set([...Object.values(g.remove || {}), ...Object.values(g.replace || {})].map(r => r.ident));
     for (const k of Object.keys(g.untag || {})) if (going.has(k) || !(S.garage[file]?.vehicles || []).some(v => v.key === k && v.untagEdit)) delete g.untag[k];
     // a tracker removal only for a car read() still offers it on, and not on a car going out
     for (const k of Object.keys(g.untrack || {})) if (going.has(k) || !(S.garage[file]?.vehicles || []).some(v => v.key === k && v.trackerEdit)) delete g.untrack[k];
     if (g.tracker && S.garage[file]?.tracker?.state !== 'available') delete g.tracker;
-    for (const [uid, sh] of Object.entries(g.shared || {})) if (sh.replace && !spotIds.has(sh.replace)) delete g.shared[uid];   // its car's spot is gone
     // mods only for a car read() still offers them on, and not on a car going out (garage.py MODS)
     for (const k of Object.keys(g.mods || {})) if (going.has(k) || !Object.keys(g.mods[k] || {}).length || !(S.garage[file]?.vehicles || []).some(v => v.key === k && v.modEdit)) delete g.mods[k];   // the save has it, or can't take it yet
     // a roof light bar or character only for a car read() still offers it on, and not on a car going out

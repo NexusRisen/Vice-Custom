@@ -22,7 +22,7 @@ import app
 import garlic
 
 KEYS = {'key1': '11' * 16, 'key2': '22' * 16, 'nonce1': '33' * 4, 'nonce2': '44' * 4}
-SCALE = dict(HEDGE_AFTER=0.3, HEDGE_LAST=0.9, RETRY_AFTER=0.15, POLL=0.03, TICK=0.01)
+SCALE = dict(HEDGE_AFTER=0.3, HEDGE_LAST=0.9, RETRY_AFTER=0.15, POLL=0.03, TICK=0.01, RESEND_AFTER=0.02)
 
 
 def ok(obj, status=200):
@@ -37,6 +37,7 @@ class FakeGarlicSaves:
 
     def __init__(self, *plans):
         self.plans, self.jobs, self.posts, self.checks, self.results = list(plans), {}, 0, 0, 0
+        self.limits = []
         self.lock = threading.Lock()
 
     def __call__(self, args, timeout=320, key=True, data=None):
@@ -45,6 +46,9 @@ class FakeGarlicSaves:
             if args[:2] == ['-X', 'POST']:
                 self.posts += 1
                 plan = self.plans.pop(0) if self.plans else (lambda t: 'queued')
+                if plan == 'hang':
+                    self.limits.append(timeout)
+                    raise garlic.NetworkError('network: curl: (28) timed out')
                 if plan == 'down':
                     return 503, {'content-type': 'text/html'}, b'<html>503</html>'
                 if plan == 'limit':
@@ -120,6 +124,23 @@ class Derive(unittest.TestCase):
         self.assertIsInstance(out, bytes)
         self.assertEqual(fake.posts, 2)
         self.assertGreaterEqual(secs, SCALE['RETRY_AFTER'])
+
+    def test_requests_without_any_answer_are_sent_again_and_do_not_use_up_the_two(self):
+        out, fake, seen, secs = self.derive('hang', 'hang', 'hang', lambda t: 'running', after(0.05))
+        self.assertIsInstance(out, bytes)
+        self.assertEqual(fake.posts, 5)
+        self.assertTrue(all(limit - 10 <= garlic.Garlic.ANSWER for limit in fake.limits), fake.limits)
+
+    def test_silent_requests_are_replaced_only_so_often(self):
+        out, fake, seen, secs = self.derive(*['hang'] * 12)
+        self.assertIsInstance(out, garlic.GarlicError)
+        self.assertEqual(fake.posts, garlic.Garlic.SILENT + garlic.Garlic.HEDGES)
+        self.assertLess(secs, 1.0)
+
+    def test_an_error_answer_still_counts_and_waits(self):
+        out, fake, seen, secs = self.derive('down', 'down', after(0.05))
+        self.assertIsInstance(out, garlic.GarlicError)
+        self.assertEqual(fake.posts, 2)
 
     def test_it_ends_when_nothing_more_may_go_out(self):
         out, fake, seen, secs = self.derive('down', 'down')

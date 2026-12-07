@@ -874,6 +874,11 @@ class Garlic:
     # (failed, or its request got no answer: then RETRY_AFTER seconds later), and never once HEDGE_LAST seconds have gone,
     # when its keys couldn't come in time. Before 1.37.2 a second request went out at 7 s and a third at 14 s, queued or not.
     HEDGES, HEDGE_AFTER, HEDGE_LAST, RETRY_AFTER = 2, 7, 20, 3
+    # A request or status check that GarlicSaves does not answer at all (the connection opens and nothing comes back)
+    # used to block for 30 s, which is as long as the PS5 waits for its keys (NW-102254-4). Give up an unanswered
+    # request or check after ANSWER seconds and resend RESEND_AFTER later; up to SILENT unanswered requests do not
+    # count towards HEDGES. An HTTP error (5xx) is an answer and still counts and waits RETRY_AFTER (PR #173).
+    ANSWER, RESEND_AFTER, SILENT = 5, 0.5, 4
     POLL = 1.0                  # seconds between two status checks of one request (GarlicTransfer checks every second)
     TICK = 0.25                 # seconds between two looks at how the requests are doing
     DERIVE_LIMIT = 42           # seconds a derivation goes on at most, while its asker still waits (the pairing can)
@@ -915,13 +920,20 @@ class Garlic:
                 on_status(n, status, retry_after)
 
         def check(args):
-            # a check doesn't outlast the derivation by much: curl's limit is the time left plus a little (at most 20 s)
-            return self._json(args, timeout=min(30, max(11, deadline - time.monotonic() + 10)))
+            # a check doesn't outlast the derivation by much: curl's limit is the time left plus a little
+            # and never more than ANSWER seconds: a check that gets no answer is asked again at the next POLL
+            return self._json(args, timeout=min(self.ANSWER + 10, max(11, deadline - time.monotonic() + 10)))
 
         def one(n):
             try:
-                j = self._json(['-X', 'POST', self.server + '/api/v1/jobs', '-F', 'operation=ppr_derive',
-                                '-F', 'client_value=' + client_hex, '-F', 'server_value=' + server_hex], timeout=40)
+                try:
+                    j = self._json(['-X', 'POST', self.server + '/api/v1/jobs', '-F', 'operation=ppr_derive',
+                                    '-F', 'client_value=' + client_hex, '-F', 'server_value=' + server_hex],
+                                   timeout=self.ANSWER + 10)
+                except NetworkError:            # no answer at all: another may go out in its place (see ANSWER above)
+                    with lock:
+                        reqs[n]['silent'] = True
+                    raise
                 jid = j['job_id']
                 tell(n, j.get('status') if j.get('status') in self.STATUSES else 'queued')
                 while not stop.wait(self.POLL):
@@ -964,7 +976,7 @@ class Garlic:
             with lock:
                 n = len(reqs)
                 now = time.monotonic()
-                reqs.append({'sent': now, 'status': None, 'since': now, 'running': None, 'over': None})
+                reqs.append({'sent': now, 'status': None, 'since': now, 'running': None, 'over': None, 'silent': False})
             if on_request:
                 on_request()
             threading.Thread(target=one, args=(n,), daemon=True).start()
@@ -972,12 +984,14 @@ class Garlic:
         def another(now):
             """'now' when a second request should go out now (see HEDGES above), 'later' while one still may, else None."""
             with lock:
-                if (len(reqs) >= self.HEDGES or now - start > self.HEDGE_LAST or 'refused' in result or 'v' in result
-                        or self.limited()):
+                silent = sum(1 for r in reqs if r['silent'])
+                if (len(reqs) - min(silent, self.SILENT) >= self.HEDGES or now - start > self.HEDGE_LAST
+                        or 'refused' in result or 'v' in result or self.limited()):
                     return None
                 last = reqs[-1]
                 if last['over']:                # ended without keys (failed, or no answer to the request itself)
-                    return 'now' if now - last['over'] >= self.RETRY_AFTER else 'later'
+                    wait = self.RESEND_AFTER if last['silent'] else self.RETRY_AFTER
+                    return 'now' if now - last['over'] >= wait else 'later'
                 return 'now' if last['running'] is not None and now - last['running'] >= self.HEDGE_AFTER else 'later'
         send()
         try:
