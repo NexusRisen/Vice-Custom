@@ -15,6 +15,7 @@ import pathlib
 import struct
 import sys
 import unittest
+from unittest.mock import patch
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 import synth  # noqa: F401  (adds engine/ to sys.path)
@@ -90,6 +91,28 @@ class TheData(unittest.TestCase):
 
     def test_called_tracker_words(self):
         self.assertEqual(g.CALLED_TRACKER_WORDS, {J('aircraft_tracker'): 'aircraft', J('military_tracker'): 'military'})
+
+    def test_police_spec_apply_order(self):
+        # Switching police spec off runs before mods/sirens/plates/upgrades; switching on runs last.
+        calls = []
+        req = {
+            'remove': [], 'replace': [], 'untrack': [], 'mods': [{'key': 1}], 'sirens': [{'key': 1}],
+            'specs': [{'key': 1, 'police': False}, {'key': 2, 'police': True}],
+            'add': [], 'give': [], 'plates': [], 'upgrades': [], 'untag': [], 'owners': [], 'moves': [],
+            'experimental': True, 'autosave': False, 'ledger': True, 'tracker': False,
+        }
+
+        def rec(name):
+            def fn(b, r):
+                calls.append((name, [(x['key'], x['police']) for x in r.get('specs', ())] if name == 'specs' else None))
+                return b, []
+            return fn
+
+        with patch.object(g, '_apply_specs', side_effect=rec('specs')), \
+             patch.object(g, '_apply_mods', side_effect=rec('mods')), \
+             patch.object(g, '_apply_sirens', side_effect=rec('sirens')):
+            g._apply(b'base', req)
+        self.assertEqual(calls, [('specs', [(1, False)]), ('mods', None), ('sirens', None), ('specs', [(2, True)])])
 
 
 @unittest.skipUnless(os.path.exists(REAL), 'the real decrypted save is not on this machine')
@@ -234,6 +257,25 @@ class OnARealSave(unittest.TestCase):
             g.apply(self.base, {'specs': [{'key': 'deadbeef', 'police': True}]})
         with self.assertRaisesRegex(fl.FeatureError, '^bad_request$'):
             g.apply(self.base, {'specs': [{'key': sk, 'police': 'yes'}]})
+
+    def test_police_spec_combined_with_plate_and_upgrades(self):
+        plain, _ = g.apply(self.base, {'add': [{'model': fl.hexid(BISON), 'spot': self.spot, 'record': 'donor', 'plate': 'TST 001'}]})
+        car = next(v for v in g.read(plain)['vehicles'] if v.get('spotId') == self.spot)
+        on, _ = g.apply(plain, {
+            'specs': [{'key': car['key'], 'police': True}],
+            'plates': [{'key': car['key'], 'from': car['plate'], 'to': 'COP 911'}],
+            'upgrades': [{'key': car['key'], 'add': ['turbo']}],
+            'experimental': True,
+        })
+        car1 = next(v for v in g.read(on)['vehicles'] if v.get('spotId') == self.spot)
+        self.assertEqual((car1['policeSpec'], car1['plate']), (True, 'COP  911'))
+        off, _ = g.apply(on, {
+            'specs': [{'key': car['key'], 'police': False}],
+            'plates': [{'key': car['key'], 'from': 'COP  911', 'to': 'CIV 001'}],
+        })
+        car2 = next(v for v in g.read(off)['vehicles'] if v.get('spotId') == self.spot)
+        self.assertEqual((car2['policeSpec'], car2['plate']), (False, 'CIV  001'))
+        self.assertIn('turbo', car2['upgrades']['installed'])
 
 
 @unittest.skipUnless(os.path.exists(LAZER_SAVE), "the owner's PS5 LAZER test save is not on this machine")
