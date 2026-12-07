@@ -6405,5 +6405,20 @@
 "Clear gang operations already found, with Experimental on, can clear it instead: its watch is marked as picked up.": "يمكن لخيار إنهاء عمليات العصابات التي وُجدت أن ينهيه بدلًا من ذلك، مع تشغيل «تجريبي»: تُعلَّم ساعته على أنها التُقطت.",
 "The same goes for a hideout whose watch is already marked found as a collectible, because picking it up then doesn’t count.": "وينطبق الأمر نفسه على مخبأ ساعته معلَّمة مسبقًا كمقتنى معثور عليه، لأن التقاطها حينها لا يُحتسب.",
 "That watch isn’t added to your wardrobe.": "لا تُضاف تلك الساعة إلى خزانة ملابسك.",
-"It was already marked found as a collectible, so the watch isn’t added to the wardrobe.": "كانت معلَّمة مسبقًا كمقتنى معثور عليه، لذا لا تُضاف الساعة إلى خزانة الملابس."
+"It was already marked found as a collectible, so the watch isn’t added to the wardrobe.": "كانت معلَّمة مسبقًا كمقتنى معثور عليه، لذا لا تُضاف الساعة إلى خزانة الملابس.",
+"Violent: aggressive crimes, heavy collateral damage (experimental)": "Violent: جرائم عنيفة وأضرار جانبية كبيرة (تجريبي)",
+"Psycho: extreme violence, before any breaking point (experimental)": "Psycho: عنف شديد، قبل أي نقطة انهيار (تجريبي)",
+"Psycho (Breaking Point): nearing or almost irredeemable (experimental)": "Psycho (Breaking Point): قريب جدا من Irredeemable (تجريبي)",
+"Irredeemable: permanent profile at level {0} (experimental)": "Irredeemable: ملف دائم عند المستوى {0} (تجريبي)",
+"{0}: Normal (no breaking points)": "{0}: عادي (بلا نقاط انهيار)",
+"{0}: Breaking point {1} (Nearing Irredeemable)": "{0}: نقطة الانهيار {1} (Nearing Irredeemable)",
+"{0}: Breaking point {1} (Almost Irredeemable)": "{0}: نقطة الانهيار {1} (Almost Irredeemable)",
+"{0}: Irredeemable (permanent hold)": "{0}: Irredeemable (تثبيت دائم)",
+"Custom score and breaking-point level": "درجة مخصصة ومستوى نقطة الانهيار",
+"Custom score": "درجة مخصصة",
+"Breaking-point level": "مستوى نقطة الانهيار",
+"level {0}": "المستوى {0}",
+"Custom ({0}, level {1})": "مخصص ({0}، المستوى {1})",
+"Violent ({0}, level {1}), Psycho ({2}, level {3}), Psycho (Breaking Point) ({4}, level {5}) and Irredeemable ({6}, level {7}) are experimental presets for PS5 and Xbox testing.": "تعد Violent ({0}، المستوى {1}) و Psycho ({2}، المستوى {3}) و Psycho (Breaking Point) ({4}، المستوى {5}) و Irredeemable ({6}، المستوى {7}) إعدادات تجريبية لاختبار PS5 و Xbox.",
+"For PS5 and Xbox testing: set any score ({0} to {1}) and breaking-point level ({2} normal, {3} or {4} breaking point, {5} irredeemable).": "لاختبار PS5 و Xbox: اضبط أي درجة ({0} إلى {1}) ومستوى نقطة الانهيار ({2} عادي، {3} أو {4} نقطة انهيار، {5} irredeemable)."
 }

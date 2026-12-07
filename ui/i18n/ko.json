@@ -6405,5 +6405,20 @@
 "Clear gang operations already found, with Experimental on, can clear it instead: its watch is marked as picked up.": "대신 실험적을 켠 상태에서 이미 찾은 갱단 작전 소탕으로 소탕할 수 있습니다. 시계는 주운 것으로 표시됩니다.",
 "The same goes for a hideout whose watch is already marked found as a collectible, because picking it up then doesn’t count.": "시계가 이미 수집품으로 찾은 것으로 표시된 은신처도 마찬가지입니다. 그 경우 주워도 집계되지 않기 때문입니다.",
 "That watch isn’t added to your wardrobe.": "그 시계는 옷장에 추가되지 않습니다.",
-"It was already marked found as a collectible, so the watch isn’t added to the wardrobe.": "이미 수집품으로 찾은 것으로 표시되어 있었으므로 시계는 옷장에 추가되지 않습니다."
+"It was already marked found as a collectible, so the watch isn’t added to the wardrobe.": "이미 수집품으로 찾은 것으로 표시되어 있었으므로 시계는 옷장에 추가되지 않습니다.",
+"Violent: aggressive crimes, heavy collateral damage (experimental)": "Violent: 공격적인 범죄, 큰 부수 피해 (실험적)",
+"Psycho: extreme violence, before any breaking point (experimental)": "Psycho: 극단적인 폭력, 한계점 도달 전 (실험적)",
+"Psycho (Breaking Point): nearing or almost irredeemable (experimental)": "Psycho (Breaking Point): Irredeemable 직전 (실험적)",
+"Irredeemable: permanent profile at level {0} (experimental)": "Irredeemable: 레벨 {0} 영구 프로필 (실험적)",
+"{0}: Normal (no breaking points)": "{0}: 보통 (한계점 없음)",
+"{0}: Breaking point {1} (Nearing Irredeemable)": "{0}: 한계점 {1} (Nearing Irredeemable)",
+"{0}: Breaking point {1} (Almost Irredeemable)": "{0}: 한계점 {1} (Almost Irredeemable)",
+"{0}: Irredeemable (permanent hold)": "{0}: Irredeemable (영구 고정)",
+"Custom score and breaking-point level": "사용자 지정 점수 및 한계점 레벨",
+"Custom score": "사용자 지정 점수",
+"Breaking-point level": "한계점 레벨",
+"level {0}": "레벨 {0}",
+"Custom ({0}, level {1})": "사용자 지정 ({0}, 레벨 {1})",
+"Violent ({0}, level {1}), Psycho ({2}, level {3}), Psycho (Breaking Point) ({4}, level {5}) and Irredeemable ({6}, level {7}) are experimental presets for PS5 and Xbox testing.": "Violent ({0}, 레벨 {1}), Psycho ({2}, 레벨 {3}), Psycho (Breaking Point) ({4}, 레벨 {5}), Irredeemable ({6}, 레벨 {7})은 PS5 및 Xbox 테스트용 실험적 프리셋입니다.",
+"For PS5 and Xbox testing: set any score ({0} to {1}) and breaking-point level ({2} normal, {3} or {4} breaking point, {5} irredeemable).": "PS5 및 Xbox 테스트용: 원하는 점수({0}~{1})와 한계점 레벨({2} 보통, {3} 또는 {4} 한계점, {5} irredeemable)을 설정하세요."
 }

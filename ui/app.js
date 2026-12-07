@@ -14173,18 +14173,34 @@
       `How close Jason and Lucia are. A higher score is closer.${R.value != null ? ` Now ${R.value}.` : ''}`)}</div></section>`;
   }
 
-  // the criminal profile (player.py): a pick of the profiles a PS5 has shown for a score (P.profiles: Professional at +4,
-  // Hardened at -25), not a raw number; the level next to it is only shown. Tagged per character (P.risk.profile): on the
-  // owner's PS5 (5 Dec 2026) Jason set to Professional showed Professional, Lucia still showed Irredeemable
+  // the criminal profile (player.py): all 6 profile presets (Professional and Hardened PS5-tested; Violent, Psycho,
+  // Psycho (Breaking Point) and Irredeemable experimental for PS5 and Xbox testing) plus a custom score and
+  // breaking-point level tester. Tagged per character (P.risk.profile): on the owner's PS5 (5 Dec 2026) Jason set to
+  // Professional showed Professional, Lucia still showed Irredeemable
   const PROFILE_PS5 = {jason: 'Tested on a PS5 for Jason: set to Professional, he showed as Professional.',
     lucia: 'On a PS5, Lucia set to Professional still showed as Irredeemable: like the relationship, her profile may stay where the story holds it.'};
-  const PROFILE_WHAT = {professional: 'Professional: crimes done cleanly, without casualties', hardened: 'Hardened: force used, enemies killed when needed'};
+  const PROFILE_WHAT = {
+    professional: 'Professional: crimes done cleanly, without casualties',
+    hardened: 'Hardened: force used, enemies killed when needed',
+    violent: 'Violent: aggressive crimes, heavy collateral damage (experimental)',
+    psycho: 'Psycho: extreme violence, before any breaking point (experimental)',
+    psycho_breaking: 'Psycho (Breaking Point): nearing or almost irredeemable (experimental)',
+    irredeemable: 'Irredeemable: permanent profile at level 3 (experimental)'};
+  const PROFILE_LEVEL_LABELS = [
+    '0: Normal (no breaking points)',
+    '1: Breaking point 1 (Nearing Irredeemable)',
+    '2: Breaking point 2 (Almost Irredeemable)',
+    '3: Irredeemable (permanent hold)'];
   function profileField(P, c, dc) {
-    const was = nf2.format(c.profile), tier = (P.profiles || []).find(x => x.key === c.profileTier), pick = dc.profile;
+    const was = nf2.format(c.profile), tier = (P.profiles || []).find(x => x.key === c.profileTier);
+    const hasEdit = dc.profile != null || dc.profileLevel != null;
+    const effScore = dc.profile ?? c.profile;
+    const effLevel = dc.profileForce ? (P.profileForceLevel ?? 0) : (dc.profileLevel ?? c.profileLevel ?? 0);
+    const matched = hasEdit ? (P.profiles || []).find(x => Math.fround(x.value) === Math.fround(effScore) && (x.level ?? 0) === effLevel) : null;
     const sign = v => (v > 0 ? '+' : '') + nf.format(v);
     const help = `Now ${was}.` + (tier ? ` The game shows this as ${tier.name}.` : '')
       + ' The game’s criminal profiles, from best to worst: Professional, Hardened, Violent, Psycho and Irredeemable. A higher score is better.'
-      + ` On a PS5 a score of +4 showed as Professional and -24.2 to -27 as Hardened. Where the other three begin isn’t known yet, so only these two are offered.`
+      + ' On a PS5 a score of +4 showed as Professional and -24.2 to -27 as Hardened. Violent (-55, level 0), Psycho (-100, level 0), Psycho (Breaking Point) (-100, level 2) and Irredeemable (-100, level 3) are experimental presets for PS5 and Xbox testing.'
       + (PROFILE_PS5[c.key] ? ' ' + PROFILE_PS5[c.key] : '')
       + (c.profileLevel != null ? ` Its level is ${nf.format(c.profileLevel)}.` : '')
       + (c.profileHeld ? ' The level counts the breaking points the game warns of: at 3 the game says the profile is now irredeemable and that this is permanent, so a new score alone doesn’t change the profile shown.'
@@ -14194,21 +14210,59 @@
       ? pp3Waiting(`The level will be set to ${nf.format(P.profileForceLevel ?? 0)}.`, `data-act="world-undo" data-what="profileForce" data-who="${c.key}"`)
       : pp3Problem('The game has made this profile permanent, so a new score alone doesn’t change it.', 'Override the hold resets it. Experimental and not tested on a PS5.')
         + `<button class="btn small" data-act="world-fill" data-what="profileForce" data-who="${c.key}">Override the hold</button>`;
-    const opts = [`<option value="" ${pick == null ? 'selected' : ''}>${esc(T('Keep it as it is'))}</option>`]
-      .concat((P.profiles || []).map(x => `<option value="${x.value}" ${pick === x.value ? 'selected' : ''}>${esc(T(PROFILE_WHAT[x.key] || x.name) + ' (' + sign(x.value) + ')')}</option>`));
+    const opts = [`<option value="" ${!hasEdit ? 'selected' : ''}>${esc(T('Keep it as it is'))}</option>`]
+      .concat(hasEdit && !matched ? [`<option value="__custom__" selected>${esc(T(`Custom (${sign(effScore)}, level ${nf.format(effLevel)})`))}</option>`] : [])
+      .concat((P.profiles || []).map(x => {
+        const suffix = (x.level ?? 0) > 0 ? ` (${sign(x.value)}, ${T(`level ${nf.format(x.level)}`)})` : ` (${sign(x.value)})`;
+        return `<option value="${esc(x.key)}" ${matched?.key === x.key ? 'selected' : ''}>${esc(T(PROFILE_WHAT[x.key] || x.name) + suffix)}</option>`;
+      }));
+    const wasTxt = !hasEdit ? '' : dc.profileLevel != null && c.profileLevel != null
+      ? `was ${esc(was)}, level ${esc(nf.format(c.profileLevel))}` : `was ${esc(was)}`;
+    const lvOpts = PROFILE_LEVEL_LABELS.map((lbl, i) => `<option value="${i}" ${effLevel === i ? 'selected' : ''}>${esc(T(lbl))}</option>`).join('');
+    const customCtl = `<details class="pp3-more"${hasEdit && !matched ? ' open' : ''}><summary>${ic('chevron-down')}<span>Custom score and breaking-point level</span></summary><div class="pp3-more-body">`
+      + `<p class="note">For PS5 and Xbox testing: set any score (-100 to +4) and breaking-point level (0 normal, 1 or 2 breaking point, 3 irredeemable).</p>`
+      + `<div class="cell ${dc.profile != null ? 'changed' : ''}"><label class="ga-sel"><span>Custom score</span>`
+      + `<input type="number" data-world="profile" data-who="${c.key}" min="${P.profileMin}" max="${P.profileMax}" step="0.5" value="${effScore}" data-init="${c.profile}"></label>`
+      + `<span class="was">${dc.profile != null ? 'was ' + esc(was) : ''}</span></div>`
+      + (c.profileLevel != null ? `<div class="cell ${dc.profileLevel != null ? 'changed' : ''}"><label class="ga-sel"><span>Breaking-point level</span>`
+        + `<select data-world-profile-level data-who="${c.key}">${lvOpts}</select></label>`
+        + `<span class="was">${dc.profileLevel != null ? 'was ' + esc(nf.format(c.profileLevel)) : ''}</span></div>` : '')
+      + (hasEdit ? `<div class="world-acts"><button type="button" class="btn small" data-act="world-undo" data-what="profileAll" data-who="${c.key}">Undo</button></div>` : '')
+      + `</div></details>`;
     const line = 'How the game rates your crimes, from Professional (best) to Irredeemable (worst).' + (tier ? ` The game shows this as ${tier.name}.` : '');
-    return worldField('Criminal profile', P.risk?.profile?.[c.key] || 'experimental', help, `<div class="cell ${pick != null ? 'changed' : ''}"><label class="ga-sel"><span>Profile</span>
-      <select data-world-profile data-who="${c.key}">${opts.join('')}</select></label><span class="was">${pick != null ? 'was ' + esc(was) : ''}</span></div>${force ? `<div class="world-acts">${force} ${riskTag(P.risk?.profileForce || 'experimental')}</div>` : ''}`, line);
+    return worldField('Criminal profile', P.risk?.profile?.[c.key] || 'experimental', help, `<div class="cell ${hasEdit ? 'changed' : ''}"><label class="ga-sel"><span>Profile</span>
+      <select data-world-profile data-who="${c.key}">${opts.join('')}</select></label><span class="was">${wasTxt}</span></div>${customCtl}${force ? `<div class="world-acts">${force} ${riskTag(P.risk?.profileForce || 'experimental')}</div>` : ''}`, line);
   }
   function onProfilePick(el) {
     const s = slotOf(S.slot);
     if (!s || !S.world[s.file]?.player) return;
-    const d = draftOf(s.file).world, who = el.dataset.who, c = S.world[s.file].player.characters.find(x => x.key === who);
-    const ch = d[who] || {}, v = el.value === '' ? null : Number(el.value);
-    if (v == null || !Number.isFinite(v) || Math.fround(v) === Math.fround(c.profile)) delete ch.profile; else ch.profile = v;
+    const P = S.world[s.file].player, d = draftOf(s.file).world, who = el.dataset.who, c = P.characters.find(x => x.key === who);
+    const ch = d[who] || {};
+    if (el.value === '') {
+      delete ch.profile; delete ch.profileLevel;
+    } else {
+      const preset = (P.profiles || []).find(x => x.key === el.value);
+      if (!preset) return;
+      if (Math.fround(preset.value) === Math.fround(c.profile)) delete ch.profile; else ch.profile = preset.value;
+      const lv = preset.level ?? 0;
+      if (c.profileLevel == null || lv === c.profileLevel) delete ch.profileLevel; else ch.profileLevel = lv;
+      delete ch.profileForce;
+    }
     if (Object.keys(ch).length) d[who] = ch; else delete d[who];
     S.mainKey = ''; renderMain(); renderPending(); renderCounts();
     $(`[data-world-profile][data-who="${who}"]`)?.focus();
+  }
+  function onProfileLevelPick(el) {
+    const s = slotOf(S.slot);
+    if (!s || !S.world[s.file]?.player) return;
+    const P = S.world[s.file].player, d = draftOf(s.file).world, who = el.dataset.who, c = P.characters.find(x => x.key === who);
+    const ch = d[who] || {}, lv = Number(el.value);
+    const lo = P.profileLevelMin ?? 0, hi = P.profileLevelMax ?? 3;
+    if (!Number.isInteger(lv) || lv < lo || lv > hi || lv === c.profileLevel) delete ch.profileLevel;
+    else { ch.profileLevel = lv; delete ch.profileForce; }
+    if (Object.keys(ch).length) d[who] = ch; else delete d[who];
+    S.mainKey = ''; renderMain(); renderPending(); renderCounts();
+    $(`[data-world-profile-level][data-who="${who}"]`)?.focus();
   }
 
   function onWorld(el) {
@@ -15254,7 +15308,7 @@
     ['Radio tracks', [W_EDIT, W_WORLD], 'radio songs tracks stations unlock vcrr music', {tab: 'world', find: 'Radio tracks'}],
     ['Phone contacts', [W_EDIT, W_WORLD], 'phone contacts call cellphone restore add wyman', {tab: 'world', find: 'Phone contacts'}],
     ['Weight', [W_EDIT, W_WORLD], 'body weight fat thin muscle bodybuilder shape', {tab: 'world', find: 'Weight'}],
-    ['Criminal profile', [W_EDIT, W_WORLD], 'criminal profile professional hardened irredeemable', {tab: 'world', find: 'Criminal profile'}],
+    ['Criminal profile', [W_EDIT, W_WORLD], 'criminal profile professional hardened violent psycho breaking point irredeemable temperament', {tab: 'world', find: 'Criminal profile'}],
     ['Relationship', [W_EDIT, W_WORLD], 'relationship holding hands jason lucia couple', {tab: 'world', find: 'Relationship'}],
     ['Remove body armour', [W_EDIT, W_WORLD], 'armour armor vest body armour', {tab: 'world', find: 'Remove body armour'}],
     ['Lucia', [W_EDIT, W_WORLD], 'strength cardio focus skills levels health stamina special meter', {tab: 'world', find: 'Lucia'}],
@@ -16254,6 +16308,7 @@
         return !e ? [] : [e.meter && {label: `Special meter (${name})`, value: c?.meter ?? '', newValue: P?.meterFull ?? 100},
           e.skills != null && {label: `Skills (${name})`, value: c?.skills ? Math.min(...c.skills) : '', newValue: e.skills},
           e.profile != null && {label: `Criminal profile (${name})`, value: c?.profile ?? '', newValue: e.profile},
+          e.profileLevel != null && {label: `Criminal profile level (${name})`, value: c?.profileLevel ?? '', newValue: e.profileLevel},
           e.profileForce && {label: `Criminal profile level (${name})`, value: c?.profileLevel ?? '', newValue: P?.profileForceLevel ?? 0},
           e.profileForce && e.profile == null && {label: `Criminal profile (${name})`, value: c?.profile ?? '', newValue: 4},
           e.vest && {label: `Vest (${name})`, value: c?.vest?.armour ?? '', newValue: P?.vestArmour ?? 150},
@@ -17405,10 +17460,14 @@
         if (Object.keys(all).length) d.growth = all; else delete d.growth;
       } else if (who) {                           // one character's special meter, skills or vest
         const ch = d[who] || {}, c = w.player.characters.find(x => x.key === who);
-        if (a === 'world-undo') delete ch[what];
+        if (a === 'world-undo') {
+          if (what === 'profileAll') { delete ch.profile; delete ch.profileLevel; }
+          else delete ch[what];
+        }
         else if (what === 'skills') { const to = Number(b.dataset.to); if (to > Math.min(...c.skills)) ch.skills = to; else delete ch.skills; }
         else {
           ch[what] = what === 'meter' ? 'full' : true;
+          if (what === 'profileForce') delete ch.profileLevel;
           if (what === 'wearVest') delete ch.vest; else if (what === 'vest') delete ch.wearVest;   // wear includes the armour the plain vest edit adds, so the two are one choice
           if (what === 'removeVest') { delete ch.vest; delete ch.wearVest; }                     // removing the vest and adding or wearing it contradict
           else if (what === 'vest' || what === 'wearVest') delete ch.removeVest;
@@ -17834,6 +17893,13 @@
     if (el.id === 'ga-standout-garage') { S.ga.standoutGarage = el.value; S.ga.standoutSpot = ''; gaRender(); return; }
     if (el.id === 'ga-standout-spot') { S.ga.standoutSpot = el.value; return; }
     if (el.dataset.worldProfile !== undefined) { onProfilePick(el); return; }   // World: the criminal profile pick
+    if (el.dataset.worldProfileLevel !== undefined) { onProfileLevelPick(el); return; }   // World: the criminal profile breaking-point level
+    if (el.dataset.world === 'profile') {
+      const who = el.dataset.who, focused = document.activeElement === el;
+      S.mainKey = ''; renderMain(); renderPending(); renderCounts();
+      if (focused) $(`[data-world="profile"][data-who="${who}"]`)?.focus();
+      return;
+    }
     if (el.dataset.tpView !== undefined) { tpSwitch(el.value); return; }
     if (el.dataset.mp3Cat !== undefined) { mpSetOn(el.dataset.mp3Cat, el.checked); return; }   // Teleport: a layer of places on or off   // Teleport: the game map (2D or 3D) or the detailed 3D map
     if (el.dataset.tpLevel !== undefined) {         // Teleport: street level, lowest level or upper floor, for the marker as it is and the next one

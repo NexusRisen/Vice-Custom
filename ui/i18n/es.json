@@ -6405,5 +6405,20 @@
 "Clear gang operations already found, with Experimental on, can clear it instead: its watch is marked as picked up.": "Completar operaciones de banda ya encontradas puede completarlo en su lugar, con Experimental activado: su reloj se marca como recogido.",
 "The same goes for a hideout whose watch is already marked found as a collectible, because picking it up then doesn’t count.": "Lo mismo vale para un escondite cuyo reloj ya está marcado como coleccionable encontrado, porque entonces recogerlo no cuenta.",
 "That watch isn’t added to your wardrobe.": "Ese reloj no se añade a tu vestuario.",
-"It was already marked found as a collectible, so the watch isn’t added to the wardrobe.": "Ya estaba marcado como coleccionable encontrado, así que el reloj no se añade al vestuario."
+"It was already marked found as a collectible, so the watch isn’t added to the wardrobe.": "Ya estaba marcado como coleccionable encontrado, así que el reloj no se añade al vestuario.",
+"Violent: aggressive crimes, heavy collateral damage (experimental)": "Violent: crímenes agresivos, grandes daños colaterales (experimental)",
+"Psycho: extreme violence, before any breaking point (experimental)": "Psycho: violencia extrema, antes de cualquier punto de quiebre (experimental)",
+"Psycho (Breaking Point): nearing or almost irredeemable (experimental)": "Psycho (Breaking Point): cerca o casi Irredeemable (experimental)",
+"Irredeemable: permanent profile at level {0} (experimental)": "Irredeemable: perfil permanente en el nivel {0} (experimental)",
+"{0}: Normal (no breaking points)": "{0}: Normal (sin puntos de quiebre)",
+"{0}: Breaking point {1} (Nearing Irredeemable)": "{0}: Punto de quiebre {1} (Nearing Irredeemable)",
+"{0}: Breaking point {1} (Almost Irredeemable)": "{0}: Punto de quiebre {1} (Almost Irredeemable)",
+"{0}: Irredeemable (permanent hold)": "{0}: Irredeemable (bloqueo permanente)",
+"Custom score and breaking-point level": "Puntuación personalizada y nivel de punto de quiebre",
+"Custom score": "Puntuación personalizada",
+"Breaking-point level": "Nivel de punto de quiebre",
+"level {0}": "nivel {0}",
+"Custom ({0}, level {1})": "Personalizado ({0}, nivel {1})",
+"Violent ({0}, level {1}), Psycho ({2}, level {3}), Psycho (Breaking Point) ({4}, level {5}) and Irredeemable ({6}, level {7}) are experimental presets for PS5 and Xbox testing.": "Violent ({0}, nivel {1}), Psycho ({2}, nivel {3}), Psycho (Breaking Point) ({4}, nivel {5}) e Irredeemable ({6}, nivel {7}) son ajustes experimentales para pruebas en PS5 y Xbox.",
+"For PS5 and Xbox testing: set any score ({0} to {1}) and breaking-point level ({2} normal, {3} or {4} breaking point, {5} irredeemable).": "Para pruebas en PS5 y Xbox: ajusta cualquier puntuación ({0} a {1}) y nivel de punto de quiebre ({2} normal, {3} o {4} punto de quiebre, {5} irredeemable)."
 }

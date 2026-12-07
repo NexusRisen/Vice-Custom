@@ -6405,5 +6405,20 @@
 "Clear gang operations already found, with Experimental on, can clear it instead: its watch is marked as picked up.": "Bereits gefundene Gang-Operationen abschließen kann es stattdessen abschließen, wenn Experimentell an ist: Seine Uhr wird als aufgehoben markiert.",
 "The same goes for a hideout whose watch is already marked found as a collectible, because picking it up then doesn’t count.": "Das gilt auch für ein Versteck, dessen Uhr schon als gefundenes Sammelobjekt markiert ist, denn dann zählt das Aufheben nicht.",
 "That watch isn’t added to your wardrobe.": "Diese Uhr kommt nicht in deine Garderobe.",
-"It was already marked found as a collectible, so the watch isn’t added to the wardrobe.": "Sie war schon als gefundenes Sammelobjekt markiert, also kommt die Uhr nicht in die Garderobe."
+"It was already marked found as a collectible, so the watch isn’t added to the wardrobe.": "Sie war schon als gefundenes Sammelobjekt markiert, also kommt die Uhr nicht in die Garderobe.",
+"Violent: aggressive crimes, heavy collateral damage (experimental)": "Violent: aggressive Verbrechen, hohe Kollateralschäden (experimentell)",
+"Psycho: extreme violence, before any breaking point (experimental)": "Psycho: extreme Gewalt, vor jedem Wendepunkt (experimentell)",
+"Psycho (Breaking Point): nearing or almost irredeemable (experimental)": "Psycho (Breaking Point): kurz vor Irredeemable (experimentell)",
+"Irredeemable: permanent profile at level {0} (experimental)": "Irredeemable: dauerhaftes Profil auf Stufe {0} (experimentell)",
+"{0}: Normal (no breaking points)": "{0}: Normal (keine Wendepunkte)",
+"{0}: Breaking point {1} (Nearing Irredeemable)": "{0}: Wendepunkt {1} (Nearing Irredeemable)",
+"{0}: Breaking point {1} (Almost Irredeemable)": "{0}: Wendepunkt {1} (Almost Irredeemable)",
+"{0}: Irredeemable (permanent hold)": "{0}: Irredeemable (dauerhaft festgelegt)",
+"Custom score and breaking-point level": "Eigene Punktzahl und Wendepunkt-Stufe",
+"Custom score": "Eigene Punktzahl",
+"Breaking-point level": "Wendepunkt-Stufe",
+"level {0}": "Stufe {0}",
+"Custom ({0}, level {1})": "Benutzerdefiniert ({0}, Stufe {1})",
+"Violent ({0}, level {1}), Psycho ({2}, level {3}), Psycho (Breaking Point) ({4}, level {5}) and Irredeemable ({6}, level {7}) are experimental presets for PS5 and Xbox testing.": "Violent ({0}, Stufe {1}), Psycho ({2}, Stufe {3}), Psycho (Breaking Point) ({4}, Stufe {5}) und Irredeemable ({6}, Stufe {7}) sind experimentelle Voreinstellungen für PS5- und Xbox-Tests.",
+"For PS5 and Xbox testing: set any score ({0} to {1}) and breaking-point level ({2} normal, {3} or {4} breaking point, {5} irredeemable).": "Für PS5- und Xbox-Tests: Lege eine beliebige Punktzahl ({0} bis {1}) und Wendepunkt-Stufe ({2} normal, {3} oder {4} Wendepunkt, {5} Irredeemable) fest."
 }

@@ -21,8 +21,11 @@ WHAT IT CHANGES (each value is replaced in place after its old token is checked;
     LOOK), so a skills edit no longer writes it: on 27 Nov the game set a raised 14 back from 99 to 40 while the
     other skill slots kept 99, and a 99 there fought the weight the World tab writes.
   * Criminal profile: set to a value from -100 to +4, written as the game writes it (float32, six decimals). The page
-    offers the two profiles a PS5 has shown for a score (PROFILES): Professional (+4) and Hardened (-25). The level
-    $0x5a5b3473 next to it is read (profileLevel) and written only by the override below.
+    offers all six criminal profile states (PROFILES): Professional (+4, level 0) and Hardened (-25, level 0), both
+    PS5-tested, plus four experimental presets for PS5 and Xbox testing: Violent (-55, level 0), Psycho (-100, level 0),
+    Psycho (Breaking Point) (-100, level 2) and Irredeemable (-100, level 3). The breaking-point level $0x5a5b3473 next
+    to it is read (profileLevel) and can be set from 0 to 3 ('profileLevel', experimental) or reset to 0 by the override
+    below. PS5 and Xbox Series X|S story saves use the same decrypted PlayerCharacter (0x22a87829) section layout.
   * Criminal profile override ('profileForce', per character, 1.51.0): for a character whose profile level is above 0
     (the breaking points: at 3 the profile is Irredeemable for good, and setting the score alone leaves it there), sets
     the level back to PROFILE_FORCE_LEVEL (0, what every save without a breaking point holds and what Neon Tide's
@@ -155,16 +158,24 @@ CAPACITY_SLOTS, METER_SLOTS = (0, 1, 2, 3, 30, 31, 32, 33), (17, 23)
 BODY_SLOTS = (14, 29)
 NEVER = CAPACITY_SLOTS + METER_SLOTS + BODY_SLOTS
 PROFILE_MIN, PROFILE_MAX, PROFILE_NEW_GAME = -100.0, 4.0, -25.0
-K_PROFILE_LEVEL = '$0x5a5b3473'                                 # the criminal profile's level (breaking points): the override writes it
+K_PROFILE_LEVEL = '$0x5a5b3473'                                 # the criminal profile's level (breaking points: 0-3)
 PROFILE_FORCE_LEVEL = 0            # a level without breaking points, as every save that was never irredeemable holds
-# the profiles the page offers: what a PS5 showed for a score (someasshole's TwistIt research, 1.50.0); the PS5 read
-# -24.2 to -27 as Hardened too ('seen'), and +4 is the highest score tested (higher is better: Professional is the best)
-PROFILES = (('professional', 'Professional', 4.0, (4.0, PROFILE_MAX)),
-            ('hardened', 'Hardened', -25.0, (-27.0, -24.2)))
+PROFILE_LEVEL_MIN, PROFILE_LEVEL_MAX = 0, 3
+# the profiles the page offers: (key, name, score, level, PS5-seen score range or None, tested).
+# Professional (+4, level 0) and Hardened (-25, level 0; PS5 also read -24.2 to -27) are PS5-tested.
+# Violent (-55, level 0), Psycho (-100, level 0), Psycho (Breaking Point) (-100, level 2) and Irredeemable (-100, level 3)
+# are experimental presets for PS5 and Xbox testing (real saves hold -100 with level 0 before breaking and -100 with
+# level 3 once Irredeemable; level 1 is 'Nearing Irredeemable' and level 2 is 'Almost Irredeemable').
+PROFILES = (('professional', 'Professional', 4.0, 0, (4.0, PROFILE_MAX), True),
+            ('hardened', 'Hardened', -25.0, 0, (-27.0, -24.2), True),
+            ('violent', 'Violent', -55.0, 0, None, False),
+            ('psycho', 'Psycho', -100.0, 0, None, False),
+            ('psycho_breaking', 'Psycho (Breaking Point)', -100.0, 2, None, False),
+            ('irredeemable', 'Irredeemable', -100.0, 3, None, False))
 REL_FORCE_LEVEL = 4            # the top relationship level the game shows (4 of 4); the override maxes the value to the cap
 N_PARTS, VEST_PART, VEST_ARMOUR = 6, 1, 150.0
 KEYS = ('lucia', 'jason', 'relationship', 'relationshipForce')  # the World tab's edits handled here
-CHAR_KEYS = ('meter', 'skills', 'profile', 'profileForce', 'vest', 'wearVest', 'removeVest')
+CHAR_KEYS = ('meter', 'skills', 'profile', 'profileLevel', 'profileForce', 'vest', 'wearVest', 'removeVest')
 # why the Save data browser keeps the relationship's own fields read-only (see raw_rules)
 STORY_LIMIT = 'set by the story to limit the relationship'
 PROFILE_LEVEL_UNKNOWN = 'the criminal profile\'s breaking points (3: Irredeemable): use the World tab\'s override'
@@ -574,11 +585,22 @@ def _remove_vests(s, whos, log):
 
 
 # ---------------------------------------------------------------- read
-def profile_tier(v):
-    """The profile a PS5 has shown for this score ('professional' or 'hardened', PROFILES), or None where it isn't
-    mapped yet."""
-    for key, _, _, (lo, hi) in PROFILES:
-        if lo <= v <= hi:
+def profile_tier(v, level=0):
+    """The criminal profile tier for a score and breaking-point level: level 3 is 'irredeemable', level 1-2 is
+    'psycho_breaking', and level 0 matches a PS5-seen score range ('professional', 'hardened') or exact experimental
+    preset ('violent', 'psycho'); None where the score isn't mapped yet."""
+    if level == 3:
+        return 'irredeemable'
+    if level in (1, 2):
+        return 'psycho_breaking'
+    if v is None:
+        return None
+    for key, _, val, lv, seen, _ in PROFILES:
+        if lv != 0:
+            continue
+        if seen is not None and seen[0] <= v <= seen[1]:
+            return key
+        if seen is None and fl.f32(v) == fl.f32(val):
             return key
     return None
 
@@ -617,15 +639,15 @@ def read(b):
                 c['skills'] = [int(toks[i]) for i in SKILL_SLOTS]
             except fl.FeatureError as e:
                 c['attributesProblem'] = str(e)
-            try:
-                c['profile'] = float(_profile(t, sets[who])[1])
-                c['profileTier'] = profile_tier(c['profile'])
-            except fl.FeatureError:
-                pass
             lv = t[slice(*sets[who][K_PROFILE_LEVEL])] if K_PROFILE_LEVEL in sets[who] else b''
             c['profileLevel'] = int(lv) if _INT.fullmatch(lv) else None
             # held: breaking points counted (at 3 Irredeemable), which the score alone doesn't undo; the override can
             c['profileHeld'] = c['profileLevel'] is not None and c['profileLevel'] != PROFILE_FORCE_LEVEL
+            try:
+                c['profile'] = float(_profile(t, sets[who])[1])
+                c['profileTier'] = profile_tier(c['profile'], c['profileLevel'])
+            except fl.FeatureError:
+                pass
         owns, on = vests.get(who, (None, None))
         state, armour, top = _vest_state(lt, outfits.get(who), bool(owns), on)
         # 'wear the vest' can put it on in the save only when it is off with its armour known (can_add or stored) and there
@@ -658,10 +680,12 @@ def read(b):
             'meterSlot': METER_SLOT, 'meterFull': METER_FULL, 'skillSlots': list(SKILL_SLOTS), 'skillMin': SKILL_MIN,
             'skillMax': SKILL_MAX, 'skillChoices': list(SKILL_CHOICES), 'profileMin': PROFILE_MIN,
             'profileMax': PROFILE_MAX, 'profileNewGame': PROFILE_NEW_GAME, 'vestArmour': VEST_ARMOUR,
-            'profiles': [{'key': k, 'name': n, 'value': v, 'seen': list(r)} for k, n, v, r in PROFILES],
+            'profiles': [{'key': k, 'name': n, 'value': v, 'level': lv, 'seen': list(r) if r else [], 'tested': tested}
+                         for k, n, v, lv, r, tested in PROFILES],
+            'profileLevelMin': PROFILE_LEVEL_MIN, 'profileLevelMax': PROFILE_LEVEL_MAX,
             'relationshipForceLevel': REL_FORCE_LEVEL, 'profileForceLevel': PROFILE_FORCE_LEVEL,
-            'risk': {'profileForce': 'experimental', 'meter': 'caution', 'skills': 'experimental', 'profile': {'jason': 'tested', 'lucia': 'experimental'},
-                     'relationship': 'tested',
+            'risk': {'profileForce': 'experimental', 'profileLevel': 'experimental', 'meter': 'caution', 'skills': 'experimental',
+                     'profile': {'jason': 'tested', 'lucia': 'experimental'}, 'relationship': 'tested',
                      'vest': 'tested', 'wearVest': 'experimental', 'removeVest': 'tested'}}
 
 
@@ -700,8 +724,14 @@ def _checked(edit):
             cc['profile'] = _number(c['profile'], False)
             if not PROFILE_MIN <= cc['profile'] <= PROFILE_MAX:
                 raise fl.FeatureError('out_of_range')
+        if c.get('profileLevel') is not None:
+            cc['profileLevel'] = _number(c['profileLevel'], True)
+            if not PROFILE_LEVEL_MIN <= cc['profileLevel'] <= PROFILE_LEVEL_MAX:
+                raise fl.FeatureError('out_of_range')
         if c.get('profileForce') is not None:
             if c['profileForce'] is not True:
+                raise fl.FeatureError('bad_request')
+            if cc.get('profileLevel') is not None and cc['profileLevel'] != PROFILE_FORCE_LEVEL:
                 raise fl.FeatureError('bad_request')
             cc['profileForce'] = True
         if c.get('vest') is not None:
@@ -778,6 +808,16 @@ def apply(b, edit):
             elif _profile(t, m)[1] != profile_token(target):
                 raise fl.FeatureError('profile_not_held')        # nothing holds this profile: set the score on its own
             c = dict(c, profile=target)
+        elif c.get('profileLevel') is not None:          # direct breaking-point level (0-3) for testing Violent/Psycho/Breaking Point/Irredeemable
+            m = _sets(t, _root(t))[who]
+            lv = t[slice(*m[K_PROFILE_LEVEL])] if K_PROFILE_LEVEL in m else b''
+            if not _INT.fullmatch(lv):
+                raise fl.FeatureError('layout_changed')
+            if int(lv) != c['profileLevel']:
+                ls, le = m[K_PROFILE_LEVEL]
+                t = t[:ls] + b'%d' % c['profileLevel'] + t[le:]
+                log.append({'what': 'world', 'label': 'Criminal profile level (%s)' % name, 'from': int(lv),
+                            'to': c['profileLevel']})
         if c.get('profile') is not None:
             (vs, ve), tok = _profile(t, _sets(t, _root(t))[who])
             new = profile_token(c['profile'])

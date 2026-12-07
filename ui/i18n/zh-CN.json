@@ -6408,5 +6408,20 @@
 "Clear gang operations already found, with Experimental on, can clear it instead: its watch is marked as picked up.": "可以改用“清除已发现的帮派据点”来清除它（需开启“实验性”）：它的手表会被记为已拾取。",
 "The same goes for a hideout whose watch is already marked found as a collectible, because picking it up then doesn’t count.": "手表已被标记为已找到的收集品的据点也一样，因为这时捡起它不会被计入。",
 "That watch isn’t added to your wardrobe.": "这块手表不会加入你的衣柜。",
-"It was already marked found as a collectible, so the watch isn’t added to the wardrobe.": "它已被标记为已找到的收集品，所以手表不会加入衣柜。"
+"It was already marked found as a collectible, so the watch isn’t added to the wardrobe.": "它已被标记为已找到的收集品，所以手表不会加入衣柜。",
+"Violent: aggressive crimes, heavy collateral damage (experimental)": "Violent：暴力犯罪、严重附带伤害（实验性）",
+"Psycho: extreme violence, before any breaking point (experimental)": "Psycho：极端暴力，尚未到达崩溃点（实验性）",
+"Psycho (Breaking Point): nearing or almost irredeemable (experimental)": "Psycho (Breaking Point)：接近或几乎 Irredeemable（实验性）",
+"Irredeemable: permanent profile at level {0} (experimental)": "Irredeemable：第 {0} 级永久档案（实验性）",
+"{0}: Normal (no breaking points)": "{0}：正常（无崩溃点）",
+"{0}: Breaking point {1} (Nearing Irredeemable)": "{0}：崩溃点 {1}（Nearing Irredeemable）",
+"{0}: Breaking point {1} (Almost Irredeemable)": "{0}：崩溃点 {1}（Almost Irredeemable）",
+"{0}: Irredeemable (permanent hold)": "{0}：Irredeemable（永久锁定）",
+"Custom score and breaking-point level": "自定义分数与崩溃点等级",
+"Custom score": "自定义分数",
+"Breaking-point level": "崩溃点等级",
+"level {0}": "等级 {0}",
+"Custom ({0}, level {1})": "自定义（{0}，等级 {1}）",
+"Violent ({0}, level {1}), Psycho ({2}, level {3}), Psycho (Breaking Point) ({4}, level {5}) and Irredeemable ({6}, level {7}) are experimental presets for PS5 and Xbox testing.": "Violent（{0}，等级 {1}）、Psycho（{2}，等级 {3}）、Psycho (Breaking Point)（{4}，等级 {5}）和 Irredeemable（{6}，等级 {7}）是用于 PS5 和 Xbox 测试的实验性预设。",
+"For PS5 and Xbox testing: set any score ({0} to {1}) and breaking-point level ({2} normal, {3} or {4} breaking point, {5} irredeemable).": "用于 PS5 与 Xbox 测试：设置任意分数（{0} 到 {1}）与崩溃点等级（{2} 正常，{3} 或 {4} 崩溃点，{5} irredeemable）。"
 }
