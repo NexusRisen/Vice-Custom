@@ -6410,5 +6410,20 @@
 "Invisible torso (Motocross)": "Niewidzialny tułów (Motocross)",
 "Invisible torso (Base layer)": "Niewidzialny tułów (Warstwa bazowa)",
 "Invisible torso (SWAT)": "Niewidzialny tułów (SWAT)",
-"Invisible torso and legs (SWAT)": "Niewidzialny tułów i nogi (SWAT)"
+"Invisible torso and legs (SWAT)": "Niewidzialny tułów i nogi (SWAT)",
+"Violent: aggressive crimes, heavy collateral damage (experimental)": "Violent: agresywne przestępstwa, duże straty uboczne (eksperymentalne)",
+"Psycho: extreme violence, before any breaking point (experimental)": "Psycho: skrajna przemoc, przed punktem krytycznym (eksperymentalne)",
+"Psycho (Breaking Point): nearing or almost irredeemable (experimental)": "Psycho (Breaking Point): blisko lub prawie Irredeemable (eksperymentalne)",
+"Irredeemable: permanent profile at level {0} (experimental)": "Irredeemable: trwały profil na poziomie {0} (eksperymentalne)",
+"{0}: Normal (no breaking points)": "{0}: Normalny (bez punktów krytycznych)",
+"{0}: Breaking point {1} (Nearing Irredeemable)": "{0}: Punkt krytyczny {1} (Nearing Irredeemable)",
+"{0}: Breaking point {1} (Almost Irredeemable)": "{0}: Punkt krytyczny {1} (Almost Irredeemable)",
+"{0}: Irredeemable (permanent hold)": "{0}: Irredeemable (trwałe zablokowanie)",
+"Custom score and breaking-point level": "Własny wynik i poziom punktu krytycznego",
+"Custom score": "Własny wynik",
+"Breaking-point level": "Poziom punktu krytycznego",
+"level {0}": "poziom {0}",
+"Custom ({0}, level {1})": "Własny ({0}, poziom {1})",
+"Violent ({0}, level {1}), Psycho ({2}, level {3}), Psycho (Breaking Point) ({4}, level {5}) and Irredeemable ({6}, level {7}) are experimental presets for PS5 and Xbox testing.": "Violent ({0}, poziom {1}), Psycho ({2}, poziom {3}), Psycho (Breaking Point) ({4}, poziom {5}) i Irredeemable ({6}, poziom {7}) to eksperymentalne ustawienia do testów na PS5 i Xbox.",
+"For PS5 and Xbox testing: set any score ({0} to {1}) and breaking-point level ({2} normal, {3} or {4} breaking point, {5} irredeemable).": "Do testów na PS5 i Xbox: ustaw dowolny wynik ({0} do {1}) i poziom punktu krytycznego ({2} normalny, {3} lub {4} punkt krytyczny, {5} irredeemable)."
 }

@@ -6410,5 +6410,20 @@
 "Invisible torso (Motocross)": "Busto invisibile (Motocross)",
 "Invisible torso (Base layer)": "Busto invisibile (Maglia base)",
 "Invisible torso (SWAT)": "Busto invisibile (SWAT)",
-"Invisible torso and legs (SWAT)": "Busto e gambe invisibili (SWAT)"
+"Invisible torso and legs (SWAT)": "Busto e gambe invisibili (SWAT)",
+"Violent: aggressive crimes, heavy collateral damage (experimental)": "Violent: crimini aggressivi, pesanti danni collaterali (sperimentale)",
+"Psycho: extreme violence, before any breaking point (experimental)": "Psycho: violenza estrema, prima di qualsiasi punto di rottura (sperimentale)",
+"Psycho (Breaking Point): nearing or almost irredeemable (experimental)": "Psycho (Breaking Point): vicino o quasi Irredeemable (sperimentale)",
+"Irredeemable: permanent profile at level {0} (experimental)": "Irredeemable: profilo permanente al livello {0} (sperimentale)",
+"{0}: Normal (no breaking points)": "{0}: Normale (nessun punto di rottura)",
+"{0}: Breaking point {1} (Nearing Irredeemable)": "{0}: Punto di rottura {1} (Nearing Irredeemable)",
+"{0}: Breaking point {1} (Almost Irredeemable)": "{0}: Punto di rottura {1} (Almost Irredeemable)",
+"{0}: Irredeemable (permanent hold)": "{0}: Irredeemable (blocco permanente)",
+"Custom score and breaking-point level": "Punteggio personalizzato e livello del punto di rottura",
+"Custom score": "Punteggio personalizzato",
+"Breaking-point level": "Livello del punto di rottura",
+"level {0}": "livello {0}",
+"Custom ({0}, level {1})": "Personalizzato ({0}, livello {1})",
+"Violent ({0}, level {1}), Psycho ({2}, level {3}), Psycho (Breaking Point) ({4}, level {5}) and Irredeemable ({6}, level {7}) are experimental presets for PS5 and Xbox testing.": "Violent ({0}, livello {1}), Psycho ({2}, livello {3}), Psycho (Breaking Point) ({4}, livello {5}) e Irredeemable ({6}, livello {7}) sono preset sperimentali per i test su PS5 e Xbox.",
+"For PS5 and Xbox testing: set any score ({0} to {1}) and breaking-point level ({2} normal, {3} or {4} breaking point, {5} irredeemable).": "Per i test su PS5 e Xbox: imposta qualsiasi punteggio ({0} a {1}) e livello di punto di rottura ({2} normale, {3} o {4} punto di rottura, {5} irredeemable)."
 }

@@ -6410,5 +6410,20 @@
 "Invisible torso (Motocross)": "Onzichtbare romp (Motocross)",
 "Invisible torso (Base layer)": "Onzichtbare romp (Basislaag)",
 "Invisible torso (SWAT)": "Onzichtbare romp (SWAT)",
-"Invisible torso and legs (SWAT)": "Onzichtbare romp en benen (SWAT)"
+"Invisible torso and legs (SWAT)": "Onzichtbare romp en benen (SWAT)",
+"Violent: aggressive crimes, heavy collateral damage (experimental)": "Violent: agressieve misdaden, zware nevenschade (experimenteel)",
+"Psycho: extreme violence, before any breaking point (experimental)": "Psycho: extreem geweld, vóór elk breekpunt (experimenteel)",
+"Psycho (Breaking Point): nearing or almost irredeemable (experimental)": "Psycho (Breaking Point): dicht bij of bijna Irredeemable (experimenteel)",
+"Irredeemable: permanent profile at level {0} (experimental)": "Irredeemable: permanent profiel op niveau {0} (experimenteel)",
+"{0}: Normal (no breaking points)": "{0}: Normaal (geen breekpunten)",
+"{0}: Breaking point {1} (Nearing Irredeemable)": "{0}: Breekpunt {1} (Nearing Irredeemable)",
+"{0}: Breaking point {1} (Almost Irredeemable)": "{0}: Breekpunt {1} (Almost Irredeemable)",
+"{0}: Irredeemable (permanent hold)": "{0}: Irredeemable (permanent vastgezet)",
+"Custom score and breaking-point level": "Eigen score en breekpuntniveau",
+"Custom score": "Eigen score",
+"Breaking-point level": "Breekpuntniveau",
+"level {0}": "niveau {0}",
+"Custom ({0}, level {1})": "Aangepast ({0}, niveau {1})",
+"Violent ({0}, level {1}), Psycho ({2}, level {3}), Psycho (Breaking Point) ({4}, level {5}) and Irredeemable ({6}, level {7}) are experimental presets for PS5 and Xbox testing.": "Violent ({0}, niveau {1}), Psycho ({2}, niveau {3}), Psycho (Breaking Point) ({4}, niveau {5}) en Irredeemable ({6}, niveau {7}) zijn experimentele voorinstellingen voor PS5- en Xbox-tests.",
+"For PS5 and Xbox testing: set any score ({0} to {1}) and breaking-point level ({2} normal, {3} or {4} breaking point, {5} irredeemable).": "Voor PS5- en Xbox-tests: stel elke score ({0} tot {1}) en breekpuntniveau ({2} normaal, {3} of {4} breekpunt, {5} irredeemable) in."
 }

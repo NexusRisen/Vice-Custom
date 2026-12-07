@@ -6410,5 +6410,20 @@
 "Invisible torso (Motocross)": "Невидимый торс (Мотокросс)",
 "Invisible torso (Base layer)": "Невидимый торс (Базовый слой)",
 "Invisible torso (SWAT)": "Невидимый торс (SWAT)",
-"Invisible torso and legs (SWAT)": "Невидимый торс и ноги (SWAT)"
+"Invisible torso and legs (SWAT)": "Невидимый торс и ноги (SWAT)",
+"Violent: aggressive crimes, heavy collateral damage (experimental)": "Violent: агрессивные преступления, большой сопутствующий ущерб (экспериментально)",
+"Psycho: extreme violence, before any breaking point (experimental)": "Psycho: крайняя жестокость, до точки невозврата (экспериментально)",
+"Psycho (Breaking Point): nearing or almost irredeemable (experimental)": "Psycho (Breaking Point): на грани Irredeemable (экспериментально)",
+"Irredeemable: permanent profile at level {0} (experimental)": "Irredeemable: постоянный профиль на уровне {0} (экспериментально)",
+"{0}: Normal (no breaking points)": "{0}: Обычный (без точек невозврата)",
+"{0}: Breaking point {1} (Nearing Irredeemable)": "{0}: Точка невозврата {1} (Nearing Irredeemable)",
+"{0}: Breaking point {1} (Almost Irredeemable)": "{0}: Точка невозврата {1} (Almost Irredeemable)",
+"{0}: Irredeemable (permanent hold)": "{0}: Irredeemable (постоянная фиксация)",
+"Custom score and breaking-point level": "Свой счёт и уровень точки невозврата",
+"Custom score": "Свой счёт",
+"Breaking-point level": "Уровень точки невозврата",
+"level {0}": "уровень {0}",
+"Custom ({0}, level {1})": "Свой ({0}, уровень {1})",
+"Violent ({0}, level {1}), Psycho ({2}, level {3}), Psycho (Breaking Point) ({4}, level {5}) and Irredeemable ({6}, level {7}) are experimental presets for PS5 and Xbox testing.": "Violent ({0}, уровень {1}), Psycho ({2}, уровень {3}), Psycho (Breaking Point) ({4}, уровень {5}) и Irredeemable ({6}, уровень {7}) - экспериментальные пресеты для тестов на PS5 и Xbox.",
+"For PS5 and Xbox testing: set any score ({0} to {1}) and breaking-point level ({2} normal, {3} or {4} breaking point, {5} irredeemable).": "Для тестов на PS5 и Xbox: задайте любой счёт (от {0} до {1}) и уровень точки невозврата ({2} обычный, {3} или {4} точка невозврата, {5} irredeemable)."
 }

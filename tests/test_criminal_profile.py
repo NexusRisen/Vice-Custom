@@ -46,12 +46,61 @@ class CriminalProfile(unittest.TestCase):
     def test_read_names_the_profile_where_a_ps5_showed_it(self):
         c = chars(save_bytes(lucia=-25.0, jason=-60.0))
         self.assertEqual((c['lucia']['profile'], c['lucia']['profileTier'], c['lucia']['profileLevel']), (-25.0, 'hardened', 0))
-        self.assertEqual((c['jason']['profile'], c['jason']['profileTier'], c['jason']['profileLevel']), (-60.0, None, 3))
+        self.assertEqual((c['jason']['profile'], c['jason']['profileTier'], c['jason']['profileLevel']), (-60.0, 'irredeemable', 3))
         self.assertEqual(chars(save_bytes(lucia=4.0))['lucia']['profileTier'], 'professional')
-        self.assertIsNone(chars(save_bytes(lucia=0.25))['lucia']['profileTier'])         # between the two: not mapped
+        self.assertEqual(chars(save_bytes(lucia=-55.0, lucia_level=0))['lucia']['profileTier'], 'violent')
+        self.assertEqual(chars(save_bytes(lucia=-100.0, lucia_level=0))['lucia']['profileTier'], 'psycho')
+        self.assertEqual(chars(save_bytes(lucia=-100.0, lucia_level=1))['lucia']['profileTier'], 'psycho_breaking')
+        self.assertEqual(chars(save_bytes(lucia=-100.0, lucia_level=2))['lucia']['profileTier'], 'psycho_breaking')
+        self.assertEqual(chars(save_bytes(lucia=4.0, lucia_level=3))['lucia']['profileTier'], 'irredeemable')
+        self.assertIsNone(chars(save_bytes(lucia=0.25, lucia_level=0))['lucia']['profileTier'])   # between the two: not mapped
+        self.assertIsNone(chars(save_bytes(lucia=-60.0, lucia_level=0))['lucia']['profileTier'])  # unmapped score at level 0
         r = player.read(save_bytes())
-        self.assertEqual([(p['key'], p['value']) for p in r['profiles']], [('professional', 4.0), ('hardened', -25.0)])
+        self.assertEqual([(p['key'], p['value'], p['level']) for p in r['profiles']], [
+            ('professional', 4.0, 0), ('hardened', -25.0, 0), ('violent', -55.0, 0),
+            ('psycho', -100.0, 0), ('psycho_breaking', -100.0, 2), ('irredeemable', -100.0, 3)])
         self.assertEqual((r['profileMin'], r['profileMax']), (-100.0, 4.0))
+        self.assertEqual((r['profileLevelMin'], r['profileLevelMax']), (0, 3))
+
+    def test_all_six_profiles_and_profile_level_round_trip(self):
+        b = save_bytes(lucia=-25.0, jason=-25.0, lucia_level=0, jason_level=0)
+        for key, score, lv in (
+            ('professional', 4.0, 0),
+            ('hardened', -25.0, 0),
+            ('violent', -55.0, 0),
+            ('psycho', -100.0, 0),
+            ('psycho_breaking', -100.0, 2),
+            ('irredeemable', -100.0, 3),
+        ):
+            with self.subTest(profile=key):
+                out, log = player.apply(b, {'lucia': {'profile': score, 'profileLevel': lv}})
+                c = chars(out)['lucia']
+                self.assertEqual((c['profile'], c['profileLevel'], c['profileTier']), (score, lv, key))
+                # idempotent: applying again changes nothing
+                self.assertEqual(player.apply(out, {'lucia': {'profile': score, 'profileLevel': lv}})[1], [])
+                # switching back to Professional clears level back to 0 cleanly
+                back, back_log = player.apply(out, {'lucia': {'profile': 4.0, 'profileLevel': 0}})
+                cb = chars(back)['lucia']
+                self.assertEqual((cb['profile'], cb['profileLevel'], cb['profileTier'], cb['profileHeld']), (4.0, 0, 'professional', False))
+                if key == 'professional':
+                    self.assertEqual(back_log, [])
+        # breaking point stage 1 ('Nearing Irredeemable') also works
+        out1, log1 = player.apply(b, {'jason': {'profile': -100.0, 'profileLevel': 1}})
+        self.assertEqual((chars(out1)['jason']['profile'], chars(out1)['jason']['profileLevel'], chars(out1)['jason']['profileTier']),
+                         (-100.0, 1, 'psycho_breaking'))
+        self.assertEqual([(x['label'], x['from'], x['to']) for x in log1],
+                         [('Criminal profile level (Jason)', 0, 1), ('Criminal profile (Jason)', -25.0, -100.0)])
+
+    def test_profile_level_validation(self):
+        b = save_bytes(lucia=-25.0, lucia_level=0)
+        for bad in (-1, 4, 1.5, '2', True):
+            with self.subTest(bad=bad), self.assertRaises(fl.FeatureError) as e:
+                player.apply(b, {'lucia': {'profileLevel': bad}})
+            self.assertEqual(str(e.exception), 'out_of_range' if bad in (-1, 4) else 'bad_value')
+        # combining profileForce with a non-zero profileLevel is contradictory
+        with self.assertRaises(fl.FeatureError) as e:
+            player.apply(save_bytes(lucia_level=3), {'lucia': {'profileForce': True, 'profileLevel': 2}})
+        self.assertEqual(str(e.exception), 'bad_request')
 
     def test_professional_is_written_and_the_level_left_alone(self):
         b = save_bytes()
@@ -83,7 +132,10 @@ class CriminalProfile(unittest.TestCase):
     def test_the_page_offers_a_pick(self):
         js = (pathlib.Path(__file__).resolve().parents[1] / 'ui' / 'app.js').read_text(encoding='utf-8')
         self.assertIn('<select data-world-profile', js)
+        self.assertIn('<select data-world-profile-level', js)
         self.assertNotIn("what: 'profile', who: c.key, label: 'Score'", js)        # the raw number field is gone
+        for key in ('professional', 'hardened', 'violent', 'psycho', 'psycho_breaking', 'irredeemable'):
+            self.assertIn(f'{key}:', js)
 
     def test_the_ps5_result_is_said_per_character(self):
         # the owner's PS5 (5 Dec 2026): Jason set to Professional showed Professional, Lucia still showed Irredeemable
