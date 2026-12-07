@@ -444,5 +444,26 @@ class DetailsNotes(unittest.TestCase):
             self.assertIsNone(note(other))
 
 
+class DataServerShutdown(unittest.TestCase):
+    def test_closed_listener_exits_cleanly(self):
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        sock.bind(('127.0.0.1', 0))
+        sock.listen(1)
+        errors = []
+
+        def run():
+            try:
+                dt_source.data_server(sock, '127.0.0.1', 0)
+            except BaseException as exc:
+                errors.append(exc)
+
+        t = threading.Thread(target=run, daemon=True)
+        t.start()
+        sock.close()
+        t.join(timeout=2.0)
+        self.assertFalse(t.is_alive())
+        self.assertEqual(errors, [])
+
+
 if __name__ == '__main__':
     unittest.main()

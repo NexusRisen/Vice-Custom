@@ -726,7 +726,12 @@ def watch_data_connection(address, seconds=None):
 
 def data_server(listener, oracle_host, oracle_port):
     while True:
-        client, address = listener.accept()
+        try:
+            client, address = listener.accept()
+        except OSError:
+            if listener.fileno() == -1:
+                break
+            raise
         DATA_SEEN.add(address[0])        # a data connection opened: this console works, leave it on link-local (#56)
         DATA_REACHED["connections"] += 1
         try:
