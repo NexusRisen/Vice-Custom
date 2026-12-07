@@ -6405,5 +6405,10 @@
 "Clear gang operations already found, with Experimental on, can clear it instead: its watch is marked as picked up.": "Completa le operazioni delle gang già trovate può completarlo al suo posto, con Sperimentale attivo: il suo orologio viene segnato come raccolto.",
 "The same goes for a hideout whose watch is already marked found as a collectible, because picking it up then doesn’t count.": "Lo stesso vale per un covo il cui orologio è già segnato come collezionabile trovato, perché allora raccoglierlo non conta.",
 "That watch isn’t added to your wardrobe.": "Quell’orologio non viene aggiunto al tuo guardaroba.",
-"It was already marked found as a collectible, so the watch isn’t added to the wardrobe.": "Era già segnato come collezionabile trovato, quindi l’orologio non viene aggiunto al guardaroba."
+"It was already marked found as a collectible, so the watch isn’t added to the wardrobe.": "Era già segnato come collezionabile trovato, quindi l’orologio non viene aggiunto al guardaroba.",
+"Armor cutaway piece worn without its vest or pads, leaving the covered torso or legs invisible.": "Capo ritagliato per armatura indossato senza giubbotto o protezioni, lasciando invisibili busto o gambe coperti.",
+"Invisible torso (Motocross)": "Busto invisibile (Motocross)",
+"Invisible torso (Base layer)": "Busto invisibile (Maglia base)",
+"Invisible torso (SWAT)": "Busto invisibile (SWAT)",
+"Invisible torso and legs (SWAT)": "Busto e gambe invisibili (SWAT)"
 }

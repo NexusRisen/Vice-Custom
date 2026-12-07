@@ -6408,5 +6408,10 @@
 "Clear gang operations already found, with Experimental on, can clear it instead: its watch is marked as picked up.": "可以改用“清除已发现的帮派据点”来清除它（需开启“实验性”）：它的手表会被记为已拾取。",
 "The same goes for a hideout whose watch is already marked found as a collectible, because picking it up then doesn’t count.": "手表已被标记为已找到的收集品的据点也一样，因为这时捡起它不会被计入。",
 "That watch isn’t added to your wardrobe.": "这块手表不会加入你的衣柜。",
-"It was already marked found as a collectible, so the watch isn’t added to the wardrobe.": "它已被标记为已找到的收集品，所以手表不会加入衣柜。"
+"It was already marked found as a collectible, so the watch isn’t added to the wardrobe.": "它已被标记为已找到的收集品，所以手表不会加入衣柜。",
+"Armor cutaway piece worn without its vest or pads, leaving the covered torso or legs invisible.": "不搭配护甲背心或护具穿着的镂空服装，会让原本被遮挡的躯干或腿部变为透明。",
+"Invisible torso (Motocross)": "隐形躯干（越野摩托）",
+"Invisible torso (Base layer)": "隐形躯干（打底衫）",
+"Invisible torso (SWAT)": "隐形躯干（SWAT）",
+"Invisible torso and legs (SWAT)": "隐形躯干与腿部（SWAT）"
 }

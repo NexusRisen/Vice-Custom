@@ -6405,5 +6405,10 @@
 "Clear gang operations already found, with Experimental on, can clear it instead: its watch is marked as picked up.": "يمكن لخيار إنهاء عمليات العصابات التي وُجدت أن ينهيه بدلًا من ذلك، مع تشغيل «تجريبي»: تُعلَّم ساعته على أنها التُقطت.",
 "The same goes for a hideout whose watch is already marked found as a collectible, because picking it up then doesn’t count.": "وينطبق الأمر نفسه على مخبأ ساعته معلَّمة مسبقًا كمقتنى معثور عليه، لأن التقاطها حينها لا يُحتسب.",
 "That watch isn’t added to your wardrobe.": "لا تُضاف تلك الساعة إلى خزانة ملابسك.",
-"It was already marked found as a collectible, so the watch isn’t added to the wardrobe.": "كانت معلَّمة مسبقًا كمقتنى معثور عليه، لذا لا تُضاف الساعة إلى خزانة الملابس."
+"It was already marked found as a collectible, so the watch isn’t added to the wardrobe.": "كانت معلَّمة مسبقًا كمقتنى معثور عليه، لذا لا تُضاف الساعة إلى خزانة الملابس.",
+"Armor cutaway piece worn without its vest or pads, leaving the covered torso or legs invisible.": "قطعة درع مقصوصة تُرتدى بدون السترة أو الواقيات، مما يجعل الجذع أو الساقين المغطاة غير مرئية.",
+"Invisible torso (Motocross)": "جذع غير مرئي (موتوكروس)",
+"Invisible torso (Base layer)": "جذع غير مرئي (طبقة أساسية)",
+"Invisible torso (SWAT)": "جذع غير مرئي (SWAT)",
+"Invisible torso and legs (SWAT)": "جذع وساقان غير مرئية (SWAT)"
 }

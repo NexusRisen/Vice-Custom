@@ -80,6 +80,8 @@ COMBOS = {
                  'note': 'A mask with a hat. Not tested on a PS5 yet: the game may hide the outfit.'},
     'hood_hat': {'evidence': 'game', 'blocked': True,
                  'note': 'Hood up with a hat. One of the game’s own looks does this; not tested on a PS5 yet.'},
+    'cutaway': {'evidence': 'untested', 'blocked': True,
+                'note': 'Armor cutaway piece worn without its vest or pads, leaving the covered torso or legs invisible.'},
     # 1.54.0, the costume looks (COSTUME LOOKS in the module docstring)
     'try_on': {'evidence': 'untested', 'blocked': True,
                'note': 'Pieces only other characters wear in the game, tried on. The game may drop them or hide the outfit.'},
@@ -99,6 +101,16 @@ def _whole(oid, *extra):
 # group ('costume' for the costume looks, 1.54.0; the others are Tryhard and modded)
 LOOKS = [
     # ---- Lucia
+    {'id': 'l-md-invis-torso', 'who': 'lucia', 'title': 'Invisible torso (Motocross)', 'base': None,
+     'combos': ['costume_piece', 'cutaway'], 'allowUnwritten': True,
+     'kits': [['18b2f3a2', '64fd3727'],                                 # Motocross top (cutaway under chest armour)
+              ['7e7b7381', BASE],                                       # Motocross trousers (white)
+              ['ea8316ae', BASE]]},                                     # Motocross boots
+    {'id': 'l-md-invis-sleeves', 'who': 'lucia', 'title': 'Invisible torso (Base layer)', 'base': None,
+     'combos': ['costume_piece', 'cutaway'], 'allowUnwritten': True,
+     'kits': [['e5690c42', '2b487652'],                                 # Crew-neck base layer top (under-shirt cutaway)
+              ['7d8094c9', BASE],                                       # High Waist Training Leggings (Black)
+              ['572496a3', BASE]]},                                     # Combat Boots (Black)
     {'id': 'l-md-anime', 'who': 'lucia', 'title': 'Black bodysuit and doll mask', 'anime': True, 'base': 'l-look-72bb1dbb',
      'combos': ['costume_plus'],
      'kits': _whole('l-look-72bb1dbb',                                  # the black wetsuit (Story look 10)
@@ -156,6 +168,20 @@ LOOKS = [
               ['572496a3', BASE],                                       # Combat Boots (Black)
               ['51a1206f', BASE]]},                                     # Mayhem Racing Gloves
     # ---- Jason
+    {'id': 'j-md-invis-torso', 'who': 'jason', 'title': 'Invisible torso (SWAT)', 'base': None,
+     'combos': ['costume_mix', 'cutaway'], 'allowUnwritten': True,
+     'kits': [['c3cfb786', 'eb7ff01d'],                                 # SWAT top (cutaway under vest and arm pads)
+              ['6ae6ac93', BASE],                                       # Police jeans
+              ['7824ca27', BASE],                                       # SWAT leg pads
+              ['c906e1c8', BASE],                                       # Lightweight Tactical Boots (Black)
+              ['ac6b0b9b', '1465a09b']]},                               # Police cap, backwards
+    {'id': 'j-md-invis-full', 'who': 'jason', 'title': 'Invisible torso and legs (SWAT)', 'base': None,
+     'combos': ['costume_mix', 'cutaway'], 'allowUnwritten': True,
+     'kits': [['c3cfb786', 'eb7ff01d'],                                 # SWAT top (cutaway under vest and arm pads)
+              ['fffc9516', '3b218482'],                                 # SWAT trousers (cutaway under leg pads)
+              ['c906e1c8', BASE],                                       # Lightweight Tactical Boots (Black)
+              ['ac6b0b9b', '1465a09b'],                                 # Police cap, backwards
+              ['fc317d49', BASE]]},                                     # black gloves
     {'id': 'j-md-stealth', 'who': 'jason', 'title': 'Black tactical stealth', 'base': None,
      'combos': ['gloves_jason', 'costume_mask', 'tucked'],
      'kits': [['f8511dd0', TUCK_LONG],                                  # Long Sleeve Crew Neck (Black), tucked (PS5)

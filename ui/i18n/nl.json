@@ -6405,5 +6405,10 @@
 "Clear gang operations already found, with Experimental on, can clear it instead: its watch is marked as picked up.": "Al gevonden bendeoperaties afronden kan hem in plaats daarvan afronden, met Experimenteel aan: het horloge wordt als opgepakt gemarkeerd.",
 "The same goes for a hideout whose watch is already marked found as a collectible, because picking it up then doesn’t count.": "Hetzelfde geldt voor een schuilplaats waarvan het horloge al als gevonden verzamelobject staat, want oppakken telt dan niet.",
 "That watch isn’t added to your wardrobe.": "Dat horloge wordt niet aan je garderobe toegevoegd.",
-"It was already marked found as a collectible, so the watch isn’t added to the wardrobe.": "Het stond al als gevonden verzamelobject, dus het horloge wordt niet aan de garderobe toegevoegd."
+"It was already marked found as a collectible, so the watch isn’t added to the wardrobe.": "Het stond al als gevonden verzamelobject, dus het horloge wordt niet aan de garderobe toegevoegd.",
+"Armor cutaway piece worn without its vest or pads, leaving the covered torso or legs invisible.": "Pantser-uitsparing gedragen zonder vest of beschermers, waardoor de bedekte romp of benen onzichtbaar blijven.",
+"Invisible torso (Motocross)": "Onzichtbare romp (Motocross)",
+"Invisible torso (Base layer)": "Onzichtbare romp (Basislaag)",
+"Invisible torso (SWAT)": "Onzichtbare romp (SWAT)",
+"Invisible torso and legs (SWAT)": "Onzichtbare romp en benen (SWAT)"
 }

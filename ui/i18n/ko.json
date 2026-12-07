@@ -6405,5 +6405,10 @@
 "Clear gang operations already found, with Experimental on, can clear it instead: its watch is marked as picked up.": "대신 실험적을 켠 상태에서 이미 찾은 갱단 작전 소탕으로 소탕할 수 있습니다. 시계는 주운 것으로 표시됩니다.",
 "The same goes for a hideout whose watch is already marked found as a collectible, because picking it up then doesn’t count.": "시계가 이미 수집품으로 찾은 것으로 표시된 은신처도 마찬가지입니다. 그 경우 주워도 집계되지 않기 때문입니다.",
 "That watch isn’t added to your wardrobe.": "그 시계는 옷장에 추가되지 않습니다.",
-"It was already marked found as a collectible, so the watch isn’t added to the wardrobe.": "이미 수집품으로 찾은 것으로 표시되어 있었으므로 시계는 옷장에 추가되지 않습니다."
+"It was already marked found as a collectible, so the watch isn’t added to the wardrobe.": "이미 수집품으로 찾은 것으로 표시되어 있었으므로 시계는 옷장에 추가되지 않습니다.",
+"Armor cutaway piece worn without its vest or pads, leaving the covered torso or legs invisible.": "조끼나 보호대 없이 착용하는 방어구 컷아웃 의상으로, 가려지는 상체나 다리가 투명하게 보입니다.",
+"Invisible torso (Motocross)": "투명 상체 (모토크로스)",
+"Invisible torso (Base layer)": "투명 상체 (베이스 레이어)",
+"Invisible torso (SWAT)": "투명 상체 (SWAT)",
+"Invisible torso and legs (SWAT)": "투명 상체 및 다리 (SWAT)"
 }

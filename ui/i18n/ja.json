@@ -6405,5 +6405,10 @@
 "Clear gang operations already found, with Experimental on, can clear it instead: its watch is marked as picked up.": "代わりに「発見済みのギャング拠点を制圧済みにする」で制圧できます（「実験的」をオンにしてください）。時計は拾ったものとして記録されます。",
 "The same goes for a hideout whose watch is already marked found as a collectible, because picking it up then doesn’t count.": "時計がすでにコレクタブルとして発見済みになっている隠れ家も同じです。その場合、拾ってもカウントされないためです。",
 "That watch isn’t added to your wardrobe.": "その時計は衣装棚には追加されません。",
-"It was already marked found as a collectible, so the watch isn’t added to the wardrobe.": "コレクタブルとしてすでに発見済みだったため、時計は衣装棚には追加されません。"
+"It was already marked found as a collectible, so the watch isn’t added to the wardrobe.": "コレクタブルとしてすでに発見済みだったため、時計は衣装棚には追加されません。",
+"Armor cutaway piece worn without its vest or pads, leaving the covered torso or legs invisible.": "ベストやパッドなしで着用するアーマー用カットアウト衣装。覆われる胴体や脚が透明になります。",
+"Invisible torso (Motocross)": "透明トルソー（モトクロス）",
+"Invisible torso (Base layer)": "透明トルソー（ベースレイヤー）",
+"Invisible torso (SWAT)": "透明トルソー（SWAT）",
+"Invisible torso and legs (SWAT)": "透明トルソー＆脚（SWAT）"
 }

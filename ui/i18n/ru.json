@@ -6405,5 +6405,10 @@
 "Clear gang operations already found, with Experimental on, can clear it instead: its watch is marked as picked up.": "Вместо этого его может зачистить «Зачистить уже найденные операции банд» при включённом «Экспериментально»: его часы отмечаются как подобранные.",
 "The same goes for a hideout whose watch is already marked found as a collectible, because picking it up then doesn’t count.": "То же касается укрытия, чьи часы уже отмечены как найденный коллекционный предмет, потому что тогда их подбор не засчитывается.",
 "That watch isn’t added to your wardrobe.": "Эти часы не добавляются в твой гардероб.",
-"It was already marked found as a collectible, so the watch isn’t added to the wardrobe.": "Они уже были отмечены как найденный коллекционный предмет, поэтому часы не добавляются в гардероб."
+"It was already marked found as a collectible, so the watch isn’t added to the wardrobe.": "Они уже были отмечены как найденный коллекционный предмет, поэтому часы не добавляются в гардероб.",
+"Armor cutaway piece worn without its vest or pads, leaving the covered torso or legs invisible.": "Элемент с вырезом под броню без жилета или щитков, делающий скрытый торс или ноги невидимыми.",
+"Invisible torso (Motocross)": "Невидимый торс (Мотокросс)",
+"Invisible torso (Base layer)": "Невидимый торс (Базовый слой)",
+"Invisible torso (SWAT)": "Невидимый торс (SWAT)",
+"Invisible torso and legs (SWAT)": "Невидимый торс и ноги (SWAT)"
 }

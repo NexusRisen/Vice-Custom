@@ -8215,7 +8215,7 @@
           ${addWhy ? `<span class="note" id="of-these-why">${esc(addWhy)}</span>` : ''}</div>
         ${open.length || picks.size || occupied.length ? '' : empty('Nothing to add: each outfit is in this save already, or its slot holds another outfit.', 'check')}
         ${ofBar}
-        <div id="of-list-wrap">${cards ? `<ul class="of-list wd3-of-list" aria-label="Saved outfits">${cards}</ul>` : '<p class="note">No outfits match.</p>'}</div>
+        <div id="of-list-wrap">${cards ? `<ul class="of-list wd3-of-list" aria-label="Saved outfits">${cards}</ul>` : (S.wd.ofQ && ofModded(s, c) ? '' : '<p class="note">No outfits match.</p>')}</div>
         ${wd3Fold('wd3-of-more', 'About these outfits', `<p class="note">“Found in 2 players’ saves” or “1 player’s save”: copied from saves other players shared. “Tested on PS5”: listed and worn in the game on a PS5.</p>
           <p class="note">Most of their garments are costume pieces that no save holds as an item. Those can’t be added to the wardrobe, so the outfits keep them as the two saves do. Garments that are wardrobe items are added first, if the character hasn’t got them.</p>
           <p class="note of-note-all">Add all saved outfits fills the empty outfit slots Lucia and Jason have, in the order listed, up to the ${nf.format(lim)} the game shows.</p>${artTip}`)}
@@ -8353,7 +8353,13 @@
   function ofModded(s, c) {
     if (!MD.data) { if (!MD.failed) mdLoad(); return ''; }
     // 1.54.0: the costume looks (engine moddedlooks.py, group 'costume') have their own list, Costume looks
-    const all = mdLooks(c.key), list = all.filter(lk => lk.group !== 'costume'), cos = all.filter(lk => lk.group === 'costume');
+    const q = (S.wd.ofQ || '').trim(), qm = q ? window.SGSearch?.compile(q) : null, qw = q.toLowerCase().split(/\s+/).filter(Boolean);
+    const mdHit = lk => {
+      if (!q) return true;
+      const txt = `${lk.title} ${T(lk.title)} ${lk.target.kits.map(([id]) => mdName(c.key, id)).join(' ')} ${lk.combos.map(x => `${x.id} ${x.note}`).join(' ')}`.toLowerCase();
+      return qm ? qm.test(txt) > 0 : qw.every(w => txt.includes(w));
+    };
+    const all = mdLooks(c.key).filter(mdHit), list = all.filter(lk => lk.group !== 'costume'), cos = all.filter(lk => lk.group === 'costume');
     if (!all.length) return '';
     const room = !!mdFreeSlot(s.file, c.key) && ofLeft(s.file, c.key) > 0;
     return (list.length ? `<div class="of-story of-modded" id="of-modded"><h4>Tryhard and modded</h4>
@@ -15200,6 +15206,7 @@
     ['Your outfit slots', [W_EDIT, W_WD, 'Saved outfits'], 'empty replace remove outfit slot download outfits file', {tab: 'wardrobe', wd: 'outfits', ofv: 'slots', find: 'Your outfit slots'}],
     ['Import a shared outfit', [W_EDIT, W_WD, 'Outfit editor'], 'share code SG1 outfit file import paste', {tab: 'wardrobe', wd: 'editor', find: 'Import a shared outfit'}],
     ['Outfit editor', [W_EDIT, W_WD], 'outfit editor build custom outfit hash pieces 3d costume bondage suit gimp latex bodysuit furry mascot animal onesie fursuit tail mermaid antlers werewolf rabbit bunny mask try on other characters', {tab: 'wardrobe', wd: 'editor'}],
+    ['Tryhard and modded', [W_EDIT, W_WD, 'Saved outfits'], 'invisible torso invisible legs cutaway glitch swat motocross modded tryhard outfits masks gloves all black', {tab: 'wardrobe', wd: 'outfits', ofv: 'ready', find: 'Tryhard and modded'}],
     // 1.54.0: the costume looks under Ready-made outfits (moddedlooks.py, group 'costume')
     ['Costume looks', [W_EDIT, W_WD, 'Saved outfits'], 'costume costumes furry fursuit mascot animal onesie bunny rabbit werewolf cat eagle reindeer merman mermaid firefighter pilot doctor maid devil demon halloween dress up', {tab: 'wardrobe', wd: 'outfits', ofv: 'ready', find: 'Costume looks'}],
     ['Tattoos', [W_EDIT, W_WD, 'Clothing & style'], 'tattoo tattoos tattoo parlour ink wreath significant other owned worn', {tab: 'wardrobe', wd: 'clothing', cat: 'tattoos'}],

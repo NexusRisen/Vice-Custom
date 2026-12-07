@@ -119,6 +119,22 @@ class Looks(unittest.TestCase):
         self.assertTrue(any(not M.experimental(lk) for lk in M.LOOKS))
         self.assertEqual({lk['who'] for lk in M.LOOKS if lk.get('anime')}, {'lucia'})
 
+    def test_cutaway_invisible_looks(self):
+        by = {lk['id']: lk for lk in M.LOOKS}
+        want = {
+            'l-md-invis-torso': ('lucia', ['18b2f3a2', '64fd3727']),
+            'l-md-invis-sleeves': ('lucia', ['e5690c42', '2b487652']),
+            'j-md-invis-torso': ('jason', ['c3cfb786', 'eb7ff01d']),
+            'j-md-invis-full': ('jason', ['fffc9516', '3b218482']),
+        }
+        for lid, (who, kit) in want.items():
+            with self.subTest(lid):
+                lk = by[lid]
+                self.assertEqual(lk['who'], who)
+                self.assertIn('cutaway', lk['combos'])
+                self.assertTrue(lk.get('allowUnwritten'))
+                self.assertIn(kit, lk['kits'])
+
     def test_built_on_whole_game_outfits(self):
         import outfitdata as D
         by = {o['id']: o for o in D.OUTFITS}
@@ -148,6 +164,10 @@ class Page(unittest.TestCase):
         self.assertIn('oeSet(s.file, who, slot,', add)                  # the Outfit editor's own path, no other
         self.assertNotIn('ofSetDraft', add)
         self.assertIn("if (kind === 'md')", APP)                        # shareable
+        mod = APP[APP.index('  function ofModded(s, c) {'):]
+        mod = mod[:mod.index('\n  // Add these outfits')]
+        self.assertIn('S.wd.ofQ', mod)
+        self.assertIn("find: 'Tryhard and modded'", APP)
 
     def test_translations(self):
         texts = set(self.STRINGS) | {lk['title'] for lk in M.LOOKS} | {c['note'] for c in M.COMBOS.values()}
