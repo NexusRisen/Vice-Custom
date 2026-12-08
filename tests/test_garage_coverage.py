@@ -88,7 +88,7 @@ def why_not(mh, c):
         return 'garage_unseen'
     if c['noRecord']:
         return 'no_record'
-    if c.get('gameBuild'):
+    if c.get('gameBuild') and not c['special']:
         return 'game_build'
     return None
 
