@@ -8678,7 +8678,7 @@
     for (const e of G.editionCars || []) editionOf[e.garage] = e.edition;
     const strip = t => String(t || '').replace(/^'\d+\s+/, '');
     const rank = {garage_seen: 0, edition: 1, garage_unseen: 2};
-    const base = [...G.catalogue].map(m => ({...m, text: `${m.label} ${m.name === 'patriot3' ? 'mammoth patriot' : ''} ${m.name} ${m.model} 0x${m.model} ${m.class}`.toLowerCase()}));
+    const base = [...G.catalogue].map(m => ({...m, label: m.name === 'dibnah' ? 'Calder Dibnah (Yacht)' : m.label, text: `${m.label} ${m.name === 'patriot3' ? 'mammoth patriot' : m.name === 'dibnah' ? 'calder mosaic dot matrix dibnah yacht boat' : ''} ${m.name} ${m.model} 0x${m.model} ${m.class}`.toLowerCase()}));
     // the police look as rows of their own (1.48.0, PS5-tested): "Police Tempesta" and "Police ’19 Buffalo", which a
     // search for police finds first, each adding the model with the look picked (garage.py POLICE LOOK)
     const police = base.filter(m => m.policeLook).map(m => ({...m, label: `Police ${m.label || m.name}`, policeRow: true,
@@ -9347,9 +9347,9 @@
   function gaSubTabs(s, plan, sub) {
     const G = S.garage[s.file], X = gaIndex(G), g = gaDraft(s.file), expOn = gaExpOn(s.file);
     const totalCars = (G.vehicles || []).length;
-    const visCatalog = X.models.filter(m => (!m.special || expOn) && (expOn || (m.tag !== 'garage_unseen' && !gaBare(m)))).length;
+    const visCatalog = X.models.filter(m => (m.name === 'dibnah' && m.callable) || ((!m.special || expOn) && (expOn || (m.tag !== 'garage_unseen' && !gaBare(m))))).length;
     const polPicks = Object.values(g.add).filter(a => a.police).length;
-    const edSpecCount = (G.editionCars || []).length + (G.special || []).length + (G.standouts || []).length;
+    const edSpecCount = (G.editionCars || []).length + (G.special || []).length + (X.models.some(m => m.name === 'dibnah' && m.callable && !m.special) ? 1 : 0) + (G.standouts || []).length;
     const normProps = (G.properties || []).filter(p => !GA_EXP.has(p.kind));
     const ownedProps = normProps.filter(p => p.owned || g.give[p.id]).length;
     const addPicks = Object.values(g.add).filter(a => !a.edition && !a.police && !a.standout && !X.byId.get(a.model)?.special).length;
@@ -10315,7 +10315,7 @@
     // the game has no story-mode way to own them, so a car added from one spawns incomplete and can stop the save loading
     // special vehicles have their own section too, and are in the list with Experimental on (1.54.0: players looked for
     // the '92 Patriot here after 1.53.0 moved it to Special vehicles only)
-    const vis = m => (!m.special || expOn) && (expOn || m.tag !== 'garage_unseen');
+    const vis = m => (m.name === 'dibnah' && m.callable) || ((!m.special || expOn) && (expOn || m.tag !== 'garage_unseen'));
     const browse = X.models.filter(vis);
     const counts = {'': browse.length};
     for (const m of browse) counts[m.class] = (counts[m.class] || 0) + 1;
@@ -10528,7 +10528,7 @@
     const expOn = gaExpOn(file);
     const squash = t => t.replace(/[\s\u2010-\u2015-]+/g, '');
     const text = m => m.text + ' ' + (cls[m.class] ??= String(T(gaClass(m.class))).toLowerCase());
-    return X.models.filter(m => (!m.special || expOn) && (expOn || (m.tag !== 'garage_unseen' && !gaBare(m))) && (!W.cls || m.class === W.cls) && (!W.seen || m.tag === 'garage_seen')
+    return X.models.filter(m => ((m.name === 'dibnah' && m.callable) || ((!m.special || expOn) && (expOn || (m.tag !== 'garage_unseen' && !gaBare(m))))) && (!W.cls || m.class === W.cls) && (!W.seen || m.tag === 'garage_seen')
       && words.every(w => { const t = text(m); return t.includes(w) || squash(t).includes(squash(w)); }));
   }
   // a search in Add a car that finds police or emergency looks (their words, or a look's name) points to their section
@@ -10622,19 +10622,21 @@
   // whether a PS5 has shown it (1.48.0), so the heading carries no tag of its own.
   function gaSpecials(s, plan, openByDefault = false) {
     const G = S.garage[s.file], X = gaIndex(G), g = gaDraft(s.file);
-    const list = (G.special || []).map(x => ({tested: x.tested, m: X.byId.get(x.model)})).filter(x => x.m);
+    const list = (G.special || []).map(x => ({tested: x.tested, m: X.byId.get(x.model), callOnly: false})).filter(x => x.m);
+    const dibnah = X.models.find(m => m.name === 'dibnah' && m.callable && !list.some(x => x.m.model === m.model));
+    if (dibnah) list.push({tested: false, m: dibnah, callOnly: true});
     if (!list.length) return '';
     const why = gaAddBlock(s.file, plan), can = !why;
     const n = {};
     for (const a of Object.values(g.add)) if (!a.edition) n[a.model] = (n[a.model] || 0) + 1;
-    const cards = list.map(({m, tested}) => {
+    const cards = list.map(({m, tested, callOnly}) => {
       const picked = n[m.model] || 0;
       const state = m.owned ? `<span class="ga-flag">In this save</span>${gaParked(s.file, plan, m.model)}`
         : picked ? '<span class="ga-flag new">Will be added</span>'
         : `<button class="btn small" data-act="ga-add" data-id="${esc(m.model)}" ${can ? '' : 'disabled'}>${ic('plus')}Add</button>`;
       // each card says whether a PS5 has shown it (garage.py SPECIAL_PS5_TESTED: the Rhino Tank, Brigade, '20 Marshall and '92 Patriot)
       return `<li class="ga-ed${picked ? ' is-new' : ''}${tested ? ' is-tested' : ''}">${gaPic(m)}<div class="ga-ed-txt"><span class="nm" data-no-i18n>${esc(m.label || m.name || m.model)}</span>
-          <span class="sub"><span>${esc(gaClass(m.class))}</span></span><span class="ga-ed-risk">${tested ? GA_TESTED : riskTag('untested')}</span></div>
+          <span class="sub"><span>${esc(gaClass(m.class))}</span>${callOnly ? ` · <span>${esc(T('ScooterBrothers phone call'))}</span>` : ''}</span><span class="ga-ed-risk">${tested ? GA_TESTED : riskTag('untested')}</span></div>
         <div class="ga-ed-act">${state}</div></li>`;
     }).join('');
     const intro = `<p>Military, emergency and service vehicles the game gives no way to own in the story. Each is added like any car, with a record so the game can deliver it. The Rhino Tank, Brigade, ’20 Marshall and ’92 Patriot have been confirmed on a PS5: they show in your phone’s vehicle app (ScooterBrothers) and you call them from there. The first three are too big to drive out of a garage, so always summon them with the app rather than fetching them from the garage. The rest take the same route but no PS5 has shown them yet.</p>`;
@@ -11864,7 +11866,7 @@
     // a police spec card (garage.py POLICE SPEC): the plain model, its record on the police spec
     gaPut(g, pspec && m.policeSpec ? {model, spot: o.id, record: 'donor', policeSpec: true, ...(own ? {owner: own} : {})}
       : pv ? {model, spot: o.id, record: 'donor', police: true, variant: pv.id, ...(own ? {owner: own} : {})}
-      : police && m.policeLook ? {model, spot: o.id, record: 'donor', police: true, ...(own ? {owner: own} : {})} : {model, spot: o.id, record: gaAutoRecord(m)});
+      : police && m.policeLook ? {model, spot: o.id, record: 'donor', police: true, ...(own ? {owner: own} : {})} : m.class === 'Watercraft' && m.callable && gaSlotDefault(G) ? {model, spot: o.id, record: 'donor', slotModel: gaSlotDefault(G)} : {model, spot: o.id, record: gaAutoRecord(m)});
     if (!fromPol && t) S.ga.target = null;      // one car a spot: the car after it goes to the first free spot again
     gaTidy(file);
     return true;
@@ -15217,15 +15219,15 @@
     ['Change a car: plate, upgrades, remove or replace', [W_EDIT, W_GA, 'Your garages'], 'customize customise plate licence license turbo nitrous transmission upgrade remove replace delete car', {tab: 'garage', ga: 'mine', find: 'Change this car'}],
     ['Add a car to a free spot', [W_EDIT, W_GA, 'Your garages'], 'empty spot free spot park add car here', {tab: 'garage', ga: 'mine', find: 'Add a car here'}],
     ['Mod shop', [W_EDIT, W_GA], 'mods livery underglow neon wheels rims spoiler bumper tint paint plate tuning', {tab: 'garage', ga: 'studio'}],
-    ['Add a car', [W_EDIT, W_GA], 'add car vehicle new spawn', {tab: 'garage', ga: 'add'}],
+    ['Add a car', [W_EDIT, W_GA], 'add car vehicle new spawn calder dibnah yacht boat', {tab: 'garage', ga: 'add'}],
     ['Police & emergency', [W_EDIT, W_GA], 'police cop vcpd sheriff fire ems ambulance lights siren unmarked police spec montagne riot', {tab: 'garage', ga: 'police'}],
-    ['Edition & Special', [W_EDIT, W_GA], 'edition standout special planes helicopters tank rhino lazer caracara', {tab: 'garage', ga: 'special'}],
+    ['Edition & Special', [W_EDIT, W_GA], 'edition standout special planes helicopters tank rhino lazer caracara calder dibnah yacht boat', {tab: 'garage', ga: 'special'}],
     ['Standout vehicles', [W_EDIT, W_GA, 'Edition & Special'], 'standout unique', {tab: 'garage', ga: 'special', find: 'Standout vehicles'}],
     ['Game configuration looks', [W_EDIT, W_GA, 'Edition & Special'], 'widebody comet config hardtop elegy dubsta', {tab: 'garage', ga: 'special', find: 'Game configuration looks'}],
     ['More standouts from the game’s data', [W_EDIT, W_GA, 'Edition & Special'], 'standout game data bret rebel', {tab: 'garage', ga: 'special', find: 'More standouts from the game’s data'}],
     ['Aircraft standouts', [W_EDIT, W_GA, 'Edition & Special'], 'standout aircraft plane helicopter shamal maverick mallard scooterbrothers', {tab: 'garage', ga: 'special', find: 'Aircraft standouts'}],
     ['Mission versions', [W_EDIT, W_GA, 'Edition & Special'], 'mission version rally sugoi bison reclaimer tow boomazoom', {tab: 'garage', ga: 'special', find: 'Mission versions'}],
-    ['Special vehicles', [W_EDIT, W_GA, 'Edition & Special'], 'planes helicopters tank aircraft', {tab: 'garage', ga: 'special', find: 'Special vehicles'}],
+    ['Special vehicles', [W_EDIT, W_GA, 'Edition & Special'], 'planes helicopters tank aircraft calder dibnah yacht boat', {tab: 'garage', ga: 'special', find: 'Special vehicles'}],
     ['Garages and properties', [W_EDIT, W_GA], 'property safehouse garage own buy', {tab: 'garage', ga: 'props'}],
     ['Experimental', [W_EDIT, W_GA], 'experimental switch untested story safehouses impound lots garages never on sale cars without a record mods liveries', {tab: 'garage', find: 'Experimental'}],
     ['Stats', [W_EDIT], 'statistics progress records', {tab: 'stats'}],

@@ -1078,8 +1078,10 @@ AIRCRAFT = frozenset(mh for mh, m in MODELS.items()
 # 1.53.1: aircraft and the Military class only, the ones tested on a PS5 (vyriith). Boats, trailers, trucks and the
 # rest the garage refuses went in at first, untested; a player's wheelchair called this way crashed the game (Discord,
 # 7 Dec 2026), so they stay out until someone tests them.
+# Experimental: Watercraft (drivable boats with a native build, including Calder Dibnah 0x50f2d941) enabled for
+# ScooterBrothers phone calling; not tested on a console yet.
 CALLABLE = frozenset(mh for mh, m in MODELS.items()
-                     if (mh in AIRCRAFT or (m['tag'] == 'garage_unseen' and m['class'] == 'Military'))
+                     if (mh in AIRCRAFT or (m['tag'] == 'garage_unseen' and m['class'] in ('Military', 'Watercraft')))
                      and mh not in HELD_BACK and mh not in EDITIONS)
 SLOT_CARS = frozenset(mh for mh, m in MODELS.items()
                       if m['tag'] == 'garage_seen' and m['class'] != 'Bikes' and m['item'] and mh not in HELD_BACK
