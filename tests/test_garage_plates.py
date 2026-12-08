@@ -296,6 +296,32 @@ class SpecialVehicles(unittest.TestCase):
         raw, _ = garage._record_raw_bytes(d, garage.plate_bytes('PAT IOT'))
         self.assertEqual(garage.record_plate(raw)[::2], ('garage', b'PAT  IOT'))
 
+    def test_hauners_ridgway_is_special_vehicle_owned_registered_and_garaged(self):
+        # Hauners Ridgway (ridgway, 0x45990315): 77-part zero-tracker game-config build, stored & registered cleanly in garage
+        mh = 0x45990315
+        self.assertEqual(garage.MODELS[mh]['name'], 'ridgway')
+        self.assertIn(mh, garage.SPECIAL_VEHICLES)
+        self.assertNotIn(mh, garage.SPECIAL_PS5_TESTED)
+        d = garage._donor(mh, False)
+        self.assertEqual((d['kind'], d['source']), ('stock', 'gamedata'))
+        raw, _ = garage._record_raw_bytes(d, garage.plate_bytes('HAU NER'))
+        self.assertEqual(garage.record_plate(raw)[::2], ('garage', b'HAU  NER'))
+        # Can be added without experimental: true, stored in garage, owned, and registered cleanly (no tracker, no red tag)
+        from test_garage_upgrades import _make_garage_save
+        from test_garage_rebuild import _add_rows
+        b = _make_garage_save([])
+        mode, out, n_recs, nv, kids = _add_rows(b, '45990315', experimental=False, plate='HAU NER')
+        self.assertEqual((mode, n_recs), ('donor', 1))
+        self.assertEqual(nv['cols'][garage.V_BITS], garage.PARKED_BITS)
+        self.assertFalse(nv['cols'][garage.V_BITS] & garage.TAG_BIT)
+        r = garage.read(out)
+        rw = [v for v in r['vehicles'] if v['model'] == '45990315']
+        self.assertEqual(len(rw), 1)
+        self.assertEqual((rw[0]['where'], rw[0]['record'], rw[0]['tracked'], rw[0]['tagged'], rw[0]['ownerEdit'], rw[0]['plate']),
+                         ('garage', True, False, False, True, 'HAU  NER'))
+        cat = next(c for c in r['catalogue'] if c['model'] == '45990315')
+        self.assertTrue(cat['owned'] and cat['special'] and cat['callable'])
+
 
 class EveryCar(unittest.TestCase):
     """1.51.0 (NeoK182: "most of my cars didn't even show a plate ... the couple that did show plates I couldn't edit.

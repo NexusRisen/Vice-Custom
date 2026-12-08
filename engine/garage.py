@@ -983,7 +983,11 @@ SPECIAL_VEHICLES = (0x2ea68690, 0x65bca221, 0x6827cf72,   # rhino (Rhino Tank), 
                     # a Military sedan (garage_unseen, native garagestock build): added with a donor record into a garage spot
                     # (6 Dec 2026, PS5 Pro) it was called with the phone's vehicle app, delivered and working, and kept its
                     # custom plate (PAT  IOT) across a game save. Nothing else is tested: not driving it out of a garage.
-                    0xd80f4a44)                          # patriot3 ('92 Patriot)
+                    0xd80f4a44,                          # patriot3 ('92 Patriot)
+                    # Hauners Ridgway (ridgway, Military, garage_unseen, game configuration 0 build in garagevariants.GAME_STOCK:
+                    # spec 0xe1e5b6cf ridgway_base_spec, item 0xefd24926, 77 parts, zero tracker words). Stored cleanly in a
+                    # garage spot (VehicleBitSets 32, ownednow.ridgway_base_spec, compendium Military page) for PS5/Xbox testing.
+                    0x45990315)                          # ridgway (Hauners Ridgway)
 # Aircraft (LAZER b39b0ae6, Buzzard 2f03547b, Cargobob fcfcb68b, Police Maverick 1517d4d9) were tried too and DO NOT work from a
 # car garage: the jet spawns inside the garage with no airspace and clips/glitches, and they never list in ScooterBrothers.
 # They need an aircraft storage spot (airstrip/hangar/helipad) we don't place into yet, so they stay out until that exists.
@@ -3563,7 +3567,7 @@ def _donor_source(mh, edition):
     if edition:
         return EDITIONS[mh]['donor']
     if mh in SPECIAL_VEHICLES:
-        return gd.DONORS.get(mh) or gs.STOCK.get(mh)   # a curated donor (the Rhino route), else a native stock build
+        return gd.DONORS.get(mh) or gs.STOCK.get(mh) or gvar.GAME_STOCK.get(mh)   # a curated donor, native stock, or game-config build
     stock = gs.STOCK.get(mh)
     donor = gd.DONORS.get(mh)
     if stock is not None and stock['source'] == 'native':
@@ -3915,7 +3919,7 @@ def _plan(req, v, ctx):
                 raise fl.FeatureError('spot_taken')
             pick = (g, k)
         if mode == 'donor' and not req['experimental'] and not a.get('police') and not a.get('standout') and not sh and \
-                (_donor(a['model'], False) or {}).get('source') == 'gamedata':
+                a['model'] not in SPECIAL_VEHICLES and (_donor(a['model'], False) or {}).get('source') == 'gamedata':
             raise fl.FeatureError('experimental_only')  # GAME VARIANTS: a build from the game's configuration, untested
         if mode == 'none' and not req['experimental']:
             # no record (SaveKey 0): a shape the game never writes for an owned car, which spawns on its brake discs with
@@ -5323,7 +5327,7 @@ def _apply(b, req):
                         'armed': bool(a.get('armed')),
                         'policeSpec': bool(a.get('police_spec')),
                         'experimental': bool(so) or bool(a.get('slot_model')) or g['ambient'] or PROPERTIES[g['pid']]['kind'] in EXPERIMENTAL_KINDS
-                        or (a.get('police_spec') and mh not in POLICE_SPEC_PS5) or (d or {}).get('source') == 'gamedata'
+                        or (a.get('police_spec') and mh not in POLICE_SPEC_PS5) or ((d or {}).get('source') == 'gamedata' and mh not in SPECIAL_VEHICLES)
                         or bool(a.get('variant') and gpv.BY_KEY[a['variant']].get('experimental'))})
     txt, slog = st.apply()
     if slog:
