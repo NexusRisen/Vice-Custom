@@ -8684,7 +8684,7 @@
     for (const e of G.editionCars || []) editionOf[e.garage] = e.edition;
     const strip = t => String(t || '').replace(/^'\d+\s+/, '');
     const rank = {garage_seen: 0, edition: 1, garage_unseen: 2};
-    const base = [...G.catalogue].map(m => ({...m, label: m.name === 'pulsebike' ? 'Pulsebike (Rocket Bike)' : m.label, text: `${m.label} ${m.name === 'patriot3' ? 'mammoth patriot' : m.name === 'pulsebike' ? 'rocket bike rocketbike stunt audacity western' : ''} ${m.name} ${m.model} 0x${m.model} ${m.class}`.toLowerCase()}));
+    const base = [...G.catalogue].map(m => ({...m, label: m.name === 'pulsebike' ? 'Pulsebike (Rocket Bike)' : m.label, text: `${m.label} ${m.name === 'patriot3' ? 'mammoth patriot' : m.name === 'pulsebike' ? 'rocket bike rocketbike stunt audacity western' : m.name === 'dibnah' ? 'calder mosaic dibnah yacht boat' : ''} ${m.name} ${m.model} 0x${m.model} ${m.class}`.toLowerCase()}));
     // the police look as rows of their own (1.48.0, PS5-tested): "Police Tempesta" and "Police ’19 Buffalo", which a
     // search for police finds first, each adding the model with the look picked (garage.py POLICE LOOK)
     const police = base.filter(m => m.policeLook).map(m => ({...m, label: `Police ${m.label || m.name}`, policeRow: true,
@@ -11870,7 +11870,7 @@
     // a police spec card (garage.py POLICE SPEC): the plain model, its record on the police spec
     gaPut(g, pspec && m.policeSpec ? {model, spot: o.id, record: 'donor', policeSpec: true, ...(own ? {owner: own} : {})}
       : pv ? {model, spot: o.id, record: 'donor', police: true, variant: pv.id, ...(own ? {owner: own} : {})}
-      : police && m.policeLook ? {model, spot: o.id, record: 'donor', police: true, ...(own ? {owner: own} : {})} : {model, spot: o.id, record: gaAutoRecord(m)});
+      : police && m.policeLook ? {model, spot: o.id, record: 'donor', police: true, ...(own ? {owner: own} : {})} : m.class === 'Watercraft' && m.callable && gaExpOn(file) && gaSlotDefault(G) ? {model, spot: o.id, record: 'donor', slotModel: gaSlotDefault(G)} : {model, spot: o.id, record: gaAutoRecord(m)});
     if (!fromPol && t) S.ga.target = null;      // one car a spot: the car after it goes to the first free spot again
     gaTidy(file);
     return true;

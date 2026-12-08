@@ -105,22 +105,32 @@ class Synthetic(Mixin, unittest.TestCase):
         self.assertTrue(cat[fl.hexid(LAZER)]['callable'] and cat[fl.hexid(BANSHEE)]['slotCar'])
         self.assertFalse(cat[fl.hexid(BANSHEE)]['callable'] or cat[fl.hexid(LAZER)]['slotCar'])
         self.assertTrue(all(cat[fl.hexid(mh)]['callable'] == (g._donor(mh, False) is not None) for mh in g.AIRCRAFT))
-        # 1.53.1: aircraft and the Military class with a record (tested on a PS5); not trains, boats, trailers or the
-        # rest, which stay out until tested (a called wheelchair crashed a player's game)
+        # aircraft, Military, and Watercraft with a record (boats experimental for PS5/Xbox testing); trains, trailers
+        # and the rest stay out until tested (a called wheelchair crashed a player's game)
         callable_ = {int(c['model'], 16) for c in r['catalogue'] if c['callable']}
         self.assertTrue(g.AIRCRAFT <= g.CALLABLE and callable_ <= g.CALLABLE)
         self.assertEqual(callable_, {mh for mh, m in g.MODELS.items() if mh not in g.HELD_BACK and mh not in g.EDITIONS
-                                     and (mh in g.AIRCRAFT or (m['tag'] == 'garage_unseen' and m['class'] == 'Military'))
+                                     and (mh in g.AIRCRAFT or (m['tag'] == 'garage_unseen' and m['class'] in ('Military', 'Watercraft')))
                                      and g._donor(mh, False) is not None})
-        for mh in (RHINO, MAVERICK, g.J('valkyrie'), g.J('buzzard'), g.J('cargobob'), g.J('patriot3')):
+        for mh in (RHINO, MAVERICK, g.J('valkyrie'), g.J('buzzard'), g.J('cargobob'), g.J('patriot3'), g.J('dibnah')):
             self.assertTrue(cat[fl.hexid(mh)]['callable'], g.MODELS[mh]['label'])
         self.assertFalse(any(cat[fl.hexid(mh)]['callable'] for mh in (AMLC2, 0xfe6d9e0b, BANSHEE)))
         self.assertTrue(cat[fl.hexid(g.J('apc'))]['callable'] and cat[fl.hexid(g.J('apc'))]['gameBuild'])   # 1.54.0
         self.assertFalse(any(c['callable'] for c in r['catalogue'] if c['class'] == 'Trains' or c['tag'] != 'garage_unseen'
                              and int(c['model'], 16) not in g.AIRCRAFT))
-        self.assertFalse(cat[fl.hexid(g.J('firetruk2'))]['callable'])                     # untested classes stay out
-        self.assertTrue(all(g.MODELS[mh]['class'] in ('Aircraft', 'Military') for mh in callable_))
+        self.assertFalse(cat[fl.hexid(g.J('firetruk2'))]['callable'])                     # untested emergency stays out
+        self.assertTrue(all(g.MODELS[mh]['class'] in ('Aircraft', 'Military', 'Watercraft') for mh in callable_))
         self.assertFalse(any(g.MODELS[mh]['class'] == 'Bikes' for mh in g.SLOT_CARS))
+
+    def test_dibnah_watercraft_callable_round_trip(self):
+        saved_model = self.model
+        try:
+            self.model = g.J('dibnah')
+            out = self.check_round_trip()
+            car = next(c for c in g.read(out)['vehicles'] if c['model'] == fl.hexid(g.J('dibnah')))
+            self.assertEqual((car['tracked'], car['tagged'], car['slotModel']), (False, False, 'Banshee'))
+        finally:
+            self.model = saved_model
 
     def test_ui_text_translated(self):
         en = ['Call it with ScooterBrothers (experimental)', 'Road car’s slot', 'Called as {0}',

@@ -1077,13 +1077,10 @@ EDITIONS = {J(name): dict(e, model=name) for name, e in gd.EDITION_CARS.items()}
 # with the P-996 LAZER (gameClass VC_MILITARY), the model the PS5 test used.
 AIRCRAFT = frozenset(mh for mh, m in MODELS.items()
                      if m['class'] == 'Aircraft' or m['gameClass'] in ('VC_PLANE', 'VC_HELICOPTER') or mh == 0xb39b0ae6)
-# CALLABLE (1.53.1): the aircraft and the Military class (see the module notes). The catalogue's "callable" adds that
-# the model has a record to build.
-# 1.53.1: aircraft and the Military class only, the ones tested on a PS5 (vyriith). Boats, trailers, trucks and the
-# rest the garage refuses went in at first, untested; a player's wheelchair called this way crashed the game (Discord,
-# 7 Dec 2026), so they stay out until someone tests them.
+# CALLABLE: aircraft, Military, and Watercraft (drivable boats such as Calder Dibnah 0x50f2d941, experimental for
+# PS5/Xbox testing). Only models with a native/donor record are offered in read().
 CALLABLE = frozenset(mh for mh, m in MODELS.items()
-                     if (mh in AIRCRAFT or (m['tag'] == 'garage_unseen' and m['class'] == 'Military'))
+                     if (mh in AIRCRAFT or (m['tag'] == 'garage_unseen' and m['class'] in ('Military', 'Watercraft')))
                      and mh not in HELD_BACK and mh not in EDITIONS)
 SLOT_CARS = frozenset(mh for mh, m in MODELS.items()
                       if m['tag'] == 'garage_seen' and m['class'] != 'Bikes' and m['item'] and mh not in HELD_BACK
