@@ -889,3 +889,322 @@ dialog::backdrop,
   box-shadow: 0 -14px 40px rgba(0, 0, 0, 0.55) !important;
   backdrop-filter: blur(20px) !important;
 }
+
+/* ==========================================================================
+   Vice Custom v1.1.1 — Luxury Leonida Smoked-Glass Container & Box System
+   Unified depth, specular top bevels, soft ambient halos, and smooth radii
+   across every console card, editor box, input, accordion, and dialog.
+   ========================================================================== */
+
+/* 1. Console Picker Cards (PS5 & Xbox Series X|S) */
+.sgpm-platforms {
+  gap: 18px !important;
+  margin-top: 22px !important;
+}
+.sgpm-choice {
+  position: relative;
+  overflow: hidden;
+  border-radius: 20px !important;
+  padding: 26px 26px 24px !important;
+  background: linear-gradient(155deg, rgba(22, 30, 56, 0.88) 0%, rgba(12, 17, 34, 0.94) 58%, rgba(8, 11, 23, 0.98) 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.11) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.13),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.45),
+    0 20px 44px -18px rgba(0, 0, 0, 0.78) !important;
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  transition: transform 0.2s cubic-bezier(.2,.8,.2,1), border-color 0.2s ease, box-shadow 0.22s ease !important;
+}
+.sgpm-choice::before {
+  content: "";
+  position: absolute;
+  inset-inline: 18px;
+  top: 0;
+  height: 2px;
+  border-radius: 0 0 999px 999px;
+  background: linear-gradient(90deg, transparent, rgba(38, 230, 216, 0.75), rgba(255, 42, 133, 0.55), transparent);
+  opacity: 0.75;
+  pointer-events: none;
+}
+.sgpm-choice:nth-child(2)::before {
+  background: linear-gradient(90deg, transparent, rgba(62, 232, 139, 0.8), rgba(38, 230, 216, 0.55), transparent);
+}
+.sgpm-choice::after {
+  content: "";
+  position: absolute;
+  top: -54px;
+  left: -40px;
+  width: 210px;
+  height: 210px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(38, 230, 216, 0.16) 0%, transparent 70%);
+  pointer-events: none;
+}
+.sgpm-choice:nth-child(2)::after {
+  background: radial-gradient(circle, rgba(62, 232, 139, 0.15) 0%, transparent 70%);
+}
+.sgpm-choice > .icon {
+  position: relative;
+  z-index: 1;
+  width: 50px !important;
+  height: 50px !important;
+  padding: 11px;
+  border-radius: 14px;
+  background: rgba(38, 230, 216, 0.13);
+  border: 1px solid rgba(38, 230, 216, 0.34);
+  color: #6df7ee !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 8px 20px -8px rgba(38, 230, 216, 0.45);
+  margin-bottom: 6px;
+}
+.sgpm-choice:nth-child(2) > .icon {
+  background: rgba(62, 232, 139, 0.13);
+  border-color: rgba(62, 232, 139, 0.34);
+  color: #6ef5ab !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 8px 20px -8px rgba(62, 232, 139, 0.45);
+}
+.sgpm-choice:hover {
+  transform: translateY(-3px);
+  border-color: rgba(38, 230, 216, 0.52) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 26px 52px -18px rgba(0, 0, 0, 0.85),
+    0 0 28px -10px rgba(38, 230, 216, 0.36) !important;
+}
+.sgpm-choice:nth-child(2):hover {
+  border-color: rgba(62, 232, 139, 0.52) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 26px 52px -18px rgba(0, 0, 0, 0.85),
+    0 0 28px -10px rgba(62, 232, 139, 0.34) !important;
+}
+
+/* 2. Unified Luxury Smoked-Glass Cards & Section Containers */
+.mg3-card,
+.mg3-hero,
+.mg3-limits,
+.hub .task,
+.st3-ready,
+.st3-steps,
+.st3-trap,
+.st3-other,
+.other-save,
+.plat-more,
+.support-card,
+.panel,
+.group,
+.card,
+.char,
+.bank {
+  border-radius: 18px !important;
+  background: linear-gradient(158deg, rgba(21, 29, 52, 0.86) 0%, rgba(12, 17, 32, 0.94) 56%, rgba(8, 12, 24, 0.97) 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.10),
+    0 16px 38px -18px rgba(0, 0, 0, 0.78) !important;
+}
+
+/* Soften harsh full-box borders on Money/Ammo cards and add sleek top accent highlight */
+.mg3-card {
+  position: relative;
+  overflow: hidden;
+  padding: 22px 24px !important;
+  transition: border-color 0.18s ease, box-shadow 0.2s ease, transform 0.18s ease;
+}
+.mg3-card::before {
+  content: "";
+  position: absolute;
+  inset-inline: 20px;
+  top: 0;
+  height: 2px;
+  border-radius: 0 0 999px 999px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.22), transparent);
+  pointer-events: none;
+}
+.mg3-card.mg3-main {
+  background:
+    radial-gradient(460px 200px at 8% 0%, rgba(62, 232, 139, 0.11), transparent 72%),
+    linear-gradient(158deg, rgba(21, 30, 54, 0.90) 0%, rgba(11, 16, 30, 0.96) 100%) !important;
+  border-color: rgba(62, 232, 139, 0.28) !important;
+}
+.mg3-card.mg3-main::before {
+  background: linear-gradient(90deg, transparent, rgba(62, 232, 139, 0.85), rgba(38, 230, 216, 0.65), transparent);
+}
+.mg3-card.cashfield::before {
+  background: linear-gradient(90deg, transparent, var(--tube, #ff4f9a), transparent);
+  opacity: 0.75;
+}
+.mg3-card:hover {
+  border-color: rgba(255, 255, 255, 0.18) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.13),
+    0 20px 44px -18px rgba(0, 0, 0, 0.85) !important;
+}
+.mg3-card.mg3-main:hover {
+  border-color: rgba(62, 232, 139, 0.48) !important;
+}
+
+/* 3. Studio Hero KPI Boxes & Quick Boosts Container */
+.vc-kpi {
+  position: relative;
+  overflow: hidden;
+  border-radius: 15px !important;
+  padding: 13px 16px !important;
+  background: linear-gradient(160deg, rgba(20, 28, 52, 0.84) 0%, rgba(9, 13, 26, 0.95) 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.11),
+    0 12px 26px -14px rgba(0, 0, 0, 0.72) !important;
+}
+.vc-kpi::before {
+  content: "";
+  position: absolute;
+  inset-inline: 14px;
+  top: 0;
+  height: 2px;
+  border-radius: 0 0 999px 999px;
+}
+.vc-kpi--lucia { border-top: 1px solid rgba(255, 79, 154, 0.30) !important; }
+.vc-kpi--lucia::before { background: linear-gradient(90deg, transparent, #ff4f9a, transparent); }
+.vc-kpi--jason { border-top: 1px solid rgba(56, 189, 248, 0.30) !important; }
+.vc-kpi--jason::before { background: linear-gradient(90deg, transparent, #38bdf8, transparent); }
+.vc-kpi--bank  { border-top: 1px solid rgba(62, 232, 139, 0.32) !important; }
+.vc-kpi--bank::before  { background: linear-gradient(90deg, transparent, #3ee88b, transparent); }
+.vc-kpi--comp  { border-top: 1px solid rgba(255, 180, 67, 0.32) !important; }
+.vc-kpi--comp::before  { background: linear-gradient(90deg, transparent, #ffb443, transparent); }
+
+.vc-studio-wrap {
+  position: relative;
+  overflow: hidden;
+  border-radius: 22px !important;
+  padding: 20px 22px 22px !important;
+  background:
+    radial-gradient(480px 220px at 0% 0%, rgba(255, 42, 133, 0.11), transparent 70%),
+    radial-gradient(480px 220px at 100% 100%, rgba(38, 230, 216, 0.10), transparent 70%),
+    linear-gradient(160deg, rgba(18, 25, 46, 0.90) 0%, rgba(9, 13, 26, 0.96) 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.11) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 22px 50px -20px rgba(0, 0, 0, 0.78) !important;
+}
+.vc-boost {
+  border-radius: 16px !important;
+  padding: 15px 16px !important;
+  background: linear-gradient(160deg, rgba(18, 25, 46, 0.86), rgba(9, 13, 26, 0.94)) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 10px 24px -14px rgba(0, 0, 0, 0.7) !important;
+}
+.vc-boost--hero {
+  background: linear-gradient(145deg, rgba(255, 42, 133, 0.22) 0%, rgba(18, 24, 46, 0.94) 55%, rgba(38, 230, 216, 0.16) 100%) !important;
+  border-color: rgba(255, 79, 154, 0.45) !important;
+}
+.vc-boost.is-on {
+  background: linear-gradient(145deg, rgba(62, 232, 139, 0.18), rgba(10, 22, 32, 0.94)) !important;
+  border-color: rgba(62, 232, 139, 0.65) !important;
+}
+
+/* 4. Category Task Cards — Refined Glass Depth & Smooth Arrow Glide */
+.hub .task {
+  padding: 18px 20px !important;
+  border-radius: 18px !important;
+}
+.hub .task:hover {
+  transform: translateY(-3px);
+  border-color: rgba(255, 255, 255, 0.22) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.15),
+    0 20px 42px -18px rgba(0, 0, 0, 0.85) !important;
+}
+.hub .task .task-go {
+  transition: transform 0.16s ease, color 0.16s ease;
+}
+.hub .task:hover .task-go {
+  transform: translateX(3px);
+  color: #26e6d8;
+}
+.hub .task .task-ic {
+  border-radius: 14px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+/* 5. Recessed Luxury Glass Inputs, Buttons, Callouts & Save Slot Chips */
+input[type="text"],
+input[type="number"],
+input[type="search"],
+input[type="url"],
+input[type="password"],
+textarea,
+select {
+  border-radius: 12px !important;
+  background: rgba(5, 8, 17, 0.90) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  box-shadow: inset 0 2px 7px rgba(0, 0, 0, 0.55) !important;
+  transition: border-color 0.16s ease, box-shadow 0.18s ease !important;
+}
+.cell.changed input[type="number"],
+.cell.changed input[type="text"] {
+  border-color: rgba(38, 230, 216, 0.55) !important;
+  box-shadow: inset 0 2px 7px rgba(0, 0, 0, 0.55), 0 0 0 2px rgba(38, 230, 216, 0.14) !important;
+}
+
+.btn:not(.primary):not(.link),
+.chip-btn {
+  border-radius: 11px !important;
+  background: linear-gradient(180deg, rgba(28, 37, 64, 0.86), rgba(16, 22, 42, 0.92)) !important;
+  border: 1px solid rgba(255, 255, 255, 0.13) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 6px 16px -10px rgba(0, 0, 0, 0.75) !important;
+  transition: transform 0.14s ease, border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease !important;
+}
+.chip-btn { border-radius: 999px !important; }
+.btn:not(.primary):not(.link):hover:not(:disabled),
+.chip-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: rgba(38, 230, 216, 0.48) !important;
+  background: linear-gradient(180deg, rgba(35, 47, 82, 0.92), rgba(20, 28, 52, 0.96)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 10px 22px -12px rgba(38, 230, 216, 0.32) !important;
+}
+
+.save {
+  border-radius: 14px !important;
+  background: linear-gradient(160deg, rgba(20, 28, 50, 0.84), rgba(10, 14, 28, 0.94)) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 10px 24px -14px rgba(0, 0, 0, 0.72) !important;
+}
+.save[aria-pressed="true"] {
+  border-color: rgba(255, 79, 154, 0.72) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 0 22px -8px rgba(255, 42, 133, 0.48) !important;
+}
+
+.callout {
+  border-radius: 15px !important;
+  background-color: rgba(13, 18, 34, 0.90) !important;
+  border: 1px solid rgba(255, 255, 255, 0.11) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 12px 28px -16px rgba(0, 0, 0, 0.72) !important;
+}
+
+/* 6. Sleek Modals & Support Cards */
+dialog.dialog,
+.dialog-box {
+  border-radius: 22px !important;
+}
+.vc-gw-card {
+  border-radius: 16px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 14px 28px -16px rgba(0, 0, 0, 0.72);
+}
+.vc-tier-btn {
+  border-radius: 14px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.vc-tip-custom {
+  border-radius: 13px !important;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+/* Seamless inner inputs inside pill/bar wrappers (zero double border) */
+.lang select,
+.vc-tip-custom input {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+}
