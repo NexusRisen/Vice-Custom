@@ -574,6 +574,8 @@
     no_story_slot: {tone: 'warn', title: 'No story save found', why: 'The download has no story mode save.', steps: ['Start GTA VI and save once in story mode.', 'Download again.'], fix: {go: {view: 'download'}, label: 'Go to Download'}},
     no_pending_download: {tone: 'warn', title: 'Nothing is waiting to be unlocked', why: 'There is no downloaded save waiting for GarlicSaves.', steps: ['Download your saves from the PS5.'], fix: {go: {view: 'download'}, label: 'Go to Download'}},
     download_failed: {title: 'The download didn’t finish', why: 'The PS5 stopped sending your saves.', steps: [PB_HOME, 'Download again.', PB_SUPPORT], fix: {retry: true}, help: ['download']},
+    download_reset: {title: 'The PS5 closed the connection (WinError 10054)', why: 'The PS5 answered discovery, then immediately reset the Data Transfer handshake on port 1004. This happens when a game is still open, the PS5 is in Settings, or Data Transfer is stuck in memory.',
+      steps: ['Close GTA VI completely and return to the PS5 home screen (do not open Settings, Data Transfer).', 'If it happens again, restart your PS5 (Power, Restart PS5 - not Rest Mode), then stay on the home screen.', 'Download again.'], fix: {retry: true}, help: ['download']},
     download_no_files: {tone: 'warn', title: 'The PS5 sent no save files', why: 'The PS5 listed a GTA VI save, but sent none of its files.', steps: ['Start GTA VI, save once, then quit to the home screen.', 'Download again.'], fix: {retry: true}},
     decrypt_bad: {title: 'Your saves couldn’t be unlocked this time', why: 'GarlicSaves sent back copies that can’t be read. The saves on your PS5 are fine.', steps: PB_WAIT_TRY, fix: {retry: true}, help: ['download', 'unreadable']},
     decrypt_failed: {title: 'Your saves couldn’t be unlocked this time', why: 'GarlicSaves couldn’t unlock any save in this download. The saves on your PS5 are fine.', steps: PB_WAIT_TRY, fix: {retry: true}, help: ['download', 'unreadable']},
@@ -675,6 +677,7 @@
     if (/rejected Data Transfer with a hardware mismatch|\(0x17\)|result 0x17\b/i.test(d)) return 'ps5_hw_mismatch';
     if (/result 0x11\b|Request User is not/i.test(d)) return 'ps5_user_unknown';
     if (code === 'download_failed' && /^no files$/.test(d.trim())) return 'download_no_files';
+    if (code === 'download_failed' && /ConnectionResetError|10054|forcibly closed/i.test(d)) return 'download_reset';
     if (/Selected console identity changed/i.test(d)) return 'console_changed';
     // Windows on ARM: the job log's launch note says Windows refused the ARM64 start (native_bridge.run_launcher)
     if (code === 'xbox_windows_arm' && /ARM64 start refused/.test(d)) return 'xbox_windows_arm_update';
@@ -709,7 +712,7 @@
     if (/^upload_(failed|incomplete)$/.test(raw) && /^14\.(4|5|6|7|8|9)/.test(ctx.firmware || ''))
       p.steps.splice(p.steps.length - 1, 0, ['Your PS5 has system software 14.40 or later. On it, sending can stop part way.', 'A second try right away often goes through. A cable instead of Wi-Fi makes it much faster.']);
     // Windows: pairing nearly always fails at the firewall
-    if (raw === 'pair_failed' && ctx.os === 'win') p.fix2 = {act: 'fw-allow', label: 'Allow Vice Custom through Windows Firewall'};
+    if ((raw === 'pair_failed' || code === 'download_reset' || raw === 'upload_failed') && ctx.os === 'win') p.fix2 = {act: 'fw-allow', label: 'Allow Vice Custom through Windows Firewall'};
     // the fix: the action that failed, again
     if (p.fix?.retry) { const r = PB_RETRY[ctx.kind]; p.fix = r ? {act: r[0], label: r[1]} : null; }
     if (p.fix?.back) p.fix = {...p.fix, data: {back: SIGNIN_BACK[ctx.kind] || ''}};
@@ -2387,7 +2390,7 @@
           <div class="inputs"><button class="btn primary small" data-act="pick" data-host="${esc(c.host)}">${ic('console')}Use this PS5</button></div></div>`).join('')}</div>`
           : empty('No PS5 answered. Check it is on and on the same network, or type its IP address.', 'console')) : ''}
         ${jobBox('connect')}
-        ${list && !list.length ? '<div data-fw-check></div>' : ''}
+        <div data-fw-check></div>
         <details class="other-save adv st3-fold" data-keep="ipFold" ${list && !list.length || S.keep.ipFold ? 'open' : ''}><summary>${ic('chevron-down')}Type the PS5’s IP address instead</summary>
           <div class="adv-body"><form data-form="ip" class="st3-ip"><label class="note" for="ip">Or type its IP address</label>
             <input id="ip" class="ip" inputmode="decimal" autocomplete="off" placeholder="192.168.1.50">
@@ -2594,7 +2597,7 @@
   // under Python), with the steps to turn it off by hand and a button that turns off exactly those rules, elevated, never
   // deleting them; group-policy rules are left to the administrator. On a Public network the player can choose to have the
   // rules cover Public networks too (off by default). A known third-party firewall gets one line on where to allow it.
-  const FW = {data: null, asked: false, busy: false, result: null, publicToo: false};
+  const FW = {data: null, asked: false, busy: false, result: null, publicToo: false, publicSet: false};
   const IS_WIN = /win/i.test(navigator.userAgentData?.platform || navigator.platform || '');
   const FW_VENDOR = {
     avast: 'Open Avast, then Menu, Settings, Protection, Firewall. Under Application rules, allow Vice Custom’s python.exe, or set your home network to Private there.',
@@ -2651,11 +2654,10 @@
       {level: 3, whyHtml: `<span>${esc('A rule in Windows Firewall blocks the PS5’s connections to Vice Custom, so pairing and sending back can fail with CE-112025-1.')}</span>${fwRulesHTML(f)}`, fixHtml: `<button class="btn small primary" type="button" data-act="fw-recheck" ${FW.busy ? 'disabled' : ''}>${ic('refresh')}Check again</button>`}));
     else if (f.missing?.length) out.push(`<div class="callout info"><div><strong>Windows Firewall has no rule for Vice Custom</strong>
         <p>Without one, the PS5 can’t reach Vice Custom and says it can’t find the other console (CE-112025-1).</p>
-        <div class="row"><button class="btn primary small" type="button" data-act="fw-allow" ${FW.busy ? 'disabled aria-busy="true"' : ''}>${ic(FW.busy ? 'spinner' : 'check')}Allow Vice Custom through Windows Firewall</button>
-          <span class="risk caution">${sign('caution')}Experimental, not tested yet</span></div>
-        <p class="note">Windows asks for your permission first. Vice Custom then adds two rules for private networks: TCP ports 1004 and 1005, and UDP port 1006, for Vice Custom only and from your home network only. Nothing changes if you say no.</p>
-        ${FW.publicToo && f.publicMissing?.length ? '<p class="note">As you chose below, it also adds the same two rules for Public networks.</p>' : ''}</div></div>`);
-    if (FW.result === 'added') out.push('<div class="callout info" role="status">The firewall rules were added. Start pairing again.</div>');
+        <div class="row"><button class="btn primary small" type="button" data-act="fw-allow" ${FW.busy ? 'disabled aria-busy="true"' : ''}>${ic(FW.busy ? 'spinner' : 'check')}Allow Vice Custom through Windows Firewall</button></div>
+        <p class="note">Windows asks for your permission first. Vice Custom then adds rules for TCP ports 1004 and 1005 and UDP port 1006, for Vice Custom only and from your local network only. Nothing changes if you say no.</p>
+        ${FW.publicToo && f.publicMissing?.length ? `<p class="note">Because ${esc((f.public || []).join(', ') || 'your network')} is set to Public, this also allows Vice Custom on your local subnet for Public networks in the same click.</p>` : ''}</div></div>`);
+    if (FW.result === 'added') out.push('<div class="callout info" role="status">The firewall rules were added. You can connect, download, or send back to your PS5 now.</div>');
     else if (FW.result === 'disabled') out.push('<div class="callout info" role="status">The block rules were turned off. Start pairing again.</div>');
     else if (FW.result === 'cancelled') out.push('<div class="callout" role="status">Nothing was changed, because Windows’ permission prompt was declined.</div>');
     else if (FW.result === 'failed') out.push(problemCard({pb: true, code: 'firewall_failed', tone: 'bad', title: 'The firewall rules couldn’t be added',
@@ -2676,7 +2678,7 @@
     box.innerHTML = firewallHTML();
     if (FW.asked && !again) return;
     FW.asked = true;
-    api('/api/firewall').then(f => { FW.data = f; }).catch(() => {}).finally(() => {
+    api('/api/firewall').then(f => { FW.data = f; if (!FW.publicSet && f?.public?.length && f?.publicMissing?.length) FW.publicToo = true; }).catch(() => {}).finally(() => {
       const el = $('[data-fw-check]'); if (el) el.innerHTML = firewallHTML();
     });
   }
@@ -2743,6 +2745,7 @@
         <div class="row st3-go"><button class="btn primary" data-act="download" ${running() ? 'disabled' : ''}>${ic('download')}Download save</button></div>
         ${running() ? '' : st3Time(JOB_TIME.download)}
         ${jobBox('download')}
+        <div data-fw-check></div>
         ${advanced('dlAdvanced', S.reuse, `<div class="opt"><label class="toggle small"><input type="checkbox" role="switch" data-reuse-download aria-describedby="reuse-help" ${S.reuse ? 'checked' : ''} ${running() ? 'disabled' : ''}><span class="track" aria-hidden="true"></span> Use an earlier download again if the saves on the PS5 look unchanged</label>
           <p class="help" id="reuse-help">This skips copying the saves from the PS5. It goes only by the dates and sizes the PS5 reports, so it can’t see saves sent to the PS5 from another computer, another data folder or an older Vice Custom. If you sent saves that way, leave this off: it would give you the older copy.</p></div>`)}
         ${onThisComputer() ? `<div class="st3-other"><p class="st3-other-h">A save from somewhere else, or an earlier download?</p><div class="row">${localButton()}</div>${localFold()}</div>` : ''}
@@ -15099,6 +15102,7 @@
         ${S.deleted || S.overwrite || running() ? '' : '<p class="note st3-why">Tick “I deleted the GTA VI save on my PS5” above first.</p>'}
         ${running() ? '' : st3Time(JOB_TIME.upload)}
         ${jobBox('upload restore')}${stallSlot}
+        <div data-fw-check></div>
         ${summary || allList ? `<div class="send-lists">${summary}${allList}</div>` : ''}
         <details class="other-save adv st3-fold" data-keep="sendCloudFirst" ${S.keep.sendCloudFirst ? 'open' : ''}><summary>${ic('chevron-down')}Back up the original to PS Plus first (optional)</summary>
           <div class="adv-body"><p class="note">The save on the PS5 is still the original now, and Vice Custom keeps it on this computer too. Don’t rely on a cloud copy of the edited save for now: one player’s edited save wouldn’t download back from the cloud (CE-100028-1), while the original did. Turn off auto-sync for GTA VI until you know the edited save works.</p></div></details>
@@ -18232,8 +18236,8 @@
   document.addEventListener('change', e => {
     const el = e.target;
     if (el.hasAttribute('data-flamingo-state')) { filterFlamingos(el); return; }
-    if (el.hasAttribute('data-fw-public')) {        // Pair step: the rules cover Public networks too (off by default)
-      FW.publicToo = el.checked; const box = $('[data-fw-check]');
+    if (el.hasAttribute('data-fw-public')) {        // Rules cover Public networks too
+      FW.publicSet = true; FW.publicToo = el.checked; const box = $('[data-fw-check]');
       if (box) { box.innerHTML = firewallHTML(); box.querySelector('[data-fw-public]')?.focus(); }
       return;
     }

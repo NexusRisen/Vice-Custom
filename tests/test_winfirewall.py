@@ -148,7 +148,7 @@ class StatusAndAllow(unittest.TestCase):
         lines = [x for x in s.split('\r\n') if x]
         self.assertEqual(len(lines), 2)
         for line, proto, port in zip(lines, ('TCP', 'UDP'), ('1004-1005', '1006')):
-            self.assertTrue(line.startswith('advfirewall firewall add rule name="Save Garage PS5 '))
+            self.assertTrue(line.startswith('advfirewall firewall add rule name="Vice Custom PS5 '))
             for part in ('dir=in', 'action=allow', 'program="%s"' % PROG, 'profile=private', 'remoteip=localsubnet',
                          'protocol=' + proto, 'localport=' + port):
                 self.assertIn(part, line)

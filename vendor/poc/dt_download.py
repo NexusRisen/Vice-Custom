@@ -62,11 +62,28 @@ def discovery_versions(response):
 
 class DtChannel:
     def __init__(self, host, port, oracle_host, oracle_port, local_psk=False, version=0x130):
-        self.sock = socket.create_connection((host, port), timeout=10)
-        self.sock.settimeout(310)
-        client_value = os.urandom(16)
-        self.sock.sendall(client_value + bytes(48))
-        server_value = recv_exact(self.sock, 64)[:16]
+        last_err = None
+        for attempt in range(3):
+            sock = None
+            try:
+                sock = socket.create_connection((host, port), timeout=10)
+                sock.settimeout(310)
+                client_value = os.urandom(16)
+                sock.sendall(client_value + bytes(48))
+                server_value = recv_exact(sock, 64)[:16]
+                self.sock = sock
+                break
+            except (ConnectionResetError, ConnectionRefusedError, EOFError) as exc:
+                last_err = exc
+                if sock is not None:
+                    try:
+                        sock.close()
+                    except OSError:
+                        pass
+                if attempt < 2:
+                    time.sleep(1.5)
+                    continue
+                raise last_err
         if local_psk:
             if ":" not in host:
                 raise ValueError("local PSK requires an IPv6 channel")

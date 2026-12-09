@@ -106,7 +106,7 @@ namespace ViceCustomSetup
         }
 
         internal static void Install(string installDir, bool desktopShortcut, bool startMenuShortcut,
-                                     Action<float, string> onProgress)
+                                     bool allowFirewall, Action<float, string> onProgress)
         {
             string version = AppVersionString();
             string destRoot = Path.GetFullPath(installDir);
@@ -193,6 +193,12 @@ namespace ViceCustomSetup
                         SetShortcutArgs(Path.Combine(smDir, "Uninstall Vice Custom.lnk"), "--uninstall");
                     }
 
+                    if (allowFirewall)
+                    {
+                        onProgress(0.96f, "Configuring Windows Firewall for PS5 transfer...");
+                        AllowFirewallRules(destRoot);
+                    }
+
                     onProgress(0.98f, "Registering Vice Custom with Windows...");
                     using (var key = Registry.CurrentUser.CreateSubKey(UNINSTALL_REG_KEY))
                     {
@@ -215,6 +221,48 @@ namespace ViceCustomSetup
                     onProgress(1.0f, "Installation complete!");
                 }
             }
+        }
+
+        private static void AllowFirewallRules(string destRoot)
+        {
+            try
+            {
+                string pyExe = Path.Combine(destRoot, "app", "python", "python.exe");
+                if (!File.Exists(pyExe) || pyExe.IndexOf('"') >= 0) return;
+                string tmpScript = Path.Combine(Path.GetTempPath(), "vicecustom_fw_" + Process.GetCurrentProcess().Id + ".txt");
+                string commonPriv = "dir=in action=allow program=\"" + pyExe + "\" profile=private remoteip=localsubnet enable=yes";
+                string commonPub = "dir=in action=allow program=\"" + pyExe + "\" profile=public remoteip=localsubnet enable=yes";
+                string script =
+                    "advfirewall firewall delete rule name=\"Vice Custom PS5 TCP 1004-1005\"\r\n" +
+                    "advfirewall firewall delete rule name=\"Vice Custom PS5 UDP 1006\"\r\n" +
+                    "advfirewall firewall delete rule name=\"Vice Custom PS5 TCP 1004-1005 Public\"\r\n" +
+                    "advfirewall firewall delete rule name=\"Vice Custom PS5 UDP 1006 Public\"\r\n" +
+                    "advfirewall firewall add rule name=\"Vice Custom PS5 TCP 1004-1005\" " + commonPriv + " protocol=TCP localport=1004-1005\r\n" +
+                    "advfirewall firewall add rule name=\"Vice Custom PS5 UDP 1006\" " + commonPriv + " protocol=UDP localport=1006\r\n" +
+                    "advfirewall firewall add rule name=\"Vice Custom PS5 TCP 1004-1005 Public\" " + commonPub + " protocol=TCP localport=1004-1005\r\n" +
+                    "advfirewall firewall add rule name=\"Vice Custom PS5 UDP 1006 Public\" " + commonPub + " protocol=UDP localport=1006\r\n";
+                File.WriteAllText(tmpScript, script, new System.Text.UTF8Encoding(false));
+                try
+                {
+                    var psi = new ProcessStartInfo
+                    {
+                        FileName = "netsh.exe",
+                        Arguments = "-f \"" + tmpScript + "\"",
+                        Verb = "runas",
+                        UseShellExecute = true,
+                        WindowStyle = ProcessWindowStyle.Hidden
+                    };
+                    using (var p = Process.Start(psi))
+                    {
+                        if (p != null) p.WaitForExit(45000);
+                    }
+                }
+                finally
+                {
+                    try { if (File.Exists(tmpScript)) File.Delete(tmpScript); } catch { }
+                }
+            }
+            catch { }
         }
 
         private static void SetShortcutArgs(string lnkPath, string args)
@@ -400,7 +448,7 @@ namespace ViceCustomSetup
     internal sealed class SetupForm : Form
     {
         private const int W = 680;
-        private const int H = 485;
+        private const int H = 516;
         private const int CORNER = 22;
 
         private readonly string _version;
@@ -410,6 +458,7 @@ namespace ViceCustomSetup
         private NeonButton _browseBtn;
         private NeonCheckBox _chkDesktop;
         private NeonCheckBox _chkStartMenu;
+        private NeonCheckBox _chkFirewall;
         private NeonCheckBox _chkLaunch;
         private NeonButton _installBtn;
         private NeonButton _cancelBtn;
@@ -471,37 +520,42 @@ namespace ViceCustomSetup
 
             _chkDesktop = new NeonCheckBox("Create Desktop shortcut (Vice Custom)", true)
             {
-                Location = new Point(44, 294),
+                Location = new Point(44, 290),
                 Size = new Size(560, 28)
             };
             _chkStartMenu = new NeonCheckBox("Add Vice Custom to Start Menu & Installed Apps", true)
             {
-                Location = new Point(44, 326),
+                Location = new Point(44, 320),
                 Size = new Size(560, 28)
+            };
+            _chkFirewall = new NeonCheckBox("Allow Vice Custom through Windows Firewall (PS5 TCP 1004-1005, UDP 1006)", true)
+            {
+                Location = new Point(44, 350),
+                Size = new Size(592, 28)
             };
             _chkLaunch = new NeonCheckBox("Launch Vice Custom when setup completes", true)
             {
-                Location = new Point(44, 358),
+                Location = new Point(44, 380),
                 Size = new Size(560, 28)
             };
 
             _cancelBtn = new NeonButton("Cancel", false)
             {
-                Location = new Point(352, 412),
+                Location = new Point(352, 442),
                 Size = new Size(112, 42)
             };
             _cancelBtn.Click += (s, e) => Close();
 
             _installBtn = new NeonButton("Install Vice Custom", true)
             {
-                Location = new Point(476, 412),
+                Location = new Point(476, 442),
                 Size = new Size(172, 42)
             };
             _installBtn.Click += OnPrimaryAction;
 
             Controls.AddRange(new Control[]
             {
-                _pathBox, _browseBtn, _chkDesktop, _chkStartMenu, _chkLaunch, _cancelBtn, _installBtn
+                _pathBox, _browseBtn, _chkDesktop, _chkStartMenu, _chkFirewall, _chkLaunch, _cancelBtn, _installBtn
             });
         }
 
@@ -574,6 +628,7 @@ namespace ViceCustomSetup
             _installedDir = target;
             bool desk = _chkDesktop.Checked;
             bool sm = _chkStartMenu.Checked;
+            bool fw = _chkFirewall.Checked;
 
             _stage = 1;
             _progress = 0.03f;
@@ -582,6 +637,7 @@ namespace ViceCustomSetup
             _browseBtn.Visible = false;
             _chkDesktop.Visible = false;
             _chkStartMenu.Visible = false;
+            _chkFirewall.Visible = false;
             _chkLaunch.Visible = false;
             _installBtn.Enabled = false;
             _cancelBtn.Enabled = false;
@@ -592,7 +648,7 @@ namespace ViceCustomSetup
             {
                 try
                 {
-                    InstallEngine.Install(target, desk, sm, (frac, msg) =>
+                    InstallEngine.Install(target, desk, sm, fw, (frac, msg) =>
                     {
                         if (IsHandleCreated)
                         {
@@ -611,12 +667,12 @@ namespace ViceCustomSetup
                             _stage = 2;
                             _progress = 1.0f;
                             _statusText = "Vice Custom " + _version + " is installed and ready!";
-                            _chkLaunch.Location = new Point(44, 336);
+                            _chkLaunch.Location = new Point(44, 356);
                             _chkLaunch.Visible = true;
                             _cancelBtn.Visible = false;
                             _installBtn.Enabled = true;
                             _installBtn.Text = _chkLaunch.Checked ? "Launch & Finish" : "Finish";
-                            _installBtn.Location = new Point(468, 412);
+                            _installBtn.Location = new Point(468, 442);
                             _installBtn.Size = new Size(180, 42);
                             Invalidate();
                         }));
@@ -736,7 +792,7 @@ namespace ViceCustomSetup
                 g.DrawLine(div, 32, 136, w - 32, 136);
 
             // Main Content Card
-            var cardRect = new RectangleF(28, 152, w - 56, 244);
+            var cardRect = new RectangleF(28, 152, w - 56, 274);
             using (var cardPath = RoundedRect(cardRect, 16))
             using (var cardFill = new SolidBrush(Color.FromArgb(175, 11, 16, 30)))
             using (var cardRim = new Pen(Color.FromArgb(45, 255, 255, 255), 1f))
@@ -840,7 +896,7 @@ namespace ViceCustomSetup
             // Bottom attribution text (left of buttons)
             using (var ff = new Font("Segoe UI", 8.2f, FontStyle.Regular))
             using (var fb = new SolidBrush(Color.FromArgb(145, 152, 168, 196)))
-                g.DrawString("Based on Save Garage by NotHGM (GPL-3.0 + NOTICE)\ngithub.com/NexusRisen/Vice-Custom", ff, fb, 32, 418);
+                g.DrawString("Based on Save Garage by NotHGM (GPL-3.0 + NOTICE)\ngithub.com/NexusRisen/Vice-Custom", ff, fb, 32, 448);
 
             // Outer neon glass rim
             using (var rim = RoundedRect(new RectangleF(1f, 1f, w - 2.5f, h - 2.5f), CORNER - 1))
@@ -974,7 +1030,7 @@ namespace ViceCustomSetup
                 if (silent)
                 {
                     string dir = string.IsNullOrEmpty(customDir) ? InstallEngine.DefaultInstallDir() : customDir;
-                    InstallEngine.Install(dir, !noShortcuts, !noShortcuts, (f, m) => { });
+                    InstallEngine.Install(dir, !noShortcuts, !noShortcuts, false, (f, m) => { });
                     if (!noLaunch)
                     {
                         string exe = Path.Combine(dir, "ViceCustom.exe");

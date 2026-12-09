@@ -32,8 +32,8 @@ from pathlib import Path
 
 # the two rules, by name: the TCP one has the name the Help's PowerShell command used since 1.37.2, so a player who ran
 # that already has it
-RULE_TCP = 'Save Garage PS5 TCP 1004-1005'
-RULE_UDP = 'Save Garage PS5 UDP 1006'
+RULE_TCP = 'Vice Custom PS5 TCP 1004-1005'
+RULE_UDP = 'Vice Custom PS5 UDP 1006'
 RULE_TCP_PUBLIC = RULE_TCP + ' Public'            # the same two for Public networks, only when the player asks for them
 RULE_UDP_PUBLIC = RULE_UDP + ' Public'
 MAX_DISABLE = 24                                  # rule Names per elevated run (they go on its command line)
@@ -48,12 +48,47 @@ $o.profiles = @(Get-NetConnectionProfile | ForEach-Object { [ordered]@{alias = [
 $o.firewall = @(Get-NetFirewallProfile | ForEach-Object { [ordered]@{name = [string]$_.Name; enabled = [string]$_.Enabled} })
 $ports = @{}; Get-NetFirewallPortFilter -All | ForEach-Object { $ports[$_.InstanceID] = $_ }
 $apps = @{}; Get-NetFirewallApplicationFilter -All | ForEach-Object { $apps[$_.InstanceID] = $_ }
-$o.rules = @(Get-NetFirewallRule -Direction Inbound -Enabled True | ForEach-Object {
-  $p = $ports[$_.InstanceID]; $a = $apps[$_.InstanceID]
-  [ordered]@{name = [string]$_.DisplayName; action = [string]$_.Action; profile = [string]$_.Profile;
-             protocol = [string]$p.Protocol; port = (@($p.LocalPort) -join ','); program = [string]$a.Program;
-             id = [string]$_.Name; group = [string]$_.DisplayGroup; source = [string]$_.PolicyStoreSource;
-             sourceType = [string]$_.PolicyStoreSourceType} })
+if ($ports.Count -gt 0 -and $apps.Count -gt 0) {
+  $o.rules = @(Get-NetFirewallRule -Direction Inbound -Enabled True | ForEach-Object {
+    $p = $ports[$_.InstanceID]; $a = $apps[$_.InstanceID]
+    if (-not $a -or (($a.Program -in @('', 'Any', $null)) -and ($a.Package -or $_.Owner))) { return }
+    [ordered]@{name = [string]$_.DisplayName; action = [string]$_.Action; profile = [string]$_.Profile;
+               protocol = [string]$p.Protocol; port = (@($p.LocalPort) -join ','); program = [string]$a.Program;
+               id = [string]$_.Name; group = [string]$_.DisplayGroup; source = [string]$_.PolicyStoreSource;
+               sourceType = [string]$_.PolicyStoreSourceType} })
+} else {
+  # Non-elevated users get Access Denied on Get-NetFirewallPortFilter/ApplicationFilter; use HNetCfg.FwPolicy2 COM API
+  $fw = New-Object -ComObject HNetCfg.FwPolicy2
+  if ($o.firewall.Count -eq 0 -and $fw) {
+    $o.firewall = @(
+      [ordered]@{name = 'Domain'; enabled = [string]$fw.FirewallEnabled(1)},
+      [ordered]@{name = 'Private'; enabled = [string]$fw.FirewallEnabled(2)},
+      [ordered]@{name = 'Public'; enabled = [string]$fw.FirewallEnabled(4)}
+    )
+  }
+  $o.rules = @($fw.Rules | Where-Object {
+    $_.Enabled -and $_.Direction -eq 1 -and
+    [string]::IsNullOrEmpty($_.serviceName) -and
+    [string]::IsNullOrEmpty($_.LocalAppPackageId) -and
+    (-not ([string]::IsNullOrEmpty($_.ApplicationName) -and -not [string]::IsNullOrEmpty($_.LocalUserOwner)))
+  } | ForEach-Object {
+    $pm = [int]$_.Profiles
+    $pnames = @()
+    if (($pm -band 7) -eq 7) { $prof = 'Any' } else {
+      if ($pm -band 1) { $pnames += 'Domain' }
+      if ($pm -band 2) { $pnames += 'Private' }
+      if ($pm -band 4) { $pnames += 'Public' }
+      $prof = if ($pnames.Count) { $pnames -join ', ' } else { 'Any' }
+    }
+    $proto = switch ([int]$_.Protocol) { 6 { 'TCP' } 17 { 'UDP' } 256 { 'Any' } default { [string]$_.Protocol } }
+    $lp = if ([string]::IsNullOrEmpty($_.LocalPorts) -or $_.LocalPorts -eq '*') { 'Any' } else { [string]$_.LocalPorts }
+    $prog = if ([string]::IsNullOrEmpty($_.ApplicationName)) { 'Any' } else { [string]$_.ApplicationName }
+    $act = if ($_.Action -eq 1) { 'Allow' } else { 'Block' }
+    [ordered]@{name = [string]$_.Name; action = $act; profile = $prof;
+               protocol = $proto; port = $lp; program = $prog;
+               id = [string]$_.Name; group = [string]$_.Grouping; source = 'PersistentStore';
+               sourceType = 'Local'} })
+}
 $o.thirdParty = @(Get-CimInstance -Namespace root/SecurityCenter2 -ClassName FirewallProduct | ForEach-Object { [string]$_.displayName })
 ConvertTo-Json -InputObject $o -Depth 4 -Compress
 """
