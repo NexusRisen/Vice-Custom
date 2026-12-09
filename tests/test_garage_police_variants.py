@@ -360,7 +360,7 @@ console.log(JSON.stringify({rows, inList: X.models.filter(m => m.policeRow).leng
     def test_every_language_has_the_sentences(self):
         app = (ROOT / 'ui' / 'app.js').read_text(encoding='utf-8')
         en = ['Experimental', 'Tested on PS5', 'Not tested on a PS5 yet',
-              'Added by Save Garage and tested on a PS5: delivered and working.',
+              'Added by Vice Custom and tested on a PS5: delivered and working.',
               'One of the game’s own police cars (its Law & Order set), from research by someasshole. Added the police look’s way, without the tracker the game gives it. Only with Experimental on.',
               'That police car isn’t one Vice Custom can add for this model.']
         for s in en:

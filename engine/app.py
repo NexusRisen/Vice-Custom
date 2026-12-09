@@ -65,7 +65,7 @@ elif os.name == 'nt':
     GT_DIR = Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
 else:
     GT_DIR = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'garlic-transfer'
-VERSION = '1.1.4'
+VERSION = '1.1.5'
 PORT = int(os.environ.get('SAVEGARAGE_PORT', '7283'))          # 7283 spells SAVE on a phone keypad
 # The UI listens on this computer only unless SAVEGARAGE_HOST says otherwise. SAVEGARAGE_ALLOW lists the client
 # networks that may use the UI and API (default: this computer). The Host and Origin checks below also accept
@@ -215,7 +215,7 @@ def crypto_failover(op, phase, error):
     if phase == 'start' and isinstance(refused, DamagedCopy):
         log('GarlicSaves sent back a damaged copy (%s), so %s is decrypting it' % (refused, service))
     elif phase == 'start' and refused is not None:
-        log("GarlicSaves sent back a result that failed Save Garage's check, so %s is doing the %s" % (service, op))
+        log("GarlicSaves sent back a result that failed Vice Custom's check, so %s is doing the %s" % (service, op))
     elif phase == 'start' and isinstance(error, garlic.QueueBusy):
         log("GarlicSaves hasn't finished this %s yet (%s), so %s is trying it too; the first good result is used, and "
             "only that one" % (op, error, service))
@@ -246,7 +246,7 @@ def crypto_failover(op, phase, error):
     elif isinstance(refused, DamagedCopy):
         log('%s sent back a damaged copy too (%s)' % (service, refused))
     elif refused is not None:
-        log("%s's result failed Save Garage's check too" % service)
+        log("%s's result failed Vice Custom's check too" % service)
     else:
         log("%s couldn't %s it either: %s" % (service, op, str(error)[:200]))
 
@@ -4006,7 +4006,7 @@ def job_upload(target=None, ipv4=False, global_ipv6=False, overwrite=False):
             continue
         if not searched and SEARCH_LINE.match(low):     # the first search only: the PS5 looks every few seconds
             searched = True
-            log('The PS5 searched for Save Garage.')
+            log('The PS5 searched for Vice Custom.')
         if 'srch' in low or not line:
             continue
         note = transfer_path_note(line) or data_address_note(line)
@@ -4253,7 +4253,7 @@ import xboxsave
 
 XBOX_KEEP = 20                                  # imports kept in the data folder; the oldest go first
 XBOX_ID_RE = re.compile(r'[0-9a-f]{24}')
-XBOX_NOTE = '''GTA VI story save in the Xbox Series format, made by Save Garage {version}.
+XBOX_NOTE = '''GTA VI story save in the Xbox Series format, made by Vice Custom {version}.
 
 EXPERIMENTAL: NOT TESTED ON AN XBOX. Keep a copy of anything you replace with it.
 
@@ -4405,7 +4405,7 @@ PLATFORM_MODES = {'xbox': ('blobs',), 'victory': ('profile', 'alone', 'folder'),
                   'ps5-file': ('file',), 'ps5-container': ('container',)}
 PLATFORM_NAMES = {'ps5': 'PS5', 'xbox': 'Xbox Series', 'victory': 'VIctory', 'whiplash': 'Whiplash'}
 PLATFORM_README = {
-    'victory': '''GTA VI story save for VIctory, made by Save Garage {version}: {what}.
+    'victory': '''GTA VI story save for VIctory, made by Vice Custom {version}: {what}.
 
 EXPERIMENTAL: NOT TESTED ON VICTORY YET. Keep the zip VIctory makes of your saves before an import.
 
@@ -4417,11 +4417,11 @@ EXPERIMENTAL: NOT TESTED ON VICTORY YET. Keep the zip VIctory makes of your save
 4. Open Load Game and load this save ({what}) before you play. The game rewrites its Autosave as you play, and
    loading another save brings back that save's look. Once it is loaded, save to a manual slot.
 
-Save Garage dates an edited save with the time you made it, so it is the newest save the game lists.
+Vice Custom dates an edited save with the time you made it, so it is the newest save the game lists.
 
 {keeps}
 ''',
-    'victory-folder': '''GTA VI story save, made by Save Garage {version}: {what}.
+    'victory-folder': '''GTA VI story save, made by Vice Custom {version}: {what}.
 
 EXPERIMENTAL: NOT TESTED ON VICTORY OR WHIPLASH YET. Keep a copy of your saves folder first.
 
@@ -4429,7 +4429,7 @@ The zip holds one slot's folder, {folder}, with a newer version (v{n}) than the
 one you have. With the game closed, copy the 7952987A folder in this zip into the game's data folder (the one that holds
 7952987A), and let it merge with the folders there or replace that slot's folder. The game reads the newest version.
 ''',
-    'whiplash': '''GTA VI story save for Whiplash, made by Save Garage {version}: {what}.
+    'whiplash': '''GTA VI story save for Whiplash, made by Vice Custom {version}: {what}.
 
 EXPERIMENTAL: NOT TESTED ON WHIPLASH YET.
 
@@ -4441,7 +4441,7 @@ This is your backup of the game's 7952987A folder with that one save changed: {k
 
 A build with VIctory's F1 > IMPORT SAVE can import this zip instead: put it in the Saves folder beside the game.
 ''',
-    'xbox': '''GTA VI story save in the Xbox Series format, made by Save Garage {version}: {what}.
+    'xbox': '''GTA VI story save in the Xbox Series format, made by Vice Custom {version}: {what}.
 
 EXPERIMENTAL: NOT TESTED ON AN XBOX.
 
@@ -5999,7 +5999,7 @@ def main():
     load_signin()                               # and a config.json holding a sign-in that others could read is made private
     srv = ThreadingHTTPServer((BIND, PORT), H)
     SRV['s'] = srv
-    print('Save Garage running: ' + url, flush=True)
+    print('Vice Custom running: ' + url, flush=True)
     if DEV_KEY:
         print('Using the worker key in %s (development and tests only).' % garlic.DEV_KEY_ENV, flush=True)
     if os.environ.get('SAVEGARAGE_LIFELINE') == 'stdin':   # a desktop app owns this service: it ends with the app
@@ -6014,7 +6014,7 @@ def main():
         srv.server_close()
         kill_proc()
         cleanup_session_pairings()
-        print('Save Garage is restarting to install %s' % (UPDATER.public().get('latest') or 'the update'), flush=True)
+        print('Vice Custom is restarting to install %s' % (UPDATER.public().get('latest') or 'the update'), flush=True)
         updater.restart_process(chosen=UPDATER.chosen)
 
 

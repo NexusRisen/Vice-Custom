@@ -1314,7 +1314,7 @@ class OracleRelay:
                 self._busy += 1
                 if self._busy >= self.BUSY_IN_A_ROW:
                     self._busy, self._paused_until = 0, time.monotonic() + self.PAUSE
-                    self.log('Key service: GarlicSaves was too busy for %d tries in a row, so Save Garage asks it nothing '
+                    self.log('Key service: GarlicSaves was too busy for %d tries in a row, so Vice Custom asks it nothing '
                              'for %d s' % (self.BUSY_IN_A_ROW, self.PAUSE))
 
 

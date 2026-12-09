@@ -385,7 +385,7 @@ class BootstrapEndToEndTests(unittest.TestCase):
                 self.assertEqual(r.returncode, 0, r.stderr)
                 self.assertEqual(updater.app_version(app_dir), '1.0.0')
                 log_text = (upd_dir / 'update.log').read_text('utf-8')
-                self.assertIn('1.0.1 waiting: another Save Garage is running', log_text)
+                self.assertIn('1.0.1 waiting: another Vice Custom is running', log_text)
             finally:
                 holder.terminate()
                 holder.wait(5)
@@ -411,7 +411,7 @@ class BootstrapEndToEndTests(unittest.TestCase):
                 )
                 r = subprocess.run([sys.executable, '-c', runner], env=env, capture_output=True, text=True, timeout=15)
                 self.assertEqual(r.returncode, 0, r.stderr)
-                self.assertIn('installs when no other Save Garage is running', r.stdout)
+                self.assertIn('installs when no other Vice Custom is running', r.stdout)
                 self.assertEqual(updater.app_version(app_dir), '1.0.0')
                 log_text = (upd_dir / 'update.log').read_text('utf-8')
                 self.assertIn('1.0.1 waiting: web UI port is busy', log_text)

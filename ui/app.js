@@ -625,7 +625,7 @@
       steps: ['Open the Xbox app.', 'Sign in with the account that owns and plays GTA VI.', 'Check the account again here.'], fix: {xbox: 'signin', label: 'Go to Sign in'}},
     xbox_cloud_changed: {tone: 'warn', title: 'Your Xbox save changed since you downloaded it', why: 'Someone played or the cloud synced after your download. Sending now would lose that newer progress.',
       steps: ['Download the saves again.', 'Make your edits again.', 'Send to Xbox.'], fix: {xbox: 'download', label: 'Go to Download'}},
-    xbox_signed_out: {tone: 'warn', title: 'Nobody is signed in to the Xbox app', why: 'Save Garage uses the Xbox app’s sign-in, and no account is signed in there.',
+    xbox_signed_out: {tone: 'warn', title: 'Nobody is signed in to the Xbox app', why: 'Vice Custom uses the Xbox app’s sign-in, and no account is signed in there.',
       steps: ['Open the Xbox app.', 'Sign in with the account that plays GTA VI.', 'Try again.'], fix: {xbox: 'signin', label: 'Go to Sign in'}},
     xbox_account_changed: {tone: 'warn', title: 'The Xbox app has another account now', why: 'The Xbox app is now signed in to a different account.', steps: ['Go back to Sign in.', 'Check the account again.'], fix: {xbox: 'signin', label: 'Go to Sign in'}},
     xbox_network: {title: 'Can’t reach Xbox cloud storage', why: 'Vice Custom got no answer from Xbox cloud storage.', steps: ['Check that this computer is online.', 'Turn off a VPN or firewall that may block it.', 'Try again.']},
@@ -1959,7 +1959,7 @@
     }
     return `<div class="keys-body">
         <p>Saves from an Xbox, VIctory or Whiplash are encrypted by the game. To open them, and to write saves for those platforms, Vice Custom needs the values that unlock them. It doesn’t include them.</p>
-        <p>Save Garage reads them from gta6_save_tool.py, a file that alfizari publishes on GitHub, and checks them against a fingerprint it knows. Nothing in the file is run, and only the values are kept.</p>
+        <p>Vice Custom reads them from gta6_save_tool.py, a file that alfizari publishes on GitHub, and checks them against a fingerprint it knows. Nothing in the file is run, and only the values are kept.</p>
         <p class="note"><a href="${KEYS_REPO}" target="_blank" rel="noopener noreferrer" data-no-i18n>alfizari/GTA-6-Save-decrypt${ic('external', 1)}</a></p>
         <div class="row"><button class="btn primary small" type="button" data-act="keys-fetch" ${busy ? 'disabled' : ''}${busy === 'fetch' ? ' aria-busy="true"' : ''}>${ic(busy === 'fetch' ? 'spinner' : 'download')}${busy === 'fetch' ? 'Downloading…' : 'Download the key file'}</button>
           <label class="btn small file-btn">${ic('upload')}<span>Load the file myself</span><input type="file" data-keys-file ${busy ? 'disabled' : ''}></label></div>
@@ -8733,7 +8733,7 @@
   // owner's PS5, 5 Dec 2026: the Enforcer Coquette, the Valiant Tempesta and the '19 Buffalo slicktop, config 7)
   const gaVariant = (m, id) => (m?.policeVariants || []).find(v => v.id === id);
   const GA_VARIANT_PS5 = 'Tested on PS5';
-  const GA_VARIANT_PS5_WHY = 'Added by Save Garage and tested on a PS5: delivered and working.';
+  const GA_VARIANT_PS5_WHY = 'Added by Vice Custom and tested on a PS5: delivered and working.';
   const GA_VARIANT_UNTESTED = 'Not tested on a PS5 yet';
   // a model the engine adds only with experimental (garage.py no_parts_record): it would go in without a record, which
   // spawns without wheels (the Jugular, Discord "Jugular gifted"); the curated special vehicles keep their own section
@@ -9623,7 +9623,7 @@
     military: 'This vehicle has a military tracker. On a PS5 a called P-996 LAZER with one couldn’t climb above about 30,000 feet.',
     aircraft: 'This aircraft has a tracker. On a PS5 a called P-996 LAZER with one couldn’t climb above about 30,000 feet.'};
   const GA_TRACKER_ADDS = 'Vice Custom adds it without a tracker, so a mod shop should customise it.';
-  const GA_TRACKER_TESTED = 'Tested on a PS5: a mod shop took cars Save Garage added without a tracker, and cars it took the tracker out of (someasshole found what a tracker is).';
+  const GA_TRACKER_TESTED = 'Tested on a PS5: a mod shop took cars Vice Custom added without a tracker, and cars it took the tracker out of (someasshole found what a tracker is).';
   const GA_TRACKER_WHY = {not_parked: 'Vice Custom takes a tracker out only of a car parked in one of your garages.'};
   const GA_TRACKER_CANT = 'Vice Custom can’t take this tracker out: the car’s record isn’t laid out the way it expects.';
   // the note on a car with a tracker: what it has, or that it comes out with this edit, and why not when it can't

@@ -1462,3 +1462,8 @@ dialog.dialog,
   color: #a9bbd8;
   font-size: 0.88rem;
 }
+
+/* Remove duplicate native WebKit disclosure triangle next to custom chevron on Show details */
+details.log > summary::-webkit-details-marker {
+  display: none;
+}

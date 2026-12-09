@@ -124,7 +124,7 @@ def _run(root):
             # another start was installing: if it changed the files or is still at it, this process can't go on with
             # what it has loaded
             if not got:
-                say('another start of Save Garage is still installing an update. Start Save Garage again in a minute.')
+                say('another start of Vice Custom is still installing an update. Start Vice Custom again in a minute.')
                 _flush()
                 os._exit(1)
             if installed_version(root) != version or os.path.lexists(upd / 'journal.json'):
@@ -132,7 +132,7 @@ def _run(root):
                 restart(layout)
         if _recover(layout, upd) == 'busy':
             if loose:                                       # a mix of two versions, and it can't be put back now
-                say('an update did not finish and another Save Garage still runs. Close it, then start this again.')
+                say('an update did not finish and another Vice Custom still runs. Close it, then start this again.')
                 _flush()
                 os._exit(1)
             updater.hold_run_lock(upd)
@@ -150,10 +150,10 @@ def _run(root):
                 _rmtree(upd / 'staged', quiet=True)
                 updater.log(upd, '%s not installed: it was skipped' % st['version'])
             elif updater.others_running(upd):
-                say('%s is ready and installs when no other Save Garage is running.' % st['version'])
-                updater.log(upd, '%s waiting: another Save Garage is running' % st['version'])
+                say('%s is ready and installs when no other Vice Custom is running.' % st['version'])
+                updater.log(upd, '%s waiting: another Vice Custom is running' % st['version'])
             elif not port_free(*address()):
-                say('%s is ready and installs when no other Save Garage is running.' % st['version'])
+                say('%s is ready and installs when no other Vice Custom is running.' % st['version'])
                 updater.log(upd, '%s waiting: web UI port is busy' % st['version'])
             else:
                 _install(layout, upd, st, lock)
