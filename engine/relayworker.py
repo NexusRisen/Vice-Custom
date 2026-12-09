@@ -273,7 +273,7 @@ class RelayCrypto:
         cmd = [self.curl, '-q', '-sS', '-m', str(self.STATUS_TIMEOUT), '--connect-timeout', str(self.STATUS_TIMEOUT),
                '-H', 'Accept: application/json', '-o', '-', '-w', r'\n%{http_code}', self.status_url()]
         try:
-            r = subprocess.run(cmd, capture_output=True, timeout=self.STATUS_TIMEOUT + 5, creationflags=NOWIN)
+            r = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, timeout=self.STATUS_TIMEOUT + 5, creationflags=NOWIN)
         except (subprocess.SubprocessError, OSError):
             return 'unknown'
         out, _, code = r.stdout.rpartition(b'\n')

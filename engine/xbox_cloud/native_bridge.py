@@ -272,7 +272,7 @@ def run_launcher(command, timeout, notes=None):
             notes.append('ARM64 start refused (%s), plain start' % re.sub(r'[^A-Za-z0-9 .:_()-]', '', str(e))[:80])
     else:
         notes.append('plain start')
-    return subprocess.run(command, capture_output=True, timeout=timeout, creationflags=CREATE_NO_WINDOW)
+    return subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, timeout=timeout, creationflags=CREATE_NO_WINDOW)
 
 
 # broker failures that, on Windows on ARM, may well be the processor: the sign-in library didn't load or never answered

@@ -23,8 +23,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyProduct("Vice Custom")]
 [assembly: AssemblyCompany("Vice Custom (NexusRisen)")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 NexusRisen - Based on Save Garage by NotHGM (GPL-3.0)")]
-[assembly: AssemblyVersion("1.1.0.0")]
-[assembly: AssemblyFileVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.1.3.0")]
+[assembly: AssemblyFileVersion("1.1.3.0")]
 
 namespace ViceCustomLauncher
 {
@@ -36,6 +36,96 @@ namespace ViceCustomLauncher
 
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         internal static extern bool SetDllDirectory(string lpPathName);
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern IntPtr CreateJobObject(IntPtr lpJobAttributes, string lpName);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool SetInformationJobObject(IntPtr hJob, int infoType, IntPtr lpJobObjectInfo, uint cbJobObjectInfoLength);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool AssignProcessToJobObject(IntPtr hJob, IntPtr hProcess);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        internal static extern bool CloseHandle(IntPtr hObject);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct JOBOBJECT_BASIC_LIMIT_INFORMATION
+        {
+            public long PerProcessUserTimeLimit;
+            public long PerJobUserTimeLimit;
+            public uint LimitFlags;
+            public UIntPtr MinimumWorkingSetSize;
+            public UIntPtr MaximumWorkingSetSize;
+            public uint ActiveProcessLimit;
+            public UIntPtr Affinity;
+            public uint PriorityClass;
+            public uint SchedulingClass;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct IO_COUNTERS
+        {
+            public ulong ReadOperationCount;
+            public ulong WriteOperationCount;
+            public ulong OtherOperationCount;
+            public ulong ReadTransferCount;
+            public ulong WriteTransferCount;
+            public ulong OtherTransferCount;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct JOBOBJECT_EXTENDED_LIMIT_INFORMATION
+        {
+            public JOBOBJECT_BASIC_LIMIT_INFORMATION BasicLimitInformation;
+            public IO_COUNTERS IoInfo;
+            public UIntPtr ProcessMemoryLimit;
+            public UIntPtr JobMemoryLimit;
+            public UIntPtr PeakProcessMemoryUsed;
+            public UIntPtr PeakJobMemoryUsed;
+        }
+
+        private const int JobObjectExtendedLimitInformation = 9;
+        private const uint JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x2000;
+
+        // Assign the Python engine to a Kill-On-Close Job Object so closing or force-killing
+        // ViceCustom.exe cleans up the engine tree cleanly without redirecting stdin (which causes
+        // a Windows synchronous-pipe deadlock on child subprocesses like poc.dt_discovery).
+        internal static IntPtr CreateKillOnCloseJob(Process proc)
+        {
+            try
+            {
+                IntPtr job = CreateJobObject(IntPtr.Zero, null);
+                if (job == IntPtr.Zero) return IntPtr.Zero;
+                var info = new JOBOBJECT_EXTENDED_LIMIT_INFORMATION();
+                info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+                int size = Marshal.SizeOf(typeof(JOBOBJECT_EXTENDED_LIMIT_INFORMATION));
+                IntPtr ptr = Marshal.AllocHGlobal(size);
+                try
+                {
+                    Marshal.StructureToPtr(info, ptr, false);
+                    if (!SetInformationJobObject(job, JobObjectExtendedLimitInformation, ptr, (uint)size))
+                    {
+                        CloseHandle(job);
+                        return IntPtr.Zero;
+                    }
+                }
+                finally
+                {
+                    Marshal.FreeHGlobal(ptr);
+                }
+                if (!AssignProcessToJobObject(job, proc.Handle))
+                {
+                    CloseHandle(job);
+                    return IntPtr.Zero;
+                }
+                return job;
+            }
+            catch
+            {
+                return IntPtr.Zero;
+            }
+        }
 
         [DllImport("user32.dll")]
         internal static extern bool SetProcessDPIAware();
@@ -1049,6 +1139,7 @@ namespace ViceCustomLauncher
 
                 var errBuf = new StringBuilder();
                 Process proc = null;
+                IntPtr jobHandle = IntPtr.Zero;
 
                 if (!alreadyRunning)
                 {
@@ -1066,16 +1157,14 @@ namespace ViceCustomLauncher
                         WorkingDirectory = appDir,
                         UseShellExecute = false,
                         CreateNoWindow = true,
-                        RedirectStandardError = true,
-                        RedirectStandardInput = useNativeWindow
+                        RedirectStandardError = true
                     };
                     psi.EnvironmentVariables["SAVEGARAGE_DESKTOP"] = "1";
                     psi.EnvironmentVariables["VICECUSTOM_DESKTOP"] = "1";
                     if (useNativeWindow)
                     {
-                        // Owned desktop window: engine auto-exits when window closes (stdin lifeline) & skips locked exe on update
+                        // Owned desktop window: Job Object cleans up the engine tree on exit & skips locked exe on update
                         psi.EnvironmentVariables["SAVEGARAGE_SHELL"] = "windows/" + version;
-                        psi.EnvironmentVariables["SAVEGARAGE_LIFELINE"] = "stdin";
                     }
                     else if (!userNoBrowser)
                     {
@@ -1096,6 +1185,8 @@ namespace ViceCustomLauncher
                         return 1;
                     }
                     proc.BeginErrorReadLine();
+                    if (useNativeWindow)
+                        jobHandle = NativeWin.CreateKillOnCloseJob(proc);
                 }
 
                 try
@@ -1151,16 +1242,23 @@ namespace ViceCustomLauncher
                 }
                 finally
                 {
-                    // Closing the native desktop window closes stdin so engine/app.py exits cleanly via lifeline_watch
-                    if (useNativeWindow && proc != null)
+                    // Closing the native desktop window terminates the engine tree cleanly via the Job Object
+                    if (useNativeWindow)
                     {
-                        try { proc.StandardInput.Close(); } catch { }
-                        try
+                        if (jobHandle != IntPtr.Zero)
                         {
-                            if (!proc.WaitForExit(2500)) proc.Kill();
+                            try { NativeWin.CloseHandle(jobHandle); } catch { }
+                            jobHandle = IntPtr.Zero;
                         }
-                        catch { }
-                        try { proc.Dispose(); } catch { }
+                        if (proc != null)
+                        {
+                            try
+                            {
+                                if (!proc.HasExited) proc.Kill();
+                            }
+                            catch { }
+                            try { proc.Dispose(); } catch { }
+                        }
                     }
                 }
             }

@@ -104,13 +104,10 @@ body {
 
 /* ================================================================ 3. Smoked-Glass Cards, Panels & Showrooms */
 .panel,
-.group,
-.card,
 .char,
 .bank,
 .ga-card,
 .ga-ed,
-.wd-card,
 .dialog {
   background-image: linear-gradient(168deg, rgb(22 30 50 / .84) 0%, rgb(12 17 29 / .94) 58%, rgb(9 12 22 / .97) 100%);
   border-color: rgb(255 255 255 / .11);
@@ -119,8 +116,7 @@ body {
     0 12px 32px -16px rgb(0 0 0 / .82);
 }
 
-.panel,
-.group {
+.panel {
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
 }
@@ -979,29 +975,185 @@ dialog::backdrop,
     0 0 28px -10px rgba(62, 232, 139, 0.34) !important;
 }
 
-/* 2. Unified Luxury Smoked-Glass Cards & Section Containers */
+/* 2. Unified Luxury Smoked-Glass Cards (ONLY truly padded cards - never borderless .group wrappers) */
 .mg3-card,
 .mg3-hero,
 .mg3-limits,
 .hub .task,
 .st3-ready,
-.st3-steps,
-.st3-trap,
-.st3-other,
-.other-save,
-.plat-more,
-.support-card,
+.st3-steps > .how > li,
+.st3-fix,
+.fix-item,
 .panel,
-.group,
-.card,
 .char,
-.bank {
+.bank,
+.job,
+.ga3-lead,
+.ga3-gcard,
+.ga-exp-top,
+.ga-garage,
+.ga-card,
+.ga-ed,
+.ga-mod-panel,
+.ge-card,
+.ge-shop,
+.ge-ps-part,
+.gp-editor,
+.vsh-card,
+.wd-who-card,
+.wd-stage-card,
+.wd-gun-card,
+.wd-wcard,
+.wd-tool-sec,
+.wd3-intro,
+.wd3-view,
+.w3e-wearing,
+.w3e-picker-body,
+.w3e-save,
+.gg3-wtile,
+.cp3-card,
+.comp-summary,
+.pp3-field,
+.pp3-adv,
+.pp3-stat,
+.pp3-item,
+.pp3-boost,
+.tp-read,
+.tp-spots {
+  border-radius: 16px;
+  background: linear-gradient(158deg, rgba(21, 29, 52, 0.86) 0%, rgba(12, 17, 32, 0.94) 56%, rgba(8, 12, 24, 0.97) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.10),
+    0 14px 34px -18px rgba(0, 0, 0, 0.78);
+}
+
+/* Preserve active / selected / highlighted neon states on interactive cards */
+.ga3-gcard {
+  padding: 11px 14px !important;
+  transition: transform 0.15s ease, border-color 0.16s ease, box-shadow 0.18s ease, background 0.16s ease;
+}
+.ga3-gcard:hover {
+  transform: translateY(-1px);
+  border-color: rgba(38, 230, 216, 0.44);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 14px 28px -14px rgba(0, 0, 0, 0.85);
+}
+.ga3-gcard[aria-pressed="true"],
+.wd3-view.is-on {
+  border-color: rgba(255, 79, 154, 0.75) !important;
+  background: linear-gradient(148deg, rgba(255, 42, 133, 0.20) 0%, rgba(16, 22, 42, 0.95) 65%) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 0 0 1px rgba(255, 79, 154, 0.28), 0 14px 30px -14px rgba(255, 42, 133, 0.36) !important;
+}
+.ga-exp-top.is-on {
+  border-color: rgba(255, 196, 61, 0.58) !important;
+  background: linear-gradient(155deg, rgba(255, 180, 67, 0.14), rgba(14, 19, 34, 0.94)) !important;
+}
+.ga-card.on,
+.cp3-card.is-picked,
+.gg3-wtile.has-picks {
+  border-color: rgba(38, 230, 216, 0.62) !important;
+  box-shadow: inset 0 1px 0 rgba(38, 230, 216, 0.20), 0 0 0 1px rgba(38, 230, 216, 0.22), 0 14px 30px -14px rgba(38, 230, 216, 0.30) !important;
+}
+.pp3-field:has(.changed, .pp3-wait-note),
+.pp3-stat:has(.changed),
+.pp3-item.changed {
+  border-color: rgba(255, 79, 154, 0.60) !important;
+  box-shadow: inset 3px 0 0 #ff4f9a, 0 14px 30px -16px rgba(0, 0, 0, 0.80) !important;
+}
+
+/* Segmented sub-tab rail inside Garage & Wardrobe */
+.ga-tabs {
+  background: rgba(7, 10, 20, 0.78) !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  border-radius: 15px !important;
+  padding: 5px !important;
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+
+/* Standalone Tracker Removal toggle card inside Garage */
+.ga-tracker {
+  padding: 18px 20px;
+  border-radius: 16px;
+  background: linear-gradient(158deg, rgba(21, 29, 52, 0.82), rgba(10, 14, 28, 0.94));
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 12px 30px -16px rgba(0, 0, 0, 0.75);
+}
+
+/* Secondary action card on Connect / Download ("No PS5 with you, or a save from somewhere else?") */
+.st3-other {
+  padding: 20px 22px !important;
+  gap: 14px !important;
   border-radius: 18px !important;
-  background: linear-gradient(158deg, rgba(21, 29, 52, 0.86) 0%, rgba(12, 17, 32, 0.94) 56%, rgba(8, 12, 24, 0.97) 100%) !important;
+  background: linear-gradient(158deg, rgba(20, 28, 50, 0.84) 0%, rgba(11, 16, 30, 0.94) 60%, rgba(8, 12, 24, 0.97) 100%) !important;
   border: 1px solid rgba(255, 255, 255, 0.10) !important;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.10),
     0 16px 38px -18px rgba(0, 0, 0, 0.78) !important;
+}
+
+/* Sleek, properly-padded collapsible accordions (IP address fold, Advanced options, Local save fold) */
+details.other-save,
+details.plat-more {
+  border-radius: 14px !important;
+  background: linear-gradient(160deg, rgba(18, 25, 45, 0.82), rgba(10, 14, 28, 0.93)) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 10px 26px -16px rgba(0, 0, 0, 0.72) !important;
+  overflow: hidden;
+  transition: border-color 0.16s ease;
+}
+details.other-save:hover,
+details.plat-more:hover {
+  border-color: rgba(255, 255, 255, 0.17) !important;
+}
+details.other-save > summary,
+details.plat-more > summary {
+  display: flex !important;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  min-height: 46px;
+  padding: 12px 18px !important;
+  box-sizing: border-box;
+  border-radius: 0 !important;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+details.other-save > summary:hover,
+details.plat-more > summary:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+details.other-save > .adv-body {
+  padding: 10px 18px 18px !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+details.plat-more > .plat-more-body {
+  padding: 10px 18px 18px !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+details.other-save > .local-picker,
+details.other-save > .plat-panel,
+details.other-save > .panel {
+  margin: 4px 14px 14px !important;
+}
+details.other-save > :not(summary):not(.adv-body):not(.panel):not(.local-picker):not(.plat-panel) {
+  margin-inline: 18px;
+}
+details.other-save > :last-child:not(summary):not(.adv-body):not(.panel):not(.local-picker):not(.plat-panel) {
+  margin-bottom: 16px;
+}
+
+/* Nested accordion inside .st3-other sits cleanly indented as a recessed drawer */
+.st3-other > details.other-save {
+  margin: 2px 0 0 !important;
+  border-radius: 12px !important;
+  background: rgba(6, 9, 18, 0.58) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.36) !important;
+}
+.st3-other > details.other-save > summary {
+  min-height: 42px;
+  padding: 10px 14px !important;
 }
 
 /* Soften harsh full-box borders on Money/Ammo cards and add sleek top accent highlight */

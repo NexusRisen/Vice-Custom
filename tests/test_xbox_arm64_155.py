@@ -241,7 +241,7 @@ class Broker(unittest.TestCase):
             got, plain, arm, _ = broker(machine, plain_code=0)
             self.assertIsInstance(got, nb.NativeBroker)
             self.assertEqual(arm, [])
-            self.assertEqual(plain, [((COMMAND,), {'capture_output': True, 'timeout': 30, 'creationflags': nb.CREATE_NO_WINDOW})])
+            self.assertEqual(plain, [((COMMAND,), {'stdin': subprocess.DEVNULL, 'capture_output': True, 'timeout': 30, 'creationflags': nb.CREATE_NO_WINDOW})])
 
     def test_intel_failure_keeps_its_code(self):
         got, plain, arm, left = broker('AMD64', plain_code=1)

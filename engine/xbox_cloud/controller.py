@@ -501,7 +501,7 @@ class Controller:
                   "$d.Description='Choose a backup directory'; if($d.ShowDialog() -eq 'OK'){[Console]::Write($d.SelectedPath)}")
         from .native_bridge import powershell
         result = subprocess.run([powershell(), '-NoProfile', '-STA', '-Command', script],
-                                capture_output=True, text=True, encoding='utf-8', timeout=300, creationflags=self.app.NOWIN)
+                                stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', timeout=300, creationflags=self.app.NOWIN)
         if result.returncode:
             raise ToolError('xbox_folder_failed')
         if not result.stdout.strip():

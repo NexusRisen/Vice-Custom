@@ -126,7 +126,7 @@ class LauncherStartsAsArm64(unittest.TestCase):
             with self.pc('ARM64'), self.patch.object(self.nb, 'run_as_arm64', side_effect=refusal), \
                     self.patch.object(self.nb.subprocess, 'run', return_value='plain') as plain:
                 self.assertEqual(self.nb.run_launcher(['p'], 30, notes), 'plain')
-            plain.assert_called_once_with(['p'], capture_output=True, timeout=30, creationflags=self.nb.CREATE_NO_WINDOW)
+            plain.assert_called_once_with(['p'], stdin=self.nb.subprocess.DEVNULL, capture_output=True, timeout=30, creationflags=self.nb.CREATE_NO_WINDOW)
             self.assertIn('ARM64 start refused', notes[-1])
             self.assertIn('plain start', notes[-1])
 
@@ -147,7 +147,7 @@ class LauncherStartsAsArm64(unittest.TestCase):
                     self.patch.object(self.nb.subprocess, 'run', return_value='plain') as plain:
                 self.assertEqual(self.nb.run_launcher(['p'], 30, notes), 'plain')
             arm.assert_not_called()
-            plain.assert_called_once_with(['p'], capture_output=True, timeout=30, creationflags=self.nb.CREATE_NO_WINDOW)
+            plain.assert_called_once_with(['p'], stdin=self.nb.subprocess.DEVNULL, capture_output=True, timeout=30, creationflags=self.nb.CREATE_NO_WINDOW)
             self.assertEqual(notes[-1], 'plain start')
 
     def test_broker_start_goes_through_run_launcher_and_reports_it(self):

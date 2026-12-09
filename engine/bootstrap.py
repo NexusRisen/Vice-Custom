@@ -586,7 +586,7 @@ def stop(p):
     if p.poll() is not None:
         return
     if os.name == 'nt':
-        subprocess.run(['taskkill', '/PID', str(p.pid), '/T', '/F'], capture_output=True, creationflags=updater.NOWIN)
+        subprocess.run(['taskkill', '/PID', str(p.pid), '/T', '/F'], stdin=subprocess.DEVNULL, capture_output=True, creationflags=updater.NOWIN)
     else:
         p.terminate()
     try:

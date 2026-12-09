@@ -197,7 +197,7 @@ def status(program=None, run=subprocess.run):
     program = program or sys.executable
     try:
         out = run(['powershell', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', PS_STATUS],
-                  capture_output=True, text=True, timeout=60, creationflags=NOWIN)
+                  stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60, creationflags=NOWIN)
         raw = json.loads((out.stdout or '').strip() or '{}')
     except (OSError, subprocess.SubprocessError, ValueError):
         return {'supported': True, 'checked': False}
@@ -254,7 +254,7 @@ def disable_command(ids):
 
 def _powershell(command, run, timeout):
     out = run(['powershell', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', command],
-              capture_output=True, text=True, timeout=timeout, creationflags=NOWIN)
+              stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=timeout, creationflags=NOWIN)
     return out.returncode
 
 

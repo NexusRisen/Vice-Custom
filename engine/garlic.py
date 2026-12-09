@@ -538,7 +538,7 @@ class Garlic:
             cmd = [self.curl, '-sS', '-m', '10', '-o', os.devnull, '-w', '%{http_code}']
             if self.proxy:
                 cmd += ['-x', self.proxy]
-            r = subprocess.run(cmd + [self.server + '/'], capture_output=True, timeout=15, creationflags=NOWIN)
+            r = subprocess.run(cmd + [self.server + '/'], stdin=subprocess.DEVNULL, capture_output=True, timeout=15, creationflags=NOWIN)
             return r.stdout.strip() == b'200'
         except Exception:
             return False
