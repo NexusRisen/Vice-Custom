@@ -23,8 +23,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyProduct("Vice Custom")]
 [assembly: AssemblyCompany("Vice Custom (NexusRisen)")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 NexusRisen - Based on Save Garage by NotHGM (GPL-3.0)")]
-[assembly: AssemblyVersion("1.1.7.0")]
-[assembly: AssemblyFileVersion("1.1.7.0")]
+[assembly: AssemblyVersion("1.1.8.0")]
+[assembly: AssemblyFileVersion("1.1.8.0")]
 
 namespace ViceCustomLauncher
 {

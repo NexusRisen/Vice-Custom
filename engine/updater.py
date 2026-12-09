@@ -1157,6 +1157,6 @@ def restart_process(chosen=None):
         env[CHOSEN_ENV] = chosen
     cmd = restart_command()
     if os.name == 'nt':
-        subprocess.Popen(cmd, env=env)
+        subprocess.Popen(cmd, env=env, stdin=subprocess.DEVNULL, creationflags=NOWIN)
         os._exit(0)
     os.execve(cmd[0], cmd, env)

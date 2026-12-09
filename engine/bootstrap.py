@@ -310,18 +310,23 @@ class AppPlan:
     def make(cls, layout, st):
         new, old = st['build'], layout.build
         staged = st['_dir'] / TOP
+        in_shell = os.environ.get('SAVEGARAGE_SHELL', '').startswith(layout.flavour + '/')
         tops = []
         for n in sorted(set(new['top']) | set(old.get('top') or [])):
             if updater.shell_install(layout):
                 continue                    # the desktop app's folder: the zip's launcher and README.txt stay out of it
-            if os.environ.get('SAVEGARAGE_SHELL', '').startswith(layout.flavour + '/') and n.lower().endswith('.exe'):
+            if in_shell and n.lower().endswith('.exe'):
                 continue                    # running inside the native desktop window: don't replace the open .exe under itself
             cur, nxt = layout.install / n, staged / n
             if os.path.isfile(cur) and os.path.isfile(nxt) and updater.hash_file(cur) == updater.hash_file(nxt):
                 continue                    # a launcher or README.txt that didn't change stays as it is
             tops.append(n)
-        items = ['app/' + n for n in sorted(set(new['files']) | set(old.get('files') or []))] + tops + ['app/build.json']
-        new_items = ['app/' + n for n in new['files']] + [n for n in new['top'] if n in tops] + ['app/build.json']
+        # webview2 holds DLLs memory-mapped by the running ViceCustom.exe desktop window; skip swapping it while in_shell
+        skip_files = {'webview2'} if (in_shell and os.path.lexists(layout.install / 'app' / 'webview2')) else set()
+        all_files = [n for n in sorted(set(new['files']) | set(old.get('files') or [])) if n not in skip_files]
+        new_files = [n for n in new['files'] if n not in skip_files]
+        items = ['app/' + n for n in all_files] + tops + ['app/build.json']
+        new_items = ['app/' + n for n in new_files] + [n for n in new['top'] if n in tops] + ['app/build.json']
         return cls(layout.install, items, new_items)
 
     @classmethod
@@ -603,7 +608,8 @@ def trial(cmd, version, timeout=HEALTH_TIMEOUT, cwd=None):
     env = dict(os.environ)
     env[updater.TRIAL_ENV] = version
     host, port = address()
-    p = subprocess.Popen(cmd, env=env, cwd=cwd if cwd and os.path.isdir(cwd) else None)
+    kw = {'stdin': subprocess.DEVNULL, 'creationflags': updater.NOWIN} if os.name == 'nt' else {}
+    p = subprocess.Popen(cmd, env=env, cwd=cwd if cwd and os.path.isdir(cwd) else None, **kw)
     end = time.monotonic() + timeout
     try:
         while True:
@@ -771,6 +777,6 @@ def restart(layout, cwd=None):
     if cwd and os.path.isdir(cwd):
         os.chdir(cwd)
     if os.name == 'nt':
-        subprocess.Popen(cmd)
+        subprocess.Popen(cmd, stdin=subprocess.DEVNULL, creationflags=updater.NOWIN)
         os._exit(0)
     os.execv(cmd[0], cmd)

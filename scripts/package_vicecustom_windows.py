@@ -210,12 +210,14 @@ def build_release(out_dir: Path, sign: bool = True):
     (top_dir / 'README.txt').write_text(readme_txt, encoding='utf-8')
 
     # 6. Write app/build.json matching engine/updater.py's exact schema
+    # Note: app/webview2/ is bundled like app/python/ (static shell DLLs locked by ViceCustom.exe while running),
+    # so it stays outside build_meta['files'] to allow clean live in-app updates without PermissionError.
     rt_hash = runtime_sha256(app_dir / 'python')
     build_meta = {
         'flavour': 'windows',
         'version': version,
         'runtime': rt_hash,
-        'files': list(APP_FILES) + ['webview2'],
+        'files': list(APP_FILES),
         'top': ['ViceCustom.exe', 'README.txt'],
     }
     (app_dir / 'build.json').write_text(json.dumps(build_meta, indent=1) + '\n', encoding='utf-8', newline='\n')
