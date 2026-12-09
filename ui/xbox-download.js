@@ -60,10 +60,20 @@
     return `<div class="sgxb-saves">${(cloud().saves||[]).map(s=>`<div class="save"><span class="t" data-no-i18n>${esc(s.title||s.slot)}</span><strong data-no-i18n>${percent(s)}</strong><small data-no-i18n>${esc(s.slot)}</small>${fact('Saved in the game:',when(s.savedAt))}${fact('Stored in the Xbox cloud:',when(s.cloudAt))}${s.replaced?`<small class="sgxb-replaced">Put here from this computer. It replaces the old save in this slot when you choose Send to Xbox.</small>${fact('From:',s.replaced.from)}`:''}</div>`).join('')}</div>`;
   }
   function localPanel() {
-    return `<div class="callout info">Edits stay on this computer until you choose Send to Xbox.</div>`;
+    return `<div class="callout info">Edits stay safely on this computer until you click <strong>Save &amp; Send to Xbox</strong> in the bottom bar or below.</div>`;
   }
   function editorSend() {
-    return `${uploadNotice()}<div class="sgxb-editor-send">${button('send-edits','Send to Xbox',busy())}</div>`;
+    return `<section class="panel vc-xbox-send-card" data-no-i18n>
+      <div class="vc-xsc-head">
+        <div>
+          <span class="vc-dest-pill vc-dest-pill--xbox">${ic('console')}Xbox Series X|S Cloud Ready</span>
+          <h3>Ready to send your edited save straight to Xbox?</h3>
+          <p class="detail">1. Close GTA VI on your Xbox console &nbsp;·&nbsp; 2. Click <strong>Save &amp; Send to Xbox</strong> &nbsp;·&nbsp; 3. Vice Custom automatically saves drafts, backs up your cloud saves, uploads, and verifies readback.</p>
+        </div>
+        <div class="vc-xsc-act">${button('send-edits','Save &amp; Send to Xbox',busy())}</div>
+      </div>
+      ${uploadNotice()}
+    </section>`;
   }
   // Open a save from this computer: someone else's save (or the player's own from another platform) into one of this
   // account's cloud slots. The engine moves it into the slot (platforms.fit_slot); Send to Xbox sends it.

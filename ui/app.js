@@ -1110,7 +1110,16 @@
       S.manualView = 'send'; S.mainKey = '';
       api('/api/state?verifyBackup=1').then(st => { if (S.manualView === 'send') onState(st); }).catch(() => {});
       passed('Ready to send to your PS5', 'Your edited save is packed and ready to send back');
-    } else if (job.kind === 'patch') passed('Edits saved', 'Ready to send back to your PS5');
+    } else if (job.kind === 'patch') {
+      if (pendingSendAfterSave) {
+        pendingSendAfterSave = false;
+        S.manualView = 'send'; S.mainKey = '';
+        api('/api/state?verifyBackup=1').then(st => { if (S.manualView === 'send') onState(st); }).catch(() => {});
+        passed('Edits saved', 'Ready to send straight to your PS5');
+      } else {
+        passed('Edits saved', 'Ready to send back to your PS5');
+      }
+    }
     else if (job.kind === 'upload') passed('Save delivered', 'Load it in GTA VI to check your changes');
     else if (msg) toast(msg);
     if (job.kind === 'download') S.reuse = false;
@@ -1587,7 +1596,8 @@
   let returnFile = null;                     // an edited file on its way to a PS5 (Send to PS5), as a File
   let returnTarget = null;                   // the save of the open download it replaces
   let returnFrom = null;                     // the platform that file came from (state.platform.source), for the steps
-  let pendingReturnAfterSave = false;        // auto-continue into Send to PS5 once local edits finish saving
+  let pendingReturnAfterSave = false;
+  let pendingSendAfterSave = false;        // auto-continue into Send to PS5 once local edits finish saving
 
   // what the picker's last action came to, in the page rather than only in a toast: an error, or what to do next
   // (an error is a problem card: error is {code, detail}, or true for the text alone)
@@ -2793,7 +2803,7 @@
       return cells.length ? `<div class="vc-kpi-row" data-no-i18n>${cells.join('')}</div>` : '';
     })();
     const head = `<section class="title-card save-head vc-save-hero" aria-labelledby="save-h">
-        <div class="sh-meta">${slotTag(s)}${saved(s.savedAt, newest)}${s.modified && !st.localEdit ? '<span class="m">Edited</span>' : ''}</div>
+        <div class="sh-meta">${slotTag(s)}<span class="vc-dest-pill ${xboxUI() ? 'vc-dest-pill--xbox' : 'vc-dest-pill--ps5'}" data-no-i18n>${ic('console')}${xboxUI() ? 'Destination: Xbox Series X|S Cloud' : st.localEdit ? 'Local Save · Send to PS5 or Xbox' : 'Destination: PS5 Data Transfer'}</span>${saved(s.savedAt, newest)}${s.modified && !st.localEdit ? '<span class="m">Edited</span>' : ''}</div>
         <h1 id="save-h" data-no-i18n>${esc(missionName(s))}</h1>
         ${home ? `${st.user?.name ? `<p>PS5 account: <strong>${esc(st.user.name)}</strong></p>` : ''}
         ${st.titleCopy?.several ? `<p>Game copy: <strong>${gtaCopy(st.titleCopy.title, st.titleCopy.region)}</strong></p>` : ''}
@@ -2859,8 +2869,10 @@
     return `<section class="vc-studio-wrap" id="vc-quick-studio" aria-labelledby="vc-qs-h" data-no-i18n>
       <ol class="vc-easy-guide" aria-label="How editing works">
         <li class="${step === 1 ? 'is-now' : 'is-done'}"><span class="vc-eg-n">1</span><span>Pick Quick Boosts or a category</span></li>
-        <li class="${step === 2 ? 'is-now' : step > 2 ? 'is-done' : ''}"><span class="vc-eg-n">2</span><span>Click <strong>Save edits</strong> at the bottom</span></li>
-        <li class="${step === 3 ? 'is-now' : ''}"><span class="vc-eg-n">3</span><span>Send edited save back to console</span></li>
+        <li class="${step === 2 ? 'is-now' : step > 2 ? 'is-done' : ''}"><span class="vc-eg-n">2</span><span>Review &amp; save your edits below</span></li>
+        <li class="${step === 3 ? 'is-now' : ''}"><span class="vc-eg-n">3</span><span>${xboxUI()
+          ? (queued || s.modified ? `<button type="button" class="vc-eg-go vc-eg-go--xbox" data-xbox-action="send-edits">${ic('send', 1)}${queued ? 'Save &amp; Send to Xbox' : 'Send straight to Xbox'}</button>` : 'Send straight to <strong>Xbox Series X|S</strong>')
+          : (queued || s.modified ? `<button type="button" class="vc-eg-go vc-eg-go--ps5" ${queued ? 'data-act="save-and-send"' : (S.state?.localEdit ? 'data-act="local-return"' : 'data-act="go" data-view="send"')}>${ic('send', 1)}${queued ? 'Save &amp; Send to PS5' : 'Send straight to PS5'}</button>` : 'Send straight to <strong>PS5</strong>')}</span></li>
       </ol>
       <div class="vc-qs-head">
         <div>
@@ -16682,24 +16694,33 @@
     const list = [...Object.values(d.money), ...Object.values(d.ammo), ...mammoList, ...gunList, ...consList, ...itemList, ...outfitList, ...eqList, ...oeList, ...(gaCount(d.garage) ? gaReview(s.file) : []), ...Object.values(d.stats), ...worldList, ...Object.values(d.raw || {}), ...compList];
     // a PS5 save opened on its own goes straight to the PS5 from the bar (pull request #87); an encrypted one (a jailbroken
     // PS5's, encrypted again on the Edit step) and one from another platform (its destinations there) keep the Edit step
-    const direct = !xboxUI() && st.localEdit && !st.encrypted && !otherPlatform(st.platform?.source);
-    const html = st.localEdit && !isDirty && direct
-      ? `<div class="sum"><span id="pending-title">Edits saved on this computer</span>${slotLine(s)}<small>Export the file or send it straight to your PS5.</small></div>
-         <div class="row"><button class="btn" data-act="local-export">${ic('download')}Export the file</button>
-           <button class="btn primary" data-act="local-return">${ic('send', 1)}Send to PS5</button></div>`
+    const isXbox = xboxUI();
+    const direct = !isXbox && st.localEdit && !st.encrypted && !otherPlatform(st.platform?.source);
+    const canSwitchXbox = !isXbox && st.localEdit && !!window.SGPlatformChoice?.isSupported?.();
+    const xboxSendBtn = `<button class="btn primary vc-btn-xbox" data-xbox-action="send-edits" ${busy ? 'disabled' : ''} data-no-i18n>${ic('send', 1)}${isDirty ? 'Save &amp; Send to Xbox' : 'Send straight to Xbox'}</button>`;
+    const ps5SaveSendBtn = `<button class="btn primary vc-btn-ps5" data-act="save-and-send" ${busy ? 'disabled' : ''}${saving ? ' aria-busy="true"' : ''} data-no-i18n>${ic(saving ? 'spinner' : 'send', saving ? 0 : 1)}${saving ? 'Saving…' : 'Save &amp; Send to PS5'}</button>`;
+    const html = st.localEdit && !isDirty && isXbox
+      ? `<div class="sum"><span id="pending-title">Edits saved &amp; ready for Xbox</span>${slotLine(s)}<small>Close GTA VI on your Xbox, then click Send straight to Xbox.</small></div>
+         <div class="row"><button class="btn quiet" data-xbox-go="send" data-no-i18n>Send screen</button>${xboxSendBtn}</div>`
+      : st.localEdit && !isDirty && direct
+      ? `<div class="sum"><span id="pending-title">Edits saved &amp; ready to send</span>${slotLine(s)}<small>Send straight to your PS5, switch to Xbox Cloud, or export the file.</small></div>
+         <div class="row"><button class="btn" data-act="local-export">${ic('download')}Export file</button>${canSwitchXbox ? `<button class="btn vc-btn-xbox-soft" data-act="vc-send-xbox" data-no-i18n>${ic('send', 1)}Send to Xbox</button>` : ''}
+           <button class="btn primary vc-btn-ps5" data-act="local-return" data-no-i18n>${ic('send', 1)}Send straight to PS5</button></div>`
       : st.localEdit && !isDirty
-      ? `<div class="sum"><span id="pending-title">Edits saved on this computer</span>${slotLine(s)}<small>${xboxUI() ? 'Edit another save, or send them back to Xbox.' : 'Export the file, or prepare to send it to the PS5.'}</small></div>`
+      ? `<div class="sum"><span id="pending-title">Edits saved on this computer</span>${slotLine(s)}<small>Export the edited file, or send it to your console.</small></div>
+         <div class="row"><button class="btn" data-act="local-export">${ic('download')}Export file</button>${canSwitchXbox ? `<button class="btn primary vc-btn-xbox" data-act="vc-send-xbox" data-no-i18n>${ic('send', 1)}Send to Xbox</button>` : ''}</div>`
       : !n && s.modified && !isDirty
-      ? `<div class="sum"><span id="pending-title">Edits waiting to be sent</span>${slotLine(s)}<small>They were saved earlier. Send them to the PS5, or undo them on the Send back step.</small></div>
-         <div class="row"><button class="btn primary" data-act="go" data-view="send">${ic('send', 1)}Go to send back</button></div>`
+      ? `<div class="sum"><span id="pending-title">Edits ready to send</span>${slotLine(s)}<small>${isXbox ? 'Ready to upload straight to your Xbox Series X|S cloud.' : 'Saved and ready. Click Send straight to PS5 to transfer back.'}</small></div>
+         <div class="row">${isXbox ? xboxSendBtn : `<button class="btn primary vc-btn-ps5" data-act="go" data-view="send" data-no-i18n>${ic('send', 1)}Send straight to PS5</button>`}</div>`
       : isDirty
-      ? `<div class="sum"><span id="pending-title">${n === 1 ? '1 change not saved yet' : `${nf.format(n)} changes not saved yet`}</span>${slotLine(s)}<small>${st.localEdit ? 'Saving keeps an edited copy on this computer.' : 'Saving encrypts the save through GarlicSaves and gets it ready to send.'}</small></div>
+      ? `<div class="sum"><span id="pending-title">${n === 1 ? '1 change not saved yet' : `${nf.format(n)} changes not saved yet`}</span>${slotLine(s)}<small>${isXbox ? 'Click Save &amp; Send to Xbox to upload directly, or Save edits to keep editing.' : (st.localEdit ? 'Save &amp; Send packs this save straight for your PS5, or Save edits keeps it on PC.' : 'Save &amp; Send encrypts through GarlicSaves and opens PS5 transfer automatically.')}</small></div>
          <div class="row"><button class="btn quiet" data-act="review" aria-expanded="${S.reviewOpen}">${S.reviewOpen ? 'Hide list' : 'Review'}</button>
            <button class="btn quiet" data-act="discard">Discard</button>${copyButton(st)}${saveAllButton(st, busy)}
-           <button class="btn primary" data-act="save" ${busy ? 'disabled' : ''}${saving ? ' aria-busy="true"' : ''}>${ic(saving ? 'spinner' : 'save')}${saving ? 'Saving…' : 'Save edits to this save'}</button></div>`
-      : `<div class="sum"><span id="pending-title">Edits saved</span>${slotLine(s)}<small>${n === 1 ? '1 change.' : `${n} changes.`} ${xboxUI() ? 'Edit another save, or send them back to Xbox.' : 'Edit another save, or send them back to the PS5.'}</small></div>
+           <button class="btn" data-act="save" ${busy ? 'disabled' : ''}${saving ? ' aria-busy="true"' : ''}>${ic(saving ? 'spinner' : 'save')}${saving ? 'Saving…' : 'Save edits to this save'}</button>
+           ${isXbox ? xboxSendBtn : ((!st.localEdit || direct) ? ps5SaveSendBtn : '')}</div>`
+      : `<div class="sum"><span id="pending-title">Edits saved &amp; ready</span>${slotLine(s)}<small>${n === 1 ? '1 change saved.' : `${n} changes saved.`} ${isXbox ? 'Click Send straight to Xbox to upload now.' : 'Click Send straight to PS5 to transfer back.'}</small></div>
          <div class="row"><button class="btn quiet" data-act="review" aria-expanded="${S.reviewOpen}">${S.reviewOpen ? 'Hide list' : 'Review'}</button>${copyButton(st)}${saveAllButton(st, busy)}
-           <button class="btn primary" data-act="go" data-view="send">${ic('send', 1)}Go to send back</button></div>`;
+           ${isXbox ? xboxSendBtn : `<button class="btn primary vc-btn-ps5" data-act="go" data-view="send" data-no-i18n>${ic('send', 1)}Send straight to PS5</button>`}</div>`;
     const review = S.reviewOpen ? `<ul class="review">${list.map(c => `<li><span>${esc(c.label || 'Change')}</span><span>${esc(fmtChange(c.value))} to ${esc(fmtChange(c.newValue))}</span></li>`).join('')}</ul>` : '';
     const job = st.job || {};
     const gate = S.localError;     // a refusal before any job ran (the Outfit editor's check, the request, something unexpected)
@@ -17882,7 +17903,26 @@
       if (auto) { delete S.drafts[AUTOSAVE]; delete S.stuntSel[AUTOSAVE]; delete S.stuntKeys[AUTOSAVE]; seedDraft(auto); }
       renderPending(); renderCounts(); return;
     }
-    if (a === 'save') { saveGuard(() => saveSlot(S.slot)); return; }
+    if (a === 'save') { pendingSendAfterSave = false; saveGuard(() => saveSlot(S.slot)); return; }
+    if (a === 'save-and-send') {
+      const st = S.state;
+      if (st?.localEdit) {
+        pendingReturnAfterSave = true;
+      } else {
+        pendingSendAfterSave = true;
+      }
+      saveGuard(() => saveSlot(S.slot));
+      return;
+    }
+    if (a === 'vc-send-xbox') {
+      // Export the edited save file and guide straight into Xbox Series X|S Cloud upload
+      localFileAction('local-export');
+      if (window.SGPlatformChoice) {
+        window.SGPlatformChoice.selectPlatform('xbox');
+        toast('Edited save exported! Sign in to Xbox, download your cloud saves, then place this file under Operations to send to Xbox.', 'ok');
+      }
+      return;
+    }
     if (a === 'sv3-keep' || a === 'sv3-drop') {   // the drafts kept from before a restart: back, or gone
       const key = b.dataset.key, o = DK.offers[key];
       if (!o) return;
@@ -17942,6 +17982,8 @@
   }
   // a Save edits refusal said in the bar
   function saveRefused(code, detail = '') {
+    pendingSendAfterSave = false;
+    pendingReturnAfterSave = false;
     S.saving = null; S.localError = {code, detail, at: Date.now()};
     renderJob(); renderPending();
   }
