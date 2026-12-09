@@ -517,3 +517,375 @@ dialog::backdrop,
 .vc-tip-legal a {
   color: #79d8ff;
 }
+
+/* ==========================================================================
+   Vice Custom Studio — Friendlier, Easier Save Editor UX (v1.1.0)
+   ========================================================================== */
+
+/* 1. Save Hero KPI Strip */
+.vc-save-hero {
+  position: relative;
+  overflow: hidden;
+}
+.vc-kpi-row {
+  display: grid;
+  width: 100%;
+  align-self: stretch;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+@media (max-width: 720px) {
+  .vc-kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.vc-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 11px 14px;
+  border-radius: 13px;
+  background: rgba(8, 12, 24, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-top: 2px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(10px);
+}
+.vc-kpi--lucia { border-top-color: #ff4f9a; }
+.vc-kpi--jason { border-top-color: #38bdf8; }
+.vc-kpi--bank  { border-top-color: #3ee88b; }
+.vc-kpi--comp  { border-top-color: #ffb443; }
+.vc-kpi-lbl {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #93a4c7;
+}
+.vc-kpi-val {
+  font-size: 1.16rem;
+  font-weight: 800;
+  color: #f4f7ff;
+  letter-spacing: -0.01em;
+}
+.vc-kpi--bank .vc-kpi-val { color: #5ef2a0; }
+.vc-kpi--comp .vc-kpi-val { color: #ffd17a; }
+
+/* 2. Friendly 3-Step Editor Progress Ribbon */
+.vc-studio-wrap {
+  margin: 18px 0 22px;
+  padding: 18px 20px 20px;
+  border-radius: 18px;
+  background: linear-gradient(155deg, rgba(14, 19, 36, 0.90), rgba(8, 11, 22, 0.94));
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.vc-easy-guide {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  list-style: none;
+  padding: 0;
+  margin: 0 0 16px;
+}
+@media (max-width: 720px) {
+  .vc-easy-guide { grid-template-columns: 1fr; }
+}
+.vc-easy-guide li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 11px;
+  font-size: 0.84rem;
+  color: #94a3c4;
+  background: rgba(6, 9, 18, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+.vc-easy-guide li strong { color: #f4f7ff; }
+.vc-eg-n {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.08);
+  color: #b8c6e0;
+}
+.vc-easy-guide li.is-now {
+  color: #f6f8ff;
+  border-color: rgba(255, 42, 133, 0.55);
+  background: linear-gradient(135deg, rgba(255, 42, 133, 0.16), rgba(38, 230, 216, 0.08));
+  box-shadow: 0 0 18px rgba(255, 42, 133, 0.14);
+}
+.vc-easy-guide li.is-now .vc-eg-n {
+  background: linear-gradient(135deg, #ff2a85, #ff5e5b);
+  color: #fff;
+}
+.vc-easy-guide li.is-done {
+  color: #cfece5;
+  border-color: rgba(38, 230, 216, 0.34);
+  background: rgba(38, 230, 216, 0.08);
+}
+.vc-easy-guide li.is-done .vc-eg-n {
+  background: rgba(38, 230, 216, 0.22);
+  color: #26e6d8;
+}
+
+/* 3. One-Click Quick Boosts Grid */
+.vc-qs-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.vc-qs-h {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin: 0;
+  font-size: 1.12rem;
+  font-weight: 800;
+  color: #fff;
+}
+.vc-qs-h .icon {
+  color: #ffb443;
+  width: 20px;
+  height: 20px;
+}
+.vc-qs-pill {
+  font-size: 0.70rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(38, 230, 216, 0.14);
+  border: 1px solid rgba(38, 230, 216, 0.38);
+  color: #7ef7ee;
+}
+.vc-qs-sub {
+  margin: 4px 0 0;
+  font-size: 0.86rem;
+  color: #9eb0d0;
+}
+.vc-boost-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+}
+.vc-boost {
+  appearance: none;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 15px;
+  border-radius: 14px;
+  cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  background: rgba(9, 13, 26, 0.84);
+  color: #eef4ff;
+  font: inherit;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+}
+.vc-boost:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: rgba(38, 230, 216, 0.55);
+  background: rgba(15, 22, 42, 0.95);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.36);
+}
+.vc-boost--hero {
+  border-color: rgba(255, 42, 133, 0.48);
+  background: linear-gradient(145deg, rgba(255, 42, 133, 0.20), rgba(15, 20, 40, 0.92) 55%, rgba(38, 230, 216, 0.14));
+}
+.vc-boost--hero:hover:not(:disabled) {
+  border-color: rgba(255, 92, 160, 0.85);
+  box-shadow: 0 12px 30px rgba(255, 42, 133, 0.24);
+}
+.vc-boost.is-on {
+  border-color: rgba(62, 232, 139, 0.72) !important;
+  background: linear-gradient(145deg, rgba(62, 232, 139, 0.16), rgba(10, 22, 30, 0.92)) !important;
+  box-shadow: 0 0 22px rgba(62, 232, 139, 0.18);
+}
+.vc-boost:disabled { opacity: 0.6; cursor: wait; }
+.vc-boost-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.vc-boost-ic {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.07);
+  color: #26e6d8;
+}
+.vc-boost--hero .vc-boost-ic {
+  background: linear-gradient(135deg, rgba(255, 42, 133, 0.35), rgba(255, 180, 67, 0.28));
+  color: #ffd17a;
+}
+.vc-boost.is-on .vc-boost-ic {
+  background: rgba(62, 232, 139, 0.22);
+  color: #5ef2a0;
+}
+.vc-boost-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  color: #b8c6e0;
+}
+.vc-boost--hero .vc-boost-state {
+  background: rgba(255, 42, 133, 0.26);
+  color: #ffd6e8;
+}
+.vc-boost.is-on .vc-boost-state {
+  background: rgba(62, 232, 139, 0.22);
+  color: #6df5aa;
+}
+.vc-boost-state .icon { width: 13px; height: 13px; }
+.vc-boost-t {
+  font-size: 0.98rem;
+  font-weight: 800;
+  color: #fff;
+}
+.vc-boost-d {
+  font-size: 0.80rem;
+  line-height: 1.42;
+  color: #9cb0d1;
+}
+
+/* 4. Color-Coded, Breathable Category Hub Cards */
+.hub .hub-grid {
+  gap: 12px;
+}
+.hub .task {
+  padding: 16px 18px !important;
+  border-radius: 16px !important;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease !important;
+}
+.hub .task:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.34);
+}
+#task-money .task-ic    { background: rgba(62, 232, 139, 0.16); color: #5ef2a0; border-color: rgba(62, 232, 139, 0.35); }
+#task-clothes .task-ic  { background: rgba(255, 42, 133, 0.18); color: #ff6aa8; border-color: rgba(255, 42, 133, 0.38); }
+#task-guns .task-ic     { background: rgba(255, 180, 67, 0.18); color: #ffc66b; border-color: rgba(255, 180, 67, 0.38); }
+#task-cars .task-ic     { background: rgba(38, 230, 216, 0.16); color: #47f0e4; border-color: rgba(38, 230, 216, 0.38); }
+#task-complete .task-ic { background: rgba(250, 204, 21, 0.16); color: #fde047; border-color: rgba(250, 204, 21, 0.35); }
+#task-people .task-ic   { background: rgba(167, 139, 250, 0.18); color: #c4b5fd; border-color: rgba(167, 139, 250, 0.38); }
+#task-fix .task-ic      { background: rgba(255, 94, 91, 0.18);  color: #ff8c89; border-color: rgba(255, 94, 91, 0.38); }
+
+/* 5. Sleek Horizontal Studio Pill Rail (replaces cramped circles inside sections) */
+.edit-nav {
+  background: rgba(7, 10, 20, 0.88) !important;
+  backdrop-filter: blur(18px) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.10) !important;
+  border-radius: 0 0 16px 16px;
+  padding: 10px 14px 12px !important;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.38);
+}
+.edit-nav .en-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.vc-en-find {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px !important;
+  padding: 5px 11px !important;
+  background: rgba(18, 24, 44, 0.85) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+}
+.vc-en-find kbd {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.72rem;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.10);
+  color: #26e6d8;
+}
+.edit-nav .sections {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  overflow-x: auto;
+  gap: 6px !important;
+  padding: 6px 2px 4px !important;
+  scrollbar-width: thin;
+}
+.edit-nav .sections .round {
+  flex: 0 0 auto;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 7px !important;
+  width: auto !important;
+  min-width: 0 !important;
+  padding: 7px 13px !important;
+  border-radius: 999px !important;
+  background: rgba(16, 22, 40, 0.84) !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  color: #c2d0ea !important;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
+}
+.edit-nav .sections .round:hover {
+  background: rgba(24, 32, 58, 0.96) !important;
+  border-color: rgba(38, 230, 216, 0.48) !important;
+  color: #fff !important;
+  transform: translateY(-1px);
+}
+.edit-nav .sections .round[aria-selected="true"] {
+  background: linear-gradient(135deg, rgba(255, 42, 133, 0.28), rgba(255, 94, 91, 0.20)) !important;
+  border-color: rgba(255, 79, 154, 0.85) !important;
+  color: #fff !important;
+  box-shadow: 0 4px 16px rgba(255, 42, 133, 0.25);
+}
+.edit-nav .sections .round .disc {
+  width: auto !important;
+  height: auto !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.edit-nav .sections .round .disc .icon {
+  width: 16px !important;
+  height: 16px !important;
+}
+.edit-nav .sections .round .lbl {
+  font-size: 0.82rem !important;
+  font-weight: 700 !important;
+  white-space: nowrap !important;
+  max-width: none !important;
+}
+
+/* 6. Upgraded Floating Bottom Save Command Dock */
+.pending {
+  border-top: 2px solid transparent !important;
+  background-image: linear-gradient(rgba(9, 13, 25, 0.96), rgba(9, 13, 25, 0.98)),
+                    linear-gradient(90deg, #ff2a85, #ff5e5b, #ffb443, #26e6d8) !important;
+  background-origin: border-box !important;
+  background-clip: padding-box, border-box !important;
+  box-shadow: 0 -14px 40px rgba(0, 0, 0, 0.55) !important;
+  backdrop-filter: blur(20px) !important;
+}

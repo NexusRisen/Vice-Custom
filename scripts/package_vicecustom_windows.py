@@ -1,13 +1,14 @@
 # Vice Custom - Copyright (C) 2026 NexusRisen - Based on Save Garage by NotHGM (GPL-3.0 + NOTICE)
 """Builds and Ed25519-signs the Windows release of Vice Custom:
-  build_out/release/ViceCustom-<version>-windows-x64.zip   (portable ViceCustom.exe + auto-updater asset)
+  build_out/release/ViceCustom-<version>-windows-x64.zip   (portable native desktop app + auto-updater asset)
   build_out/release/ViceCustom-<version>-Setup.exe         (custom GTA VI Windows installer + uninstaller)
   build_out/release/SHA256SUMS.txt
   build_out/release/SHA256SUMS.txt.sig
 
-Zero .bat files:
-- Compiles launcher/ViceCustom.cs into native GUI ViceCustom.exe with animated GTA VI splash screen,
-  embedded assets/icon.ico & assets/icon-128.png.
+Zero .bat files & Zero browser popup:
+- Bundles Microsoft.Web.WebView2 .NET 4.x + x64 native loader cleanly inside app/webview2/.
+- Compiles launcher/ViceCustom.cs into a native Windows Desktop App (60 FPS animated GTA VI splash
+  screen + embedded dark-titlebar WebView2 window, embedded assets/icon.ico & assets/icon-128.png).
 - Bundles clean embeddable Python runtime + app files (no data/, no relay.token, no __pycache__).
 - Writes app/build.json for engine/updater.py.
 - Packages ViceCustom-<version>-windows-x64.zip.
@@ -29,6 +30,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 APP_FILES = ('engine', 'vendor', 'ui', 'docs', 'LICENSE', 'NOTICE', 'CREDITS.md', 'README.md', 'requirements.txt')
 CSC = Path(r'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe')
+WV2_VER = '1.0.2903.40'
 
 
 def app_version():
@@ -49,6 +51,30 @@ def find_python_runtime():
         if (c / 'python.exe').is_file() and (c / 'Lib' / 'site-packages' / 'cryptography').is_dir():
             return c
     raise SystemExit('Could not locate embeddable Python runtime with cryptography + psutil')
+
+
+def find_webview2_dlls():
+    """Locate (or restore via dotnet) the 3 signed Microsoft.Web.WebView2 .NET 4.x x64 DLLs."""
+    pkg_root = ROOT / 'build_out' / 'cache' / 'wv2_pkg' / 'pkgs' / 'microsoft.web.webview2' / WV2_VER
+    core = pkg_root / 'lib' / 'net462' / 'Microsoft.Web.WebView2.Core.dll'
+    winf = pkg_root / 'lib' / 'net462' / 'Microsoft.Web.WebView2.WinForms.dll'
+    loader = pkg_root / 'runtimes' / 'win-x64' / 'native' / 'WebView2Loader.dll'
+    if not (core.is_file() and winf.is_file() and loader.is_file()):
+        cache = ROOT / 'build_out' / 'cache' / 'wv2_pkg'
+        cache.mkdir(parents=True, exist_ok=True)
+        csproj = cache / 'fetch.csproj'
+        csproj.write_text(
+            '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net472</TargetFramework>'
+            '<EnableDefaultItems>false</EnableDefaultItems></PropertyGroup><ItemGroup>'
+            f'<PackageReference Include="Microsoft.Web.WebView2" Version="{WV2_VER}" />'
+            '</ItemGroup></Project>\n',
+            encoding='utf-8',
+        )
+        r = subprocess.run(['dotnet', 'restore', str(csproj), '--packages', str(cache / 'pkgs')],
+                           capture_output=True, text=True)
+        assert r.returncode == 0, f'dotnet restore WebView2 failed:\n{r.stdout}\n{r.stderr}'
+    assert core.is_file() and winf.is_file() and loader.is_file(), (core, winf, loader)
+    return core, winf, loader
 
 
 def _compile_cs(src: Path, out_exe: Path, version: str, refs: list[str], resources: list[str]):
@@ -77,14 +103,19 @@ def _compile_cs(src: Path, out_exe: Path, version: str, refs: list[str], resourc
     print(f'Compiled {out_exe.name}: {out_exe.stat().st_size:,} bytes')
 
 
-def compile_launcher(out_exe: Path, version: str):
+def compile_launcher(out_exe: Path, version: str, wv2_core: Path, wv2_winf: Path):
     icon_png = ROOT / 'assets' / 'icon-128.png'
     assert icon_png.is_file(), f'Missing {icon_png}'
     _compile_cs(
         ROOT / 'launcher' / 'ViceCustom.cs',
         out_exe,
         version,
-        refs=['System.Windows.Forms.dll', 'System.Drawing.dll'],
+        refs=[
+            'System.Windows.Forms.dll',
+            'System.Drawing.dll',
+            str(wv2_core),
+            str(wv2_winf),
+        ],
         resources=[f'{icon_png},vc-icon.png'],
     )
 
@@ -146,40 +177,50 @@ def build_release(out_dir: Path, sign: bool = True):
     assert not (app_dir / 'relay.token').exists()
     assert not (app_dir / 'data').exists()
 
-    # 2. Copy embeddable Python runtime
+    # 2. Bundle signed Microsoft WebView2 runtime DLLs cleanly into app/webview2/
+    wv2_core, wv2_winf, wv2_loader = find_webview2_dlls()
+    wv2_dir = app_dir / 'webview2'
+    wv2_dir.mkdir(parents=True, exist_ok=True)
+    for dll in (wv2_core, wv2_winf, wv2_loader):
+        shutil.copy2(dll, wv2_dir / dll.name)
+    print(f'Bundled Microsoft.Web.WebView2 {WV2_VER} into app/webview2/')
+
+    # 3. Copy embeddable Python runtime
     py_src = find_python_runtime()
     shutil.copytree(py_src, app_dir / 'python', ignore=shutil.ignore_patterns('*.tmp'))
     print(f'Bundled Python runtime from {py_src}')
 
-    # 3. Compile native ViceCustom.exe (animated GTA VI splash, zero .bat!)
+    # 4. Compile native ViceCustom.exe desktop app (animated GTA VI splash + embedded WebView2 window!)
     exe_path = top_dir / 'ViceCustom.exe'
-    compile_launcher(exe_path, version)
+    compile_launcher(exe_path, version, wv2_core, wv2_winf)
 
-    # 4. Write clean Windows README.txt
+    # 5. Write clean Windows README.txt
     readme_txt = (
-        f'Vice Custom {version} for Windows 10 and 11\r\n\r\n'
+        f'Vice Custom {version} for Windows 10 and 11 (Native Desktop App)\r\n\r\n'
         '1. Double-click "ViceCustom.exe". If Windows SmartScreen appears, click More info, then Run anyway.\r\n'
         '2. When Windows Firewall asks about Python, allow it on private networks so your PS5 can reach this PC.\r\n'
-        '3. Vice Custom shows its Leonida splash screen and opens in your browser automatically.\r\n\r\n'
+        '3. Vice Custom shows its animated Leonida splash screen and opens directly in its own native desktop window\r\n'
+        '   (pass --browser if you ever prefer opening it in a web browser).\r\n\r\n'
         'Saves, sign-in and backups are kept in %LOCALAPPDATA%\\ViceCustom\r\n'
         '(existing Save Garage saves and pairing are copied automatically on first start).\r\n\r\n'
+        'Support (Discord only): https://discord.gg/vicecustom\r\n'
         'Source & releases: https://github.com/NexusRisen/Vice-Custom\r\n'
         'Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage) - GNU GPL v3 + NOTICE.\r\n'
     )
     (top_dir / 'README.txt').write_text(readme_txt, encoding='utf-8')
 
-    # 5. Write app/build.json matching engine/updater.py's exact schema
+    # 6. Write app/build.json matching engine/updater.py's exact schema
     rt_hash = runtime_sha256(app_dir / 'python')
     build_meta = {
         'flavour': 'windows',
         'version': version,
         'runtime': rt_hash,
-        'files': list(APP_FILES),
+        'files': list(APP_FILES) + ['webview2'],
         'top': ['ViceCustom.exe', 'README.txt'],
     }
     (app_dir / 'build.json').write_text(json.dumps(build_meta, indent=1) + '\n', encoding='utf-8', newline='\n')
 
-    # 6. Package ViceCustom-<version>-windows-x64.zip (portable + auto-updater payload)
+    # 7. Package ViceCustom-<version>-windows-x64.zip (portable + auto-updater payload)
     zip_name = f'ViceCustom-{version}-windows-x64.zip'
     zip_path = out_dir / zip_name
     with zipfile.ZipFile(zip_path, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=6) as z:
@@ -191,14 +232,14 @@ def build_release(out_dir: Path, sign: bool = True):
     zip_sha = hashlib.sha256(zip_path.read_bytes()).hexdigest()
     print(f'Packaged {zip_path.name}: {zip_path.stat().st_size:,} bytes (SHA-256 {zip_sha[:16]}...)')
 
-    # 7. Compile custom GTA VI Windows Setup Installer (ViceCustom-<version>-Setup.exe)
+    # 8. Compile custom GTA VI Windows Setup Installer (ViceCustom-<version>-Setup.exe)
     setup_name = f'ViceCustom-{version}-Setup.exe'
     setup_path = out_dir / setup_name
     compile_installer(setup_path, zip_path, version)
     setup_sha = hashlib.sha256(setup_path.read_bytes()).hexdigest()
     print(f'Packaged {setup_path.name}: {setup_path.stat().st_size:,} bytes (SHA-256 {setup_sha[:16]}...)')
 
-    # 8. Write SHA256SUMS.txt covering both release artifacts and Ed25519-sign
+    # 9. Write SHA256SUMS.txt covering both release artifacts and Ed25519-sign
     sums = f'{setup_sha}  {setup_name}\n{zip_sha}  {zip_name}\n'
     (out_dir / 'SHA256SUMS.txt').write_text(sums, encoding='utf-8', newline='\n')
 

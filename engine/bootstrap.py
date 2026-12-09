@@ -314,6 +314,8 @@ class AppPlan:
         for n in sorted(set(new['top']) | set(old.get('top') or [])):
             if updater.shell_install(layout):
                 continue                    # the desktop app's folder: the zip's launcher and README.txt stay out of it
+            if os.environ.get('SAVEGARAGE_SHELL', '').startswith(layout.flavour + '/') and n.lower().endswith('.exe'):
+                continue                    # running inside the native desktop window: don't replace the open .exe under itself
             cur, nxt = layout.install / n, staged / n
             if os.path.isfile(cur) and os.path.isfile(nxt) and updater.hash_file(cur) == updater.hash_file(nxt):
                 continue                    # a launcher or README.txt that didn't change stays as it is

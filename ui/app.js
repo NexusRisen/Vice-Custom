@@ -2776,12 +2776,28 @@
     // the save being edited, said at the top of every Edit screen (1.53.0): which slot, its mission and when the game wrote
     // it, so "which save am I editing" never needs the save row. On the home screen it also has the account, money and
     // 100%; in a section it is a slim bar that stays at the top while the section scrolls.
-    const head = `<section class="title-card save-head" aria-labelledby="save-h">
+    const kpiBar = (() => {
+      if (!home) return '';
+      const d = draftOf(s.file), items = s.items || [];
+      const valOf = x => { if (!x) return null; const dr = d.money?.[`${x.inv}:${x.idx}`]; return dr ? dr.newValue : x.value; };
+      const luciaC = items.find(x => x.kind === 'cash' && x.inv === 0);
+      const jasonC = items.find(x => x.kind === 'cash' && x.inv === 1);
+      const bankC = items.find(x => x.kind === 'bank');
+      const pct = afterOf(s) ?? overallOf(s);
+      const cells = [
+        luciaC ? `<div class="vc-kpi vc-kpi--lucia"><span class="vc-kpi-lbl">Lucia Cash</span><strong class="vc-kpi-val fig">$${nf.format(valOf(luciaC))}</strong></div>` : '',
+        jasonC ? `<div class="vc-kpi vc-kpi--jason"><span class="vc-kpi-lbl">Jason Cash</span><strong class="vc-kpi-val fig">$${nf.format(valOf(jasonC))}</strong></div>` : '',
+        bankC ? `<div class="vc-kpi vc-kpi--bank"><span class="vc-kpi-lbl">BuckMe Bank</span><strong class="vc-kpi-val fig">$${nf.format(valOf(bankC))}</strong></div>` : '',
+        pct != null ? `<div class="vc-kpi vc-kpi--comp"><span class="vc-kpi-lbl">100% Progress</span><strong class="vc-kpi-val fig">${nf2.format(pct)}%</strong></div>` : ''
+      ].filter(Boolean);
+      return cells.length ? `<div class="vc-kpi-row" data-no-i18n>${cells.join('')}</div>` : '';
+    })();
+    const head = `<section class="title-card save-head vc-save-hero" aria-labelledby="save-h">
         <div class="sh-meta">${slotTag(s)}${saved(s.savedAt, newest)}${s.modified && !st.localEdit ? '<span class="m">Edited</span>' : ''}</div>
         <h1 id="save-h" data-no-i18n>${esc(missionName(s))}</h1>
         ${home ? `${st.user?.name ? `<p>PS5 account: <strong>${esc(st.user.name)}</strong></p>` : ''}
         ${st.titleCopy?.several ? `<p>Game copy: <strong>${gtaCopy(st.titleCopy.title, st.titleCopy.region)}</strong></p>` : ''}
-        <p>${moneySummary(s) || 'No money balances in this save'}.${overallOf(s) != null ? ` 100% completion: <strong>${nf2.format(overallOf(s))}%</strong>${afterOf(s) != null ? `, <strong class="gold">${nf2.format(afterOf(s))}%</strong> after your edits` : ''}.` : ''}${isAuto(s) ? ' Continue in the game loads this save.' : ''}${s.modified && !st.localEdit ? ' This save has edits waiting to be sent.' : ''}</p>` : ''}</section>`;
+        <p>${moneySummary(s) || 'No money balances in this save'}.${overallOf(s) != null ? ` 100% completion: <strong>${nf2.format(overallOf(s))}%</strong>${afterOf(s) != null ? `, <strong class="gold">${nf2.format(afterOf(s))}%</strong> after your edits` : ''}.` : ''}${isAuto(s) ? ' Continue in the game loads this save.' : ''}${s.modified && !st.localEdit ? ' This save has edits waiting to be sent.' : ''}</p>${kpiBar}` : ''}</section>`;
     // the Autosave, said plainly where it is chosen: edits to it were the ones players lost (1.52.0), a manual save keeps them
     const autoNote = isAuto(s) && !st.localEdit && home ? `<div class="callout autosave-head" role="note"><strong>This is the Autosave.</strong>
         <span>The game writes over the Autosave as soon as it saves again, so edits to it are easy to lose.</span>
@@ -2801,10 +2817,190 @@
       ${s.recovered && !returnFile ? `<div class="callout info recovered">This save holds your file from this computer now, and it goes to the PS5 with the rest of this download. It keeps its own mission title on the PS5.</div>${S.journeyFrom && st.recoveredSlot === s.file ? `<div class="plat-journey">${journey('send', S.journeyFrom, true)}</div>` : ''}` : ''}`}
       ${(st.skipped || []).length ? `<div class="callout skipped"><div>Vice Custom couldn’t read these saves, so they can’t be edited this time. They stay on the PS5 as they are, and you can edit the other saves as usual. Downloading again later may help.<ul class="skipped-list">${st.skipped.map(x => `
         <li><span>${label(x)}</span>: <span data-no-i18n>${esc(skippedName(x))}</span>${saved(x.savedAt)}${SKIP_NOTE[x.why] ? ` <span class="note">${SKIP_NOTE[x.why]}</span>` : ''}</li>`).join('')}</ul></div></div>` : ''}
-      ${home ? taskHub(s) : ''}
+      ${home ? vcQuickStudio(s) + taskHub(s) : ''}
       ${home && st.localEdit ? `<div class="edit-local">${xboxUI() ? window.SGXboxFlow.localPanel() : localPanel(s)}</div>` : ''}
       <section ${home ? 'id="panel" aria-labelledby="glance-h"' : `role="tabpanel" id="panel" aria-labelledby="tab-${sel}"`}>${home ? `<h2 class="h3 glance-h" id="glance-h">At a glance</h2>` : ''}${panel(s)}</section>
       ${home && otherWays ? `<div class="edit-more">${otherWays}</div>` : ''}`;
+  }
+
+  // ---- Vice Custom Studio: Friendly 3-step guide + 1-click safe Quick Boosts (reversible drafts)
+  function vcBoostActive(s, kind) {
+    const d = draftOf(s.file), w = d.world || {};
+    if (kind === 'money') {
+      return (s.items || []).some(x => x.kind !== 'other' && !x.empty && x.value < x.max && d.money?.[`${x.inv}:${x.idx}`]?.newValue === x.max);
+    }
+    if (kind === 'heroes') {
+      return !!(w.levels?.lucia || w.levels?.jason || w.growth?.lucia || w.growth?.jason || w.health != null || w.armour === 'full' || w.lucia?.meter || w.jason?.meter);
+    }
+    if (kind === 'gear') {
+      return Object.keys(d.ammo || {}).length > 0 || Object.keys(d.consumables || {}).length > 0;
+    }
+    if (kind === 'world') {
+      return w.fog === 'known' || !!w.radio;
+    }
+    if (kind === 'starter') {
+      return vcBoostActive(s, 'money') && vcBoostActive(s, 'heroes') && vcBoostActive(s, 'world');
+    }
+    return false;
+  }
+
+  function vcQuickStudio(s) {
+    const d = draftOf(s.file);
+    const queued = editCount(d, s.file);
+    const step = queued > 0 ? 2 : (s.modified ? 3 : 1);
+    const busy = !!S.vcBoostBusy;
+    const boosts = [
+      ['starter', 'Starter God Save', 'Max money, Lucia & Jason stats, full ammo, consumables, map & radio in 1 click.', 'sparkles', true],
+      ['money', 'Max All Money', 'Safe max for BuckMe Bank, Family Savings, and both wallets.', 'cash', false],
+      ['heroes', 'Max Lucia & Jason', 'Max Strength, Cardio, Focus, Skills, Capacities, Health & Armour.', 'strength', false],
+      ['gear', 'Full Ammo & Items', 'Refill every carried ammo type and max all pocket consumables.', 'ammo', false],
+      ['world', 'Full Map & Radio', 'Uncover all known Leonida map regions and unlock music tracks.', 'world', false]
+    ];
+    return `<section class="vc-studio-wrap" id="vc-quick-studio" aria-labelledby="vc-qs-h" data-no-i18n>
+      <ol class="vc-easy-guide" aria-label="How editing works">
+        <li class="${step === 1 ? 'is-now' : 'is-done'}"><span class="vc-eg-n">1</span><span>Pick Quick Boosts or a category</span></li>
+        <li class="${step === 2 ? 'is-now' : step > 2 ? 'is-done' : ''}"><span class="vc-eg-n">2</span><span>Click <strong>Save edits</strong> at the bottom</span></li>
+        <li class="${step === 3 ? 'is-now' : ''}"><span class="vc-eg-n">3</span><span>Send edited save back to console</span></li>
+      </ol>
+      <div class="vc-qs-head">
+        <div>
+          <h2 class="vc-qs-h" id="vc-qs-h">${ic('sparkles')}Quick Boosts <span class="vc-qs-pill">1-Click · PS5 Safe · Reversible</span></h2>
+          <p class="vc-qs-sub">Instant one-click presets for common edits. Everything queues safely into your draft until you click <strong>Save edits</strong>.</p>
+        </div>
+      </div>
+      <div class="vc-boost-grid">
+        ${boosts.map(([id, title, desc, icon, featured]) => {
+          const on = vcBoostActive(s, id);
+          return `<button type="button" class="vc-boost${featured ? ' vc-boost--hero' : ''}${on ? ' is-on' : ''}" data-act="vc-boost" data-boost="${id}" ${busy ? 'disabled' : ''} aria-pressed="${on}">
+            <span class="vc-boost-top">
+              <span class="vc-boost-ic" aria-hidden="true">${ic(icon)}</span>
+              <span class="vc-boost-state">${on ? `${ic('check')}Queued` : (featured ? 'All-in-One' : 'Apply')}</span>
+            </span>
+            <strong class="vc-boost-t">${title}</strong>
+            <span class="vc-boost-d">${desc}</span>
+          </button>`;
+        }).join('')}
+      </div>
+    </section>`;
+  }
+
+  async function vcRunBoost(kind) {
+    const s = slotOf(S.slot);
+    if (!s || S.vcBoostBusy) return;
+    const d = draftOf(s.file);
+    const turningOff = vcBoostActive(s, kind);
+
+    // Fetch world or slot detail lazily if needed for heroes / gear / starter
+    const needWorld = (kind === 'heroes' || kind === 'world' || kind === 'starter') && !turningOff && (!S.world[s.file] || S.world[s.file].failed);
+    const needDetail = (kind === 'gear' || kind === 'starter') && !turningOff && (!S.detail[s.file] || S.detail[s.file].failed);
+    if (needWorld || needDetail) {
+      S.vcBoostBusy = true;
+      S.mainKey = ''; renderMain();
+      try {
+        await Promise.all([
+          needWorld ? api('/api/world?file=' + encodeURIComponent(s.file)).then(r => { S.world[s.file] = r; }).catch(e => { S.world[s.file] = {failed: e.code || 'request_failed'}; }) : null,
+          needDetail ? api('/api/slot?file=' + encodeURIComponent(s.file)).then(r => { S.detail[s.file] = r; }).catch(e => { S.detail[s.file] = {failed: e.code || 'request_failed'}; }) : null
+        ]);
+      } finally {
+        S.vcBoostBusy = false;
+      }
+    }
+
+    const applyMoney = (on) => {
+      const mName = x => ({bank: 'Bank account', pending: 'BuckMe pending', savings: 'Family Savings', stash: 'Bed stash', cash: 'Cash, ' + (x.inv === 0 ? 'Lucia' : 'Jason')})[x.kind] || x.kind;
+      for (const x of (s.items || [])) {
+        if (x.kind === 'other' || x.kind === 'pending' || x.kind === 'stash' || x.empty) continue;
+        const key = `${x.inv}:${x.idx}`;
+        if (!on) { delete d.money[key]; continue; }
+        if (x.max && x.value < x.max) {
+          d.money[key] = {inv: x.inv, idx: x.idx, value: x.value, newValue: x.max, label: mName(x)};
+        }
+      }
+    };
+
+    const applyHeroes = (on) => {
+      const w = S.world[s.file];
+      const dw = d.world || (d.world = {});
+      if (!on) {
+        delete dw.levels; delete dw.growth; delete dw.health; delete dw.armour;
+        for (const who of ['lucia', 'jason']) {
+          if (dw[who]) { delete dw[who].meter; delete dw[who].skills; if (!Object.keys(dw[who]).length) delete dw[who]; }
+        }
+        return;
+      }
+      if (!w || w.failed) return;
+      if (w.healthMax != null && (w.health == null || w.health < w.healthMax)) dw.health = w.healthMax;
+      if (w.armourMax != null && (w.armour == null || w.armour < w.armourMax)) dw.armour = 'full';
+      for (const who of ['lucia', 'jason']) {
+        const lc = w.levels?.characters?.find(x => x.key === who);
+        if (lc) {
+          const ch = dw.levels?.[who] || {};
+          for (const a of LEVELS) { const x = lc.levels?.[a]; if (x && (x.value !== x.max || x.stuck)) ch[a] = x.max; }
+          if (Object.keys(ch).length) (dw.levels ||= {})[who] = ch;
+        }
+        const gc = w.growth?.characters?.find(x => x.key === who);
+        if (gc) {
+          const ch = dw.growth?.[who] || {};
+          for (const q of CAPACITIES) { const x = gc.capacities?.[q]; if (x && (x.value !== x.max || x.consistent === false)) ch[q] = x.max; }
+          if (Object.keys(ch).length) (dw.growth ||= {})[who] = ch;
+        }
+        const pc = w.player?.characters?.find(x => x.key === who);
+        if (pc) {
+          const ch = dw[who] || {};
+          if (pc.meter < (w.player.meterFull ?? 100)) ch.meter = 'full';
+          const topSkill = (w.player.skillChoices || []).slice(-1)[0];
+          if (topSkill && pc.skills?.length && topSkill > Math.min(...pc.skills)) ch.skills = topSkill;
+          if (Object.keys(ch).length) dw[who] = ch;
+        }
+      }
+    };
+
+    const applyGear = (on) => {
+      const det = S.detail[s.file];
+      if (!on) {
+        d.ammo = {};
+        d.consumables = {};
+        return;
+      }
+      if (!det || det.failed) return;
+      for (const a of (det.ammo || [])) {
+        if (!a.full || a.value >= a.full) continue;
+        const who = a.inv === 0 ? 'Lucia' : 'Jason';
+        d.ammo[`${a.inv}:${a.idx}`] = {inv: a.inv, idx: a.idx, value: a.value, newValue: a.full, label: `${a.label}, ${who}`};
+      }
+      for (const c of (det.consumables?.characters || [])) {
+        if (c.problem) continue;
+        let room = Math.max(0, (c.itemsFree ?? 0) - missingAmmoRows(s.file, c.key));
+        const ids = (c.consumables || []).filter(x => x.state === 'raise' || (x.state === 'add' && room-- > 0)).map(x => x.id);
+        if (ids.length) d.consumables[c.key] = ids;
+      }
+    };
+
+    const applyWorld = (on) => {
+      const w = S.world[s.file];
+      const dw = d.world || (d.world = {});
+      if (!on) {
+        delete dw.fog;
+        delete dw.radio;
+        return;
+      }
+      if (!w || w.failed) return;
+      if (w.fog && w.fog.missing > 0) dw.fog = 'known';
+      if (w.radio && w.radio.lockedMusic > 0) dw.radio = {unlock: 'music'};
+    };
+
+    const on = !turningOff;
+    if (kind === 'money') applyMoney(on);
+    else if (kind === 'heroes') applyHeroes(on);
+    else if (kind === 'gear') applyGear(on);
+    else if (kind === 'world') applyWorld(on);
+    else if (kind === 'starter') {
+      applyMoney(on); applyHeroes(on); applyGear(on); applyWorld(on);
+    }
+
+    S.mainKey = ''; renderMain(); renderPending(); renderCounts();
+    const names = {starter: 'Starter God Save', money: 'Max All Money', heroes: 'Max Lucia & Jason', gear: 'Full Ammo & Consumables', world: 'Full Map & Radio'};
+    toast(on ? `Queued ${names[kind]} - click Save edits below to write to save` : `Removed ${names[kind]} from draft`, 'ok');
   }
 
   // the home of the Edit step: what people come to do, each a card with what it covers and its edits so far; the other
@@ -2832,7 +3028,8 @@
     const s = slotOf(S.slot);
     return `<div class="edit-nav" data-edit-nav>
         <div class="en-row"><button type="button" class="btn small quiet en-back" data-act="tab" data-tab="overview">${ic('chevron-right')}All tasks</button>
-          <span class="en-save">${slotTag(s)}<h1 class="en-t" id="save-h" data-no-i18n>${esc(missionName(s))}</h1>${saved(s.savedAt)}</span></div>
+          <span class="en-save">${slotTag(s)}<h1 class="en-t" id="save-h" data-no-i18n>${esc(missionName(s))}</h1>${saved(s.savedAt)}</span>
+          <button type="button" class="btn small quiet vc-en-find" data-act="find-open" data-no-i18n>${ic('search')}<span>Find</span><kbd>/</kbd></button></div>
         <div class="sections" role="tablist" aria-label="What to edit">${SECTIONS.filter(([id]) => id !== 'overview').map(([id, name, icon]) => `
           <button class="round" role="tab" id="tab-${id}" aria-selected="${sel === id}" aria-controls="panel" tabindex="${sel === id ? 0 : -1}" data-act="tab" data-tab="${id}"><span class="disc">${ic(icon)}<span class="tag" data-count="${id}"></span></span><span class="lbl">${name}</span></button>`).join('')}</div></div>`;
   }
@@ -16696,6 +16893,7 @@
       vcSyncTipStudio(box);
       return;
     }
+    if (a === 'vc-boost') { vcRunBoost(b.dataset.boost); return; }
     if (a === 'vc-tip-freq') {
       vcTipState.freq = b.dataset.freq === 'monthly' ? 'monthly' : 'once';
       vcSyncTipStudio(b.closest('.vc-tip-studio'));

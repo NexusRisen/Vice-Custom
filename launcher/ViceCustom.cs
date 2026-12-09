@@ -1,4 +1,4 @@
-// Vice Custom - Native Windows Launcher with Animated GTA VI Leonida Splash Screen
+// Vice Custom - Native Windows Desktop Application (Animated GTA VI Splash + Embedded WebView2)
 // Copyright (C) 2026 NexusRisen - Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage)
 // Free software under the GNU GPL v3 with the additional terms in NOTICE; see LICENSE.
 using System;
@@ -15,14 +15,16 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using System.Windows.Forms;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
 
 [assembly: AssemblyTitle("Vice Custom")]
 [assembly: AssemblyDescription("Vice Custom - GTA VI Story Save Editor (PS5 & Xbox)")]
 [assembly: AssemblyProduct("Vice Custom")]
 [assembly: AssemblyCompany("Vice Custom (NexusRisen)")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 NexusRisen - Based on Save Garage by NotHGM (GPL-3.0)")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyFileVersion("1.1.0.0")]
 
 namespace ViceCustomLauncher
 {
@@ -31,6 +33,9 @@ namespace ViceCustomLauncher
         [DllImport("kernel32.dll")]
         internal static extern bool AttachConsole(int dwProcessId);
         internal const int ATTACH_PARENT_PROCESS = -1;
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        internal static extern bool SetDllDirectory(string lpPathName);
 
         [DllImport("user32.dll")]
         internal static extern bool SetProcessDPIAware();
@@ -41,8 +46,41 @@ namespace ViceCustomLauncher
         [DllImport("user32.dll")]
         internal static extern IntPtr SendMessage(IntPtr hWnd, int msg, int wParam, int lParam);
 
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        internal static extern IntPtr FindWindow(string lpClassName, string lpWindowName);
+
+        [DllImport("user32.dll")]
+        internal static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+        [DllImport("user32.dll")]
+        internal static extern bool SetForegroundWindow(IntPtr hWnd);
+
+        [DllImport("dwmapi.dll")]
+        internal static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+
         internal const int WM_NCLBUTTONDOWN = 0xA1;
         internal const int HTCAPTION = 0x2;
+        internal const int SW_RESTORE = 9;
+        internal const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
+        internal const int DWMWA_USE_IMMERSIVE_DARK_MODE_OLD = 19;
+        internal const int DWMWA_CAPTION_COLOR = 35;
+        internal const int DWMWA_TEXT_COLOR = 36;
+
+        internal static void ApplyDarkTitleBar(IntPtr handle)
+        {
+            try
+            {
+                int dark = 1;
+                if (DwmSetWindowAttribute(handle, DWMWA_USE_IMMERSIVE_DARK_MODE, ref dark, sizeof(int)) != 0)
+                    DwmSetWindowAttribute(handle, DWMWA_USE_IMMERSIVE_DARK_MODE_OLD, ref dark, sizeof(int));
+                // Leonida midnight obsidian caption color (#060912 in COLORREF 0x00BBGGRR)
+                int caption = 0x00120906;
+                DwmSetWindowAttribute(handle, DWMWA_CAPTION_COLOR, ref caption, sizeof(int));
+                int textCol = 0x00F6F2EE;
+                DwmSetWindowAttribute(handle, DWMWA_TEXT_COLOR, ref textCol, sizeof(int));
+            }
+            catch { }
+        }
     }
 
     internal sealed class SplashForm : Form
@@ -53,7 +91,6 @@ namespace ViceCustomLauncher
 
         private readonly string _version;
         private readonly string _targetUrl;
-        private readonly bool _openBrowser;
         private readonly bool _hasPendingUpdate;
         private readonly Process _engineProc;
         private readonly StringBuilder _errBuf;
@@ -72,29 +109,27 @@ namespace ViceCustomLauncher
         private float _progress = 0.04f;
         private float _targetProgress = 0.22f;
         private string _statusText = "INITIALIZING LEONIDA ENGINE";
-        private bool _browserOpened;
         private bool _fadingOut;
         private float _fadeOutStartSec;
         private bool _cancelled;
 
         internal int ResultCode { get; private set; }
         internal string ErrorDetail { get; private set; }
+        internal bool Cancelled { get { return _cancelled; } }
 
-        internal SplashForm(string version, string targetUrl, bool openBrowser, bool hasPendingUpdate,
+        internal SplashForm(string version, string targetUrl, bool hasPendingUpdate,
                             bool alreadyRunning, Process engineProc, StringBuilder errBuf)
         {
             _version = version;
             _targetUrl = targetUrl;
-            _openBrowser = openBrowser;
             _hasPendingUpdate = hasPendingUpdate;
             _alreadyRunning = alreadyRunning;
             _engineProc = engineProc;
             _errBuf = errBuf;
             _emblem = LoadEmbeddedEmblem();
 
-            // Deterministic floating neon dust particles
             var rng = new Random(60602026);
-            _particles = new float[26, 4]; // x, y, speed, size
+            _particles = new float[26, 4];
             for (int i = 0; i < 26; i++)
             {
                 _particles[i, 0] = (float)(rng.NextDouble() * W);
@@ -108,7 +143,7 @@ namespace ViceCustomLauncher
             ClientSize = new Size(W, H);
             BackColor = Color.FromArgb(6, 8, 16);
             ShowInTaskbar = true;
-            Text = "Vice Custom";
+            Text = "Vice Custom — Starting";
             TopMost = true;
             DoubleBuffered = true;
             Opacity = 0.0;
@@ -123,9 +158,7 @@ namespace ViceCustomLauncher
             catch { }
 
             using (var rpath = CreateRoundedRect(new RectangleF(0, 0, W, H), CORNER))
-            {
                 Region = new Region(rpath);
-            }
 
             MouseDown += OnSplashMouseDown;
             KeyDown += (s, e) =>
@@ -140,7 +173,7 @@ namespace ViceCustomLauncher
             if (_alreadyRunning)
             {
                 _serverReady = true;
-                _statusText = "STUDIO ALREADY ACTIVE · OPENING BROWSER";
+                _statusText = "STUDIO ALREADY ACTIVE · OPENING WINDOW";
                 _targetProgress = 1.0f;
             }
             else if (_hasPendingUpdate)
@@ -165,7 +198,6 @@ namespace ViceCustomLauncher
         private void OnSplashMouseDown(object sender, MouseEventArgs e)
         {
             if (e.Button != MouseButtons.Left) return;
-            // Subtle close hotspot in top-right corner
             if (e.X >= W - 40 && e.Y <= 40)
             {
                 _cancelled = true;
@@ -187,7 +219,6 @@ namespace ViceCustomLauncher
                 if (_engineProc != null && _engineProc.HasExited)
                 {
                     int code = _engineProc.ExitCode;
-                    // Check if another instance became reachable (e.g. second launch)
                     if (ProbeHealth(healthUrl, 600))
                     {
                         _serverReady = true;
@@ -200,7 +231,6 @@ namespace ViceCustomLauncher
                         _failReason = _errBuf != null ? _errBuf.ToString().Trim() : "";
                         return;
                     }
-                    // Exited 0 cleanly (e.g. already_running delegated)
                     _serverReady = true;
                     return;
                 }
@@ -211,14 +241,10 @@ namespace ViceCustomLauncher
                     return;
                 }
 
-                Thread.Sleep(160);
+                Thread.Sleep(140);
             }
 
-            if (!_cancelled)
-            {
-                // If process is still alive after timeout, still open browser so user sees any status
-                _serverReady = true;
-            }
+            if (!_cancelled) _serverReady = true;
         }
 
         internal static bool ProbeHealth(string url, int timeoutMs)
@@ -231,14 +257,9 @@ namespace ViceCustomLauncher
                 req.ReadWriteTimeout = timeoutMs;
                 req.Proxy = null;
                 using (var resp = (HttpWebResponse)req.GetResponse())
-                {
                     return (int)resp.StatusCode >= 200 && (int)resp.StatusCode < 500;
-                }
             }
-            catch
-            {
-                return false;
-            }
+            catch { return false; }
         }
 
         private void OnTick(object sender, EventArgs e)
@@ -254,24 +275,19 @@ namespace ViceCustomLauncher
                 return;
             }
 
-            // Smooth entrance fade-in
             if (!_fadingOut)
             {
-                double targetOp = Math.Min(1.0, t / 0.24);
+                double targetOp = Math.Min(1.0, t / 0.22);
                 if (Math.Abs(Opacity - targetOp) > 0.01) Opacity = targetOp;
             }
 
-            float minShowSec = _alreadyRunning ? 0.65f : 1.35f;
+            float minShowSec = _alreadyRunning ? 0.55f : 1.30f;
 
             if (_serverReady)
             {
                 _targetProgress = 1.0f;
                 if (t >= minShowSec * 0.65f)
-                {
-                    _statusText = _openBrowser
-                        ? "STUDIO READY · OPENING IN BROWSER"
-                        : "STUDIO READY · ENGINE ONLINE";
-                }
+                    _statusText = "STUDIO READY · LAUNCHING DESKTOP APP";
             }
             else
             {
@@ -303,19 +319,6 @@ namespace ViceCustomLauncher
 
             if (_serverReady && t >= minShowSec && _progress >= 0.995f && !_fadingOut)
             {
-                if (_openBrowser && !_browserOpened)
-                {
-                    _browserOpened = true;
-                    try
-                    {
-                        Process.Start(new ProcessStartInfo
-                        {
-                            FileName = _targetUrl,
-                            UseShellExecute = true
-                        });
-                    }
-                    catch { }
-                }
                 _fadingOut = true;
                 _fadeOutStartSec = t;
             }
@@ -323,7 +326,7 @@ namespace ViceCustomLauncher
             if (_fadingOut)
             {
                 float dt = t - _fadeOutStartSec;
-                double op = Math.Max(0.0, 1.0 - dt / 0.28);
+                double op = Math.Max(0.0, 1.0 - dt / 0.24);
                 Opacity = op;
                 if (op <= 0.01)
                 {
@@ -376,26 +379,18 @@ namespace ViceCustomLauncher
             g.PixelOffsetMode = PixelOffsetMode.HighQuality;
             g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
 
-            // 1. Deep Leonida Midnight Obsidian canvas
             using (var bg = new LinearGradientBrush(
                 new PointF(0, 0), new PointF(w, h),
                 Color.FromArgb(6, 9, 18), Color.FromArgb(14, 12, 30)))
             {
-                var blend = new ColorBlend(3)
+                bg.InterpolationColors = new ColorBlend(3)
                 {
-                    Colors = new[]
-                    {
-                        Color.FromArgb(6, 9, 18),
-                        Color.FromArgb(12, 16, 32),
-                        Color.FromArgb(19, 11, 30)
-                    },
+                    Colors = new[] { Color.FromArgb(6, 9, 18), Color.FromArgb(12, 16, 32), Color.FromArgb(19, 11, 30) },
                     Positions = new[] { 0f, 0.55f, 1f }
                 };
-                bg.InterpolationColors = blend;
                 g.FillRectangle(bg, 0, 0, w, h);
             }
 
-            // 2. Breathing Leonida dual-tone neon atmospheric glows
             float drift = (float)Math.Sin(t * 1.4f) * 18f;
             float pulse = 0.85f + 0.15f * (float)Math.Sin(t * 2.3f);
 
@@ -403,12 +398,11 @@ namespace ViceCustomLauncher
             DrawRadialGlow(g, w - 95 - drift, h - 78, 250, Color.FromArgb((int)(56 * pulse), 38, 230, 216));
             DrawRadialGlow(g, w * 0.52f, 44, 190, Color.FromArgb((int)(30 * pulse), 255, 168, 67));
 
-            // 3. Animated scrolling Leonida neon highway perspective grid
+            // Animated scrolling Leonida neon highway perspective grid
             float horizonY = h - 108f;
             float gridDepth = h - horizonY;
             using (var gridPen = new Pen(Color.FromArgb(24, 38, 230, 216), 1f))
             {
-                // Continuously scrolling horizontal perspective strips (quadratic depth projection)
                 int stripCount = 6;
                 float scroll = (t * 0.65f) % 1.0f;
                 for (int s = 0; s < stripCount; s++)
@@ -419,17 +413,11 @@ namespace ViceCustomLauncher
                     using (var rp = new Pen(Color.FromArgb(alpha, 255, 42, 133), 1f + u * 0.5f))
                         g.DrawLine(rp, 0, horizonY + dy, w, horizonY + dy);
                 }
-                // Perspective radiating lanes
                 float cx = w * 0.5f;
                 for (int i = -6; i <= 6; i++)
-                {
-                    float topX = cx + i * 38f;
-                    float botX = cx + i * 110f;
-                    g.DrawLine(gridPen, topX, horizonY, botX, h);
-                }
+                    g.DrawLine(gridPen, cx + i * 38f, horizonY, cx + i * 110f, h);
             }
 
-            // Soft horizon bloom line
             using (var hline = new LinearGradientBrush(new PointF(0, horizonY), new PointF(w, horizonY),
                 Color.FromArgb(0, 255, 42, 133), Color.FromArgb(0, 38, 230, 216)))
             {
@@ -437,10 +425,8 @@ namespace ViceCustomLauncher
                 {
                     Colors = new[]
                     {
-                        Color.FromArgb(0, 255, 42, 133),
-                        Color.FromArgb(75, 255, 42, 133),
-                        Color.FromArgb(90, 255, 180, 67),
-                        Color.FromArgb(75, 38, 230, 216),
+                        Color.FromArgb(0, 255, 42, 133), Color.FromArgb(75, 255, 42, 133),
+                        Color.FromArgb(90, 255, 180, 67), Color.FromArgb(75, 38, 230, 216),
                         Color.FromArgb(0, 38, 230, 216)
                     },
                     Positions = new[] { 0f, 0.22f, 0.5f, 0.78f, 1f }
@@ -449,7 +435,6 @@ namespace ViceCustomLauncher
                     g.DrawLine(hp, 0, horizonY, w, horizonY);
             }
 
-            // 4. Floating neon dust particles
             for (int i = 0; i < particles.GetLength(0); i++)
             {
                 float px = particles[i, 0];
@@ -464,87 +449,45 @@ namespace ViceCustomLauncher
                     g.FillEllipse(pb, px, py, sz, sz);
             }
 
-            // 5. Subtle diagonal glass specular reflection
             using (var sheenPath = new GraphicsPath())
             {
-                sheenPath.AddPolygon(new[]
-                {
-                    new PointF(0, 0),
-                    new PointF(w * 0.54f, 0),
-                    new PointF(w * 0.28f, h * 0.52f),
-                    new PointF(0, h * 0.34f)
-                });
+                sheenPath.AddPolygon(new[] { new PointF(0, 0), new PointF(w * 0.54f, 0), new PointF(w * 0.28f, h * 0.52f), new PointF(0, h * 0.34f) });
                 using (var sb = new LinearGradientBrush(new PointF(0, 0), new PointF(w * 0.4f, h * 0.4f),
                     Color.FromArgb(14, 255, 255, 255), Color.FromArgb(0, 255, 255, 255)))
-                {
                     g.FillPath(sb, sheenPath);
-                }
             }
 
-            // 6. Top neon horizon accent bar
             using (var topBar = new LinearGradientBrush(new PointF(0, 0), new PointF(w, 0),
                 Color.FromArgb(255, 42, 133), Color.FromArgb(38, 230, 216)))
             {
                 topBar.InterpolationColors = new ColorBlend(4)
                 {
-                    Colors = new[]
-                    {
-                        Color.FromArgb(255, 42, 133),
-                        Color.FromArgb(255, 94, 91),
-                        Color.FromArgb(255, 180, 67),
-                        Color.FromArgb(38, 230, 216)
-                    },
+                    Colors = new[] { Color.FromArgb(255, 42, 133), Color.FromArgb(255, 94, 91), Color.FromArgb(255, 180, 67), Color.FromArgb(38, 230, 216) },
                     Positions = new[] { 0f, 0.36f, 0.66f, 1f }
                 };
                 g.FillRectangle(topBar, 0, 0, w, 3.5f);
             }
 
-            // 7. Emblem + pulsing neon ring (Left hero slot)
             float ex = 44f, ey = 54f, esz = 112f;
             float ecx = ex + esz * 0.5f, ecy = ey + esz * 0.5f;
             DrawRadialGlow(g, ecx, ecy, 88f, Color.FromArgb((int)(85 * pulse), 255, 42, 133));
             DrawRadialGlow(g, ecx + 10, ecy + 8, 78f, Color.FromArgb((int)(65 * pulse), 38, 230, 216));
 
-            // Rotating dual-orbit neon arcs around icon tile
             float arcAngle = (t * 115f) % 360f;
             float counterAngle = 360f - ((t * 72f) % 360f);
-            using (var ringPen = new Pen(Color.FromArgb(185, 38, 230, 216), 2.3f))
-            {
-                ringPen.StartCap = LineCap.Round;
-                ringPen.EndCap = LineCap.Round;
+            using (var ringPen = new Pen(Color.FromArgb(185, 38, 230, 216), 2.3f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
                 g.DrawArc(ringPen, ex - 7, ey - 7, esz + 14, esz + 14, arcAngle, 110f);
-            }
-            using (var ringPen2 = new Pen(Color.FromArgb(190, 255, 42, 133), 2.3f))
-            {
-                ringPen2.StartCap = LineCap.Round;
-                ringPen2.EndCap = LineCap.Round;
+            using (var ringPen2 = new Pen(Color.FromArgb(190, 255, 42, 133), 2.3f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
                 g.DrawArc(ringPen2, ex - 7, ey - 7, esz + 14, esz + 14, arcAngle + 180f, 110f);
-            }
-            using (var outerArc = new Pen(Color.FromArgb(85, 255, 180, 67), 1.3f))
+            using (var outerArc = new Pen(Color.FromArgb(85, 255, 180, 67), 1.3f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
             {
-                outerArc.StartCap = LineCap.Round;
-                outerArc.EndCap = LineCap.Round;
                 g.DrawArc(outerArc, ex - 13, ey - 13, esz + 26, esz + 26, counterAngle, 75f);
                 g.DrawArc(outerArc, ex - 13, ey - 13, esz + 26, esz + 26, counterAngle + 180f, 75f);
             }
 
-            if (emblem != null)
-            {
-                g.DrawImage(emblem, ex, ey, esz, esz);
-            }
-            else
-            {
-                using (var tile = CreateRoundedRect(new RectangleF(ex, ey, esz, esz), 22))
-                using (var tb = new LinearGradientBrush(new PointF(ex, ey), new PointF(ex + esz, ey + esz),
-                    Color.FromArgb(255, 42, 133), Color.FromArgb(38, 230, 216)))
-                {
-                    g.FillPath(tb, tile);
-                }
-            }
+            if (emblem != null) g.DrawImage(emblem, ex, ey, esz, esz);
 
-            // 8. Brand typography (Right of emblem)
             float tx = 182f;
-            // Live eyebrow with pulsing dot
             int dotAlpha = (int)(160 + 95 * Math.Sin(t * 5.0f));
             using (var dotB = new SolidBrush(Color.FromArgb(dotAlpha, 38, 230, 216)))
                 g.FillEllipse(dotB, tx + 2, 62, 7, 7);
@@ -553,14 +496,12 @@ namespace ViceCustomLauncher
             using (var ebBrush = new SolidBrush(Color.FromArgb(225, 38, 230, 216)))
                 g.DrawString("LEONIDA SAVE STUDIO", eyebrowFont, ebBrush, tx + 15, 58);
 
-            // Main Hero Title: VICE (chrome white) + CUSTOM (sunset-to-cyan gradient)
             using (var titleFont = new Font("Segoe UI", 31f, FontStyle.Bold | FontStyle.Italic))
             {
                 string part1 = "VICE";
                 string part2 = "CUSTOM";
                 SizeF s1 = g.MeasureString(part1, titleFont, PointF.Empty, StringFormat.GenericTypographic);
 
-                // Subtle neon shadow
                 using (var sh1 = new SolidBrush(Color.FromArgb(95, 255, 42, 133)))
                     g.DrawString(part1, titleFont, sh1, tx + 2, 81, StringFormat.GenericTypographic);
                 using (var chrome = new LinearGradientBrush(new PointF(tx, 78), new PointF(tx, 126),
@@ -575,12 +516,7 @@ namespace ViceCustomLauncher
                 {
                     neonTxt.InterpolationColors = new ColorBlend(3)
                     {
-                        Colors = new[]
-                        {
-                            Color.FromArgb(255, 68, 152),
-                            Color.FromArgb(255, 176, 82),
-                            Color.FromArgb(38, 230, 216)
-                        },
+                        Colors = new[] { Color.FromArgb(255, 68, 152), Color.FromArgb(255, 176, 82), Color.FromArgb(38, 230, 216) },
                         Positions = new[] { 0f, 0.48f, 1f }
                     };
                     g.DrawString(part2, titleFont, neonTxt, x2, 79, StringFormat.GenericTypographic);
@@ -591,20 +527,17 @@ namespace ViceCustomLauncher
             using (var subBrush = new SolidBrush(Color.FromArgb(205, 192, 206, 230)))
                 g.DrawString("GTA VI Story Save Editor  ·  PS5 & Xbox", subFont, subBrush, tx + 1, 132);
 
-            // Sleek glass badges (Version + Engine mode)
             DrawBadge(g, tx + 1, 160, "v" + version, Color.FromArgb(46, 255, 42, 133),
                       Color.FromArgb(145, 255, 92, 160), Color.FromArgb(255, 224, 238));
-            DrawBadge(g, tx + 76, 160, "WINDOWS x64", Color.FromArgb(32, 38, 230, 216),
+            DrawBadge(g, tx + 76, 160, "DESKTOP APP", Color.FromArgb(32, 38, 230, 216),
                       Color.FromArgb(120, 38, 230, 216), Color.FromArgb(186, 248, 244));
             DrawBadge(g, tx + 186, 160, "LOCAL ENGINE", Color.FromArgb(28, 255, 180, 67),
                       Color.FromArgb(115, 255, 180, 67), Color.FromArgb(255, 232, 188));
 
-            // Subtle close glyph top-right
             using (var closeFont = new Font("Segoe UI", 11f, FontStyle.Regular))
             using (var closeBrush = new SolidBrush(Color.FromArgb(115, 186, 200, 226)))
                 g.DrawString("×", closeFont, closeBrush, w - 28, 10);
 
-            // 9. Smoked-Glass Telemetry & Progress Dock
             var dockRect = new RectangleF(28, h - 114, w - 56, 72);
             using (var dockPath = CreateRoundedRect(dockRect, 14))
             using (var dockFill = new SolidBrush(Color.FromArgb(185, 9, 13, 25)))
@@ -614,7 +547,6 @@ namespace ViceCustomLauncher
                 g.DrawPath(dockBorder, dockPath);
             }
 
-            // Status label + animated dots + percent
             int pct = Math.Max(0, Math.Min(100, (int)Math.Round(progress * 100f)));
             int dots = ((int)(t * 3.0f)) % 4;
             string liveStatus = pct >= 100 ? statusText : statusText + new string('.', dots);
@@ -631,7 +563,6 @@ namespace ViceCustomLauncher
                 g.DrawString(pctStr, pctFont, pctBrush, dockRect.Right - ps.Width - 14, dockRect.Y + 13);
             }
 
-            // Track + glowing neon gradient bar + moving specular highlight
             var trackRect = new RectangleF(dockRect.X + 16, dockRect.Y + 42, dockRect.Width - 32, 10);
             using (var trackPath = CreateRoundedRect(trackRect, 5))
             using (var trackFill = new SolidBrush(Color.FromArgb(220, 18, 24, 42)))
@@ -640,14 +571,11 @@ namespace ViceCustomLauncher
             float fillW = Math.Max(14f, trackRect.Width * Math.Max(0.02f, Math.Min(1.0f, progress)));
             var fillRect = new RectangleF(trackRect.X, trackRect.Y, fillW, trackRect.Height);
 
-            // Soft bloom underneath the bar
             using (var bloomPath = CreateRoundedRect(new RectangleF(fillRect.X - 2, fillRect.Y - 3, fillRect.Width + 4, fillRect.Height + 6), 7))
             using (var bloomBrush = new LinearGradientBrush(
                 new PointF(trackRect.X, 0), new PointF(trackRect.Right, 0),
                 Color.FromArgb(52, 255, 42, 133), Color.FromArgb(52, 38, 230, 216)))
-            {
                 g.FillPath(bloomBrush, bloomPath);
-            }
 
             using (var fillPath = CreateRoundedRect(fillRect, 5))
             using (var barGrad = new LinearGradientBrush(
@@ -656,18 +584,11 @@ namespace ViceCustomLauncher
             {
                 barGrad.InterpolationColors = new ColorBlend(4)
                 {
-                    Colors = new[]
-                    {
-                        Color.FromArgb(255, 42, 133),
-                        Color.FromArgb(255, 94, 91),
-                        Color.FromArgb(255, 180, 67),
-                        Color.FromArgb(38, 230, 216)
-                    },
+                    Colors = new[] { Color.FromArgb(255, 42, 133), Color.FromArgb(255, 94, 91), Color.FromArgb(255, 180, 67), Color.FromArgb(38, 230, 216) },
                     Positions = new[] { 0f, 0.35f, 0.68f, 1f }
                 };
                 g.FillPath(barGrad, fillPath);
 
-                // Sliding specular shimmer inside the active fill
                 var oldClip = g.Clip;
                 g.SetClip(fillPath, CombineMode.Intersect);
                 float shimmerX = trackRect.X - 70f + ((t * 230f) % (trackRect.Width + 140f));
@@ -677,12 +598,7 @@ namespace ViceCustomLauncher
                 {
                     shimmer.InterpolationColors = new ColorBlend(3)
                     {
-                        Colors = new[]
-                        {
-                            Color.FromArgb(0, 255, 255, 255),
-                            Color.FromArgb(130, 255, 255, 255),
-                            Color.FromArgb(0, 255, 255, 255)
-                        },
+                        Colors = new[] { Color.FromArgb(0, 255, 255, 255), Color.FromArgb(130, 255, 255, 255), Color.FromArgb(0, 255, 255, 255) },
                         Positions = new[] { 0f, 0.5f, 1f }
                     };
                     g.FillRectangle(shimmer, shimmerX, fillRect.Y, 70f, fillRect.Height);
@@ -690,7 +606,6 @@ namespace ViceCustomLauncher
                 g.Clip = oldClip;
             }
 
-            // Glowing animated energy flare riding the leading edge of the progress bar
             if (progress > 0.03f && progress < 0.999f)
             {
                 float tipX = fillRect.Right;
@@ -700,24 +615,20 @@ namespace ViceCustomLauncher
                     g.FillEllipse(coreB, tipX - 3.5f, tipY - 3.5f, 7f, 7f);
             }
 
-            // 10. Subtle Attribution & Repo Footer
             using (var fFont = new Font("Segoe UI", 8f, FontStyle.Regular))
             using (var fBrush = new SolidBrush(Color.FromArgb(145, 146, 162, 192)))
             {
                 g.DrawString("Based on Save Garage by NotHGM", fFont, fBrush, 30, h - 29);
-                string repo = "github.com/NexusRisen/Vice-Custom";
+                string repo = "discord.gg/vicecustom";
                 SizeF rs = g.MeasureString(repo, fFont);
                 g.DrawString(repo, fFont, fBrush, w - rs.Width - 28, h - 29);
             }
 
-            // 11. Crisp Outer Neon Bezel Rim
             using (var rimPath = CreateRoundedRect(new RectangleF(1f, 1f, w - 2.5f, h - 2.5f), CORNER - 1))
             using (var rimGrad = new LinearGradientBrush(new PointF(0, 0), new PointF(w, h),
                 Color.FromArgb(155, 255, 42, 133), Color.FromArgb(155, 38, 230, 216)))
             using (var rimPen = new Pen(rimGrad, 1.6f))
-            {
                 g.DrawPath(rimPen, rimPath);
-            }
         }
 
         private static void DrawRadialGlow(Graphics g, float cx, float cy, float radius, Color centerColor)
@@ -768,11 +679,8 @@ namespace ViceCustomLauncher
         {
             try
             {
-                var asm = Assembly.GetExecutingAssembly();
-                using (var s = asm.GetManifestResourceStream("vc-icon.png"))
-                {
+                using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("vc-icon.png"))
                     if (s != null) return Image.FromStream(s);
-                }
             }
             catch { }
             return null;
@@ -789,8 +697,184 @@ namespace ViceCustomLauncher
         }
     }
 
+    // Separate class so Microsoft.Web.WebView2 types are only JIT-loaded AFTER AssemblyResolve + SetDllDirectory run.
+    internal sealed class StudioWindow : Form
+    {
+        private readonly string _url;
+        private readonly string _originPrefix;
+        private readonly WebView2 _web;
+        private bool _isFullScreen;
+        private FormWindowState _prevState;
+
+        internal StudioWindow(string url, string version)
+        {
+            _url = url;
+            _originPrefix = url.TrimEnd('/') + "/";
+
+            Text = "Vice Custom";
+            BackColor = Color.FromArgb(6, 9, 18);
+            StartPosition = FormStartPosition.CenterScreen;
+            MinimumSize = new Size(920, 620);
+
+            var area = Screen.PrimaryScreen.WorkingArea;
+            int winW = Math.Min(1460, Math.Max(1040, area.Width - 60));
+            int winH = Math.Min(940, Math.Max(680, area.Height - 50));
+            ClientSize = new Size(winW, winH);
+            KeyPreview = true;
+
+            try
+            {
+                using (var ico = Icon.ExtractAssociatedIcon(Assembly.GetExecutingAssembly().Location))
+                {
+                    if (ico != null) Icon = (Icon)ico.Clone();
+                }
+            }
+            catch { }
+
+            _web = new WebView2
+            {
+                Dock = DockStyle.Fill,
+                DefaultBackgroundColor = Color.FromArgb(6, 9, 18)
+            };
+            Controls.Add(_web);
+
+            HandleCreated += (s, e) => NativeWin.ApplyDarkTitleBar(Handle);
+            Load += OnWindowLoad;
+            KeyDown += OnKeyDown;
+        }
+
+        private void OnKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.KeyCode == Keys.F11)
+            {
+                _isFullScreen = !_isFullScreen;
+                if (_isFullScreen)
+                {
+                    _prevState = WindowState;
+                    FormBorderStyle = FormBorderStyle.None;
+                    WindowState = FormWindowState.Maximized;
+                }
+                else
+                {
+                    FormBorderStyle = FormBorderStyle.Sizable;
+                    WindowState = _prevState;
+                    NativeWin.ApplyDarkTitleBar(Handle);
+                }
+                e.Handled = true;
+            }
+        }
+
+        private async void OnWindowLoad(object sender, EventArgs e)
+        {
+            try
+            {
+                string userData = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "ViceCustom", "webview2");
+                Directory.CreateDirectory(userData);
+
+                var env = await CoreWebView2Environment.CreateAsync(null, userData);
+                await _web.EnsureCoreWebView2Async(env);
+
+                var core = _web.CoreWebView2;
+                core.Settings.IsStatusBarEnabled = false;
+                core.Settings.AreDefaultContextMenusEnabled = true;
+                core.Settings.AreBrowserAcceleratorKeysEnabled = true;
+                core.Settings.IsZoomControlEnabled = true;
+
+                // Keep Vice Custom inside this native desktop window; open external links (PayPal, Stripe, Discord, GitHub, GarlicSaves) in system browser.
+                core.NewWindowRequested += (s, args) =>
+                {
+                    string uri = args.Uri ?? "";
+                    if (!string.IsNullOrEmpty(uri) && !IsLocalAppUrl(uri))
+                    {
+                        args.Handled = true;
+                        OpenExternal(uri);
+                    }
+                    else if (!string.IsNullOrEmpty(uri))
+                    {
+                        args.Handled = true;
+                        core.Navigate(uri);
+                    }
+                };
+
+                core.NavigationStarting += (s, args) =>
+                {
+                    string uri = args.Uri ?? "";
+                    if (!string.IsNullOrEmpty(uri) &&
+                        (uri.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+                         uri.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) &&
+                        !IsLocalAppUrl(uri))
+                    {
+                        args.Cancel = true;
+                        OpenExternal(uri);
+                    }
+                };
+
+                core.WindowCloseRequested += (s, args) => Close();
+                core.Navigate(_url);
+            }
+            catch
+            {
+                // Fallback if WebView2 Runtime is unavailable on an older PC
+                FallbackShell.LaunchAppWindow(_url);
+                Close();
+            }
+        }
+
+        private bool IsLocalAppUrl(string uri)
+        {
+            return uri.StartsWith(_originPrefix, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(uri.TrimEnd('/'), _url.TrimEnd('/'), StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static void OpenExternal(string uri)
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo { FileName = uri, UseShellExecute = true });
+            }
+            catch { }
+        }
+    }
+
+    internal static class FallbackShell
+    {
+        internal static void LaunchAppWindow(string url)
+        {
+            string[] candidates =
+            {
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), @"Microsoft\Edge\Application\msedge.exe"),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"Microsoft\Edge\Application\msedge.exe"),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"Google\Chrome\Application\chrome.exe"),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), @"Google\Chrome\Application\chrome.exe"),
+            };
+            string profile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ViceCustom", "app-shell");
+            foreach (string exe in candidates)
+            {
+                if (File.Exists(exe))
+                {
+                    try
+                    {
+                        Process.Start(new ProcessStartInfo
+                        {
+                            FileName = exe,
+                            Arguments = "--app=\"" + url + "\" --user-data-dir=\"" + profile + "\" --window-size=1440,920",
+                            UseShellExecute = false
+                        });
+                        return;
+                    }
+                    catch { }
+                }
+            }
+            try { Process.Start(new ProcessStartInfo { FileName = url, UseShellExecute = true }); } catch { }
+        }
+    }
+
     internal static class Program
     {
+        private static string _webviewDir;
+
         private static string QuoteArg(string arg)
         {
             if (string.IsNullOrEmpty(arg)) return "\"\"";
@@ -800,25 +884,9 @@ namespace ViceCustomLauncher
             int backslashes = 0;
             foreach (char c in arg)
             {
-                if (c == '\\')
-                {
-                    backslashes++;
-                }
-                else if (c == '"')
-                {
-                    sb.Append('\\', backslashes * 2 + 1);
-                    sb.Append('"');
-                    backslashes = 0;
-                }
-                else
-                {
-                    if (backslashes > 0)
-                    {
-                        sb.Append('\\', backslashes);
-                        backslashes = 0;
-                    }
-                    sb.Append(c);
-                }
+                if (c == '\\') backslashes++;
+                else if (c == '"') { sb.Append('\\', backslashes * 2 + 1); sb.Append('"'); backslashes = 0; }
+                else { if (backslashes > 0) { sb.Append('\\', backslashes); backslashes = 0; } sb.Append(c); }
             }
             if (backslashes > 0) sb.Append('\\', backslashes * 2);
             sb.Append('"');
@@ -828,8 +896,38 @@ namespace ViceCustomLauncher
         private static string AppVersionString()
         {
             var v = Assembly.GetExecutingAssembly().GetName().Version;
-            if (v == null) return "1.0.0";
-            return v.Major + "." + v.Minor + "." + v.Build;
+            return v == null ? "1.1.0" : (v.Major + "." + v.Minor + "." + v.Build);
+        }
+
+        private static void WireWebViewLoader(string appDir)
+        {
+            _webviewDir = Path.Combine(appDir, "webview2");
+            if (Directory.Exists(_webviewDir))
+            {
+                try { NativeWin.SetDllDirectory(_webviewDir); } catch { }
+                AppDomain.CurrentDomain.AssemblyResolve += (s, args) =>
+                {
+                    string name = new AssemblyName(args.Name).Name + ".dll";
+                    string path = Path.Combine(_webviewDir, name);
+                    return File.Exists(path) ? Assembly.LoadFrom(path) : null;
+                };
+            }
+        }
+
+        private static bool RunNativeDesktopWindow(string url, string version)
+        {
+            try
+            {
+                using (var win = new StudioWindow(url, version))
+                {
+                    Application.Run(win);
+                }
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
         }
 
         [STAThread]
@@ -843,7 +941,6 @@ namespace ViceCustomLauncher
 
                 string version = AppVersionString();
 
-                // Headless preview render helper for QA screenshot inspection
                 if (args.Length >= 2 && args[0] == "--render-splash")
                 {
                     SplashForm.RenderPreviewPng(args[1], version);
@@ -859,15 +956,10 @@ namespace ViceCustomLauncher
                 bool hasPendingUpdate = Directory.Exists(Path.Combine(exeDir, ".update", "staged"))
                                      || File.Exists(Path.Combine(exeDir, ".update", "pending.json"));
 
-                // Recover from an interrupted update before starting Python
                 if (!File.Exists(mainPy) && File.Exists(Path.Combine(backupEngine, "main.py")))
                 {
-                    try
-                    {
-                        if (!Directory.Exists(engineDir))
-                            Directory.Move(backupEngine, engineDir);
-                    }
-                    catch { /* bootstrap.py handles full journal recovery */ }
+                    try { if (!Directory.Exists(engineDir)) Directory.Move(backupEngine, engineDir); }
+                    catch { }
                 }
 
                 string pythonExe = Path.Combine(appDir, "python", "python.exe");
@@ -875,18 +967,16 @@ namespace ViceCustomLauncher
                 {
                     MessageBox.Show(
                         "Vice Custom could not find its app folder.\n\n" +
-                        "Please extract the entire ViceCustom folder (or run the Vice Custom Installer) " +
+                        "Please extract the entire ViceCustom folder (or run ViceCustom Setup) " +
                         "so ViceCustom.exe stays next to the app\\ folder.",
-                        "Vice Custom",
-                        MessageBoxButtons.OK,
-                        MessageBoxIcon.Error
-                    );
+                        "Vice Custom", MessageBoxButtons.OK, MessageBoxIcon.Error);
                     return 1;
                 }
 
                 bool isHelp = false;
                 bool userNoBrowser = false;
                 bool noSplash = false;
+                bool forceBrowser = false;
                 string port = Environment.GetEnvironmentVariable("SAVEGARAGE_PORT") ?? "7283";
                 string host = Environment.GetEnvironmentVariable("SAVEGARAGE_HOST") ?? "127.0.0.1";
                 var passArgs = new List<string>();
@@ -896,6 +986,7 @@ namespace ViceCustomLauncher
                     string a = args[i];
                     if (a == "--help" || a == "-h") { isHelp = true; passArgs.Add(a); continue; }
                     if (a == "--no-splash") { noSplash = true; continue; }
+                    if (a == "--browser") { forceBrowser = true; continue; }
                     if (a == "--no-browser") { userNoBrowser = true; passArgs.Add(a); continue; }
                     if (a == "--port" && i + 1 < args.Length) { port = args[i + 1]; passArgs.Add(a); passArgs.Add(args[++i]); continue; }
                     if (a == "--host" && i + 1 < args.Length) { host = args[i + 1]; passArgs.Add(a); passArgs.Add(args[++i]); continue; }
@@ -938,9 +1029,22 @@ namespace ViceCustomLauncher
                     }
                 }
 
-                bool showSplash = !noSplash && !userNoBrowser;
+                // If native Vice Custom desktop window is already open, focus it instead of opening a second copy
+                bool useNativeWindow = !userNoBrowser && !forceBrowser;
+                if (useNativeWindow && !hasPendingUpdate)
+                {
+                    IntPtr existing = NativeWin.FindWindow(null, "Vice Custom");
+                    if (existing != IntPtr.Zero)
+                    {
+                        NativeWin.ShowWindow(existing, NativeWin.SW_RESTORE);
+                        NativeWin.SetForegroundWindow(existing);
+                        return 0;
+                    }
+                }
 
-                // Check if Vice Custom is already serving on this port
+                WireWebViewLoader(appDir);
+
+                bool showSplash = !noSplash && !userNoBrowser;
                 bool alreadyRunning = !hasPendingUpdate && SplashForm.ProbeHealth(targetUrl + "api/state", 300);
 
                 var errBuf = new StringBuilder();
@@ -948,20 +1052,10 @@ namespace ViceCustomLauncher
 
                 if (!alreadyRunning)
                 {
-                    var pyArgs = new List<string> { QuoteArg(mainPy) };
-                    // When splash is shown, launcher opens browser cleanly after splash finishes;
-                    // otherwise pass --open unless user asked for --no-browser.
-                    if (showSplash)
-                    {
-                        pyArgs.Add("--no-browser");
-                    }
-                    else if (!userNoBrowser)
-                    {
-                        pyArgs.Add("--open");
-                    }
+                    var pyArgs = new List<string> { QuoteArg(mainPy), "--no-browser" };
                     foreach (string a in passArgs)
                     {
-                        if (showSplash && a == "--open") continue;
+                        if (a == "--open" || a == "--no-browser") continue;
                         pyArgs.Add(QuoteArg(a));
                     }
 
@@ -972,11 +1066,18 @@ namespace ViceCustomLauncher
                         WorkingDirectory = appDir,
                         UseShellExecute = false,
                         CreateNoWindow = true,
-                        RedirectStandardError = true
+                        RedirectStandardError = true,
+                        RedirectStandardInput = useNativeWindow
                     };
                     psi.EnvironmentVariables["SAVEGARAGE_DESKTOP"] = "1";
                     psi.EnvironmentVariables["VICECUSTOM_DESKTOP"] = "1";
-                    if (!userNoBrowser)
+                    if (useNativeWindow)
+                    {
+                        // Owned desktop window: engine auto-exits when window closes (stdin lifeline) & skips locked exe on update
+                        psi.EnvironmentVariables["SAVEGARAGE_SHELL"] = "windows/" + version;
+                        psi.EnvironmentVariables["SAVEGARAGE_LIFELINE"] = "stdin";
+                    }
+                    else if (!userNoBrowser)
                     {
                         psi.EnvironmentVariables.Remove("SAVEGARAGE_NO_BROWSER");
                     }
@@ -997,48 +1098,71 @@ namespace ViceCustomLauncher
                     proc.BeginErrorReadLine();
                 }
 
-                if (showSplash)
+                try
                 {
-                    using (var splash = new SplashForm(version, targetUrl, true, hasPendingUpdate,
-                                                       alreadyRunning, proc, errBuf))
+                    if (showSplash)
                     {
-                        Application.Run(splash);
-                        if (splash.ResultCode != 0)
+                        using (var splash = new SplashForm(version, targetUrl, hasPendingUpdate,
+                                                           alreadyRunning, proc, errBuf))
                         {
-                            MessageBox.Show(
-                                "Vice Custom exited unexpectedly (code " + splash.ResultCode + ").\n\n" +
-                                (string.IsNullOrEmpty(splash.ErrorDetail)
-                                    ? "Check your data folder logs for details."
-                                    : splash.ErrorDetail),
-                                "Vice Custom",
-                                MessageBoxButtons.OK,
-                                MessageBoxIcon.Error
-                            );
-                            return splash.ResultCode;
+                            Application.Run(splash);
+                            if (splash.Cancelled) return 0;
+                            if (splash.ResultCode != 0)
+                            {
+                                MessageBox.Show(
+                                    "Vice Custom exited unexpectedly (code " + splash.ResultCode + ").\n\n" +
+                                    (string.IsNullOrEmpty(splash.ErrorDetail)
+                                        ? "Check your data folder logs for details."
+                                        : splash.ErrorDetail),
+                                    "Vice Custom", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                                return splash.ResultCode;
+                            }
                         }
                     }
-                    // Splash finished & browser launched: exit immediately so ViceCustom.exe is unlocked for self-updates.
+
+                    if (userNoBrowser)
+                    {
+                        if (proc != null && proc.WaitForExit(2500) && proc.ExitCode != 0)
+                        {
+                            string detail = errBuf.ToString().Trim();
+                            MessageBox.Show(
+                                "Vice Custom exited unexpectedly (code " + proc.ExitCode + ").\n\n" +
+                                (string.IsNullOrEmpty(detail) ? "Check your data folder logs for details." : detail),
+                                "Vice Custom", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                            return proc.ExitCode;
+                        }
+                        return 0;
+                    }
+
+                    if (forceBrowser)
+                    {
+                        Process.Start(new ProcessStartInfo { FileName = targetUrl, UseShellExecute = true });
+                        return 0;
+                    }
+
+                    // Open Vice Custom inside its own native dark-obsidian WebView2 Desktop Application window!
+                    bool ranNative = File.Exists(Path.Combine(appDir, "webview2", "Microsoft.Web.WebView2.WinForms.dll"))
+                                  && RunNativeDesktopWindow(targetUrl, version);
+                    if (!ranNative)
+                    {
+                        FallbackShell.LaunchAppWindow(targetUrl);
+                    }
                     return 0;
                 }
-
-                // Headless / --no-browser / --no-splash mode
-                if (proc != null && proc.WaitForExit(2500))
+                finally
                 {
-                    int code = proc.ExitCode;
-                    if (code != 0)
+                    // Closing the native desktop window closes stdin so engine/app.py exits cleanly via lifeline_watch
+                    if (useNativeWindow && proc != null)
                     {
-                        string detail = errBuf.ToString().Trim();
-                        MessageBox.Show(
-                            "Vice Custom exited unexpectedly (code " + code + ").\n\n" +
-                            (string.IsNullOrEmpty(detail) ? "Check your data folder logs for details." : detail),
-                            "Vice Custom",
-                            MessageBoxButtons.OK,
-                            MessageBoxIcon.Error
-                        );
-                        return code;
+                        try { proc.StandardInput.Close(); } catch { }
+                        try
+                        {
+                            if (!proc.WaitForExit(2500)) proc.Kill();
+                        }
+                        catch { }
+                        try { proc.Dispose(); } catch { }
                     }
                 }
-                return 0;
             }
             catch (Exception ex)
             {
