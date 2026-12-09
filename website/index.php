@@ -1,0 +1,713 @@
+<?php
+declare(strict_types=1);
+
+require_once __DIR__ . '/includes/layout.php';
+
+$gh = vc_github_releases();
+$discord = vc_discord_stats();
+$garlic = vc_garlic_stats();
+
+$latest = $gh['latest'];
+$version = $latest['version'] ?? VC_FALLBACK_VERSION;
+$installerUrl = $latest['installer']['url'] ?? VC_GITHUB_RELEASES_URL;
+$installerName = $latest['installer']['name'] ?? ('ViceCustom-' . $version . '-Setup.exe');
+$installerSize = vc_format_bytes((int)($latest['installer']['size'] ?? 0));
+$portableUrl = $latest['portable']['url'] ?? VC_GITHUB_RELEASES_URL;
+$portableName = $latest['portable']['name'] ?? ('ViceCustom-' . $version . '-windows-x64.zip');
+$portableSize = vc_format_bytes((int)($latest['portable']['size'] ?? 0));
+$shaText = vc_latest_sha256_text($latest);
+
+$schema = json_encode([
+    '@context' => 'https://schema.org',
+    '@graph' => [
+        [
+            '@type' => 'WebSite',
+            'name' => VC_SITE_NAME,
+            'url' => VC_BASE_URL . '/',
+            'description' => 'Vice Custom is a free GTA VI story save editor for PS5, Xbox Series, VIctory, and Whiplash saves, built as an independent Save Garage alternative.',
+        ],
+        [
+            '@type' => 'SoftwareApplication',
+            'name' => 'Vice Custom',
+            'alternateName' => ['Vice Custom GTA VI Save Editor', 'Vice Custom Save Garage Alternative'],
+            'operatingSystem' => 'Windows 10, Windows 11, Web Browser',
+            'applicationCategory' => 'UtilitiesApplication',
+            'softwareVersion' => $version,
+            'license' => 'https://www.gnu.org/licenses/gpl-3.0.en.html',
+            'url' => VC_BASE_URL . '/',
+            'downloadUrl' => $installerUrl,
+            'image' => VC_BASE_URL . '/assets/screens/banner.png',
+            'offers' => [
+                '@type' => 'Offer',
+                'price' => '0',
+                'priceCurrency' => 'USD',
+            ],
+            'author' => [
+                '@type' => 'Person',
+                'name' => 'NexusRisen',
+                'url' => VC_GITHUB_URL,
+            ],
+        ],
+        [
+            '@type' => 'FAQPage',
+            'mainEntity' => [
+                [
+                    '@type' => 'Question',
+                    'name' => 'How is Vice Custom different from Save Garage?',
+                    'acceptedAnswer' => [
+                        '@type' => 'Answer',
+                        'text' => 'Vice Custom started from NotHGM\'s open-source Save Garage, then turned it into a proper Windows desktop app (no .bat file or loose browser tabs) with a regular Setup installer, a cleaner UI, live GarlicSaves queue tracking, 1-click Windows Firewall setup, a browser save editor, and Discord support at discord.gg/vicecustom.',
+                    ],
+                ],
+                [
+                    '@type' => 'Question',
+                    'name' => 'Can I edit GTA VI saves directly on the website?',
+                    'acceptedAnswer' => [
+                        '@type' => 'Answer',
+                        'text' => 'Yes. Head to editor.php to check any PS5, Xbox Series, VIctory, or Whiplash ASAV save (or ZIP backup), or drop in a decrypted JSAV story save to edit Lucia and Jason\'s cash, BuckMe Checking, Family Savings, and custom garage plates right in your browser.',
+                    ],
+                ],
+                [
+                    '@type' => 'Question',
+                    'name' => 'Is Vice Custom free and safe to download?',
+                    'acceptedAnswer' => [
+                        '@type' => 'Answer',
+                        'text' => 'Yes. It is completely free and open source under GNU GPL v3. Every GitHub release comes with SHA256SUMS.txt and an Ed25519 signature (SHA256SUMS.txt.sig) that the built-in updater checks before installing anything.',
+                    ],
+                ],
+                [
+                    '@type' => 'Question',
+                    'name' => 'Where do I get help if something goes wrong?',
+                    'acceptedAnswer' => [
+                        '@type' => 'Answer',
+                        'text' => 'Jump into our Discord server at https://discord.gg/vicecustom or open a GitHub issue on NexusRisen/Vice-Custom.',
+                    ],
+                ],
+            ],
+        ],
+    ],
+], JSON_UNESCAPED_SLASHES);
+
+vc_render_head([
+    'gh' => $gh,
+    'discord' => $discord,
+    'active' => 'home',
+    'path' => '/',
+    'title' => 'Vice Custom v' . $version . ' - GTA VI Save Editor for PS5, Xbox & PC | Save Garage Alternative',
+    'description' => 'Download Vice Custom v' . $version . ' or open the web save editor. Free GTA VI story save editor and Save Garage alternative with a real Windows installer, live GitHub releases, and Discord support.',
+    'schema' => $schema,
+]);
+?>
+
+<main>
+  <!-- ==================== SUNSET HERO ==================== -->
+  <section class="vc-hero">
+    <div class="vc-hero-bg-art" aria-hidden="true"></div>
+    <canvas id="vc-miami-canvas" class="vc-hero-canvas" aria-hidden="true"></canvas>
+    <div class="vc-hero-vignette" aria-hidden="true"></div>
+
+    <div class="vc-wrap">
+      <div class="vc-hero-grid">
+        <div>
+          <div class="vc-eyebrow">
+            <span class="vc-eyebrow-tag">Latest v<?= vc_e($version) ?></span>
+            <span>Updated <?= vc_e(vc_time_ago($latest['published_at'] ?? null) ?: vc_format_date($latest['published_at'] ?? null)) ?> &middot; Windows .EXE + Web Editor</span>
+          </div>
+
+          <h1>
+            Your GTA VI Save,<br>
+            <span class="vc-text-sunset">Your Rules.</span><br>
+            <span class="vc-text-lagoon">Vice Custom</span>
+          </h1>
+
+          <p class="vc-hero-lead">
+            A cleaner, easier Save Garage alternative for <strong>PS5, Xbox Series, VIctory, and Whiplash</strong> story saves. Edit Lucia &amp; Jason's money, BuckMe accounts, garages, custom plates, outfits, and weapons in a real Windows <code>.exe</code> - or open a save right here in your browser.
+          </p>
+
+          <div class="vc-cta-row">
+            <a class="vc-btn vc-btn-lg vc-btn-sunset" href="<?= vc_e($installerUrl) ?>">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg>
+              Download Setup.exe (v<?= vc_e($version) ?>)
+            </a>
+            <a class="vc-btn vc-btn-lg vc-btn-lagoon" href="editor.php">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/></svg>
+              Open Web Editor
+            </a>
+            <a class="vc-btn vc-btn-lg vc-btn-discord" href="<?= vc_e(VC_DISCORD_URL) ?>" target="_blank" rel="noopener noreferrer">
+              Join Discord
+            </a>
+          </div>
+
+          <div class="vc-hero-meta">
+            <span><strong style="color:var(--gold);">&bull;</strong> <?= vc_e($installerName) ?> (<?= vc_e($installerSize) ?>)</span>
+            <span><strong style="color:var(--cyan);">&bull;</strong> <a href="<?= vc_e($portableUrl) ?>">Portable ZIP (<?= vc_e($portableSize) ?>)</a></span>
+            <span><strong style="color:var(--green);">&bull;</strong> Free, open source &amp; Ed25519 signed</span>
+          </div>
+        </div>
+
+        <div class="vc-hero-stage">
+          <div class="vc-window">
+            <div class="vc-window-bar">
+              <div class="vc-window-dots"><i></i><i></i><i></i></div>
+              <span id="vc-hero-win-title">ViceCustom.exe &middot; v<?= vc_e($version) ?> &middot; Save Studio</span>
+              <span class="vc-pill green">Live Build</span>
+            </div>
+            <img id="vc-hero-preview-img" class="vc-window-img" src="assets/screens/studio-editor.png" alt="Vice Custom GTA VI Save Editor main screen" width="1280" height="800" style="transition:opacity 0.2s ease;">
+          </div>
+
+          <div class="vc-hero-thumbs" role="group" aria-label="Switch preview screenshot">
+            <button type="button" class="vc-hero-thumb is-active" data-hero-thumb
+              data-img="assets/screens/studio-editor.png"
+              data-alt="Vice Custom main editor"
+              data-label="ViceCustom.exe · v<?= vc_e($version) ?> · Save Studio">Studio</button>
+            <button type="button" class="vc-hero-thumb" data-hero-thumb
+              data-img="assets/screens/console-connect.png"
+              data-alt="Vice Custom PS5 and Xbox Connect"
+              data-label="ViceCustom.exe · v<?= vc_e($version) ?> · PS5 &amp; Xbox Connect">Connect</button>
+            <button type="button" class="vc-hero-thumb" data-hero-thumb
+              data-img="assets/screens/editor-money.png"
+              data-alt="Vice Custom Money and BuckMe Editor"
+              data-label="ViceCustom.exe · v<?= vc_e($version) ?> · BuckMe &amp; Cash">BuckMe</button>
+            <button type="button" class="vc-hero-thumb" data-hero-thumb
+              data-img="assets/screens/splash-loader.png"
+              data-alt="Vice Custom Splash Loader"
+              data-label="ViceCustom.exe · v<?= vc_e($version) ?> · Startup Loader">Splash</button>
+          </div>
+
+          <div class="vc-float-badge">
+            <div>
+              <strong>No .BAT files. Just a real Windows app.</strong>
+              <small>Regular installer, animated startup, built-in updater &amp; live PS5 queue check</small>
+            </div>
+            <a class="vc-btn vc-btn-sm vc-btn-lagoon" href="#releases">What's new</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Status Bar -->
+      <div class="vc-stats-strip">
+        <div class="vc-stat-tile">
+          <div class="vc-stat-k">Current Version</div>
+          <div class="vc-stat-v vc-text-sunset"><?= vc_e($latest['tag'] ?? ('v' . $version)) ?></div>
+          <div class="vc-stat-sub">Released <?= vc_e(vc_format_date($latest['published_at'] ?? null)) ?></div>
+        </div>
+        <div class="vc-stat-tile">
+          <div class="vc-stat-k">GitHub Releases</div>
+          <div class="vc-stat-v"><?= (int)($gh['release_count'] ?? 1) ?> Builds</div>
+          <div class="vc-stat-sub"><?= number_format((int)($gh['total_downloads'] ?? 0)) ?> total downloads</div>
+        </div>
+        <div class="vc-stat-tile">
+          <div class="vc-stat-k">Discord Server</div>
+          <div class="vc-stat-v" style="color:#a7b2ff;"><?= (int)($discord['members'] ?? 0) ?> Members</div>
+          <div class="vc-stat-sub"><span class="vc-dot" style="display:inline-block;margin-right:6px;vertical-align:middle;"></span><?= (int)($discord['online'] ?? 0) ?> online right now</div>
+        </div>
+        <div class="vc-stat-tile">
+          <div class="vc-stat-k">GarlicSaves Queue</div>
+          <div class="vc-stat-v" style="font-size:1.18rem;padding-top:4px;" id="vc-live-garlic">
+            <?php if (!empty($garlic['ok'])): ?>
+              <?= (int)$garlic['free_queued'] ?> queued / <?= (int)$garlic['workers_online'] ?> workers
+            <?php else: ?>
+              Checked live in-app
+            <?php endif; ?>
+          </div>
+          <div class="vc-stat-sub">Live PS5 key queue status</div>
+        </div>
+        <div class="vc-stat-tile">
+          <div class="vc-stat-k">Signed Builds</div>
+          <div class="vc-stat-v vc-text-lagoon">Ed25519</div>
+          <div class="vc-stat-sub">SHA-256 checked &middot; GPL v3</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== CAPABILITIES TICKER ==================== -->
+  <div class="vc-marquee-bar" aria-hidden="true">
+    <div class="vc-marquee-track">
+      <span class="vc-marquee-item"><i></i>PS5 Data Transfer</span>
+      <span class="vc-marquee-item"><i></i>Xbox Series X|S</span>
+      <span class="vc-marquee-item"><i></i>VIctory &amp; Whiplash PC</span>
+      <span class="vc-marquee-item"><i></i>BuckMe Checking &amp; Savings</span>
+      <span class="vc-marquee-item"><i></i>Custom Garage Plates</span>
+      <span class="vc-marquee-item"><i></i>3D Garage Viewer</span>
+      <span class="vc-marquee-item"><i></i>Browser Save Editor</span>
+      <span class="vc-marquee-item"><i></i>Live GarlicSaves Queue</span>
+      <span class="vc-marquee-item"><i></i>Signed Auto-Updates</span>
+      <span class="vc-marquee-item"><i></i>PS5 Data Transfer</span>
+      <span class="vc-marquee-item"><i></i>Xbox Series X|S</span>
+      <span class="vc-marquee-item"><i></i>VIctory &amp; Whiplash PC</span>
+      <span class="vc-marquee-item"><i></i>BuckMe Checking &amp; Savings</span>
+      <span class="vc-marquee-item"><i></i>Custom Garage Plates</span>
+      <span class="vc-marquee-item"><i></i>3D Garage Viewer</span>
+      <span class="vc-marquee-item"><i></i>Browser Save Editor</span>
+      <span class="vc-marquee-item"><i></i>Live GarlicSaves Queue</span>
+      <span class="vc-marquee-item"><i></i>Signed Auto-Updates</span>
+    </div>
+  </div>
+
+  <!-- ==================== 3-STEP WORKFLOW ==================== -->
+  <section class="vc-steps-band">
+    <div class="vc-wrap">
+      <div class="vc-grid-3">
+        <div class="vc-step-card vc-reveal">
+          <div class="vc-step-num">1</div>
+          <div>
+            <h3>Grab your save</h3>
+            <p>Pull it straight off your PS5 over Wi-Fi, open an Xbox / VIctory / Whiplash backup, or drop a save into <a href="editor.php">editor.php</a> from PC or phone.</p>
+          </div>
+        </div>
+        <div class="vc-step-card vc-reveal">
+          <div class="vc-step-num">2</div>
+          <div>
+            <h3>Edit what you want</h3>
+            <p>Change Lucia &amp; Jason's cash, BuckMe balances, custom garage plates, outfits, weapons, and stats. Everything edits in place so your save stays clean.</p>
+          </div>
+        </div>
+        <div class="vc-step-card vc-reveal">
+          <div class="vc-step-num">3</div>
+          <div>
+            <h3>Send it back</h3>
+            <p>Vice Custom backs up your original slot automatically, then sends your edited save straight back to your PS5 or packs it ready for Xbox / PC.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== INSIDE THE APP ==================== -->
+  <section class="vc-section" id="features">
+    <div class="vc-wrap">
+      <div class="vc-sec-head vc-reveal">
+        <div class="vc-kicker">Inside the app</div>
+        <h2>A save editor that actually feels good to use.</h2>
+        <p>Real screenshots from Vice Custom v<?= vc_e($version) ?>. Click through the tabs below or tap any screenshot to zoom in.</p>
+      </div>
+
+      <div class="vc-showcase-tabs vc-reveal" role="tablist">
+        <button class="vc-tab-btn is-active" type="button" data-showcase-tab
+          data-img="assets/screens/studio-editor.png"
+          data-badge="Garages, Outfits &amp; More"
+          data-title="Garages, custom plates, outfits &amp; weapons"
+          data-desc="Check every garage spot, add cars, write custom license plates (PS5-tested), unlock wardrobe clothes, top off ammo, and tweak story settings."
+          data-bullets="PS5-tested custom license plates plus turbo, transmission &amp; nitrous|Add vehicles, unlock guns &amp; clothes, and preview models in 3D|Edits only the exact values you change instead of rewriting the whole file|Saves a local backup before touching your slot">
+          Garage &amp; Studio
+        </button>
+        <button class="vc-tab-btn" type="button" data-showcase-tab
+          data-img="assets/screens/console-connect.png"
+          data-badge="PS5, Xbox &amp; PC"
+          data-title="PS5 &amp; Xbox connect without the guesswork"
+          data-desc="Pair your PS5 once, see how busy GarlicSaves is before you click Download, fix Windows Firewall in one click, or open Xbox, VIctory &amp; Whiplash files."
+          data-bullets="1-click Windows Firewall rule setup that works even on standard accounts|Shows live GarlicSaves queue count and workers online right in the header|Waits up to 5 minutes in queue while watching your live PS5 connection|One button to save and send straight back to PS5 or Xbox">
+          Console Connect
+        </button>
+        <button class="vc-tab-btn" type="button" data-showcase-tab
+          data-img="assets/screens/editor-money.png"
+          data-badge="BuckMe &amp; Cash"
+          data-title="BuckMe Checking, Family Savings &amp; pocket cash"
+          data-desc="Update Lucia and Jason's cash, checking, savings, pending payouts, and bed stashes while keeping the bank ledger and stat mirrors lined up."
+          data-bullets="Respects your BuckMe tier box limits so the money actually spends in game|Updates the checking ledger, savings ledger, and stat mirrors together|No broken balances or fake numbers that vanish on reload|You can also edit money right in the browser on editor.php">
+          Money &amp; BuckMe
+        </button>
+        <button class="vc-tab-btn" type="button" data-showcase-tab
+          data-img="assets/screens/splash-loader.png"
+          data-badge="Windows Desktop App"
+          data-title="Double-click ViceCustom.exe and you're in"
+          data-desc="No black command prompt boxes, no .bat scripts, and no losing your editor inside 40 browser tabs. It opens in its own clean Windows app window."
+          data-bullets="Nothing extra to install - Python and WebView2 are already bundled|Cleans up properly when you close the window (no stuck background processes)|Checks GitHub for signed updates and restarts smoothly in one click|Automatically pulls in your old Save Garage pairings and backups on first run">
+          Desktop Launcher
+        </button>
+        <button class="vc-tab-btn" type="button" data-showcase-tab
+          data-img="assets/screens/windows-installer.png"
+          data-badge="Windows Installer"
+          data-title="Normal Windows Setup installer"
+          data-desc="Install it like any normal Windows program with Desktop &amp; Start Menu shortcuts, optional PS5 Firewall setup, and a clean uninstaller."
+          data-bullets="Pick Setup.exe for a normal install or the portable ZIP to run from anywhere|Can open PS5 Data Transfer ports (TCP 1004-1005 &amp; UDP 1006) during setup|No admin password needed for standard installs|Every build includes SHA-256 hashes on GitHub">
+          Setup Installer
+        </button>
+      </div>
+
+      <div class="vc-showcase-frame vc-reveal">
+        <div class="vc-showcase-media">
+          <img id="vc-showcase-img" src="assets/screens/studio-editor.png" alt="Garages, custom plates, outfits and weapons editor">
+          <span class="vc-zoom-hint">Click to zoom</span>
+        </div>
+        <div class="vc-showcase-info">
+          <div>
+            <span id="vc-showcase-badge" class="vc-pill pink" style="margin-bottom:14px;">Garages, Outfits &amp; More</span>
+            <h3 id="vc-showcase-title" style="font-family:'Archivo',sans-serif;font-size:1.5rem;margin:0 0 12px;">Garages, custom plates, outfits &amp; weapons</h3>
+            <p id="vc-showcase-desc" class="vc-muted" style="margin:0;">Check every garage spot, add cars, write custom license plates (PS5-tested), unlock wardrobe clothes, top off ammo, and tweak story settings.</p>
+            <ul id="vc-showcase-bullets" class="vc-check-list">
+              <li>PS5-tested custom license plates plus turbo, transmission &amp; nitrous</li>
+              <li>Add vehicles, unlock guns &amp; clothes, and preview models in 3D</li>
+              <li>Edits only the exact values you change instead of rewriting the whole file</li>
+              <li>Saves a local backup before touching your slot</li>
+            </ul>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:10px;padding-top:10px;">
+            <a class="vc-btn vc-btn-sunset" href="<?= vc_e($installerUrl) ?>">Download v<?= vc_e($version) ?></a>
+            <a class="vc-btn vc-btn-glass" href="editor.php">Open Web Editor</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== WEB SAVE EDITOR SPOTLIGHT ==================== -->
+  <section class="vc-section vc-sec-keys">
+    <div class="vc-wrap">
+      <div class="vc-grid-2" style="align-items:center;">
+        <div class="vc-reveal">
+          <div class="vc-kicker pink">Browser Save Editor</div>
+          <h2 style="font-family:'Archivo',sans-serif;font-size:clamp(1.85rem,3.4vw,2.7rem);line-height:1.08;margin:0 0 16px;">
+            Quick edits right in your browser.
+          </h2>
+          <p class="vc-muted" style="font-size:1rem;margin:0 0 20px;">
+            Just want to inspect a save file, check a checksum, or tweak cash and license plates without installing anything? Drop your file straight into <strong>editor.php</strong> from your PC, iPhone, or Android. Nothing gets stored permanently.
+          </p>
+          <div class="vc-grid-2" style="gap:14px;margin-bottom:24px;">
+            <div class="vc-card" style="padding:18px;">
+              <h3 style="font-size:1.02rem;">Edit decrypted JSAV saves</h3>
+              <p style="font-size:0.87rem;">Update Lucia &amp; Jason's cash, BuckMe Checking, Family Savings, custom garage plates, and browse raw JSON sections.</p>
+            </div>
+            <div class="vc-card" style="padding:18px;">
+              <h3 style="font-size:1.02rem;">Check PS5, Xbox &amp; PC saves</h3>
+              <p style="font-size:0.87rem;">Drop any ASAV container or VIctory/Xbox ZIP to verify its checksum, slot, mission name, completion %, and save date.</p>
+            </div>
+          </div>
+          <div class="vc-cta-row" style="margin-bottom:0;">
+            <a class="vc-btn vc-btn-sunset" href="editor.php">Open Web Editor</a>
+            <a class="vc-btn vc-btn-glass" href="editor.php?demo=1">Try with a sample save</a>
+          </div>
+        </div>
+
+        <div class="vc-card glow-cyan vc-reveal" style="padding:28px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px;flex-wrap:wrap;">
+            <span class="vc-pill cyan">Runs in PHP</span>
+            <span class="vc-pill green">Auto-wipes after 15 mins</span>
+          </div>
+          <div style="display:grid;gap:14px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-radius:14px;background:rgba(5,8,20,0.74);border:1px solid rgba(255,255,255,0.08);">
+              <div style="display:flex;align-items:center;gap:12px;">
+                <img src="assets/art/lucia-avatar-256.webp" alt="Lucia" width="42" height="42" style="border-radius:12px;">
+                <div>
+                  <strong style="display:block;">Lucia &middot; BuckMe Black</strong>
+                  <small class="vc-muted">Cash, Checking &amp; Savings kept in sync</small>
+                </div>
+              </div>
+              <strong class="vc-text-lagoon" style="font-family:'Archivo',sans-serif;font-size:1.15rem;">$2,000,000</strong>
+            </div>
+
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-radius:14px;background:rgba(5,8,20,0.74);border:1px solid rgba(255,255,255,0.08);">
+              <div style="display:flex;align-items:center;gap:12px;">
+                <img src="assets/art/jason-avatar-256.webp" alt="Jason" width="42" height="42" style="border-radius:12px;">
+                <div>
+                  <strong style="display:block;">Jason &middot; Custom Plates</strong>
+                  <small class="vc-muted">Tag-7 plate &amp; CRC-32 updated automatically</small>
+                </div>
+              </div>
+              <span class="vc-plate-preview" style="min-width:118px;font-size:0.9rem;padding:4px 10px;">VIC E06</span>
+            </div>
+
+            <div style="padding:14px 16px;border-radius:14px;background:rgba(255,46,147,0.09);border:1px solid var(--border-pink);font-size:0.87rem;color:#ffe2f0;">
+              <strong>Sending saves directly to your PS5 over Wi-Fi?</strong> Browsers aren't allowed to talk to home LAN ports like 1004, so grab the Windows <code>.exe</code> for direct PS5 transfers and full 3D modding.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== VICE CUSTOM VS SAVE GARAGE ==================== -->
+  <section class="vc-section" id="compare">
+    <div class="vc-wrap">
+      <div class="vc-sec-head center vc-reveal">
+        <div class="vc-kicker gold">Side-by-side</div>
+        <h2>Vice Custom vs Save Garage</h2>
+        <p>Vice Custom started from NotHGM's open-source Save Garage, then turned it into a standalone Windows app with a web editor and Discord support.</p>
+      </div>
+
+      <div class="vc-compare-wrap vc-reveal">
+        <table class="vc-compare-table">
+          <thead>
+            <tr>
+              <th>Feature</th>
+              <th class="col-vc">Vice Custom v<?= vc_e($version) ?></th>
+              <th>Original Save Garage</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>How it runs</strong></td>
+              <td class="col-vc"><span class="vc-badge-yes">&#10003; Real Windows .EXE app + animated startup</span></td>
+              <td class="vc-badge-no">.bat script opening a browser tab</td>
+            </tr>
+            <tr>
+              <td><strong>Installation</strong></td>
+              <td class="col-vc"><span class="vc-badge-yes">&#10003; Windows Setup.exe + Portable ZIP</span></td>
+              <td class="vc-badge-no">Unzip manually</td>
+            </tr>
+            <tr>
+              <td><strong>Web Save Editor</strong></td>
+              <td class="col-vc"><span class="vc-badge-yes">&#10003; Built-in PHP editor &amp; ASAV checker (editor.php)</span></td>
+              <td class="vc-badge-no">Desktop only</td>
+            </tr>
+            <tr>
+              <td><strong>GarlicSaves Queue Visibility</strong></td>
+              <td class="col-vc"><span class="vc-badge-yes">&#10003; Live queue/worker count + up to 5 min wait</span></td>
+              <td class="vc-badge-no">30s timeout with no queue count</td>
+            </tr>
+            <tr>
+              <td><strong>Windows Firewall Setup</strong></td>
+              <td class="col-vc"><span class="vc-badge-yes">&#10003; Works on standard accounts + 1-click fix</span></td>
+              <td class="vc-badge-no">PowerShell check (often misses non-admin rules)</td>
+            </tr>
+            <tr>
+              <td><strong>Sending saves back</strong></td>
+              <td class="col-vc"><span class="vc-badge-yes">&#10003; 1-click Save &amp; Send right inside the editor</span></td>
+              <td class="vc-badge-no">Separate multi-step screen</td>
+            </tr>
+            <tr>
+              <td><strong>Signed Auto-Updates</strong></td>
+              <td class="col-vc"><span class="vc-badge-yes">&#10003; Ed25519 signed in-app updater</span></td>
+              <td class="vc-badge-yes">&#10003; Signed updates</td>
+            </tr>
+            <tr>
+              <td><strong>Where to get help</strong></td>
+              <td class="col-vc"><span class="vc-badge-yes">&#10003; Discord community (discord.gg/vicecustom)</span></td>
+              <td class="vc-badge-no">GitHub / upstream links</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div style="text-align:center;margin-top:26px;" class="vc-reveal">
+        <a class="vc-btn vc-btn-lagoon" href="compare.php">See full comparison &amp; switching guide</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== LIVE GITHUB RELEASES & CHANGELOG ==================== -->
+  <section class="vc-section vc-section-alt" id="releases">
+    <div class="vc-wrap">
+      <div class="vc-sec-head vc-reveal">
+        <div class="vc-kicker">Straight from GitHub</div>
+        <h2>Downloads &amp; Update Log</h2>
+        <p>Pulled directly from <a href="<?= vc_e(VC_GITHUB_RELEASES_URL) ?>" target="_blank" rel="noopener noreferrer">NexusRisen/Vice-Custom</a> whenever a new build drops.</p>
+      </div>
+
+      <!-- Latest Release Card -->
+      <div class="vc-release-hero vc-reveal">
+        <div class="vc-release-top">
+          <div style="display:flex;align-items:center;flex-wrap:wrap;gap:12px;">
+            <span class="vc-ver-chip">Latest &middot; <?= vc_e($latest['tag'] ?? ('v' . $version)) ?></span>
+            <h3 style="font-family:'Archivo',sans-serif;font-size:1.5rem;margin:0;"><?= vc_e($latest['name'] ?? ('Vice Custom ' . $version)) ?></h3>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <span class="vc-pill cyan">Posted <?= vc_e(vc_format_date($latest['published_at'] ?? null)) ?></span>
+            <a class="vc-btn vc-btn-sm vc-btn-glass" href="<?= vc_e($latest['html_url'] ?? VC_GITHUB_RELEASES_URL) ?>" target="_blank" rel="noopener noreferrer">View on GitHub</a>
+          </div>
+        </div>
+
+        <div class="vc-asset-grid">
+          <a class="vc-asset-card primary" href="<?= vc_e($installerUrl) ?>">
+            <div>
+              <span class="vc-pill gold" style="margin-bottom:8px;">Recommended</span>
+              <strong style="display:block;font-size:1.04rem;">Windows Setup Installer</strong>
+              <small class="vc-muted"><?= vc_e($installerName) ?></small>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.84rem;color:#ffe6f2;">
+              <span><?= vc_e($installerSize) ?></span>
+              <strong>Download .EXE &rarr;</strong>
+            </div>
+          </a>
+
+          <a class="vc-asset-card" href="<?= vc_e($portableUrl) ?>">
+            <div>
+              <span class="vc-pill cyan" style="margin-bottom:8px;">Portable</span>
+              <strong style="display:block;font-size:1.04rem;">Windows x64 ZIP</strong>
+              <small class="vc-muted"><?= vc_e($portableName) ?></small>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.84rem;color:var(--cyan);">
+              <span><?= vc_e($portableSize) ?></span>
+              <strong>Download .ZIP &rarr;</strong>
+            </div>
+          </a>
+
+          <?php if (!empty($latest['checksums']['url'])): ?>
+          <a class="vc-asset-card" href="<?= vc_e($latest['checksums']['url']) ?>">
+            <div>
+              <span class="vc-pill green" style="margin-bottom:8px;">Checksums</span>
+              <strong style="display:block;font-size:1.04rem;">SHA-256 + Signature</strong>
+              <small class="vc-muted">SHA256SUMS.txt &amp; .sig</small>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.84rem;color:var(--green);">
+              <span>Ed25519 signed</span>
+              <strong>Download &rarr;</strong>
+            </div>
+          </a>
+          <?php endif; ?>
+        </div>
+
+        <div class="vc-release-body" style="padding:12px 0 0;border-top:1px solid rgba(255,255,255,0.09);">
+          <?= vc_render_release_markdown((string)($latest['body'] ?? '')) ?>
+        </div>
+
+        <?php if ($shaText !== ''): ?>
+        <div style="margin-top:16px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+            <small class="vc-muted" style="font-weight:700;text-transform:uppercase;letter-spacing:0.1em;">SHA256SUMS.txt (<?= vc_e($latest['tag'] ?? '') ?>)</small>
+            <button class="vc-btn vc-btn-sm vc-btn-glass" type="button" data-copy-target="vc-latest-sha">Copy</button>
+          </div>
+          <pre id="vc-latest-sha" class="vc-sha-box"><?= vc_e($shaText) ?></pre>
+        </div>
+        <?php endif; ?>
+      </div>
+
+      <!-- Previous Releases -->
+      <?php $history = array_slice($gh['releases'] ?? [], 1, 6); ?>
+      <?php if (!empty($history)): ?>
+      <div class="vc-timeline vc-reveal">
+        <?php foreach ($history as $rel): ?>
+        <details class="vc-release-item">
+          <summary>
+            <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+              <span class="vc-pill pink"><?= vc_e($rel['tag']) ?></span>
+              <span><?= vc_e($rel['name']) ?></span>
+            </div>
+            <div style="display:flex;align-items:center;gap:12px;font-size:0.84rem;" class="vc-muted">
+              <span><?= vc_e(vc_format_date($rel['published_at'])) ?></span>
+              <span><?= (int)$rel['downloads'] ?> downloads</span>
+            </div>
+          </summary>
+          <div class="vc-release-body">
+            <?= vc_render_release_markdown((string)$rel['body']) ?>
+            <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;">
+              <?php if (!empty($rel['installer']['url'])): ?>
+                <a class="vc-btn vc-btn-sm vc-btn-sunset" href="<?= vc_e($rel['installer']['url']) ?>">Setup.exe (<?= vc_e(vc_format_bytes((int)$rel['installer']['size'])) ?>)</a>
+              <?php endif; ?>
+              <?php if (!empty($rel['portable']['url'])): ?>
+                <a class="vc-btn vc-btn-sm vc-btn-glass" href="<?= vc_e($rel['portable']['url']) ?>">Portable ZIP</a>
+              <?php endif; ?>
+              <a class="vc-btn vc-btn-sm vc-btn-glass" href="<?= vc_e($rel['html_url']) ?>" target="_blank" rel="noopener noreferrer">GitHub &rarr;</a>
+            </div>
+          </div>
+        </details>
+        <?php endforeach; ?>
+      </div>
+      <?php endif; ?>
+
+      <div style="text-align:center;margin-top:26px;" class="vc-reveal">
+        <a class="vc-btn vc-btn-glass" href="releases.php">See all past releases &rarr;</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== DISCORD & TIPS ==================== -->
+  <section class="vc-section vc-sec-night" id="community">
+    <div class="vc-wrap">
+      <div class="vc-grid-2">
+        <div class="vc-discord-banner vc-reveal">
+          <div>
+            <span class="vc-pill" style="background:rgba(88,101,242,0.28);color:#dce1ff;margin-bottom:14px;">
+              <span class="vc-dot"></span> Discord Community
+            </span>
+            <h2 style="font-family:'Archivo',sans-serif;font-size:1.95rem;margin:0 0 12px;">
+              Stuck on something? Come hang out in <?= vc_e($discord['name'] ?? 'Vice Customs') ?>
+            </h2>
+            <p class="vc-muted" style="margin:0 0 20px;">
+              We handle all support in Discord instead of slow email tickets. Jump in for PS5 setup help, custom car builds, outfits, or to suggest what gets added next.
+            </p>
+            <div style="display:flex;gap:22px;flex-wrap:wrap;margin-bottom:22px;">
+              <div>
+                <strong style="font-family:'Archivo',sans-serif;font-size:1.45rem;display:block;color:#fff;"><?= (int)($discord['members'] ?? 0) ?></strong>
+                <small class="vc-muted">Members</small>
+              </div>
+              <div>
+                <strong style="font-family:'Archivo',sans-serif;font-size:1.45rem;display:block;color:var(--green);"><?= (int)($discord['online'] ?? 0) ?></strong>
+                <small class="vc-muted">Online now</small>
+              </div>
+            </div>
+          </div>
+
+          <div style="display:flex;flex-wrap:wrap;gap:12px;">
+            <a class="vc-btn vc-btn-lg vc-btn-discord" href="<?= vc_e(VC_DISCORD_URL) ?>" target="_blank" rel="noopener noreferrer">
+              Join discord.gg/vicecustom
+            </a>
+            <a class="vc-btn vc-btn-lg vc-btn-glass" href="support.php">
+              Common fixes
+            </a>
+          </div>
+        </div>
+
+        <div class="vc-tip-box vc-reveal" data-tip-widget>
+          <span class="vc-pill gold" style="margin-bottom:14px;">Always Free &middot; Optional Tips</span>
+          <h2 style="font-family:'Archivo',sans-serif;font-size:1.95rem;margin:0 0 10px;">Support Vice Custom</h2>
+          <p class="vc-muted" style="margin:0 0 18px;font-size:0.95rem;">
+            Vice Custom is free and open source, and always will be. If it saved you time and you want to leave a tip for <strong>NexusRisen</strong>, it helps cover hosting and keeps new updates rolling out.
+          </p>
+
+          <div class="vc-seg" role="group" aria-label="Tip frequency">
+            <button type="button" class="is-active" data-tip-freq="once">One-time</button>
+            <button type="button" data-tip-freq="monthly">Monthly</button>
+          </div>
+
+          <div class="vc-tier-row">
+            <button type="button" class="vc-tier-btn" data-tip-amt="5">$5</button>
+            <button type="button" class="vc-tier-btn is-active" data-tip-amt="10">$10</button>
+            <button type="button" class="vc-tier-btn" data-tip-amt="25">$25</button>
+            <button type="button" class="vc-tier-btn" data-tip-amt="50">$50</button>
+            <input class="vc-input" type="number" min="1" max="500" placeholder="Custom $" data-tip-custom style="width:118px;padding:8px 12px;font-size:16px;">
+          </div>
+
+          <div data-tip-summary style="font-size:0.86rem;color:var(--gold);font-weight:700;margin-bottom:14px;">
+            $10 USD one-time tip directly to NexusRisen
+          </div>
+
+          <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+            <a class="vc-btn vc-btn-sunset" data-tip-paypal href="<?= vc_e(VC_PAYPAL_BASE) ?>" target="_blank" rel="noopener noreferrer">
+              PayPal / Venmo
+            </a>
+            <a class="vc-btn vc-btn-lagoon" data-tip-card href="<?= vc_e(VC_STRIPE_KOFI_URL) ?>" target="_blank" rel="noopener noreferrer">
+              Card / Apple Pay / Google Pay
+            </a>
+          </div>
+
+          <small class="vc-muted" style="display:block;font-size:0.78rem;line-height:1.45;">
+            Tips here go directly to NexusRisen for Vice Custom (separate from Save Garage / NotHGM). Want to support the original Save Garage project too? Visit <a href="<?= vc_e(VC_UPSTREAM_SUPPORT) ?>" target="_blank" rel="noopener noreferrer">savegarage.dev/support</a>.
+          </small>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== FAQ ==================== -->
+  <section class="vc-section vc-section-alt">
+    <div class="vc-wrap" style="max-width:920px;">
+      <div class="vc-sec-head center vc-reveal">
+        <div class="vc-kicker">Quick Answers</div>
+        <h2>Common Questions</h2>
+      </div>
+
+      <div class="vc-faq vc-reveal">
+        <details open>
+          <summary>Why use Vice Custom instead of Save Garage?</summary>
+          <p>Vice Custom builds on Save Garage's open-source GPL v3 code, but wraps it into a real Windows desktop app with a proper installer instead of a .bat script. It also adds a browser save editor, live GarlicSaves queue tracking, fixed non-admin Windows Firewall setup, a cleaner UI, and Discord support at discord.gg/vicecustom.</p>
+        </details>
+        <details>
+          <summary>Will I lose my Save Garage PS5 pairing or backups if I switch?</summary>
+          <p>Nope. The first time you open Vice Custom, it copies over your existing Save Garage pairings and backups automatically and leaves your original Save Garage folder untouched.</p>
+        </details>
+        <details>
+          <summary>What can I do in the browser editor vs the Windows app?</summary>
+          <p>On <a href="editor.php">editor.php</a> you can check any PS5, Xbox, VIctory, or Whiplash save (or ZIP backup) and edit decrypted JSAV saves for money and custom garage plates right from PC or phone. For direct PS5 Wi-Fi transfers, outfits, weapons, 3D garage modding, and teleporting, use the Windows app.</p>
+        </details>
+        <details>
+          <summary>Is Vice Custom open source and checked for safety?</summary>
+          <p>Yes. All the source code is public on GitHub under GPL v3 with no trackers, ads, or keyloggers. Every release includes SHA256SUMS.txt and an Ed25519 signature that the updater verifies automatically.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+</main>
+
+<?php vc_render_footer($gh); ?>

@@ -1,0 +1,245 @@
+<?php
+declare(strict_types=1);
+
+require_once __DIR__ . '/config.php';
+
+/**
+ * Live GitHub Releases & Repo Metadata Integration for NexusRisen/Vice-Custom.
+ * Cached atomically on disk with stale fallback so pages always render instantly.
+ */
+function vc_github_releases(): array
+{
+    $fallback = [
+        'repo' => [
+            'full_name' => VC_GITHUB_OWNER . '/' . VC_GITHUB_REPO,
+            'stars' => 1,
+            'forks' => 0,
+            'open_issues' => 0,
+            'license' => 'GPL-3.0',
+            'html_url' => VC_GITHUB_URL,
+        ],
+        'latest' => [
+            'tag' => 'v' . VC_FALLBACK_VERSION,
+            'version' => VC_FALLBACK_VERSION,
+            'name' => 'Vice Custom ' . VC_FALLBACK_VERSION,
+            'published_at' => gmdate('c'),
+            'html_url' => VC_GITHUB_RELEASES_URL . '/tag/v' . VC_FALLBACK_VERSION,
+            'body' => "Native Windows desktop executable, custom Setup wizard, live GarlicSaves queue tracking, and signed Ed25519 auto-updates.",
+            'installer' => [
+                'name' => 'ViceCustom-' . VC_FALLBACK_VERSION . '-Setup.exe',
+                'url' => VC_GITHUB_RELEASES_URL . '/download/v' . VC_FALLBACK_VERSION . '/ViceCustom-' . VC_FALLBACK_VERSION . '-Setup.exe',
+                'size' => 38534144,
+                'downloads' => 0,
+            ],
+            'portable' => [
+                'name' => 'ViceCustom-' . VC_FALLBACK_VERSION . '-windows-x64.zip',
+                'url' => VC_GITHUB_RELEASES_URL . '/download/v' . VC_FALLBACK_VERSION . '/ViceCustom-' . VC_FALLBACK_VERSION . '-windows-x64.zip',
+                'size' => 38353894,
+                'downloads' => 0,
+            ],
+            'checksums' => [
+                'name' => 'SHA256SUMS.txt',
+                'url' => VC_GITHUB_RELEASES_URL . '/download/v' . VC_FALLBACK_VERSION . '/SHA256SUMS.txt',
+                'size' => 192,
+                'downloads' => 0,
+            ],
+            'signature' => [
+                'name' => 'SHA256SUMS.txt.sig',
+                'url' => VC_GITHUB_RELEASES_URL . '/download/v' . VC_FALLBACK_VERSION . '/SHA256SUMS.txt.sig',
+                'size' => 64,
+                'downloads' => 0,
+            ],
+            'assets' => [],
+            'downloads' => 0,
+        ],
+        'releases' => [],
+        'total_downloads' => 0,
+        'release_count' => 1,
+        'fetched_at' => gmdate('c'),
+    ];
+
+    return vc_cache_remember('github_releases_v1', VC_GITHUB_CACHE_TTL, static function (): ?array {
+        $relRes = vc_http_get('https://api.github.com/repos/' . VC_GITHUB_OWNER . '/' . VC_GITHUB_REPO . '/releases?per_page=20', 8, [
+            'Accept: application/vnd.github+json',
+            'X-GitHub-Api-Version: 2022-11-28',
+        ]);
+        if (!$relRes['ok']) {
+            return null;
+        }
+        $rawReleases = json_decode($relRes['body'], true);
+        if (!is_array($rawReleases) || empty($rawReleases)) {
+            return null;
+        }
+
+        $repoRes = vc_http_get('https://api.github.com/repos/' . VC_GITHUB_OWNER . '/' . VC_GITHUB_REPO, 6, [
+            'Accept: application/vnd.github+json',
+            'X-GitHub-Api-Version: 2022-11-28',
+        ]);
+        $repoRaw = $repoRes['ok'] ? (json_decode($repoRes['body'], true) ?: []) : [];
+
+        $releases = [];
+        $totalDownloads = 0;
+
+        foreach ($rawReleases as $rel) {
+            if (!empty($rel['draft'])) {
+                continue;
+            }
+            $tag = (string)($rel['tag_name'] ?? '');
+            $ver = ltrim($tag, 'vV');
+            $installer = null;
+            $portable = null;
+            $checksums = null;
+            $signature = null;
+            $assets = [];
+            $relDownloads = 0;
+
+            foreach (($rel['assets'] ?? []) as $a) {
+                $name = (string)($a['name'] ?? '');
+                $dl = (int)($a['download_count'] ?? 0);
+                $item = [
+                    'name' => $name,
+                    'url' => (string)($a['browser_download_url'] ?? ''),
+                    'size' => (int)($a['size'] ?? 0),
+                    'downloads' => $dl,
+                ];
+                $assets[] = $item;
+                $low = strtolower($name);
+                if (str_ends_with($low, 'setup.exe') || (str_ends_with($low, '.exe') && $installer === null)) {
+                    $installer = $item;
+                    $relDownloads += $dl;
+                } elseif (str_ends_with($low, '.zip')) {
+                    $portable = $item;
+                    $relDownloads += $dl;
+                } elseif ($low === 'sha256sums.txt') {
+                    $checksums = $item;
+                } elseif ($low === 'sha256sums.txt.sig') {
+                    $signature = $item;
+                }
+            }
+            $totalDownloads += $relDownloads;
+
+            $releases[] = [
+                'tag' => $tag,
+                'version' => $ver ?: $tag,
+                'name' => (string)($rel['name'] ?: ('Vice Custom ' . $tag)),
+                'published_at' => (string)($rel['published_at'] ?? ''),
+                'prerelease' => !empty($rel['prerelease']),
+                'html_url' => (string)($rel['html_url'] ?? VC_GITHUB_RELEASES_URL),
+                'body' => (string)($rel['body'] ?? ''),
+                'installer' => $installer,
+                'portable' => $portable,
+                'checksums' => $checksums,
+                'signature' => $signature,
+                'assets' => $assets,
+                'downloads' => $relDownloads,
+            ];
+        }
+
+        if (empty($releases)) {
+            return null;
+        }
+
+        return [
+            'repo' => [
+                'full_name' => (string)($repoRaw['full_name'] ?? (VC_GITHUB_OWNER . '/' . VC_GITHUB_REPO)),
+                'stars' => (int)($repoRaw['stargazers_count'] ?? 0),
+                'forks' => (int)($repoRaw['forks_count'] ?? 0),
+                'open_issues' => (int)($repoRaw['open_issues_count'] ?? 0),
+                'license' => (string)($repoRaw['license']['spdx_id'] ?? 'GPL-3.0'),
+                'html_url' => (string)($repoRaw['html_url'] ?? VC_GITHUB_URL),
+            ],
+            'latest' => $releases[0],
+            'releases' => $releases,
+            'total_downloads' => $totalDownloads,
+            'release_count' => count($releases),
+            'fetched_at' => gmdate('c'),
+        ];
+    }, $fallback);
+}
+
+/**
+ * Fetch SHA256SUMS.txt text for the latest release (cached).
+ */
+function vc_latest_sha256_text(array $latest): string
+{
+    $url = $latest['checksums']['url'] ?? '';
+    $tag = $latest['tag'] ?? 'latest';
+    if ($url === '') {
+        return '';
+    }
+    $cached = vc_cache_remember('sha256_' . $tag, 1800, static function () use ($url): ?array {
+        $res = vc_http_get($url, 6, ['Accept: text/plain']);
+        if (!$res['ok'] || trim($res['body']) === '') {
+            return null;
+        }
+        return ['text' => trim($res['body'])];
+    }, ['text' => '']);
+    return (string)($cached['text'] ?? '');
+}
+
+/**
+ * Safe lightweight Markdown renderer for GitHub release notes (no raw HTML injection).
+ */
+function vc_render_release_markdown(string $md): string
+{
+    $md = preg_replace('/^\xEF\xBB\xBF/', '', $md) ?? $md;
+    $md = str_replace(["\r\n", "\r"], "\n", trim($md));
+    // Normalize em-dashes to clean hyphen spacing for typography consistency
+    $md = str_replace("\xE2\x80\x94", ' - ', $md);
+    if ($md === '') {
+        return '<p class="vc-muted">Release artifacts published on GitHub.</p>';
+    }
+
+    $lines = explode("\n", $md);
+    $html = [];
+    $inList = false;
+
+    $inline = static function (string $text): string {
+        $safe = vc_e($text);
+        // Markdown links [label](https://...)
+        $safe = preg_replace_callback('/\[([^\]]+)\]\((https?:\/\/[^\s\)]+)\)/', static function (array $m): string {
+            return '<a href="' . $m[2] . '" target="_blank" rel="noopener noreferrer">' . $m[1] . '</a>';
+        }, $safe) ?? $safe;
+        // Inline code `...`
+        $safe = preg_replace('/`([^`]+)`/', '<code>$1</code>', $safe) ?? $safe;
+        // Bold **...**
+        $safe = preg_replace('/\*\*([^\*]+)\*\*/', '<strong>$1</strong>', $safe) ?? $safe;
+        return $safe;
+    };
+
+    foreach ($lines as $rawLine) {
+        $line = trim($rawLine);
+        if ($line === '') {
+            if ($inList) {
+                $html[] = '</ul>';
+                $inList = false;
+            }
+            continue;
+        }
+        if (preg_match('/^#{1,4}\s+(.+)$/', $line, $m)) {
+            if ($inList) {
+                $html[] = '</ul>';
+                $inList = false;
+            }
+            $html[] = '<h4 class="vc-md-h">' . $inline($m[1]) . '</h4>';
+            continue;
+        }
+        if (preg_match('/^[-*]\s+(.+)$/', $line, $m)) {
+            if (!$inList) {
+                $html[] = '<ul class="vc-md-list">';
+                $inList = true;
+            }
+            $html[] = '<li>' . $inline($m[1]) . '</li>';
+            continue;
+        }
+        if ($inList) {
+            $html[] = '</ul>';
+            $inList = false;
+        }
+        $html[] = '<p>' . $inline($line) . '</p>';
+    }
+    if ($inList) {
+        $html[] = '</ul>';
+    }
+    return implode("\n", $html);
+}
