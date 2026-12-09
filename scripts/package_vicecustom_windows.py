@@ -1,0 +1,215 @@
+# Vice Custom - Copyright (C) 2026 NexusRisen - Based on Save Garage by NotHGM (GPL-3.0 + NOTICE)
+"""Builds and Ed25519-signs the Windows release of Vice Custom:
+  build_out/release/ViceCustom-<version>-windows-x64.zip   (portable ViceCustom.exe + auto-updater asset)
+  build_out/release/ViceCustom-<version>-Setup.exe         (custom GTA VI Windows installer + uninstaller)
+  build_out/release/SHA256SUMS.txt
+  build_out/release/SHA256SUMS.txt.sig
+
+Zero .bat files:
+- Compiles launcher/ViceCustom.cs into native GUI ViceCustom.exe with animated GTA VI splash screen,
+  embedded assets/icon.ico & assets/icon-128.png.
+- Bundles clean embeddable Python runtime + app files (no data/, no relay.token, no __pycache__).
+- Writes app/build.json for engine/updater.py.
+- Packages ViceCustom-<version>-windows-x64.zip.
+- Compiles launcher/ViceCustomSetup.cs embedding ViceCustom-<version>-windows-x64.zip into a
+  self-contained GTA VI Leonida Setup Wizard (ViceCustom-<version>-Setup.exe).
+- Writes SHA256SUMS.txt for both release artifacts and Ed25519-signs SHA256SUMS.txt.sig with
+  ~/.config/vicecustom-release/ed25519.key.
+"""
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+APP_FILES = ('engine', 'vendor', 'ui', 'docs', 'LICENSE', 'NOTICE', 'CREDITS.md', 'README.md', 'requirements.txt')
+CSC = Path(r'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe')
+
+
+def app_version():
+    m = re.search(r"^VERSION = '([^']+)'", (ROOT / 'engine' / 'app.py').read_text('utf-8'), re.M)
+    assert m, 'VERSION not found in engine/app.py'
+    return m.group(1)
+
+
+def find_python_runtime():
+    """Find a clean bundled embeddable Python runtime (preferring build_out/cache, then existing installs)."""
+    candidates = [
+        ROOT / 'build_out' / 'cache' / 'python-embed',
+        Path(os.environ.get('LOCALAPPDATA', '')) / 'Programs' / 'Save Garage' / 'app' / 'python',
+        Path(os.environ.get('LOCALAPPDATA', '')) / 'Programs' / 'Vice Custom' / 'app' / 'python',
+        Path(os.environ.get('USERPROFILE', '')) / 'OneDrive' / 'Desktop' / 'SaveGarage' / 'app' / 'python',
+    ]
+    for c in candidates:
+        if (c / 'python.exe').is_file() and (c / 'Lib' / 'site-packages' / 'cryptography').is_dir():
+            return c
+    raise SystemExit('Could not locate embeddable Python runtime with cryptography + psutil')
+
+
+def _compile_cs(src: Path, out_exe: Path, version: str, refs: list[str], resources: list[str]):
+    assert CSC.is_file(), f'Missing C# compiler at {CSC}'
+    ico = ROOT / 'assets' / 'icon.ico'
+    assert src.is_file() and ico.is_file(), (src, ico)
+    out_exe.parent.mkdir(parents=True, exist_ok=True)
+    tmp_src = out_exe.parent / f'_{src.stem}_build.cs'
+    txt = src.read_text('utf-8')
+    v4 = version + '.0' if version.count('.') == 2 else version
+    txt = re.sub(r'AssemblyVersion\("[^"]+"\)', f'AssemblyVersion("{v4}")', txt)
+    txt = re.sub(r'AssemblyFileVersion\("[^"]+"\)', f'AssemblyFileVersion("{v4}")', txt)
+    tmp_src.write_text(txt, encoding='utf-8')
+    try:
+        cmd = [
+            str(CSC), '/nologo', '/target:winexe', '/optimize+', '/platform:x64',
+            f'/win32icon:{ico}', f'/out:{out_exe}',
+        ]
+        cmd.extend(f'/r:{r}' for r in refs)
+        cmd.extend(f'/resource:{res}' for res in resources)
+        cmd.append(str(tmp_src))
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        assert r.returncode == 0, f'csc failed for {src.name}:\n{r.stdout}\n{r.stderr}'
+    finally:
+        tmp_src.unlink(missing_ok=True)
+    print(f'Compiled {out_exe.name}: {out_exe.stat().st_size:,} bytes')
+
+
+def compile_launcher(out_exe: Path, version: str):
+    icon_png = ROOT / 'assets' / 'icon-128.png'
+    assert icon_png.is_file(), f'Missing {icon_png}'
+    _compile_cs(
+        ROOT / 'launcher' / 'ViceCustom.cs',
+        out_exe,
+        version,
+        refs=['System.Windows.Forms.dll', 'System.Drawing.dll'],
+        resources=[f'{icon_png},vc-icon.png'],
+    )
+
+
+def compile_installer(out_exe: Path, zip_path: Path, version: str):
+    icon_png = ROOT / 'assets' / 'icon-128.png'
+    assert icon_png.is_file() and zip_path.is_file(), (icon_png, zip_path)
+    _compile_cs(
+        ROOT / 'launcher' / 'ViceCustomSetup.cs',
+        out_exe,
+        version,
+        refs=[
+            'System.Windows.Forms.dll',
+            'System.Drawing.dll',
+            'System.IO.Compression.dll',
+            'System.IO.Compression.FileSystem.dll',
+        ],
+        resources=[
+            f'{icon_png},vc-icon.png',
+            f'{zip_path},ViceCustom.zip',
+        ],
+    )
+
+
+def runtime_sha256(rt_dir: Path):
+    lines = []
+    for d, dirs, fs in os.walk(rt_dir):
+        dirs.sort()
+        for n in sorted(fs):
+            p = Path(d) / n
+            h = hashlib.sha256(p.read_bytes()).hexdigest()
+            lines.append((p.relative_to(rt_dir).as_posix(), h))
+    return hashlib.sha256(''.join(f'{h}  {p}\n' for p, h in sorted(lines)).encode()).hexdigest()
+
+
+def copy_clean_tree(src: Path, dst: Path):
+    if src.is_dir():
+        shutil.copytree(src, dst, ignore=shutil.ignore_patterns('__pycache__', '*.pyc', '.DS_Store', 'relay.token'))
+    else:
+        shutil.copy2(src, dst)
+
+
+def build_release(out_dir: Path, sign: bool = True):
+    version = app_version()
+    stage = ROOT / 'build_out' / 'stage_vc'
+    if stage.exists():
+        shutil.rmtree(stage)
+    if out_dir.exists():
+        shutil.rmtree(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    top_dir = stage / 'ViceCustom'
+    app_dir = top_dir / 'app'
+    app_dir.mkdir(parents=True, exist_ok=True)
+
+    # 1. Copy clean app files (no __pycache__, no relay.token, no data/)
+    for name in APP_FILES:
+        copy_clean_tree(ROOT / name, app_dir / name)
+    assert not (app_dir / 'relay.token').exists()
+    assert not (app_dir / 'data').exists()
+
+    # 2. Copy embeddable Python runtime
+    py_src = find_python_runtime()
+    shutil.copytree(py_src, app_dir / 'python', ignore=shutil.ignore_patterns('*.tmp'))
+    print(f'Bundled Python runtime from {py_src}')
+
+    # 3. Compile native ViceCustom.exe (animated GTA VI splash, zero .bat!)
+    exe_path = top_dir / 'ViceCustom.exe'
+    compile_launcher(exe_path, version)
+
+    # 4. Write clean Windows README.txt
+    readme_txt = (
+        f'Vice Custom {version} for Windows 10 and 11\r\n\r\n'
+        '1. Double-click "ViceCustom.exe". If Windows SmartScreen appears, click More info, then Run anyway.\r\n'
+        '2. When Windows Firewall asks about Python, allow it on private networks so your PS5 can reach this PC.\r\n'
+        '3. Vice Custom shows its Leonida splash screen and opens in your browser automatically.\r\n\r\n'
+        'Saves, sign-in and backups are kept in %LOCALAPPDATA%\\ViceCustom\r\n'
+        '(existing Save Garage saves and pairing are copied automatically on first start).\r\n\r\n'
+        'Source & releases: https://github.com/NexusRisen/Vice-Custom\r\n'
+        'Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage) - GNU GPL v3 + NOTICE.\r\n'
+    )
+    (top_dir / 'README.txt').write_text(readme_txt, encoding='utf-8')
+
+    # 5. Write app/build.json matching engine/updater.py's exact schema
+    rt_hash = runtime_sha256(app_dir / 'python')
+    build_meta = {
+        'flavour': 'windows',
+        'version': version,
+        'runtime': rt_hash,
+        'files': list(APP_FILES),
+        'top': ['ViceCustom.exe', 'README.txt'],
+    }
+    (app_dir / 'build.json').write_text(json.dumps(build_meta, indent=1) + '\n', encoding='utf-8', newline='\n')
+
+    # 6. Package ViceCustom-<version>-windows-x64.zip (portable + auto-updater payload)
+    zip_name = f'ViceCustom-{version}-windows-x64.zip'
+    zip_path = out_dir / zip_name
+    with zipfile.ZipFile(zip_path, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=6) as z:
+        for p in sorted(top_dir.rglob('*')):
+            if p.is_dir():
+                continue
+            rel = p.relative_to(stage).as_posix()
+            z.write(p, arcname=rel)
+    zip_sha = hashlib.sha256(zip_path.read_bytes()).hexdigest()
+    print(f'Packaged {zip_path.name}: {zip_path.stat().st_size:,} bytes (SHA-256 {zip_sha[:16]}...)')
+
+    # 7. Compile custom GTA VI Windows Setup Installer (ViceCustom-<version>-Setup.exe)
+    setup_name = f'ViceCustom-{version}-Setup.exe'
+    setup_path = out_dir / setup_name
+    compile_installer(setup_path, zip_path, version)
+    setup_sha = hashlib.sha256(setup_path.read_bytes()).hexdigest()
+    print(f'Packaged {setup_path.name}: {setup_path.stat().st_size:,} bytes (SHA-256 {setup_sha[:16]}...)')
+
+    # 8. Write SHA256SUMS.txt covering both release artifacts and Ed25519-sign
+    sums = f'{setup_sha}  {setup_name}\n{zip_sha}  {zip_name}\n'
+    (out_dir / 'SHA256SUMS.txt').write_text(sums, encoding='utf-8', newline='\n')
+
+    if sign:
+        r = subprocess.run([sys.executable, str(ROOT / 'scripts' / 'sign_release.py'), 'sign', str(out_dir)],
+                           capture_output=True, text=True)
+        assert r.returncode == 0, f'sign_release failed:\n{r.stdout}\n{r.stderr}'
+        print(r.stdout.strip())
+    return top_dir, zip_path, setup_path
+
+
+if __name__ == '__main__':
+    out = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / 'build_out' / 'release'
+    build_release(out, sign=True)

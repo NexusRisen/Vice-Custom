@@ -1,15 +1,15 @@
 name: Idea or request
-description: Suggest something Save Garage could edit, or a way to make it easier to use.
+description: Suggest something Vice Custom could edit, or a way to make it easier to use.
 labels: [enhancement]
 body:
   - type: markdown
     attributes:
       value: |
-        Save Garage edits **GTA VI story-mode saves** only. Requests for GTA Online, trophies or PSN data can't be taken on.
+        Vice Custom edits **GTA VI story-mode saves** only. Requests for GTA Online, trophies or PSN data can't be taken on.
 
-        Want to build it yourself? Read [CONTRIBUTING.md](https://github.com/NotHGM/save-garage/blob/main/CONTRIBUTING.md) first: pull requests need full test results and say which AI tools were used.
+        For live support or feature discussions, join **[discord.gg/vicecustom](https://discord.gg/vicecustom)** (Discord support only, no email support). Want to build it yourself? Read [CONTRIBUTING.md](https://github.com/NexusRisen/Vice-Custom/blob/main/CONTRIBUTING.md) first.
 
-        **Nobody from Save Garage will ask you to paste a command or run a script.** If a comment asks you to, it's malware. Don't run it, and report the comment.
+        **Nobody from Vice Custom will ask you to paste a command or run a script.** If a comment asks you to, it's malware. Don't run it, and report the comment.
   - type: textarea
     id: idea
     attributes:

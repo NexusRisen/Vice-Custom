@@ -1,21 +1,21 @@
 name: Something doesn't work
-description: Report a problem with Save Garage (an error, a step that fails, or an edit that doesn't show in the game).
+description: Report a problem with Vice Custom (an error, a step that fails, or an edit that doesn't show in the game).
 labels: [bug]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for taking the time to report this. Please check the [troubleshooting guide](https://savegarage.dev/guide#troubleshooting) first: it covers every error message the app shows.
+        Thanks for taking the time to report this. For live troubleshooting and help, join our Discord at **[discord.gg/vicecustom](https://discord.gg/vicecustom)** (Discord support only, no email support).
 
-        **Never attach a save file or a backup.** A GTA VI save contains your PlayStation account ID. If a save is needed, we'll ask for it privately.
+        **Never attach a save file or a backup.** A GTA VI save contains your PlayStation account ID. Hide account names in screenshots.
 
-        **Nobody from Save Garage will ask you to paste a command or run a script.** If a comment on an issue asks you to, it's malware. Don't run it, and report the comment.
+        **Nobody from Vice Custom will ask you to paste a command or run a script.** If a comment on an issue asks you to, it's malware. Don't run it, and report the comment.
   - type: input
     id: version
     attributes:
-      label: Save Garage version
-      description: Shown at the bottom right of the page, for example 1.37.0.
-      placeholder: "1.37.0"
+      label: Vice Custom version
+      description: Shown at the bottom right of the page, for example 1.0.0.
+      placeholder: "1.0.0"
     validations:
       required: true
   - type: dropdown
@@ -28,8 +28,8 @@ body:
   - type: dropdown
     id: runs
     attributes:
-      label: How you run Save Garage
-      options: [In the browser (the zip or tar.gz), Windows desktop app (the installer), Mac desktop app (the .dmg), From source]
+      label: How you run Vice Custom
+      options: [Windows Installer (Setup.exe), Portable Windows (ViceCustom.exe), From source]
     validations:
       required: true
   - type: dropdown
@@ -43,7 +43,7 @@ body:
     id: step
     attributes:
       label: Which step
-      options: [Connect, Sign in, Pair, Download, Open a save on this computer, Edit, Send back, After loading the save in the game, Updating Save Garage, Something else]
+      options: [Connect, Sign in, Pair, Download, Open a save on this computer, Edit, Send back, After loading the save in the game, Updating Vice Custom, Something else]
     validations:
       required: true
   - type: textarea

@@ -52,7 +52,7 @@ _seq = itertools.count(1)
 
 def say(msg):
     try:
-        print('Save Garage: ' + msg, flush=True)
+        print('Vice Custom: ' + msg, flush=True)
     except Exception:
         pass
 
@@ -96,7 +96,7 @@ def skipped(layout):
 def _run(root):
     trial = os.environ.pop(updater.TRIAL_ENV, None)        # not passed on to restarts or helper processes
     chosen = os.environ.pop(updater.CHOSEN_ENV, None)      # Update and restart: the version the user chose (same)
-    desktop = updater.FROZEN or os.environ.get('SAVEGARAGE_DESKTOP') == '1'
+    desktop = updater.FROZEN or os.environ.get('SAVEGARAGE_DESKTOP') == '1' or os.environ.get('VICECUSTOM_DESKTOP') == '1'
     version = installed_version(root)
     layout = updater.detect(root, version, desktop)
     loose = False
@@ -503,7 +503,7 @@ def journal_ok(j, layout):
 def command(layout):
     """The command that starts the installed version, with this start's options."""
     if layout.flavour == 'linux':
-        return [str(layout.install / 'SaveGarage')] + sys.argv[1:]
+        return [str(layout.install / 'ViceCustom')] + sys.argv[1:]
     return [sys.executable, str(layout.root / 'engine' / 'main.py')] + sys.argv[1:]
 
 

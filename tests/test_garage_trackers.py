@@ -545,13 +545,13 @@ console.log(JSON.stringify(out));
 
     def test_every_language_has_the_sentences(self):
         app = self.app()
-        en = ['Save Garage adds them without a tracker, so a mod shop should customise them.',
+        en = ['Vice Custom adds them without a tracker, so a mod shop should customise them.',
               'Tested on a PS5: a mod shop took cars Save Garage added without a tracker, and cars it took the tracker out of (someasshole found what a tracker is).',
               'This car has an advanced tracker, so a mod shop can refuse it.',
               'This car has a standard tracker, so a mod shop can refuse it.',
-              'Save Garage adds it without a tracker, so a mod shop should customise it.',
-              'Save Garage takes a tracker out only of a car parked in one of your garages.',
-              'Save Garage can’t take this tracker out: the car’s record isn’t laid out the way it expects.',
+              'Vice Custom adds it without a tracker, so a mod shop should customise it.',
+              'Vice Custom takes a tracker out only of a car parked in one of your garages.',
+              'Vice Custom can’t take this tracker out: the car’s record isn’t laid out the way it expects.',
               'The tracker comes out when you save.', 'Remove tracker', 'Keep the tracker',
               'Tested on a PS5: both cars arrive with the police look and can be fuelled.']
         gone = ['A player found on a PS5 that a mod shop won’t customise a police car, even with tracker removal unlocked.',

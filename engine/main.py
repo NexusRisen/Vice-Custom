@@ -9,7 +9,7 @@ for p in (os.path.join(BASE, 'engine'), os.path.join(BASE, 'engine', 'workers'),
     if p not in sys.path:
         sys.path.insert(0, p)
 
-USAGE = """usage: savegarage [--open] [--no-browser] [--port N] [--host ADDRESS] [--allow NETWORKS]
+USAGE = """usage: vicecustom [--open] [--no-browser] [--port N] [--host ADDRESS] [--allow NETWORKS]
 
   --open            open the editor in your browser (packaged builds always do)
   --no-browser      never open a browser

@@ -61,7 +61,7 @@ def write_staged(update_dir, version=NEXT):
     d = Path(update_dir) / 'staged'
     d.mkdir(parents=True, exist_ok=True)
     (d / 'staged.json').write_text(json.dumps({'version': version, 'flavour': 'linux', 'asset': ASSET, 'sha256': '0' * 64,
-                                               'build': {'version': version}, 'files': {'SaveGarage/SaveGarage': 'a' * 64},
+                                               'build': {'version': version}, 'files': {'ViceCustom/ViceCustom': 'a' * 64},
                                                'staged': int(time.time()), 'attempts': 0}))
 
 
@@ -128,7 +128,7 @@ class Notes(unittest.TestCase):
             n = u.notes()
             self.assertEqual((n['version'], n['title'], n['cut']), (NEXT, 'Save Garage 1.49.0', False))
             self.assertIn('**Update and restart**', n['notes'])
-            self.assertEqual(n['url'], 'https://github.com/NotHGM/save-garage/releases/tag/v1.49.0')
+            self.assertEqual(n['url'], 'https://github.com/NexusRisen/Vice-Custom/releases/tag/v1.49.0')
             u.fetch = Fetch(release(version=CURRENT))                   # this version is the latest: nothing to show
             u.check(manual=True)
             self.assertIsNone(u.notes()['version'])

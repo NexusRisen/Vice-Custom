@@ -4,14 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#100f27">
+  <meta name="theme-color" content="#080b14">
   <meta name="referrer" content="no-referrer">
-  <title>Save Garage</title>
+  <title>Vice Custom</title>
   <link rel="icon" href="art/icon.svg" type="image/svg+xml">
   <link rel="preload" href="fonts/onest-text.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/archivo-display.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="vice-theme.css">
   <!-- three.js (ui/vendor/three, MIT) for View in 3D (viewer3d.js) and the Teleport
        tab's map (teleport-map.js), each loaded only when it opens; the server's
        Content-Security-Policy allows this import map by its hash -->
@@ -126,29 +127,29 @@
     <div class="mast-art" aria-hidden="true"><img class="mast-img" alt="" width="1600" height="900" decoding="async"><img class="mast-img" alt="" width="1600" height="900" decoding="async"></div>
     <div class="mast-row">
       <a class="brand" href="./">
-        <img src="art/wordmark.svg" alt="Save Garage" width="182" height="30">
-        <span class="brand-sub">Story saves for GTA VI on PS5</span>
+        <img src="art/wordmark.svg" alt="Vice Custom" width="236" height="36">
+        <span class="brand-sub">GTA VI Story Save Editor · PS5 &amp; Xbox</span>
       </a>
       <div class="mast-side">
         <div class="status" id="status" aria-live="polite"></div>
         <button class="mast-pill" id="update-pill" type="button" data-act="update-open" aria-haspopup="dialog" hidden></button>
+        <button class="mast-pill vc-support-pill" id="support-pill" type="button" data-act="support" aria-haspopup="dialog" data-no-i18n><svg class="icon" aria-hidden="true"><use href="#i-heart"/></svg><span class="mast-pill-label">Support Vice Custom</span></button>
         <button class="mast-pill find-pill" id="find-pill" type="button" data-act="find-open" aria-haspopup="dialog" aria-keyshortcuts="Control+K /"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><span class="mast-pill-label">Find a feature</span><kbd class="find-kbd" aria-hidden="true" data-no-i18n>/</kbd></button>
         <button class="mast-pill" id="help-pill" type="button" data-act="go" data-view="help"><svg class="icon icon--flip" aria-hidden="true"><use href="#i-help"/></svg>Help</button>
-        <button class="mast-pill" id="support-pill" type="button" data-act="support" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#i-heart"/></svg><span class="mast-pill-label">Support</span></button>
         <label class="lang" data-no-i18n><svg class="icon" aria-hidden="true"><use href="#i-language"/></svg><select id="lang" aria-label="Language"></select></label>
       </div>
     </div>
     <nav class="route" id="route" aria-label="Steps"><ol class="steps"></ol><span class="sun" aria-hidden="true"></span></nav>
   </header>
-  <main id="main" tabindex="-1"><noscript>Save Garage needs JavaScript.</noscript></main>
+  <main id="main" tabindex="-1"><noscript>Vice Custom needs JavaScript.</noscript></main>
   <div class="pending" id="pending" role="region" aria-labelledby="pending-title" hidden></div>
   <div class="passed" id="passed" hidden role="status" aria-live="assertive"></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <footer class="foot">
-    <p class="credit">GTA VI artwork © Rockstar Games. Save Garage is a fan-made tool, not made, approved or endorsed by Rockstar Games or Take-Two Interactive. <button class="link" type="button" data-act="go" data-view="credits">Credits</button></p>
+    <p class="credit">GTA VI artwork © Rockstar Games. Vice Custom is a fan-made tool, not made, approved or endorsed by Rockstar Games or Take-Two Interactive. <button class="link" type="button" data-act="go" data-view="credits">Credits</button></p>
     <div class="foot-row">
-      <span><span id="connection-note">Runs on your own computer. Your PS5 talks to it over your home network.</span><br><span class="legal"><span data-no-i18n>Save Garage © 2026 NotHGM.</span> Free software under the GNU GPL v3, with no warranty. <a href="https://github.com/NotHGM/save-garage" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>Source and official releases</a> <button class="link support-link" type="button" data-act="support" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#i-heart"/></svg>Support the project</button></span></span>
-      <span class="foot-actions"><button class="link" type="button" data-act="go" data-view="help">Help</button><span id="version"></span><button class="link" id="quit" type="button" hidden>Quit Save Garage</button></span>
+      <span><span id="connection-note">Runs on your own computer. Your PS5 talks to it over your home network.</span><br><span class="legal"><span data-no-i18n>Vice Custom · Independent modified version of Save Garage (not made, checked or supported by NotHGM).</span> Free software under the GNU GPL v3, with no warranty. <a href="https://github.com/NexusRisen/Vice-Custom" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>Vice Custom source &amp; releases</a> · <a href="https://discord.gg/vicecustom" target="_blank" rel="noopener" data-no-i18n>Discord Support (discord.gg/vicecustom)</a><br><span class="vc-upstream-note" data-no-i18n>Based on Save Garage by NotHGM (<a href="https://github.com/NotHGM/save-garage" target="_blank" rel="noopener">https://github.com/NotHGM/save-garage</a>) · <a href="https://savegarage.dev/support" target="_blank" rel="noopener">Support Save Garage</a></span></span></span>
+      <span class="foot-actions"><button class="link" type="button" data-act="go" data-view="help">Help</button><span id="version"></span><button class="link" id="quit" type="button" hidden>Quit Vice Custom</button></span>
       <div class="update" id="update" role="group" aria-label="Updates" hidden><span class="upd-status" id="update-status" role="status"></span><span class="upd-actions" id="update-actions"></span></div>
     </div>
   </footer>

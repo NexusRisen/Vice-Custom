@@ -1,0 +1,519 @@
+/* Vice Custom - Realistic GTA VI Leonida Midnight Obsidian & Neon Glass Theme
+   Layered cleanly on top of tokens.css and styles.css without altering layout contracts. */
+
+/* ================================================================ 1. Atmospheric Vice City Canvas */
+html {
+  background-color: #080b14;
+  scrollbar-color: #293554 #080b14;
+  scrollbar-width: thin;
+}
+
+body {
+  position: relative;
+  background:
+    radial-gradient(64rem 36rem at 8% -6%, rgb(255 42 133 / .14) 0%, transparent 62%),
+    radial-gradient(58rem 34rem at 92% 4%, rgb(38 230 216 / .11) 0%, transparent 60%),
+    radial-gradient(52rem 30rem at 50% 108%, rgb(255 180 67 / .07) 0%, transparent 65%),
+    linear-gradient(180deg, #080b14 0%, #070a12 45%, #060810 100%);
+  background-attachment: fixed;
+}
+
+/* Custom dark automotive scrollbar */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: #070a12; }
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #27324d, #1c2438);
+  border: 2px solid #070a12;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, #ff2a85, #ff7a48);
+}
+
+/* ================================================================ 2. Cinematic GTA VI Masthead */
+.mast {
+  min-height: 14.25rem;
+  border-bottom: 1px solid rgb(255 255 255 / .08);
+  box-shadow: 0 24px 60px -24px rgb(0 0 0 / .85), 0 1px 0 rgb(255 42 133 / .22);
+}
+
+.mast::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent 0%, rgb(255 42 133 / .65) 18%, rgb(255 180 67 / .75) 50%, rgb(38 230 216 / .65) 82%, transparent 100%);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.brand {
+  gap: .35rem;
+}
+
+.brand img {
+  height: 36px;
+  width: auto;
+  filter: drop-shadow(0 4px 16px rgb(0 0 0 / .65));
+  transition: transform var(--sg-dur-fast) var(--sg-ease-out), filter var(--sg-dur-fast) var(--sg-ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .brand:hover img {
+    transform: translateY(-1px);
+    filter: drop-shadow(0 4px 18px rgb(255 42 133 / .45));
+  }
+}
+
+.brand-sub {
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  font-size: .74rem;
+  font-weight: 600;
+  color: rgb(226 232 246 / .84);
+}
+
+/* Smoked-glass masthead pills */
+.pill,
+.lang,
+.mast-pill {
+  background: rgb(9 13 24 / .66);
+  backdrop-filter: blur(14px) saturate(145%);
+  -webkit-backdrop-filter: blur(14px) saturate(145%);
+  border: 1px solid rgb(255 255 255 / .14);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .09), 0 8px 20px -10px rgb(0 0 0 / .8);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .mast-pill:hover {
+    border-color: rgb(38 230 216 / .48);
+    background: rgb(18 25 42 / .84);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / .14), 0 0 18px -6px rgb(38 230 216 / .42);
+  }
+}
+
+.mast-pill.find-pill {
+  border-color: rgb(255 255 255 / .2);
+}
+
+.route::after {
+  background: linear-gradient(var(--h-dir, 90deg), rgb(38 230 216 / 0) 0, #26e6d8 2.5rem, #ff2a85 56%, #ffb443 100%);
+  box-shadow: 0 0 14px rgb(255 42 133 / .65), 0 0 24px rgb(38 230 216 / .28);
+}
+
+/* ================================================================ 3. Smoked-Glass Cards, Panels & Showrooms */
+.panel,
+.group,
+.card,
+.char,
+.bank,
+.ga-card,
+.ga-ed,
+.wd-card,
+.dialog {
+  background-image: linear-gradient(168deg, rgb(22 30 50 / .84) 0%, rgb(12 17 29 / .94) 58%, rgb(9 12 22 / .97) 100%);
+  border-color: rgb(255 255 255 / .11);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / .075),
+    0 12px 32px -16px rgb(0 0 0 / .82);
+}
+
+.panel,
+.group {
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+/* Interactive showroom vehicle & special cards */
+.ga-card,
+.ga-ed,
+.wd-card {
+  transition:
+    transform var(--sg-dur-fast) var(--sg-ease-out),
+    border-color var(--sg-dur-fast) var(--sg-ease-out),
+    box-shadow var(--sg-dur-base) var(--sg-ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ga-card:hover,
+  .ga-ed:hover,
+  .wd-card:hover {
+    transform: translateY(-2px);
+    border-color: rgb(255 94 91 / .45);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / .12),
+      0 18px 38px -18px rgb(0 0 0 / .9),
+      0 0 0 1px rgb(255 42 133 / .18),
+      0 0 22px -10px rgb(255 42 133 / .42);
+  }
+}
+
+.ga-card.on,
+.ga-ed.is-new {
+  border-color: rgb(38 230 216 / .62);
+  box-shadow:
+    inset 0 1px 0 rgb(38 230 216 / .2),
+    0 0 0 1px rgb(38 230 216 / .25),
+    0 14px 30px -14px rgb(38 230 216 / .32);
+}
+
+/* Showroom lighting vignette behind car thumbnails */
+.ga-card-media {
+  background:
+    radial-gradient(80% 70% at 50% 42%, rgb(38 230 216 / .09) 0%, rgb(255 42 133 / .06) 55%, rgb(6 8 15 / .92) 100%);
+}
+
+/* Character accents (Lucia violet / Jason Ocean Beach cyan) */
+.char.lucia,
+[data-who="lucia"] {
+  --vc-char: var(--sg-orchid);
+}
+.char.jason,
+[data-who="jason"] {
+  --vc-char: var(--sg-lagoon);
+}
+
+/* ================================================================ 4. GTA VI HUD Tabs, Buttons & Controls */
+.tabs,
+.ga-subs,
+.wd-tabs {
+  gap: .4rem;
+}
+
+.tab,
+.ga-sub-btn {
+  border-radius: var(--sg-radius-pill);
+  transition:
+    background-color var(--sg-dur-fast) var(--sg-ease-out),
+    border-color var(--sg-dur-fast) var(--sg-ease-out),
+    color var(--sg-dur-fast) var(--sg-ease-out),
+    box-shadow var(--sg-dur-base) var(--sg-ease-out);
+}
+
+.tab[aria-selected="true"],
+.ga-sub-btn[aria-selected="true"],
+.wd-cat[aria-pressed="true"] {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .14), 0 0 16px -6px rgb(255 42 133 / .55);
+}
+
+/* Primary CTA: crisp GTA VI Leonida sunset neon glow */
+.btn.primary {
+  font-weight: 700;
+  letter-spacing: .01em;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / .34),
+    0 10px 26px -10px rgb(255 42 133 / .85),
+    0 2px 10px -4px rgb(255 180 67 / .5);
+}
+
+/* Inputs & selects: recessed automotive dark glass */
+input[type="text"],
+input[type="number"],
+input[type="search"],
+input[type="url"],
+input[type="password"],
+textarea,
+select {
+  background-color: rgb(6 9 18 / .92);
+  border-color: rgb(255 255 255 / .18);
+}
+
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  border-color: #26e6d8;
+  box-shadow: 0 0 0 3px rgb(38 230 216 / .22), 0 0 16px -4px rgb(38 230 216 / .4);
+}
+
+/* ================================================================ 5. Floating Unsaved HUD Dock & Dialogs */
+.pending {
+  background: rgb(9 13 24 / .86);
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  border-top: 1px solid rgb(255 255 255 / .12);
+  box-shadow:
+    0 -1px 0 rgb(255 42 133 / .4),
+    0 -24px 56px -14px rgb(0 0 0 / .92);
+}
+
+.pending::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: -1px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent 0%, #26e6d8 16%, #ff2a85 52%, #ffb443 84%, transparent 100%);
+  pointer-events: none;
+}
+
+.toast {
+  background: rgb(11 16 28 / .92);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  border: 1px solid rgb(38 230 216 / .35);
+  box-shadow: 0 18px 44px -14px rgb(0 0 0 / .9), 0 0 22px -8px rgb(38 230 216 / .35);
+}
+
+dialog::backdrop,
+.modal-backdrop {
+  background: rgb(4 6 12 / .78);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+/* ================================================================ 6. Title Card & Footer Polish */
+.title-card h1 {
+  background: linear-gradient(100deg, #ffffff 0%, #f6f4f0 56%, #ff9ec8 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 6px 20px rgb(0 0 0 / .5));
+}
+
+.foot {
+  border-top: 1px solid rgb(255 255 255 / .09);
+  background: linear-gradient(180deg, rgb(8 11 20 / .65) 0%, rgb(5 7 13 / .96) 100%);
+}
+
+.foot .vc-upstream-note {
+  display: inline-block;
+  margin-top: .25rem;
+  color: var(--sg-text-3);
+}
+
+.foot .vc-upstream-note a {
+  color: var(--sg-text-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ga-card:hover,
+  .ga-ed:hover,
+  .wd-card:hover,
+  .brand:hover img {
+    transform: none;
+  }
+}
+
+/* === Vice Custom Support & Tips (PayPal + Stripe / Card) === */
+.vc-support-pill {
+  background: linear-gradient(135deg, rgba(255, 42, 133, 0.22), rgba(255, 94, 91, 0.16)) !important;
+  border-color: rgba(255, 42, 133, 0.55) !important;
+  color: #ffe2ee !important;
+  box-shadow: 0 0 18px rgba(255, 42, 133, 0.18);
+}
+.vc-support-pill:hover {
+  background: linear-gradient(135deg, rgba(255, 42, 133, 0.34), rgba(255, 94, 91, 0.26)) !important;
+  border-color: rgba(255, 110, 175, 0.85) !important;
+  box-shadow: 0 0 24px rgba(255, 42, 133, 0.32);
+  transform: translateY(-1px);
+}
+.vc-support-pill .icon {
+  color: #ff4f9a;
+}
+
+.vc-tip-studio {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 12px;
+}
+
+.vc-tip-freq {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(8, 12, 24, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  gap: 4px;
+}
+.vc-freq-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: #9aa7c4;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 6px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+.vc-freq-btn.is-active {
+  background: linear-gradient(135deg, #ff2a85, #ff5e5b);
+  color: #fff;
+  box-shadow: 0 4px 14px rgba(255, 42, 133, 0.34);
+}
+
+.vc-tip-tiers {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.vc-tier-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 11px 8px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  background: rgba(14, 19, 36, 0.78);
+  color: #e6eeff;
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+.vc-tier-btn:hover {
+  border-color: rgba(38, 230, 216, 0.55);
+  background: rgba(20, 28, 52, 0.92);
+  transform: translateY(-1px);
+}
+.vc-tier-btn.is-active {
+  border-color: #ff4f9a;
+  background: linear-gradient(155deg, rgba(255, 42, 133, 0.24), rgba(38, 230, 216, 0.12));
+  box-shadow: 0 0 20px rgba(255, 42, 133, 0.24), inset 0 0 0 1px rgba(255, 79, 154, 0.4);
+}
+.vc-tier-amt {
+  font-size: 1.08rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+.vc-tier-tag {
+  font-size: 0.68rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #8fa2c8;
+}
+.vc-tier-btn.is-active .vc-tier-tag {
+  color: #26e6d8;
+}
+
+.vc-tip-custom {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 11px;
+  background: rgba(9, 13, 25, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+}
+.vc-tip-custom label {
+  font-size: 0.82rem;
+  color: #9fb0d0;
+  white-space: nowrap;
+}
+.vc-tip-custom-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+}
+.vc-tip-custom-wrap span {
+  font-weight: 700;
+  color: #26e6d8;
+}
+.vc-tip-custom input {
+  width: 100%;
+  background: transparent;
+  border: 0;
+  outline: none;
+  color: #f4f7ff;
+  font: inherit;
+  font-weight: 700;
+  font-size: 0.96rem;
+}
+
+.vc-gateways {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 560px) {
+  .vc-tip-tiers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .vc-gateways { grid-template-columns: 1fr; }
+}
+.vc-gw-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 13px 14px;
+  border-radius: 14px;
+  text-decoration: none !important;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: linear-gradient(155deg, rgba(16, 22, 42, 0.94), rgba(10, 14, 28, 0.96));
+  color: #f2f6ff !important;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.vc-gw-card:hover {
+  transform: translateY(-2px);
+}
+.vc-gw-card--paypal {
+  border-color: rgba(45, 156, 255, 0.42);
+}
+.vc-gw-card--paypal:hover {
+  border-color: rgba(74, 182, 255, 0.85);
+  box-shadow: 0 10px 26px rgba(0, 112, 243, 0.24);
+}
+.vc-gw-card--stripe {
+  border-color: rgba(139, 92, 246, 0.46);
+}
+.vc-gw-card--stripe:hover {
+  border-color: rgba(38, 230, 216, 0.85);
+  box-shadow: 0 10px 26px rgba(139, 92, 246, 0.26);
+}
+.vc-gw-badge {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 0.67rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.vc-gw-card--paypal .vc-gw-badge {
+  background: rgba(0, 122, 255, 0.20);
+  color: #79c4ff;
+  border: 1px solid rgba(74, 182, 255, 0.35);
+}
+.vc-gw-card--stripe .vc-gw-badge {
+  background: rgba(139, 92, 246, 0.22);
+  color: #d4beff;
+  border: 1px solid rgba(167, 139, 250, 0.38);
+}
+.vc-gw-title {
+  font-size: 1rem;
+  font-weight: 800;
+  color: #fff;
+}
+.vc-gw-sub {
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: #9eb0d0;
+}
+.vc-gw-cta {
+  margin-top: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #26e6d8;
+}
+
+.vc-tip-legal {
+  margin: 2px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: #8f9fbe;
+}
+.vc-tip-legal a {
+  color: #79d8ff;
+}

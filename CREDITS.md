@@ -1,7 +1,10 @@
 # Credits
 
-Save Garage is made by [NotHGM](https://github.com/NotHGM) and builds on the work of the projects and people below. The
-app's Credits view lists the same projects and contributors.
+**Vice Custom** is an independent modified version of Save Garage maintained by [NexusRisen](https://github.com/NexusRisen/Vice-Custom). It is not the official Save Garage release and is not made, checked or supported by NotHGM.
+
+Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage) · [Support Save Garage](https://savegarage.dev/support)
+
+Vice Custom and Save Garage build on the work of the projects and people below. The app's Credits view lists the same projects and contributors.
 
 **Contents:** [Built on](#built-on) · [Contributors](#contributors) · [Research and saves](#research-and-saves) ·
 [Reporters and testers](#reporters-and-testers) · [Art, fonts and icons](#art-fonts-and-icons) · [Licence](#licence)

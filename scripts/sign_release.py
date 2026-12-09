@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'engine'))
 import ed25519  # noqa: E402
 
-KEY = Path.home() / '.config' / 'savegarage-release' / 'ed25519.key'
+KEY = Path.home() / '.config' / 'vicecustom-release' / 'ed25519.key'
 PKCS8 = bytes.fromhex('302e020100300506032b657004220420')      # the DER of an Ed25519 private key, before its 32 bytes
 SPKI = bytes.fromhex('302a300506032b6570032100')               # the DER of an Ed25519 public key, before its 32 bytes
 SUMS, SIG = 'SHA256SUMS.txt', 'SHA256SUMS.txt.sig'

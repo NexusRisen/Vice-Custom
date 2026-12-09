@@ -1,59 +1,55 @@
-<h1 align="center">
-  <img src="assets/banner.png" alt="Save Garage: edit your GTA VI story save on PS5. No jailbreak." width="100%">
-</h1>
+<p align="center">
+  <img src="ui/art/wordmark.svg" alt="Vice Custom: GTA VI Story Save Editor for PS5 and Xbox" width="420">
+</p>
+
+<h1 align="center">Vice Custom</h1>
 
 <p align="center">
-  <a href="https://github.com/NotHGM/save-garage/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/NotHGM/save-garage?style=flat-square&labelColor=302b50&color=fa2889"></a>
-  <a href="https://savegarage.dev/download"><img alt="Downloads" src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fsavegarage.dev%2Fapi%2Fstats&query=%24.downloads&label=downloads&style=flat-square&labelColor=302b50&color=fd5d62"></a>
-  <a href="https://github.com/NotHGM/save-garage"><img alt="GitHub stars" src="https://img.shields.io/github/stars/NotHGM/save-garage?style=flat-square&labelColor=302b50&color=ff943c"></a>
-  <a href="LICENSE"><img alt="Licence: GPL-3.0" src="https://img.shields.io/badge/licence-GPL--3.0-7d2569?style=flat-square&labelColor=302b50"></a>
+  <a href="https://github.com/NexusRisen/Vice-Custom/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/NexusRisen/Vice-Custom?style=flat-square&labelColor=0f1422&color=ff2a85"></a>
+  <a href="https://github.com/NexusRisen/Vice-Custom"><img alt="GitHub stars" src="https://img.shields.io/github/stars/NexusRisen/Vice-Custom?style=flat-square&labelColor=0f1422&color=26e6d8"></a>
+  <a href="LICENSE"><img alt="Licence: GPL-3.0" src="https://img.shields.io/badge/licence-GPL--3.0-ff5e5b?style=flat-square&labelColor=0f1422"></a>
   <br>
-  <a href="#other-platforms-experimental"><img alt="Platforms: PS5, and Xbox, VIctory and Whiplash (experimental)" src="https://img.shields.io/badge/platforms-PS5%20%7C%20Xbox%20%C2%B7%20VIctory%20%C2%B7%20Whiplash%20%28experimental%29-7d2569?style=flat-square&labelColor=302b50"></a>
-  <a href="https://savegarage.dev"><img alt="Website: savegarage.dev" src="https://img.shields.io/badge/website-savegarage.dev-fa2889?style=flat-square&labelColor=302b50"></a>
-  <a href="https://savegarage.dev/support"><img alt="Support: leave a tip" src="https://img.shields.io/badge/support-leave%20a%20tip-fd5d62?style=flat-square&labelColor=302b50"></a>
-  <a href="https://discord.gg/7EMQKtMX48"><img alt="Discord: join the community" src="https://img.shields.io/badge/Discord-join%20the%20community-5865F2?style=flat-square&labelColor=302b50&logo=discord&logoColor=white"></a>
+  <a href="#other-platforms-experimental"><img alt="Platforms: PS5 and Xbox" src="https://img.shields.io/badge/platforms-PS5%20%7C%20Xbox%20%C2%B7%20VIctory%20%C2%B7%20Whiplash-161d30?style=flat-square&labelColor=0f1422"></a>
 </p>
 
 <p align="center">
-  <a href="https://savegarage.dev/download"><b>Download</b></a> &nbsp;·&nbsp;
-  <a href="https://savegarage.dev/guides"><b>Guides</b></a> &nbsp;·&nbsp;
-  <a href="https://savegarage.dev/faq"><b>FAQ</b></a> &nbsp;·&nbsp;
-  <a href="https://savegarage.dev/support"><b>Support</b></a> &nbsp;·&nbsp;
-  <a href="https://github.com/NotHGM/save-garage/issues/new/choose"><b>Report a problem</b></a>
+  <a href="https://github.com/NexusRisen/Vice-Custom/releases/latest"><b>Download ViceCustom.exe</b></a> &nbsp;·&nbsp;
+  <a href="https://github.com/NexusRisen/Vice-Custom/issues"><b>Issues</b></a> &nbsp;·&nbsp;
+  <a href="CREDITS.md"><b>Credits</b></a> &nbsp;·&nbsp;
+  <a href="NOTICE"><b>Notice &amp; Licence</b></a>
 </p>
-
-<p align="center">
-  <a href="https://discord.gg/7EMQKtMX48"><b>Join the official Save Garage Discord</b></a> &nbsp;—&nbsp; ask for help, share
-  saves and findings, and hear about new releases first.
-</p>
-
-Save Garage is a free, open-source editor for **GTA VI story-mode saves**: money, ammo, consumables and guns, stats,
-levels, the 100% checklist and more.
-
-- **PS5:** no jailbreak, and nothing is installed on the console. Your PS5 sends the save to your computer through its
-  own Data Transfer feature, you edit it in Save Garage, and the PS5 takes it back the same way.
-- **Xbox Series, back to the Xbox (Windows, experimental, new in 1.50.0):** saving back to an Xbox now works. Save
-  Garage downloads your GTA VI cloud save from your Xbox account, you edit it, and Save Garage sends the edited save back
-  to Xbox cloud storage, which syncs it to the console. Tested on Xbox by players, not by us: LotteWS on an Xbox
-  Series X ([#120](https://github.com/NotHGM/save-garage/pull/120)); NeoK182 edited his money and re-offered the 1010 x
-  Grotti Collab with 1.50.0 on Windows x64, and both worked; jays8043's 1010 x Grotti Collab event worked through the
-  send-back; and other players report that it works. You sign in through the Xbox app on your PC with
-  the account you play GTA VI on, and tick that you understand it is experimental and have a copy of your save. See
-  [Xbox cloud saves on Windows](#xbox-cloud-saves-on-windows-experimental).
-- **Xbox Series, VIctory and Whiplash (experimental):** Save Garage also opens and edits story saves from these, and can
-  write them back for VIctory and Whiplash or move them to a PS5. Only an unedited Xbox Autosave has been tested on a
-  PS5 so far, so the app marks the rest "Experimental, not tested yet". On macOS and Linux an Xbox save goes one way:
-  sending it back to an Xbox needs Windows. See [Other platforms](#other-platforms-experimental).
-
-Run it on your own Windows, macOS or Linux computer in one of two ways: **in your web browser** (the web-based
-downloads, for all three) or as a **desktop app** in its own window (an installer for Windows 10 and 11, and a .dmg for
-macOS, notarised by Apple).
 
 > [!IMPORTANT]
-> Official releases come only from this repository's [Releases](https://github.com/NotHGM/save-garage/releases) page,
-> and every one since 1.30.0 is signed with Save Garage's release key. Copies and builds published anywhere else are
-> not made or checked by NotHGM. The website, [savegarage.dev](https://savegarage.dev), links only to those releases
-> and shows [how to check a download](https://savegarage.dev/safety#verify).
+> **Vice Custom** is an independent modified version of Save Garage maintained at [NexusRisen/Vice-Custom](https://github.com/NexusRisen/Vice-Custom). It is **not** the official Save Garage release and is not made, checked or supported by NotHGM.
+>
+> Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage) · [Support Save Garage](https://savegarage.dev/support)
+
+**Vice Custom** is a free, open-source **GTA VI story-mode save editor** for PS5 and Xbox with a realistic GTA VI Leonida obsidian-and-neon interface, a native bootable Windows **`ViceCustom.exe`** launcher (no `.bat` file), and Ed25519-signed auto-updates hosted on [NexusRisen/Vice-Custom](https://github.com/NexusRisen/Vice-Custom/releases).
+
+### Highlights in Vice Custom 1.0.0
+- **Realistic GTA VI Leonida theme:** Smoked obsidian-glass cards, Vice City neon-magenta and Ocean Beach cyan HUD accents, atmospheric twilight backdrop, and an original Vice Custom wordmark and app icon.
+- **Native bootable `ViceCustom.exe` (no `.bat` files):** Double-click `ViceCustom.exe` on Windows 10 or 11 (zero extra runtime installs, zero CMD flash), with automatic one-time migration of existing pairing, sign-in, and saves into `%LOCALAPPDATA%\ViceCustom`.
+- **Signed Vice Custom auto-updater:** Checks [NexusRisen/Vice-Custom Releases](https://github.com/NexusRisen/Vice-Custom/releases) and verifies Ed25519 signatures with Vice Custom's own release key (`SHA256:a3dc7c70738b2ef3eded2168282bd86ce186631cbc11b910b73700deba50e2b6`).
+- **Expanded Garage, World & Wardrobe tools:**
+  - **Hauners Ridgway** (`0x45990315`) as an owned, cleanly registered garage special vehicle (77-part zero-tracker build).
+  - **Pulsebike (Rocket Bike)** (`0x0535315e`) in Special vehicles and Bikes.
+  - **Calder Dibnah (Yacht)** (`0x50f2d941`) and 25 other drivable Watercraft enabled for one-click experimental ScooterBrothers phone calling.
+  - **All 6 Criminal Profile states** (`Professional` through `Irredeemable`) with Breaking-Point level (`0..3`) and custom score tester.
+  - **Invisible torso cutaway looks** (experimental) and **Saved outfits search**.
+
+### Quick Start (Windows)
+1. Download `ViceCustom-1.0.0-windows-x64.zip` from [Releases](https://github.com/NexusRisen/Vice-Custom/releases/latest) and extract the `ViceCustom` folder.
+2. Double-click **`ViceCustom.exe`** (if Windows SmartScreen appears, click *More info* -> *Run anyway*).
+3. Allow Python on private networks when Windows Firewall asks so your PS5 can reach your PC.
+4. Your browser opens **Vice Custom** automatically.
+
+---
+
+### Core Save Engine & Platform Support (from Save Garage)
+
+- **PS5:** no jailbreak, and nothing is installed on the console. Your PS5 sends the save to your computer through its own Data Transfer feature, you edit it in Vice Custom, and the PS5 takes it back the same way.
+- **Xbox Series (Windows, experimental):** downloads your GTA VI cloud save from your Xbox account, edits it, and sends it back to Xbox cloud storage. See [Xbox cloud saves on Windows](#xbox-cloud-saves-on-windows-experimental).
+- **Xbox Series, VIctory and Whiplash (experimental):** opens and edits story saves from these platforms. See [Other platforms](#other-platforms-experimental).
 
 <p align="center"><img src="assets/screens/editor-overview.png" alt="The Overview of a save: Lucia and Jason with their strength, cardio and focus levels as rings and the cash they carry, and the BuckMe bank card" width="88%"></p>
 
@@ -89,12 +85,16 @@ isn't marked as tested on a PS5 is experimental: keep a copy of your save. The f
 
 <p align="center"><img src="assets/screens/send-back-progress.gif" alt="A send-back's progress on the Send step: Preparing the transfer, Waiting for Data Transfer on the PS5 with the reminder not to press the PS5's power button, PS5 connected, Sending your save file 1, 2 and 3 of 3, then Your save is back on the PS5" width="80%"><br><b>Send-back progress</b>, from preparing the transfer to "Your save is back on the PS5", shown with a sample send-back.</p>
 
-## Support Save Garage
+## Support Vice Custom
 
-Save Garage is free and made in spare time. Tips keep it going: fixes after GTA VI updates, new features and testing on
-a PS5. If it has saved you some time, you can leave a tip on **[savegarage.dev/support](https://savegarage.dev/support)**,
-or with the **Support** button next to Help in the app. Tips are optional and unlock nothing: every feature is in the
-free download, for everyone.
+Vice Custom is 100% free and open source, maintained by **NexusRisen**. Voluntary tips help fund updates after GTA VI patches, new features, and hosting:
+
+- **PayPal / Venmo:** [Donate via PayPal](https://www.paypal.com/donate/?business=billing%40genacnh.com&item_name=Vice+Custom+Tip&currency_code=USD) (`billing@genacnh.com`)
+- **Card / Apple Pay / Google Pay (Stripe via Ko-fi):** [ko-fi.com/genacnh](https://ko-fi.com/genacnh)
+- **In-app:** Click the **Support Vice Custom** button at the top of the app.
+
+Tips are completely optional and unlock nothing: every feature is in the free download for everyone.
+*(Tips here go directly to NexusRisen for Vice Custom, independent of Save Garage / NotHGM. To support the original upstream Save Garage project, see [savegarage.dev/support](https://savegarage.dev/support).)*
 
 ## See it in action
 
@@ -917,26 +917,18 @@ signs `SHA256SUMS.txt` with the release key and checks the signature the way the
   vehicles, missions, save keys) with the evidence for each, plus 2.41 million GTA VI hashes from the community's name
   lists, as searchable text tables.
 
-## Community
+## Community & Support
 
-Save Garage has an official Discord: a place to ask for help, share saves and findings, and hear about new releases.
-Everyone's welcome — **[discord.gg/7EMQKtMX48](https://discord.gg/7EMQKtMX48)**.
+Vice Custom provides community help and support **exclusively on Discord** (no email support). Ask for help, troubleshoot console transfers, share outfits and findings, and hear about new releases:
+
+- **Official Vice Custom Discord:** **[discord.gg/vicecustom](https://discord.gg/vicecustom)**
 
 ## Support, contributing and citing
 
-- **Tips:** Save Garage is free and stays free. If it saved you hours, you can support its development with a tip on
-  [savegarage.dev/support](https://savegarage.dev/support).
-- **Problems and ideas:** open an [issue](https://github.com/NotHGM/save-garage/issues/new/choose); the form asks for what helps. Never attach a save
-  file: it contains your PlayStation account ID. Security or privacy problems go privately, as
-  [SECURITY.md](SECURITY.md) explains.
-- **Pull requests:** one small topic each, story mode only, with the full test results, a console test (or a plain
-  "not tested on a console") for anything written to a save, and the AI tools used, if any.
-  [CONTRIBUTING.md](CONTRIBUTING.md) has the rules and says whether pull requests are open right now, and the template
-  has the checklist.
-- **Nobody from Save Garage will ask you to paste a command or run a script.** Comments that do are malware: don't run
-  them, and report them.
-- **Citing:** if you use Save Garage or its findings about the save format in your own work, cite it from
-  [CITATION.cff](CITATION.cff) (GitHub's "Cite this repository" button gives APA and BibTeX).
+- **Tips for Vice Custom (NexusRisen):** Vice Custom is free and stays free. Voluntary tips via [PayPal](https://www.paypal.com/donate/?business=billing%40genacnh.com&item_name=Vice+Custom+Tip&currency_code=USD) or [Card / Apple Pay / Google Pay (ko-fi.com/genacnh)](https://ko-fi.com/genacnh) go directly to NexusRisen for Vice Custom (independent of Save Garage / NotHGM).
+- **Problems and ideas:** Ask on **[discord.gg/vicecustom](https://discord.gg/vicecustom)** or open an [issue on GitHub](https://github.com/NexusRisen/Vice-Custom/issues). Never attach a save file: it contains your PlayStation account ID. Security or privacy problems go privately via Discord (**[discord.gg/vicecustom](https://discord.gg/vicecustom)**) or [SECURITY.md](SECURITY.md).
+- **Pull requests:** one small topic each, story mode only, with test results and a console test (or a plain "not tested on a console") for anything written to a save. See [CONTRIBUTING.md](CONTRIBUTING.md).
+- **Nobody from Vice Custom will ask you to paste a command or run a script.** Comments that do are malware: don't run them, and report them on Discord.
 
 ## Credits and licence
 

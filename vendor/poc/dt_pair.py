@@ -23,7 +23,7 @@ from poc.dt_psk_client import recv_exact, recv_record
 
 
 HOST_ID = b"020000000001"
-HOST_NAME = b"Save Garage Pairing"
+HOST_NAME = b"Vice Custom Pairing"
 PREFIX_SIZE = 32
 POWER_BODY_SIZE = 88
 
@@ -191,7 +191,7 @@ def pair(options, discovery_port=1006, command_port=1004, bind_ip=None):
         command.bind(("0.0.0.0" if sys.platform == "darwin" else bind_ip, command_port))
         command.listen(1)
         drop_privileges_from_environment()
-        emit("status", message="Pairing listener ready. Select Save Garage Pairing on the PS5.")
+        emit("status", message="Pairing listener ready. Select Vice Custom Pairing on the PS5.")
         while True:
             remaining = deadline - time.monotonic()
             if remaining <= 0:

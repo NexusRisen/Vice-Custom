@@ -1,34 +1,21 @@
-# Contributing to Save Garage
+# Contributing to Vice Custom
 
-<!-- PR-PAUSE-START: delete from here to PR-PAUSE-END to reopen pull requests. -->
-> **Pull requests are paused.** New pull requests are on hold for now while we tighten these rules; issues and bug
-> reports are still welcome.
-<!-- PR-PAUSE-END -->
+Thanks for wanting to help. Vice Custom is a free, open-source save editor for GTA VI story mode (an independent modified version based on Save Garage by NotHGM), and it gets better because players report what works, what doesn't, and send fixes.
 
-Thanks for wanting to help. Save Garage is a free, open-source save editor for GTA VI story mode, and it gets better
-because players report what works, what doesn't, and send fixes.
-
-A pull request changes saves that people care about, on a console they can't easily repair. So the rules below are
-strict. They are short, and every one of them is checked.
+A pull request changes saves that people care about, on a console they can't easily repair. So the rules below are strict. They are short, and every one of them is checked.
 
 ## Nobody here will ask you to run a command
 
-- Save Garage and its maintainers **never** ask anyone to paste a command into PowerShell, Terminal, the Run box or a
-  browser, or to download a "fix" from a link in a comment.
-- Comments like that have been posted on our issues recently. They are malware. Don't run them. Report the comment and
-  we'll delete it.
-- Download Save Garage only from [savegarage.dev](https://savegarage.dev) or the
-  [releases on this repository](https://github.com/NotHGM/save-garage/releases).
+- Vice Custom and its maintainers **never** ask anyone to paste a command into PowerShell, Terminal, the Run box or a browser, or to download a "fix" from a link in a comment.
+- Comments like that are malware. Don't run them. Report them on Discord at **[discord.gg/vicecustom](https://discord.gg/vicecustom)** or on GitHub.
+- Download Vice Custom only from the [releases on this repository](https://github.com/NexusRisen/Vice-Custom/releases).
 
-## Reporting a problem or asking for a feature
+## Support, reporting a problem or asking for a feature
 
-- Use the [issue forms](https://github.com/NotHGM/save-garage/issues/new/choose). They ask for the version, how you
-  run Save Garage, where the save is from and which step went wrong, which is usually enough to find the cause.
-- Check the [troubleshooting guide](https://savegarage.dev/guide#troubleshooting) first. It covers every error message
-  the app shows.
-- **Never attach a save file or a backup.** A GTA VI save holds your PlayStation account ID. If a save is needed, it
-  will be asked for privately. Hide account names in screenshots.
-- A security problem goes through [SECURITY.md](SECURITY.md), not a public issue.
+- **Community & Support (Discord only, no email support):** Join **[discord.gg/vicecustom](https://discord.gg/vicecustom)** for troubleshooting, help, and outfit/save sharing.
+- **Bug reports & feature ideas:** Open an [issue on GitHub](https://github.com/NexusRisen/Vice-Custom/issues). Include your version, console, and which step went wrong.
+- **Never attach a save file or a backup.** A GTA VI save holds your PlayStation account ID. Hide account names in screenshots.
+- A security problem goes privately via **[discord.gg/vicecustom](https://discord.gg/vicecustom)** or [SECURITY.md](SECURITY.md), not a public issue.
 
 ## Pull requests
 

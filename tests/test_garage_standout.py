@@ -224,7 +224,7 @@ class Standout(unittest.TestCase):
             'No garage with a free spot',
             'No free spot',
             'No photo yet',
-            'That standout vehicle isn’t in Save Garage’s catalogue.',
+            'That standout vehicle isn’t in Vice Custom’s catalogue.',
             'That standout vehicle’s recipe failed its checks, so nothing was written.',
             'the Standout vehicles: their recipes, the PS5 tests and his own photos of them.',
             'the original donor save for Dre’Quan’s Widebody Dubsta.',

@@ -42,31 +42,31 @@
 
   /* ================================================================ 1. PRIMITIVES */
 
-  /* Night: blue-hour indigo. Hue held at 283-290, only lightness and chroma step (OKLCH in the comments). */
-  --sg-night-950: #09081b;   /* oklch(15% .040 283)  sunken: inputs, code, the floor under cards */
-  --sg-night-900: #100f27;   /* oklch(18.5% .048 283) canvas: the page */
-  --sg-night-850: #1a1734;   /* oklch(22.5% .055 285) raised: cards, panels, the unsaved bar */
-  --sg-night-800: #252142;   /* oklch(27% .060 287)   overlay: menus, toasts, hover on raised */
-  --sg-night-750: #302b50;   /* oklch(31.5% .065 288) strong: pressed, selected chips */
-  --sg-night-700: #474168;   /* oklch(40% .065 290)   the darkest line that still reads as a line */
+  /* Night: GTA VI Leonida coastal obsidian & midnight carbon-slate. Crisp, deep, photorealistic contrast. */
+  --sg-night-950: #05070d;   /* sunken: inputs, code, deep floor */
+  --sg-night-900: #080b14;   /* canvas: main page obsidian */
+  --sg-night-850: #0f1422;   /* raised: carbon-glass cards, panels, HUD dock */
+  --sg-night-800: #161d30;   /* overlay: menus, toasts, elevated hover */
+  --sg-night-750: #1e2840;   /* strong: pressed, selected chips */
+  --sg-night-700: #303d5c;   /* crisp metallic hairline */
 
-  /* Light on night. Shell is warm on purpose: text is lit by the sunset, not by a screen. */
-  --sg-shell: #f8f0e8;       /* oklch(96% .014 70)  16.6:1 on canvas */
-  --sg-haze: #c4c1d8;        /* oklch(82% .032 292) 10.7:1 on canvas */
-  --sg-smoke: #a29fbb;       /* oklch(71.5% .040 290) 7.3:1 on canvas, 5.2:1 on night-750 */
+  /* Light on obsidian. Warm platinum text lit by Leonida sunset + crisp cool secondary tones. */
+  --sg-shell: #f6f4f0;
+  --sg-haze: #c4cad8;
+  --sg-smoke: #8e97ad;
 
-  /* The sunset: the only warm light. Magenta -> coral -> tangerine, with gold for the sun itself. */
-  --sg-vice-magenta: #fa2889; /* oklch(65% .245 0) */
-  --sg-coral: #fd5d62;        /* oklch(69% .195 22) */
-  --sg-tangerine: #ff943c;    /* oklch(77% .165 55) */
-  --sg-sun-gold: #fbd26b;     /* oklch(88% .130 88) the sun's core; projected values ("after your edits") */
-  --sg-flamingo: #ff93bc;     /* oklch(79% .140 357) the sunset as TEXT on night: 9:1 on canvas */
-  --sg-sunset-ink: #29081a;   /* text on sunset fills: 5.0:1 on magenta, 6.0:1 on coral, 8.4:1 on tangerine */
+  /* Leonida sunset & Vice City neon accents. */
+  --sg-vice-magenta: #ff2a85;
+  --sg-coral: #ff5e5b;
+  --sg-tangerine: #ffb443;
+  --sg-sun-gold: #ffe066;
+  --sg-flamingo: #ff82b8;
+  --sg-sunset-ink: #1e0512;
 
-  /* Characters and money. Cool hues so the warm sunset stays the only "act" colour. */
-  --sg-orchid: #c797fd;       /* oklch(76% .150 305) Lucia: 8.5:1 on canvas */
-  --sg-lagoon: #46ded6;       /* oklch(82% .125 190) Jason: 11.7:1 on canvas */
-  --sg-cash: #6be49c;         /* oklch(83% .150 155) money amounts only: 12.1:1 on canvas */
+  /* Characters and money: GTA VI Lucia violet, Jason Ocean Beach cyan, crisp dollar emerald. */
+  --sg-orchid: #c88eff;
+  --sg-lagoon: #26e6d8;
+  --sg-cash: #3ee88b;
 
   /* Risk, as Leonida road signs. The sign colour fills the shape; the text colour is for words. */
   --sg-sign-green: #35c26d;        /* "Tested on PS5": square */
@@ -97,8 +97,8 @@
 
   /* Skies for art-less backgrounds (masthead fallback, empty hero, README banner) */
   --sg-sky-day: linear-gradient(180deg, #8fd0ff 0%, #c6eaff 46%, #ffe3d3 100%);
-  --sg-sky-dusk: linear-gradient(180deg, #16123d 0%, #33185a 34%, #7d2569 58%, #d63f6b 76%, #ff7f4a 90%, #ffbc66 100%);
-  --sg-sky-night: linear-gradient(180deg, #0a0920 0%, #141133 55%, #251542 100%);
+  --sg-sky-dusk: linear-gradient(180deg, #0b0e1e 0%, #1d1233 34%, #5e184f 60%, #b8295b 80%, #ff6b4a 94%, #ffb443 100%);
+  --sg-sky-night: linear-gradient(180deg, #05070e 0%, #0a0f1f 55%, #161229 100%);
 
   /* ================================================================ 3. SEMANTIC ROLES (night is the default) */
 
@@ -252,15 +252,15 @@
      -> ::after scrim -> text. Every image also gets a 1px inner outline (outline: 1px solid; outline-offset: -1px). */
   /* Scrims are the contrast guarantee. Headings may sit where the scrim is >= 70% night (6.2:1 worst case on a white
      pixel); body text only where it is >= 80% (9.1:1 for text-1, 5.8:1 for text-2). */
-  --sg-scrim-start: linear-gradient(90deg, rgb(16 15 39 / .9) 0%, rgb(16 15 39 / .8) 36%, rgb(16 15 39 / .4) 50%, rgb(16 15 39 / 0) 62%);
-  --sg-scrim-end: linear-gradient(270deg, rgb(16 15 39 / .9) 0%, rgb(16 15 39 / .8) 36%, rgb(16 15 39 / .4) 50%, rgb(16 15 39 / 0) 62%);
-  --sg-scrim-bottom: linear-gradient(0deg, rgb(16 15 39 / .96) 0%, rgb(16 15 39 / .86) 26%, rgb(16 15 39 / .4) 56%, rgb(16 15 39 / 0) 78%);
-  --sg-scrim-top: linear-gradient(180deg, rgb(16 15 39 / .7) 0, rgb(16 15 39 / 0) 9rem);   /* behind a nav over art */
-  --sg-scrim-floor: linear-gradient(0deg, var(--sg-bg) 0%, var(--sg-bg) 12%, rgb(16 15 39 / .55) 26%, rgb(16 15 39 / 0) 40%); /* art melting into the page */
-  --sg-start-x: 0%;   /* the reading-start edge as a position; 100% in RTL */
-  --sg-scrim-mast: radial-gradient(52% 150% at var(--sg-start-x) 0%, rgb(16 15 39 / .9) 0%, rgb(16 15 39 / .8) 42%, rgb(16 15 39 / 0) 100%),
-                   linear-gradient(180deg, rgb(16 15 39 / .55) 0%, rgb(16 15 39 / .25) 40%, rgb(16 15 39 / .9) 88%, var(--sg-night-900) 100%); /* app masthead: the brand corner is always dark enough for 13px text */
-  --sg-dim-day: saturate(.9) brightness(.75);  /* `filter:` for daytime shots behind night UI (app mastheads, steps 1-2) */
+  --sg-scrim-start: linear-gradient(90deg, rgb(8 11 20 / .92) 0%, rgb(8 11 20 / .82) 36%, rgb(8 11 20 / .42) 52%, rgb(8 11 20 / 0) 64%);
+  --sg-scrim-end: linear-gradient(270deg, rgb(8 11 20 / .92) 0%, rgb(8 11 20 / .82) 36%, rgb(8 11 20 / .42) 52%, rgb(8 11 20 / 0) 64%);
+  --sg-scrim-bottom: linear-gradient(0deg, rgb(8 11 20 / .97) 0%, rgb(8 11 20 / .88) 28%, rgb(8 11 20 / .42) 58%, rgb(8 11 20 / 0) 80%);
+  --sg-scrim-top: linear-gradient(180deg, rgb(8 11 20 / .76) 0, rgb(8 11 20 / 0) 9.5rem);
+  --sg-scrim-floor: linear-gradient(0deg, var(--sg-bg) 0%, var(--sg-bg) 12%, rgb(8 11 20 / .58) 28%, rgb(8 11 20 / 0) 44%);
+  --sg-start-x: 0%;
+  --sg-scrim-mast: radial-gradient(54% 160% at var(--sg-start-x) 0%, rgb(8 11 20 / .92) 0%, rgb(8 11 20 / .78) 44%, rgb(8 11 20 / 0) 100%),
+                   linear-gradient(180deg, rgb(8 11 20 / .62) 0%, rgb(8 11 20 / .24) 42%, rgb(8 11 20 / .88) 86%, var(--sg-night-900) 100%);
+  --sg-dim-day: saturate(.92) brightness(.72) contrast(1.06);
   --sg-image-outline: rgb(255 255 255 / .1);   /* the 1px inner outline on every image */
   --sg-palm-shadow: rgb(46 26 84 / .16);       /* palm-shadow.svg's colour if you use it as a CSS mask on day surfaces */
 
@@ -284,7 +284,7 @@
   --sg-input-border-hover: rgb(255 255 255 / .5);
   --sg-input-border-focus: var(--sg-focus);
   --sg-input-border-invalid: var(--sg-sign-red);
-  --sg-bar-bg: rgb(26 23 52 / .97);  /* night-850 at 97%: solid enough to read over anything, no blur needed */
+  --sg-bar-bg: rgb(11 15 26 / .88);  /* frosted obsidian glass for the floating unsaved HUD dock */
 }
 
 /* ------------------------------------------------------------------ P3 screens: the same sunset, less clipped */

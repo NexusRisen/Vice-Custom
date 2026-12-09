@@ -51,14 +51,14 @@ if os.name == 'nt':
 else:
     import fcntl
 
-REPO = 'NotHGM/save-garage'
-# The public half of the release key (Ed25519, raw 32 bytes), fingerprint
-# SHA256:869f51ec785be3965a30092c9f9efab9a553096f3d6e95ed585ab691ab325e0a (the SHA-256 of these bytes). Only a
+REPO = 'NexusRisen/Vice-Custom'
+# The public half of Vice Custom's release key (Ed25519, raw 32 bytes), fingerprint
+# SHA256:a3dc7c70738b2ef3eded2168282bd86ce186631cbc11b910b73700deba50e2b6 (the SHA-256 of these bytes). Only a
 # SHA256SUMS.txt signed with its private key is ever installed. The private key is kept by the maintainer, outside every
 # repository; scripts/sign_release.py signs each release with it.
-PUBLIC_KEY = bytes.fromhex('6f0bfbc6f95630242a67f5559cdc2254de0cc75f52b385075b21d56e9e8b3f51')
-USER_AGENT = 'SaveGarage-update-check (+https://github.com/NotHGM/save-garage)'
-NOTES = 'https://github.com/NotHGM/save-garage/releases/tag/v%s'
+PUBLIC_KEY = bytes.fromhex('68215d410d08cb2e2d395275bfcc6c085a365f794b6ab90b3ca893029293db8d')
+USER_AGENT = 'ViceCustom-update-check (+https://github.com/NexusRisen/Vice-Custom)'
+NOTES = 'https://github.com/NexusRisen/Vice-Custom/releases/tag/v%s'
 CHECK_EVERY = 6 * 3600                  # seconds between automatic checks
 FIRST_CHECK = 1                         # seconds after start-up: straight away, once the page can be served
 NOTES_LIMIT, TITLE_LIMIT = 20000, 120   # characters of a release's notes and name kept for the page
@@ -67,13 +67,12 @@ SUMS, SIG = 'SHA256SUMS.txt', 'SHA256SUMS.txt.sig'
 API_LIMIT, SUMS_LIMIT, SIG_LIMIT = 1 << 20, 64 << 10, 1024
 ASSET_LIMIT = 100 << 20                 # the largest download accepted (the Windows zip is about 17 MB)
 MAX_FILES, MAX_FILE, MAX_TOTAL = 20000, 150 << 20, 400 << 20      # what an archive may unpack to
-ASSETS = {'windows': 'SaveGarage-{v}-windows-x64.zip', 'macos': 'SaveGarage-{v}-macos.zip',
-          'linux': 'SaveGarage-{v}-linux-x64.tar.gz'}
-LAUNCHERS = {'windows': 'Start Save Garage.bat', 'macos': 'Start Save Garage.command'}
-# The desktop app's program, which takes the launcher's place in its folder. Such a folder holds the program and app/
-# only: an update installs app/ as usual, never replaces the program, and leaves the zip's launcher and README.txt out.
-SHELLS = {'windows': 'Save Garage.exe'}
-TOP = 'SaveGarage'                      # the one folder every release archive holds
+ASSETS = {'windows': 'ViceCustom-{v}-windows-x64.zip', 'macos': 'ViceCustom-{v}-macos.zip',
+          'linux': 'ViceCustom-{v}-linux-x64.tar.gz'}
+LAUNCHERS = {'windows': 'ViceCustom.exe', 'macos': 'Start Vice Custom.command'}
+# An optional separate desktop wrapper program, which takes the launcher's place in its folder.
+SHELLS = {'windows': 'Vice Custom.exe'}
+TOP = 'ViceCustom'                      # the one folder every release archive holds
 TRIAL_ENV = 'SAVEGARAGE_UPDATE_TRIAL'   # set by bootstrap.py for the first start of a new version it installed
 CHOSEN_ENV = 'SAVEGARAGE_UPDATE_CHOSEN' # set by restart_process: the version the user chose to install (bootstrap.py)
 FIRST_RUN = {'version': None}           # that version, in that first start (bootstrap.py takes it out of the environment)
@@ -86,12 +85,12 @@ FROZEN = bool(getattr(sys, 'frozen', False))
 
 _V = r'(?:0|[1-9][0-9]{0,5})'
 VERSION_RE = re.compile(r'(%s)\.(%s)\.(%s)' % (_V, _V, _V))
-SUMS_LINE = re.compile(r'([0-9a-f]{64}) [ *](SaveGarage-(%s\.%s\.%s)-[A-Za-z0-9][A-Za-z0-9._-]{0,80})' % (_V, _V, _V))
+SUMS_LINE = re.compile(r'([0-9a-f]{64}) [ *](ViceCustom-(%s\.%s\.%s)-[A-Za-z0-9][A-Za-z0-9._-]{0,80})' % (_V, _V, _V))
 NAME_RE = re.compile(r'[A-Za-z0-9][A-Za-z0-9._ -]{0,63}')          # an item of build.json's "files" and "top"
 BUNDLE_RE = re.compile(r'[A-Za-z0-9_][A-Za-z0-9._ -]{0,63}')        # a top-level name of the Linux folder
 # names Windows treats as devices, whatever follows a dot and with trailing spaces ("con .txt", "COM¹", "CONIN$")
 WIN_RESERVED = re.compile(r'(con|prn|aux|nul|clock\$|conin\$|conout\$|com[0-9\u00b9\u00b2\u00b3]|lpt[0-9\u00b9\u00b2\u00b3]) *', re.I)
-LINUX_TOP = ('SaveGarage', '_internal', 'build.json')               # what a Linux folder must hold
+LINUX_TOP = ('ViceCustom', '_internal', 'build.json')               # what a Linux folder must hold
 
 
 class UpdateError(Exception):
@@ -117,20 +116,20 @@ def newer(a, b):
 
 
 def notes_url(version):
-    return NOTES % version if parse_version(version) else 'https://github.com/NotHGM/save-garage/releases'
+    return NOTES % version if parse_version(version) else 'https://github.com/NexusRisen/Vice-Custom/releases'
 
 
 # ---------------------------------------------------------------- where things are
 def data_dir(root, desktop, platform=None):
-    """Save Garage's data folder, as engine/app.py works it out."""
+    """Vice Custom's data folder, as engine/app.py works it out."""
     platform = platform or PLATFORM
     if not desktop:
         return Path(root) / 'data'
     if platform == 'macos':
-        return Path.home() / 'Library' / 'Application Support' / 'SaveGarage'
+        return Path.home() / 'Library' / 'Application Support' / 'ViceCustom'
     if platform == 'windows':
-        return Path(os.environ.get('LOCALAPPDATA', str(Path.home()))) / 'SaveGarage'
-    return Path(os.environ.get('XDG_DATA_HOME') or Path.home() / '.local' / 'share') / 'SaveGarage'
+        return Path(os.environ.get('LOCALAPPDATA', str(Path.home()))) / 'ViceCustom'
+    return Path(os.environ.get('XDG_DATA_HOME') or Path.home() / '.local' / 'share') / 'ViceCustom'
 
 
 def in_git(path):
@@ -319,7 +318,7 @@ def detect(root, version, desktop, platform=None, executable=None, frozen=None, 
     if flavour != platform:
         return out
     if flavour == 'linux':
-        if not (frozen and _same(exe, install / 'SaveGarage') and _same(root, install / '_internal')):
+        if not (frozen and _same(exe, install / 'ViceCustom') and _same(root, install / '_internal')):
             return out
         # the whole folder is renamed on update, so it must hold the release's files and nothing else (not, say, a
         # ~/.local/bin the program was copied into)
@@ -591,7 +590,7 @@ def parse_sums(data):
     for line in lines:
         m = SUMS_LINE.fullmatch(line)
         if not m or m.group(2) in out:
-            raise UpdateError('bad_version', 'a line of SHA256SUMS.txt is not a SaveGarage file')
+            raise UpdateError('bad_version', 'a line of SHA256SUMS.txt is not a ViceCustom file')
         out[m.group(2)] = m.group(1)
         versions.add(m.group(3))
     if len(versions) != 1:
@@ -616,7 +615,7 @@ def safe_parts(name):
         raise UpdateError('bad_archive', 'unsafe name')
     parts = name[:-1].split('/') if name.endswith('/') else name.split('/')
     if parts[0] != TOP or len(parts) > 40:
-        raise UpdateError('bad_archive', 'outside the SaveGarage folder')
+        raise UpdateError('bad_archive', 'outside the ViceCustom folder')
     for p in parts:
         if p in ('', '.', '..') or p.rstrip(' .') != p or WIN_RESERVED.fullmatch(p.split('.')[0]):
             raise UpdateError('bad_archive', 'unsafe name')
@@ -735,7 +734,7 @@ def check_package(top, flavour, version, files, skipped):
     """Check an unpacked release for this build: its build.json and the files the install needs. Returns build.json."""
     if flavour == 'linux':
         build = read_json(top / 'build.json')
-        ok = (build and build.get('flavour') == 'linux' and build.get('version') == version and (top / 'SaveGarage').is_file()
+        ok = (build and build.get('flavour') == 'linux' and build.get('version') == version and (top / 'ViceCustom').is_file()
               and (top / '_internal').is_dir() and _bundle_names(build.get('files')) and set(os.listdir(top)) <= set(build['files']))
         if not ok:
             raise UpdateError('bad_package', 'not the Linux build of %s' % version)

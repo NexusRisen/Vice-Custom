@@ -1,0 +1,11 @@
+{
+  "folders": [
+    {
+      "name": "Vice Custom",
+      "path": "."
+    }
+  ],
+  "settings": {
+    "window.title": "Vice Custom - ${activeEditorShort}${separator}${rootName}"
+  }
+}
