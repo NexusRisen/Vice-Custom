@@ -92,7 +92,7 @@ class DtChannel:
             )
         else:
             self.send_key, self.recv_key, self.send_nonce, self.recv_nonce = derive_with_oracle(
-                oracle_host, oracle_port, client_value, server_value
+                oracle_host, oracle_port, client_value, server_value, peer_sock=self.sock
             )
         send_record(self.sock, self.send_key, self.send_nonce, 0, b"")
         self.send_sequence = 1

@@ -2740,12 +2740,12 @@
     const dot = q.level === 'ready' ? 'ok' : q.level === 'busy' ? 'wait' : 'bad';
     const badge = q.level === 'ready' ? 'Ready for PS5' : q.level === 'busy' ? 'Moderate Wait' : q.level === 'offline' ? 'No Workers Online' : 'Queue Backed Up';
     const verdict = q.level === 'ready'
-      ? `Queue is clear - PS5 transfer keys should answer well inside the PS5’s 30-second handshake window.`
+      ? `Queue is clear - PS5 transfer keys should answer right away.`
       : q.level === 'busy'
-      ? `Moderate backlog (${nf.format(q.freeQueued)} waiting on ${nf.format(q.workersOnline)} workers). Connecting may take 1-2 tries to beat the PS5’s 30s key window.`
+      ? `Moderate queue (${nf.format(q.freeQueued)} waiting on ${nf.format(q.workersOnline)} workers). Vice Custom stays connected and waits up to 5 min while your ppr_derive job clears the queue.`
       : q.level === 'offline'
       ? `No GarlicSaves key workers are online right now. Wait for workers to return before starting a PS5 transfer.`
-      : `Queue is backed up (${nf.format(q.freeQueued)} waiting · ${q.pprPerMin}/min incoming vs ${q.spm}/min cleared). Your PS5 only waits 30s for a transfer key, so PS5 transfer will likely time out until the queue drops (auto-refreshing every 20s).`;
+      : `Heavy queue (${nf.format(q.freeQueued)} waiting · ${q.pprPerMin}/min incoming vs ${q.spm}/min cleared). Vice Custom will wait patiently up to 5 min while your ppr_derive job moves through the queue (stopping early only if your PS5 closes the connection or you cancel). Auto-refreshing every 20s.`;
     return `<section class="vc-gq-card vc-gq--${esc(q.level)}" aria-label="Live GarlicSaves ppr_derive queue">
       <div class="vc-gq-head">
         <div class="vc-gq-title">
@@ -2810,10 +2810,11 @@
     if (kq.position != null) parts.push(`#${nf.format(kq.position)} in queue`);
     else if (GQ.data?.ok) parts.push(`${nf.format(GQ.data.freeQueued)} in global queue · ${nf.format(GQ.data.workersOnline)} workers`);
     if (kq.eta != null) parts.push(`ETA ${ago(kq.eta)}`);
-    const waited = Math.min(30, Math.max(0, Math.round(kq.waited || 0)));
-    const pct = Math.min(100, Math.round((waited / 30) * 100));
+    const limit = Math.max(30, Math.round(kq.limit || 300));
+    const waited = Math.max(0, Math.round(kq.waited || 0));
+    const pct = Math.min(100, Math.round((waited / limit) * 100));
     return `<div class="vc-kq-live">
-      <div class="vc-kq-row"><span><strong>ppr_derive:</strong> ${esc(st)}${parts.length ? ` · <span data-no-i18n>${esc(parts.join(' · '))}</span>` : ''}</span><span class="vc-kq-timer" data-no-i18n>${waited}s / 30s PS5 window</span></div>
+      <div class="vc-kq-row"><span><strong>ppr_derive:</strong> ${esc(st)}${parts.length ? ` · <span data-no-i18n>${esc(parts.join(' · '))}</span>` : ''}</span><span class="vc-kq-timer" data-no-i18n>Waiting ${esc(ago(waited))} (max ${esc(ago(limit))})</span></div>
       <div class="vc-kq-bar"><span style="width:${pct}%"></span></div>
     </div>`;
   }

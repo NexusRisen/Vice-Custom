@@ -1,17 +1,39 @@
 #!/usr/bin/env python3
 import argparse
 import os
+import select
 import socket
 import struct
+import time
 
 from poc.dt_psk_client import command_header, recv_exact, recv_record, send_record
 
+# Wait up to 5 minutes for queued GarlicSaves ppr_derive jobs while watching peer_sock (the PS5 TCP socket):
+# if the PS5 itself closes the connection we stop immediately, otherwise we stay connected until keys arrive.
+ORACLE_WAIT_SECONDS = 300
 
-def derive_with_oracle(host, port, client_value, server_value):
+
+def derive_with_oracle(host, port, client_value, server_value, timeout=ORACLE_WAIT_SECONDS, peer_sock=None):
     with socket.create_connection((host, port), timeout=5) as sock:
-        # Volunteer workers can take longer than the TCP connect timeout.
-        sock.settimeout(30)
+        sock.settimeout(timeout)
         sock.sendall(client_value + server_value)
+        if peer_sock is not None:
+            deadline = time.monotonic() + timeout
+            while True:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise TimeoutError("timed out")
+                readable, _, _ = select.select([sock, peer_sock], [], [], min(0.5, remaining))
+                if sock in readable:
+                    break
+                if peer_sock in readable:
+                    try:
+                        peek = peer_sock.recv(1, socket.MSG_PEEK)
+                    except OSError as exc:
+                        raise ConnectionResetError(f"PS5 closed connection while waiting for keys: {exc}") from exc
+                    if not peek:
+                        raise ConnectionResetError("PS5 closed connection while waiting for keys")
+                    # Unexpected bytes from PS5 before handshake completion: keep waiting for keys briefly
         response = recv_exact(sock, 40)
     return response[:16], response[16:32], response[32:36], response[36:40]
 

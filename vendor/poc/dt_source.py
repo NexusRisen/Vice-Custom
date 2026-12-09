@@ -184,7 +184,7 @@ def advertise_setting(value):
 
 
 def derive_session(sock, oracle_host, oracle_port, client_value, server_value):
-    return derive_with_oracle(oracle_host, oracle_port, client_value, server_value)
+    return derive_with_oracle(oracle_host, oracle_port, client_value, server_value, peer_sock=sock)
 
 
 LAST_SEARCH = [None, 0.0]           # (address, monotonic time) of the console's latest SRCH

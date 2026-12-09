@@ -1000,9 +1000,9 @@ class Garlic:
     # answer: it counts and waits RETRY_AFTER, as before. A status check is given up after ANSWER seconds and asked again
     # at the next POLL: its job goes on at GarlicSaves.
     ANSWER, RESEND_AFTER, SILENT = 5, 0.5, 2
-    POLL = 1.0                  # seconds between two status checks of one request (GarlicTransfer checks every second)
+    POLL = 1.0                  # base poll interval; adaptive backoff below avoids rate-limiting long queue waits
     TICK = 0.25                 # seconds between two looks at how the requests are doing
-    DERIVE_LIMIT = 42           # seconds a derivation goes on at most, while its asker still waits (the pairing can)
+    DERIVE_LIMIT = 300          # wait up to 5 min while the PS5 socket stays open (still_waiting stops early on close/cancel)
     STATUSES = ('queued', 'running', 'done', 'failed')     # a job's statuses on GarlicSaves, in order
 
     def derive(self, client_hex, server_hex, timeout=None, on_request=None, on_status=None, wanted=None, on_progress=None):
@@ -1045,7 +1045,7 @@ class Garlic:
             if on_progress:
                 try:
                     on_progress({'status': status, 'position': pos, 'eta': eta, 'waited': round(now - start, 1),
-                                 'limit': 30, 'requests': req_count, 'retryAfter': retry_after})
+                                 'limit': int(max(30, deadline - start)), 'requests': req_count, 'retryAfter': retry_after})
                 except Exception:
                     pass
 
@@ -1077,7 +1077,13 @@ class Garlic:
                 jid = j['job_id']
                 pos, eta = self._queue_info(j)
                 tell(n, j.get('status') if j.get('status') in self.STATUSES else 'queued', pos=pos, eta=eta)
-                while not stop.wait(self.POLL):
+                while True:
+                    waited_so_far = time.monotonic() - start
+                    # Gentle backoff when waiting in a long queue so status polls don't trigger 429 rate limits;
+                    # unit tests that patch POLL < 0.5 keep their fast synthetic poll interval.
+                    step_wait = self.POLL if self.POLL < 0.5 else (1.5 if waited_so_far < 15 else 2.5 if waited_so_far < 45 else 4.0)
+                    if stop.wait(step_wait):
+                        break
                     try:
                         info = check([self.server + '/api/v1/jobs/' + jid])
                         s = info.get('status') if isinstance(info, dict) else None
