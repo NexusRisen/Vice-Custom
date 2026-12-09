@@ -440,6 +440,8 @@ class Garlic:
         self.stop = None                        # a threading.Event that cancels a wait for a save job (engine/app.py CANCEL)
         self.refused_key = None                 # the key GarlicSaves turned down in its latest answer (KeyDisabled)
         self.health = Health()                  # how it has been answering lately, from these requests' timings
+        self._qstats_lock = threading.Lock()
+        self._qstats = {'at': 0.0, 'data': None}
 
     @staticmethod
     def detect_proxy():
@@ -532,6 +534,92 @@ class Garlic:
             return json.loads(body)
         except ValueError:                      # only the status and type: a page from a proxy can quote this computer's address
             raise GarlicError('bad response: HTTP %d, %s' % (status, headers.get('content-type', 'no content type')[:40]))
+
+    QUEUE_STATS_TTL = 15.0
+    QUEUE_STATS_FORCE_MIN = 4.0
+
+    def queue_stats(self, force=False):
+        """Read GarlicSaves' public /api/v1/stats queue & worker telemetry (cached 15s, no auth key sent)."""
+        now = time.monotonic()
+        with self._qstats_lock:
+            cached = self._qstats['data']
+            age = now - self._qstats['at']
+            if cached is not None and age < (self.QUEUE_STATS_FORCE_MIN if force else self.QUEUE_STATS_TTL):
+                return dict(cached, ageSec=int(max(0, age)))
+        try:
+            status, _, body = self._curl([self.server + '/api/v1/stats'], timeout=18, key=False)
+            if not 200 <= status < 300:
+                raise GarlicError('stats HTTP %d' % status)
+            raw = json.loads(body)
+            if not isinstance(raw, dict):
+                raise GarlicError('stats not a dict')
+            def _int(v, default=0):
+                try:
+                    return max(0, int(v))
+                except (TypeError, ValueError):
+                    return default
+            def _flt(v, default=0.0):
+                try:
+                    f = float(v)
+                    return f if f == f and f >= 0 else default
+                except (TypeError, ValueError):
+                    return default
+            queued = _int(raw.get('queued'))
+            free_q = _int(raw.get('free_queued'), queued)
+            free_run = _int(raw.get('free_running'))
+            prio_q = _int(raw.get('priority_queued'))
+            prio_run = _int(raw.get('priority_running'))
+            workers = _int(raw.get('workers_online'))
+            online = _int(raw.get('online_now'))
+            st = raw.get('stats') if isinstance(raw.get('stats'), dict) else {}
+            ppr_per_min = round(_flt(st.get('ppr_submissions_per_min')), 1)
+            save_per_min = round(_flt(st.get('save_submissions_per_min')), 1)
+            spm = round(_flt(st.get('spm')), 1)
+            ppr_op = next((x for x in (raw.get('op_stats') or []) if isinstance(x, dict) and x.get('operation') == 'ppr_derive'), {})
+            ppr_done = _int(ppr_op.get('done'))
+            ppr_fail = _int(ppr_op.get('failed'))
+            ppr_total = _int(ppr_op.get('total'))
+            ppr_active = max(0, ppr_total - ppr_done - ppr_fail) if ppr_total else free_q
+            ppr_rate = str(ppr_op.get('rate') or '')
+            est_wait = 0 if free_q == 0 else (round(free_q / (spm / 60.0)) if spm > 0 else None)
+            if workers <= 0:
+                level = 'offline'
+            elif free_q <= 5:
+                level = 'ready'
+            elif free_q <= 25:
+                level = 'busy'
+            else:
+                level = 'overloaded'
+            can_key = workers > 0 and (free_q <= 5 or (est_wait is not None and est_wait < 25))
+            data = {
+                'ok': True,
+                'queued': queued,
+                'freeQueued': free_q,
+                'freeRunning': free_run,
+                'priorityQueued': prio_q,
+                'priorityRunning': prio_run,
+                'workersOnline': workers,
+                'onlineNow': online,
+                'pprActive': ppr_active,
+                'pprPerMin': ppr_per_min,
+                'savePerMin': save_per_min,
+                'pprRate': ppr_rate,
+                'spm': spm,
+                'estWaitSec': est_wait,
+                'level': level,
+                'canKeyInTime': can_key,
+                'fetchedAt': int(time.time()),
+                'ageSec': 0,
+            }
+            with self._qstats_lock:
+                self._qstats['at'] = time.monotonic()
+                self._qstats['data'] = data
+            return dict(data)
+        except Exception:
+            with self._qstats_lock:
+                if self._qstats['data'] is not None:
+                    return dict(self._qstats['data'], stale=True, ageSec=int(max(0, time.monotonic() - self._qstats['at'])))
+            return {'ok': False}
 
     def reachable(self):
         try:
@@ -917,7 +1005,7 @@ class Garlic:
     DERIVE_LIMIT = 42           # seconds a derivation goes on at most, while its asker still waits (the pairing can)
     STATUSES = ('queued', 'running', 'done', 'failed')     # a job's statuses on GarlicSaves, in order
 
-    def derive(self, client_hex, server_hex, timeout=None, on_request=None, on_status=None, wanted=None):
+    def derive(self, client_hex, server_hex, timeout=None, on_request=None, on_status=None, wanted=None, on_progress=None):
         """The transfer keys for one connection: a ppr_derive job on GarlicSaves, and at most one more when the first is
         slow on its worker or ends without keys (see HEDGES above). While GarlicSaves answers none of them, a request with
         no answer after ANSWER seconds is sent again, up to SILENT times, without counting as one of those two, and stays
@@ -942,7 +1030,7 @@ class Garlic:
         result = {}; done = threading.Event(); stop = threading.Event(); lock = threading.Lock()
         reqs = []                               # per request: when it went out, its last status and since when, whether it ended
 
-        def tell(n, status, retry_after=None):
+        def tell(n, status, retry_after=None, pos=None, eta=None):
             with lock:
                 r, now = reqs[n], time.monotonic()
                 if status != r['status']:
@@ -951,8 +1039,15 @@ class Garlic:
                     r['running'] = now
                 elif status == 'queued':        # back in the queue (a worker failed it and GarlicSaves gave it to another)
                     r['running'] = None
+                req_count = len(reqs)
             if on_status:
                 on_status(n, status, retry_after)
+            if on_progress:
+                try:
+                    on_progress({'status': status, 'position': pos, 'eta': eta, 'waited': round(now - start, 1),
+                                 'limit': 30, 'requests': req_count, 'retryAfter': retry_after})
+                except Exception:
+                    pass
 
         def check(args):
             # a check doesn't outlast the derivation: curl's limit is the time left, at most ANSWER seconds (at least 1):
@@ -980,10 +1075,13 @@ class Garlic:
                 if stop.is_set():               # answered after the derivation ended: nobody waits for this job
                     return
                 jid = j['job_id']
-                tell(n, j.get('status') if j.get('status') in self.STATUSES else 'queued')
+                pos, eta = self._queue_info(j)
+                tell(n, j.get('status') if j.get('status') in self.STATUSES else 'queued', pos=pos, eta=eta)
                 while not stop.wait(self.POLL):
                     try:
-                        s = check([self.server + '/api/v1/jobs/' + jid]).get('status')
+                        info = check([self.server + '/api/v1/jobs/' + jid])
+                        s = info.get('status') if isinstance(info, dict) else None
+                        pos, eta = self._queue_info(info) if isinstance(info, dict) else (None, None)
                         if s == 'done':
                             tell(n, s)
                             if stop.is_set():   # the derivation has ended meanwhile: nobody takes these keys
@@ -1000,7 +1098,7 @@ class Garlic:
                         tell(n, 'network')
                         continue
                     if s in self.STATUSES:
-                        tell(n, s)
+                        tell(n, s, pos=pos, eta=eta)
                     if s == 'failed':
                         return
             except GarlicRefused as e:
@@ -1111,10 +1209,11 @@ class OracleRelay:
     KEY_HEDGE_AFTER = 4
     TICK = 0.05
 
-    def __init__(self, garlic, log=lambda m: None, wait=None, local=None, local_allowed=None):
+    def __init__(self, garlic, log=lambda m: None, wait=None, local=None, local_allowed=None, on_key_progress=None):
         self.g = garlic; self.log = log; self.wait = wait
         self.local = local                      # a localworker.LocalWorker or relayworker.RelayWorker for key failover, or None
         self.local_allowed = local_allowed      # asked before each use of it (the user's backup setting), None: always
+        self.on_key_progress = on_key_progress  # optional live ppr_derive queue/status callback for UI progress
         self.derivations = Derivations()
         self._lock = threading.Lock(); self._busy = 0; self._paused_until = 0.0
         self.local_keys = 0                     # key requests the local worker served (for the usage view)
@@ -1167,6 +1266,11 @@ class OracleRelay:
         except Exception as e:                  # only the type: the text of a failure can quote a server answer
             self.log('key relay: %s' % type(e).__name__)
         finally:
+            if self.on_key_progress:
+                try:
+                    self.on_key_progress(None)
+                except Exception:
+                    pass
             c.close()
 
     def _degraded(self):
@@ -1215,8 +1319,9 @@ class OracleRelay:
         if not self._local_ok():
             if not self._hold(c, rec):
                 raise GarlicError('held while GarlicSaves was busy')
+            kw = {'on_progress': self.on_key_progress} if self.on_key_progress else {}
             return self.g.derive(d[:16].hex(), d[16:].hex(), on_request=rec.sent, on_status=rec.saw,
-                                 wanted=lambda: still_waiting(c))
+                                 wanted=lambda: still_waiting(c), **kw)
         if self.paused() or self._degraded():
             try:
                 return self._derive_local(c, d, rec)
@@ -1264,9 +1369,10 @@ class OracleRelay:
                 with lock:
                     box[which[0] + 'done'] = True
 
+        kw = {'on_progress': self.on_key_progress} if self.on_key_progress else {}
         threading.Thread(target=run, daemon=True, args=('garlic', lambda: self.g.derive(
             d[:16].hex(), d[16:].hex(), timeout=self.FAILOVER_PRIMARY_WAIT, on_request=rec.sent, on_status=saw,
-            wanted=wanted))).start()
+            wanted=wanted, **kw))).start()
         local_started = False
         while True:
             with lock:

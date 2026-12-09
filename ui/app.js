@@ -1241,7 +1241,8 @@
       S.offline && !S.restarting ? '<span class="pill"><span class="dot bad"></span><b>Editor service not answering</b></span>' : '',
       c ? `<span class="pill"><span class="dot ${st.paired ? 'ok' : 'wait'}"></span><b>${esc(c.name)}</b>${st.paired ? 'paired' : 'not paired'}</span>` : '<span class="pill"><span class="dot"></span>No PS5 selected</span>',
       net?.ok ? '' : `<span class="pill"><span class="dot ${net ? 'bad' : 'wait'}"></span>${net ? 'Decryption service offline' : 'Checking the decryption service'}</span>`,   // said only when it isn't online: a calmer top bar
-      sign ? `<span class="pill"><span class="dot ${sign[0]}"></span>${sign[1]}</span>` : ''
+      sign ? `<span class="pill"><span class="dot ${sign[0]}"></span>${sign[1]}</span>` : '',
+      gqPillHTML()
     ].join('');
     if (statusEl.dataset.html !== html) { statusEl.innerHTML = html; statusEl.dataset.html = html; }   // a live region: only real changes
   }
@@ -1514,6 +1515,7 @@
     if (pendingDec) showPendingDecrypt(pendingDec);
     const fwBox = main.querySelector('[data-fw-check]');
     if (fwBox) showFirewall(fwBox);
+    syncGarlicQueue(view);
     if (main.querySelector('[data-cloud-check]')) cloudMount();      // Check my saves for cloud problems (cloudcheck.py)
     if (main.querySelector('[data-wd-check]')) wdcMount();           // an earlier clothing edit missing from this download (wardrobecheck.py)
     if (newView && motionOK()) { main.classList.remove('is-entering'); void main.offsetWidth; main.classList.add('is-entering'); }   // a new screen rises in
@@ -2582,6 +2584,7 @@
         </div>
         ${running() ? '' : st3Time(JOB_TIME.pair)}
         ${st3Trap(`<span>Vice Custom Pairing isn’t in the list?</span> ${helpLink('connect', 'not-listed', 'Check the firewall and network')}`)}
+        <div data-garlic-queue></div>
         <div data-fw-check></div>
         ${jobBox('pair')}
         ${advanced('pairAdvanced', !keep, `<div class="opt"><label class="toggle small"><input type="checkbox" role="switch" data-pair-remember aria-describedby="pair-remember-help" ${keep ? 'checked' : ''} ${running() ? 'disabled' : ''}><span class="track" aria-hidden="true"></span> Remember pairing across restarts</label>
@@ -2707,6 +2710,114 @@
     const el = $('[data-fw-check]'); if (el) el.innerHTML = firewallHTML();
   }
 
+
+  // Live GarlicSaves ppr_derive queue & worker tracker (GET /api/garlic-queue, cached 15s server-side)
+  const GQ = {data: null, busy: false, timer: null, lastAt: 0};
+  const gqFmtWait = sec => {
+    if (sec == null) return '-';
+    if (sec <= 0) return 'Now';
+    if (sec < 60) return `~${sec}s`;
+    const m = Math.round(sec / 60);
+    return m >= 60 ? `~${Math.floor(m / 60)}h ${m % 60}m` : `~${m} min`;
+  };
+  function gqPillHTML() {
+    const q = GQ.data;
+    if (!q?.ok) return '';
+    const dot = q.level === 'ready' ? 'ok' : q.level === 'busy' ? 'wait' : 'bad';
+    const label = q.level === 'ready' ? `ppr_derive Ready · ${nf.format(q.freeQueued)} queued`
+      : q.level === 'offline' ? `ppr_derive Offline · 0 workers`
+      : `ppr_derive Queue: ${nf.format(q.freeQueued)} · ${nf.format(q.workersOnline)} workers`;
+    return `<button type="button" class="pill vc-gq-pill vc-gq--${esc(q.level)}" data-act="gq-refresh" title="Live GarlicSaves ppr_derive queue (click to refresh)"><span class="dot ${dot}"></span><span data-no-i18n>${esc(label)}</span></button>`;
+  }
+  function garlicQueueHTML() {
+    const q = GQ.data;
+    if (!q) {
+      return `<div class="vc-gq-card vc-gq--loading"><div class="vc-gq-head"><div class="vc-gq-title"><span class="dot wait"></span><strong>Live GarlicSaves <code>ppr_derive</code> Queue</strong></div><span class="vc-gq-sub">Checking live workers &amp; queue…</span></div></div>`;
+    }
+    if (!q.ok) {
+      return `<div class="vc-gq-card vc-gq--offline"><div class="vc-gq-head"><div class="vc-gq-title"><span class="dot bad"></span><strong>GarlicSaves <code>ppr_derive</code> Queue</strong></div><button type="button" class="btn small" data-act="gq-refresh" ${GQ.busy ? 'disabled' : ''}>${ic('refresh')}Retry</button></div><p class="vc-gq-verdict">Couldn’t read live queue stats from garlicsaves.com right now.</p></div>`;
+    }
+    const dot = q.level === 'ready' ? 'ok' : q.level === 'busy' ? 'wait' : 'bad';
+    const badge = q.level === 'ready' ? 'Ready for PS5' : q.level === 'busy' ? 'Moderate Wait' : q.level === 'offline' ? 'No Workers Online' : 'Queue Backed Up';
+    const verdict = q.level === 'ready'
+      ? `Queue is clear - PS5 transfer keys should answer well inside the PS5’s 30-second handshake window.`
+      : q.level === 'busy'
+      ? `Moderate backlog (${nf.format(q.freeQueued)} waiting on ${nf.format(q.workersOnline)} workers). Connecting may take 1-2 tries to beat the PS5’s 30s key window.`
+      : q.level === 'offline'
+      ? `No GarlicSaves key workers are online right now. Wait for workers to return before starting a PS5 transfer.`
+      : `Queue is backed up (${nf.format(q.freeQueued)} waiting · ${q.pprPerMin}/min incoming vs ${q.spm}/min cleared). Your PS5 only waits 30s for a transfer key, so PS5 transfer will likely time out until the queue drops (auto-refreshing every 20s).`;
+    return `<section class="vc-gq-card vc-gq--${esc(q.level)}" aria-label="Live GarlicSaves ppr_derive queue">
+      <div class="vc-gq-head">
+        <div class="vc-gq-title">
+          <span class="dot ${dot}"></span>
+          <strong>GarlicSaves <code>ppr_derive</code> Queue</strong>
+          <span class="vc-gq-badge vc-gq-badge--${esc(q.level)}">${esc(badge)}</span>
+        </div>
+        <button type="button" class="btn small vc-gq-btn" data-act="gq-refresh" ${GQ.busy ? 'disabled' : ''}>${ic(GQ.busy ? 'spinner' : 'refresh')}Refresh</button>
+      </div>
+      <div class="vc-gq-grid">
+        <div class="vc-gq-stat"><span class="vc-gq-k">Free Queue</span><strong class="vc-gq-v" data-no-i18n>${nf.format(q.freeQueued)}</strong><span class="vc-gq-m" data-no-i18n>${nf.format(q.priorityQueued)} priority · ${nf.format(q.freeRunning)} running</span></div>
+        <div class="vc-gq-stat"><span class="vc-gq-k">Workers Online</span><strong class="vc-gq-v" data-no-i18n>${nf.format(q.workersOnline)}</strong><span class="vc-gq-m" data-no-i18n>${nf.format(q.onlineNow)} users online</span></div>
+        <div class="vc-gq-stat"><span class="vc-gq-k">ppr_derive Load</span><strong class="vc-gq-v" data-no-i18n>${esc(String(q.pprPerMin))}/min</strong><span class="vc-gq-m" data-no-i18n>${esc(q.pprRate || '-')} success · ${nf.format(q.pprActive)} active</span></div>
+        <div class="vc-gq-stat"><span class="vc-gq-k">Throughput / Wait</span><strong class="vc-gq-v" data-no-i18n>${esc(gqFmtWait(q.estWaitSec))}</strong><span class="vc-gq-m" data-no-i18n>${esc(String(q.spm))}/min cleared</span></div>
+      </div>
+      <p class="vc-gq-verdict">${esc(verdict)}</p>
+    </section>`;
+  }
+  function paintGarlicQueue() {
+    for (const el of $$('[data-garlic-queue]')) el.innerHTML = garlicQueueHTML();
+    renderStatus();
+  }
+  async function fetchGarlicQueue(force = false) {
+    if (GQ.busy || S.offline) return;
+    const now = Date.now();
+    if (!force && GQ.data && now - GQ.lastAt < 14000) { paintGarlicQueue(); return; }
+    GQ.busy = true;
+    if (force) paintGarlicQueue();
+    try {
+      const r = await api('/api/garlic-queue' + (force ? '?force=1' : ''));
+      if (r && typeof r === 'object') { GQ.data = r; GQ.lastAt = Date.now(); }
+    } catch {
+      if (!GQ.data) GQ.data = {ok: false};
+    } finally {
+      GQ.busy = false;
+      paintGarlicQueue();
+    }
+  }
+  function syncGarlicQueue(view) {
+    const want = !xboxUI() && !S.state?.localEdit && ['connect', 'pair', 'download', 'send'].includes(view);
+    if (!want) {
+      if (GQ.timer) { clearInterval(GQ.timer); GQ.timer = null; }
+      return;
+    }
+    paintGarlicQueue();
+    if (!GQ.data || Date.now() - GQ.lastAt >= 15000) fetchGarlicQueue(false);
+    if (!GQ.timer) GQ.timer = setInterval(() => {
+      const v = viewFor(S.state || {});
+      if (!document.hidden && !xboxUI() && !S.state?.localEdit && ['connect', 'pair', 'download', 'send'].includes(v)) {
+        fetchGarlicQueue(false);
+      }
+    }, 20000);
+  }
+  function keyQueueLine(job) {
+    const kq = job?.keyQueue;
+    if (!kq) return '';
+    const st = kq.status === 'running' ? 'GarlicSaves worker deriving PS5 key now'
+      : kq.status === 'done' ? 'PS5 transfer key received'
+      : kq.status === 'rate_limited' ? 'Rate limited by GarlicSaves'
+      : 'Waiting in GarlicSaves ppr_derive queue';
+    const parts = [];
+    if (kq.position != null) parts.push(`#${nf.format(kq.position)} in queue`);
+    else if (GQ.data?.ok) parts.push(`${nf.format(GQ.data.freeQueued)} in global queue · ${nf.format(GQ.data.workersOnline)} workers`);
+    if (kq.eta != null) parts.push(`ETA ${ago(kq.eta)}`);
+    const waited = Math.min(30, Math.max(0, Math.round(kq.waited || 0)));
+    const pct = Math.min(100, Math.round((waited / 30) * 100));
+    return `<div class="vc-kq-live">
+      <div class="vc-kq-row"><span><strong>ppr_derive:</strong> ${esc(st)}${parts.length ? ` · <span data-no-i18n>${esc(parts.join(' · '))}</span>` : ''}</span><span class="vc-kq-timer" data-no-i18n>${waited}s / 30s PS5 window</span></div>
+      <div class="vc-kq-bar"><span style="width:${pct}%"></span></div>
+    </div>`;
+  }
+
   // a recent download for this PS5 that still needs decryption (asked for on the Download step, never in /api/state)
   async function showPendingDecrypt(box) {
     if (!box || box.dataset.busy) return;
@@ -2745,6 +2856,7 @@
         <div class="row st3-go"><button class="btn primary" data-act="download" ${running() ? 'disabled' : ''}>${ic('download')}Download save</button></div>
         ${running() ? '' : st3Time(JOB_TIME.download)}
         ${jobBox('download')}
+        <div data-garlic-queue></div>
         <div data-fw-check></div>
         ${advanced('dlAdvanced', S.reuse, `<div class="opt"><label class="toggle small"><input type="checkbox" role="switch" data-reuse-download aria-describedby="reuse-help" ${S.reuse ? 'checked' : ''} ${running() ? 'disabled' : ''}><span class="track" aria-hidden="true"></span> Use an earlier download again if the saves on the PS5 look unchanged</label>
           <p class="help" id="reuse-help">This skips copying the saves from the PS5. It goes only by the dates and sizes the PS5 reports, so it can’t see saves sent to the PS5 from another computer, another data folder or an older Vice Custom. If you sent saves that way, leave this off: it would give you the older copy.</p></div>`)}
@@ -15102,6 +15214,7 @@
         ${S.deleted || S.overwrite || running() ? '' : '<p class="note st3-why">Tick “I deleted the GTA VI save on my PS5” above first.</p>'}
         ${running() ? '' : st3Time(JOB_TIME.upload)}
         ${jobBox('upload restore')}${stallSlot}
+        <div data-garlic-queue></div>
         <div data-fw-check></div>
         ${summary || allList ? `<div class="send-lists">${summary}${allList}</div>` : ''}
         <details class="other-save adv st3-fold" data-keep="sendCloudFirst" ${S.keep.sendCloudFirst ? 'open' : ''}><summary>${ic('chevron-down')}Back up the original to PS Plus first (optional)</summary>
@@ -16359,6 +16472,7 @@
             ${p ? `<div class="detail">${p.total ? `File ${p.files} of ${p.total}` : `${p.files} files so far`}</div>` : ''}
             ${est ? `<div class="detail eta">${est.late ? '<span>Taking longer than usual</span>' : `<span>About ${ago(est.seconds)} to go</span> <small>Estimated from your recent saves</small>`}</div>` : ''}
             ${job.stage === 'key_rate_wait' && job.wait != null ? `<div class="detail">Trying again in ${esc(job.wait)} s</div>` : ''}
+            ${keyQueueLine(job)}
             ${cryptoLines(job)}
             <div class="bar ${pct != null ? 'fixed' : ''}"><span ${pct != null ? `style="width:${pct}%"` : ''}></span></div>
             ${stageList(job)}
@@ -16985,6 +17099,7 @@
     if (a === 'fw-allow') { firewallAllow(); return; }
     if (a === 'fw-disable') { firewallDisable(); return; }
     if (a === 'fw-recheck') { FW.result = null; showFirewall($('[data-fw-check]'), true); return; }
+    if (a === 'gq-refresh') { fetchGarlicQueue(true); return; }
     if (a === 'pair-forget') {
       if (running()) return;
       act('/api/pair/forget', {}, st => { onState(st); toast('Pairing removed.', 'ok'); });

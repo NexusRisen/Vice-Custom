@@ -1467,3 +1467,170 @@ dialog.dialog,
 details.log > summary::-webkit-details-marker {
   display: none;
 }
+
+/* ==========================================================================
+   Vice Custom v1.1.6 - Live GarlicSaves ppr_derive Queue & Worker Tracker
+   ========================================================================== */
+.vc-gq-pill {
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #e8efff;
+  transition: border-color 0.16s ease, transform 0.14s ease, box-shadow 0.16s ease;
+}
+.vc-gq-pill:hover {
+  transform: translateY(-1px);
+  border-color: rgba(38, 230, 216, 0.55);
+}
+.vc-gq-pill.vc-gq--ready { border-color: rgba(62, 232, 139, 0.42); color: #9bf7c4; }
+.vc-gq-pill.vc-gq--busy { border-color: rgba(255, 180, 67, 0.45); color: #ffd996; }
+.vc-gq-pill.vc-gq--overloaded,
+.vc-gq-pill.vc-gq--offline { border-color: rgba(255, 79, 154, 0.50); color: #ffc2dc; }
+
+.vc-gq-card {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  gap: 14px;
+  padding: 18px 20px;
+  border-radius: 18px;
+  background: linear-gradient(158deg, rgba(20, 28, 52, 0.88) 0%, rgba(11, 16, 30, 0.95) 60%, rgba(8, 11, 22, 0.98) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 16px 38px -18px rgba(0, 0, 0, 0.78);
+}
+.vc-gq-card::before {
+  content: "";
+  position: absolute;
+  inset-inline: 18px;
+  top: 0;
+  height: 2px;
+  border-radius: 0 0 999px 999px;
+  background: linear-gradient(90deg, transparent, rgba(38, 230, 216, 0.7), transparent);
+}
+.vc-gq-card.vc-gq--ready { border-color: rgba(62, 232, 139, 0.30); }
+.vc-gq-card.vc-gq--ready::before { background: linear-gradient(90deg, transparent, #3ee88b, #26e6d8, transparent); }
+.vc-gq-card.vc-gq--busy { border-color: rgba(255, 180, 67, 0.34); }
+.vc-gq-card.vc-gq--busy::before { background: linear-gradient(90deg, transparent, #ffb443, #ff7a48, transparent); }
+.vc-gq-card.vc-gq--overloaded,
+.vc-gq-card.vc-gq--offline { border-color: rgba(255, 79, 154, 0.38); }
+.vc-gq-card.vc-gq--overloaded::before,
+.vc-gq-card.vc-gq--offline::before { background: linear-gradient(90deg, transparent, #ff2a85, #ff5e5b, transparent); }
+
+.vc-gq-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.vc-gq-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.96rem;
+  color: #f4f7ff;
+}
+.vc-gq-title code {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.84rem;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(38, 230, 216, 0.12);
+  border: 1px solid rgba(38, 230, 216, 0.28);
+  color: #7ef7ee;
+}
+.vc-gq-badge {
+  font-size: 0.70rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+.vc-gq-badge--ready { background: rgba(62, 232, 139, 0.16); border: 1px solid rgba(62, 232, 139, 0.42); color: #7af5b1; }
+.vc-gq-badge--busy { background: rgba(255, 180, 67, 0.16); border: 1px solid rgba(255, 180, 67, 0.45); color: #ffd485; }
+.vc-gq-badge--overloaded,
+.vc-gq-badge--offline { background: rgba(255, 42, 133, 0.18); border: 1px solid rgba(255, 79, 154, 0.48); color: #ffaccf; }
+.vc-gq-sub { font-size: 0.82rem; color: #96a8ca; }
+
+.vc-gq-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 720px) {
+  .vc-gq-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.vc-gq-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  background: rgba(6, 9, 18, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.vc-gq-k {
+  font-size: 0.69rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #8fa2c6;
+}
+.vc-gq-v {
+  font-size: 1.18rem;
+  font-weight: 800;
+  color: #fff;
+  letter-spacing: -0.01em;
+}
+.vc-gq-m {
+  font-size: 0.74rem;
+  color: #96a8ca;
+}
+.vc-gq-verdict {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.48;
+  color: #c2d1ec;
+}
+
+/* Live per-job ppr_derive countdown inside active transfer card */
+.vc-kq-live {
+  display: grid;
+  gap: 7px;
+  padding: 10px 13px;
+  margin: 6px 0;
+  border-radius: 11px;
+  background: rgba(6, 9, 18, 0.72);
+  border: 1px solid rgba(38, 230, 216, 0.25);
+}
+.vc-kq-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.83rem;
+  color: #dbe6ff;
+}
+.vc-kq-timer {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #7ef7ee;
+}
+.vc-kq-bar {
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+  overflow: hidden;
+}
+.vc-kq-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #26e6d8, #ffb443, #ff2a85);
+  transition: width 0.4s ease;
+}

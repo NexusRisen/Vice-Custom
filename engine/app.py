@@ -65,7 +65,7 @@ elif os.name == 'nt':
     GT_DIR = Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
 else:
     GT_DIR = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'garlic-transfer'
-VERSION = '1.1.5'
+VERSION = '1.1.6'
 PORT = int(os.environ.get('SAVEGARAGE_PORT', '7283'))          # 7283 spells SAVE on a phone keypad
 # The UI listens on this computer only unless SAVEGARAGE_HOST says otherwise. SAVEGARAGE_ALLOW lists the client
 # networks that may use the UI and API (default: this computer). The Host and Origin checks below also accept
@@ -361,7 +361,7 @@ STATE = {'console': None, 'paired': False, 'pairingStatus': 'unpaired', 'session
          'slots': [], 'skipped': [], 'users': [], 'readyToUpload': False, 'network': None, 'reuseSummary': None,
          'platform': None, 'encrypted': None, 'titleCopy': None}
 JOB = {'id': 0, 'kind': None, 'status': 'idle', 'stage': None, 'needPower': False, 'progress': None, 'error': None, 'hint': None, 'accounts': None,
-       'wait': None, 'log': [], 'backup': [], 'crypto': {}}
+       'wait': None, 'log': [], 'backup': [], 'crypto': {}, 'keyQueue': None}
 CHOICE = {'event': threading.Event(), 'owner': None, 'title': None}   # the PS5 account and GTA VI copy picked on the download page
 CANCEL = threading.Event()                                  # set by /api/cancel, so a job waiting between tries stops
 G.stop = CANCEL                                             # ... and one waiting for a GarlicSaves save job (garlic.Cancelled)
@@ -420,9 +420,19 @@ def key_backup_allowed():
     return getattr(LOCAL_WORKER, 'SERVICE', '') != 'the Save Garage relay' or backup_on()
 
 
+def key_progress(info):
+    """Live ppr_derive queue/status telemetry for the running job (state.job.keyQueue)."""
+    with LOCK:
+        if JOB.get('status') == 'running':
+            JOB['keyQueue'] = (dict(info, updatedAt=time.time()) if info else None)
+        else:
+            JOB['keyQueue'] = None
+
+
 def relay():
     if RELAY['r'] is None:
-        RELAY['r'] = garlic.OracleRelay(G, key_line, wait=KEY_WAIT, local=LOCAL_WORKER, local_allowed=key_backup_allowed)
+        RELAY['r'] = garlic.OracleRelay(G, key_line, wait=KEY_WAIT, local=LOCAL_WORKER,
+                                        local_allowed=key_backup_allowed, on_key_progress=key_progress)
     return RELAY['r']
 
 
@@ -625,7 +635,7 @@ def start_job(kind, fn):
         if JOB['status'] == 'running' or RESTART.is_set():      # nothing new starts while Save Garage restarts
             raise Fail('busy')
         JOB.update(id=JOB['id'] + 1, kind=kind, status='running', stage='starting', needPower=False, progress=None, error=None, hint=None, accounts=None,
-                   wait=None, log=[], slotFile=None, slotIndex=None, slotCount=None, keyBusy=False, backup=[], crypto={},
+                   wait=None, log=[], slotFile=None, slotIndex=None, slotCount=None, keyBusy=False, keyQueue=None, backup=[], crypto={},
                    started=time.time(), stageSince=time.time(), timings=[])
         CANCEL.clear()
     t0 = time.monotonic()
@@ -655,14 +665,14 @@ def start_job(kind, fn):
         if code in LIMIT_CODES and G.limited():  # when the rate limit ends (issue #49: GarlicSaves can ask for an hour)
             error['until'] = round(time.time() + G.limit_left())
         with LOCK:
-            JOB.update(status='error', error=error, needPower=False, accounts=None, wait=None)
+            JOB.update(status='error', error=error, needPower=False, accounts=None, wait=None, keyQueue=None)
 
     def internal(e):                            # an error with no code: its traceback, unless the clock explains it
         log_traceback(e)
         if garlic.clock_refused_since(t0) is not None:
             return failed('internal', repr(e))
         with LOCK:
-            JOB.update(status='error', error={'code': 'internal', 'detail': scrub(repr(e))[:300]}, needPower=False, accounts=None)
+            JOB.update(status='error', error={'code': 'internal', 'detail': scrub(repr(e))[:300]}, needPower=False, accounts=None, keyQueue=None)
 
     def run():
         try:
@@ -671,7 +681,7 @@ def start_job(kind, fn):
                 _stage_ended(time.time())
             remember_stage_times()              # before the job reads as done, so the next one has them
             with LOCK:
-                JOB.update(status='done', needPower=False, accounts=None)
+                JOB.update(status='done', needPower=False, accounts=None, keyQueue=None)
         except Fail as e:
             failed(e.code, e.detail, e.part, e.field, e.slot)
         except garlic.NotSignedIn:              # a backstop: no job that needs the key starts without one, and Sign out waits
@@ -5243,6 +5253,9 @@ class H(BaseHTTPRequestHandler):
             return self._send(200, {'pending': pending_decrypt_public()})
         if path == '/api/firewall':                    # Windows only: the inbound rules pairing needs, the network profile, third-party firewalls (read only)
             return self._send(200, winfirewall.status(PY))
+        if path == '/api/garlic-queue':                # public GarlicSaves ppr_derive queue & worker telemetry (cached 15s)
+            force = parse_qs(url.query).get('force') == ['1']
+            return self._send(200, G.queue_stats(force=force))
         if path == '/api/update/notes':                # the latest release's notes, as plain text, for the update prompt
             return self._send(200, UPDATER.notes())
         if path == '/api/state':
