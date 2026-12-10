@@ -2761,19 +2761,87 @@ body.vc-streamer-nude [data-vc-sensitive="1"] {
 
 .vc-sc-bigcode.is-cyan { color: #7df9ff; }
 
+/* Clean readable text inputs across Showcase, Share/Import, and Outfit Editor */
+.in,
+.vc-sc-overlay input[type="text"],
+.vc-sc-overlay input[type="search"],
+.vc-sc-overlay textarea,
+.vc-sc-overlay select {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(6, 9, 22, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #f6f4f0;
+  font-family: inherit;
+  font-size: 0.94rem;
+  line-height: 1.4;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+}
+
+textarea.in,
+.vc-sc-overlay textarea {
+  min-height: 78px;
+  resize: vertical;
+}
+
+.in::placeholder,
+.vc-sc-overlay input::placeholder,
+.vc-sc-overlay textarea::placeholder {
+  color: rgba(183, 192, 219, 0.58);
+}
+
+.in:hover:not(:disabled),
+.vc-sc-overlay input:hover:not(:disabled),
+.vc-sc-overlay textarea:hover:not(:disabled),
+.vc-sc-overlay select:hover:not(:disabled) {
+  border-color: rgba(255, 255, 255, 0.34);
+}
+
+.in:focus-visible,
+.vc-sc-overlay input:focus-visible,
+.vc-sc-overlay textarea:focus-visible,
+.vc-sc-overlay select:focus-visible {
+  outline: none;
+  border-color: #26e6d8;
+  box-shadow: 0 0 0 3px rgba(38, 230, 216, 0.2);
+  background: rgba(8, 12, 28, 0.98);
+}
+
 .vc-sc-profile-form,
 .vc-sc-pub-form {
   display: grid;
-  gap: 12px;
-  margin-top: 12px;
+  gap: 14px;
+  margin-top: 14px;
 }
 
 .vc-sc-profile-form label,
 .vc-sc-pub-form label:not(.toggle) {
   display: grid;
-  gap: 5px;
-  font-size: 0.86rem;
-  font-weight: 600;
+  gap: 6px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #f3f5fc;
+}
+
+.vc-sc-action-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  margin: 12px 0;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(255, 46, 147, 0.1), rgba(0, 240, 255, 0.08));
+  border: 1px solid rgba(0, 240, 255, 0.24);
+}
+
+.vc-sc-action-strip .vc-sc-strip-note {
+  font-size: 0.8rem;
+  color: var(--ink-dim, #b7c0db);
+  margin-left: auto;
 }
 
 .vc-sc-pub-prev {

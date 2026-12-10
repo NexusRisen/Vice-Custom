@@ -65,7 +65,7 @@ elif os.name == 'nt':
     GT_DIR = Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
 else:
     GT_DIR = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'garlic-transfer'
-VERSION = '1.1.15'
+VERSION = '1.1.16'
 PORT = int(os.environ.get('SAVEGARAGE_PORT', '7283'))          # 7283 spells SAVE on a phone keypad
 # The UI listens on this computer only unless SAVEGARAGE_HOST says otherwise. SAVEGARAGE_ALLOW lists the client
 # networks that may use the UI and API (default: this computer). The Host and Origin checks below also accept
@@ -6072,11 +6072,16 @@ class H(BaseHTTPRequestHandler):
                     raise Fail('bad_slot')
                 b = slot_bytes(slot)
                 try:
-                    if path == '/api/garage/share':        # parked cars of this save -> their codes (and a file for several)
-                        keys = body.get('keys') if 'keys' in body else [body.get('key')]
-                        if not isinstance(keys, list) or not 1 <= len(keys) <= vehicleshare.MAX_CARS:
-                            raise _fl.FeatureError('bad_request')
-                        cars = [vehicleshare.export(b, k) for k in keys]
+                    if path == '/api/garage/share':        # parked cars (with optional live edits) or staged/police builds -> their codes
+                        if isinstance(body.get('build'), dict):
+                            cars = [vehicleshare.export_build(b, body['build'])]
+                        elif 'edit' in body and 'key' in body:
+                            cars = [vehicleshare.export_with_edit(b, body.get('key'), body.get('edit'))]
+                        else:
+                            keys = body.get('keys') if 'keys' in body else [body.get('key')]
+                            if not isinstance(keys, list) or not 1 <= len(keys) <= vehicleshare.MAX_CARS:
+                                raise _fl.FeatureError('bad_request')
+                            cars = [vehicleshare.export(b, k) for k in keys]
                         out = {'cars': cars, 'experimental': True, 'tested': vehicleshare.TESTED,
                                'file': vehicleshare.build_file([dict(c['car'], label=c['label']) for c in cars]),
                                'fileExt': vehicleshare.FILE_EXT}

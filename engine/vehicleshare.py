@@ -676,7 +676,129 @@ def export(b, key, parking=False):
     return {'car': car, 'code': code, 'key': _h(k), 'model': _h(mh), 'label': g.model_label(mh),
             'plate': g.plate_text(plate[2]), 'appName': vn.text(cols[g.V_B3], cols[g.V_A5]), 'length': len(code),
             'tablesLength': len(plain), 'plainLength': plain_length(car), 'base': _code_base(code), 'dropped': dropped,
-            'spot': g._spot_id(*spot)}
+            'spot': g._spot_id(*spot), 'summary': summary(car)}
+
+
+def export_with_edit(b, key, edit=None):
+    """Export parked car `key`, optionally applying unsaved Mod Shop / Plate / Upgrade / Siren edits in memory first."""
+    if isinstance(edit, dict) and edit:
+        k = _h(g._hexid(key, 'bad_request'))
+        sub = {'experimental': True}
+        for field in ('mods', 'partSwaps', 'sirens', 'plates', 'upgrades', 'specs'):
+            rows = edit.get(field)
+            if isinstance(rows, list):
+                hit = [x for x in rows if isinstance(x, dict) and str(x.get('key', '')).lower().lstrip('0x').zfill(8) == k]
+                if hit:
+                    sub[field] = hit
+        if len(sub) > 1:
+            b, _ = g.apply(b, sub)
+    return export(b, key)
+
+
+def export_build(b, spec):
+    """Export a staged Mod Shop / Add-a-car / Police & Emergency build to a shareable SGV1 code in memory (no disk writes).
+
+    Uses garage.apply on an in-memory copy of save `b` so the resulting code has the exact game-valid stock/police/mod
+    parts and rows. If the save has no free garage spot, temporarily frees one or grants a standard garage on the
+    throwaway copy only.
+    """
+    if not isinstance(spec, dict) or not spec.get('model'):
+        raise _err('bad_request', 'model')
+    add_spec = {'model': str(spec['model']).lower()}
+    for k in ('police', 'policeSpec', 'armed'):
+        if spec.get(k):
+            add_spec[k] = True
+    for k in ('variant', 'standout', 'plate', 'slotModel'):
+        if spec.get(k):
+            add_spec[k] = str(spec[k])
+    if isinstance(spec.get('mods'), dict) and spec['mods']:
+        add_spec['mods'] = {str(sk): (None if sv in (None, '') else str(sv)) for sk, sv in spec['mods'].items()}
+    if isinstance(spec.get('siren'), dict) and spec['siren']:
+        add_spec['siren'] = dict(spec['siren'])
+    add_spec['record'] = 'donor'
+
+    # Inspect current save's vehicle keys and free spots
+    s0 = fl.Save(b)
+    v0 = g._view(s0.text(g.SEC_INV))
+    before_keys = {r['cols'][g.V_KEY] & M32 for r in v0['vehicles']}
+    info = g.read(b)
+
+    # Pick an indoor free spot, or free/grant one on the throwaway copy if full
+    free_spot = None
+    for gar in info.get('garages') or []:
+        if gar.get('kind') == 'impound' or gar.get('ambient') or gar.get('planned'):
+            continue
+        for sp in gar.get('spots') or []:
+            if not sp.get('vehicle'):
+                free_spot = sp.get('id')
+                break
+        if free_spot:
+            break
+
+    work_b = b
+    if not free_spot:
+        # Try freeing one removable parked vehicle on our in-memory copy
+        rem = next((x for x in (info.get('vehicles') or []) if x.get('where') == 'garage' and x.get('spotId') and ':ambient:' not in x['spotId'] and not x.get('active')), None)
+        if rem:
+            work_b, _ = g.apply(work_b, {'remove': [rem['spotId']], 'experimental': True})
+            free_spot = rem['spotId']
+        else:
+            # Grant a standard garage on the in-memory copy
+            prop = next((p['id'] for p in (info.get('properties') or []) if not p.get('owned') and p.get('kind') in ('garage', 'standard', None)), None)
+            if prop:
+                work_b, _ = g.apply(work_b, {'properties': {'give': [prop]}, 'experimental': True})
+                info2 = g.read(work_b)
+                for gar in info2.get('garages') or []:
+                    if gar.get('kind') != 'impound' and not gar.get('ambient'):
+                        for sp in gar.get('spots') or []:
+                            if not sp.get('vehicle'):
+                                free_spot = sp.get('id')
+                                break
+                    if free_spot:
+                        break
+
+    if free_spot:
+        add_spec['spot'] = free_spot
+
+    # Enforce vehicle limit safety on throwaway copy if already at max
+    if len(v0['vehicles']) >= (info.get('maxVehicles') or 40) and work_b is b:
+        rem = next((x for x in (info.get('vehicles') or []) if x.get('where') == 'garage' and x.get('spotId') and not x.get('active')), None)
+        if rem:
+            work_b, _ = g.apply(work_b, {'remove': [rem['spotId']], 'experimental': True})
+            if not free_spot:
+                add_spec['spot'] = rem['spotId']
+
+    # Apply the build on the throwaway copy (drop mods on add if model doesn't support donor+mods, then apply mods separately)
+    mods_after = None
+    try:
+        b2, _ = g.apply(work_b, {'add': [add_spec], 'experimental': True})
+    except fl.FeatureError:
+        # Fallback: add base vehicle first (auto record), then apply mods/siren in second pass
+        mods_after = add_spec.pop('mods', None)
+        siren_after = add_spec.pop('siren', None)
+        add_spec['record'] = 'auto'
+        b2, _ = g.apply(work_b, {'add': [add_spec], 'experimental': True})
+        s_mid = fl.Save(b2)
+        v_mid = g._view(s_mid.text(g.SEC_INV))
+        new_ks = [r['cols'][g.V_KEY] & M32 for r in v_mid['vehicles'] if (r['cols'][g.V_KEY] & M32) not in before_keys]
+        if new_ks and (mods_after or siren_after):
+            nk_hex = _h(new_ks[-1])
+            patch2 = {'experimental': True}
+            if mods_after:
+                patch2['mods'] = [{'key': nk_hex, 'set': mods_after}]
+            if siren_after:
+                patch2['sirens'] = [{'key': nk_hex, **siren_after}]
+            try:
+                b2, _ = g.apply(b2, patch2)
+            except fl.FeatureError:
+                pass
+
+    s2 = fl.Save(b2)
+    v2 = g._view(s2.text(g.SEC_INV))
+    new_keys = [r['cols'][g.V_KEY] & M32 for r in v2['vehicles'] if (r['cols'][g.V_KEY] & M32) not in before_keys]
+    if not new_keys:
+        raise _err('share_unsupported', 'build')
+    return export(b2, new_keys[-1], parking=True)
 
 
 def _code_base(code):

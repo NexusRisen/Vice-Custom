@@ -7847,16 +7847,27 @@
     if (OSH.file !== s.file) oshReset(s.file);
     if (OSH.open) return head + `<div class="w3e osh-wrap">${w3eWho(who)}${oshPanel(s, who, c)}</div>`;   // Import a shared outfit, in place of the editor until it closes
     const sel = (OE.sel[s.file] ||= {})[who] || 'current', dr = draftOf(s.file).outfitEditor?.[who] || {slots: {}};
-    // Import a shared outfit: under step 2, a quiet second way to fill an outfit
-    const imp = `<div class="osh-bar wd3-imp"><button type="button" class="btn small quiet" data-act="osh-open">${ic('upload')}<span>Import a shared outfit</span></button>
-      <span class="w3e-fine">${esc(T('From a code (SG1-…) or an outfit file.'))}</span></div>`;
     const ready = w3dReady(who), name = id => w3eNice(w3dName(id, who), who, id), kind = id => w3eKindName(who, id);
-    // the flat stage: the outfit's picture, else (1.53.1) a placeholder while the 3D models are still coming, else the
-    // line that the 3D view isn't available (no models, no WebGL)
     const m3Coming = !S.models3d || S.models3d.loading;
     const flatStage = (title, art) => `<section class="w3e-view is-flat" aria-label="${esc(title)}">${art ? `<img class="w3e-flat-img" src="${esc(art.src)}" alt="${esc(title)}" loading="lazy" decoding="async">`
       : m3Coming ? '<div class="w3e-skel" aria-hidden="true"><span></span></div>' : `<div class="w3e-flat-empty">${ic('hanger')}<span>${esc(T('The 3D view isn’t available here. The list shows what is worn.'))}</span></div>`}</section>`;
     const n = Object.keys(dr.slots).length, undo = (OE.hist[s.file] || []).length;
+    const curHas = !!(c.current?.kits?.length);
+    const curEmpties = c.slots.filter(sl => oeFree(s.file, who, c, sl));
+    const selT = sel === 'current' ? null : oeNow(s.file, who, c, sel);
+    const canShareSel = sel === 'current' ? curHas : !!(selT?.kits?.length && selT.label && selT.label !== '00000000');
+    const blockTop = oeBlocking(s.file, who);
+    // Always-visible Outfit Save, Share & Import bar right under Outfit 1..10 / Wearing now
+    const imp = `<div class="vc-sc-action-strip" data-no-i18n>
+      ${sel === 'current'
+        ? `<button type="button" class="btn small primary" data-act="oe-from-current" ${curEmpties.length && curHas ? '' : 'disabled'}>${ic('plus')}<span>Copy to Outfit slot to edit</span></button>`
+        : `<button type="button" class="btn small primary" data-act="oe-save" ${n && !blockTop?.length && !running() ? '' : 'disabled'}>${ic('save')}<span>Save outfit to save</span></button>`}
+      <button type="button" class="btn small primary" data-act="osh-publish" data-key="oe:${who}:${esc(sel)}" ${canShareSel ? '' : 'disabled'}>${ic('sparkles')}<span>Publish online (VO- code)</span></button>
+      <button type="button" class="btn small quiet" data-act="osh-copy" data-key="oe:${who}:${esc(sel)}" ${canShareSel ? '' : 'disabled'}>${ic('copy')}<span>Copy code</span></button>
+      <button type="button" class="btn small quiet" data-act="osh-open">${ic('upload')}<span>Import code (VO- / VC- / SG1-)</span></button>
+      <button type="button" class="btn small quiet" data-act="showcase-open">${ic('grid')}<span>Showcase</span></button>
+      <span class="vc-sc-strip-note">${sel === 'current' ? 'Pick Outfit 1-10 above to customize and inject into your save.' : 'Edits inject into this outfit slot when you click Save.'}</span>
+    </div>`;
     let o;
     if (sel === 'current') {
       const cur = c.current, empties = c.slots.filter(sl => oeFree(s.file, who, c, sl));
@@ -8157,7 +8168,12 @@
     if (!s || !['lucia', 'jason'].includes(who)) return null;
     if (kind === 'md') { const lk = mdLooks(who).find(x => x.id === id); return lk ? {who, t: lk.target, name: lk.title} : null; }
     if (kind === 'oe') {
-      const c = oeChar(s.file, who), sl = c?.slots.find(x => x.slot === id);
+      const c = oeChar(s.file, who);
+      if (id === 'current' && c?.current?.kits?.length) {
+        const defLab = c.labels?.find(l => l.name === 'Outfit')?.hash || 'cbe62f7c';
+        return {who, t: {kits: c.current.kits.map(k => [k.id, k.state]), label: defLab, flag: 0}, name: `${whoName(who)} Wearing Now`};
+      }
+      const sl = c?.slots.find(x => x.slot === id);
       const t = c && sl && oeNow(s.file, who, c, id);
       return t ? {who, t, name: oeSlotLabel(c, sl, s.file, who).name || `Outfit ${c.slots.indexOf(sl) + 1}`} : null;
     }
@@ -9950,7 +9966,7 @@
     const expBar = `<div class="ga-exp-top${expOn ? ' is-on' : ''}"><label class="toggle exp-switch"><input type="checkbox" role="switch" id="ga-exp" data-ga-exp aria-describedby="ga-exp-top-help" ${expOn ? 'checked' : ''}><span class="track" aria-hidden="true"></span> ${sign('caution')}<strong>Experimental</strong></label>
       <p class="note" id="ga-exp-top-help">Unlocks what no PS5 has tested yet: story safehouses, impound lots, garages never on sale, cars without a record, and mods and liveries from the 3D editor.</p></div>`;
     // 1.53.0: each sub-tab opens with one sentence and its steps (GA3_LEAD); Your garages marks the step the player is on
-    const [leadT, leadSteps] = GA3_LEAD[sub];
+    const [leadT, leadSteps] = GA3_LEAD[sub] || ['Manage your vehicles.', [GA3_SAVE]];
     const mineStep = sub !== 'mine' ? -1 : Object.keys(S.ga.open).some(k => k.startsWith(s.file + ':') && S.ga.open[k]) ? 2 : S.ga.garageKey ? 1 : 0;
     const lead = `<div class="ga3-lead"><p class="ga3-lead-t">${leadT}</p>${ga3Steps(leadSteps, mineStep)}</div>`;
     return head + expBar + `<div class="ga-sum" id="ga-sum">${gaSummary(s, plan)}</div>` + gaSubTabs(s, plan, sub) + `<div class="ga-stage" id="ga-stage" role="tabpanel" aria-labelledby="ga-tab-${sub}">${lead}${body}</div>`;
@@ -10161,6 +10177,7 @@
     police: ['Add police cars, fire trucks and ambulances.', ['Pick a look', 'Select Add', GA3_SAVE]],
     special: ['Add edition cars, standout looks and special vehicles.', ['Pick a car', 'Select Add', GA3_SAVE]],
     props: ['Give your save garages and properties, so you have more spots.', ['Turn on a garage or property', GA3_SAVE]],
+    share: ['Share your modded cars with short VV- codes, or import a shared car into a free garage spot.', ['Share a car or paste a VV- / VC- / SGV1- code', 'Check its parts and pick a garage spot', GA3_SAVE]],
   };
   // the changes waiting on a spot: a car picked for it, a parked car removed, replaced or changed
   function ga3SpotWaiting(file, o) {
@@ -11515,6 +11532,12 @@
         ${livs.length > 1 ? `<label class="m3d-opt">Livery <select data-gp-sel="livery" ${GP.busy ? 'disabled' : ''}>${livs.map((p, i) => `<option value="${esc(p)}"${p === liv ? ' selected' : ''}>${esc(T(`Option ${i + 1}`))}${p === ownLiv ? esc(` · ${T('Stock')}`) : ''}</option>`).join('')}</select></label>` : ''}
         ${cfgLook ? `<button type="button" class="btn small primary gp-inject-btn" data-act="ga-pol-add-config" data-id="${esc(cfgLook.id)}" title="${esc(cfgLook.label)}" ${gaAddBlock(s.file, plan) || S.ga.replaceFor ? 'disabled' : ''}>${ic('plus')}${esc(T(`Add config ${src.cfg}`))}</button>` : ''}
       </div>
+      <div class="vc-sc-action-strip" data-no-i18n>
+        <button type="button" class="btn small primary" data-act="ga-pol-share-publish">${ic('sparkles')}<span>Publish build online (VV- code)</span></button>
+        <button type="button" class="btn small quiet" data-act="ga-pol-share-copy">${ic('copy')}<span>Copy share code</span></button>
+        <button type="button" class="btn small quiet" data-act="showcase-open">${ic('grid')}<span>Showcase</span></button>
+        <span class="vc-sc-strip-note">Shares this police/emergency look with your selected livery.</span>
+      </div>
       ${sw.length ? `<div class="gp-paint"><span class="gp-paint-lbl" id="gp-paint-h">Paint colour, from the car’s palette</span><div role="radiogroup" aria-labelledby="gp-paint-h" class="gp-swatches">${sw.map((c, i) => `<button type="button" class="gp-sw" role="radio" aria-checked="${c === paint}" tabindex="${c === paint || (!sw.includes(paint) && i === 0) ? 0 : -1}" data-act="ga-pol-paint" data-rgb="${c}" style="--sw:${c}" aria-label="${esc(`${T('Paint colour')} ${c}`)}" title="${c}" ${dis}></button>`).join('')}</div></div>` : ''}
       ${m3dWhyNote()}
       <p class="note m3d-src">${srcNote}</p>
@@ -11625,6 +11648,51 @@
       const g = gaDraft(s.file);
       for (const [k, x] of Object.entries(g.add)) if (!x.edition && (x.police || x.policeSpec)) delete g.add[k];
       gaTidy(s.file); gaRender();
+      return;
+    }
+    if (a === 'ga-pol-share-publish' || a === 'ga-pol-share-copy') {
+      const s = slotOf(S.slot), G = s && S.garage[s.file];
+      const look = G && gpLook(G, P.sel);
+      if (!s || !G || !look) return;
+      const X = gaIndex(G);
+      const src = gpSource(look);
+      const ownLiv = src.gv?.configs?.[src.cfg]?.slots?.[LIVERY_SLOT] || null;
+      const liv = P.livery?.[look.id] || ownLiv;
+      const build = {
+        model: look.model,
+        ...(look.policeSpec ? {policeSpec: true} : {police: true}),
+        ...(look.variant ? {variant: look.variant} : {}),
+        ...(liv && liv !== ownLiv ? {mods: {livery: liv}} : {}),
+      };
+      (async () => {
+        let r;
+        try { r = await api('/api/garage/share', {file: s.file, build}); } catch (e) { r = {refused: e.code || 'request_failed'}; }
+        if (r.refused || !r.cars?.length) { toast(vshSays(r.refused), 'error'); return; }
+        const c = r.cars[0];
+        if (a === 'ga-pol-share-copy') { vshClip(c.code); return; }
+        const mObj = X.byId.get(look.model);
+        const art = mObj ? gaArt(mObj) : null;
+        const sm = c.summary || {};
+        const canvas = document.querySelector('[data-gp3d-host] canvas');
+        window.VCShowcase?.openPublish({
+          kind: 'vehicle',
+          payload: c.code,
+          defaultTitle: look.label || c.label || 'Police Build',
+          defaultTags: 'police, emergency, modded',
+          meta: {
+            model: mObj?.name || look.model,
+            model_label: look.label || c.label || mObj?.label || '',
+            vehicle_class: 'Emergency',
+            plate: c.plate || '',
+            app_name: sm.appName || '',
+            mod_count: Number(sm.words || 0),
+            upgrades: Array.isArray(sm.upgrades) ? sm.upgrades : [],
+            parts: [...(sm.parts || []), ...(sm.installed || [])].slice(0, 14),
+          },
+          thumbCanvas: canvas,
+          thumbImgSrc: art ? `art/vehicles/${art[1]}` : '',
+        }, b);
+      })();
       return;
     }
     if (a === 'ga-pol-add-config') {              // the configuration shown, when it is another look of this section
@@ -12060,6 +12128,13 @@
     return `<div class="group ge">${head}
       ${expOn || car.kind === 'model' ? '' : ga3Problem('Mods and liveries aren’t written while Experimental is off.', 'Turn on Experimental at the top of the Garage tab to write mods and liveries. You can look at them in 3D without it.', ga3ExpBtn())}
       <div class="ge-pick"><h4 class="ge-sec-h ga3-h" id="ge-cars-h"><span class="ga3-h-n" aria-hidden="true">1</span>Your cars</h4><ul class="ge-cars" aria-labelledby="ge-cars-h">${cards}</ul></div>
+      <div class="vc-sc-action-strip" data-no-i18n>
+        <button type="button" class="btn small primary" data-act="ge-share-publish">${ic('sparkles')}<span>Publish build online (VV- code)</span></button>
+        <button type="button" class="btn small quiet" data-act="ge-share-copy">${ic('copy')}<span>Copy share code</span></button>
+        <button type="button" class="btn small quiet" data-act="ga-sub" data-sub="share">${ic('upload')}<span>Import a car code</span></button>
+        <button type="button" class="btn small quiet" data-act="showcase-open">${ic('grid')}<span>Showcase</span></button>
+        <span class="vc-sc-strip-note">Includes your current Mod Shop rims, parts, livery, and plate.</span>
+      </div>
       <div class="ge-grid">
         <section class="ge-main gp-editor ge-editor" id="ge-editor" aria-labelledby="ge-ed-h">
           <div class="gp-ed-head"><h4 class="ga-sub vh" id="ge-ed-h">3D view</h4><span class="gp-ed-name" data-no-i18n>${esc(car.label)}</span></div>
@@ -12232,6 +12307,69 @@
       const car = geCar(), g = s && gaDraft(s.file);
       if (car?.kind === 'car') delete g.sirens[car.v.key]; else if (car?.kind === 'add') delete car.a.siren;
       gaTidy(s.file); gaRender(); return;
+    }
+    if (a === 'ge-share-publish' || a === 'ge-share-copy') {
+      const car = geCar(), G = s && S.garage[s.file];
+      if (!s || !car || !G) return;
+      const X = gaIndex(G), g = gaDraft(s.file);
+      const picks = gePicks(s.file, car);
+      let reqBody;
+      if (car.kind === 'car' && car.v?.key) {
+        const edit = gaEdit(g);
+        reqBody = edit ? {file: s.file, key: car.v.key, edit} : {file: s.file, key: car.v.key};
+      } else if (car.kind === 'add' && car.a) {
+        reqBody = {
+          file: s.file,
+          build: {
+            model: car.a.model,
+            ...(car.a.police ? {police: true} : {}),
+            ...(car.a.policeSpec ? {policeSpec: true} : {}),
+            ...(car.a.variant ? {variant: car.a.variant} : {}),
+            ...(car.a.standout ? {standout: car.a.standout} : {}),
+            ...(car.a.plate ? {plate: car.a.plate} : {}),
+            ...(Object.keys(picks).length ? {mods: picks} : {}),
+            ...(gaSirenOk(car.a.siren) ? {siren: gaSirenOk(car.a.siren)} : {}),
+          },
+        };
+      } else {
+        reqBody = {
+          file: s.file,
+          build: {
+            model: car.model,
+            ...(Object.keys(picks).length ? {mods: picks} : {}),
+          },
+        };
+      }
+      (async () => {
+        let r;
+        try { r = await api('/api/garage/share', reqBody); } catch (e) { r = {refused: e.code || 'request_failed'}; }
+        if (r.refused || !r.cars?.length) { toast(vshSays(r.refused), 'error'); return; }
+        const c = r.cars[0];
+        if (a === 'ge-share-copy') { vshClip(c.code); return; }
+        const mObj = X.byId.get(car.model);
+        const art = mObj ? gaArt(mObj) : null;
+        const sm = c.summary || {};
+        const canvas = document.querySelector('[data-ge3d-host] canvas');
+        window.VCShowcase?.openPublish({
+          kind: 'vehicle',
+          payload: c.code,
+          defaultTitle: `${car.label || c.label || 'Modded Car'}${c.plate ? ' (' + c.plate + ')' : ''}`,
+          defaultTags: [mObj?.class ? gaClass(mObj.class).toLowerCase() : '', 'modded', 'garage'].filter(Boolean).join(', '),
+          meta: {
+            model: mObj?.name || car.model,
+            model_label: car.label || c.label || mObj?.label || '',
+            vehicle_class: mObj?.class ? gaClass(mObj.class) : '',
+            plate: c.plate || '',
+            app_name: sm.appName || c.appName || '',
+            mod_count: Number(sm.words || 0),
+            upgrades: Array.isArray(sm.upgrades) ? sm.upgrades : [],
+            parts: [...(sm.parts || []), ...(sm.installed || [])].slice(0, 14),
+          },
+          thumbCanvas: canvas,
+          thumbImgSrc: art ? `art/vehicles/${art[1]}` : '',
+        }, b);
+      })();
+      return;
     }
     if (a === 'ge-rim-pick') {
       const sel = $(`#ge-sl-${CSS.escape(b.dataset.slot || 'rims')}`);
