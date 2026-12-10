@@ -367,11 +367,11 @@ vc_render_head([
           <div class="vc-grid-2" style="gap:14px;margin-bottom:24px;">
             <div class="vc-card" style="padding:18px;">
               <h3 style="font-size:1.02rem;">Edit decrypted JSAV saves</h3>
-              <p style="font-size:0.87rem;">Update Lucia &amp; Jason's cash, BuckMe Checking, Family Savings, custom garage plates, and browse raw JSON sections.</p>
+              <p style="font-size:0.87rem;">Update Lucia &amp; Jason's cash, BuckMe Checking, Family Savings, custom garage plates, all 28 WAiNK Magazine beards/hair/makeup unlocks, and raw JSON sections.</p>
             </div>
             <div class="vc-card" style="padding:18px;">
-              <h3 style="font-size:1.02rem;">Check PS5, Xbox &amp; PC saves</h3>
-              <p style="font-size:0.87rem;">Drop any ASAV container or VIctory/Xbox ZIP to verify its checksum, slot, mission name, completion %, and save date.</p>
+              <h3 style="font-size:1.02rem;">Save &amp; resume anytime + ASAV checks</h3>
+              <p style="font-size:0.87rem;">Keep dated copies in browser Recent Saves to pick up editing later, download exact <code>SARCxxxx</code> files, or check PS5, Xbox &amp; VIctory ASAV checksums.</p>
             </div>
           </div>
           <div class="vc-cta-row" style="margin-bottom:0;">
@@ -401,8 +401,8 @@ vc_render_head([
               <div style="display:flex;align-items:center;gap:12px;">
                 <img src="assets/art/jason-avatar-256.webp" alt="Jason" width="42" height="42" style="border-radius:12px;">
                 <div>
-                  <strong style="display:block;">Jason &middot; Custom Plates</strong>
-                  <small class="vc-muted">Tag-7 plate &amp; CRC-32 updated automatically</small>
+                  <strong style="display:block;">WAiNK Magazine Styles &amp; Plates</strong>
+                  <small class="vc-muted">28 beard/hair/makeup unlocks + dated Recent Saves</small>
                 </div>
               </div>
               <span class="vc-plate-preview" style="min-width:118px;font-size:0.9rem;padding:4px 10px;">VIC E06</span>
@@ -448,8 +448,23 @@ vc_render_head([
             </tr>
             <tr>
               <td><strong>Web Save Editor</strong></td>
-              <td class="col-vc"><span class="vc-badge-yes">&#10003; Built-in PHP editor &amp; ASAV checker (editor.php)</span></td>
+              <td class="col-vc"><span class="vc-badge-yes">&#10003; PHP editor (Money, Plates, 28 WAiNK Styles, Recent Saves)</span></td>
               <td class="vc-badge-no">Desktop only</td>
+            </tr>
+            <tr>
+              <td><strong>WAiNK Magazine Styles</strong></td>
+              <td class="col-vc"><span class="vc-badge-yes">&#10003; Unlock all 28 magazine beards, hair &amp; makeup (App + Web)</span></td>
+              <td class="vc-badge-no">Not included</td>
+            </tr>
+            <tr>
+              <td><strong>Save File &amp; Dated Archive</strong></td>
+              <td class="col-vc"><span class="vc-badge-yes">&#10003; Persistent Save button + dated Recent Saves &amp; Downloads</span></td>
+              <td class="vc-badge-no">No dated Downloads archive</td>
+            </tr>
+            <tr>
+              <td><strong>Streamer Mode (Desktop App)</strong></td>
+              <td class="col-vc"><span class="vc-badge-yes">&#10003; Blurs undressed 3D models &amp; PSN/Xbox IPs in Windows app</span></td>
+              <td class="vc-badge-no">Not included</td>
             </tr>
             <tr>
               <td><strong>GarlicSaves Queue Visibility</strong></td>
@@ -699,7 +714,7 @@ vc_render_head([
         </details>
         <details>
           <summary>What can I do in the browser editor vs the Windows app?</summary>
-          <p>On <a href="editor.php">editor.php</a> you can check any PS5, Xbox, VIctory, or Whiplash save (or ZIP backup) and edit decrypted JSAV saves for money and custom garage plates right from PC or phone. For direct PS5 Wi-Fi transfers, outfits, weapons, 3D garage modding, and teleporting, use the Windows app.</p>
+          <p>On <a href="editor.php">editor.php</a> you can check any PS5, Xbox, VIctory, or Whiplash save (or ZIP backup), edit decrypted JSAV saves for money, custom garage plates, and all 28 WAiNK Magazine beards/hairstyles/makeup, and keep dated copies in browser Recent Saves so you can come back and keep editing anytime. For direct PS5 Wi-Fi transfers, Streamer Mode, outfits, weapons, 3D garage modding, and teleporting, use the Windows app.</p>
         </details>
         <details>
           <summary>Is Vice Custom open source and checked for safety?</summary>

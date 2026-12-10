@@ -23,7 +23,7 @@ function vc_render_head(array $opts = []): void
     $ogImg = VC_BASE_URL . '/assets/screens/banner.png';
     $schemaJson = $opts['schema'] ?? '';
     $installerUrl = $latest['installer']['url'] ?? VC_GITHUB_RELEASES_URL;
-    $assetV = $version . '.4';
+    $assetV = $version . '.5';
 ?>
 <!doctype html>
 <html lang="en">
@@ -124,7 +124,7 @@ function vc_render_footer(array $gh = [], string $active = ''): void
     $latest = $gh['latest'] ?? [];
     $version = $latest['version'] ?? VC_FALLBACK_VERSION;
     $installerUrl = $latest['installer']['url'] ?? VC_GITHUB_RELEASES_URL;
-    $assetV = $version . '.4';
+    $assetV = $version . '.5';
     $script = basename((string)($_SERVER['SCRIPT_NAME'] ?? 'index.php'));
     if ($active === '') {
         $active = match ($script) {

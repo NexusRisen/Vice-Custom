@@ -12,10 +12,15 @@ require_once __DIR__ . '/config.php';
 const VC_ASAV_HDR = 0x170;
 const VC_ASAV_SEED = 0x4BF672ED;
 
-const VC_SEC_INV    = 0xD3F59A5E;
-const VC_SEC_STAT   = 0x0635CBD9;
-const VC_SEC_LEDGER = 0x6296C122;
-const VC_SEC_VEH    = 0x7E56D644;
+const VC_SEC_INV      = 0xD3F59A5E;
+const VC_SEC_STAT     = 0x0635CBD9;
+const VC_SEC_LEDGER   = 0x6296C122;
+const VC_SEC_VEH      = 0x7E56D644;
+const VC_SEC_UNLOCK_A = 0x6DF5D2CF;
+const VC_SEC_UNLOCK_B = 0x7F587594;
+
+const VC_K_UNLOCK_IDS    = '$0xc17a88eb';
+const VC_K_UNLOCK_STATES = '$0xd681b464';
 
 const VC_K_MAIN   = '$0xfc8f2620';
 const VC_K_GUID   = '$0xb4bfeab1';
@@ -95,6 +100,9 @@ function vc_arr(mixed $x): array
 {
     if (is_array($x) && array_key_exists('$data', $x)) {
         return is_array($x['$data']) ? $x['$data'] : [];
+    }
+    if (is_array($x) && array_key_exists('$content', $x)) {
+        return [];
     }
     return is_array($x) ? $x : [];
 }
@@ -434,12 +442,12 @@ function vc_scan_money(array $inventories): array
         $savingsRows = [];
         $savingsMax = 0;
 
-        $rowCount = $v['row_count'];
+        $rowCount = min($v['row_count'], count($v['items']), count($v['slots']));
         for ($r = 0; $r < $rowCount; $r++) {
-            if ($v['items'][$r] !== $MONEY_CAT) {
+            if (($v['items'][$r] ?? 0) !== $MONEY_CAT) {
                 continue;
             }
-            $slot = $v['slots'][$r];
+            $slot = $v['slots'][$r] ?? 0;
             $pRow = $parentOf($r);
             $gpRow = $pRow >= 0 ? $parentOf($pRow) : -1;
             $pItem = $pRow >= 0 ? $v['items'][$pRow] : 0;
@@ -670,6 +678,347 @@ function vc_scan_stats_summary(string $statText): array
 }
 
 /**
+ * WAiNK Magazine Special Beards, Hairstyles & Makeup catalog (28 styles, matches engine/magstyles.py).
+ */
+function vc_magazine_styles_catalog(): array
+{
+    return [
+        [
+            'key' => 'jason_beards',
+            'who' => 'jason',
+            'kind' => 'beard',
+            'label' => "Jason's Magazine Beards",
+            'shop' => 'barber',
+            'items' => [
+                ['4f7220bc', 'Mutton Chops'],
+                ['699ad875', 'Lumberjack'],
+                ['7da27d1c', 'Square Goatee'],
+                ['8bf319bd', 'Hipster Mustache'],
+                ['9c1fba16', 'Van Dyke'],
+                ['ca300f9a', 'Cowboy Horseshoe Mustache'],
+            ],
+        ],
+        [
+            'key' => 'jason_hair',
+            'who' => 'jason',
+            'kind' => 'style',
+            'label' => "Jason's Magazine Hairstyles",
+            'shop' => 'barber',
+            'items' => [
+                ['30d31103', 'Platinum Undercut Mullet'],
+                ['317da28b', 'Rose Buzz Cut'],
+                ['55ea8b7b', 'Red Braided Cornrows Top Knot'],
+                ['5ff9f58b', 'Green & Red Shards Buzz Cut'],
+                ['684bd597', 'Blonde-Brown Side Part Curtains'],
+                ['6a8a0aab', 'Rainbow Leopard Buzz Cut'],
+                ['8b49eecc', 'Light Blonde Wavy Spikes'],
+            ],
+        ],
+        [
+            'key' => 'lucia_hair',
+            'who' => 'lucia',
+            'kind' => 'style',
+            'label' => "Lucia's Magazine Hairstyles",
+            'shop' => 'salon',
+            'items' => [
+                ['254bc70b', 'High Bun & MyMy Clip'],
+                ['27cb6724', 'Floral Bun & Wavy Framing'],
+                ['61adddbe', 'Rose High Twin Buns'],
+                ['69d7cbbd', 'Black Ear Web Buzz Cut'],
+                ['acbf2958', 'Pixie Cut'],
+                ['bd5de29f', 'Spiky Bun & Framing'],
+                ['cdb118a2', 'Lilac-Brown 90s Beachy Waves'],
+            ],
+        ],
+        [
+            'key' => 'lucia_makeup',
+            'who' => 'lucia',
+            'kind' => 'makeup',
+            'label' => "Lucia's Magazine Makeup",
+            'shop' => 'salon',
+            'items' => [
+                ['034eba97', 'Orange-Purple Neon Cat Eye'],
+                ['23a9fb35', 'Diamond Adorned Pink Cat Eye'],
+                ['6b2b262a', 'Gothic Garnet'],
+                ['6b9e2714', 'Pop Star'],
+                ['7da64b20', 'Tiger Eyes'],
+                ['a0e11195', 'Sunset Blush'],
+                ['c45dd88e', 'Smoky Blue'],
+                ['d7286217', '80s Pop Shimmer'],
+            ],
+        ],
+    ];
+}
+
+function vc_mag_is_unlocked(?int $state): bool
+{
+    return $state !== null && (($state & 14) === 14);
+}
+
+/**
+ * Scan unlock-list sections (6df5d2cf / 7f587594) for UnlockItemHashArray + UnlockItemPackedDataArray.
+ */
+function vc_scan_unlock_lists(array $jsav): array
+{
+    $found = [];
+    $secMeta = [];
+    foreach ($jsav['ents'] as $secIdx => $ent) {
+        $txt = $jsav['secs'][$secIdx];
+        $hasIds = str_contains($txt, VC_K_UNLOCK_IDS);
+        $hasStates = str_contains($txt, VC_K_UNLOCK_STATES);
+        if (!$hasIds && !$hasStates) {
+            continue;
+        }
+        if (!$hasIds || !$hasStates) {
+            throw new RuntimeException('Unlock list section has unexpected layout.');
+        }
+        $hashKey = sprintf('$0x%08x', vc_u32((int)$ent[0]));
+        $doc = json_decode($txt, true);
+        $payload = $doc['$0x7a47cb05'][$hashKey] ?? null;
+        if (!is_array($payload)) {
+            throw new RuntimeException('Unlock list payload missing.');
+        }
+        $ids = vc_arr($payload[VC_K_UNLOCK_IDS] ?? null);
+        $states = vc_arr($payload[VC_K_UNLOCK_STATES] ?? null);
+        if (count($ids) !== count($states)) {
+            throw new RuntimeException('Unlock list ID and state array lengths differ.');
+        }
+        foreach ($ids as $pos => $rawId) {
+            $u = vc_u32((int)$rawId);
+            $st = (int)$states[$pos];
+            if ($st < 0 || $st > 255) {
+                throw new RuntimeException('Unlock list state out of byte range.');
+            }
+            if (isset($found[$u])) {
+                throw new RuntimeException('Duplicate unlock item ID in save.');
+            }
+            $found[$u] = ['sec' => $secIdx, 'pos' => $pos, 'state' => $st];
+        }
+        $secMeta[$secIdx] = ['count' => count($states)];
+    }
+    return ['found' => $found, 'sections' => $secMeta];
+}
+
+/**
+ * Read unlock state of all 28 WAiNK magazine beards, hairstyles & makeup.
+ */
+function vc_scan_magazine_styles(array $jsav): array
+{
+    $catalog = vc_magazine_styles_catalog();
+    $found = [];
+    $problem = null;
+    try {
+        $lists = vc_scan_unlock_lists($jsav);
+        $found = $lists['found'];
+    } catch (Throwable $e) {
+        $problem = $e->getMessage();
+    }
+
+    $groupsOut = [];
+    $totalItems = 0;
+    $totalUnlocked = 0;
+    $totalLocked = 0;
+    foreach ($catalog as $g) {
+        $itemsOut = [];
+        $gUnlocked = 0;
+        foreach ($g['items'] as [$hx, $name]) {
+            $totalItems++;
+            $u = (int)hexdec($hx);
+            $rec = $found[$u] ?? null;
+            $present = $rec !== null;
+            $st = $present ? (int)$rec['state'] : null;
+            $unl = vc_mag_is_unlocked($st);
+            if ($unl) {
+                $gUnlocked++;
+                $totalUnlocked++;
+            } elseif ($present) {
+                $totalLocked++;
+            }
+            $itemsOut[] = [
+                'id' => $hx,
+                'name' => $name,
+                'who' => $g['who'],
+                'kind' => $g['kind'],
+                'group' => $g['key'],
+                'present' => $present,
+                'state' => $st,
+                'unlocked' => $unl,
+            ];
+        }
+        $groupsOut[] = [
+            'key' => $g['key'],
+            'who' => $g['who'],
+            'kind' => $g['kind'],
+            'label' => $g['label'],
+            'shop' => $g['shop'],
+            'total' => count($itemsOut),
+            'unlocked' => $gUnlocked,
+            'items' => $itemsOut,
+        ];
+    }
+    return [
+        'total' => $totalItems,
+        'unlocked' => $totalUnlocked,
+        'locked' => $totalLocked,
+        'groups' => $groupsOut,
+        'problem' => $problem,
+    ];
+}
+
+/**
+ * Find the byte span [start, end) inside UnlockItemPackedDataArray's "$data":[...].
+ */
+function vc_unlock_states_span(string $secTxt): array
+{
+    $kPos = strpos($secTxt, '"' . VC_K_UNLOCK_STATES . '":');
+    if ($kPos === false) {
+        throw new RuntimeException('UnlockItemPackedDataArray not found.');
+    }
+    $dPos = strpos($secTxt, '"$data":', $kPos);
+    if ($dPos === false) {
+        throw new RuntimeException('Unlock states $data key not found.');
+    }
+    $open = strpos($secTxt, '[', $dPos);
+    $close = $open !== false ? strpos($secTxt, ']', $open) : false;
+    if ($open === false || $close === false) {
+        throw new RuntimeException('Unlock states array bounds not found.');
+    }
+    return [$open + 1, $close];
+}
+
+/**
+ * Unlock selected WAiNK magazine beards, hairstyles & makeup in place (state | 15).
+ */
+function vc_patch_magazine_styles(array &$jsav, mixed $choice): array
+{
+    $catalog = vc_magazine_styles_catalog();
+    $byId = [];
+    $byGroup = [];
+    foreach ($catalog as $g) {
+        $byGroup[$g['key']] = $g;
+        foreach ($g['items'] as [$hx, $name]) {
+            $byId[$hx] = ['id' => $hx, 'int' => (int)hexdec($hx), 'name' => $name, 'group' => $g['key'], 'label' => $g['label']];
+        }
+    }
+
+    $want = [];
+    $addId = static function (string $hx) use (&$want, $byId): void {
+        $hx = strtolower($hx);
+        if (isset($byId[$hx])) {
+            $want[$byId[$hx]['int']] = $byId[$hx];
+        }
+    };
+
+    if ($choice === true) {
+        foreach ($byId as $hx => $_) {
+            $addId($hx);
+        }
+    } elseif (is_array($choice)) {
+        if (!empty($choice['all'])) {
+            foreach ($byId as $hx => $_) {
+                $addId($hx);
+            }
+        }
+        if (!empty($choice['who'])) {
+            $whos = is_array($choice['who']) ? $choice['who'] : [$choice['who']];
+            foreach ($catalog as $g) {
+                if (in_array($g['who'], $whos, true)) {
+                    foreach ($g['items'] as [$hx, $_]) {
+                        $addId($hx);
+                    }
+                }
+            }
+        }
+        if (!empty($choice['groups']) && is_array($choice['groups'])) {
+            foreach ($choice['groups'] as $gk) {
+                if (is_string($gk) && isset($byGroup[$gk])) {
+                    foreach ($byGroup[$gk]['items'] as [$hx, $_]) {
+                        $addId($hx);
+                    }
+                }
+            }
+        }
+        if (!empty($choice['ids']) && is_array($choice['ids'])) {
+            foreach ($choice['ids'] as $rawHx) {
+                if (is_string($rawHx) && preg_match('/^(?:0x)?([0-9a-fA-F]{8})$/', trim($rawHx), $m)) {
+                    $addId($m[1]);
+                }
+            }
+        }
+    }
+
+    if (empty($want)) {
+        return [];
+    }
+
+    $lists = vc_scan_unlock_lists($jsav);
+    $found = $lists['found'];
+    $perSec = [];
+    $perGroup = [];
+    $expectedAfter = [];
+
+    foreach ($want as $u => $info) {
+        if (!isset($found[$u])) {
+            continue;
+        }
+        $rec = $found[$u];
+        $old = (int)$rec['state'];
+        if (vc_mag_is_unlocked($old)) {
+            continue;
+        }
+        $new = $old | 15;
+        if ($new === $old) {
+            continue;
+        }
+        $perSec[$rec['sec']][] = ['pos' => (int)$rec['pos'], 'old' => $old, 'new' => $new];
+        $perGroup[$info['group']][] = $info['name'];
+        $expectedAfter[$u] = $new;
+    }
+
+    if (empty($perSec)) {
+        return [];
+    }
+
+    foreach ($perSec as $secIdx => $edits) {
+        $txt = $jsav['secs'][$secIdx];
+        [$spanStart, $spanEnd] = vc_unlock_states_span($txt);
+        $slice = substr($txt, $spanStart, $spanEnd - $spanStart);
+        $toks = explode(',', $slice);
+        if (count($toks) !== (int)$lists['sections'][$secIdx]['count']) {
+            throw new RuntimeException('Unlock state token count verification failed.');
+        }
+        foreach ($edits as $ed) {
+            $pos = $ed['pos'];
+            if (!isset($toks[$pos]) || trim($toks[$pos]) !== (string)$ed['old']) {
+                throw new RuntimeException('Unlock state verification mismatch at index ' . $pos . '.');
+            }
+            // Preserve any leading/trailing whitespace around token if present
+            $toks[$pos] = preg_replace('/\b' . preg_quote((string)$ed['old'], '/') . '\b/', (string)$ed['new'], $toks[$pos], 1);
+        }
+        $newTxt = substr($txt, 0, $spanStart) . implode(',', $toks) . substr($txt, $spanEnd);
+        json_decode($newTxt, false, 512, JSON_THROW_ON_ERROR);
+        $jsav['secs'][$secIdx] = $newTxt;
+    }
+
+    // Re-read unlock lists to verify every requested state took effect cleanly
+    $check = vc_scan_unlock_lists($jsav)['found'];
+    foreach ($expectedAfter as $u => $exp) {
+        if (!isset($check[$u]) || (int)$check[$u]['state'] !== $exp) {
+            throw new RuntimeException('Post-patch magazine style verification failed.');
+        }
+    }
+
+    $applied = [];
+    foreach ($catalog as $g) {
+        $names = $perGroup[$g['key']] ?? [];
+        if (!empty($names)) {
+            $applied[] = $g['label'] . ' unlocked (' . count($names) . ')';
+        }
+    }
+    return $applied;
+}
+
+/**
  * Full JSAV save analysis returned to editor.php UI.
  */
 function vc_analyze_jsav(string $raw, string $filename): array
@@ -699,6 +1048,7 @@ function vc_analyze_jsav(string $raw, string $filename): array
     }
     $vehicles = $vehIdx >= 0 ? vc_scan_vehicles($jsav['secs'][$vehIdx]) : [];
     $stats = $statIdx >= 0 ? vc_scan_stats_summary($jsav['secs'][$statIdx]) : ['groups' => 0, 'total_rows' => 0, 'group_breakdown' => []];
+    $magStyles = vc_scan_magazine_styles($jsav);
 
     return [
         'format' => 'jsav',
@@ -710,6 +1060,7 @@ function vc_analyze_jsav(string $raw, string $filename): array
         'money' => $money,
         'vehicles' => $vehicles,
         'stats' => $stats,
+        'magazine_styles' => $magStyles,
         'editable_directly' => true,
         'autosave_warning' => strlen($raw) > 2050000,
     ];
@@ -1080,6 +1431,14 @@ function vc_patch_jsav(string $raw, array $edits): array
         }
     }
 
+    // 5. WAiNK Magazine Special Beards, Hairstyles & Makeup unlocks
+    if (!empty($edits['magazineStyles'])) {
+        $magApplied = vc_patch_magazine_styles($jsav, $edits['magazineStyles']);
+        foreach ($magApplied as $line) {
+            $applied[] = $line;
+        }
+    }
+
     $rebuilt = vc_jsav_rebuild($jsav);
     return ['bytes' => $rebuilt, 'applied' => $applied];
 }
@@ -1197,11 +1556,53 @@ function vc_build_demo_jsav(): string
         ],
     ], JSON_UNESCAPED_SLASHES);
 
+    // Include WAiNK Magazine styles in authentic unlock list sections (0x6df5d2cf & 0x7f587594)
+    $unlockIdsA = [];
+    $unlockStatesA = [];
+    $unlockIdsB = [];
+    $unlockStatesB = [];
+    $demoPreUnlocked = ['4f7220bc' => 15, '254bc70b' => 15, '034eba97' => 15];
+    $magIdx = 0;
+    foreach (vc_magazine_styles_catalog() as $g) {
+        foreach ($g['items'] as [$hx, $_]) {
+            $s32 = vc_s32((int)hexdec($hx));
+            $st = $demoPreUnlocked[$hx] ?? 2;
+            if (($magIdx % 2) === 0) {
+                $unlockIdsA[] = $s32;
+                $unlockStatesA[] = $st;
+            } else {
+                $unlockIdsB[] = $s32;
+                $unlockStatesB[] = $st;
+            }
+            $magIdx++;
+        }
+    }
+    $unlockSecA = json_encode([
+        '$0x7a47cb05' => [
+            '$0x6df5d2cf' => [
+                '$0x56585b94' => 0,
+                VC_K_UNLOCK_IDS => ['$content' => 'int_array', '$data' => $unlockIdsA],
+                VC_K_UNLOCK_STATES => ['$content' => 'char_array', '$data' => $unlockStatesA],
+            ],
+        ],
+    ], JSON_UNESCAPED_SLASHES);
+    $unlockSecB = json_encode([
+        '$0x7a47cb05' => [
+            '$0x7f587594' => [
+                '$0x56585b94' => 1,
+                VC_K_UNLOCK_IDS => ['$content' => 'int_array', '$data' => $unlockIdsB],
+                VC_K_UNLOCK_STATES => ['$content' => 'char_array', '$data' => $unlockStatesB],
+            ],
+        ],
+    ], JSON_UNESCAPED_SLASHES);
+
     $secs = [
         [VC_SEC_INV, $invSection],
         [VC_SEC_STAT, $statSection],
         [VC_SEC_LEDGER, $ledgerSection],
         [VC_SEC_VEH, $vehSection],
+        [VC_SEC_UNLOCK_A, $unlockSecA],
+        [VC_SEC_UNLOCK_B, $unlockSecB],
     ];
 
     $n = count($secs);

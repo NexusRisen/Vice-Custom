@@ -66,7 +66,10 @@ vc_render_head([
         </thead>
         <tbody>
           <tr><td><strong>Windows app</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; ViceCustom.exe + Setup.exe installer</span></td><td class="vc-badge-no">.bat launcher + regular browser tab</td></tr>
-          <tr><td><strong>Browser Save Editor</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Edit JSAV &amp; check ASAV on editor.php</span></td><td class="vc-badge-no">None</td></tr>
+          <tr><td><strong>Browser Save Editor</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Edit JSAV (Money, Plates, 28 WAiNK Styles, Recent Saves) &amp; check ASAV</span></td><td class="vc-badge-no">None</td></tr>
+          <tr><td><strong>WAiNK Magazine Styles</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Unlock all 28 magazine beards, hair &amp; makeup (App + Web)</span></td><td class="vc-badge-no">Not included</td></tr>
+          <tr><td><strong>Dated Recent Saves &amp; Downloads</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Persistent Save button + dated archive on save &amp; PS5/Xbox send</span></td><td class="vc-badge-no">No dated Downloads archive</td></tr>
+          <tr><td><strong>Streamer Mode (Desktop App)</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Blurs undressed 3D models &amp; PSN/Xbox IPs in Windows app</span></td><td class="vc-badge-no">Not included</td></tr>
           <tr><td><strong>Look &amp; layout</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Redesigned UI (desktop + phone friendly)</span></td><td class="vc-badge-no">Standard dark web layout</td></tr>
           <tr><td><strong>GarlicSaves Queue Tracker</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Live worker count + queue status</span></td><td class="vc-badge-no">No live queue panel</td></tr>
           <tr><td><strong>Windows Firewall Check</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Non-admin fallback + Setup checkbox</span></td><td class="vc-badge-no">PowerShell check only</td></tr>

@@ -19,7 +19,7 @@ $schema = json_encode([
     'applicationCategory' => 'UtilitiesApplication',
     'operatingSystem' => 'Any',
     'offers' => ['@type' => 'Offer', 'price' => '0', 'priceCurrency' => 'USD'],
-    'description' => 'Browser-based GTA VI save editor and ASAV/JSAV file checker for PS5, Xbox Series, VIctory, and Whiplash saves.',
+    'description' => 'Browser-based GTA VI save editor and ASAV/JSAV file checker for PS5, Xbox Series, VIctory, and Whiplash saves. Edit money, custom plates, and WAiNK magazine beards, hairstyles & makeup with dated Recent Saves.',
 ], JSON_UNESCAPED_SLASHES);
 
 vc_render_head([
@@ -28,7 +28,7 @@ vc_render_head([
     'active' => 'editor',
     'path' => '/editor.php',
     'title' => 'Web Save Editor - Vice Custom GTA VI Save Editor',
-    'description' => 'Open, inspect, and edit GTA VI story saves right in your browser. Supports decrypted JSAV money and custom plate edits plus PS5, Xbox Series, VIctory, and Whiplash ASAV checks.',
+    'description' => 'Open, inspect, and edit GTA VI story saves right in your browser. Supports decrypted JSAV money, custom plates, WAiNK magazine beards/hairstyles/makeup unlocks, dated Recent Saves, plus PS5, Xbox Series, VIctory, and Whiplash ASAV checks.',
     'schema' => $schema,
 ]);
 ?>
@@ -42,11 +42,14 @@ vc_render_head([
         <h1 style="font-family:'Archivo',sans-serif;font-size:clamp(2rem,4vw,3.05rem);line-height:1.06;margin:0 0 10px;">
           GTA VI <span class="vc-text-sunset">Web Save Editor</span>
         </h1>
-        <p class="vc-muted" style="margin:0;max-width:680px;">
-          Drop in a <strong>decrypted JSAV save</strong> to edit Lucia &amp; Jason's cash, BuckMe Checking, Family Savings, custom garage plates, and raw sections - or drop an encrypted <strong>PS5, Xbox, VIctory, or Whiplash ASAV save (or ZIP)</strong> to check its header, slot, and checksum.
+        <p class="vc-muted" style="margin:0;max-width:720px;">
+          Drop in a <strong>decrypted JSAV save</strong> to edit Lucia &amp; Jason's cash, BuckMe Checking, Family Savings, custom garage plates, <strong>WAiNK Magazine beards, hairstyles &amp; makeup</strong>, and raw sections - or drop an encrypted <strong>PS5, Xbox, VIctory, or Whiplash ASAV save (or ZIP)</strong> to check its header, slot, and checksum.
         </p>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+        <button id="vc-btn-recent-open" class="vc-btn vc-btn-glass" type="button">
+          Recent Saves <span id="vc-recent-count-badge" class="vc-pill gold" style="display:none;margin-left:2px;">0</span>
+        </button>
         <button id="vc-btn-demo" class="vc-btn vc-btn-lagoon" type="button">
           Try Sample Save
         </button>
@@ -59,9 +62,9 @@ vc_render_head([
     <!-- Privacy & Queue Strip -->
     <div id="vc-desktop-banner" class="vc-card" style="padding:16px 20px;margin-bottom:22px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;">
       <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
-        <span class="vc-pill cyan">Saves aren't kept</span>
+        <span class="vc-pill cyan">Private by default</span>
         <span class="vc-muted" style="font-size:0.88rem;">
-          Temp files wipe automatically after 15 minutes (or hit <strong>Close &amp; Wipe</strong> anytime). Never post encrypted saves publicly.
+          Server buffers auto-wipe after 15 minutes (or click <strong>Close &amp; Wipe</strong> anytime). <strong>Recent Saves</strong> stay privately in your browser so you can come back and keep editing later.
         </span>
       </div>
       <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:0.84rem;">
@@ -82,10 +85,14 @@ vc_render_head([
       </p>
       <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
         <span class="vc-pill pink">Edit JSAV Saves</span>
-        <span class="vc-pill cyan">Check ASAV Headers</span>
-        <span class="vc-pill green">Scan VIctory / Xbox ZIPs</span>
+        <span class="vc-pill gold">28 WAiNK Magazine Styles</span>
+        <span class="vc-pill cyan">Dated Recent Saves</span>
+        <span class="vc-pill green">Check ASAV &amp; ZIPs</span>
       </div>
     </div>
+
+    <!-- Quick Recent Saves Strip (visible whenever browser has saved copies) -->
+    <div id="vc-recent-strip" class="vc-card vc-recent-strip" style="display:none;margin-top:18px;"></div>
 
     <!-- Error Alert -->
     <div id="vc-editor-error" class="vc-card" style="display:none;margin-top:18px;border-color:rgba(255,77,109,0.55);background:rgba(60,12,26,0.68);padding:18px 22px;">
@@ -112,6 +119,10 @@ vc_render_head([
             <span>Garage Plates</span>
             <span class="vc-pill pink" id="vc-tab-badge-veh">0</span>
           </button>
+          <button class="vc-ed-tab" type="button" data-ed-tab="magstyles">
+            <span>Magazine Styles</span>
+            <span class="vc-pill gold" id="vc-tab-badge-mag">0/28</span>
+          </button>
           <button class="vc-ed-tab" type="button" data-ed-tab="stats">
             <span>Save Info</span>
             <span class="vc-pill cyan" id="vc-tab-badge-sec">0</span>
@@ -127,13 +138,27 @@ vc_render_head([
         </div>
 
         <div class="vc-editor-actions">
-          <button id="vc-btn-apply" class="vc-btn vc-btn-sm vc-btn-sunset" type="button">Apply Edits</button>
-          <a id="vc-btn-download" class="vc-btn vc-btn-sm vc-btn-lagoon" href="#">Download Save</a>
+          <button id="vc-btn-apply" class="vc-btn vc-btn-sm vc-btn-sunset" type="button">Apply &amp; Save</button>
+          <button id="vc-btn-download" class="vc-btn vc-btn-sm vc-btn-lagoon" type="button">Save &amp; Download</button>
           <button id="vc-btn-wipe" class="vc-btn vc-btn-sm vc-btn-danger" type="button">Close &amp; Wipe</button>
         </div>
       </aside>
 
-      <div style="display:grid;gap:20px;">
+      <div style="display:grid;gap:20px;min-width:0;">
+        <!-- Persistent Save File & Recent Saves Toolbar -->
+        <div id="vc-editor-savebar" class="vc-card vc-savebar">
+          <div class="vc-savebar-status">
+            <span id="vc-dirty-badge" class="vc-pill green">Ready to save anytime</span>
+            <small class="vc-muted">Keep a dated copy in Recent Saves or Downloads so you can stop and come back to edit more later.</small>
+          </div>
+          <div class="vc-savebar-btns">
+            <button id="vc-btn-save-recent" class="vc-btn vc-btn-sm vc-btn-save-copy" type="button">Save file to Recent</button>
+            <button id="vc-btn-save-download" class="vc-btn vc-btn-sm vc-btn-lagoon" type="button">Save &amp; Download file</button>
+            <button id="vc-btn-save-dated" class="vc-btn vc-btn-sm vc-btn-glass" type="button">Download dated copy</button>
+            <button id="vc-btn-recent-inline" class="vc-btn vc-btn-sm vc-btn-glass" type="button">Recent Saves</button>
+          </div>
+        </div>
+
         <!-- Applied banner -->
         <div id="vc-applied-bar" class="vc-card" style="display:none;padding:16px 20px;border-color:rgba(56,229,155,0.48);background:rgba(12,48,38,0.68);">
           <strong style="color:var(--green);display:block;margin-bottom:4px;">Edits applied and verified</strong>
@@ -157,9 +182,25 @@ vc_render_head([
           <span class="vc-pill pink" style="margin-bottom:8px;">Tag-7 + CRC-32</span>
           <h2 style="font-family:'Archivo',sans-serif;font-size:1.5rem;margin:0 0 8px;">Custom Garage License Plates</h2>
           <p class="vc-muted" style="margin:0 0 20px;font-size:0.92rem;">
-            Type up to 3 letters or numbers on each side of the emblem (like <code>MIA 305</code> or <code>VIC E06</code>), or a 7-8 character block (<code>LEONIDA6</code>). Checksums update automatically when you click Apply Edits.
+            Type up to 3 letters or numbers on each side of the emblem (like <code>MIA 305</code> or <code>VIC E06</code>), or a 7-8 character block (<code>LEONIDA6</code>). Checksums update automatically when you apply or save.
           </p>
           <div id="vc-vehicles-list" style="display:grid;gap:14px;"></div>
+        </section>
+
+        <!-- TAB: WAiNK Magazine Special Beards, Hairstyles & Makeup -->
+        <section class="vc-card" data-ed-panel="magstyles" style="display:none;">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:14px;margin-bottom:16px;">
+            <div>
+              <span class="vc-pill gold" style="margin-bottom:8px;">WAiNK Magazine Unlocks &middot; Barber &amp; Salon</span>
+              <h2 style="font-family:'Archivo',sans-serif;font-size:1.5rem;margin:0 0 6px;">Special Beards, Hairstyles &amp; Makeup</h2>
+              <p class="vc-muted" style="margin:0;font-size:0.9rem;max-width:640px;">
+                Unlock all 28 magazine-exclusive styles (normally found by scanning WAiNK magazines across Leonida) directly in your save's unlock lists so they appear at in-game barbers and Hair &amp; Beauty salons.
+              </p>
+            </div>
+            <span id="vc-mag-summary-pill" class="vc-pill cyan">0 / 28 unlocked</span>
+          </div>
+          <div id="vc-mag-toolbar" class="vc-mag-web-toolbar"></div>
+          <div id="vc-mag-groups" class="vc-grid-2"></div>
         </section>
 
         <!-- TAB: Save Info -->
@@ -190,16 +231,16 @@ vc_render_head([
           <span class="vc-pill green" style="margin-bottom:8px;">Console Transfer</span>
           <h2 style="font-family:'Archivo',sans-serif;font-size:1.5rem;margin:0 0 12px;">Putting your edited save back on PS5 or Xbox</h2>
           <p class="vc-muted" style="margin:0 0 18px;">
-            Web browsers can't connect directly to your PS5 on home Wi-Fi ports (TCP 1004-1005 / UDP 1006). For direct PS5 transfers, full 3D garage editing, outfits, weapons, and teleporting, use <strong>Vice Custom v<?= vc_e($version) ?></strong> on Windows.
+            Web browsers can't connect directly to your PS5 on home Wi-Fi ports (TCP 1004-1005 / UDP 1006). For direct PS5 transfers, full 3D garage editing, outfits, weapons, Streamer Mode, and teleporting, use <strong>Vice Custom v<?= vc_e($version) ?></strong> on Windows.
           </p>
           <div class="vc-grid-2">
             <div class="vc-card" style="padding:20px;">
               <h3>PlayStation 5</h3>
-              <p style="font-size:0.9rem;">Download your patched JSAV file here, load it into <strong>Vice Custom</strong> on Windows (or re-encrypt with GarlicSaves), and hit <strong>Save &amp; Send to PS5</strong>.</p>
+              <p style="font-size:0.9rem;">Click <strong>Save &amp; Download file</strong> (keeps the exact <code>SARCxxxx</code> / <code>memory.dat</code> filename), open it in <strong>Vice Custom</strong> on Windows, and click <strong>Save &amp; Send to PS5</strong>.</p>
             </div>
             <div class="vc-card" style="padding:20px;">
               <h3>Xbox Series / VIctory / Whiplash</h3>
-              <p style="font-size:0.9rem;">Open your VIctory/Whiplash ZIP or Xbox cloud save directly in the Windows app so it re-packs and signs the ASAV container automatically.</p>
+              <p style="font-size:0.9rem;">Open your VIctory/Whiplash ZIP or Xbox cloud save directly in the Windows app so it re-packs and signs the ASAV container automatically and saves a dated copy in Downloads.</p>
             </div>
           </div>
           <div style="margin-top:20px;display:flex;flex-wrap:wrap;gap:12px;">
@@ -212,5 +253,36 @@ vc_render_head([
   </div>
 </main>
 
-<script defer src="assets/js/editor.js?v=<?= vc_e($version) ?>.4"></script>
+<!-- Dated Recent Saves & Downloads Modal (Browser-Private IndexedDB) -->
+<dialog id="vc-recent-modal" class="vc-recent-modal" aria-labelledby="vc-recent-modal-title">
+  <div class="vc-recent-modal-box">
+    <div class="vc-recent-modal-head">
+      <div>
+        <h2 id="vc-recent-modal-title">Recent Saves &amp; Copies</h2>
+        <p class="vc-muted" style="margin:4px 0 0;font-size:0.88rem;">
+          Dated copies saved in this browser so you can stop editing, come back anytime, download again, or pick up right where you left off.
+        </p>
+      </div>
+      <button id="vc-recent-close-x" class="vc-btn vc-btn-sm vc-btn-glass" type="button" aria-label="Close Recent Saves">&times;</button>
+    </div>
+
+    <div class="vc-recent-filter-row" role="group" aria-label="Filter recent saves">
+      <button type="button" class="vc-rs-filter is-on" data-rs-filter="all">All <span class="n" data-rs-cnt="all">0</span></button>
+      <button type="button" class="vc-rs-filter" data-rs-filter="saved">Saved in Editor <span class="n" data-rs-cnt="saved">0</span></button>
+      <button type="button" class="vc-rs-filter" data-rs-filter="downloaded">Downloaded <span class="n" data-rs-cnt="downloaded">0</span></button>
+    </div>
+
+    <div id="vc-recent-list-wrap" class="vc-recent-scroll"></div>
+
+    <div class="vc-recent-modal-foot">
+      <small class="vc-muted">Stored privately in your browser only (IndexedDB). Never uploaded or kept permanently on our server.</small>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button id="vc-recent-clear" class="vc-btn vc-btn-sm vc-btn-danger" type="button">Clear all</button>
+        <button id="vc-recent-close" class="vc-btn vc-btn-sm vc-btn-sunset" type="button">Close</button>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<script defer src="assets/js/editor.js?v=<?= vc_e($version) ?>.5"></script>
 <?php vc_render_footer($gh); ?>

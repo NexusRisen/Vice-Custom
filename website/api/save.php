@@ -127,7 +127,12 @@ try {
         $token = (string)($_GET['token'] ?? '');
         $loaded = vc_load_temp_save($token);
         $fname = $loaded['filename'];
-        if (!str_contains($fname, 'edited')) {
+        $dated = isset($_GET['dated']) && $_GET['dated'] === '1';
+        $isExactSlot = (bool)preg_match('/^(?:SARC[0-9]{4}|memory\.dat)$/', $fname);
+        if ($dated) {
+            $stamp = gmdate('Y-m-d_H-i');
+            $fname = $stamp . '_' . $fname;
+        } elseif (!$isExactSlot && !str_contains($fname, 'edited') && !str_contains($fname, 'vicecustom')) {
             $dot = strrpos($fname, '.');
             $fname = $dot !== false
                 ? substr($fname, 0, $dot) . '_vicecustom' . substr($fname, $dot)
