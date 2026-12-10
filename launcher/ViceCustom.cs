@@ -854,6 +854,9 @@ namespace ViceCustomLauncher
             }
         }
 
+        private int _rendererRecoveries = 0;
+        private DateTime _lastRecovery = DateTime.MinValue;
+
         private async void OnWindowLoad(object sender, EventArgs e)
         {
             try
@@ -863,7 +866,11 @@ namespace ViceCustomLauncher
                     "ViceCustom", "webview2");
                 Directory.CreateDirectory(userData);
 
-                var env = await CoreWebView2Environment.CreateAsync(null, userData);
+                // Keep JS timers and the renderer awake while minimized or behind other apps (Discord, GTA VI, browser)
+                // so the local save-editing session never sleeps or disconnects mid-edit.
+                var envOpts = new CoreWebView2EnvironmentOptions(
+                    "--disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows");
+                var env = await CoreWebView2Environment.CreateAsync(null, userData, envOpts);
                 await _web.EnsureCoreWebView2Async(env);
 
                 var core = _web.CoreWebView2;
@@ -901,7 +908,24 @@ namespace ViceCustomLauncher
                     }
                 };
 
-                core.WindowCloseRequested += (s, args) => Close();
+                // Recover cleanly if a heavy 3D preview or renderer spike causes a WebView2 process hiccup instead of freezing or exiting.
+                core.ProcessFailed += (s, args) =>
+                {
+                    if (args.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited ||
+                        args.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited)
+                    {
+                        var now = DateTime.UtcNow;
+                        if ((now - _lastRecovery).TotalSeconds > 60) _rendererRecoveries = 0;
+                        if (_rendererRecoveries < 3)
+                        {
+                            _rendererRecoveries++;
+                            _lastRecovery = now;
+                            try { BeginInvoke((Action)(() => { try { if (_web.CoreWebView2 != null) _web.CoreWebView2.Navigate(_url); } catch { } })); }
+                            catch { }
+                        }
+                    }
+                };
+
                 core.Navigate(_url);
             }
             catch

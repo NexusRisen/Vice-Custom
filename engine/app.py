@@ -65,7 +65,7 @@ elif os.name == 'nt':
     GT_DIR = Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
 else:
     GT_DIR = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'garlic-transfer'
-VERSION = '1.1.21'
+VERSION = '1.1.22'
 PORT = int(os.environ.get('SAVEGARAGE_PORT', '7283'))          # 7283 spells SAVE on a phone keypad
 # The UI listens on this computer only unless SAVEGARAGE_HOST says otherwise. SAVEGARAGE_ALLOW lists the client
 # networks that may use the UI and API (default: this computer). The Host and Origin checks below also accept
@@ -5374,6 +5374,7 @@ class H(BaseHTTPRequestHandler):
             if TOKEN and not path.startswith('/api/') and self._local_only(token=False):
                 return self._send(403, raw=CLOSED_PAGE, ctype='text/html; charset=utf-8')
             return self._send(403, {'error': 'forbidden'})
+        LAST_SEEN['t'] = time.time()
         if path.startswith(('/api/xbox/', '/api/platform/')):
             return self._xbox('GET', url)
         if path.startswith('/api/local-enc/'):
@@ -5717,6 +5718,7 @@ class H(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self._local_only():
             return self._send(403, {'error': 'forbidden'})
+        LAST_SEEN['t'] = time.time()
         try:
             n = int(self.headers.get('Content-Length') or 0)
             if urlsplit(self.path).path.startswith('/api/xbox-cloud/'):
@@ -6231,11 +6233,21 @@ def lifeline_watch():
     os._exit(0)
 
 
+IDLE_TIMEOUT = 1800                                     # 30 minutes of complete silence in standalone browser mode
+
+
+def _owned_by_desktop_shell():
+    """True when the native Windows desktop shell owns this engine via a Kill-On-Close Job Object, so closing the
+    window already terminates Python cleanly and idle_watch must never kill an active editing session."""
+    return os.environ.get('SAVEGARAGE_SHELL', '').startswith('windows/')
+
+
 def idle_watch():
-    """Exit when the page has been closed for 10 minutes and no job is running, so nothing lingers in the background."""
+    """Exit when the standalone browser page has been closed for IDLE_TIMEOUT seconds and no job is running, so nothing
+    lingers in the background."""
     while True:
         time.sleep(30)
-        if JOB['status'] != 'running' and time.time() - LAST_SEEN['t'] > 600:
+        if JOB['status'] != 'running' and not RESTART.is_set() and time.time() - LAST_SEEN['t'] > IDLE_TIMEOUT:
             kill_proc(); cleanup_session_pairings(); os._exit(0)
 
 
@@ -6283,7 +6295,9 @@ def main():
         print('Using the worker key in %s (development and tests only).' % garlic.DEV_KEY_ENV, flush=True)
     if os.environ.get('SAVEGARAGE_LIFELINE') == 'stdin':   # a desktop app owns this service: it ends with the app
         threading.Thread(target=lifeline_watch, daemon=True).start()
-    elif DESKTOP and (MAC or os.name == 'nt' or open_ui):     # desktop builds: quit when the page has been gone a while
+    elif _owned_by_desktop_shell():                        # Windows desktop shell owns this service via a Job Object
+        pass
+    elif DESKTOP and (MAC or os.name == 'nt' or open_ui):  # browser-tab builds: quit when the page has been gone a while
         threading.Thread(target=idle_watch, daemon=True).start()
     if open_ui:
         open_browser(url)

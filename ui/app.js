@@ -987,6 +987,7 @@
       sessionStorage.setItem(CARRY_KEY, JSON.stringify({sig: keep.sig, drafts: keep.drafts, slot: keep.slot, tab: S.tab,
         host: S.restarting?.host || null}));
       sessionStorage.setItem(CARRY_KEY + '-for', st.version);
+      try { dkFlush(false); } catch { /* best effort before reload */ }
     } catch { return false; }                    // private mode, or no room for the drafts
     reloading = true;                            // the edits are carried over, so beforeunload doesn't ask
     location.reload();
@@ -1154,7 +1155,11 @@
     else if (S.stall?.id !== job.id) S.stall = {id: job.id, since: Date.now()};
   }
 
+  let pollTimer = null, pollInFlight = false;
   async function poll() {
+    if (pollInFlight) return;
+    pollInFlight = true;
+    clearTimeout(pollTimer);
     try {
       const st = await api('/api/state');
       S.failures = 0; S.offline = false;
@@ -1166,9 +1171,12 @@
       }
       if (++S.failures >= 3) { S.offline = true; renderStatus(); }
     } finally {
-      setTimeout(poll, 1000);
+      pollInFlight = false;
+      pollTimer = setTimeout(poll, 1000);
     }
   }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !pollInFlight) poll(); });
+  window.addEventListener('focus', () => { if (!pollInFlight && S.failures > 0) poll(); });
 
   // ------------------------------------------------------------ header and route
   function renderFoot() {
@@ -17678,11 +17686,13 @@
     d.showModal();
     d.querySelector('#upd-title')?.focus();
   }
-  // the prompt by itself: a newer version this page hasn't shown yet, not skipped, not put off, and nothing else going on
+  // the prompt by itself: a newer version this page hasn't shown yet, not skipped, not put off, and NEVER while actively editing
   function updMaybePrompt(u) {
     if (window.SG_DEMO || updDlg || !updIsNew(u) || !u.latest || u.skip === u.latest) return;
     if (S.updPrompted === u.latest || updLater() === u.latest || S.restarting || u.restarting) return;
     if (running() || $('dialog[open]') || !S.state?.version) return;
+    if (viewFor(S.state) === 'edit') return;
+    if ((S.state?.slots || []).some(x => editCount(draftOf(x.file), x.file) && dirty(x))) return;
     S.updPrompted = u.latest;
     openUpdate(true);
   }
