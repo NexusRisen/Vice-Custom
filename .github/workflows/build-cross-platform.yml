@@ -57,7 +57,8 @@ jobs:
           assert len(exes) == 1, f'Expected 1 Setup.exe, found {exes}'
           setup_bytes = exes[0].read_bytes()
           assert setup_bytes[:2] == b'MZ', 'Setup.exe is not a valid PE executable'
-          assert b'Inno Setup' in setup_bytes[:262144], 'Setup.exe is not a standard Inno Setup installer'
+          assert (b'Inno Setup' in setup_bytes or 'Inno Setup'.encode('utf-16-le') in setup_bytes), 'Setup.exe is not a standard Inno Setup installer'
+          assert b'mscoree.dll' not in setup_bytes[:262144], 'Setup.exe should be native Inno Setup, not a .NET stub'
           ver = updater.app_version('.')
 
           with tempfile.TemporaryDirectory() as td:
