@@ -1,20 +1,19 @@
 # Vice Custom - Copyright (C) 2026 NexusRisen - Based on Save Garage by NotHGM (GPL-3.0 + NOTICE)
 """Builds and Ed25519-signs the Windows release of Vice Custom:
   build_out/release/ViceCustom-<version>-windows-x64.zip   (portable native desktop app + auto-updater asset)
-  build_out/release/ViceCustom-<version>-Setup.exe         (custom GTA VI Windows installer + uninstaller)
+  build_out/release/ViceCustom-<version>-Setup.exe         (standard Inno Setup 6 Windows installer + uninstaller)
   build_out/release/SHA256SUMS.txt
   build_out/release/SHA256SUMS.txt.sig
 
-Zero .bat files & Zero browser popup:
+Zero .bat files, zero browser popup, and zero custom .NET dropper heuristics:
 - Bundles Microsoft.Web.WebView2 .NET 4.x + x64 native loader cleanly inside app/webview2/.
-- Compiles launcher/ViceCustom.cs into a native Windows Desktop App (60 FPS animated GTA VI splash
-  screen + embedded dark-titlebar WebView2 window, embedded assets/icon.ico & assets/icon-128.png).
+- Compiles launcher/ViceCustom.cs with an explicit asInvoker Windows 10/11 manifest into ViceCustom.exe.
 - Bundles clean embeddable Python runtime + app files (no data/, no relay.token, no __pycache__).
 - Writes app/build.json for engine/updater.py.
 - Packages ViceCustom-<version>-windows-x64.zip.
-- Compiles launcher/ViceCustomSetup.cs embedding ViceCustom-<version>-windows-x64.zip into a
-  self-contained GTA VI Leonida Setup Wizard (ViceCustom-<version>-Setup.exe).
-- Writes SHA256SUMS.txt for both release artifacts and Ed25519-signs SHA256SUMS.txt.sig with
+- Compiles launcher/ViceCustom.iss via Inno Setup 6 (ISCC.exe) into ViceCustom-<version>-Setup.exe
+  with SolidCompression=no so AV scanners can inspect every individual file cleanly.
+- Writes SHA256SUMS.txt for all release artifacts and Ed25519-signs SHA256SUMS.txt.sig with
   ~/.config/vicecustom-release/ed25519.key.
 """
 import argparse
@@ -130,12 +129,13 @@ def find_webview2_dlls():
     return core, winf, loader
 
 
-def _compile_cs(src: Path, out_exe: Path, version: str, refs: list[str], resources: list[str]):
+def _compile_cs(src: Path, out_exe: Path, version: str, refs: list[str], resources: list[str], manifest: Path | None = None):
     assert CSC.is_file(), f'Missing C# compiler at {CSC}'
     ico = ROOT / 'assets' / 'icon.ico'
     assert src.is_file() and ico.is_file(), (src, ico)
     out_exe.parent.mkdir(parents=True, exist_ok=True)
     tmp_src = out_exe.parent / f'_{src.stem}_build.cs'
+    tmp_mf = None
     txt = src.read_text('utf-8')
     v4 = version + '.0' if version.count('.') == 2 else version
     txt = re.sub(r'AssemblyVersion\("[^"]+"\)', f'AssemblyVersion("{v4}")', txt)
@@ -146,6 +146,11 @@ def _compile_cs(src: Path, out_exe: Path, version: str, refs: list[str], resourc
             str(CSC), '/nologo', '/target:winexe', '/optimize+', '/platform:x64',
             f'/win32icon:{ico}', f'/out:{out_exe}',
         ]
+        if manifest and manifest.is_file():
+            tmp_mf = out_exe.parent / f'_{src.stem}_build.manifest'
+            mf_txt = re.sub(r'assemblyIdentity version="[^"]+"', f'assemblyIdentity version="{v4}"', manifest.read_text('utf-8'))
+            tmp_mf.write_text(mf_txt, encoding='utf-8')
+            cmd.append(f'/win32manifest:{tmp_mf}')
         cmd.extend(f'/r:{r}' for r in refs)
         cmd.extend(f'/resource:{res}' for res in resources)
         cmd.append(str(tmp_src))
@@ -153,12 +158,15 @@ def _compile_cs(src: Path, out_exe: Path, version: str, refs: list[str], resourc
         assert r.returncode == 0, f'csc failed for {src.name}:\n{r.stdout}\n{r.stderr}'
     finally:
         tmp_src.unlink(missing_ok=True)
+        if tmp_mf is not None:
+            tmp_mf.unlink(missing_ok=True)
     print(f'Compiled {out_exe.name}: {out_exe.stat().st_size:,} bytes')
 
 
 def compile_launcher(out_exe: Path, version: str, wv2_core: Path, wv2_winf: Path):
     icon_png = ROOT / 'assets' / 'icon-128.png'
-    assert icon_png.is_file(), f'Missing {icon_png}'
+    manifest = ROOT / 'launcher' / 'ViceCustom.manifest'
+    assert icon_png.is_file() and manifest.is_file(), (icon_png, manifest)
     _compile_cs(
         ROOT / 'launcher' / 'ViceCustom.cs',
         out_exe,
@@ -170,27 +178,48 @@ def compile_launcher(out_exe: Path, version: str, wv2_core: Path, wv2_winf: Path
             str(wv2_winf),
         ],
         resources=[f'{icon_png},vc-icon.png'],
+        manifest=manifest,
     )
 
 
-def compile_installer(out_exe: Path, zip_path: Path, version: str):
-    icon_png = ROOT / 'assets' / 'icon-128.png'
-    assert icon_png.is_file() and zip_path.is_file(), (icon_png, zip_path)
-    _compile_cs(
-        ROOT / 'launcher' / 'ViceCustomSetup.cs',
-        out_exe,
-        version,
-        refs=[
-            'System.Windows.Forms.dll',
-            'System.Drawing.dll',
-            'System.IO.Compression.dll',
-            'System.IO.Compression.FileSystem.dll',
-        ],
-        resources=[
-            f'{icon_png},vc-icon.png',
-            f'{zip_path},ViceCustom.zip',
-        ],
+def find_iscc() -> Path:
+    """Locate Inno Setup 6 command-line compiler (ISCC.exe)."""
+    candidates = [
+        os.environ.get('INNO_ISCC', ''),
+        shutil.which('ISCC') or '',
+        shutil.which('iscc') or '',
+        r'C:\Program Files (x86)\Inno Setup 6\ISCC.exe',
+        r'C:\Program Files\Inno Setup 6\ISCC.exe',
+        str(Path(os.environ.get('LOCALAPPDATA', '')) / 'Programs' / 'Inno Setup 6' / 'ISCC.exe'),
+    ]
+    for c in candidates:
+        if c and Path(c).is_file():
+            return Path(c)
+    raise FileNotFoundError(
+        'Inno Setup 6 (ISCC.exe) was not found. Install Inno Setup 6 or set INNO_ISCC.'
     )
+
+
+def build_inno_installer(source_dir: Path, out_dir: Path, version: str) -> Path:
+    """Build a clean, standard Inno Setup 6 Windows installer (no custom .NET dropper heuristics)."""
+    iscc = find_iscc()
+    iss = ROOT / 'launcher' / 'ViceCustom.iss'
+    assert iss.is_file() and source_dir.is_dir(), (iss, source_dir)
+    cmd = [
+        str(iscc),
+        '/Qp',
+        f'/DAppVersion={version}',
+        f'/DSourceDir={source_dir}',
+        f'/DOutputDir={out_dir}',
+        f'/DRepoRoot={ROOT}',
+        str(iss),
+    ]
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    assert r.returncode == 0, f'ISCC failed:\n{r.stdout}\n{r.stderr}'
+    setup_path = out_dir / f'ViceCustom-{version}-Setup.exe'
+    assert setup_path.is_file() and setup_path.read_bytes()[:2] == b'MZ', f'Missing Inno Setup output: {setup_path}'
+    print(f'Compiled Inno Setup installer {setup_path.name}: {setup_path.stat().st_size:,} bytes')
+    return setup_path
 
 
 def runtime_sha256(rt_dir: Path):
@@ -287,10 +316,9 @@ def build_release(out_dir: Path, sign: bool = True, fresh_runtime: bool = False)
     zip_sha = hashlib.sha256(zip_path.read_bytes()).hexdigest()
     print(f'Packaged {zip_path.name}: {zip_path.stat().st_size:,} bytes (SHA-256 {zip_sha[:16]}...)')
 
-    # 8. Compile custom GTA VI Windows Setup Installer (ViceCustom-<version>-Setup.exe)
+    # 8. Compile standard Inno Setup 6 Windows Installer (ViceCustom-<version>-Setup.exe)
     setup_name = f'ViceCustom-{version}-Setup.exe'
-    setup_path = out_dir / setup_name
-    compile_installer(setup_path, zip_path, version)
+    setup_path = build_inno_installer(top_dir, out_dir, version)
     setup_sha = hashlib.sha256(setup_path.read_bytes()).hexdigest()
     print(f'Packaged {setup_path.name}: {setup_path.stat().st_size:,} bytes (SHA-256 {setup_sha[:16]}...)')
 

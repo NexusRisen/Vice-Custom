@@ -29,6 +29,14 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: Ensure Inno Setup 6 is installed
+        shell: pwsh
+        run: |
+          $iscc = @('C:\Program Files (x86)\Inno Setup 6\ISCC.exe', 'C:\Program Files\Inno Setup 6\ISCC.exe') | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) {
+            choco install innosetup --no-progress -y
+          }
+
       - name: Build Windows Setup.exe and Portable ZIP
         shell: pwsh
         run: |
@@ -47,7 +55,9 @@ jobs:
           exes = list(rel.glob('ViceCustom-*-Setup.exe'))
           assert len(zips) == 1, f'Expected 1 windows zip, found {zips}'
           assert len(exes) == 1, f'Expected 1 Setup.exe, found {exes}'
-          assert exes[0].read_bytes()[:2] == b'MZ', 'Setup.exe is not a valid PE executable'
+          setup_bytes = exes[0].read_bytes()
+          assert setup_bytes[:2] == b'MZ', 'Setup.exe is not a valid PE executable'
+          assert b'Inno Setup' in setup_bytes[:262144], 'Setup.exe is not a standard Inno Setup installer'
           ver = updater.app_version('.')
 
           with tempfile.TemporaryDirectory() as td:
@@ -57,8 +67,10 @@ jobs:
               )
               build = updater.check_package(pathlib.Path(td) / 'ViceCustom', 'windows', ver, files, skipped)
               exe = pathlib.Path(td) / 'ViceCustom' / 'ViceCustom.exe'
-              assert exe.is_file() and exe.read_bytes()[:2] == b'MZ', 'ViceCustom.exe missing or invalid PE'
-              print('Windows CI package + updater check OK:', build['flavour'], build['version'], len(files), 'files')
+              exe_bytes = exe.read_bytes()
+              assert exe.is_file() and exe_bytes[:2] == b'MZ', 'ViceCustom.exe missing or invalid PE'
+              assert b'asInvoker' in exe_bytes, 'ViceCustom.exe missing asInvoker manifest'
+              print('Windows CI package + Inno Setup + updater check OK:', build['flavour'], build['version'], len(files), 'files')
           '@ | python -
 
       - name: Upload unsigned Windows artifacts

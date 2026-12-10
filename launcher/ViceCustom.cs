@@ -233,7 +233,7 @@ namespace ViceCustomLauncher
             ClientSize = new Size(W, H);
             BackColor = Color.FromArgb(6, 8, 16);
             ShowInTaskbar = true;
-            Text = "Vice Custom — Starting";
+            Text = "Vice Custom - Starting";
             TopMost = true;
             DoubleBuffered = true;
             Opacity = 0.0;
