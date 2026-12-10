@@ -11,6 +11,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../includes/config.php';
 require_once __DIR__ . '/../includes/github.php';
 require_once __DIR__ . '/../includes/indexnow.php';
+require_once __DIR__ . '/../includes/discord_webhook.php';
 
 $secretFile = __DIR__ . '/../includes/webhook_secret.php';
 if (is_file($secretFile)) {
@@ -61,6 +62,44 @@ if ($event === 'ping') {
         'event' => 'ping',
         'delivery' => $delivery,
         'zen' => (string)($payload['zen'] ?? 'ready'),
+    ]);
+}
+
+// Signed admin test event (verifies HMAC-SHA256 above) to announce a specific or latest release to Discord
+if ($event === 'discord_test') {
+    if (!is_dir(VC_CACHE_DIR)) {
+        @mkdir(VC_CACHE_DIR, 0755, true);
+    }
+    $lockFp = @fopen(VC_CACHE_DIR . DIRECTORY_SEPARATOR . 'webhook.lock', 'c+');
+    if ($lockFp) {
+        @flock($lockFp, LOCK_EX);
+    }
+    try {
+        $gh = vc_github_releases(true);
+        $wantTag = trim((string)($payload['tag'] ?? ''));
+        $target = is_array($gh['latest'] ?? null) ? $gh['latest'] : [];
+        if ($wantTag !== '' && is_array($gh['releases'] ?? null)) {
+            foreach ($gh['releases'] as $r) {
+                if (strcasecmp((string)($r['tag'] ?? ''), $wantTag) === 0) {
+                    $target = $r;
+                    break;
+                }
+            }
+        }
+        $force = !empty($payload['force']);
+        $discordRes = !empty($target)
+            ? vc_discord_announce_release($target, $force)
+            : ['ok' => false, 'sent' => false, 'reason' => 'no_release_found'];
+    } finally {
+        if ($lockFp) {
+            @flock($lockFp, LOCK_UN);
+            @fclose($lockFp);
+        }
+    }
+    vc_hook_reply($discordRes['ok'] ? 200 : 502, [
+        'ok' => (bool)$discordRes['ok'],
+        'event' => 'discord_test',
+        'discord' => $discordRes,
     ]);
 }
 
@@ -129,7 +168,28 @@ try {
         }
     }
 
-    // 5. Record last delivery metadata (never stores secrets)
+    // 5. Announce newly published/released versions cleanly in Discord (deduplicated per tag inside flock)
+    $discordResult = null;
+    if (in_array($action, ['published', 'released'], true) && !empty($latest) && empty($latest['prerelease'])) {
+        $relForDiscord = $latest;
+        // Prefer matching payload tag if it exists in releases list
+        $pTag = (string)($relPayload['tag_name'] ?? '');
+        if ($pTag !== '' && strcasecmp($pTag, $latestTag) !== 0 && is_array($gh['releases'] ?? null)) {
+            foreach ($gh['releases'] as $r) {
+                if (strcasecmp((string)($r['tag'] ?? ''), $pTag) === 0) {
+                    $relForDiscord = $r;
+                    break;
+                }
+            }
+        }
+        try {
+            $discordResult = vc_discord_announce_release($relForDiscord, false);
+        } catch (Throwable $e) {
+            $discordResult = ['ok' => false, 'sent' => false, 'error' => substr($e->getMessage(), 0, 120)];
+        }
+    }
+
+    // 6. Record last delivery metadata (never stores secrets)
     @file_put_contents(
         VC_CACHE_DIR . DIRECTORY_SEPARATOR . 'webhook_last.json',
         json_encode([
@@ -144,6 +204,7 @@ try {
             'cache_mode' => (string)($gh['cache_mode'] ?? ''),
             'sha256_warmed' => ($shaText !== ''),
             'indexnow_ok' => $indexnowOk,
+            'discord' => $discordResult,
         ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES),
         LOCK_EX
     );
@@ -165,4 +226,5 @@ vc_hook_reply(200, [
     'cache_mode' => (string)($gh['cache_mode'] ?? ''),
     'sha256_warmed' => ($shaText !== ''),
     'indexnow_ok' => $indexnowOk,
+    'discord' => $discordResult,
 ]);
