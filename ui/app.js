@@ -740,7 +740,7 @@
       : `<button type="button" class="btn small${primary ? ' primary' : ''}" data-act="${esc(f.act)}"${Object.entries(f.data || {}).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('')}>${esc(f.label)}</button>`;
     const acts = [opts.noFix ? '' : opts.fixHtml || btn(p.fix, true), btn(p.fix2, !p.fix && !opts.fixHtml), p.help && !opts.noHelp ? helpLink(p.help[0], p.help[1], 'More help') : '',
       opts.close ? `<button type="button" class="btn small quiet" data-act="pb-close">Close</button>` : ''].filter(Boolean).join('');
-    const raw = opts.raw ?? p.raw;
+    const raw = vcStreamerRedact(opts.raw ?? p.raw);
     return `<section class="pb-card pb-${p.tone === 'warn' ? 'warn' : 'bad'}${opts.compact ? ' pb-compact' : ''}" aria-labelledby="${id}" data-pb="${esc(p.key || p.code)}" tabindex="-1">
       <div class="pb-say" role="alert"><div class="pb-head"><span class="pb-sign" aria-hidden="true">${sign(p.tone === 'warn' ? 'caution' : 'danger')}</span>
         <h${lvl} class="pb-title" id="${id}"><span class="vh">${p.tone === 'warn' ? 'Needs your attention:' : 'Problem:'} </span><span>${esc(title)}</span></h${lvl}></div>
@@ -1041,6 +1041,7 @@
       if (returnTarget) S.slot = returnTarget;
     }
     S.state = st;
+    window.VCStreamer?.syncFromServer(st.streamerMode);
     window.SGPlatformChoice.setSupported(st.xboxCloud?.supported === true);
     window.SGXboxFlow.update(st);
     if (supportDlg?.dataset.mode === 'ask' && job.status === 'running') supportClose();   // never during a job
@@ -1239,7 +1240,7 @@
     const html = st.localEdit ? [S.offline && !S.restarting ? '<span class="pill"><span class="dot bad"></span><b>Editor service not answering</b></span>' : '',
       '<span class="pill"><span class="dot ok"></span>Editing a file on this computer</span>'].join('') : [
       S.offline && !S.restarting ? '<span class="pill"><span class="dot bad"></span><b>Editor service not answering</b></span>' : '',
-      c ? `<span class="pill"><span class="dot ${st.paired ? 'ok' : 'wait'}"></span><b>${esc(c.name)}</b>${st.paired ? 'paired' : 'not paired'}</span>` : '<span class="pill"><span class="dot"></span>No PS5 selected</span>',
+      c ? `<span class="pill"><span class="dot ${st.paired ? 'ok' : 'wait'}"></span><b class="vc-priv-id">${esc(c.name)}</b>${st.paired ? 'paired' : 'not paired'}</span>` : '<span class="pill"><span class="dot"></span>No PS5 selected</span>',
       net?.ok ? '' : `<span class="pill"><span class="dot ${net ? 'bad' : 'wait'}"></span>${net ? 'Decryption service offline' : 'Checking the decryption service'}</span>`,   // said only when it isn't online: a calmer top bar
       sign ? `<span class="pill"><span class="dot ${sign[0]}"></span>${sign[1]}</span>` : '',
       gqPillHTML()
@@ -2329,7 +2330,7 @@
       <div class="lf-head"><h3>Back to your PS5, encrypted</h3>${riskTag('experimental')}</div>
       <p class="detail">Save your edits, then encrypt the save again. It comes out as a file with the same name and size as the one you opened, to copy back over the original.</p>
       <label class="plat-slot enc-acct"><span>PS5 account ID</span>
-        <input class="ip" id="enc-acct" type="text" maxlength="16" spellcheck="false" autocomplete="off" autocapitalize="off" value="${esc(acct)}" data-enc-account ${busy ? 'disabled' : ''}></label>
+        <input class="ip vc-priv-input" id="enc-acct" type="text" maxlength="16" spellcheck="false" autocomplete="off" autocapitalize="off" value="${esc(acct)}" data-enc-account ${busy ? 'disabled' : ''}></label>
       <p class="note">${e.account === '0000000000000000' ? 'From the save’s param.sfo. All zeros is a PS5 user that was never signed in to PSN, which is usual on a jailbroken PS5, and right for it.' : 'From the save’s param.sfo.'} Change it only to sign the save for another PS5 user: 16 hex digits, in the order param.sfo keeps them.</p>
       <p class="note" data-enc-bad ${ok ? 'hidden' : ''}>An account ID is 16 hex digits, 0 to 9 and A to F.</p>
       ${dirty(s) ? '<p class="note">Save your edits first: the encrypted file takes the save as it was last saved.</p>' : ''}
@@ -2340,7 +2341,7 @@
   }
   const encDone = (x, st) => `<div class="callout${x.upToDate ? ' info' : ''} enc-done">
       ${x.upToDate ? '' : '<p><strong>Your saved edits changed since this file was made. Encrypt the save again.</strong></p>'}
-      <p><span>Encrypted for this PS5 account ID:</span> <span class="fn" data-no-i18n>${esc(x.account)}</span></p>
+      <p><span>Encrypted for this PS5 account ID:</span> <span class="fn vc-priv-id" data-no-i18n>${esc(x.account)}</span></p>
       ${x.cloudRisk ? `<p class="note cloud-risk">${esc(CLOUD_RISK)}</p>` : ''}
       <div class="row"><a class="btn${x.upToDate ? ' primary' : ''}" href="/api/local-enc/download?${new URLSearchParams({selectionId: st.selectionId})}" download="${esc(x.name)}">${ic('download')}Download the encrypted file</a></div>
       <ol class="how plat-steps enc-steps"><li><strong>Close GTA VI on the PS5.</strong></li>
@@ -2387,15 +2388,16 @@
           <button class="btn ${found ? '' : 'primary'}" data-act="discover" ${S.searching ? 'disabled aria-busy="true"' : ''}>${ic(S.searching ? 'spinner' : 'search')}${S.searching ? 'Searching…' : 'Find my PS5'}</button>
         </div>
         ${S.searching ? st3Time('This takes a few seconds.') : ''}
+        ${vcStreamerQuickBar()}
         ${list ? (list.length ? `<div class="fields st3-found">${list.map(c => `
-          <div class="field"><div class="name">${esc(c.name)}<span class="help">${esc(c.host)}, system software ${esc(fw(c.firmware))}</span></div>
+          <div class="field"><div class="name"><span class="vc-priv-id">${esc(c.name)}</span><span class="help"><span class="vc-priv-ip">${esc(c.host)}</span>, system software ${esc(fw(c.firmware))}</span></div>
           <div class="inputs"><button class="btn primary small" data-act="pick" data-host="${esc(c.host)}">${ic('console')}Use this PS5</button></div></div>`).join('')}</div>`
           : empty('No PS5 answered. Check it is on and on the same network, or type its IP address.', 'console')) : ''}
         ${jobBox('connect')}
         <div data-fw-check></div>
         <details class="other-save adv st3-fold" data-keep="ipFold" ${list && !list.length || S.keep.ipFold ? 'open' : ''}><summary>${ic('chevron-down')}Type the PS5’s IP address instead</summary>
           <div class="adv-body"><form data-form="ip" class="st3-ip"><label class="note" for="ip">Or type its IP address</label>
-            <input id="ip" class="ip" inputmode="decimal" autocomplete="off" placeholder="192.168.1.50">
+            <input id="ip" class="ip vc-priv-input" inputmode="decimal" autocomplete="off" placeholder="192.168.1.50">
             <button class="btn" type="submit">Use this address</button></form>
             <p class="note">The PS5 shows its IP address here:</p>${st3Menu(['Settings', 'Network', 'Connection Status', 'View Connection Status'])}</div></details>
         ${returnFile ? '' : `<div class="st3-other"><p class="st3-other-h">No PS5 with you, or a save from somewhere else?</p><div class="row">${localButton()}</div>${localFold()}</div>`}
@@ -2470,7 +2472,7 @@
   function accountPicker(accounts) {
     const several = new Set(accounts.map(a => a.title)).size > 1;
     return `<div class="accounts"><strong>${several ? 'Which account and copy of GTA VI do you want to edit?' : 'Which account’s save do you want to edit?'}</strong>
-      <div class="row">${accounts.map(a => `<button class="btn primary acct" data-act="choose-account" data-owner="${esc(a.id)}"${a.title ? ` data-title="${esc(a.title)}"` : ''}>${ic('user')}<span class="acct-text"><span class="acct-name" data-no-i18n>${esc(a.name)}</span>
+      <div class="row">${accounts.map(a => `<button class="btn primary acct" data-act="choose-account" data-owner="${esc(a.id)}"${a.title ? ` data-title="${esc(a.title)}"` : ''}>${ic('user')}<span class="acct-text"><span class="acct-name vc-priv-id" data-no-i18n>${esc(a.name)}</span>
         ${several ? gtaCopy(a.title, a.region) + saved(a.savedAt) : ''}</span></button>`).join('')}</div>
       <div class="detail">${several ? 'This PS5 has GTA VI from more than one PlayStation Store region, and each copy keeps its own saves. The edited saves go back to the copy they came from.'
         : 'These accounts each have a GTA VI save on this PS5.'}</div></div>`;
@@ -2503,7 +2505,7 @@
     if (g.signedIn && !busy) {
       return `
       <section class="title-card st3-head">${chip}<h1>Signed in to GarlicSaves</h1>
-        ${g.username ? `<p>GarlicSaves account: <strong data-no-i18n>${esc(g.username)}</strong></p>` : ''}
+        ${g.username ? `<p>GarlicSaves account: <strong class="vc-priv-id" data-no-i18n>${esc(g.username)}</strong></p>` : ''}
         <p>Vice Custom needs your sign-in to pair, download, save edits and send saves back.</p></section>
       <div class="stack st3-body">
         ${g.refused ? `<div class="pb-host" data-pb-key="signin-refused">${problemCard('key_disabled', {ctx: {kind: 'signin'}, noFix: true})}</div>` : `<p class="st3-done">${ic('check-circle')}<span>You’re signed in. Nothing more to do here.</span></p>`}
@@ -2921,7 +2923,7 @@
     const head = `<section class="title-card save-head vc-save-hero" aria-labelledby="save-h">
         <div class="sh-meta">${slotTag(s)}<span class="vc-dest-pill ${xboxUI() ? 'vc-dest-pill--xbox' : 'vc-dest-pill--ps5'}" data-no-i18n>${ic('console')}${xboxUI() ? 'Destination: Xbox Series X|S Cloud' : st.localEdit ? 'Local Save · Send to PS5 or Xbox' : 'Destination: PS5 Data Transfer'}</span>${saved(s.savedAt, newest)}${s.modified && !st.localEdit ? '<span class="m">Edited</span>' : ''}</div>
         <h1 id="save-h" data-no-i18n>${esc(missionName(s))}</h1>
-        ${home ? `${st.user?.name ? `<p>PS5 account: <strong>${esc(st.user.name)}</strong></p>` : ''}
+        ${home ? `${st.user?.name ? `<p>PS5 account: <strong class="vc-priv-id">${esc(st.user.name)}</strong></p>` : ''}
         ${st.titleCopy?.several ? `<p>Game copy: <strong>${gtaCopy(st.titleCopy.title, st.titleCopy.region)}</strong></p>` : ''}
         <p>${moneySummary(s) || 'No money balances in this save'}.${overallOf(s) != null ? ` 100% completion: <strong>${nf2.format(overallOf(s))}%</strong>${afterOf(s) != null ? `, <strong class="gold">${nf2.format(afterOf(s))}%</strong> after your edits` : ''}.` : ''}${isAuto(s) ? ' Continue in the game loads this save.' : ''}${s.modified && !st.localEdit ? ' This save has edits waiting to be sent.' : ''}</p>${kpiBar}` : ''}</section>`;
     // the Autosave, said plainly where it is chosen: edits to it were the ones players lost (1.52.0), a manual save keeps them
@@ -3284,6 +3286,7 @@
     if (a.storyHair && typeof a.storyHair === 'object') d.storyHair = JSON.parse(JSON.stringify(a.storyHair));   // saved with a story hairstyle
     for (const op of ['add', 'remove']) for (const p of a.tattoos?.[op] || []) (d.tattoos ||= {})[`${p.owner}:${p.item}`] = {owner: p.owner, item: p.item, op};   // saved with tattoos
     if (a.barber && typeof a.barber === 'object' && bbCount(a.barber)) d.barber = bbEdit(a.barber);   // saved with Barber picks
+    if (a.magazineStyles && msCount(a.magazineStyles)) d.magazineStyles = msEdit(a.magazineStyles);
     if (a.garage) gaMerge(d, a.garage, true);
     if (a.world) d.world = JSON.parse(JSON.stringify(a.world));
     if (a.completion) d.completion = JSON.parse(JSON.stringify(a.completion));
@@ -3350,6 +3353,7 @@
                            ...(shCount(d.storyHair) ? {storyHair: shEdit(d.storyHair)} : {}),
                            ...(ttCount(d.tattoos) ? {tattoos: ttEdit(d.tattoos)} : {}),
                            ...(bbCount(d.barber) ? {barber: bbEdit(d.barber)} : {}),
+                           ...(msCount(d.magazineStyles) ? {magazineStyles: msEdit(d.magazineStyles)} : {}),
                            ...(gaCount(d.garage) ? {garage: gaEdit(d.garage)} : {}),
                            ...(consCount(d.consumables) ? {consumables: JSON.parse(JSON.stringify(d.consumables))} : {}),
                            ...(consCount(d.missingAmmo) ? {missingAmmo: JSON.parse(JSON.stringify(d.missingAmmo))} : {}),
@@ -3416,7 +3420,7 @@
     + (Array.isArray(g?.standout) ? g.standout.length : 0);
   const editCount = (d, file) => Object.keys(d.money).length + Object.keys(d.ammo).length + Object.keys(d.stats).length + worldCount(d.world)
                          + Object.keys(d.raw || {}).length + compCount(d.completion, file) + gunCount(d.guns) + wdCount(d.items) + rmCount(d.removeItems) + rcCount(d.removeClothes) + (d.fixVariants ? 1 : 0) + gaCount(d.garage)
-                         + shCount(d.storyHair) + ttCount(d.tattoos) + bbCount(d.barber) + fiCount(d.fixInventory)
+                         + shCount(d.storyHair) + ttCount(d.tattoos) + bbCount(d.barber) + msCount(d.magazineStyles) + fiCount(d.fixInventory)
                          + consCount(d.consumables) + consCount(d.missingAmmo) + ofCount(d.outfits) + eqCount(d.equip) + oeCount(d.outfitEditor);
   const stable = v => v && typeof v === 'object' && !Array.isArray(v) ? `{${Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + stable(v[k])).join(',')}}` : JSON.stringify(v);
   const worldKey = w => stable(w || {});
@@ -3436,7 +3440,7 @@
   const rcKey = r => [...(r?.all || [])].sort().join(',') + '/' + rmKey(r);    // Remove owned clothing ({all, remove}), the same way
   const norm = e => JSON.stringify(['money', 'ammo', 'stats'].map(k => (e?.[k] || []).map(c => [c.inv, c.idx, c.group, c.row, c.newValue]).sort())) + worldKey(e?.world)
     + JSON.stringify((e?.raw || []).map(c => [rawKey(c.section, c.path), c.newValue]).sort()) + worldKey(e?.completion) + gunsKey(e?.guns) + '|' + itemsKey(e?.items) + '|' + rmKey(e?.removeItems) + '|' + rcKey(e?.removeClothing) + '|' + gaSig(e?.garage)
-    + '|' + stable(shEdit(e?.storyHair)) + '|' + ttKey(e) + '|' + stable(bbEdit(e?.barber))
+    + '|' + stable(shEdit(e?.storyHair)) + '|' + ttKey(e) + '|' + stable(bbEdit(e?.barber)) + '|' + stable(msEdit(e?.magazineStyles))
     + '|' + gunsKey(e?.consumables) + '|' + gunsKey(e?.missingAmmo) + '|' + ofKey(e?.outfits) + '|' + stable(eqEdit(e?.equip)) + '|' + stable(oeEdit(e?.outfitEditor)) + '|' + (e?.fixVariants === true ? 'v' : '') + '|' + [...(e?.fixInventory?.characters || [])].sort().join(',');          // consumables' and missing ammo's picks have the guns' shape {who: [ids]}; outfits add {who: {add, clear}}
   const dirty = s => norm(draftList(draftOf(s.file))) !== norm(s.applied);
 
@@ -3454,7 +3458,7 @@
     const out = {...d};
     for (const k of DRAFT_PARTS) if (!out[k] || typeof out[k] !== 'object' || Array.isArray(out[k])) out[k] = {};
     if (out.fixInventory != null && !Array.isArray(out.fixInventory)) delete out.fixInventory;
-    for (const k of ['garage', 'storyHair', 'tattoos', 'barber', 'removeClothes']) if (out[k] != null && (typeof out[k] !== 'object' || Array.isArray(out[k]))) delete out[k];
+    for (const k of ['garage', 'storyHair', 'tattoos', 'barber', 'magazineStyles', 'removeClothes']) if (out[k] != null && (typeof out[k] !== 'object' || Array.isArray(out[k]))) delete out[k];
     try { norm(draftList(out)); editCount(out, ''); } catch { return null; }
     return out;
   }
@@ -4618,6 +4622,7 @@
       <div class="m3d-stage" tabindex="0" role="img" data-no-i18n aria-label="${esc(`${T('3D model')}: ${name}${sub ? ', ' + sub : ''}`)}">
         <div class="m3d-canvas"></div>
         <div class="m3d-status" aria-hidden="true"><span class="m3d-spin">${ic('spinner')}</span></div>
+        ${window.VCStreamer ? window.VCStreamer.shieldHtml('Character body preview blurred while Streamer Mode is active. Turn off "On Lucia/Jason" or disable Streamer Mode to view.') : ''}
       </div>
       <p class="vh" id="m3d-keys">Arrow keys turn the model, plus and minus zoom, and Esc closes.</p>
       <p class="m3d-msg" role="status" aria-live="polite"></p>
@@ -4638,6 +4643,16 @@
     const stage = d.querySelector('.m3d-stage'), msg = d.querySelector('.m3d-msg'), spin = d.querySelector('.m3d-status');
     const ctl = new AbortController();
     let viewer = null;
+    const syncM3dNude = (loading = false) => {
+      if (!stage || !window.VCStreamer) return;
+      const charWho = r.outfit ? who : r.who;
+      const isChar = !!(r.outfit || (wear && charWho));
+      if (!isChar) { stage.dataset.vcNude = '0'; return; }
+      const ids = r.outfit ? String(info.key || '').split(',').filter(Boolean) : [r.item];
+      const nude = window.VCStreamer.isOutfitNude(charWho, ids, '', id => vcGarmentMeta(charWho, id), {loading, wearSingle: !r.outfit && !!wear, title: name});
+      stage.dataset.vcNude = nude ? '1' : '0';
+    };
+    syncM3dNude(true);
     const say = (text, err) => { msg.textContent = text ? T(text) : ''; msg.classList.toggle('is-err', !!err); };
     const ready = on => { for (const b of $$('[data-m3d]:not([data-m3d="close"]), [data-m3d-paint], [data-m3d-config], [data-m3d-wear]', d)) b.disabled = !on; };
     const spun = () => { viewer?.setSpin(turning && !wear); d.querySelector('[data-m3d="spin"]')?.setAttribute('aria-pressed', String(turning && !wear)); };
@@ -4659,6 +4674,7 @@
       runCtl?.abort();
       const rc = runCtl = new AbortController(), sig = rc.signal;
       if (ctl.signal.aborted) rc.abort(); else ctl.signal.addEventListener('abort', () => rc.abort(), {once: true});
+      syncM3dNude(true);
       spin.hidden = false;
       const size = r.outfit || gv ? 0 : r.src.size;
       say(size ? `Loading the 3D model (about ${M3D_MB(size)} MB)…` : 'Loading the 3D model…');
@@ -4696,6 +4712,7 @@
         else if (r.from === 'assets' && r.tint) { viewer.clear(); await viewer.setSlot('piece', r.src, {tint: r.tint, ...opts}); }
         else await viewer.show(r.src, opts);
         if (sig.aborted || viewer !== v0) { done(); return; }
+        syncM3dNude(false);
         spin.hidden = true; ready(true); say(lostMsg); spun();
         m3dDrawn(done);
       } catch (e) {
@@ -4830,7 +4847,7 @@
       host.tabIndex = 0;
       host.setAttribute('role', 'img');
       host.setAttribute('aria-describedby', 'w3d-keys');
-      host.innerHTML = `<div class="opv-3d-canvas"></div><div class="opv-3d-spin" aria-hidden="true">${ic('spinner')}</div><p class="vh" id="w3d-keys">${esc(T('Arrow keys turn the model, plus and minus zoom, and 0 resets the view.'))}</p>`;
+      host.innerHTML = `<div class="opv-3d-canvas"></div><div class="opv-3d-spin" aria-hidden="true">${ic('spinner')}</div>${window.VCStreamer ? window.VCStreamer.shieldHtml('Character is missing top or bottom outerwear and is blurred by Streamer Mode.') : ''}<p class="vh" id="w3d-keys">${esc(T('Arrow keys turn the model, plus and minus zoom, and 0 resets the view.'))}</p>`;
       host.addEventListener('keydown', e => {
         const k = {ArrowLeft: ['turn', -1], ArrowRight: ['turn', 1], ArrowUp: ['tilt', 1], ArrowDown: ['tilt', -1], '+': ['zoom', -1], '=': ['zoom', -1], '-': ['zoom', 1], '_': ['zoom', 1], Home: ['reset'], 0: ['reset']}[e.key];
         if (!k || e.altKey || e.ctrlKey || e.metaKey) return;
@@ -4865,6 +4882,13 @@
     for (const r of $$('[data-w3d-row]')) r.classList.toggle('is-lit', r.dataset.w3dRow === W3.lit);
     const ph = W3.host?.closest('[data-w3d-host]'), msg = ph?.querySelector('.opv-3d-msg');
     W3.host?.querySelector('.opv-3d-spin')?.toggleAttribute('hidden', !(W3.loading > W3.done));
+    if (ph && window.VCStreamer) {
+      const allIds = (ph.dataset.w3dIds || '').split(',').filter(Boolean), who0 = ph.dataset.w3dWho;
+      const visIds = allIds.filter(id => !W3.hidden.has(id));
+      const lookId = ph.dataset.w3dLook || '';
+      const nude = window.VCStreamer.isOutfitNude(who0, visIds, lookId, id => vcGarmentMeta(who0, id), {loading: W3.loading > W3.done});
+      ph.dataset.vcNude = nude ? '1' : '0';
+    }
     if (!msg) return;
     const ids = (ph.dataset.w3dIds || '').split(',').filter(Boolean), who = ph.dataset.w3dWho;
     const missing = ph.dataset.w3dLook ? 0 : ids.filter(id => !w3dItem(who, id) || W3.broken.has(id)).length;
@@ -5376,7 +5400,8 @@
   document.addEventListener('load', e => { if (e.target instanceof HTMLImageElement && !e.target.src.startsWith('blob:')) tb3Fit(e.target); }, true);
   const w3eThumb = (who, id) => tb3Src(S.models3d?.manifest?.thumbs?.[who]?.has(id) ? new URL(`thumbs/${who}/${id}.webp`, S.models3d.assets.base).href : '');
   const w3ePic = (who, id, cls) => { const u = w3eThumb(who, id), z = u && TB3.zoom.get(u);
-    return u ? `<img class="${cls}${z ? ' tb3-zoom' : ''}"${z ? ` style="--tb3-z:${z}"` : ''} src="${esc(u)}" alt="" loading="lazy" decoding="async" crossorigin="anonymous">` : `<span class="${cls} is-ic" aria-hidden="true">${ic(wdGarmentIcon(id))}</span>`; };
+    const sens = window.VCStreamer?.isSensitiveItem(vcGarmentMeta(who, id)) ? ' data-vc-sensitive="1"' : '';
+    return u ? `<img class="${cls}${z ? ' tb3-zoom' : ''}"${z ? ` style="--tb3-z:${z}"` : ''}${sens} src="${esc(u)}" alt="" loading="lazy" decoding="async" crossorigin="anonymous">` : `<span class="${cls} is-ic" aria-hidden="true">${ic(wdGarmentIcon(id))}</span>`; };
   // a piece's status in an outfit (outfiteditor.py: UNOWNED and the evidence rules): 'ok'; 'add' (a catalogue item the
   // character lacks: saving adds it to the wardrobe); 'no' (won't show in the game: nothing shows the game giving it
   // to this character ('x'), or it isn't owned and can't be, outside the game outfit it comes with ('own')); 'allowed'
@@ -5492,7 +5517,8 @@
       <details class="w3e-viewset"${W3.pose ? ' open' : ''}><summary>${ic('sliders')}<span>View settings</span></summary><div class="opv-3d-opts w3e-opts">
         ${poses.length ? `<label class="ga-sel"><span>Body shape</span><select data-w3d="pose"><option value="">${esc(T('Story default'))}</option>${poses.map(([k, l]) => `<option value="${k}" ${W3.pose === k ? 'selected' : ''}>${esc(T(l))}</option>`).join('')}</select></label>` : ''}
         ${m3dQualitySel('ga-sel')}
-        <label class="ga-sel"><span>Lighting</span><select data-w3d="lights"><option value="studio" ${W3.lights === 'studio' ? 'selected' : ''}>${esc(T('Studio lights'))}</option><option value="room" ${W3.lights === 'room' ? 'selected' : ''}>${esc(T('Soft room light'))}</option></select></label></div>
+        <label class="ga-sel"><span>Lighting</span><select data-w3d="lights"><option value="studio" ${W3.lights === 'studio' ? 'selected' : ''}>${esc(T('Studio lights'))}</option><option value="room" ${W3.lights === 'room' ? 'selected' : ''}>${esc(T('Soft room light'))}</option></select></label>
+        <label class="toggle small" data-no-i18n><input type="checkbox" role="switch" data-vc-streamer-quick ${window.VCStreamer?.isOn() ? 'checked' : ''}><span class="track" aria-hidden="true"></span> Streamer Mode (blur nude)</label></div>
         ${W3.pose ? '<p class="note">Body shapes are approximate: some clothes don’t follow them exactly.</p>' : ''}</details>
       ${look ? `<p class="note w3e-look">${esc(T('The game’s own look for this outfit, in high detail.'))}</p>` : ''}
     </section>`;
@@ -6178,7 +6204,7 @@
       ['weapons', 'Weapons & gear', 'gun', 'Weapons and parts for your guns', nf.format(wepAvail), wepStaged],
       ['outfits', 'Saved outfits', 'hanger', 'Ready-made and story outfits', nf.format(outfitAvail), outfitStaged],
       ['editor', 'Outfit editor', 'sliders', 'Make your own outfit in 3D', edCount, edStaged],
-      ['barber', 'Barber', 'scissors', 'Hairstyles, colours and beards', '', bbStaged(s.file, who)],
+      ['barber', 'Barber', 'scissors', 'Hairstyles, beards & magazine styles', '', bbStaged(s.file, who) + msStaged(s.file, who)],
       ['tools', 'Tools & hair', 'wrench', 'Hair and repairs', tools.avail ? nf.format(tools.avail) : '', tools.staged],
     ];
     return `<nav class="ga-tabs wd-tabs wd3-tabs" role="tablist" aria-label="Wardrobe sections">${tabs.map(([id, label, icon, line, count, staged]) => `
@@ -6799,6 +6825,94 @@
       <ul class="sh-grid bb-grid" aria-labelledby="bb-h-${kind}">${keep}${shown.slice(0, lim).map(card).join('')}</ul>${more}
       ${!total ? `<p class="note">${esc('Nothing matches that search.')}</p>` : ''}</section>`;
   }
+  // ---- Magazine special beards, hairstyles & makeup (engine/magstyles.py) ----
+  function msEdit(x) {
+    if (!x) return {};
+    const ids = Array.isArray(x.ids) ? [...new Set(x.ids.filter(id => typeof id === 'string' && /^[0-9a-f]{8}$/i.test(id)).map(id => id.toLowerCase()))].sort() : [];
+    return ids.length ? {ids} : {};
+  }
+  function msCount(x) { return (msEdit(x).ids || []).length; }
+  function msStaged(file, who) {
+    const ids = msEdit(draftOf(file).magazineStyles).ids || [];
+    if (!ids.length) return 0;
+    const M = S.items[file]?.magazineStyles;
+    if (!who || !M?.groups) return ids.length;
+    const whoSet = new Set(M.groups.filter(g => g.who === who).flatMap(g => g.items.map(i => i.id)));
+    return ids.filter(id => whoSet.has(id)).length;
+  }
+  function msReview(x, file) {
+    const ids = msEdit(x).ids || [];
+    if (!ids.length) return [];
+    const M = S.items[file]?.magazineStyles;
+    if (!M?.groups) return [{label: 'Magazine styles unlocked', value: '', newValue: ids.length}];
+    const picked = new Set(ids);
+    const rows = [];
+    for (const g of M.groups) {
+      const hit = g.items.filter(i => picked.has(i.id));
+      if (hit.length) rows.push({label: `${g.label} unlocked`, value: '', newValue: hit.length === 1 ? hit[0].name : `${hit.length} styles`});
+    }
+    return rows.length ? rows : [{label: 'Magazine styles unlocked', value: '', newValue: ids.length}];
+  }
+  function msPanel(s, who) {
+    const M = S.items[s.file]?.magazineStyles;
+    if (!M) return '';
+    if (M.problem) {
+      return `<section class="vc-mag-panel" data-no-i18n><div class="vc-mag-head"><h3>${ic('sparkles')}<span>Magazine styles (WAiNK unlocks)</span></h3>${riskTag('experimental')}</div>
+        <p class="note">Unlock lists in this save could not be read (${esc(M.problem)}).</p></section>`;
+    }
+    const d = draftOf(s.file);
+    const picked = new Set(msEdit(d.magazineStyles).ids || []);
+    const allLocked = M.groups.flatMap(g => g.items.filter(i => i.present && !i.unlocked).map(i => i.id));
+    const whoGroups = M.groups.filter(g => g.who === who);
+    const whoLocked = whoGroups.flatMap(g => g.items.filter(i => i.present && !i.unlocked).map(i => i.id));
+    const whoQueued = whoLocked.filter(id => picked.has(id)).length;
+    const allQueued = allLocked.filter(id => picked.has(id)).length;
+    const groupHtml = g => {
+      const unl = g.unlocked;
+      const qCnt = g.items.filter(i => !i.unlocked && picked.has(i.id)).length;
+      const done = unl >= g.total;
+      return `<div class="vc-mag-group">
+        <div class="vc-mag-gh">
+          <h4>${esc(g.label)}</h4>
+          <span class="vc-mag-cnt${done ? ' is-done' : ''}">${unl}${qCnt ? ` + ${qCnt}` : ''} / ${g.total}</span>
+        </div>
+        <ul class="vc-mag-list">${g.items.map(it => {
+          const isUnl = !!it.unlocked;
+          const isPick = !isUnl && picked.has(it.id);
+          const disabled = isUnl || !it.present;
+          const tagCls = isUnl ? ' is-unlocked' : isPick ? ' is-picked' : '';
+          const tagTxt = isUnl ? 'Unlocked' : isPick ? 'Queued' : it.present ? 'Locked' : 'Missing';
+          return `<li class="vc-mag-item${tagCls}">
+            <label><input type="checkbox" data-ms-id="${esc(it.id)}" ${isUnl || isPick ? 'checked' : ''} ${disabled ? 'disabled' : ''}><span>${esc(it.name)}</span></label>
+            <span class="vc-mag-tag${tagCls}">${tagTxt}</span>
+          </li>`;
+        }).join('')}</ul>
+      </div>`;
+    };
+    return `<section class="vc-mag-panel" aria-labelledby="vc-mag-h" data-no-i18n>
+      <div class="vc-mag-head">
+        <h3 id="vc-mag-h">${ic('sparkles')}<span>Magazine beards, hairstyles &amp; makeup (WAiNK unlocks)</span></h3>
+        <div class="vc-mag-actions">
+          ${riskTag('experimental')}
+          <span class="vc-mag-cnt${M.locked === 0 ? ' is-done' : ''}">${M.unlocked}${allQueued ? ` + ${allQueued}` : ''} / ${M.total} unlocked</span>
+        </div>
+      </div>
+      <p class="note">Unlocks the 28 special beards, hairstyles and makeup normally obtained by scanning magazines with the in-game WAiNK app. Raising their unlock flags makes them obtainable at any in-game barber or salon (including all 6 Jason magazine beards: Mutton Chops, Lumberjack, Square Goatee, Hipster Mustache, Van Dyke and Cowboy Horseshoe Mustache). Keep a backup of your save.</p>
+      <div class="vc-mag-actions">
+        ${whoLocked.length ? `<button type="button" class="btn small primary" data-act="ms-who" data-who="${who}" ${whoQueued === whoLocked.length ? 'disabled' : ''}>${ic('sparkles')}Unlock all for ${esc(whoName(who))} (${whoLocked.length})</button>` : ''}
+        ${allLocked.length ? `<button type="button" class="btn small" data-act="ms-all" ${allQueued === allLocked.length ? 'disabled' : ''}>${ic('check')}Unlock all ${allLocked.length} locked (Jason &amp; Lucia)</button>` : '<span class="vc-mag-cnt is-done">All 28 magazine styles are already unlocked in this save</span>'}
+        ${picked.size ? `<button type="button" class="btn small quiet" data-act="ms-clear">Clear queued (${picked.size})</button>` : ''}
+      </div>
+      <div class="vc-mag-groups">${whoGroups.map(groupHtml).join('')}</div>
+    </section>`;
+  }
+  function msSetIds(file, ids) {
+    const d = draftOf(file);
+    const clean = msEdit({ids});
+    if (clean.ids?.length) d.magazineStyles = clean; else delete d.magazineStyles;
+    wdRender(true);
+  }
+
   function wdBarberStage(s, who) {
     const R = S.items[s.file]?.barber, c = R?.characters?.find(x => x.key === who);
     const intro = wd3Intro('scissors', 'Pick a new hairstyle and hair colour, and for Jason a beard. A barber style is written the way the game writes one bought at a barber; a story style as the game wears it in a mission.');
@@ -6815,7 +6929,7 @@
     const several = rows.length ? `<div class="callout danger">${esc(who === 'jason' ? 'Jason has more than one row for a hair item, which only an edited save has. A barber pick there is refused: use “Remove Jason’s hair, make-up and tattoos” under Tools & hair first.' : 'Lucia has more than one row for a hair item, which only an edited save has. A barber pick there is refused: use “Remove Lucia’s hair, make-up and tattoos” under Tools & hair first.')}</div>` : '';
     const skipped = c.skipped?.length ? `<p class="note">${esc(c.skipped.length === 1 ? 'One look isn’t stored the way the game writes it, so it is left as it is. The others are changed.' : `${nf.format(c.skipped.length)} looks aren’t stored the way the game writes them, so they are left as they are. The others are changed.`)}</p>` : '';
     const story = who === 'lucia' && draftOf(s.file).storyHair?.lucia?.style ? `<p class="note">${esc('A story hairstyle is picked under Tools & hair. Picking a hairstyle or hair colour here replaces that pick.')}</p>` : '';
-    return intro + how + head + several + skipped + story + BB_KINDS[who].map(k => bbSection(s, who, k, R, c, on)).join('')
+    return intro + how + msPanel(s, who) + head + several + skipped + story + BB_KINDS[who].map(k => bbSection(s, who, k, R, c, on)).join('')
       + `<p class="note">${esc('After loading the save, check the hair, save in the game, load again, and visit a barber once to check it still works.')}</p>`;
   }
   function bbStaged(file, who) { return Object.keys(bbEdit(draftOf(file).barber)[who] || {}).length; }
@@ -15024,7 +15138,7 @@
     const feat = new Set((S.detail[S.slot]?.featured || []).flatMap(f => f.entries.map(e => `${e.group}:${e.row}`)));
     const stunt = S.stuntKeys[S.slot] || new Set();
     n.completion = compCount(d.completion, S.slot); n.world = worldCount(d.world) - (d.world?.teleport ? 1 : 0); n.teleport = d.world?.teleport ? 1 : 0; n.data = Object.keys(d.raw || {}).length; n.wardrobe = wdCount(d.items) + rmCount(d.removeItems) + rcCount(d.removeClothes) + ofCount(d.outfits) + eqCount(d.equip) + oeCount(d.outfitEditor) + (d.fixVariants ? 1 : 0) + fiCount(d.fixInventory); n.garage = gaCount(d.garage);
-    n.wardrobe += shCount(d.storyHair) + ttCount(d.tattoos) + bbCount(d.barber);   // a story hairstyle (storyhair.py), a tattoo (tattoos.py), the Barber (barber.py)
+    n.wardrobe += shCount(d.storyHair) + ttCount(d.tattoos) + bbCount(d.barber) + msCount(d.magazineStyles);   // storyhair, tattoos, barber, and magazine styles
     n['world-lucia'] = worldWho(d.world, 'lucia'); n['world-jason'] = worldWho(d.world, 'jason');   // the Lucia and Jason columns (1.53.0)
     for (const k of Object.keys(d.stats)) n[stunt.has(k) ? 'completion' : feat.has(k) ? 'stats' : 'all']++;
     for (const el of $$('[data-count]')) el.textContent = n[el.dataset.count] || '';
@@ -15165,7 +15279,7 @@
     const all = sortedSlots(st);
     const total = Math.max(st.fileCount || 0, all.length);
     const allList = all.length ? `<div class="panel"><h2 class="h3">All ${total} saves are sent back</h2>
-      <p class="detail">Everything the PS5 had for ${esc(st.user?.name || 'this account')} in GTA VI goes back, not only the save you edited. Edited saves carry your changes. The others are sent exactly as downloaded.</p>
+      <p class="detail">Everything the PS5 had for ${st.user?.name ? `<span class="vc-priv-id">${esc(st.user.name)}</span>` : 'this account'} in GTA VI goes back, not only the save you edited. Edited saves carry your changes. The others are sent exactly as downloaded.</p>
       <details class="other-save" data-keep="sendList" ${S.keep.sendList ? 'open' : ''}><summary>${ic('chevron-down')}Show the saves</summary>
       <ul class="review" style="max-height:none">${all.map(x => `<li><span>${esc(label(x))}: ${esc(missionName(x))}${saved(x.savedAt)}</span><span>${x.modified ? 'edited' : 'unchanged'}</span></li>`).join('')}${total > all.length ? `<li><span>${total - all.length} other file${total - all.length > 1 ? 's' : ''}</span><span>unchanged</span></li>` : ''}</ul></details></div>` : '';
     if (job.kind === 'restore' && job.status === 'running')
@@ -15508,7 +15622,7 @@
   // save_bad_request with the part of the edit the engine refused and what in it (savedit.named, 1.51.0): the part as the
   // page names it, so a report says where to look. The field is the engine's own words, left in English.
   const BAD_PART = {garage: 'Garage', guns: 'Weapons', items: 'Wardrobe and gear', removeItems: 'Wardrobe and gear', removeClothing: 'Wardrobe and gear',
-    fixInventory: 'Wardrobe and gear', storyHair: 'Wardrobe and gear', tattoos: 'Wardrobe and gear', barber: 'Barber', fixVariants: 'Weapon variants', consumables: 'Consumables',
+    fixInventory: 'Wardrobe and gear', storyHair: 'Wardrobe and gear', tattoos: 'Wardrobe and gear', barber: 'Barber', magazineStyles: 'Magazine styles', fixVariants: 'Weapon variants', consumables: 'Consumables',
     missingAmmo: 'Ammo', ammo: 'Ammo', money: 'Money', stats: 'Stats', raw: 'Save data', outfits: 'Saved outfits',
     outfitEditor: 'Outfit editor', equip: 'Equip item by hash', 'completion.missedEvents': 'Missed events',
     'completion.storyFixes': 'Story fixes', 'completion.hideoutWatches': 'Hideout watch repair', 'completion.heistPrep': 'Heist prep', 'world.radio': 'Radio tracks', 'world.contacts': 'Phone contacts', 'completion.cheats': 'Cheats', 'completion.sidemissions': 'Record optional tasks', 'world.teleport': 'Teleport', 'world.fog': 'Map',
@@ -15601,6 +15715,7 @@
     ['Tattoos', [W_EDIT, W_WD, 'Clothing & style'], 'tattoo tattoos tattoo parlour ink wreath significant other owned worn', {tab: 'wardrobe', wd: 'clothing', cat: 'tattoos'}],
     ['Tools & hair', [W_EDIT, W_WD], 'tools hair salon', {tab: 'wardrobe', wd: 'tools'}],
     ['Barber', [W_EDIT, W_WD], 'barber hair hairstyle haircut colour color dye beard stubble goatee brows lashes wig tourist trap buzz cut mullet faux hawk', {tab: 'wardrobe', wd: 'barber'}],
+    ['Magazine beards & hairstyles (WAiNK unlocks)', [W_EDIT, W_WD, 'Barber'], 'magazine waink scan beard beards mutton chops lumberjack van dyke goatee hipster cowboy horseshoe mustache hairstyles makeup unlock', {tab: 'wardrobe', wd: 'barber', find: 'Magazine beards'}],
     ['Story hairstyles', [W_EDIT, W_WD, 'Tools & hair'], 'hair hairstyle chapter 2 braid ponytail lucia', {tab: 'wardrobe', wd: 'tools', find: 'Story hairstyles'}],
     ['Fix Lucia’s look after a story hairstyle', [W_EDIT, W_WD, 'Tools & hair'], 'piercings look fix', {tab: 'wardrobe', wd: 'tools', find: 'Fix Lucia’s look after a story hairstyle'}],
     ['Equip item by hash', [W_EDIT, W_WD, 'Tools & hair'], 'hash code equip 0x', {tab: 'wardrobe', wd: 'tools', find: 'Equip item by hash'}],
@@ -16558,7 +16673,7 @@
   // tabindex: a long log scrolls inside its box, so the keyboard can scroll it too
   // Show details: what a job wrote, behind a summary drawn as a small button (styles.css details.log), so it is found
   // under an error without hunting for it (Discord, 1.51.0)
-  const logBlock = job => (job.log || []).length ? `<details class="log"><summary>${ic('chevron-down')}<span>Show details</span></summary><pre tabindex="0">${esc(job.log.map(l => l.m).join('\n'))}</pre></details>` : '';
+  const logBlock = job => (job.log || []).length ? `<details class="log"><summary>${ic('chevron-down')}<span>Show details</span></summary><pre tabindex="0">${esc(vcStreamerRedact(job.log.map(l => l.m).join('\n')))}</pre></details>` : '';
 
   // ------------------------------------------------------------ pending bar
   // ---- copying one save's edits to others (issue #27): the server matches each edit to the same thing in each save
@@ -16787,6 +16902,7 @@
       .concat(shReview(d.storyHair, s.file))
       .concat(ttReview(d.tattoos, s.file))
       .concat(bbReview(d.barber, s.file))
+      .concat(msReview(d.magazineStyles, s.file))
       .concat((d.fixInventory || []).map(k => { const R = S.items[s.file]?.invRepair?.characters?.find(x => x.key === k);
         return {label: k === 'lucia' ? 'Inventory fixed (Lucia)' : 'Inventory fixed (Jason)', value: '', newValue: R?.changes ? R.changes.rows + R.changes.items + (R.changes.orphans || 0) + (R.changes.reparented || 0) : 'yes'}; }))
       .concat(d.fixVariants && S.items[s.file]?.variantStates?.garments ? [{label: 'Owned garments shown in the wardrobe', value: '', newValue: S.items[s.file].variantStates.garments}] : []);
@@ -16975,8 +17091,8 @@
     }
     if (a === 'pb-copy') {                      // Show details: the details, with the version and system, for a report
       const pre = b.closest('.pb-raw')?.querySelector('pre'), card = b.closest('.pb-card');
-      const text = [`Vice Custom ${S.state?.version || PAGE_VERSION || ''}`.trim(), navigator.userAgentData?.platform || navigator.platform || '',
-        card ? 'Problem: ' + card.dataset.pb : '', pre?.textContent || ''].filter(Boolean).join('\n');
+      const text = vcStreamerRedact([`Vice Custom ${S.state?.version || PAGE_VERSION || ''}`.trim(), navigator.userAgentData?.platform || navigator.platform || '',
+        card ? 'Problem: ' + card.dataset.pb : '', pre?.textContent || ''].filter(Boolean).join('\n'));
       const done = () => { b.innerHTML = `${ic('check')}${esc(T('Copied.'))}`; };
       const select = () => { const r = document.createRange(); r.selectNodeContents(pre); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
         try { if (document.execCommand('copy')) done(); } catch { /* left selected */ } };
@@ -17022,6 +17138,7 @@
     }
     if (b.tagName === 'A') return;
     e.preventDefault();
+    if (a === 'streamer-open') { window.VCStreamer?.openDialog(b, api); return; }
     if (a === 'support') { openSupport('panel', b); return; }   // the masthead pill, the footer link, Help's button
     if (a === 'support-open') { supportPanel(); return; }       // the question's Support Vice Custom: the tip choices
     if (a === 'support-later' || a === 'support-close') { supportClose(); return; }
@@ -17564,6 +17681,16 @@
       S.mainKey = ''; renderMain(); renderPending(); renderCounts();
       return;
     }
+    if (a === 'ms-who' || a === 'ms-all' || a === 'ms-clear') {
+      const s = slotOf(S.slot), M = s && S.items[s.file]?.magazineStyles;
+      if (!s || !M?.groups) return;
+      if (a === 'ms-clear') { msSetIds(s.file, []); return; }
+      const cur = new Set(msEdit(draftOf(s.file).magazineStyles).ids || []);
+      const groups = a === 'ms-who' ? M.groups.filter(g => g.who === b.dataset.who) : M.groups;
+      for (const g of groups) for (const it of g.items) if (it.present && !it.unlocked) cur.add(it.id);
+      msSetIds(s.file, [...cur]);
+      return;
+    }
     if (a === 'bb-src' || a === 'bb-more') {     // the Barber: where the hairstyles come from, and the next page of them
       if (a === 'bb-src') { S.wd.bbSrc = ['all', 'barber', 'story'].includes(b.dataset.src) ? b.dataset.src : 'all'; S.wd.bbLimit = BB_PAGE; }
       else S.wd.bbLimit = (S.wd.bbLimit || BB_PAGE) + BB_PAGE;
@@ -18082,7 +18209,7 @@
     if (running()) { saveRefused('busy', STAGE[S.state.job.stage] || S.state.job.stage || ''); return false; }
     S.saveAsk = null;
     const d = draftList(draftOf(s.file));
-    const none = !d.money.length && !d.ammo.length && !d.stats.length && !Object.keys(d.world).length && !d.raw.length && !compCount(d.completion, s.file) && !gunCount(d.guns) && !d.items?.add?.length && !d.removeItems?.remove?.length && !d.removeClothing && !d.fixVariants && !d.fixInventory && !d.garage && !d.consumables && !d.missingAmmo && !d.outfits && !d.equip && !d.outfitEditor && !d.storyHair && !ttCount(d.tattoos) && !bbCount(d.barber);
+    const none = !d.money.length && !d.ammo.length && !d.stats.length && !Object.keys(d.world).length && !d.raw.length && !compCount(d.completion, s.file) && !gunCount(d.guns) && !d.items?.add?.length && !d.removeItems?.remove?.length && !d.removeClothing && !d.fixVariants && !d.fixInventory && !d.garage && !d.consumables && !d.missingAmmo && !d.outfits && !d.equip && !d.outfitEditor && !d.storyHair && !ttCount(d.tattoos) && !bbCount(d.barber) && !msCount(d.magazineStyles);
     if (none && !s.modified) { saveRefused('no_change'); return false; }          // was a silent return
     if (none) {                                // this save's original only: the other saves keep their edits, saved or not
       S.saving = null; S.saveAsk = {file: s.file, kind: 'restore'}; renderPending(); return false;
@@ -18396,6 +18523,15 @@
       const m = $('#tt-items'), s = slotOf(S.slot);
       if (m && s) m.innerHTML = ttList(s, S.wd.who);
     }
+    if (el.dataset.msId !== undefined && el.type === 'checkbox') {
+      const s = slotOf(S.slot);
+      if (!s) return;
+      const cur = new Set(msEdit(draftOf(s.file).magazineStyles).ids || []);
+      if (el.checked) cur.add(el.dataset.msId.toLowerCase()); else cur.delete(el.dataset.msId.toLowerCase());
+      msSetIds(s.file, [...cur]);
+      $(`[data-ms-id="${CSS.escape(el.dataset.msId)}"]`)?.focus({preventScroll: true});
+      return;
+    }
     if (el.dataset.bb !== undefined && el.type === 'radio') onBarber(el);   // the Barber
     if (el.dataset.gunsExp !== undefined) {        // the Guns tab's Experimental switch (this browser): adding guns
       gunsExpSet(el.checked);
@@ -18451,6 +18587,10 @@
       if (el.checked) p.add(el.dataset.sr); else p.delete(el.dataset.sr);
       pickCourses(S.slot, [...p]);
       S.mainKey = ''; renderMain(); renderPending(); renderCounts();
+    }
+    if (el.dataset.vcStreamerQuick !== undefined && el.type === 'checkbox') {
+      window.VCStreamer?.save({on: el.checked}, api);
+      return;
     }
     if (el.dataset.pairRemember !== undefined && el.type === 'checkbox') {
       const on = el.checked;
@@ -18512,6 +18652,46 @@
     if (reloading) return;                       // reloadForVersion: the edits come back after the reload
     const s = S.state?.slots?.find(x => editCount(draftOf(x.file), x.file) && dirty(x));
     if (s) { e.preventDefault(); e.returnValue = ''; }
+  });
+
+  // ---- Streamer Mode helpers (ui/streamer.js) ----
+  function vcStreamerRedact(text) {
+    return window.VCStreamer ? window.VCStreamer.redact(text) : (text == null ? '' : String(text));
+  }
+  function vcGarmentMeta(who, id) {
+    const k = String(id || '').toLowerCase();
+    const cat = WDX?.byId?.get(k);
+    const nm = (typeof w3dName === 'function' ? w3dName(k, who) : '') || cat?.n || '';
+    return {id: k, cat: cat?.cat || '', name: nm};
+  }
+  function vcStreamerQuickBar() {
+    const on = !!window.VCStreamer?.isOn();
+    return `<div class="vc-streamer-quick" data-no-i18n>
+      <label class="toggle small"><input type="checkbox" role="switch" data-vc-streamer-quick ${on ? 'checked' : ''}><span class="track" aria-hidden="true"></span> <strong>Streamer Mode</strong> <span class="vc-streamer-quick-note">${on ? 'Nude characters and PSN/Xbox IPs are blurred.' : 'Blur nude characters and hide PSN / Xbox IP addresses.'}</span></label>
+      <button type="button" class="btn small quiet" data-act="streamer-open">Privacy settings</button>
+    </div>`;
+  }
+  window.VCStreamer?.bind({
+    api,
+    getSecrets: () => {
+      const st = S.state || {};
+      return [
+        st.console?.host,
+        st.console?.name,
+        st.user?.name,
+        st.garlic?.username,
+        st.encrypted?.account,
+        st.xboxCloud?.identity?.gamertag,
+        st.xboxCloud?.identity?.xuid,
+        ...(S.consoles || []).flatMap(c => [c.host, c.name]),
+      ].filter(Boolean);
+    }
+  });
+  window.addEventListener('vc-streamer-change', () => {
+    safely('status', renderStatus);
+    S.mainKey = '';
+    safely('main', renderMain);
+    safely('w3d', w3dMarks);
   });
 
   // ------------------------------------------------------------ start

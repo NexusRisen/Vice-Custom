@@ -65,7 +65,7 @@ elif os.name == 'nt':
     GT_DIR = Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
 else:
     GT_DIR = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'garlic-transfer'
-VERSION = '1.1.8'
+VERSION = '1.1.9'
 PORT = int(os.environ.get('SAVEGARAGE_PORT', '7283'))          # 7283 spells SAVE on a phone keypad
 # The UI listens on this computer only unless SAVEGARAGE_HOST says otherwise. SAVEGARAGE_ALLOW lists the client
 # networks that may use the UI and API (default: this computer). The Host and Origin checks below also accept
@@ -183,6 +183,35 @@ LOCAL_WORKER = _failover_backend()
 # decrypt, encrypt and resign.
 _CRYPTO_FALLBACK = LOCAL_WORKER if getattr(LOCAL_WORKER, 'keys', None) is not None else None
 BACKUP_SETTING = 'backupService'                            # its entry in config.json: false switches the backup off
+STREAMER_SETTING = 'streamerMode'                           # config.json: {'on': bool, 'blurNude': bool, 'blurIp': bool}
+
+
+def streamer_state():
+    """Current Streamer Mode privacy settings (config.json 'streamerMode', off by default)."""
+    raw = CFG.get(STREAMER_SETTING) if isinstance(CFG, dict) else None
+    if isinstance(raw, bool):
+        return {'on': raw, 'blurNude': True, 'blurIp': True}
+    if isinstance(raw, dict):
+        return {
+            'on': bool(raw.get('on', False)),
+            'blurNude': raw.get('blurNude', True) is not False,
+            'blurIp': raw.get('blurIp', True) is not False,
+        }
+    return {'on': False, 'blurNude': True, 'blurIp': True}
+
+
+def set_streamer_mode(body):
+    """Update Streamer Mode settings in config.json and return the updated dict."""
+    if not isinstance(body, dict) or not any(k in body for k in ('on', 'blurNude', 'blurIp')):
+        raise ValueError('on, blurNude, or blurIp must be given')
+    cur = streamer_state()
+    for k in ('on', 'blurNude', 'blurIp'):
+        if k in body:
+            if not isinstance(body[k], bool):
+                raise ValueError('%s must be true or false' % k)
+            cur[k] = body[k]
+    save_config(**{STREAMER_SETTING: cur})
+    return streamer_state()
 
 
 def _backup_service():
@@ -1702,6 +1731,12 @@ def slot_items(slot):
         except Exception as e:                  # a save this can't read leaves the rest of the section working
             out['barber'] = None
             out['errors']['barber'] = repr(e)[:200]
+        try:                                    # Magazine beards, hairstyles and makeup shop unlocks (magstyles.py)
+            import magstyles
+            out['magazineStyles'] = magstyles.read(b)
+        except Exception as e:
+            out['magazineStyles'] = None
+            out['errors']['magazineStyles'] = repr(e)[:200]
         return out
     return cached(('items', slot['file']), build)
 
@@ -1919,7 +1954,7 @@ def summarize(plog):
         elif w == 'ammo':
             out.append({'kind': 'ammo', 'label': '%s (%s)' % (x.get('label') or x['type'] + ' ammo', 'Lucia' if x['inv'] == 0 else 'Jason'),
                         'from': x['from'], 'to': x['to']})
-        elif w in ('world', 'raw', 'completion', 'guns', 'items', 'consumables', 'missing_ammo', 'outfits', 'equip', 'garage', 'storyhair', 'tattoos', 'barber'):
+        elif w in ('world', 'raw', 'completion', 'guns', 'items', 'consumables', 'missing_ammo', 'outfits', 'equip', 'garage', 'storyhair', 'tattoos', 'barber', 'magazineStyles'):
             label = str(x.get('label') or _completion_label(x))
             if w == 'completion' and x.get('step') == 'stat' and label in ('100% completion (overall figure)', '100% completion'):
                 # The feature modules and the final checklist refresh use different labels for the same figure.
@@ -2554,6 +2589,10 @@ def patch_edits(body):
         if not isinstance(body['barber'], dict):
             raise ValueError('barber must be an object')
         edits['barber'] = body['barber']
+    if body.get('magazineStyles'):              # Magazine beards, hairstyles and makeup unlocks (magstyles.py, experimental)
+        if body['magazineStyles'] is not True and not isinstance(body['magazineStyles'], dict):
+            raise ValueError('magazineStyles must be true or an object')
+        edits['magazineStyles'] = body['magazineStyles']
     if body.get('garage'):                      # the Garage section's cars and properties (garage.py)
         if not isinstance(body['garage'], dict):
             raise ValueError('garage must be an object')
@@ -4238,6 +4277,7 @@ def public_state(polling=False):
         s['garlicHealth'] = garlic_health()
         s['encryptedCrypto'] = enc_crypto_ready()      # an encrypted PS5 save can be opened and exported (sign-in or worker)
         s['backupService'] = backup_state()
+        s['streamerMode'] = streamer_state()
         fo = failover_state()
         if fo is not None:
             s['failover'] = fo
@@ -5663,6 +5703,7 @@ class H(BaseHTTPRequestHandler):
                 xbox_multi = STATE.get('xboxCloudSession') and path in ('/api/patch-many', '/api/copy-edits')
                 if path not in ('/api/patch', '/api/preview', '/api/stunt-edits', '/api/cancel', '/api/quit', '/api/network',
                                 '/api/restore', '/api/update/check', '/api/update/settings', '/api/update/restart', '/api/update/install',
+                                '/api/streamer/settings',
                                 '/api/outfit-editor/check', '/api/outfit-editor/import', '/api/garage/share',
                                 '/api/garage/import') and not xbox_multi:
                     raise Fail('selection_changed')
@@ -5727,6 +5768,8 @@ class H(BaseHTTPRequestHandler):
                 else:
                     save_config(**{BACKUP_SETTING: False})
                 return self._send(200, backup_state())
+            if path == '/api/streamer/settings':       # {"on": bool, "blurNude": bool, "blurIp": bool}
+                return self._send(200, set_streamer_mode(body))
             if path == '/api/update/check':            # check GitHub for a new version now
                 UPDATER.check_now()
                 return self._send(200, update_state())

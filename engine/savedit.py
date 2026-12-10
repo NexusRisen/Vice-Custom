@@ -483,6 +483,16 @@ def apply(b, edits):
         import barber                                # after the story hairstyle, so a Barber pick is what she wears
         b, blog = _step('barber', barber.apply, b, edits['barber'])
         log += blog
+        import magstyles                             # if a magazine hairstyle was equipped, also unlock its shop entry
+        picked_ids = [v for who_d in (edits['barber'].values() if isinstance(edits['barber'], dict) else ())
+                      if isinstance(who_d, dict) for v in who_d.values() if isinstance(v, str)]
+        if picked_ids:
+            b, mblog = magstyles.unlock_for_barber(b, picked_ids)
+            log += mblog
+    if edits.get('magazineStyles'):                  # WAiNK magazine beards, hairstyles and makeup shop unlocks (magstyles.py)
+        import magstyles
+        b, mslog = _step('magazineStyles', magstyles.apply, b, edits['magazineStyles'])
+        log += mslog
     if edits.get('tattoos'):                         # the parlours' tattoos (tattoos.py, 1.55.0): the wardrobe row and
         import tattoos                               # the kit in the look records together, after the hair
         b, tlog = _step('tattoos', tattoos.apply, b, edits['tattoos'])

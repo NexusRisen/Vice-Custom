@@ -26,6 +26,7 @@
   <script defer src="garmentsearch.js"></script>
   <script defer src="outfitshare.js"></script>
   <script defer src="quality3d.js"></script>
+  <script defer src="streamer.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
@@ -133,6 +134,7 @@
       <div class="mast-side">
         <div class="status" id="status" aria-live="polite"></div>
         <button class="mast-pill" id="update-pill" type="button" data-act="update-open" aria-haspopup="dialog" hidden></button>
+        <button class="mast-pill vc-streamer-pill" id="streamer-pill" type="button" data-act="streamer-open" aria-haspopup="dialog" aria-pressed="false" data-no-i18n><svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg><span class="mast-pill-label">Streamer Mode</span></button>
         <button class="mast-pill vc-support-pill" id="support-pill" type="button" data-act="support" aria-haspopup="dialog" data-no-i18n><svg class="icon" aria-hidden="true"><use href="#i-heart"/></svg><span class="mast-pill-label">Support Vice Custom</span></button>
         <button class="mast-pill find-pill" id="find-pill" type="button" data-act="find-open" aria-haspopup="dialog" aria-keyshortcuts="Control+K /"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><span class="mast-pill-label">Find a feature</span><kbd class="find-kbd" aria-hidden="true" data-no-i18n>/</kbd></button>
         <button class="mast-pill" id="help-pill" type="button" data-act="go" data-view="help"><svg class="icon icon--flip" aria-hidden="true"><use href="#i-help"/></svg>Help</button>

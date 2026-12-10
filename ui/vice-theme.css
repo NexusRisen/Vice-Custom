@@ -1634,3 +1634,402 @@ details.log > summary::-webkit-details-marker {
   background: linear-gradient(90deg, #26e6d8, #ffb443, #ff2a85);
   transition: width 0.4s ease;
 }
+
+/* ==========================================================================
+   Vice Custom v1.1.9 - Streamer Mode Privacy & Magazine Styles Panel
+   ========================================================================== */
+
+/* Masthead Streamer Mode pill */
+.vc-streamer-pill {
+  border-color: rgba(38, 230, 216, 0.28) !important;
+  background: rgba(12, 20, 38, 0.84) !important;
+  color: #cfe6ff !important;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease, color 0.18s ease;
+}
+.vc-streamer-pill:hover {
+  border-color: rgba(38, 230, 216, 0.62) !important;
+  color: #ffffff !important;
+}
+.vc-streamer-pill.is-on {
+  border-color: rgba(38, 230, 216, 0.85) !important;
+  background: linear-gradient(135deg, rgba(20, 184, 166, 0.30), rgba(14, 116, 144, 0.34)) !important;
+  color: #8afcf3 !important;
+  box-shadow: 0 0 18px rgba(38, 230, 216, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
+}
+.vc-streamer-pill.is-on .icon {
+  color: #3ef7e8 !important;
+}
+
+/* Inline quick Streamer Mode bar (Connect / Xbox / 3D View settings) */
+.vc-streamer-quick {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: linear-gradient(145deg, rgba(14, 22, 42, 0.88), rgba(9, 13, 26, 0.94));
+  border: 1px solid rgba(38, 230, 216, 0.24);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+body.vc-streamer-mode .vc-streamer-quick {
+  border-color: rgba(38, 230, 216, 0.65);
+  background: linear-gradient(145deg, rgba(14, 46, 56, 0.72), rgba(9, 17, 30, 0.94));
+}
+.vc-streamer-quick .toggle {
+  margin: 0;
+}
+.vc-streamer-quick-note {
+  font-size: 0.80rem;
+  color: #9cb0d4;
+}
+
+/* Streamer Mode Settings Modal */
+.vc-streamer-dlg {
+  max-width: 560px;
+  width: min(560px, calc(100vw - 28px));
+}
+.vc-streamer-box {
+  display: grid;
+  gap: 16px;
+}
+.vc-st-head {
+  display: grid;
+  gap: 6px;
+}
+.vc-st-head h2 {
+  margin: 0;
+  font-size: 1.38rem;
+}
+.vc-st-head .detail {
+  margin: 0;
+  color: #a6b7d6;
+}
+.vc-st-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #b7c6e4;
+}
+.vc-st-badge .icon {
+  width: 14px;
+  height: 14px;
+}
+.vc-st-badge.is-on {
+  background: rgba(38, 230, 216, 0.18);
+  border-color: rgba(38, 230, 216, 0.55);
+  color: #7ef7ee;
+}
+.vc-st-master {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: rgba(12, 17, 34, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  transition: border-color 0.18s ease, background 0.18s ease;
+}
+.vc-st-master.is-on {
+  border-color: rgba(38, 230, 216, 0.65);
+  background: linear-gradient(145deg, rgba(20, 184, 166, 0.18), rgba(10, 16, 32, 0.92));
+}
+.vc-st-master .toggle,
+.vc-st-row .toggle {
+  align-items: flex-start;
+  gap: 12px;
+}
+.vc-st-master-txt,
+.vc-st-opt-txt {
+  display: grid;
+  gap: 3px;
+}
+.vc-st-master-txt strong,
+.vc-st-opt-txt strong {
+  color: #f4f8ff;
+  font-size: 0.95rem;
+}
+.vc-st-master-txt small,
+.vc-st-opt-txt small {
+  color: #9cb0d1;
+  font-size: 0.81rem;
+  line-height: 1.44;
+}
+.vc-st-opts {
+  display: grid;
+  gap: 10px;
+  transition: opacity 0.18s ease;
+}
+.vc-st-opts.is-dim {
+  opacity: 0.52;
+}
+.vc-st-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(8, 12, 24, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.vc-st-pill {
+  flex: 0 0 auto;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  background: rgba(255, 255, 255, 0.07);
+  color: #8ea1c4;
+}
+.vc-st-pill.is-on {
+  background: rgba(62, 232, 139, 0.18);
+  border: 1px solid rgba(62, 232, 139, 0.45);
+  color: #6df5aa;
+}
+
+/* PSN / Xbox IP Address & Identity Blur */
+.vc-priv-ip,
+.vc-priv-id {
+  display: inline-block;
+  border-radius: 6px;
+  transition: filter 0.18s ease, background 0.18s ease, padding 0.18s ease;
+}
+body.vc-streamer-ip .vc-priv-ip,
+body.vc-streamer-ip .vc-priv-id {
+  filter: blur(7px);
+  -webkit-filter: blur(7px);
+  user-select: none;
+  -webkit-user-select: none;
+  background: rgba(38, 230, 216, 0.14);
+  padding-inline: 5px;
+}
+body.vc-streamer-ip .vc-priv-input {
+  -webkit-text-security: disc;
+  filter: blur(4px);
+  -webkit-filter: blur(4px);
+  letter-spacing: 0.12em;
+}
+body.vc-streamer-ip .vc-priv-input::placeholder {
+  opacity: 0.25;
+}
+
+/* Nude / Undressed 3D Character Blur & Privacy Shield */
+.opv-3d,
+.m3d-stage {
+  position: relative;
+}
+.opv-3d-canvas,
+.m3d-canvas {
+  transition: filter 0.2s ease, transform 0.2s ease;
+}
+body.vc-streamer-nude [data-vc-nude="1"] .opv-3d-slot,
+body.vc-streamer-nude [data-vc-nude="1"] .m3d-stage,
+body.vc-streamer-nude .m3d-stage[data-vc-nude="1"] {
+  overflow: hidden;
+}
+body.vc-streamer-nude [data-vc-nude="1"] .opv-3d-canvas,
+body.vc-streamer-nude [data-vc-nude="1"] .m3d-canvas,
+body.vc-streamer-nude .m3d-stage[data-vc-nude="1"] .m3d-canvas {
+  filter: blur(28px) brightness(0.62) saturate(0.60) !important;
+  -webkit-filter: blur(28px) brightness(0.62) saturate(0.60) !important;
+  transform: scale(1.09);
+  pointer-events: none;
+}
+.vc-nude-shield {
+  display: none;
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  text-align: center;
+  background: radial-gradient(circle at center, rgba(8, 12, 24, 0.62), rgba(6, 9, 19, 0.80));
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-radius: inherit;
+}
+body.vc-streamer-nude [data-vc-nude="1"] > .vc-nude-shield,
+body.vc-streamer-nude [data-vc-nude="1"] .opv-3d-view > .vc-nude-shield,
+body.vc-streamer-nude .m3d-stage[data-vc-nude="1"] > .vc-nude-shield {
+  display: flex;
+}
+.vc-nude-shield-box {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  max-width: 300px;
+  padding: 18px 20px;
+  border-radius: 16px;
+  background: rgba(11, 16, 32, 0.90);
+  border: 1px solid rgba(38, 230, 216, 0.42);
+  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.55);
+}
+.vc-nude-shield-ic {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: rgba(38, 230, 216, 0.16);
+  border: 1px solid rgba(38, 230, 216, 0.42);
+  color: #6ef7ee;
+}
+.vc-nude-shield-ic .icon {
+  width: 20px;
+  height: 20px;
+}
+.vc-nude-shield-box strong {
+  font-size: 0.96rem;
+  color: #ffffff;
+}
+.vc-nude-shield-box > span:not(.vc-nude-shield-ic) {
+  font-size: 0.80rem;
+  line-height: 1.44;
+  color: #a8b9d8;
+}
+
+/* Underwear / Swimwear Thumbnail Blur */
+[data-vc-sensitive="1"] {
+  transition: filter 0.18s ease;
+}
+body.vc-streamer-nude [data-vc-sensitive="1"] {
+  filter: blur(11px) brightness(0.75) !important;
+  -webkit-filter: blur(11px) brightness(0.75) !important;
+}
+
+/* Magazine Beards & Hairstyles Panel (Barber section) */
+.vc-mag-panel {
+  display: grid;
+  gap: 14px;
+  padding: 18px 20px;
+  margin-top: 14px;
+  border-radius: 18px;
+  background: linear-gradient(155deg, rgba(22, 28, 54, 0.90), rgba(11, 15, 30, 0.96));
+  border: 1px solid rgba(255, 180, 67, 0.34);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 16px 34px -16px rgba(0, 0, 0, 0.72);
+}
+.vc-mag-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.vc-mag-head h3 {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.08rem;
+}
+.vc-mag-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.vc-mag-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+}
+.vc-mag-group {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 14px 15px;
+  border-radius: 14px;
+  background: rgba(7, 11, 22, 0.76);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+.vc-mag-gh {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.vc-mag-gh h4 {
+  margin: 0;
+  font-size: 0.92rem;
+  color: #f4f7ff;
+}
+.vc-mag-cnt {
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #9cb0d4;
+}
+.vc-mag-cnt.is-done {
+  background: rgba(62, 232, 139, 0.18);
+  color: #6df5aa;
+}
+.vc-mag-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.vc-mag-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: rgba(16, 22, 40, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 0.84rem;
+}
+.vc-mag-item.is-picked {
+  border-color: rgba(38, 230, 216, 0.55);
+  background: rgba(20, 184, 166, 0.14);
+}
+.vc-mag-item.is-unlocked {
+  border-color: rgba(62, 232, 139, 0.25);
+  background: rgba(62, 232, 139, 0.07);
+}
+.vc-mag-item label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  flex: 1 1 auto;
+  color: #e9f1ff;
+}
+.vc-mag-item.is-unlocked label {
+  cursor: default;
+  color: #a9c4ba;
+}
+.vc-mag-tag {
+  flex: 0 0 auto;
+  font-size: 0.70rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 180, 67, 0.16);
+  color: #ffd080;
+}
+.vc-mag-tag.is-unlocked {
+  background: rgba(62, 232, 139, 0.16);
+  color: #6df5aa;
+}
+.vc-mag-tag.is-picked {
+  background: rgba(38, 230, 216, 0.22);
+  color: #7ef7ee;
+}
