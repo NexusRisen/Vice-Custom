@@ -96,25 +96,25 @@ jobs:
           if-no-files-found: error
 
   build-linux:
-    name: Linux x64 (Universal glibc 2.28 + openSUSE Tested)
+    name: Linux x64 (Universal glibc 2.31 + openSUSE Tested)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Vice Custom
         uses: actions/checkout@v4
 
-      - name: Build universal Linux x64 tar.gz in manylinux_2_28 (glibc 2.28)
+      - name: Build universal Linux x64 tar.gz in python:3.12-bullseye (glibc 2.31)
         run: |
           chmod +x scripts/build_linux.sh
           mkdir -p "$GITHUB_WORKSPACE/build_out/release"
           docker run --rm \
             -v "$GITHUB_WORKSPACE:/src" \
             -w /src \
-            -e PYTHON=/opt/python/cp312-cp312/bin/python \
+            -e PYTHON=/usr/local/bin/python3 \
             -e VENV=/tmp/vc-venv \
             -e WORK=/tmp/vc-work \
             -e DIST_PARENT=/tmp/vc-dist \
             -e OUT=/src/build_out/release \
-            quay.io/pypa/manylinux_2_28_x86_64 \
+            python:3.12-bullseye \
             bash -c './scripts/build_linux.sh'
 
       - name: Verify auto-updater contract on host

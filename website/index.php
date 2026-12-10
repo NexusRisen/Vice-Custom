@@ -720,7 +720,7 @@ vc_render_head([
           <a class="vc-asset-card" data-os-card="linux" href="<?= vc_e($linuxUrl) ?>">
             <div>
               <span class="vc-pill green" style="margin-bottom:8px;">Linux x64 (openSUSE, Ubuntu, Fedora, Steam Deck)</span>
-              <strong style="display:block;font-size:1.04rem;">Linux Universal Bundle (glibc 2.28+)</strong>
+              <strong style="display:block;font-size:1.04rem;">Linux Universal Bundle (glibc 2.31+)</strong>
               <small class="vc-muted"><?= vc_e($linuxName) ?></small>
             </div>
             <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.84rem;color:var(--green);">

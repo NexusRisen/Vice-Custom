@@ -96,7 +96,7 @@ vc_render_head([
 
       <div class="vc-card">
         <span class="vc-pill green" style="margin-bottom:10px;">Linux x64 (openSUSE, Fedora, Ubuntu, Steam Deck)</span>
-        <h3>Universal glibc 2.28+ .tar.gz Bundle</h3>
+        <h3>Universal glibc 2.31+ .tar.gz Bundle</h3>
         <p class="vc-muted" style="font-size:0.89rem;margin:0 0 12px;">
           Built for <strong>openSUSE Leap &amp; Tumbleweed, Fedora, Ubuntu, Debian, Mint, Arch &amp; SteamOS</strong>. Extract and run <code>./ViceCustom --open</code> (or <code>./install-desktop.sh</code>). For PS5 ports 1004-1006, run <code>./setup-ps5-ports.sh</code> (auto-configures <code>firewalld</code> on openSUSE/Fedora or <code>ufw</code> on Ubuntu/Debian).
         </p>

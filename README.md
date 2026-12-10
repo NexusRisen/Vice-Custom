@@ -59,7 +59,7 @@ Every edit touches only the exact values you change and leaves the rest of your 
 4. Click **Allow** when macOS asks for **Local Network** access so your Mac can discover and connect to your PS5. Existing Save Garage pairings/backups are copied automatically.
 
 ### Linux x64 (openSUSE Leap & Tumbleweed, Fedora, Ubuntu, Debian, Arch & Steam Deck)
-1. Grab **`ViceCustom-<version>-linux-x64.tar.gz`** from [Releases](https://github.com/NexusRisen/Vice-Custom/releases/latest) (built with universal `glibc 2.28+` compatibility and tested directly on **openSUSE Leap 15.6**, **openSUSE Tumbleweed**, and **Ubuntu**; includes signed in-app auto-updates; requires `curl`).
+1. Grab **`ViceCustom-<version>-linux-x64.tar.gz`** from [Releases](https://github.com/NexusRisen/Vice-Custom/releases/latest) (built with universal `glibc 2.31+` compatibility and tested directly on **openSUSE Leap 15.6**, **openSUSE Tumbleweed**, and **Ubuntu**; includes signed in-app auto-updates; requires `curl`).
 2. Extract and run:
    ```sh
    tar -xzf ViceCustom-<version>-linux-x64.tar.gz

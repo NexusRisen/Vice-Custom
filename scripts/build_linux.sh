@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds Vice Custom for Linux x64 (compatible with openSUSE Leap & Tumbleweed, Fedora, Ubuntu, Debian, Mint, Arch, SteamOS).
-# Build inside quay.io/pypa/manylinux_2_28_x86_64 (glibc 2.28) for maximum distro compatibility.
+# Build inside python:3.12-bullseye (glibc 2.31) for wide distro compatibility (openSUSE Leap 15.x+, Tumbleweed, Ubuntu 20.04+, etc.).
 # Output: build_out/release/ViceCustom-<version>-linux-x64.tar.gz (or OUT=<dir>).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -180,7 +180,7 @@ PS5 Wi-Fi Data Transfer Setup (ports 1004-1006):
 
 Requirements:
   - curl must be installed (preinstalled on openSUSE, Fedora, Ubuntu, and SteamOS).
-  - glibc 2.28+ (works on openSUSE Leap 15.4+, openSUSE Tumbleweed, Ubuntu 20.04+, Debian 11+, Fedora, Arch, SteamOS).
+  - glibc 2.31+ (works on openSUSE Leap 15.4+, openSUSE Tumbleweed, Ubuntu 20.04+, Debian 11+, Fedora, Arch, SteamOS).
 
 Saves, pairings, and backups are kept in:
   ~/.local/share/ViceCustom
