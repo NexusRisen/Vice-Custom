@@ -8,7 +8,7 @@ from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import urlsplit, parse_qs, quote, unquote
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import money, garlic, savedit, updater, slotreuse, savetimes, gtatitles, drafts
+import money, garlic, savedit, updater, slotreuse, savetimes, gtatitles, drafts, recentsaves
 import winfirewall
 import models3d
 
@@ -65,7 +65,7 @@ elif os.name == 'nt':
     GT_DIR = Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
 else:
     GT_DIR = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'garlic-transfer'
-VERSION = '1.1.9'
+VERSION = '1.1.10'
 PORT = int(os.environ.get('SAVEGARAGE_PORT', '7283'))          # 7283 spells SAVE on a phone keypad
 # The UI listens on this computer only unless SAVEGARAGE_HOST says otherwise. SAVEGARAGE_ALLOW lists the client
 # networks that may use the UI and API (default: this computer). The Host and Origin checks below also accept
@@ -1529,6 +1529,94 @@ def slot_bytes(slot):
     return (Path(slot['dir']) / slot['inner']).read_bytes()
 
 
+def slot_latest_bytes(slot):
+    """Latest bytes for a slot: edited file if modified, else original."""
+    sess = STATE.get('session')
+    if sess:
+        sp = Path(sess)
+        if STATE.get('localEdit'):
+            ed = sp / 'edited' / slot['inner']
+            if ed.is_file():
+                return ed.read_bytes()
+        else:
+            mod = sp / 'mod' / Path(slot['dir']).name / slot['inner']
+            if mod.is_file():
+                return mod.read_bytes()
+    return slot_bytes(slot)
+
+
+def record_recent_bytes(raw_bytes, inner_name, *, action='saved_copy', platform='local', slot_file='',
+                        mission='', changes=None, mirror_downloads=True, session_key=''):
+    """Best-effort archive into DATA/recent-saves and Downloads/Vice Custom Saves."""
+    try:
+        return recentsaves.record(
+            DATA, raw_bytes, inner_name,
+            action=action, platform=platform, slot_file=slot_file,
+            mission=mission, changes=changes,
+            mirror_downloads=mirror_downloads, session_key=session_key,
+        )
+    except Exception:
+        return None
+
+
+def record_recent_slot(slot, action='saved_copy', platform=None, mirror_downloads=True):
+    """Archive a slot's latest bytes into Recent Saves (and optionally Downloads)."""
+    if not slot:
+        return None
+    plat = platform or ('xbox' if STATE.get('xboxCloudSession') else ('local' if STATE.get('localEdit') else 'ps5'))
+    mission = slot.get('subtitle') or ''
+    skey = STATE.get('selectionId') or ''
+    return record_recent_bytes(
+        slot_latest_bytes(slot), slot['inner'],
+        action=action, platform=plat, slot_file=slot.get('file', ''),
+        mission=mission, changes=slot.get('changes') or [],
+        mirror_downloads=mirror_downloads, session_key=skey,
+    )
+
+
+def open_folder_in_os(path_target):
+    """Open a local folder (or select a file) in Explorer/Finder/xdg-open. Best effort."""
+    p = Path(path_target)
+    if not p.exists():
+        p = p.parent
+    if not p.exists():
+        raise Fail('bad_slot', 'Folder no longer exists on this computer')
+    try:
+        if os.name == 'nt':
+            if p.is_file():
+                subprocess.Popen(['explorer.exe', '/select,' + str(p)], creationflags=NOWIN)
+            else:
+                os.startfile(str(p))
+        elif MAC:
+            subprocess.Popen(['open', '-R', str(p)] if p.is_file() else ['open', str(p)])
+        else:
+            subprocess.Popen(['xdg-open', str(p.parent if p.is_file() else p)])
+    except OSError as e:
+        raise Fail('internal', str(e)[:160])
+
+
+def reopen_recent_entry(entry_id):
+    """Reopen an archived Recent Save entry directly into the editor."""
+    meta, fp = recentsaves.get_entry(DATA, entry_id)
+    if meta is None or fp is None:
+        raise Fail('bad_slot')
+    if not 0 < fp.stat().st_size <= MAX_RECOVERY:
+        raise Fail('invalid_recovery_file')
+    data = fp.read_bytes()
+    with LOCK:
+        if JOB['status'] == 'running':
+            raise Fail('busy')
+        if STATE.get('localEdit'):
+            if STATE.get('xboxCloudSession'):
+                xbox_cloud().leave_editor()
+            else:
+                STATE.update(LOCAL_PREVIOUS, localEdit=False)
+                LOCAL_PREVIOUS.clear()
+                STATE['selectionId'] = secrets.token_hex(12)
+                CACHE.clear()
+    open_decrypted(meta['innerName'], data, subtitle=meta.get('mission') or '')
+
+
 CACHE_BUILDING = {}                             # key -> the lock its one build holds (cached)
 _MISSING = object()
 
@@ -2799,6 +2887,7 @@ def patch_prepare(slot_file, edits):
         with LOCK:
             slot.update(modified=True, applied=edits, changes=summarize(plog))
             enc_refresh()                       # an encrypted export made before this is out of date now
+        record_recent_slot(slot, action='saved_edit', mirror_downloads=False)
         stage('local_saved')
         return None
     mod = sess / 'mod' / Path(slot['dir']).name
@@ -2856,6 +2945,7 @@ def patch_finish(ready, enc=None):
         # the time the edited save now carries (date_edited), as the game's Load Game lists it: the Done screen names it
         slot['editedAt'] = edited_at
         STATE['readyToUpload'] = True
+    record_recent_slot(slot, action='saved_edit', platform='ps5', mirror_downloads=False)
 
 
 LOCAL_PREVIOUS = {}
@@ -4179,6 +4269,14 @@ def job_upload(target=None, ipv4=False, global_ipv6=False, overwrite=False):
     time.sleep(3)
     remember_recovery(None)
     (source_snapshot(sess) / 'uploaded').touch()                 # a download that was sent back is not picked up again
+    with LOCK:
+        sent_slots = [sl for sl in (STATE.get('slots') or []) if sl.get('modified') or sl.get('recovered')]
+        if not sent_slots and STATE.get('slots'):
+            sent_slots = [STATE['slots'][0]]
+    for sl in sent_slots:
+        ent = record_recent_slot(sl, action='sent_ps5', platform='ps5', mirror_downloads=True)
+        if ent and ent.get('downloadsPath'):
+            log('Saved dated backup copy to %s' % ent['downloadsPath'])
     stage('uploaded')
     with LOCK:
         STATE['readyToUpload'] = False
@@ -4278,6 +4376,7 @@ def public_state(polling=False):
         s['encryptedCrypto'] = enc_crypto_ready()      # an encrypted PS5 save can be opened and exported (sign-in or worker)
         s['backupService'] = backup_state()
         s['streamerMode'] = streamer_state()
+        s['recentSavesCount'] = len(recentsaves.list_entries(DATA))
         fo = failover_state()
         if fo is not None:
             s['failover'] = fo
@@ -5260,6 +5359,34 @@ class H(BaseHTTPRequestHandler):
                 if (not STATE.get('localEdit') or parse_qs(url.query).get('selectionId') != [STATE['selectionId']]):
                     return self._send(409, {'error': 'selection_changed'})
                 return self._send(200, raw=local_result(STATE['slots'][0]).read_bytes(), ctype='application/octet-stream')
+        if path == '/api/slot-file':
+            q = parse_qs(url.query)
+            with LOCK:
+                if not STATE.get('hasSession') and not STATE.get('session'):
+                    return self._send(409, {'error': 'no_session'})
+                if q.get('selectionId') and q.get('selectionId') != [STATE.get('selectionId')]:
+                    return self._send(409, {'error': 'selection_changed'})
+                req_slot = (q.get('slot') or [''])[0]
+                if req_slot:
+                    sl = slot_by_file(req_slot) or next((s for s in STATE.get('slots', []) if s.get('inner') == req_slot), None)
+                else:
+                    sl = STATE['slots'][0] if STATE.get('slots') else None
+                if sl is None:
+                    return self._send(404, {'error': 'bad_slot'})
+                raw = slot_latest_bytes(sl)
+                name = sl['inner']
+            return self._send(200, raw=raw, ctype='application/octet-stream',
+                              headers={'Content-Disposition': content_disposition(name)})
+        if path == '/api/recent-saves':
+            return self._send(200, {'entries': recentsaves.list_entries(DATA),
+                                    'downloadsDir': str(recentsaves.downloads_root())})
+        if path == '/api/recent-saves/download':
+            q = parse_qs(url.query)
+            meta, fp = recentsaves.get_entry(DATA, (q.get('id') or [''])[0])
+            if meta is None or fp is None:
+                return self._send(404, {'error': 'bad_slot'})
+            return self._send(200, raw=fp.read_bytes(), ctype='application/octet-stream',
+                              headers={'Content-Disposition': content_disposition(meta['innerName'])})
         if path == '/api/offline-backups':
             backups = offline_backups()
             query = parse_qs(url.query)
@@ -5686,6 +5813,43 @@ class H(BaseHTTPRequestHandler):
             if path == '/api/local-delete':
                 delete_local_item(body.get('kind'), body.get('id'))
                 return self._send(200, {'ok': True, 'state': public_state()})
+            if path == '/api/recent-saves/save':
+                with LOCK:
+                    if not STATE.get('session') or not STATE.get('slots'):
+                        raise Fail('no_session')
+                    slot_arg = body.get('slot') if isinstance(body, dict) else None
+                    if slot_arg:
+                        sl = slot_by_file(slot_arg) or next((s for s in STATE.get('slots', []) if s.get('inner') == slot_arg), None)
+                    else:
+                        sl = STATE['slots'][0]
+                    if sl is None:
+                        raise Fail('bad_slot')
+                entry = record_recent_slot(sl, action='saved_copy', mirror_downloads=True)
+                if entry is None:
+                    raise Fail('internal', 'Could not save copy to Recent Saves')
+                return self._send(200, {'entry': entry, 'count': len(recentsaves.list_entries(DATA)),
+                                        'downloadsDir': str(recentsaves.downloads_root())})
+            if path == '/api/recent-saves/reopen':
+                reopen_recent_entry(body.get('id') if isinstance(body, dict) else None)
+                return self._send(200, public_state())
+            if path == '/api/recent-saves/open-folder':
+                eid = body.get('id') if isinstance(body, dict) else None
+                if eid:
+                    meta, fp = recentsaves.get_entry(DATA, eid)
+                    if meta is None or fp is None:
+                        raise Fail('bad_slot')
+                    dl_p = Path(meta['downloadsPath']) if meta.get('downloadsPath') else None
+                    open_folder_in_os(dl_p if (dl_p and dl_p.exists()) else fp)
+                else:
+                    dl = recentsaves.downloads_root()
+                    dl.mkdir(parents=True, exist_ok=True)
+                    open_folder_in_os(dl)
+                return self._send(200, {'ok': True})
+            if path == '/api/recent-saves/delete':
+                ok = recentsaves.delete_entry(DATA, body.get('id') if isinstance(body, dict) else None)
+                if not ok:
+                    raise Fail('bad_slot')
+                return self._send(200, {'ok': True, 'count': len(recentsaves.list_entries(DATA))})
             if path == '/api/firewall/allow':          # Windows only, on the player's click: add the two rules elevated (UAC prompt)
                 if not winfirewall.supported():
                     raise Fail('not_supported')

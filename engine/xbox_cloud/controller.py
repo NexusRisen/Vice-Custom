@@ -420,6 +420,7 @@ class Controller:
                 raise ToolError('xbox_readback_failed')
             if not restore:
                 self.restore_point = (Path(journal['before']), selected)
+                self._archive_sent_to_recent(root, selected)
             try:
                 self.adopt(journal, restore)
             except Exception as e:                  # the send itself is done and checked: only the next one needs a download
@@ -437,6 +438,53 @@ class Controller:
                     backup.verify(before)
                     self.restore_point = (before, selected)
             raise
+
+    def _archive_sent_to_recent(self, root, selected):
+        """Best-effort dated backup copy of each uploaded Xbox save in Recent Saves & Downloads/Vice Custom Saves."""
+        try:
+            context = self.app.STATE if self.app.STATE.get('xboxCloudSession') else self.editor
+            by_container = {sl.get('xboxContainer'): sl for sl in ((context or {}).get('slots') or []) if sl.get('xboxContainer')}
+            keys = None
+            for cid in (selected or []):
+                sl = by_container.get(cid)
+                raw = None
+                inner = None
+                mission = ''
+                changes = []
+                slot_file = ''
+                if sl is not None:
+                    inner = sl.get('inner')
+                    mission = sl.get('subtitle') or ''
+                    changes = sl.get('changes') or []
+                    slot_file = sl.get('file') or ''
+                    ed = Path(context['session']) / 'edited' / inner if (context and context.get('session') and inner) else None
+                    if ed and ed.is_file():
+                        raw = ed.read_bytes()
+                    elif sl.get('dir') and inner and (Path(sl['dir']) / inner).is_file():
+                        raw = (Path(sl['dir']) / inner).read_bytes()
+                if raw is None:
+                    save = next((s for s in (self.saves or []) if s.get('container') == cid), None)
+                    if not save:
+                        continue
+                    slot_name = str(save.get('slot') or '')
+                    inner = 'memory.dat' if 'auto' in slot_name.lower() or 'memory' in slot_name.lower() else (
+                        slot_name if slot_name.startswith('SARC') else 'SARC0000'
+                    )
+                    mission = save.get('title') or ''
+                    if keys is None:
+                        keys = self.app.xbox_keys()
+                    data_path = safe_file(root, save['dataPath'])
+                    raw, _ = self.app.xboxsave.decode(data_path.read_bytes(), keys)
+                if raw and inner:
+                    ent = self.app.record_recent_bytes(
+                        raw, inner, action='sent_xbox', platform='xbox',
+                        slot_file=slot_file, mission=mission, changes=changes,
+                        mirror_downloads=True,
+                    )
+                    if ent and ent.get('downloadsPath'):
+                        self.app.log('Saved dated backup copy to %s' % ent['downloadsPath'])
+        except Exception:
+            pass
 
     def adopt(self, journal, restore=False):
         """After a verified send or restore: the cloud as Save Garage read it back then (the journal's 'after' backup)

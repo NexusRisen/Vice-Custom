@@ -140,6 +140,7 @@
       <p>Vice Custom checks that the cloud saves haven’t changed since your download, keeps a fresh backup, replaces only the saves you edited, then reads them back to check them.</p></section>
       ${uploadNotice()}
       <div class="panel sgxb-send">${status}${hint}
+        ${t?.status==='verified'&&!t.restore?`<div class="callout info" data-no-i18n><p><strong>Dated copy saved automatically.</strong> A copy of the edited save you sent to Xbox was archived in Recent Saves and your Downloads/Vice Custom Saves folder so you can reopen or reuse it anytime.</p><div class="row"><button type="button" class="btn small" data-act="recent-open">View Recent Saves</button><button type="button" class="btn small quiet" data-act="recent-folder">Open Downloads folder</button></div></div>`:''}
         <div class="row">${t?.status==='verified'&&!t.restore&&!c.pending?'':button('upload','Send to Xbox',busy()||!!why)}${c.canRestore?button('restore','Restore backup',busy()):''}<button type="button" class="btn quiet" data-xbox-go="platform">Choose your console</button></div>
       </div>`;
   }

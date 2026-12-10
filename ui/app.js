@@ -1042,11 +1042,12 @@
     }
     S.state = st;
     window.VCStreamer?.syncFromServer(st.streamerMode);
+    window.VCRecentSaves?.updatePill(st.recentSavesCount);
     window.SGPlatformChoice.setSupported(st.xboxCloud?.supported === true);
     window.SGXboxFlow.update(st);
     if (supportDlg?.dataset.mode === 'ask' && job.status === 'running') supportClose();   // never during a job
     if (prevJob && prevJob !== jobKey && job.status === 'done') jobDone(job);
-    if (prevJob && prevJob !== jobKey && job.status === 'error') { S.localError = null; pendingReturnAfterSave = false; }
+    if (prevJob && prevJob !== jobKey && job.status === 'error') { S.localError = null; pendingReturnAfterSave = false; pendingCopyAfterSave = null; }
     if (prevJob !== jobKey && S.localError?.code === 'busy') S.localError = null;   // the job it waited for moved on: never a stale "busy"
     const downloadFailed = !!(prevJob && prevJob !== jobKey && job.kind === 'download' && job.status === 'error');
     S.lastJob = jobKey;
@@ -1108,14 +1109,21 @@
       passed('Save encrypted', 'Download it, then copy it back over the original');
       S.mainKey = '';
     } else if (job.kind === 'patch' && S.state?.localEdit) {
-      if (pendingReturnAfterSave) { pendingReturnAfterSave = false; setTimeout(() => localFileAction('local-return'), 0); }
+      if (pendingCopyAfterSave) {
+        const req = pendingCopyAfterSave; pendingCopyAfterSave = null;
+        setTimeout(() => window.VCRecentSaves?.saveCopyNow(req.slot, req.download), 0);
+      } else if (pendingReturnAfterSave) { pendingReturnAfterSave = false; setTimeout(() => localFileAction('local-return'), 0); }
       else passed('Edits saved', 'Edits saved on this computer');
     } else if (job.kind === 'recover') {
       S.manualView = 'send'; S.mainKey = '';
       api('/api/state?verifyBackup=1').then(st => { if (S.manualView === 'send') onState(st); }).catch(() => {});
       passed('Ready to send to your PS5', 'Your edited save is packed and ready to send back');
     } else if (job.kind === 'patch') {
-      if (pendingSendAfterSave) {
+      if (pendingCopyAfterSave) {
+        const req = pendingCopyAfterSave; pendingCopyAfterSave = null;
+        setTimeout(() => window.VCRecentSaves?.saveCopyNow(req.slot, req.download), 0);
+        passed('Edits saved', 'Dated copy archived to Recent Saves');
+      } else if (pendingSendAfterSave) {
         pendingSendAfterSave = false;
         S.manualView = 'send'; S.mainKey = '';
         api('/api/state?verifyBackup=1').then(st => { if (S.manualView === 'send') onState(st); }).catch(() => {});
@@ -1604,6 +1612,7 @@
   let returnFrom = null;                     // the platform that file came from (state.platform.source), for the steps
   let pendingReturnAfterSave = false;
   let pendingSendAfterSave = false;        // auto-continue into Send to PS5 once local edits finish saving
+  let pendingCopyAfterSave = null;         // {slot, download}: archive/download dated copy once patch finishes
 
   // what the picker's last action came to, in the page rather than only in a toast: an error, or what to do next
   // (an error is a problem card: error is {code, detail}, or true for the text alone)
@@ -1630,6 +1639,11 @@
             <p class="note">Put a save you already have (one you edited, or got from somewhere) straight onto your PS5, in place of one of your saves. You don’t have to edit it first.</p>
             ${journey('open', 'ps5', true)}</div>
           <div class="row fp-acts"><label class="btn small file-btn">${ic('upload')}<span>Choose your save file</span><input type="file" data-send-open ${busy}></label></div></div>`}
+        <div class="file-pick" data-no-i18n><span class="porthole" aria-hidden="true">${ic('save')}</span>
+          <div class="fp-text"><strong>Recent Saves &amp; Sent Backups</strong>
+            <p class="note">Every copy you save from the editor or send to PS5 / Xbox is archived with date &amp; time in Recent Saves and your Downloads/Vice Custom Saves folder so you can reopen and keep editing anytime.</p></div>
+          <div class="row fp-acts"><button type="button" class="btn small primary" data-act="recent-open">${ic('save')}Open Recent Saves</button>
+            <button type="button" class="btn small quiet" data-act="recent-folder">Open Downloads folder</button></div></div>
         <div class="local-recent" data-local-recent><p class="loading" role="status">Reading the saves on this computer…</p></div>
         <div class="file-pick"><span class="porthole" aria-hidden="true">${ic('pc')}</span>
           <div class="fp-text"><strong>Open a save file</strong>
@@ -2925,7 +2939,13 @@
         <h1 id="save-h" data-no-i18n>${esc(missionName(s))}</h1>
         ${home ? `${st.user?.name ? `<p>PS5 account: <strong class="vc-priv-id">${esc(st.user.name)}</strong></p>` : ''}
         ${st.titleCopy?.several ? `<p>Game copy: <strong>${gtaCopy(st.titleCopy.title, st.titleCopy.region)}</strong></p>` : ''}
-        <p>${moneySummary(s) || 'No money balances in this save'}.${overallOf(s) != null ? ` 100% completion: <strong>${nf2.format(overallOf(s))}%</strong>${afterOf(s) != null ? `, <strong class="gold">${nf2.format(afterOf(s))}%</strong> after your edits` : ''}.` : ''}${isAuto(s) ? ' Continue in the game loads this save.' : ''}${s.modified && !st.localEdit ? ' This save has edits waiting to be sent.' : ''}</p>${kpiBar}` : ''}</section>`;
+        <p>${moneySummary(s) || 'No money balances in this save'}.${overallOf(s) != null ? ` 100% completion: <strong>${nf2.format(overallOf(s))}%</strong>${afterOf(s) != null ? `, <strong class="gold">${nf2.format(afterOf(s))}%</strong> after your edits` : ''}.` : ''}${isAuto(s) ? ' Continue in the game loads this save.' : ''}${s.modified && !st.localEdit ? ' This save has edits waiting to be sent.' : ''}</p>${kpiBar}
+        <div class="vc-save-toolbar" data-no-i18n>
+          <button type="button" class="btn small vc-btn-save-copy" data-act="vc-save-copy" ${running() ? 'disabled' : ''}>${ic('save')}Save file to Recent</button>
+          <button type="button" class="btn small" data-act="vc-save-download" ${running() ? 'disabled' : ''}>${ic('download')}Save &amp; Download file</button>
+          <button type="button" class="btn small quiet" data-act="recent-open">${ic('time')}Recent Saves</button>
+          <span class="vc-st-hint">Save anytime to keep a dated copy in Downloads and come back to edit more later.</span>
+        </div>` : ''}</section>`;
     // the Autosave, said plainly where it is chosen: edits to it were the ones players lost (1.52.0), a manual save keeps them
     const autoNote = isAuto(s) && !st.localEdit && home ? `<div class="callout autosave-head" role="note"><strong>This is the Autosave.</strong>
         <span>The game writes over the Autosave as soon as it saves again, so edits to it are easy to lose.</span>
@@ -3159,7 +3179,11 @@
     return `<div class="edit-nav" data-edit-nav>
         <div class="en-row"><button type="button" class="btn small quiet en-back" data-act="tab" data-tab="overview">${ic('chevron-right')}All tasks</button>
           <span class="en-save">${slotTag(s)}<h1 class="en-t" id="save-h" data-no-i18n>${esc(missionName(s))}</h1>${saved(s.savedAt)}</span>
-          <button type="button" class="btn small quiet vc-en-find" data-act="find-open" data-no-i18n>${ic('search')}<span>Find</span><kbd>/</kbd></button></div>
+          <span class="vc-en-acts" data-no-i18n>
+            <button type="button" class="btn small vc-btn-save-copy" data-act="vc-save-copy" ${running() ? 'disabled' : ''} title="Save a dated copy to Recent Saves and Downloads so you can resume editing later">${ic('save')}<span>Save file</span></button>
+            <button type="button" class="btn small quiet" data-act="vc-save-download" ${running() ? 'disabled' : ''} title="Save edits and download the save file">${ic('download')}<span>Download</span></button>
+            <button type="button" class="btn small quiet vc-en-find" data-act="find-open">${ic('search')}<span>Find</span><kbd>/</kbd></button>
+          </span></div>
         <div class="sections" role="tablist" aria-label="What to edit">${SECTIONS.filter(([id]) => id !== 'overview').map(([id, name, icon]) => `
           <button class="round" role="tab" id="tab-${id}" aria-selected="${sel === id}" aria-controls="panel" tabindex="${sel === id ? 0 : -1}" data-act="tab" data-tab="${id}"><span class="disc">${ic(icon)}<span class="tag" data-count="${id}"></span></span><span class="lbl">${name}</span></button>`).join('')}</div></div>`;
   }
@@ -15294,6 +15318,9 @@
           <p>Start GTA VI and load the save you edited. Check the values in the game before you play on.</p></section>
         <div class="stack st3-body">
           ${loadGuide(st)}
+          <div class="callout info" data-no-i18n><p><strong>Dated copy saved automatically.</strong> A copy of the edited save you sent to your PS5 was archived in Recent Saves and your Downloads/Vice Custom Saves folder so you can reopen, reuse, or edit it again anytime.</p>
+            <div class="row"><button type="button" class="btn small" data-act="recent-open">${ic('save')}View Recent Saves</button>
+              <button type="button" class="btn small quiet" data-act="recent-folder">Open Downloads folder</button></div></div>
           <div class="row"><button class="btn" data-act="go" data-view="edit">Edit more</button></div>
           <details class="other-save adv st3-fold" data-keep="sendWontLoad" ${S.keep.sendWontLoad || running() ? 'open' : ''}><summary>${ic('chevron-down')}If the save won’t load</summary>
             <div class="adv-body stack"><div class="st3-steps"><ol class="how"><li><strong>Delete the GTA VI save on the PS5 again.</strong>${st3Screen(st3Menu(PS5_MENU_DELETE))}</li>
@@ -15680,6 +15707,8 @@
     ['Credits', [], 'contributors thanks image credits', {view: 'credits'}],
     ['Language', [], 'language translate deutsch français español português italiano polski русский العربية 日本語 한국어 中文', {lang: true}],
     ['Check for updates', [], 'update version new release automatically', {foot: '[data-act="update-check"], #update'}],
+    ['Streamer Mode (blur nude & IP addresses)', [], 'streamer mode privacy blur nude naked character psn xbox ip address hide safe live twitch', {foot: '#streamer-pill'}],
+    ['Recent Saves & Download Save File', [], 'recent saves backup copy download save file resume edit later date history', {foot: '#recent-pill'}],
     // Edit: the sections, then what is inside them
     ['Money', [W_EDIT], 'cash bank savings dollars buckme rich', {tab: 'money'}],
     ['Bank account', [W_EDIT, 'Money'], 'bank buckme limit allow more spendable max 2m million', {tab: 'money', find: 'Bank account'}],
@@ -16934,27 +16963,30 @@
     const canSwitchXbox = !isXbox && st.localEdit && !!window.SGPlatformChoice?.isSupported?.();
     const xboxSendBtn = `<button class="btn primary vc-btn-xbox" data-xbox-action="send-edits" ${busy ? 'disabled' : ''} data-no-i18n>${ic('send', 1)}${isDirty ? 'Save &amp; Send to Xbox' : 'Send straight to Xbox'}</button>`;
     const ps5SaveSendBtn = `<button class="btn primary vc-btn-ps5" data-act="save-and-send" ${busy ? 'disabled' : ''}${saving ? ' aria-busy="true"' : ''} data-no-i18n>${ic(saving ? 'spinner' : 'send', saving ? 0 : 1)}${saving ? 'Saving…' : 'Save &amp; Send to PS5'}</button>`;
+    const saveDownloadBtn = `<button class="btn vc-btn-save-copy" data-act="vc-save-download" ${busy ? 'disabled' : ''} data-no-i18n>${ic('download')}${isDirty ? 'Save &amp; Download file' : 'Download saved copy'}</button>`;
     const html = st.localEdit && !isDirty && isXbox
-      ? `<div class="sum"><span id="pending-title">Edits saved &amp; ready for Xbox</span>${slotLine(s)}<small>Close GTA VI on your Xbox, then click Send straight to Xbox.</small></div>
-         <div class="row"><button class="btn quiet" data-xbox-go="send" data-no-i18n>Send screen</button>${xboxSendBtn}</div>`
+      ? `<div class="sum"><span id="pending-title">Edits saved &amp; ready for Xbox</span>${slotLine(s)}<small>Download a dated copy to keep editing later, or send straight to Xbox.</small></div>
+         <div class="row">${saveDownloadBtn}<button class="btn quiet" data-xbox-go="send" data-no-i18n>Send screen</button>${xboxSendBtn}</div>`
       : st.localEdit && !isDirty && direct
-      ? `<div class="sum"><span id="pending-title">Edits saved &amp; ready to send</span>${slotLine(s)}<small>Send straight to your PS5, switch to Xbox Cloud, or export the file.</small></div>
-         <div class="row"><button class="btn" data-act="local-export">${ic('download')}Export file</button>${canSwitchXbox ? `<button class="btn vc-btn-xbox-soft" data-act="vc-send-xbox" data-no-i18n>${ic('send', 1)}Send to Xbox</button>` : ''}
+      ? `<div class="sum"><span id="pending-title">Edits saved &amp; ready to send</span>${slotLine(s)}<small>Download a dated copy to reuse later, send straight to PS5, or switch to Xbox Cloud.</small></div>
+         <div class="row">${saveDownloadBtn}${canSwitchXbox ? `<button class="btn vc-btn-xbox-soft" data-act="vc-send-xbox" data-no-i18n>${ic('send', 1)}Send to Xbox</button>` : ''}
            <button class="btn primary vc-btn-ps5" data-act="local-return" data-no-i18n>${ic('send', 1)}Send straight to PS5</button></div>`
       : st.localEdit && !isDirty
-      ? `<div class="sum"><span id="pending-title">Edits saved on this computer</span>${slotLine(s)}<small>Export the edited file, or send it to your console.</small></div>
-         <div class="row"><button class="btn" data-act="local-export">${ic('download')}Export file</button>${canSwitchXbox ? `<button class="btn primary vc-btn-xbox" data-act="vc-send-xbox" data-no-i18n>${ic('send', 1)}Send to Xbox</button>` : ''}</div>`
+      ? `<div class="sum"><span id="pending-title">Edits saved on this computer</span>${slotLine(s)}<small>Download a dated copy to reuse or edit later, or send to your console.</small></div>
+         <div class="row">${saveDownloadBtn}${canSwitchXbox ? `<button class="btn primary vc-btn-xbox" data-act="vc-send-xbox" data-no-i18n>${ic('send', 1)}Send to Xbox</button>` : ''}</div>`
       : !n && s.modified && !isDirty
-      ? `<div class="sum"><span id="pending-title">Edits ready to send</span>${slotLine(s)}<small>${isXbox ? 'Ready to upload straight to your Xbox Series X|S cloud.' : 'Saved and ready. Click Send straight to PS5 to transfer back.'}</small></div>
-         <div class="row">${isXbox ? xboxSendBtn : `<button class="btn primary vc-btn-ps5" data-act="go" data-view="send" data-no-i18n>${ic('send', 1)}Send straight to PS5</button>`}</div>`
+      ? `<div class="sum"><span id="pending-title">Edits ready to send</span>${slotLine(s)}<small>${isXbox ? 'Download a backup copy or upload straight to Xbox Series X|S cloud.' : 'Saved and ready. Download a dated copy to reuse later or send straight to PS5.'}</small></div>
+         <div class="row">${saveDownloadBtn}${isXbox ? xboxSendBtn : `<button class="btn primary vc-btn-ps5" data-act="go" data-view="send" data-no-i18n>${ic('send', 1)}Send straight to PS5</button>`}</div>`
       : isDirty
-      ? `<div class="sum"><span id="pending-title">${n === 1 ? '1 change not saved yet' : `${nf.format(n)} changes not saved yet`}</span>${slotLine(s)}<small>${isXbox ? 'Click Save &amp; Send to Xbox to upload directly, or Save edits to keep editing.' : (st.localEdit ? 'Save &amp; Send packs this save straight for your PS5, or Save edits keeps it on PC.' : 'Save &amp; Send encrypts through GarlicSaves and opens PS5 transfer automatically.')}</small></div>
+      ? `<div class="sum"><span id="pending-title">${n === 1 ? '1 change not saved yet' : `${nf.format(n)} changes not saved yet`}</span>${slotLine(s)}<small>${isXbox ? 'Save edits to keep working, save a dated copy to Downloads, or Save &amp; Send straight to Xbox.' : (st.localEdit ? 'Save edits to keep working, save a dated copy to Downloads, or Save &amp; Send to PS5.' : 'Save edits to keep working, save a dated copy to Downloads, or Save &amp; Send straight to PS5.')}</small></div>
          <div class="row"><button class="btn quiet" data-act="review" aria-expanded="${S.reviewOpen}">${S.reviewOpen ? 'Hide list' : 'Review'}</button>
            <button class="btn quiet" data-act="discard">Discard</button>${copyButton(st)}${saveAllButton(st, busy)}
-           <button class="btn" data-act="save" ${busy ? 'disabled' : ''}${saving ? ' aria-busy="true"' : ''}>${ic(saving ? 'spinner' : 'save')}${saving ? 'Saving…' : 'Save edits to this save'}</button>
+           <button class="btn" data-act="save" ${busy ? 'disabled' : ''}${saving ? ' aria-busy="true"' : ''}>${ic(saving ? 'spinner' : 'save')}${saving ? 'Saving…' : 'Save edits'}</button>
+           ${saveDownloadBtn}
            ${isXbox ? xboxSendBtn : ((!st.localEdit || direct) ? ps5SaveSendBtn : '')}</div>`
-      : `<div class="sum"><span id="pending-title">Edits saved &amp; ready</span>${slotLine(s)}<small>${n === 1 ? '1 change saved.' : `${n} changes saved.`} ${isXbox ? 'Click Send straight to Xbox to upload now.' : 'Click Send straight to PS5 to transfer back.'}</small></div>
+      : `<div class="sum"><span id="pending-title">Edits saved &amp; ready</span>${slotLine(s)}<small>${n === 1 ? '1 change saved.' : `${n} changes saved.`} Download a dated copy anytime, or send to your console.</small></div>
          <div class="row"><button class="btn quiet" data-act="review" aria-expanded="${S.reviewOpen}">${S.reviewOpen ? 'Hide list' : 'Review'}</button>${copyButton(st)}${saveAllButton(st, busy)}
+           ${saveDownloadBtn}
            ${isXbox ? xboxSendBtn : `<button class="btn primary vc-btn-ps5" data-act="go" data-view="send" data-no-i18n>${ic('send', 1)}Send straight to PS5</button>`}</div>`;
     const review = S.reviewOpen ? `<ul class="review">${list.map(c => `<li><span>${esc(c.label || 'Change')}</span><span>${esc(fmtChange(c.value))} to ${esc(fmtChange(c.newValue))}</span></li>`).join('')}</ul>` : '';
     const job = st.job || {};
@@ -17139,6 +17171,9 @@
     if (b.tagName === 'A') return;
     e.preventDefault();
     if (a === 'streamer-open') { window.VCStreamer?.openDialog(b, api); return; }
+    if (a === 'recent-open') { window.VCRecentSaves?.openDialog(b); return; }
+    if (a === 'recent-folder') { api('/api/recent-saves/open-folder', {}).catch(e => toast(e?.detail || 'Could not open Downloads folder.', 'bad')); return; }
+    if (a === 'vc-save-copy' || a === 'vc-save-download') { vcSaveFileCopy(a === 'vc-save-download'); return; }
     if (a === 'support') { openSupport('panel', b); return; }   // the masthead pill, the footer link, Help's button
     if (a === 'support-open') { supportPanel(); return; }       // the question's Support Vice Custom: the tip choices
     if (a === 'support-later' || a === 'support-close') { supportClose(); return; }
@@ -18692,6 +18727,31 @@
     S.mainKey = '';
     safely('main', renderMain);
     safely('w3d', w3dMarks);
+  });
+
+  function vcSaveFileCopy(alsoDownload) {
+    const s = slotOf(S.slot);
+    if (!s || running()) return;
+    if (dirty(s) && editCount(draftOf(s.file), s.file) > 0) {
+      pendingCopyAfterSave = {slot: s.file, download: !!alsoDownload};
+      saveCurrentSlot();
+    } else {
+      window.VCRecentSaves?.saveCopyNow(s.file, !!alsoDownload);
+    }
+  }
+  window.VCRecentSaves?.bind({
+    api,
+    toast,
+    hasUnsaved: () => dirtySlots(S.state || {}).length > 0,
+    onReopened: st => {
+      if (window.SGPlatformChoice?.getPlatform?.() === 'xbox') {
+        window.SGPlatformChoice.selectPlatform('playstation');
+      }
+      S.manualView = 'edit';
+      S.tab = 'overview';
+      S.mainKey = '';
+      onState(st);
+    },
   });
 
   // ------------------------------------------------------------ start

@@ -2033,3 +2033,265 @@ body.vc-streamer-nude [data-vc-sensitive="1"] {
   background: rgba(38, 230, 216, 0.22);
   color: #7ef7ee;
 }
+
+/* ==========================================================================
+   Vice Custom v1.1.10 - Persistent Save File Bar & Recent Saves Library
+   ========================================================================== */
+
+.vc-recent-pill {
+  border-color: rgba(255, 180, 67, 0.34) !important;
+  background: rgba(24, 20, 38, 0.84) !important;
+  color: #ffe3b0 !important;
+}
+.vc-recent-pill:hover {
+  border-color: rgba(255, 180, 67, 0.72) !important;
+  color: #ffffff !important;
+}
+.vc-recent-cnt {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 0.70rem;
+  font-weight: 800;
+  background: linear-gradient(135deg, #ffb443, #ff5e5b);
+  color: #0b0e1a;
+}
+
+/* Persistent Save / Download Copy bar in Editor hero & sticky section header */
+.vc-save-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.vc-save-toolbar .vc-st-hint {
+  font-size: 0.80rem;
+  color: #9cb0d4;
+  margin-left: auto;
+}
+.vc-en-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.vc-en-acts .vc-en-find {
+  margin-left: 0;
+}
+.vc-btn-save-copy {
+  border-color: rgba(255, 180, 67, 0.48) !important;
+  background: linear-gradient(135deg, rgba(255, 180, 67, 0.20), rgba(255, 94, 91, 0.16)) !important;
+  color: #ffe8bd !important;
+}
+.vc-btn-save-copy:hover:not(:disabled) {
+  border-color: rgba(255, 180, 67, 0.85) !important;
+  color: #ffffff !important;
+  box-shadow: 0 6px 18px rgba(255, 180, 67, 0.20);
+}
+
+/* Recent Saves & Downloads Modal */
+.vc-recent-dlg {
+  max-width: 720px;
+  width: min(720px, calc(100vw - 24px));
+}
+.vc-recent-box {
+  display: grid;
+  gap: 14px;
+}
+.vc-rs-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.vc-rs-head > div {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+.vc-rs-head > button {
+  flex-shrink: 0;
+}
+.vc-rs-head h2 {
+  margin: 0;
+  font-size: 1.35rem;
+}
+.vc-rs-head .detail {
+  margin: 4px 0 0;
+  color: #a6b7d6;
+}
+.vc-rs-dir {
+  margin: 0;
+  font-size: 0.80rem;
+  color: #9cb0d4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.vc-rs-dir code,
+.vc-rs-path code {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.76rem;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #cfe4ff;
+  word-break: break-all;
+}
+.vc-rs-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.vc-rs-tab {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  background: rgba(14, 20, 38, 0.82);
+  color: #b7c8e6;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.vc-rs-tab.is-on {
+  border-color: rgba(38, 230, 216, 0.72);
+  background: rgba(38, 230, 216, 0.16);
+  color: #8afcf3;
+}
+.vc-rs-tab .n {
+  opacity: 0.75;
+  font-size: 0.76rem;
+}
+.vc-rs-scroll {
+  max-height: min(56vh, 460px);
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.vc-rs-empty {
+  padding: 20px;
+  border-radius: 14px;
+  background: rgba(8, 12, 24, 0.72);
+  border: 1px dashed rgba(255, 255, 255, 0.14);
+  text-align: center;
+}
+.vc-rs-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.vc-rs-card {
+  display: grid;
+  gap: 8px;
+  padding: 13px 15px;
+  border-radius: 14px;
+  background: rgba(10, 15, 30, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+}
+.vc-rs-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.vc-rs-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+.vc-rs-badge {
+  font-size: 0.70rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+.vc-rs-badge.is-ps5 {
+  background: rgba(56, 189, 248, 0.18);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: #7dd3fc;
+}
+.vc-rs-badge.is-xbox {
+  background: rgba(62, 232, 139, 0.18);
+  border: 1px solid rgba(62, 232, 139, 0.45);
+  color: #6df5aa;
+}
+.vc-rs-badge.is-copy {
+  background: rgba(255, 180, 67, 0.18);
+  border: 1px solid rgba(255, 180, 67, 0.45);
+  color: #ffd384;
+}
+.vc-rs-badge.is-wip {
+  background: rgba(167, 139, 250, 0.18);
+  border: 1px solid rgba(167, 139, 250, 0.45);
+  color: #d8c7ff;
+}
+.vc-rs-slot {
+  font-weight: 800;
+  color: #ffffff;
+  font-size: 0.90rem;
+}
+.vc-rs-file,
+.vc-rs-size {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.76rem;
+  color: #9bb0d4;
+}
+.vc-rs-date {
+  font-size: 0.78rem;
+  color: #a9bcde;
+}
+.vc-rs-mission {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #e6efff;
+}
+.vc-rs-changes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.vc-rs-changes > span {
+  font-size: 0.74rem;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #bdd0f0;
+}
+.vc-rs-path {
+  font-size: 0.76rem;
+  color: #94a8cb;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.vc-rs-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  padding-top: 2px;
+}
+.vc-rs-del {
+  margin-left: auto;
+  color: #ff9c9a !important;
+}
