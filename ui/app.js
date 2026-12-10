@@ -30,7 +30,7 @@
     pair: ['texture-sunset-palms-1600.webp', '50% 50%'], download: ['extra-vice-city-sign-1600.webp', '40% 70%'],
     edit: ['texture-night-city-1600.webp', '50% 62%'], send: ['place-port-gellhorn-1600.webp', '30% 40%']};
   // the Edit step's sections, as round buttons: [tab, name, icon]; Overview shows Lucia, Jason and the bank
-  const SECTIONS = [['overview', 'Overview', 'gauge'], ['money', 'Money', 'cash'], ['ammo', 'Guns and ammo', 'gun'], ['consumables', 'Consumables', 'health'], ['wardrobe', 'Wardrobe and gear', 'shirt'], ['garage', 'Garage', 'car'], ['stats', 'Stats', 'stats'],
+  const SECTIONS = [['overview', 'Overview', 'gauge'], ['money', 'Money', 'cash'], ['ammo', 'Guns, ammo & consumables', 'gun'], ['wardrobe', 'Wardrobe and gear', 'shirt'], ['garage', 'Garage', 'car'], ['stats', 'Stats', 'stats'],
     ['completion', 'Completion', 'checklist'], ['world', 'World', 'world'], ['teleport', 'Teleport', 'pin'], ['all', 'All stats', 'search'], ['data', 'Save data', 'data'], ['trophies', 'Trophies', 'trophy'],
     ['fix', 'Fix a problem', 'wrench']];
   // 1.53.0: the Edit step opens on what people come to do, not on the save's parts (players asked where things live:
@@ -40,22 +40,23 @@
   const TASKS = [
     ['money', 'Money', 'Bank, Family Savings, pocket cash, bed stash and BuckMe deposits.', 'cash', 'money', '', ['money']],
     ['clothes', 'Wardrobe & outfits', 'Unlock clothing, saved outfits, outfit editor, hair and tattoos.', 'shirt', 'wardrobe', 'clothing', ['wardrobe']],
-    ['guns', 'Guns & ammo', 'Refill ammo, add weapons, standouts, finishes and weapon parts.', 'gun', 'ammo', '', ['ammo']],
-    ['consumables', 'Consumables', 'Adrenaline, Zombix, Cigarettes, Cigar, Vape and pocket refills.', 'health', 'consumables', '', ['consumables']],
+    ['guns', 'Guns, ammo & items', 'Add or remove any weapon, refill ammo, max consumables, standouts and finishes.', 'gun', 'ammo', '', ['ammo']],
     ['cars', 'Cars & garages', 'Add and tune vehicles, custom plates, car trunks and garages.', 'car', 'garage', '', ['garage']],
     ['people', 'Lucia & Jason', 'Skill levels, health, armour, criminal profile, map and radio.', 'world', 'world', '', ['world']],
+    ['teleport', 'Teleport', 'Drop a pin on the 3D Leonida map, pick a landmark, or set X, Y, Z.', 'pin', 'teleport', '', ['teleport']],
     ['complete', '100% & trophies', 'The 100% checklist, collectibles, medals, events and trophies.', 'checklist', 'completion', '', ['completion', 'trophies']],
     ['fix', 'Fix a problem', 'Stuck shops, broken wardrobes, hideouts or unspendable cash.', 'wrench', 'fix', '', []]];
-  const MORE_TOOLS = ['stats', 'teleport', 'trophies', 'all', 'data'];
+  const MORE_TOOLS = ['stats', 'trophies', 'all', 'data'];
   // weapon and vehicle pictures (art/pictures.js, from the art manifests; credited in the Credits view and art/CREDITS.md)
   const ART = window.SG_ART || {weapons: {}, vehicles: {}, credits: {weapons: [], vehicles: []}};
   const WEAPON_BY_NAME = Object.fromEntries(Object.values(ART.weapons).map(w => [w[0].toLowerCase(), w]));
   const weaponArt = (spec, label) => ART.weapons[spec] || WEAPON_BY_NAME[String(label || '').toLowerCase()];
   // a weapon's picture, by its weaponspec or else by the name the page shows; without one, a matching class icon
-  const weaponIcon = spec => /^weaponspec_melee_/.test(spec || '') ? 'knife' : /^weaponspec_thrown_/.test(spec || '') ? 'grenade' : 'gun';
+  const weaponIcon = (spec, label) => /^weaponspec_melee_/.test(spec || '') || /knife|switchblade|cleaver|machete|bat|crowbar|shovel|spade|hammer|mallet|wrench|pipe|cue|club/i.test(label || '') ? 'knife'
+    : /^weaponspec_thrown_/.test(spec || '') || /grenade|bomb|molotov/i.test(label || '') ? 'grenade' : 'gun';
   const weaponPic = (spec, label) => {
     const w = weaponArt(spec, label);
-    return w ? `<img src="art/weapons/${esc(w[1])}" width="${w[2]}" height="${w[3]}" alt="" loading="lazy" decoding="async">` : ic(weaponIcon(spec));
+    return w ? `<img src="art/weapons/${esc(w[1])}" width="${w[2]}" height="${w[3]}" alt="" loading="lazy" decoding="async">` : ic(weaponIcon(spec, label));
   };
   const OWNER = {0: 'Total', 1: 'Lucia', 2: 'Jason'};
   const MONEY_GROUP = '$0x97232209';
@@ -819,6 +820,7 @@
     slot: null, tab: 'overview', detail: {}, stats: {}, comp: {}, trophies: {}, world: {}, sd: {}, stuntSel: {}, stuntKeys: {}, drafts: {}, sig: '', deleted: false, reviewOpen: false,
     preview: {}, compExp: {}, keep: {}, items: {}, catalog: null, garments: null, outfitArt: null,
     gunsExp: null,
+    arm: {sub: 'weapons', who: 'lucia', q: '', cat: 'all', loc: 'all'},
     wd: {who: 'lucia', sub: 'clothing', cat: 'tops', gearCat: 'weapons', q: '', gun: null, partKind: '', game: false, story: false, watch: false, view: 'grid', ofQ: '', ofFilter: 'all', ofOpen: {}, limit: 120},
     garage: {}, ga: {q: '', cls: '', seen: false, view: 'grid', limit: 60, exp: null, target: null, replaceFor: null, moveFor: '', open: {},
                      sub: 'mine', mineQ: '', garageKey: '', looseFilter: '', propFilter: 'all',
@@ -3257,7 +3259,7 @@
   }
   // inside a section: back to the tasks, and every section as a chip (the same tabs as before, smaller); the bar stays at
   // the top of the window while the section scrolls, with the save's slot and mission, so the save is always in view
-  const NAV_SHORT = {ammo: 'Guns & Ammo', wardrobe: 'Wardrobe', completion: '100%', all: 'All Stats', data: 'Save Data', fix: 'Fix'};
+  const NAV_SHORT = {ammo: 'Guns & Items', wardrobe: 'Wardrobe', completion: '100%', all: 'All Stats', data: 'Save Data', fix: 'Fix'};
   function sectionNav(sel) {
     const s = slotOf(S.slot);
     return `<div class="edit-nav vc-cmd-dock" data-edit-nav>
@@ -3290,7 +3292,7 @@
     if (d.failed) return failed(d.failed);
     if (S.tab === 'all' && S.stats[s.file]?.failed) return failed(S.stats[s.file].failed);
     if (S.tab === 'ammo') return panelAmmo(s, d);
-    if (S.tab === 'consumables') return panelConsumables(s, d);
+    if (S.tab === 'consumables') { S.tab = 'ammo'; S.arm.sub = 'consumables'; return panelAmmo(s, d); }
     if (S.tab === 'stats') return panelStats(s, d);
     if (S.tab === 'data') return S.sd[s.file]?.failed ? failed(S.sd[s.file].failed) : S.sd[s.file] ? panelData(s) : loading('Reading this save…');
     if (S.tab === 'world') return S.world[s.file]?.failed ? failed(S.world[s.file].failed) : S.world[s.file] ? panelWorld(s) : loading('Reading this save…');
@@ -3504,10 +3506,12 @@
   const worldCount = w => Object.entries(w || {}).reduce((n, [k, v]) => n + (k === 'lucia' || k === 'jason' ? Object.keys(v || {}).length
     : k === 'levels' || k === 'growth' ? Object.values(v || {}).reduce((m, c) => m + Object.keys(c || {}).length, 0)
     : k === 'contacts' ? (v?.restore || []).length + (v?.add || []).length : 1), 0);
-  // guns to add or copy: {lucia?: [ids], jason?: [ids], experimental?: {lucia?: [...], jason?: [...]}, copy?: {lucia?: [...], jason?: [...]}}
+  // guns to add, copy or remove: {lucia?: [ids], jason?: [ids], experimental?: {...}, copy?: {...}, remove?: {...}}
   const gunPicksOf = (g, who) => [...(Array.isArray(g?.[who]) ? g[who] : []),
     ...(Array.isArray(g?.experimental?.[who]) ? g.experimental[who] : []),
     ...(Array.isArray(g?.copy?.[who]) ? g.copy[who] : [])];
+  const gunRemoveOf = (g, who) => Array.isArray(g?.remove?.[who]) ? g.remove[who] : [];
+  const gunRemoveCount = g => ['lucia', 'jason'].reduce((n, w) => n + gunRemoveOf(g, w).length, 0);
   // the Guns tab's Experimental switch (1.53.0): an added gun isn't in the weapon wheel but in the car's trunk, where the
   // game keeps every gun a character owns and doesn't carry (PS5 test, round 4); grenades and sticky bombs go to the wheel.
   // Anything that adds a gun row the character doesn't have (the lists, More guns, Copy guns, Everything's guns, and
@@ -3529,7 +3533,7 @@
   const armoryCount = g => ARMORY.filter(k => k !== 'named' && armoryOn(g, k)).length;
   // legendary weapons (reward and ex-con kits, guns.py): {legendary: {lucia?: [kit ids], jason?: [...]}}, not guns themselves
   const legendaryCount = g => ['lucia', 'jason'].reduce((n, w) => n + (Array.isArray(g?.legendary?.[w]) ? g.legendary[w].length : 0), 0);
-  const gunCount = g => ['lucia', 'jason'].reduce((n, w) => n + gunPicksOf(g, w).length, 0) + armoryCount(g) + legendaryCount(g)
+  const gunCount = g => ['lucia', 'jason'].reduce((n, w) => n + gunPicksOf(g, w).length, 0) + gunRemoveCount(g) + armoryCount(g) + legendaryCount(g)
     + (Array.isArray(g?.standout) ? g.standout.length : 0);
   const editCount = (d, file) => Object.keys(d.money).length + Object.keys(d.ammo).length + Object.keys(d.stats).length + worldCount(d.world)
                          + Object.keys(d.raw || {}).length + compCount(d.completion, file) + gunCount(d.guns) + wdCount(d.items) + rmCount(d.removeItems) + rcCount(d.removeClothes) + (d.fixVariants ? 1 : 0) + gaCount(d.garage)
@@ -3541,7 +3545,7 @@
   const gunsKey = g => {
     const out = {};
     for (const w of ['lucia', 'jason']) if (Array.isArray(g?.[w]) && g[w].length) out[w] = [...g[w]].sort();
-    for (const k of ['experimental', 'copy', 'legendary']) { const sub = mapListKey(g?.[k]); if (Object.keys(sub).length) out[k] = sub; }
+    for (const k of ['experimental', 'copy', 'legendary', 'remove']) { const sub = mapListKey(g?.[k]); if (Object.keys(sub).length) out[k] = sub; }
     for (const k of ARMORY) if (armoryOn(g, k)) out[k] = g[k];
     if (Array.isArray(g?.standout) && g.standout.length) out.standout = [...g.standout].sort();
     return stable(out);
@@ -3947,25 +3951,172 @@
     renderPending(); renderCounts();
   }
 
-  // ---- ammo
-  // 1.53.0 (rd3): the section opens with Fill all ammo and how full each character is; each ammo type is a card of one
-  // size (what the save holds now, the box, Full); the weapons carried fold away, grouped by type
-  function panelAmmo(s, d) {
+  // ---- Unified Guns, Ammo & Consumables Studio (v1.1.21)
+  const ARM_CATS = [
+    ['all', 'All'], ['pistol', 'Pistols'], ['smg', 'SMGs'], ['shotgun', 'Shotguns'],
+    ['rifle', 'Rifles'], ['sniper', 'Snipers'], ['heavy', 'Heavy'],
+    ['melee', 'Melee'], ['thrown', 'Thrown'], ['tool', 'Tools'],
+  ];
+  const ARM_LOCS = [
+    ['all', 'All locations'], ['wheel', 'Weapon Wheel'], ['armory', 'Armory / Trunk'],
+    ['trunk_stash', 'Vehicle Stash'], ['tool', 'Story Tools'],
+  ];
+  function armoryFilterItem(g, q, cat) {
+    if (cat && cat !== 'all' && (g.category || 'other') !== cat) return false;
+    if (!q) return true;
+    const hay = `${g.label || ''} ${g.kind || ''} ${g.name || ''} ${g.id || ''} ${g.locationLabel || ''}`.toLowerCase();
+    return q.split(/\s+/).filter(Boolean).every(w => hay.includes(w));
+  }
+  function armoryWeaponsBody(s, d) {
+    const G = d.guns, picks = draftOf(s.file).guns || {};
+    if (!G) return '<div class="callout">This part of the save can’t be read yet.</div>';
+    const who = S.arm.who === 'jason' ? 'jason' : 'lucia';
+    const c = (G.characters || []).find(x => x.key === who);
+    if (!c) return '<div class="callout">Character weapons could not be read.</div>';
+    if (c.problem) return mg3Problem('guns-read', esc(ERR['save_' + c.problem] || ERR.save_layout_changed), '');
+    const q = (S.arm.q || '').trim().toLowerCase();
+    const cat = S.arm.cat || 'all';
+    const loc = S.arm.loc || 'all';
+    const otherName = who === 'lucia' ? 'Jason' : 'Lucia';
+
+    const remSet = new Set(gunRemoveOf(picks, who));
+    const heldAll = c.held || [];
+    const heldFiltered = heldAll.filter(g => (loc === 'all' || g.location === loc) && armoryFilterItem(g, q, cat));
+    const locCounts = {all: heldAll.length, wheel: 0, armory: 0, trunk_stash: 0, tool: 0};
+    for (const h of heldAll) if (h.location in locCounts) locCounts[h.location]++;
+
+    const locPills = `<div class="vc-arm-locpills" role="group" aria-label="Storage location">${ARM_LOCS.map(([k, lbl]) =>
+      `<button type="button" class="vc-arm-pill${loc === k ? ' is-on' : ''}" data-act="arm-loc" data-loc="${k}" aria-pressed="${loc === k}">${lbl} <span class="fig">${nf.format(locCounts[k] || 0)}</span></button>`
+    ).join('')}</div>`;
+
+    const attachTag = g => g.attach === 'holster' ? 'Holster' : g.attach === 'back' ? 'Back' : g.attach === 'pocket' ? 'Pocket' : '';
+    const heldCards = heldFiltered.length ? `<ul class="vc-wgrid" data-no-i18n>${heldFiltered.map(g => {
+      const w = weaponArt(g.name, g.label);
+      const isRem = remSet.has(g.id);
+      const pic = w
+        ? `<button type="button" class="vc-wpic is-zoom" data-act="art-preview" data-kind="weapon" data-src="art/weapons/${esc(w[1])}" data-title="${esc(g.label)}" data-sub="${esc(g.locationLabel || '')}" aria-label="${esc(T(`Preview ${g.label}`))}">${weaponPic(g.name, g.label)}</button>`
+        : `<span class="vc-wpic is-fallback">${weaponPic(g.name, g.label)}</span>`;
+      const metaBits = [
+        g.kind || '',
+        g.kits ? `${g.kits} ${g.kits === 1 ? 'kit' : 'kits'}` : '',
+        g.parts ? `${g.parts} ${g.parts === 1 ? 'part' : 'parts'}` : '',
+      ].filter(Boolean).join(' · ');
+      const att = attachTag(g);
+      const locBadge = `<span class="vc-wloc vc-wloc--${esc(g.location)}" title="Location 0x${esc(g.locHex)} · Slot 0x${esc(g.slotHex)}">${esc(g.locationLabel)}${att ? ` (${att})` : ''}</span>`;
+      const actBtn = g.removable
+        ? (isRem
+          ? `<button type="button" class="btn small quiet vc-wact is-undo" data-act="gun-rem-toggle" data-who="${who}" data-id="${esc(g.id)}">${ic('restore')}Undo</button>`
+          : `<button type="button" class="btn small quiet vc-wact is-rem" data-act="gun-rem-toggle" data-who="${who}" data-id="${esc(g.id)}">${ic('trash')}Remove</button>`)
+        : `<span class="vc-wlock" title="Story gear tied to character progress">${ic('lock')}Story tool</span>`;
+      return `<li class="vc-wcard${isRem ? ' is-removing' : ''}">
+        <div class="vc-wcard-top">${pic}<div class="vc-wcard-info"><span class="vc-wname">${esc(g.label)}</span><span class="vc-wmeta">${esc(metaBits || 'Bare weapon')} <code class="vc-whex">0x${esc(g.id)}</code></span></div></div>
+        <div class="vc-wcard-foot">${locBadge}${isRem ? '<span class="vc-wtag is-rem">Will remove</span>' : ''}${actBtn}</div></li>`;
+    }).join('')}</ul>` : `<p class="vc-arm-empty">${q || cat !== 'all' || loc !== 'all' ? 'No owned weapons match this filter.' : `${esc(c.name)} holds no weapons in this save.`}</p>`;
+
+    const finishOnlyWarn = (c.finishOnly || []).length ? `<div class="callout danger guns-finish-only vc-arm-warn" role="note">
+      <div class="vc-arm-warn-h"><strong>${esc(c.name)}: ${c.finishOnly.length === 1 ? '1 finish-only weapon may not show in the game' : `${nf.format(c.finishOnly.length)} finish-only weapons may not show in the game`}</strong>
+        <button type="button" class="btn small" data-act="gun-rem-finishonly" data-who="${who}">${ic('trash')}Queue removal for broken ${c.finishOnly.length === 1 ? 'gun' : 'guns'}</button></div>
+      <p>Added by an older editor without a standard kit. Remove ${c.finishOnly.length === 1 ? 'it' : 'them'} here, save, and re-add cleanly with standard shop parts.</p>
+      <ul class="weapons">${c.finishOnly.map(g => gunTile(g)).join('')}</ul></div>` : '';
+
+    const warnBlocks = [
+      finishOnlyWarn,
+      c.left?.length ? mg3Problem('guns-left', `<span>${c.left.length === 1 ? '1 weapon has ammo only without a weapon row:' : `${nf.format(c.left.length)} weapons have ammo only without a weapon row:`}</span> <span class="mg3-names" data-no-i18n>${esc(c.left.map(g => g.label).filter(Boolean).join(', '))}</span>`, 'Pick up or buy it in the game, save, and reload here.') : '',
+      c.items > (G.itemLimit ?? 4095) ? mg3Problem('guns-slots', `Inventory uses ${nf.format(c.items)} of ${nf.format(G.itemMax ?? 5328)} max slots.`, 'Remove unwanted weapons or add fewer finishes if you get close to the limit.') : '',
+    ].filter(Boolean).join('');
+
+    const ownedCard = `<section class="vc-arm-card vc-arm-owned" aria-labelledby="vc-arm-owned-h">
+      <div class="vc-arm-card-h">
+        <div><h3 id="vc-arm-owned-h">Owned &amp; stored weapons <span class="vc-arm-badge fig">${nf.format(heldAll.length)}</span></h3>
+          <p class="vc-arm-sub">Every weapon in ${esc(c.name)}’s weapon wheel, armory, car trunk and vehicle stash. Click Remove on any weapon to strip it and its parts cleanly.</p></div>
+        <div class="vc-arm-card-acts">
+          ${remSet.size ? `<span class="vc-arm-qtag is-rem">${nf.format(remSet.size)} removing</span><button type="button" class="btn small quiet" data-act="gun-rem-clear" data-who="${who}">Clear removals</button>` : ''}
+        </div>
+      </div>
+      ${locPills}${heldCards}
+    </section>`;
+
+    // Addable weapons (Verified + More/Catalog + Copy from other character), always visible!
+    const renderAddGroup = (mode, title, badgeHtml, lead, list) => {
+      const picked = new Set(gunModeList(picks, mode, who));
+      const shown = list.filter(g => armoryFilterItem(g, q, cat));
+      if (!list.length) return '';
+      const cards = shown.length ? `<ul class="vc-wgrid vc-wgrid--add" data-no-i18n>${shown.map(g => {
+        const on = picked.has(g.id);
+        const w = weaponArt(g.name, g.label);
+        const pic = w
+          ? `<button type="button" class="vc-wpic is-zoom" data-act="art-preview" data-kind="weapon" data-src="art/weapons/${esc(w[1])}" data-title="${esc(g.label)}" data-sub="${esc(g.kind || '')}" aria-label="${esc(T(`Preview ${g.label}`))}">${weaponPic(g.name, g.label)}</button>`
+          : `<span class="vc-wpic is-fallback">${weaponPic(g.name, g.label)}</span>`;
+        const arrive = g.arrives === 'wheel' ? 'Weapon Wheel' : 'Car Trunk';
+        const meta = [g.kind || '', g.ammo ? `×${nf.format(g.ammo)}` : '', mode === 'copy' && g.parts ? `${nf.format(g.parts)} parts` : '', `${g.rows} ${g.rows === 1 ? 'slot' : 'slots'}`].filter(Boolean).join(' · ');
+        return `<li class="vc-wcard vc-wcard--add${on ? ' is-adding' : ''}">
+          <div class="vc-wcard-top">${pic}<div class="vc-wcard-info"><span class="vc-wname">${esc(g.label)}</span><span class="vc-wmeta">${esc(meta)} <code class="vc-whex">0x${esc(g.id)}</code></span></div></div>
+          <div class="vc-wcard-foot"><span class="vc-wloc vc-wloc--${g.arrives === 'wheel' ? 'wheel' : 'armory'}">${arrive}</span>
+            <button type="button" class="btn small ${on ? 'primary' : ''} vc-wact is-add" data-act="gun-add-toggle" data-who="${who}" data-gun-mode="${mode}" data-id="${esc(g.id)}" aria-pressed="${on}">${ic(on ? 'check' : 'plus')}${on ? 'Queued' : 'Add'}</button></div></li>`;
+      }).join('')}</ul>` : `<p class="vc-arm-empty">No ${title.toLowerCase()} match this search or category.</p>`;
+      return `<div class="vc-arm-addgrp">
+        <div class="vc-arm-addgrp-h">
+          <div class="vc-arm-addgrp-l"><h4>${esc(title)} <span class="vc-arm-badge fig">${nf.format(list.length)}</span></h4>${badgeHtml}<span class="vc-arm-sum" data-gun-sum="${mode}:${who}">${esc(gunSum(c, picks, mode))}</span></div>
+          <div class="vc-arm-card-acts">
+            <button type="button" class="btn small" data-act="guns-all" data-gun-mode="${mode}" data-who="${who}" ${picked.size === list.length ? 'disabled' : ''}>Add all</button>
+            <button type="button" class="btn small quiet" data-act="guns-none" data-gun-mode="${mode}" data-who="${who}" ${picked.size ? '' : 'disabled'}>Clear</button>
+          </div>
+        </div>
+        ${lead ? `<p class="vc-arm-sub">${esc(lead)}</p>` : ''}
+        ${cards}
+      </div>`;
+    };
+
+    const totalMissing = (c.offered?.length || 0) + (c.experimental?.length || 0) + (c.copyable?.length || 0);
+    const addGroups = [
+      renderAddGroup('verified', 'Shop & story weapons', riskTag('tested'), 'Default kits and shop parts tested on PS5. Added firearms go to the car trunk; grenades and sticky bombs go to the weapon wheel.', c.offered || []),
+      renderAddGroup('experimental', 'More weapons, melee & catalog', riskTag('experimental'), 'Additional firearms, launchers, knives, melee weapons and tools from the item catalog and save database.', c.experimental || []),
+      renderAddGroup('copy', `Copy from ${otherName}`, riskTag('experimental'), `Copies customized guns ${otherName} owns (with their kits, camos and attachments) over to ${c.name}.`, c.copyable || []),
+    ].filter(Boolean).join('');
+
+    const addCard = `<section class="vc-arm-card vc-arm-add" aria-labelledby="vc-arm-add-h">
+      <div class="vc-arm-card-h">
+        <div><h3 id="vc-arm-add-h">Add missing weapons <span class="vc-arm-badge fig">${nf.format(totalMissing)}</span></h3>
+          <p class="vc-arm-sub">Added guns land in your car’s trunk and weapon locker (free slots left for ${esc(c.name)}: <b class="fig">${nf.format(c.itemsFree ?? 0)}</b>). Thrown weapons arrive straight in the weapon wheel with ammo.</p></div>
+      </div>
+      ${addGroups || `<p class="vc-arm-empty is-ok">${ic('check-circle')} ${esc(c.name)} already owns every addable weapon in the catalog!</p>`}
+    </section>`;
+
+    return `${warnBlocks}${ownedCard}${addCard}`;
+  }
+
+  function armoryWeaponsRoom(s, d) {
+    const G = d.guns, picks = draftOf(s.file).guns || {};
+    const who = S.arm.who === 'jason' ? 'jason' : 'lucia';
+    const charTabs = (G?.characters || []).map(c => {
+      const addN = gunPicksOf(picks, c.key).length, remN = gunRemoveOf(picks, c.key).length;
+      const badge = (addN + remN) ? `<span class="vc-arm-ctag">${addN ? `+${addN}` : ''}${addN && remN ? ' / ' : ''}${remN ? `-${remN}` : ''}</span>` : '';
+      return `<button type="button" class="vc-arm-char${who === c.key ? ' is-on' : ''} vc-arm-char--${c.key}" data-act="arm-who" data-who="${c.key}" aria-pressed="${who === c.key}">
+        ${person(c.key, c.name)}<span class="vc-arm-ccount fig">${nf.format((c.held || []).length)} owned</span>${badge}</button>`;
+    }).join('');
+    const catPills = `<div class="vc-arm-cats" role="group" aria-label="Weapon category">${ARM_CATS.map(([k, lbl]) =>
+      `<button type="button" class="vc-arm-cat${(S.arm.cat || 'all') === k ? ' is-on' : ''}" data-act="arm-cat" data-cat="${k}" aria-pressed="${(S.arm.cat || 'all') === k}">${lbl}</button>`
+    ).join('')}</div>`;
+    return `<div class="vc-arm-room">
+      <div class="vc-arm-toolbar">
+        <div class="vc-arm-chars" role="group" aria-label="Character">${charTabs}</div>
+        <label class="vc-arm-search">${ic('search')}<span class="vh">Search weapons</span>
+          <input type="search" value="${esc(S.arm.q || '')}" placeholder="Search any gun, knife, launcher or hex ID…" data-arm-q autocomplete="off" spellcheck="false"></label>
+      </div>
+      ${catPills}
+      <div id="vc-arm-weapons-body">${armoryWeaponsBody(s, d)}</div>
+    </div>`;
+  }
+
+  function armoryAmmoRoom(s, d) {
     const dm = draftOf(s.file).ammo || {}, cur = a => dm[`${a.inv}:${a.idx}`]?.newValue ?? a.value;
-    const by = inv => d.ammo.filter(a => a.inv === inv);
+    const by = inv => (d.ammo || []).filter(a => a.inv === inv);
     const toFill = inv => by(inv).filter(a => a.full && cur(a) < a.full).length;
     const status = inv => { const n = toFill(inv); return !n ? 'All ammo full' : n === 1 ? '1 type below full' : `${nf.format(n)} types below full`; };
-    const totalWeapons = (d.weapons || []).length;
-    const luciaW = (d.weapons || []).filter(w => w.inv === 0).length;
-    const jasonW = (d.weapons || []).filter(w => w.inv === 1).length;
-    const any = toFill(0) + toFill(1);
     const block = (inv, who) => {
       const rows = by(inv);
       if (!rows.length) return '';
       const keyName = inv ? 'jason' : 'lucia';
-      const carried = (d.weapons || []).filter(w => w.inv === inv), named = carried.filter(w => w.label), unnamed = carried.length - named.length;
-      const fold = carried.length ? `<details class="plat-more mg3-carried" data-keep="mg3Carried-${inv}" ${S.keep['mg3Carried-' + inv] ? 'open' : ''}><summary><span class="pm-text"><span>Weapons carried</span><span class="mg3-count">${nf.format(carried.length)}</span></span></summary>
-          <div class="plat-more-body">${mg3Grouped(named, w => w.name, gunTile, 'weapons', `mg3-c${inv}`)}${unnamed ? `<p class="note">${unnamed === 1 ? '1 more isn’t identified yet.' : `${nf.format(unnamed)} more aren’t identified yet.`}</p>` : ''}</div></details>` : '';
       const cards = rows.map(a => {
         const id = `mg3-a-${a.inv}-${a.idx}`;
         const key = `${a.inv}:${a.idx}`, nowV = cur(a), cap = a.full || a.max || 1;
@@ -3986,26 +4137,114 @@
           <div class="vc-armory-who-l"><h3 id="mg3-ammo-${inv}">${person(keyName, who)}</h3><span class="vc-armory-pill${toFill(inv) ? '' : ' is-ok'}">${status(inv)}</span></div>
           <div class="head-actions"><button class="btn small" data-act="fillall" data-scope="ammo-${inv}" ${toFill(inv) ? '' : 'disabled'}>Refill all ${who}</button></div>
         </div>
-        <div class="mg3-cards">${cards}</div>${fold}</section>`;
+        <div class="mg3-cards">${cards}</div></section>`;
     };
-    const kpis = d.ammo.length ? `<div class="vc-armory-kpis" data-no-i18n>
-        <div class="vc-mkpi is-bank"><span>Ammo Types</span><b class="fig">${nf.format(d.ammo.length)}</b><small>Lucia ${nf.format(by(0).length)} · Jason ${nf.format(by(1).length)}</small></div>
-        <div class="vc-mkpi ${any ? 'is-pend' : 'is-cash'}"><span>Needs Refill</span><b class="fig">${any ? nf.format(any) : 'All Full'}</b><small>${any ? 'Ready for 1-click fill' : 'Every load topped up'}</small></div>
-        <div class="vc-mkpi is-net"><span>Weapons Carried</span><b class="fig">${nf.format(totalWeapons)}</b><small>Lucia ${nf.format(luciaW)} · Jason ${nf.format(jasonW)}</small></div>
-        <div class="vc-mkpi vc-armory-status-kpi"><span>Status</span><ul class="mg3-status vc-armory-status" id="mg3-ammo-status" tabindex="-1">${[[0, 'lucia', 'Lucia'], [1, 'jason', 'Jason']].filter(([inv]) => by(inv).length).map(([inv, k, n]) => `<li>${person(k, n)}<span>${status(inv)}</span></li>`).join('')}</ul></div>
-      </div>` : '';
+    return `<div class="vc-arm-room">
+      ${(d.ammo || []).length ? block(0, 'Lucia') + block(1, 'Jason') : empty('Neither character is carrying ammo in this save.', 'ammo')}
+      <section class="vc-arm-card vc-arm-mammo">
+        <div class="vc-arm-card-h"><div><h3>Missing ammo types</h3><p class="vc-arm-sub">Add ammo types Lucia or Jason don’t have yet (including Grenade Launcher, RPG, Flare Gun, Coil Shocker &amp; Speargun).</p></div></div>
+        ${missingAmmoSection(s, d)}
+      </section>
+    </div>`;
+  }
+
+  function armoryHexCard() {
+    return `<details class="plat-more vc-arm-hex" data-keep="armHexRef" ${S.keep.armHexRef ? 'open' : ''}>
+      <summary><span class="pm-text"><span>Armory, Car Trunk &amp; Weapon Wheel Hex Reference</span><span class="vc-arm-badge">GTA VI</span></span></summary>
+      <div class="plat-more-body">
+        <p class="note">Exact GTA VI inventory hashes verified from real PS5 saves and <code>gta6-hash-database-1.0.0</code> (Inventory section <code>0xd3f59a5e</code>).</p>
+        <div class="vc-hex-table-wrap"><table class="vc-hex-table" data-no-i18n>
+          <thead><tr><th>Purpose</th><th>Hex Code</th><th>Internal Name / Notes</th></tr></thead>
+          <tbody>
+            <tr><td>Lucia / Jason Inventories</td><td><code>0xc0000002</code> / <code>0xc0000003</code></td><td>InventoryId (<code>$0x3e226822</code>) in <code>$0x789bdd41</code></td></tr>
+            <tr><td>Vehicle Storage Inventories</td><td><code>0xb0000001</code> .. <code>0xb0000016</code></td><td>Personal vehicle trunk containers</td></tr>
+            <tr><td>Weapons List (List 3)</td><td><code>$0xc500ddf4</code></td><td>14-column table holding every weapon row</td></tr>
+            <tr><td>Weapon Container</td><td><code>0x7a2bba25</code> @ <code>0x5ff915fb</code></td><td><code>weapon_container</code> @ <code>slotid_weapon_container</code></td></tr>
+            <tr><td>Owned Weapons Slot</td><td><code>0x7a78c04d</code></td><td><code>slotid_owned_weapons_0</code> (Armory, Car Trunk &amp; Wheel)</td></tr>
+            <tr><td>Picked-Up / Thrown Slot</td><td><code>0x1d2757a5</code></td><td><code>slotid_unowned_weapons_0</code> (Grenades, Molotovs, found melee)</td></tr>
+            <tr><td>Vehicle Trunk Stash Slot</td><td><code>0xb0d77466</code></td><td>Loaned / stashed weapons (<code>0xc0000102</code> Lucia / <code>0xc0000103</code> Jason)</td></tr>
+            <tr><td>Story Tools Slot</td><td><code>0xc4de1c03</code></td><td><code>slotid_tool</code> (Flashlight, Binoculars, Metal Detector)</td></tr>
+            <tr><td>Location: Armory / Car Trunk</td><td><code>0x00000000</code></td><td><code>Locations</code> (<code>$0xce559722</code>) = <code>0</code> for stored weapons</td></tr>
+            <tr><td>Location: Weapon Wheel</td><td><code>0xc0000002</code> / <code>0xc0000003</code></td><td><code>AttachPoints</code> (<code>$0xc0251e62</code>): <code>2/3</code> Holster, <code>9/10</code> Back, <code>0xffffffff</code> Pocket</td></tr>
+            <tr><td>Owned Weapons History</td><td><code>$0x62edb0ef</code></td><td>Sorted uint32 list of owned weapon hashes</td></tr>
+          </tbody>
+        </table></div>
+      </div>
+    </details>`;
+  }
+
+  function armoryFinishesRoom(s, d) {
+    const G = d.guns, picks = draftOf(s.file).guns || {};
+    if (!G) return '<div class="callout">This part of the save can’t be read yet.</div>';
+    return `<div class="vc-arm-room vc-arm-finishes">
+      ${standoutSection(G, picks)}
+      ${legendarySection(G, picks)}
+      ${armorySection(G, picks)}
+      ${armoryHexCard()}
+    </div>`;
+  }
+
+  function panelAmmo(s, d) {
+    const dm = draftOf(s.file).ammo || {}, cur = a => dm[`${a.inv}:${a.idx}`]?.newValue ?? a.value;
+    const by = inv => (d.ammo || []).filter(a => a.inv === inv);
+    const toFill = inv => by(inv).filter(a => a.full && cur(a) < a.full).length;
+    const ammoLeft = toFill(0) + toFill(1);
+
+    const C = d.consumables, cPicks = draftOf(s.file).consumables || {};
+    const consOpenList = (C?.characters || []).filter(c => !c.problem).flatMap(c => c.consumables.filter(consOpen).map(x => [c.key, x.id]));
+    const consLeft = consOpenList.filter(([who, id]) => !(cPicks[who] || []).includes(id)).length;
+
+    const G = d.guns, gPicks = draftOf(s.file).guns || {};
+    const luciaHeld = G?.characters?.find(c => c.key === 'lucia')?.held?.length ?? (d.weapons || []).filter(w => w.inv === 0).length;
+    const jasonHeld = G?.characters?.find(c => c.key === 'jason')?.held?.length ?? (d.weapons || []).filter(w => w.inv === 1).length;
+    const totalWeapons = luciaHeld + jasonHeld;
+
+    const addN = ['lucia', 'jason'].reduce((n, w) => n + gunPicksOf(gPicks, w).length, 0);
+    const remN = gunRemoveCount(gPicks);
+    const ammoEdits = Object.keys(dm).length + consCount(draftOf(s.file).missingAmmo || {});
+    const consEdits = consCount(cPicks);
+    const finishEdits = armoryCount(gPicks) + legendaryCount(gPicks) + standoutPicks(gPicks).length;
+    const totalPending = addN + remN + ammoEdits + consEdits + finishEdits;
+
+    const sub = ['weapons', 'ammo', 'consumables', 'armory'].includes(S.arm.sub) ? S.arm.sub : 'weapons';
     const banner = `<header class="vc-studio-banner vc-armory-banner">
         <div class="vc-sb-main">
-          <div class="vc-sb-title"><h2>Guns &amp; Ammo</h2>${riskTag('tested')}</div>
-          <p class="vc-sb-lead">Refill Lucia and Jason’s ammo loads, browse carried weapons, or add new guns, standouts and finishes.</p>
-          <p class="mg3-line is-ok vc-armory-safe">${sign('tested')}<span>Tested on PS5. The game keeps up to a full load and caps higher numbers automatically.</span></p>
+          <div class="vc-sb-title"><h2>Guns, Ammo &amp; Consumables</h2>${riskTag('tested')}</div>
+          <p class="vc-sb-lead">Add or remove any weapon across Lucia and Jason’s wheel, armory and car trunks, refill all ammo loads, and max pocket consumables in one studio.</p>
+          <p class="mg3-line is-ok vc-armory-safe">${sign('tested')}<span>Ammo refills and verified shop weapons are PS5-tested. Every weapon in your save is shown with its storage location.</span></p>
         </div>
-        ${d.ammo.length ? `<div class="vc-sb-right"><button class="btn primary mg3-big" data-act="mg3-ammo-all" ${any ? '' : 'disabled'}>${ic('ammo')}<span>Fill all ammo</span></button></div>` : ''}
+        <div class="vc-sb-right vc-arm-banner-acts">
+          ${(d.ammo || []).length ? `<button class="btn primary mg3-big" data-act="mg3-ammo-all" ${ammoLeft ? '' : 'disabled'}>${ic('ammo')}<span>Fill all ammo</span></button>` : ''}
+          ${C ? `<button class="btn mg3-big vc-btn-cons-quick" data-act="cons-all" ${consLeft ? '' : 'disabled'}>${ic('health')}<span>Fill all consumables</span></button>` : ''}
+        </div>
       </header>`;
-    return `<div class="mg3 mg3-guns">${banner}${kpis}
-      ${d.ammo.length ? block(0, 'Lucia') + block(1, 'Jason') : empty('Neither character is carrying ammo in this save.', 'ammo')}
-      ${expFold('mammo', 'Missing ammo', consCount(draftOf(s.file).missingAmmo || {}), missingAmmoSection(s, d))}
-      ${gunsSection(s, d)}</div>`;
+
+    const kpis = `<div class="vc-armory-kpis" data-no-i18n>
+        <div class="vc-mkpi is-net"><span>Weapons Owned</span><b class="fig">${nf.format(totalWeapons)}</b><small>Lucia ${nf.format(luciaHeld)} · Jason ${nf.format(jasonHeld)}</small></div>
+        <div class="vc-mkpi ${ammoLeft ? 'is-pend' : 'is-bank'}"><span>Ammo Loads</span><b class="fig">${ammoLeft ? `${nf.format(ammoLeft)} Below Full` : 'All Full'}</b><small>${nf.format((d.ammo || []).length)} carried types</small></div>
+        <div class="vc-mkpi ${consLeft ? 'is-pend' : 'is-cash'}"><span>Consumables</span><b class="fig">${consLeft ? `${nf.format(consLeft)} Ready` : 'All Maxed'}</b><small>Adrenaline, Zombix &amp; more</small></div>
+        <div class="vc-mkpi is-bank"><span>Queued Edits</span><b class="fig">${totalPending ? nf.format(totalPending) : 'None'}</b><small>${addN || remN ? `${addN ? `+${addN} add` : ''}${addN && remN ? ' · ' : ''}${remN ? `-${remN} remove` : ''}` : 'Save edits below when ready'}</small></div>
+      </div>`;
+
+    const rooms = [
+      ['weapons', 'Weapons & Locker', 'gun', addN + remN, `${nf.format(totalWeapons)} owned`],
+      ['ammo', 'Ammo', 'ammo', ammoEdits, ammoLeft ? `${nf.format(ammoLeft)} below full` : 'All full'],
+      ['consumables', 'Consumables', 'health', consEdits, consLeft ? `${nf.format(consLeft)} to fill` : 'All maxed'],
+      ['armory', 'Finishes & Standouts', 'sparkles', finishEdits, 'Standouts, kits & hex'],
+    ];
+    const subNav = `<div class="vc-arm-tabs" role="tablist" aria-label="Armory sections">${rooms.map(([id, lbl, icon, cnt, subTxt]) =>
+      `<button type="button" role="tab" id="arm-tab-${id}" class="vc-arm-tab${sub === id ? ' is-on' : ''}" data-act="arm-sub" data-sub="${id}" aria-selected="${sub === id}">
+        <span class="vc-arm-tab-ic">${ic(icon)}</span>
+        <span class="vc-arm-tab-txt"><b>${lbl}</b><small>${subTxt}</small></span>
+        ${cnt ? `<span class="tag">${nf.format(cnt)}</span>` : ''}</button>`
+    ).join('')}</div>`;
+
+    const body = sub === 'weapons' ? armoryWeaponsRoom(s, d)
+      : sub === 'ammo' ? armoryAmmoRoom(s, d)
+      : sub === 'consumables' ? consumablesSection(s, d, true)
+      : armoryFinishesRoom(s, d);
+
+    return `<div class="mg3 mg3-guns vc-armory-studio">${banner}${kpis}${subNav}${body}</div>`;
   }
   // guns as picture cards grouped by type (Pistols and revolvers, SMGs, Rifles, ...), from the weapon's spec name; the
   // type names are the page's words, the guns' names the game's (.weapons isn't translated)
@@ -4095,7 +4334,7 @@
     const c = S.detail[file]?.consumables?.characters?.find(x => x.key === who);
     return c && !c.problem ? consAdds(c, new Set(draftOf(file).consumables?.[who] || [])) : 0;
   };
-  function consumablesSection(s, d) {
+  function consumablesSection(s, d, embedded = false) {
     const C = d.consumables, picks = draftOf(s.file).consumables || {};
     const open = (C?.characters || []).filter(c => !c.problem).flatMap(c => c.consumables.filter(consOpen).map(x => [c.key, x.id]));
     const left = open.filter(([who, id]) => !(picks[who] || []).includes(id)).length;
@@ -4109,14 +4348,19 @@
       const mine = new Set(picks[c.key] || []);
       return c.consumables.filter(x => consOpen(x) && !mine.has(x.id)).length === 0;
     };
-    const banner = `<header class="vc-studio-banner vc-cons-banner">
+    const aboutFold = `<details class="wd3-fold" data-keep="mg3AboutCons" ${S.keep.mg3AboutCons ? 'open' : ''}><summary>${ic('chevron-down')}<span>How filling consumables works</span></summary><div class="wd3-fold-body">
+            <p>Fills Lucia’s and Jason’s consumables to the most a character can carry. The save keeps no limit for them, so the most is the highest amount the game has been seen to save, on three different consoles.</p>
+            <p>If a character has none of one, it is added, which takes one inventory slot. The Driip Vape, the Joint and the two Manifesticks are included alongside Adrenaline, Zombix, Cigarettes and the Macizo Cigar. The Coke Baggie isn’t offered yet (its item isn’t in the names). Tested on a PS5 for Lucia’s Adrenaline and Zombix; the rest take the same route but haven’t been checked yet.</p>
+          </div></details>`;
+    const banner = embedded
+      ? `<div class="vc-arm-card-h vc-cons-subhead"><div><h3>Pocket Consumables ${riskTag('caution')}</h3><p class="vc-arm-sub">Adrenaline, Zombix, Cigarettes, Macizo Cigar, Driip Vape, Joint &amp; Manifesticks.</p>${aboutFold}</div>
+          ${C ? `<div class="vc-arm-card-acts"><button class="btn small primary" data-act="cons-all" ${left ? '' : 'disabled'}>${ic('health')}Fill all consumables</button>
+            <button class="btn small quiet" data-act="cons-none" ${consCount(picks) ? '' : 'disabled'}>Clear</button></div>` : ''}</div>`
+      : `<header class="vc-studio-banner vc-cons-banner">
         <div class="vc-sb-main">
           <div class="vc-sb-title"><h2>Consumables</h2>${riskTag('caution')}</div>
           <p class="vc-sb-lead">Stock up pocket boosters like Adrenaline, Zombix, Cigarettes, Macizo Cigar, Driip Vape and Manifesticks.</p>
-          <details class="wd3-fold" data-keep="mg3AboutCons" ${S.keep.mg3AboutCons ? 'open' : ''}><summary>${ic('chevron-down')}<span>How filling consumables works</span></summary><div class="wd3-fold-body">
-            <p>Fills Lucia’s and Jason’s consumables to the most a character can carry. The save keeps no limit for them, so the most is the highest amount the game has been seen to save, on three different consoles.</p>
-            <p>If a character has none of one, it is added, which takes one inventory slot. The Driip Vape, the Joint and the two Manifesticks are included alongside Adrenaline, Zombix, Cigarettes and the Macizo Cigar. The Coke Baggie isn’t offered yet (its item isn’t in the names). Tested on a PS5 for Lucia’s Adrenaline and Zombix; the rest take the same route but haven’t been checked yet.</p>
-          </div></details>
+          ${aboutFold}
         </div>
         ${C ? `<div class="vc-sb-right">
           <button class="btn primary mg3-big" data-act="cons-all" ${left ? '' : 'disabled'}>${ic('health')}<span>Fill all consumables</span></button>
@@ -4410,7 +4654,7 @@
       ${sw('discover', 'Mark every weapon and finish as discovered', disc ? `${nf.format(disc.missing)} not yet in the compendium. Guns the compendium never lists are left out.` : 'Adds them to the weapons compendium.')}
       ${sw('named', 'Also the finishes only named in the game’s text', disc ? `${nf.format(sum('named'))} finishes no save has shown yet. Riskier: they have never been seen in a save.` : 'No save has shown them yet.')}
       <p class="note">${esc('Marking them as discovered only ticks the weapons and finishes off in the compendium, which the Completion tab counts. It doesn’t give them to anyone: to own the finishes, turn on Every finish on the guns they have.')}</p>
-      <div class="row"><button class="btn small" data-act="guns-complete">${esc(gunsExpOn(slotOf(S.slot)?.file) ? 'Everything: every gun, finish and part' : 'Everything: every finish and part')}</button>
+      <div class="row"><button class="btn small primary" data-act="guns-complete">Everything: every gun, finish and part</button>
         <button class="btn small quiet" data-act="guns-complete-clear">Clear these</button></div>`;
     return `<details class="plat-more guns-exp" data-keep="armory" ${S.keep.armory || armoryCount(picks) ? 'open' : ''}><summary><span class="pm-text"><span>Finishes, extra parts and discovery</span>${riskTag('experimental')}</span></summary>
         <div class="plat-more-body">${body}</div></details>`;
@@ -16111,7 +16355,7 @@
 
   function renderCounts() {
     const d = draftOf(S.slot);
-    const n = {money: Object.keys(d.money).length, ammo: Object.keys(d.ammo).length + gunCount(d.guns) + consCount(d.missingAmmo), consumables: consCount(d.consumables), stats: 0, all: 0};
+    const n = {money: Object.keys(d.money).length, ammo: Object.keys(d.ammo).length + gunCount(d.guns) + consCount(d.missingAmmo) + consCount(d.consumables), consumables: consCount(d.consumables), stats: 0, all: 0};
     const feat = new Set((S.detail[S.slot]?.featured || []).flatMap(f => f.entries.map(e => `${e.group}:${e.row}`)));
     const stunt = S.stuntKeys[S.slot] || new Set();
     n.completion = compCount(d.completion, S.slot); n.world = worldCount(d.world) - (d.world?.teleport ? 1 : 0); n.teleport = d.world?.teleport ? 1 : 0; n.data = Object.keys(d.raw || {}).length; n.wardrobe = wdCount(d.items) + rmCount(d.removeItems) + rcCount(d.removeClothes) + ofCount(d.outfits) + eqCount(d.equip) + oeCount(d.outfitEditor) + (d.fixVariants ? 1 : 0) + fiCount(d.fixInventory); n.garage = gaCount(d.garage);
@@ -16670,17 +16914,14 @@
     ['Family Savings', [W_EDIT, 'Money'], 'savings family', {tab: 'money', find: 'Family Savings'}],
     ['Bed stash', [W_EDIT, 'Money'], 'stash safehouse cash hidden', {tab: 'money', find: 'Bed stash'}],
     ['BuckMe pending', [W_EDIT, 'Money'], 'pending deposits queued employer more than 100 million', {tab: 'money', find: 'BuckMe pending'}],
-    ['Guns and ammo', [W_EDIT], 'ammo bullets rounds guns weapons fill all refill full', {tab: 'ammo'}],
-    ['Add guns', [W_EDIT, 'Guns and ammo'], 'add guns weapons pick give buy', {tab: 'ammo', find: 'Add guns'}],
-    ['Missing ammo', [W_EDIT, 'Guns and ammo'], 'ammo types not listed', {tab: 'ammo', find: 'Missing ammo'}],
-    ['Copy guns between Lucia and Jason', [W_EDIT, 'Guns and ammo'], 'share weapons copy experimental trunk', {tab: 'ammo', find: 'Copy guns between Lucia and Jason'}],
-    ['More guns', [W_EDIT, 'Guns and ammo'], 'unlock guns weapons add experimental trunk car boot', {tab: 'ammo', find: 'More guns'}],
-    ['Standout weapons', [W_EDIT, 'Guns and ammo'], 'standout unique missable legendary little friend lyle reward ex-con pickup', {tab: 'ammo', find: 'Standout weapons'}],
-    ['Legendary weapons', [W_EDIT, 'Guns and ammo'], 'legendary little friend cursed knife reward ex-con unique missable', {tab: 'ammo', find: 'Legendary weapons'}],
-    ['Finishes, extra parts and discovery', [W_EDIT, 'Guns and ammo'], 'camo finish skin attachment parts variants gold silver', {tab: 'ammo', find: 'Finishes, extra parts and discovery'}],
-    // 1.53.1: each section's Experimental switch, a bar at the top of the section (Guns: at the top of Add guns)
-    ['Experimental', [W_EDIT, 'Guns and ammo'], 'experimental switch add guns trunk untested', {tab: 'ammo', find: 'Experimental'}],
-    ['Consumables', [W_EDIT], 'adrenaline zombox zombix cigarettes snacks drinks vape items fill all max', {tab: 'consumables'}],
+    ['Guns, ammo & consumables', [W_EDIT], 'ammo bullets rounds guns weapons remove delete add armory trunk locker fill all refill full consumables adrenaline zombix', {tab: 'ammo'}],
+    ['Owned & stored weapons (Remove guns)', [W_EDIT, 'Guns, ammo & consumables'], 'remove delete drop guns weapons armory car trunk wheel locker', {tab: 'ammo', arm: 'weapons', find: 'Owned & stored weapons'}],
+    ['Add missing weapons', [W_EDIT, 'Guns, ammo & consumables'], 'add guns weapons pick give buy melee knife crowbar shovel homing launcher', {tab: 'ammo', arm: 'weapons', find: 'Add missing weapons'}],
+    ['Missing ammo', [W_EDIT, 'Guns, ammo & consumables'], 'ammo types not listed rpg grenade launcher', {tab: 'ammo', arm: 'ammo', find: 'Missing ammo types'}],
+    ['Consumables', [W_EDIT, 'Guns, ammo & consumables'], 'adrenaline zombox zombix cigarettes snacks drinks vape items fill all max', {tab: 'ammo', arm: 'consumables'}],
+    ['Standout weapons', [W_EDIT, 'Guns, ammo & consumables'], 'standout unique missable legendary little friend lyle reward ex-con pickup', {tab: 'ammo', arm: 'armory', find: 'Standout weapons'}],
+    ['Legendary weapons', [W_EDIT, 'Guns, ammo & consumables'], 'legendary little friend cursed knife reward ex-con unique missable', {tab: 'ammo', arm: 'armory', find: 'Legendary weapons'}],
+    ['Finishes, extra parts and discovery', [W_EDIT, 'Guns, ammo & consumables'], 'camo finish skin attachment parts variants gold silver hex', {tab: 'ammo', arm: 'armory', find: 'Finishes, extra parts and discovery'}],
     ['Wardrobe and gear', [W_EDIT], 'clothes clothing outfits wardrobe gear', {tab: 'wardrobe'}],
     ['Clothing & style', [W_EDIT, W_WD], 'clothes unlock all clothing tops shoes hats jewellery watches', {tab: 'wardrobe', wd: 'clothing'}],
     ['Unlock all clothing for both', [W_EDIT, W_WD, 'Clothing & style'], 'unlock everything all clothes add all', {tab: 'wardrobe', wd: 'clothing', find: 'Unlock all clothing for both'}],
@@ -16877,6 +17118,7 @@
       if (go.cat) S.wd.cat = go.cat;            // a Clothing & style category (Tattoos)
       if (go.ofv) S.wd.ofView = go.ofv;        // Saved outfits: which list (rd3-wardrobe)
       if (go.ga) S.ga.sub = go.ga;
+      if (go.arm) S.arm.sub = go.arm;
       show('edit');
     } else if (go.view) {
       if (!available(go.view, st) && !SIDE.includes(go.view)) {
@@ -17726,12 +17968,12 @@
       else d.world[k] = v;
     }
     d.completion = {...(d.completion || {}), ...(e.completion || {})};
-    for (const [mode, src] of [['verified', e.guns], ['experimental', e.guns?.experimental], ['copy', e.guns?.copy], ['legendary', e.guns?.legendary]]) {
+    for (const [mode, src] of [['verified', e.guns], ['experimental', e.guns?.experimental], ['copy', e.guns?.copy], ['legendary', e.guns?.legendary], ['remove', e.guns?.remove]]) {
       for (const who of ['lucia', 'jason']) {
         const ids = src?.[who];
         if (!Array.isArray(ids) || !ids.length) continue;
         setGunPick(d, mode, who, [...new Set([...gunModeList(d.guns, mode, who), ...ids])]);
-        for (const other of ['verified', 'experimental', 'copy']) {
+        for (const other of ['verified', 'experimental', 'copy', 'remove']) {
           if (other !== mode && mode !== 'legendary') setGunPick(d, other, who, gunModeList(d.guns, other, who).filter(x => !ids.includes(x)));
         }
       }
@@ -17894,9 +18136,11 @@
       const added = (Array.isArray(d.guns?.[k]) ? d.guns[k].length : 0) + (Array.isArray(d.guns?.experimental?.[k]) ? d.guns.experimental[k].length : 0);
       const copied = Array.isArray(d.guns?.copy?.[k]) ? d.guns.copy[k].length : 0;
       const legend = Array.isArray(d.guns?.legendary?.[k]) ? d.guns.legendary[k].length : 0;
+      const removed = gunRemoveOf(d.guns, k).length;
       const nm = k === 'lucia' ? 'Lucia' : 'Jason';
-      return [added ? {label: `Guns added (${nm})`, value: '', newValue: added} : null,
-              copied ? {label: `Guns copied to ${nm}`, value: '', newValue: copied} : null,
+      return [added ? {label: `Weapons added (${nm})`, value: '', newValue: added} : null,
+              copied ? {label: `Weapons copied to ${nm}`, value: '', newValue: copied} : null,
+              removed ? {label: `Weapons removed (${nm})`, value: removed, newValue: 0} : null,
               legend ? {label: `Legendary weapons added (${nm})`, value: '', newValue: legend} : null];
     }).filter(Boolean).concat(standoutPicks(d.guns).length ? [{label: 'Standout weapons added (Lucia and Jason)', value: '', newValue: standoutPicks(d.guns).length}] : [])
       .concat([['variants', 'Gun finishes added'], ['mods', 'Gun extra parts added'], ['discover', 'Weapons and finishes discovered'], ['named', 'Finishes only named in the game’s text']]
@@ -18671,6 +18915,49 @@
     if (a.startsWith('oe-')) { onOutfitEditor(a, b); return; }
     if (a.startsWith('osh-')) { onShare(a, b); return; }
     if (a.startsWith('vsh-')) { onVsh(a, b); return; }
+    if (a === 'arm-sub') { S.arm.sub = b.dataset.sub || 'weapons'; S.mainKey = ''; renderMain(); return; }
+    if (a === 'arm-who') { S.arm.who = b.dataset.who === 'jason' ? 'jason' : 'lucia'; S.mainKey = ''; renderMain(); return; }
+    if (a === 'arm-cat') { S.arm.cat = b.dataset.cat || 'all'; S.mainKey = ''; renderMain(); return; }
+    if (a === 'arm-loc') { S.arm.loc = b.dataset.loc || 'all'; S.mainKey = ''; renderMain(); return; }
+    if (a === 'gun-rem-toggle') {
+      const s = slotOf(S.slot), d = draftOf(s.file), who = b.dataset.who, id = b.dataset.id;
+      const cur = new Set(gunRemoveOf(d.guns, who));
+      if (cur.has(id)) cur.delete(id); else cur.add(id);
+      setGunPick(d, 'remove', who, [...cur]);
+      S.mainKey = ''; renderMain(); renderPending(); renderCounts();
+      return;
+    }
+    if (a === 'gun-rem-clear') {
+      const s = slotOf(S.slot), d = draftOf(s.file), who = b.dataset.who;
+      setGunPick(d, 'remove', who, []);
+      S.mainKey = ''; renderMain(); renderPending(); renderCounts();
+      return;
+    }
+    if (a === 'gun-rem-finishonly') {
+      const s = slotOf(S.slot), d = draftOf(s.file), who = b.dataset.who;
+      const c = S.detail[s.file]?.guns?.characters?.find(x => x.key === who);
+      const cur = new Set(gunRemoveOf(d.guns, who));
+      for (const g of (c?.finishOnly || [])) cur.add(g.id);
+      setGunPick(d, 'remove', who, [...cur]);
+      S.mainKey = ''; renderMain(); renderPending(); renderCounts();
+      return;
+    }
+    if (a === 'gun-add-toggle') {
+      const s = slotOf(S.slot), d = draftOf(s.file), who = b.dataset.who, mode = b.dataset.gunMode || 'verified', id = b.dataset.id;
+      const cur = new Set(gunModeList(d.guns, mode, who));
+      if (cur.has(id)) cur.delete(id);
+      else {
+        cur.add(id);
+        for (const other of ['verified', 'experimental', 'copy', 'remove']) {
+          if (other === mode || mode === 'legendary') continue;
+          const o = gunModeList(d.guns, other, who);
+          if (o.includes(id)) setGunPick(d, other, who, o.filter(x => x !== id));
+        }
+      }
+      setGunPick(d, mode, who, [...cur]);
+      S.mainKey = ''; renderMain(); renderPending(); renderCounts();
+      return;
+    }
     if (a === 'standout-all' || a === 'standout-none') {
       const s = slotOf(S.slot), d = draftOf(s.file);
       const ready = (S.detail[s.file]?.guns?.standout?.weapons || []).filter(g => g.state === 'ready');
@@ -18681,9 +18968,8 @@
     if (a === 'guns-complete' || a === 'guns-complete-clear') {
       const s = slotOf(S.slot), d = draftOf(s.file), chars = S.detail[s.file]?.guns?.characters || [];
       for (const k of ARMORY) setArmory(d, k, a === 'guns-complete' && k !== 'named');
-      const addGuns = a === 'guns-complete-clear' || gunsExpOn(s.file);       // new gun rows only with the Experimental switch on
       for (const c of chars) {
-        if (c.problem || !addGuns) continue;
+        if (c.problem) continue;
         setGunPick(d, 'verified', c.key, a === 'guns-complete' ? (c.offered || []).map(g => g.id) : []);
         setGunPick(d, 'experimental', c.key, a === 'guns-complete' ? (c.experimental || []).map(g => g.id) : []);
         if (a === 'guns-complete') setGunPick(d, 'copy', c.key, []);
@@ -19114,14 +19400,29 @@
       setStunts(file, [...sel]);
       return;
     }
-    if (a === 'fillall' || a === 'mg3-ammo-all') {   // each ammo type with a known full load, to that load: one character's (Refill all) or both (Fill all ammo)
-      for (const w of $$(a === 'fillall' ? `.inputs[data-scope="${b.dataset.scope}"]` : '.inputs[data-scope^="ammo-"]')) {
+    if (a === 'mg3-ammo-all') {
+      const s = slotOf(S.slot), det = s && S.detail[s.file];
+      if (det) {
+        const d = draftOf(s.file);
+        d.ammo ||= {};
+        for (const row of (det.ammo || [])) {
+          if (row.full && row.value < row.full) {
+            const who = row.inv === 0 ? 'Lucia' : 'Jason';
+            d.ammo[`${row.inv}:${row.idx}`] = {inv: row.inv, idx: row.idx, value: row.value, newValue: row.full, label: `${row.label}, ${who}`};
+          }
+        }
+        S.mainKey = ''; renderMain(); renderPending(); renderCounts();
+        toast('Queued full ammo for Lucia and Jason.', 'ok');
+      }
+      return;
+    }
+    if (a === 'fillall') {   // each ammo type with a known full load, to that load: one character's (Refill all)
+      for (const w of $$(`.inputs[data-scope="${b.dataset.scope}"]`)) {
         const input = w.querySelector('input[type="number"]');
         const to = input && input.dataset.full;
         if (to) { input.value = to; onEdit(input); }
       }
-      // drawn again so how full each character is (and which buttons have anything left to do) is up to date
-      const at = a === 'fillall' ? `[data-act="fillall"][data-scope="${b.dataset.scope}"]` : '[data-act="mg3-ammo-all"]';
+      const at = `[data-act="fillall"][data-scope="${b.dataset.scope}"]`;
       S.mainKey = ''; renderMain();
       ($(at + ':not(:disabled)') || $('#mg3-ammo-status'))?.focus({preventScroll: true});
       return;
@@ -19415,6 +19716,7 @@
 
   document.addEventListener('input', e => {
     const el = e.target;
+    if (el.hasAttribute('data-arm-q')) { S.arm.q = el.value; const host = $('#vc-arm-weapons-body'), s = slotOf(S.slot), d = s && S.detail[s.file]; if (host && d) host.innerHTML = armoryWeaponsBody(s, d); return; }
     if (el.hasAttribute('data-flamingo-q')) { filterFlamingos(el); return; }
     if (el.hasAttribute('data-cp3-q')) { const host = el.closest('[data-cp3-cat]'); if (host) { cp3View(host.dataset.cp3File, host.dataset.cp3Cat).q = el.value; cp3Filter(host); } return; }
     if (el.dataset.osh === 'code') OSH.text = el.value;         // Import a shared outfit: kept across redraws, read by Read the code

@@ -244,4 +244,82 @@ LABELS = {
     0x1fef3cbd: 'Hauners H-AT',
     0x517ab3f0: 'Molotov',                  # gundata.THROWN_155
     0x82ace2d4: 'Flash Grenade',
+    # 1.1.21 (verified from itemcatalog, real PS5 saves, and gta6-hash-database-1.0.0)
+    0x2f824957: 'Fairview FF-SR',
+    0x304358ed: 'Baton',
+    0x44b3e022: 'Spade',
+    0x9a605b86: 'Hillinger Boomer',
+    0x9c7767fe: 'Arras Bullhead',
+    0xcd41efd4: 'Spade (Type B)',
+    0xcecd88ab: 'Flare Gun',
+    0xe9578d10: 'Brass Knuckles',
+    0xed6e6008: 'Machete',
+    0xf591e1d5: 'Coil Shocker',
+    0x25dcbacc: 'Pool Cue',
+    0xd39bacd9: 'Crowbar',
+    0xfb1f3128: 'Shovel',
+    0x57df654f: 'Shovel (Type B)',
+    0x027df103: 'Sledgehammer',
+    0x5ddf8e20: 'Homing Launcher',
+    0xccca787d: 'Fishing Rod',
+    0xeba4bbde: 'Flashlight',
+    0xa120af7b: 'High-Tech Binoculars',
+    0xd17e2826: 'Metal Detector',
+    0xa2fb1cae: 'Gas Can',
+    0x3def9f33: 'Switchblade',
+    0x4969611c: 'Combat Knife',
+    0xa17b7528: 'Survival Knife',
+    0x1f1a340c: 'Fillet Knife',
+    0x8a545ec9: 'Vegetable Knife',
+    0x98e79c22: "Chef's Knife",
+    0xd5b28de0: 'Cleaver',
+    0x72e7b75c: 'Mallet',
+    0x92b24a47: 'Club Hammer',
+    0x3bb4edf6: 'Claw Hammer',
+    0x573fe73a: 'Claw Hammer',
+    0xf59f9d17: 'Claw Hammer',
+    0x2edafb4b: 'Pipe',
+    0xdc972f17: 'Pipe Wrench',
+    0x2ada4ba0: 'Pipe Wrench',
+    0xc64cc482: 'Torque Wrench',
+    0x535741a4: 'Wrench',
+    0x6531e559: 'Wrench',
+    0x0208ac5f: 'Golf Club',
+    0x1d1eabbb: 'Golf Club',
+    0x2b14d923: 'Golf Club',
+    0x6d3c24f6: 'Golf Club',
+    0x74fbf8d2: 'Golf Club',
+}
+
+# 1.1.21: additional weapons with cracked weaponspec_* names (real PS5 save structures + itemcatalog)
+EXTRA_RECIPES = {
+    'weaponspec_melee_poolcue_default': (0x45684902, 0xb1006d5e, ()),       # Pool Cue (0x25dcbacc)
+    'weaponspec_sports_fishingrod_default': (0x99b2b52e, 0x97a0769e, (      # Fishing Rod (0xccca787d)
+        (0x8c1dfafe, 0xec373561),
+    )),
+    'weaponspec_melee_crowbar_01a': (None, None, ()),                       # Crowbar (0xd39bacd9)
+    'weaponspec_melee_shovel_01a': (None, None, ()),                        # Shovel (0xfb1f3128)
+    'weaponspec_melee_shovel_02a': (None, None, ()),                        # Shovel (Type B) (0x57df654f)
+    'weaponspec_melee_sledgehammer_01a': (None, None, ()),                  # Sledgehammer (0x027df103)
+    'weaponspec_launched_rpg_homing': (None, None, ()),                     # Homing Launcher (0x5ddf8e20)
+}
+
+# 1.1.21: additional catalog/save weapons whose weaponspec_* string isn't cracked yet (keyed by uint32 hash)
+EXTRA_HASH_RECIPES = {
+    0x3def9f33: (0xb56e40f5, 0xe0fb0026, ()),                               # Switchblade
+    0x4969611c: (0xb083398b, 0xc486ce2b, ()),                               # Combat Knife (enables Soldier's Combat Knife)
+    0xa17b7528: (0x555a36dd, 0xc1faf21e, ()),                               # Survival Knife
+    0x1f1a340c: (None, None, ()),                                           # Fillet Knife
+    0x8a545ec9: (None, None, ()),                                           # Vegetable Knife
+    0x98e79c22: (None, None, ()),                                           # Chef's Knife
+    0xd5b28de0: (None, None, ()),                                           # Cleaver
+    0x72e7b75c: (None, None, ()),                                           # Mallet
+    0x92b24a47: (None, None, ()),                                           # Club Hammer
+    0xf59f9d17: (None, None, ()),                                           # Claw Hammer
+    0x2edafb4b: (None, None, ()),                                           # Pipe
+    0xdc972f17: (None, None, ()),                                           # Pipe Wrench
+    0xc64cc482: (None, None, ()),                                           # Torque Wrench
+    0x535741a4: (None, None, ()),                                           # Wrench
+    0x0208ac5f: (None, None, ()),                                           # Golf Club
+    0xa2fb1cae: (None, None, ()),                                           # Gas Can
 }

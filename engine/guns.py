@@ -207,16 +207,19 @@ ROOT_ITEM = J('character')
 ROOT_SLOT = {'lucia': J('slotid_character_0'), 'jason': J('slotid_character_1')}
 CONTAINER, CONTAINER_SLOT = J('weapon_container'), J('slotid_weapon_container')
 OWNED_SLOT, UNOWNED_SLOT, AMMO_SLOT = J('slotid_owned_weapons_0'), J('slotid_unowned_weapons_0'), J('slotid_ammo')
+TOOL_SLOT, TRUNK_STASH_SLOT = J('slotid_tool'), 0xb0d77466
+TRUNK_LOCS = {'lucia': 0xc0000102, 'jason': 0xc0000103}
 OFFERED = {'lucia': gundata.LUCIA, 'jason': gundata.JASON}
 # gunvariants.RECIPES: guns the reference saves add; gamekits.RECIPES: guns the shop sells, from the game's own default
 # kits, over a reward finish the saves showed instead (the Hillinger M306 TMR, 1.51.0; seven more in 1.53.0, see GUNS WITH
-# ONLY A FINISH)
-ALL_RECIPES = {**gundata.ALL_RECIPES, **gunvariants.RECIPES, **gamekits.RECIPES}
-EXPERIMENTAL = {who: tuple(sorted(set(gundata.EXPERIMENTAL[who]) | set(gunvariants.RECIPES) | set(gamekits.RECIPES)))
+# ONLY A FINISH); gamekits.EXTRA_RECIPES / EXTRA_HASH_RECIPES: melee, launchers and tools from itemcatalog and real saves
+ALL_RECIPES = {**gundata.ALL_RECIPES, **gunvariants.RECIPES, **gamekits.RECIPES, **gamekits.EXTRA_RECIPES}
+_EXTRA_EXPERIMENTAL = set(gunvariants.RECIPES) | set(gamekits.RECIPES) | set(gamekits.EXTRA_RECIPES) | set(gamekits.EXTRA_HASH_RECIPES)
+EXPERIMENTAL = {who: tuple(sorted(set(gundata.EXPERIMENTAL[who]) | _EXTRA_EXPERIMENTAL, key=lambda x: (isinstance(x, int), x)))
                 for who in gundata.EXPERIMENTAL}
 OTHER = {'lucia': 'jason', 'jason': 'lucia'}
-# guns the saves hold but no compendium lists (flare gun, stun gun, spades, baton, speargun): the game doesn't discover them
-UNLISTED = {J(n) for n in gunvariants.RECIPES} - gunvariants.DISCOVERED
+# guns the saves hold but no compendium lists (flare gun, stun gun, spades, baton, speargun, extra melee): the game doesn't discover them
+UNLISTED = ({J(n) for n in gunvariants.RECIPES} | {J(n) for n in gamekits.EXTRA_RECIPES} | set(gamekits.EXTRA_HASH_RECIPES)) - gunvariants.DISCOVERED
 UNARMED = J('weaponspec_unarmed_default')
 THROWN_BY_HASH = {J(sp): (sp, ammo, amt) for sp, (ammo, amt) in gundata.THROWN.items()}
 # the weapons-list row's DamageModes and $0x73d707b5 of a thrown weapon, as game-written saves hold it (0 and 0 for the
@@ -224,29 +227,42 @@ THROWN_BY_HASH = {J(sp): (sp, ammo, amt) for sp, (ammo, amt) in gundata.THROWN.i
 THROWN_COLUMNS = {J(sp): v for sp, v in gundata.THROWN_COLUMNS.items()}
 # 1.55.0: the guns and thrown weapons new in this version, marked new and not tested on a PS5 (NEW IN 1.55.0)
 NEW_155 = frozenset(gamekits.NEW_155) | frozenset(gundata.THROWN_155)
-_ITEMS_BY_HASH = {J(n): n for n in itemnames.ITEM_NAMES}
+_EXTRA_SPEC_NAMES = (
+    tuple(gundata.ALL_RECIPES) + tuple(gunvariants.RECIPES) + tuple(gamekits.RECIPES)
+    + tuple(gamekits.EXTRA_RECIPES) + tuple(gundata.THROWN)
+    + ('weaponspec_tool_flashlight_default', 'weaponspec_tool_binoculars_hightech', 'weaponspec_sports_fishingrod_default')
+)
+_ITEMS_BY_HASH = {J(n): n for n in tuple(itemnames.ITEM_NAMES) + _EXTRA_SPEC_NAMES}
 ITEM_LIMIT, ITEM_RESERVE, ITEM_MAX = money.ITEM_LIMIT, money.ITEM_RESERVE, money.ITEM_MAX
 _HEX = re.compile(r'(?:0x)?([0-9a-fA-F]{8})')
 _HIST = re.compile(r'0x[0-9a-f]{8}')
+_CATALOG_CACHE = None
 
 
 def _h(x):
-    return J(x) if isinstance(x, str) else x
+    return (x & M32) if isinstance(x, int) else J(x)
+
+
+def _recipe_for(spec):
+    return gamekits.EXTRA_HASH_RECIPES[spec] if isinstance(spec, int) else ALL_RECIPES[spec]
 
 
 def rows_of(spec):
     """Inventory rows one gun adds (each takes an Items entry)."""
     if spec in gundata.THROWN:
         return 2
-    kit, _, mods = ALL_RECIPES[spec]
+    kit, _, mods = _recipe_for(spec)
     return 1 + (1 + len(mods) if kit is not None else 0)
 
 
 def _label(spec):
     """(what the game calls the weapon, its kind when the name doesn't say it), as the Ammo tab shows weapons."""
+    if isinstance(spec, int):
+        label, kind, _ = _label_hash(spec)
+        return label or ('Weapon 0x%08X' % spec), kind
     h = J(spec)
     kind = savedit.weapon_label(spec)
-    label = itemnames.ITEM_LABELS.get(h) or gamekits.LABELS.get(h) or gamelabels.QUALIFIER_LABELS.get(h)
+    label = itemnames.ITEM_LABELS.get(h) or gamekits.LABELS.get(h) or gamelabels.QUALIFIER_LABELS.get(h) or _catalog_label(h)
     if not label:
         return kind, ''
     return label, ('' if kind.split(' ')[0].lower() in label.lower().replace(' ', '') else kind)
@@ -258,7 +274,36 @@ def _label_hash(h):
     if spec:
         label, kind = _label(spec)
         return label, kind, spec
-    return itemnames.ITEM_LABELS.get(h, ''), '', None
+    label = itemnames.ITEM_LABELS.get(h) or gamekits.LABELS.get(h) or gamelabels.QUALIFIER_LABELS.get(h) or _catalog_label(h) or ''
+    return label, '', None
+
+
+def _category(h, spec, label):
+    """UI filter bucket for a weapon: pistol, smg, shotgun, rifle, sniper, heavy, melee, thrown, tool, other."""
+    s = (spec or '').lower()
+    t = (label or '').lower()
+    if s.startswith('weaponspec_tool_') or any(w in t for w in ('flashlight', 'binoculars', 'metal detector')):
+        return 'tool'
+    if s.startswith('weaponspec_thrown_') or h in THROWN_BY_HASH or any(w in t for w in ('grenade', 'sticky bomb', 'molotov')):
+        return 'thrown'
+    if s.startswith('weaponspec_pistol_') or s.startswith('weaponspec_revolver_') or any(w in t for w in ('pistol', 'revolver', '.38', '.50', 'k17', 'es18', 'akulus')):
+        return 'pistol'
+    if s.startswith('weaponspec_smg_') or any(w in t for w in ('smg', 'pdw', 'pd-90', 'w-10', 'w-22')):
+        return 'smg'
+    if s.startswith('weaponspec_shotgun_') or any(w in t for w in ('shotgun', 'kvga', 'comshot')):
+        return 'shotgun'
+    if s.startswith('weaponspec_autorifle_') or s.startswith('weaponspec_tacrifle_') or any(w in t for w in ('rifle', 'heathen', 'm306', 'carbine')):
+        return 'rifle'
+    if s.startswith('weaponspec_sniper_') or any(w in t for w in ('sniper', 'ff-50', 'ff-sr', 'sms-01')):
+        return 'sniper'
+    if s.startswith('weaponspec_heavy_') or s.startswith('weaponspec_launched_') or s.startswith('weaponspec_special_') or any(
+            w in t for w in ('rpg', 'launcher', 'glr40', 'h-at', 'boomer', 'bullhead', 'lmg', 'gpmg', 'flare', 'shocker', 'speargun', 'gas can')):
+        return 'heavy'
+    if s.startswith('weaponspec_melee_') or s.startswith('weaponspec_sports_') or any(
+            w in t for w in ('knife', 'switchblade', 'cleaver', 'machete', 'bat', 'baton', 'knuckle', 'cue', 'crowbar',
+                             'shovel', 'spade', 'hammer', 'mallet', 'wrench', 'pipe', 'golf club', 'fishing rod')):
+        return 'melee'
+    return 'other'
 
 
 # ---------------------------------------------------------------- legendary weapons (reward and ex-con kits)
@@ -432,7 +477,7 @@ def _view(inv, who):
 def _state(spec, view):
     """'owned' (the character has it), 'can_add', or 'ammo_only' (a thrown weapon's ammo row without its weapon row,
     which no save shows; left alone)."""
-    if J(spec) in view['weapons']:
+    if _h(spec) in view['weapons']:
         return 'owned'
     if spec in gundata.THROWN and J(gundata.THROWN[spec][0]) in view['ammo']:
         return 'ammo_only'
@@ -455,6 +500,8 @@ def _gun_spec_for(gun, who):
         return spec, 'verified'
     if spec in EXPERIMENTAL[who] and spec not in gundata.THROWN:
         return spec, 'experimental'
+    if gun in EXPERIMENTAL[who]:
+        return gun, 'experimental'
     return None, None
 
 
@@ -525,18 +572,20 @@ def _legendary_entry(k, state, who):
 
 
 def _recipe_plan(spec, mode):
-    """Uniform planned-weapon dict from a gundata recipe (verified or experimental)."""
+    """Uniform planned-weapon dict from a gundata/gamekits recipe (verified or experimental)."""
     label, kind = _label(spec)
+    h = _h(spec)
+    sname = spec if isinstance(spec, str) else None
     if spec in gundata.THROWN:
         ammo, amount = gundata.THROWN[spec]
-        return {'item': J(spec), 'name': spec, 'label': label, 'kind': kind, 'thrown': True,
+        return {'item': h, 'name': sname, 'label': label, 'kind': kind, 'thrown': True,
                 'ammo': (J(ammo), amount), 'tree': (), 'rows': 2, 'parts': 0, 'mode': mode}
-    kit, kit_slot, mods = ALL_RECIPES[spec]
+    kit, kit_slot, mods = _recipe_for(spec)
     if kit is None:                                      # a bare weapon row, as the game writes a tool or a plain melee weapon
-        return {'item': J(spec), 'name': spec, 'label': label, 'kind': kind, 'thrown': False,
+        return {'item': h, 'name': sname, 'label': label, 'kind': kind, 'thrown': False,
                 'ammo': None, 'tree': (), 'rows': 1, 'parts': 0, 'mode': mode}
     tree = [(-1, _h(kit), _h(kit_slot), 1, True)] + [(0, _h(m), _h(sl), 1, True) for m, sl in mods]
-    return {'item': J(spec), 'name': spec, 'label': label, 'kind': kind, 'thrown': False,
+    return {'item': h, 'name': sname, 'label': label, 'kind': kind, 'thrown': False,
             'ammo': None, 'tree': tuple(tree), 'rows': 1 + len(tree), 'parts': len(mods), 'mode': mode}
 
 
@@ -627,6 +676,89 @@ def _weapon_candidates():
     return out
 
 
+def _held_list(inv, view, who):
+    """Every weapon in List 3 (excluding Unarmed) with resolved name, category, storage location and removability."""
+    by_parent = {}
+    for r in view['rows']:
+        by_parent.setdefault(r['parent_guid'], []).append(r)
+    W = inv[K_WEAPONS]
+    locs = _column(W[LOCATIONS], False)
+    atts = _column(W[ATTACH], False)
+    grouped = {}
+    for r in view['rows']:
+        if r['list'] == 3 and r['item'] != UNARMED:
+            grouped.setdefault(r['item'], []).append(r)
+    loc_rank = {'wheel': 0, 'armory': 1, 'trunk_stash': 2, 'tool': 3}
+    loc_names = {'wheel': 'Weapon Wheel', 'armory': 'Armory / Car Trunk', 'trunk_stash': 'Vehicle Trunk Stash', 'tool': 'Tool / Gear'}
+
+    def subtree_counts(guid):
+        kits, parts, total = 0, 0, 1
+        direct = by_parent.get(guid, ())
+        kits = len(direct)
+        stack = list(direct)
+        while stack:
+            node = stack.pop()
+            total += 1
+            kids = by_parent.get(node['guid'], ())
+            parts += len(kids)
+            stack.extend(kids)
+        return total, kits, parts
+
+    out = []
+    for h, wrows in grouped.items():
+        label, kind, spec = _label_hash(h)
+        best = None
+        total_rows, kits, parts = 0, 0, 0
+        removable = False
+        for wr in wrows:
+            tr, kc, pc = subtree_counts(wr['guid'])
+            total_rows += tr
+            kits += kc
+            parts += pc
+            under_cont = wr['parent_guid'] == view['container']
+            is_tool = (not under_cont) or wr['slot'] == TOOL_SLOT
+            if under_cont and wr['slot'] != TOOL_SLOT:
+                removable = True
+            lv = locs[wr['pos']] & M32
+            av = atts[wr['pos']] & M32
+            if is_tool:
+                lk = 'tool'
+            elif lv == INVENTORY_ID[who]:
+                lk = 'wheel'
+            elif lv in TRUNK_LOCS.values() or wr['slot'] == TRUNK_STASH_SLOT:
+                lk = 'trunk_stash'
+            else:
+                lk = 'armory'
+            cand = (loc_rank[lk], -kc, wr['pos'], lk, lv, wr['slot'], av, is_tool)
+            if best is None or cand < best:
+                best = cand
+        _, _, _, lk, lv, sv, av, is_tool = best
+        if h in THROWN_BY_HASH and J(THROWN_BY_HASH[h][1]) in view['ammo']:
+            total_rows += 1
+        attach = 'holster' if av in (2, 3) else 'back' if av in (9, 10) else 'pocket' if lk == 'wheel' else None
+        out.append({
+            'id': fl.hexid(h),
+            'name': spec,
+            'label': label or ('Weapon 0x%08X' % h),
+            'kind': kind,
+            'category': _category(h, spec, label),
+            'location': lk,
+            'locationLabel': loc_names[lk],
+            'attach': attach,
+            'locHex': fl.hexid(lv),
+            'slotHex': fl.hexid(sv),
+            'attachHex': fl.hexid(av),
+            'rows': total_rows,
+            'kits': kits,
+            'parts': parts,
+            'count': len(wrows),
+            'removable': removable,
+            'isTool': is_tool,
+        })
+    out.sort(key=lambda x: (loc_rank[x['location']], x['label'].lower(), x['id']))
+    return out
+
+
 def read(b):
     s = fl.Save(b)
     t = s.text(SEC)
@@ -650,7 +782,7 @@ def read(b):
     sources = {who: _copy_sources(invs[NTH[who]], views[who]) for who in views}
     chars = []
     for who, name, nth in CHARACTERS:
-        c = {'key': who, 'name': name, 'problem': problems.get(who), 'offered': [], 'owned': [], 'left': [],
+        c = {'key': who, 'name': name, 'problem': problems.get(who), 'offered': [], 'owned': [], 'left': [], 'held': [],
              'experimental': [], 'experimentalOwned': [], 'experimentalLeft': [], 'copyable': [], 'legendary': [], 'legendaryOwned': [],
              'finishOnly': [],
              'items': None, 'itemsFree': None}
@@ -660,6 +792,7 @@ def read(b):
         view = views[who]
         c['items'] = len(view['items'])
         c['itemsFree'] = max(0, ITEM_MAX - len(view['items']))
+        c['held'] = _held_list(invs[nth], view, who)
         full = _ext_plan(view, who, 'all', 'all', True)             # what finishes and parts could still go under the guns it has
         plain = _ext_plan(view, who, 'all', 'all', False)
         c['finishes'] = {'guns': len(plain['guns']), 'variants': len(plain['seen']), 'named': len(full['named']),
@@ -667,16 +800,19 @@ def read(b):
                          'rowsWithNamed': len(full['rows'])}
         for spec in OFFERED[who]:
             label, kind = _label(spec)
-            entry = {'id': fl.hexid(J(spec)), 'name': spec, 'label': label, 'kind': kind, 'rows': rows_of(spec),
-                     'thrown': spec in gundata.THROWN, 'ammo': gundata.THROWN.get(spec, (None, None))[1],
-                     'discovered': None if found is None else J(spec) in found, **_arrival(spec)}
+            h = _h(spec)
+            entry = {'id': fl.hexid(h), 'name': spec, 'label': label, 'kind': kind, 'category': _category(h, spec, label),
+                     'rows': rows_of(spec), 'thrown': spec in gundata.THROWN, 'ammo': gundata.THROWN.get(spec, (None, None))[1],
+                     'discovered': None if found is None else h in found, **_arrival(spec)}
             state = _state(spec, view)
             c['offered' if state == 'can_add' else 'owned' if state == 'owned' else 'left'].append(entry)
         for spec in EXPERIMENTAL[who]:
             label, kind = _label(spec)
-            entry = {'id': fl.hexid(J(spec)), 'name': spec, 'label': label, 'kind': kind, 'rows': rows_of(spec),
-                     'thrown': spec in gundata.THROWN, 'ammo': gundata.THROWN.get(spec, (None, None))[1],
-                     'discovered': None if found is None else J(spec) in found, 'experimental': True, **_arrival(spec)}
+            h = _h(spec)
+            sname = spec if isinstance(spec, str) else None
+            entry = {'id': fl.hexid(h), 'name': sname, 'label': label, 'kind': kind, 'category': _category(h, sname, label),
+                     'rows': rows_of(spec), 'thrown': spec in gundata.THROWN, 'ammo': gundata.THROWN.get(spec, (None, None))[1],
+                     'discovered': None if found is None else h in found, 'experimental': True, **_arrival(spec)}
             state = _state(spec, view)
             c['experimental' if state == 'can_add' else 'experimentalOwned' if state == 'owned' else 'experimentalLeft'].append(entry)
         c['finishOnly'] = _finish_only(view)
@@ -693,6 +829,7 @@ def read(b):
                     continue
                 copy_list.append({
                     'id': fl.hexid(h), 'name': wp['name'], 'label': wp['label'], 'kind': wp['kind'],
+                    'category': _category(h, wp['name'], wp['label']),
                     'rows': wp['rows'], 'parts': wp['parts'], 'thrown': wp['thrown'],
                     'ammo': wp['ammo'][1] if wp['thrown'] else None,
                     'from': other, 'fromName': NAME[other],
@@ -717,8 +854,11 @@ K_AWARDS, K_AWARD_IDS, K_AWARD_COUNTS = '$0x767f4a33', '$0x1234eb01', '$0x1085b4
 
 def _catalog_label(h):
     """The game's name for an item from the Wardrobe catalogue, or ''."""
-    import itemcatalog
-    return next((e.get('t') or '' for e in itemcatalog.ITEMS if int(e['id'], 16) == h), '')
+    global _CATALOG_CACHE
+    if _CATALOG_CACHE is None:
+        import itemcatalog
+        _CATALOG_CACHE = {int(e['id'], 16): e.get('t') or '' for e in itemcatalog.ITEMS if e.get('t')}
+    return _CATALOG_CACHE.get(h, '')
 
 
 def _standout_label(k):
@@ -1074,7 +1214,7 @@ def _what(h):
 
 def _parse_specs(want, allowed):
     """([specs], named) from 'all' or [hex ids] restricted to allowed."""
-    by_id = {J(sp): sp for sp in allowed}
+    by_id = {_h(sp): sp for sp in allowed}
     if want == 'all':
         return list(allowed), False
     if not isinstance(want, list) or not all(isinstance(x, str) for x in want):
@@ -1352,7 +1492,7 @@ def _add_guns(b, want):
                 continue
             specs, named = want[bucket][who]
             for spec in specs:
-                h = J(spec)
+                h = _h(spec)
                 if h in seen:
                     continue
                 state = _state(spec, view)
@@ -1414,8 +1554,158 @@ def _add_guns(b, want):
     return s.build(), log, discovered, any_experimental
 
 
+# ---------------------------------------------------------------- removing weapons (wheel, armory, car trunk, thrown)
+def _parse_remove(want):
+    """[uint32 hashes] from [hex ids]; refuses non-lists and UNARMED."""
+    if not isinstance(want, list) or not all(isinstance(x, str) for x in want):
+        raise fl.FeatureError('bad_request')
+    hashes = []
+    for x in want:
+        m = _HEX.fullmatch(x)
+        if not m:
+            raise fl.FeatureError('bad_request')
+        h = int(m.group(1), 16)
+        if h == UNARMED:
+            raise fl.FeatureError('not_offered', 'Unarmed (fists) cannot be removed')
+        if h not in hashes:
+            hashes.append(h)
+    return hashes
+
+
+def _remove_history(t, nth, drop_hashes):
+    """Remove weapon hashes from OwnedWeaponsHistory while keeping every kept entry byte for byte."""
+    hs, he = _member_span(t, nth, K_HISTORY)
+    els = fl.elements(t, hs)
+    keep = [t[a:z] for a, z in els if int(json.loads(t[a:z])['$data'], 16) not in drop_hashes]
+    return t[:hs] + b'[' + b','.join(keep) + b']' + t[he:]
+
+
+def strip_removed(held, remove_choice):
+    """Remove intentionally dropped weapon subtrees from a held_weapons() snapshot before savedit.apply's check_kept."""
+    if not isinstance(remove_choice, dict):
+        return
+    for who, ids in remove_choice.items():
+        if who not in held or not isinstance(ids, list) or not ids:
+            continue
+        want = set()
+        for x in ids:
+            m = _HEX.fullmatch(x) if isinstance(x, str) else None
+            if m:
+                h = int(m.group(1), 16)
+                if h != UNARMED:
+                    want.add(h)
+        if not want:
+            continue
+        rows = held[who]
+        roots = {g for g, r in rows.items() if r[0] == 3 and r[1] in want and r[2] != TOOL_SLOT}
+        if not roots:
+            continue
+        drop = set(roots)
+        changed = True
+        while changed:
+            changed = False
+            for g, r in rows.items():
+                if g not in drop and r[3] in drop:
+                    drop.add(g)
+                    changed = True
+        for g in drop:
+            rows.pop(g, None)
+
+
+def _remove_guns(b, remove_req):
+    """Remove chosen weapons (and their child kits, mods, camos, thrown ammo row, and OwnedWeaponsHistory entry)
+    cleanly using items._drop_edit and verify every kept row byte-for-byte. Returns (new bytes, log, removed_guids)."""
+    targets = {who: hs for who, hs in (remove_req or {}).items() if hs}
+    if not targets:
+        return b, [], {}
+    import items as items_mod
+    s = fl.Save(b)
+    t = s.text(SEC)
+    top, invs = _inventories(t)
+    plans = {}
+    for who in sorted(targets, key=NTH.get):
+        nth = NTH[who]
+        view = _view(invs[nth], who)
+        want = set(targets[who])
+        by_parent = {}
+        for r in view['rows']:
+            by_parent.setdefault(r['parent_guid'], []).append(r)
+        matched = [r for r in view['rows']
+                   if r['list'] == 3 and r['parent_guid'] == view['container']
+                   and r['slot'] != TOOL_SLOT and r['item'] != UNARMED and r['item'] in want]
+        if not matched:
+            continue
+        drop_rows = []
+        dropped_guids = set()
+        stack = list(matched)
+        while stack:
+            node = stack.pop()
+            if node['guid'] in dropped_guids:
+                continue
+            if node['guid'] in (view['root'], view['container']):
+                raise fl.FeatureError('verify_failed')
+            dropped_guids.add(node['guid'])
+            drop_rows.append(node)
+            stack.extend(by_parent.get(node['guid'], ()))
+        removed_items = sorted({r['item'] for r in matched})
+        # Also remove the paired thrown ammo row under the character root so the weapon can be cleanly re-added later
+        thrown_ammo = {J(THROWN_BY_HASH[h][1]) for h in removed_items if h in THROWN_BY_HASH}
+        if thrown_ammo:
+            for r in by_parent.get(view['root'], ()):
+                if r['list'] == 1 and r['slot'] == AMMO_SLOT and r['item'] in thrown_ammo and r['guid'] not in dropped_guids:
+                    dropped_guids.add(r['guid'])
+                    drop_rows.append(r)
+        drop = {}
+        for r in drop_rows:
+            drop.setdefault(r['list'], set()).add(r['pos'])
+        remaining_parents = {r['parent'] for r in view['rows'] if r['guid'] not in dropped_guids}
+        parent_drop = {i for i in range(len(view['parents'])) if i not in remaining_parents}
+        remaining_w = {r['item'] for r in view['rows'] if r['list'] == 3 and r['guid'] not in dropped_guids}
+        hist_drop = {h for h in removed_items if h not in remaining_w and h in view['history']}
+        plans[who] = (view, drop, parent_drop, hist_drop, dropped_guids, removed_items)
+    if not plans:
+        return b, [], {}
+    t2 = t
+    for who, (view, drop, parent_drop, hist_drop, _, _) in plans.items():
+        nth = NTH[who]
+        t2 = items_mod._drop_edit(t2, nth, invs[nth], drop, parent_drop)
+        if hist_drop:
+            t2 = _remove_history(t2, nth, hist_drop)
+    top2, invs2 = _inventories(t2)
+    if len(invs2) != len(invs) or {k: v for k, v in top2.items() if k != K_INVS} != {k: v for k, v in top.items() if k != K_INVS}:
+        raise fl.FeatureError('verify_failed')
+    log, removed_guids = [], {}
+    for i, (a, z) in enumerate(zip(invs, invs2)):
+        who = next((w for w, n in NTH.items() if n == i), None)
+        if who not in plans:
+            if a != z:
+                raise fl.FeatureError('verify_failed')
+            continue
+        view, drop, parent_drop, hist_drop, dropped_guids, removed_items = plans[who]
+        exp = items_mod._expected_after_drop(a, drop, parent_drop)
+        if hist_drop:
+            exp[K_HISTORY] = [x for x in exp[K_HISTORY] if int(x['$data'], 16) not in hist_drop]
+        if z != exp or list(z) != list(exp):
+            raise fl.FeatureError('verify_failed')
+        for L in LISTS:
+            if list(z[L]) != list(exp[L]):
+                raise fl.FeatureError('verify_failed')
+        try:
+            nv = _view(z, who)
+        except fl.FeatureError as e:
+            raise fl.FeatureError('verify_failed') from e
+        removed_guids[who] = dropped_guids
+        names = [_label_hash(h)[0] or ('Weapon 0x%08X' % h) for h in removed_items]
+        log.append({'what': 'guns', 'label': 'Weapons removed (%s)' % NAME[who], 'from': len(removed_items), 'to': 0,
+                    'character': who, 'removed': [fl.hexid(h) for h in removed_items], 'names': names,
+                    'rows': -len(dropped_guids), 'items': [len(view['items']), len(nv['items'])],
+                    'historyRemoved': len(hist_drop)})
+    s.set_text(SEC, t2)
+    return s.build(), log, removed_guids
+
+
 # ---------------------------------------------------------------- finishes (variants) and extra parts, on guns a character has
-EXTRA_KEYS = ('variants', 'mods', 'named', 'discover', 'complete', 'legendary', 'standout')
+EXTRA_KEYS = ('variants', 'mods', 'named', 'discover', 'complete', 'legendary', 'standout', 'remove')
 
 
 def _parse_owned(want):
@@ -1434,10 +1724,10 @@ def _parse_owned(want):
 
 
 def _extras(choice):
-    """{'variants': {who: 'all' | {hashes}}, 'mods': {...}, 'named': bool, 'discover': bool} from the choice's extra keys.
+    """{'variants': {who: 'all' | {hashes}}, 'mods': {...}, 'named': bool, 'discover': bool, 'remove': {who: [hashes]}} from the choice's extra keys.
     'complete': true is all of it for both characters (every gun, every finish, every extra part, everything discovered);
     'named': true also adds the finishes the game names that no save shows yet (not seen in any save)."""
-    out = {'variants': {}, 'mods': {}, 'named': False, 'discover': False, 'legendary': {}}
+    out = {'variants': {}, 'mods': {}, 'named': False, 'discover': False, 'legendary': {}, 'remove': {}}
     if not isinstance(choice, dict):
         raise fl.FeatureError('bad_request')
     for k in ('named', 'discover', 'complete'):
@@ -1452,6 +1742,13 @@ def _extras(choice):
         for who in NTH:
             if sub.get(who) is not None:
                 out[key][who] = _parse_owned(sub[who])
+    if choice.get('remove') is not None:
+        sub = choice['remove']
+        if not isinstance(sub, dict) or set(sub) - set(NTH):
+            raise fl.FeatureError('bad_request')
+        for who in NTH:
+            if sub.get(who) is not None:
+                out['remove'][who] = _parse_remove(sub[who])
     out['named'] = bool(choice.get('named'))
     out['discover'] = bool(choice.get('discover'))
     if choice.get('complete'):
@@ -1666,9 +1963,28 @@ def apply(b, choice):
             want['verified'][who] = _parse_specs('all', OFFERED[who])
             want['experimental'][who] = _parse_specs('all', EXPERIMENTAL[who])
     standout = _parse_standout(choice.get('standout'))
+    # Refuse asking to both add and remove the exact same weapon for the same character in one call
+    for who, rhashes in extra['remove'].items():
+        if not rhashes:
+            continue
+        rset = set(rhashes)
+        for bucket in ('verified', 'experimental', 'copy'):
+            if who not in want[bucket]:
+                continue
+            items_, named = want[bucket][who]
+            if not named:
+                continue
+            add_hashes = {_h(x) for x in items_}
+            if rset & add_hashes:
+                raise fl.FeatureError('bad_request')
     before = held_weapons(b)                        # every weapon, kit and part the characters hold, checked again at the end
-    _legendary_picks(b, extra, want)
-    out, log, discovered, _ = _add_guns(b, want)
+    out, rlog, removed_guids = _remove_guns(b, extra['remove'])
+    for who, guids in removed_guids.items():
+        for g in guids:
+            before.get(who, {}).pop(g, None)
+    _legendary_picks(out, extra, want)
+    out, log, discovered, _ = _add_guns(out, want)
+    log = rlog + log
     out, llog, unequipped = _legendary(out, extra['legendary'])     # before the finishes, so a legendary kit is the one in use
     log += llog
     out, xlog, seen, named = _extend(out, dict(extra, legendary={}))

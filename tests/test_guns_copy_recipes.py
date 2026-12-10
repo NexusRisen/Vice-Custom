@@ -227,7 +227,7 @@ class CopyBetweenCharacters(unittest.TestCase):
         self.shotgun = J('weaponspec_shotgun_combat_default')
         self.grenade = J('weaponspec_thrown_grenade_default')
         self.flashlight = J('weaponspec_tool_flashlight_default')
-        self.unnamed = 0x1cdd313e
+        self.unnamed = 0xdeadbeef
         # Lucia: custom multi-kit rifle (reward kit eq=False with 0 parts + _001 kit eq=True with custom parts),
         # Frag Grenade, tool flashlight (under root, must be excluded), unarmed (excluded), unnamed hex weapon (excluded)
         lucia_tree = [

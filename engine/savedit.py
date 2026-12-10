@@ -430,6 +430,8 @@ def apply(b, edits):
         import guns
         b, glog = _step('guns', guns.apply, b, edits['guns'])
         log += glog
+        if isinstance(edits['guns'], dict) and edits['guns'].get('remove'):
+            guns.strip_removed(held, edits['guns']['remove'])
     if edits.get('items'):                           # after the guns (a gun both add is the guns' one) and before Completion, for the compendium
         import items
         b, ilog = _step('items', items.apply, b, edits['items'])
@@ -698,6 +700,7 @@ def weapon_label(name):
 def weapons(sec_txt):
     """Weapons in each protagonist's weapon list: [{inv, id, name, label, kind}]. inv 0 = Lucia, inv 1 = Jason.
     label is what the game calls the weapon; kind is the type of weapon when the label doesn't say it."""
+    import guns
     root = json.loads(sec_txt)['$0x7a47cb05']['$0xd3f59a5e']['$0x789bdd41']
     out = []
     for n in range(min(2, len(root))):
@@ -707,15 +710,13 @@ def weapons(sec_txt):
             if h in seen:
                 continue
             seen.add(h)
-            name = _ITEMS.get(h)
-            if name == 'weaponspec_unarmed_default':
+            if h == guns.UNARMED:
                 continue
-            kind = weapon_label(name) if name else ''
-            label = itemnames.ITEM_LABELS.get(h)
-            if not label:                     # '' when the weapon isn't known yet
-                label, kind = kind, ''
-            elif kind.split(' ')[0].lower() in label.lower().replace(' ', ''):
-                kind = ''
+            label, kind, name = guns._label_hash(h)
+            if not name:
+                name = _ITEMS.get(h)
+            if not label and name:
+                label = weapon_label(name)
             out.append({'inv': n, 'id': '%08x' % h, 'name': name, 'label': label, 'kind': kind})
     return out
 

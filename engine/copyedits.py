@@ -177,6 +177,21 @@ def _guns(dst, choice, skipped):
         out['experimental'] = exp
     if copied:
         out['copy'] = copied
+    rem = {}
+    for who in ('lucia', 'jason'):
+        want = (choice.get('remove') or {}).get(who)
+        if not isinstance(want, list) or not want:
+            continue
+        c = chars.get(who) or {}
+        avail = {w['id'] for w in (c.get('held') or []) if w.get('removable')}
+        keep = [i for i in want if i in avail]
+        dropped = len(want) - len(keep)
+        if dropped:
+            skipped.append({'part': 'guns', 'label': 'Removed weapons (%s)' % who.capitalize(), 'why': 'not_in_save', 'count': dropped})
+        if keep:
+            rem[who] = keep
+    if rem:
+        out['remove'] = rem
     so = choice.get('standout')                     # 1.53.1: standout weapons, for both characters: the ones ready there
     if so:
         ready = [w['id'] for w in ((rd.get('standout') or {}).get('weapons') or []) if w.get('state') == 'ready']

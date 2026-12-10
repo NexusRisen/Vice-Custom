@@ -5475,3 +5475,569 @@ p, li, h1, h2, h3, h4, .task, .task-d, .task-t, .vc-boost-d, .wd3-view, .mg3-car
   font-size: 0.79rem !important;
   font-weight: 700 !important;
 }
+
+/* ============================================================================
+   v1.1.21 UNIFIED GUNS, AMMO & CONSUMABLES STUDIO + WEAPON LOCKER MANAGER
+   ============================================================================ */
+.vc-armory-studio {
+  display: grid;
+  gap: 1.15rem;
+}
+.vc-arm-banner-acts {
+  display: flex !important;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  align-items: center;
+  justify-content: flex-end;
+}
+.vc-btn-cons-quick {
+  background: linear-gradient(135deg, rgba(38, 230, 216, 0.2), rgba(59, 130, 246, 0.2)) !important;
+  border: 1px solid rgba(38, 230, 216, 0.44) !important;
+  color: #b7fff9 !important;
+}
+.vc-btn-cons-quick:hover:not(:disabled) {
+  background: linear-gradient(135deg, rgba(38, 230, 216, 0.32), rgba(59, 130, 246, 0.3)) !important;
+  border-color: rgba(38, 230, 216, 0.72) !important;
+  color: #ffffff !important;
+}
+
+/* 4-Room Sub-Tab Switcher */
+.vc-arm-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+@media (max-width: 900px) {
+  .vc-arm-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 520px) {
+  .vc-arm-tabs { grid-template-columns: 1fr; }
+}
+.vc-arm-tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.72rem;
+  padding: 0.78rem 0.95rem;
+  border-radius: 15px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: linear-gradient(180deg, rgba(20, 24, 42, 0.88), rgba(13, 16, 30, 0.92));
+  color: #cdd8ef;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+}
+.vc-arm-tab:hover {
+  transform: translateY(-1px);
+  border-color: rgba(255, 79, 168, 0.36);
+  background: linear-gradient(180deg, rgba(28, 32, 54, 0.94), rgba(16, 20, 36, 0.96));
+}
+.vc-arm-tab.is-on {
+  border-color: rgba(255, 79, 168, 0.68);
+  background: linear-gradient(135deg, rgba(255, 79, 168, 0.17), rgba(38, 230, 216, 0.08) 65%, rgba(18, 21, 38, 0.96));
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32), 0 0 0 1px rgba(255, 79, 168, 0.22) inset;
+  color: #ffffff;
+}
+.vc-arm-tab-ic {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  color: #ff7cc0;
+}
+.vc-arm-tab.is-on .vc-arm-tab-ic {
+  background: rgba(255, 79, 168, 0.22);
+  border-color: rgba(255, 79, 168, 0.5);
+  color: #fff;
+}
+.vc-arm-tab-ic .icon { width: 1.08rem; height: 1.08rem; }
+.vc-arm-tab-txt {
+  display: grid;
+  gap: 0.12rem;
+  min-width: 0;
+  flex: 1;
+}
+.vc-arm-tab-txt b {
+  font-size: 0.9rem;
+  font-weight: 760;
+  color: #f4f7ff;
+  line-height: 1.2;
+}
+.vc-arm-tab-txt small {
+  font-size: 0.74rem;
+  color: #8fa2c8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vc-arm-tab .tag {
+  flex: none;
+  padding: 0.14rem 0.48rem;
+  border-radius: 999px;
+  font-size: 0.73rem;
+  font-weight: 750;
+  background: rgba(255, 79, 168, 0.24);
+  color: #ffd3eb;
+  border: 1px solid rgba(255, 79, 168, 0.48);
+}
+
+/* Room Container & Toolbar */
+.vc-arm-room {
+  display: grid;
+  gap: 1.05rem;
+}
+.vc-arm-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 16px;
+  background: rgba(15, 19, 34, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+.vc-arm-chars {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.vc-arm-char {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.42rem 0.82rem 0.42rem 0.48rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  background: rgba(255, 255, 255, 0.04);
+  color: #cdd8ef;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.vc-arm-char .who { gap: 0.42rem; font-size: 0.86rem; font-weight: 700; }
+.vc-arm-char .who img { width: 1.65rem; height: 1.65rem; }
+.vc-arm-char:hover { border-color: rgba(255, 255, 255, 0.26); color: #fff; }
+.vc-arm-char.is-on.vc-arm-char--lucia {
+  border-color: rgba(255, 79, 168, 0.72);
+  background: linear-gradient(135deg, rgba(255, 79, 168, 0.22), rgba(255, 79, 168, 0.08));
+  color: #fff;
+  box-shadow: 0 0 18px rgba(255, 79, 168, 0.18);
+}
+.vc-arm-char.is-on.vc-arm-char--jason {
+  border-color: rgba(38, 230, 216, 0.72);
+  background: linear-gradient(135deg, rgba(38, 230, 216, 0.2), rgba(38, 230, 216, 0.07));
+  color: #fff;
+  box-shadow: 0 0 18px rgba(38, 230, 216, 0.16);
+}
+.vc-arm-ccount {
+  font-size: 0.74rem;
+  color: #93a6cc;
+  font-weight: 650;
+}
+.vc-arm-char.is-on .vc-arm-ccount { color: #e8f0ff; }
+.vc-arm-ctag {
+  font-size: 0.7rem;
+  font-weight: 760;
+  padding: 0.1rem 0.42rem;
+  border-radius: 999px;
+  background: rgba(255, 196, 86, 0.2);
+  border: 1px solid rgba(255, 196, 86, 0.46);
+  color: #ffe2a4;
+}
+.vc-arm-search {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 1 1 240px;
+  max-width: 420px;
+  padding: 0.44rem 0.78rem;
+  border-radius: 11px;
+  background: rgba(9, 12, 23, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.vc-arm-search:focus-within {
+  border-color: rgba(38, 230, 216, 0.65);
+  box-shadow: 0 0 0 3px rgba(38, 230, 216, 0.14);
+}
+.vc-arm-search .icon { width: 0.95rem; height: 0.95rem; color: #7f94bd; flex: none; }
+.vc-arm-search input {
+  width: 100%;
+  border: 0 !important;
+  background: transparent !important;
+  color: #f4f7ff !important;
+  font-size: 0.86rem;
+  outline: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  min-height: 0 !important;
+}
+
+/* Category & Location Filter Pills */
+.vc-arm-cats,
+.vc-arm-locpills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.vc-arm-cat,
+.vc-arm-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.34rem 0.72rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(17, 21, 38, 0.78);
+  color: #9fb1d5;
+  font-size: 0.78rem;
+  font-weight: 650;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.vc-arm-cat:hover,
+.vc-arm-pill:hover {
+  border-color: rgba(255, 255, 255, 0.26);
+  color: #fff;
+}
+.vc-arm-cat.is-on {
+  border-color: rgba(38, 230, 216, 0.68);
+  background: rgba(38, 230, 216, 0.16);
+  color: #c8fff9;
+}
+.vc-arm-pill.is-on {
+  border-color: rgba(255, 79, 168, 0.65);
+  background: rgba(255, 79, 168, 0.16);
+  color: #ffe0f0;
+}
+.vc-arm-pill span {
+  font-size: 0.72rem;
+  opacity: 0.85;
+}
+
+/* Armory Section Cards */
+.vc-arm-card {
+  position: relative;
+  display: grid;
+  gap: 0.9rem;
+  padding: 1.1rem 1.2rem;
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(17, 21, 38, 0.92), rgba(12, 15, 28, 0.95));
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+}
+.vc-arm-card-h {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.vc-arm-card-h h3 {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 780;
+  color: #f6f8ff;
+}
+.vc-arm-sub {
+  margin: 0.22rem 0 0;
+  font-size: 0.82rem;
+  color: #91a4c9;
+  line-height: 1.42;
+}
+.vc-arm-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.12rem 0.52rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 750;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #dce6ff;
+}
+.vc-arm-card-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+.vc-arm-qtag.is-rem {
+  padding: 0.22rem 0.62rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 750;
+  background: rgba(255, 94, 91, 0.2);
+  border: 1px solid rgba(255, 94, 91, 0.48);
+  color: #ffb5b3;
+}
+.vc-arm-warn-h {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  margin-bottom: 0.4rem;
+}
+.vc-arm-empty {
+  margin: 0;
+  padding: 0.9rem 1rem;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px dashed rgba(255, 255, 255, 0.11);
+  color: #8ea2c7;
+  font-size: 0.84rem;
+}
+.vc-arm-empty.is-ok {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: #7df6d3;
+  border-color: rgba(38, 230, 216, 0.3);
+  background: rgba(38, 230, 216, 0.07);
+}
+.vc-arm-empty.is-ok .icon { width: 1.05rem; height: 1.05rem; }
+
+/* Add Subgroups */
+.vc-arm-addgrp {
+  display: grid;
+  gap: 0.72rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+.vc-arm-addgrp:first-of-type { padding-top: 0.2rem; border-top: 0; }
+.vc-arm-addgrp-h {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+.vc-arm-addgrp-l {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.52rem;
+}
+.vc-arm-addgrp-l h4 {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0;
+  font-size: 0.94rem;
+  font-weight: 760;
+  color: #eef3ff;
+}
+.vc-arm-sum {
+  font-size: 0.78rem;
+  color: #8ea2c8;
+}
+
+/* Weapon Locker Card Grid */
+.vc-wgrid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+  gap: 0.68rem;
+}
+.vc-wcard {
+  display: grid;
+  gap: 0.62rem;
+  padding: 0.78rem 0.86rem;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: linear-gradient(180deg, rgba(22, 27, 48, 0.82), rgba(14, 18, 33, 0.9));
+  transition: border-color 0.15s ease, transform 0.15s ease, background 0.15s ease;
+}
+.vc-wcard:hover {
+  border-color: rgba(255, 255, 255, 0.2);
+  transform: translateY(-1px);
+}
+.vc-wcard.is-removing {
+  border-color: rgba(255, 94, 91, 0.68);
+  background: linear-gradient(180deg, rgba(66, 20, 30, 0.56), rgba(32, 14, 22, 0.88));
+}
+.vc-wcard.is-adding {
+  border-color: rgba(38, 230, 216, 0.7);
+  background: linear-gradient(180deg, rgba(16, 56, 62, 0.5), rgba(14, 24, 38, 0.9));
+}
+.vc-wcard-top {
+  display: flex;
+  align-items: center;
+  gap: 0.72rem;
+  min-width: 0;
+}
+.vc-wpic {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 3.35rem;
+  height: 2.55rem;
+  border-radius: 10px;
+  background: rgba(9, 12, 22, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 0.22rem;
+  overflow: hidden;
+  color: #89a0ca;
+}
+.vc-wpic.is-zoom { cursor: pointer; }
+.vc-wpic.is-zoom:hover { border-color: rgba(255, 79, 168, 0.55); }
+.vc-wpic img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.vc-wpic .icon { width: 1.25rem; height: 1.25rem; }
+.vc-wcard-info {
+  display: grid;
+  gap: 0.16rem;
+  min-width: 0;
+  flex: 1;
+}
+.vc-wname {
+  font-size: 0.89rem;
+  font-weight: 740;
+  color: #f4f7ff;
+  line-height: 1.22;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vc-wmeta {
+  font-size: 0.74rem;
+  color: #8ea1c6;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+.vc-whex {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.69rem;
+  color: #778cb5;
+  background: rgba(255, 255, 255, 0.05);
+  padding: 0.04rem 0.3rem;
+  border-radius: 5px;
+}
+.vc-wcard-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  padding-top: 0.52rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+.vc-wloc {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.16rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.71rem;
+  font-weight: 720;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  color: #cdd8ef;
+  white-space: nowrap;
+}
+.vc-wloc--wheel {
+  background: rgba(255, 79, 168, 0.16);
+  border-color: rgba(255, 79, 168, 0.44);
+  color: #ffbadf;
+}
+.vc-wloc--armory {
+  background: rgba(139, 92, 246, 0.16);
+  border-color: rgba(167, 139, 250, 0.42);
+  color: #ddd0ff;
+}
+.vc-wloc--trunk_stash {
+  background: rgba(38, 230, 216, 0.14);
+  border-color: rgba(38, 230, 216, 0.42);
+  color: #9bfcf4;
+}
+.vc-wloc--tool {
+  background: rgba(148, 163, 184, 0.12);
+  border-color: rgba(148, 163, 184, 0.3);
+  color: #a7b6cf;
+}
+.vc-wtag.is-rem {
+  font-size: 0.69rem;
+  font-weight: 760;
+  color: #ff9c99;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.vc-wlock {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  font-size: 0.72rem;
+  color: #7b8fb5;
+}
+.vc-wlock .icon { width: 0.85rem; height: 0.85rem; }
+.vc-wact {
+  min-height: 1.88rem !important;
+  padding: 0.2rem 0.65rem !important;
+  font-size: 0.76rem !important;
+  font-weight: 720 !important;
+  gap: 0.3rem !important;
+}
+.vc-wact .icon { width: 0.86rem; height: 0.86rem; }
+.vc-wact.is-rem:hover {
+  border-color: rgba(255, 94, 91, 0.62) !important;
+  background: rgba(255, 94, 91, 0.16) !important;
+  color: #ffb8b6 !important;
+}
+
+/* Embedded Consumables Subhead */
+.vc-cons-subhead {
+  padding: 0.95rem 1.1rem;
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(17, 21, 38, 0.9), rgba(12, 15, 28, 0.94));
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  margin-bottom: 0.9rem;
+}
+.vc-cons-subhead .wd3-fold { margin-top: 0.55rem; }
+
+/* Armory Hex Reference Table */
+.vc-hex-table-wrap {
+  overflow-x: auto;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(9, 12, 23, 0.72);
+}
+.vc-hex-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+}
+.vc-hex-table th,
+.vc-hex-table td {
+  padding: 0.56rem 0.78rem;
+  text-align: left;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  color: #cdd8ef;
+}
+.vc-hex-table th {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: #8ea2c8;
+  background: rgba(255, 255, 255, 0.03);
+}
+.vc-hex-table tr:last-child td { border-bottom: 0; }
+.vc-hex-table code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.76rem;
+  color: #7ff8ef;
+  background: rgba(38, 230, 216, 0.1);
+  padding: 0.08rem 0.34rem;
+  border-radius: 5px;
+}
