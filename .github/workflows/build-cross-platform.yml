@@ -139,15 +139,16 @@ jobs:
               print('Updater + scripts check OK:', build['flavour'], build['version'], len(files), 'files')
           PY
 
-      - name: Smoke-test Linux binary on openSUSE Leap 15.6 & openSUSE Tumbleweed
+      - name: Smoke-test Linux binary on openSUSE Leap 15.6, openSUSE Tumbleweed & Fedora
         run: |
-          TAR_NAME="$(basename build_out/release/ViceCustom-*-linux-x64.tar.gz)"
-          for IMG in registry.opensuse.org/opensuse/leap:15.6 registry.opensuse.org/opensuse/tumbleweed:latest; do
-            echo "=== Testing $TAR_NAME inside $IMG ==="
-            docker run --rm -v "$GITHUB_WORKSPACE/build_out/release:/rel:ro" "$IMG" bash -euo pipefail -c '
-              mkdir -p /tmp/test_vc
-              tar -xzf "/rel/'"$TAR_NAME"'" -C /tmp/test_vc
-              cd /tmp/test_vc/ViceCustom
+          rm -rf /tmp/vc_smoke
+          mkdir -p /tmp/vc_smoke
+          tar -xzf build_out/release/ViceCustom-*-linux-x64.tar.gz -C /tmp/vc_smoke
+          for IMG in registry.opensuse.org/opensuse/leap:15.6 registry.opensuse.org/opensuse/tumbleweed:latest fedora:latest; do
+            echo "=== Testing ViceCustom binary inside $IMG ==="
+            docker run --rm -v /tmp/vc_smoke/ViceCustom:/vc:ro "$IMG" bash -euo pipefail -c '
+              cp -a /vc /tmp/ViceCustom
+              cd /tmp/ViceCustom
               ./ViceCustom --help | grep -qi vicecustom
               ./ViceCustom --mod magstyles
               ./ViceCustom --no-browser --port 17283 >/tmp/vc.log 2>&1 &
