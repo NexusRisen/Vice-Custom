@@ -564,15 +564,15 @@ vc_render_head([
       <div class="vc-card glow-pink" style="padding:32px;">
         <div class="vc-grid-2" style="align-items:center;">
           <div>
-            <div class="vc-kicker pink">NEW &middot; Community Creator Codes</div>
+            <div class="vc-kicker pink">Community Showcase &amp; Share Codes</div>
             <h2 style="font-family:'Archivo',sans-serif;font-size:clamp(1.7rem,3.2vw,2.5rem);line-height:1.08;margin:0 0 12px;">
-              Share Custom Outfits &amp; Modded Cars with Short Codes
+              Share Outfits &amp; Modded Cars with Short Codes
             </h2>
             <p class="vc-muted" style="margin:0 0 18px;font-size:0.98rem;">
-              Like Animal Crossing's Creator IDs, built for GTA 6. Publish a custom Lucia or Jason outfit (<code>VO-XXXX-XXXX</code>) or a tuned garage car with all mods and plates (<code>VV-XXXX-XXXX</code>) straight from Vice Custom, and share your permanent Creator Code (<code>VC-XXXX-XXXX</code>) anywhere.
+              Upload a Lucia or Jason outfit (<code>VO-XXXX-XXXX</code>) or a modded garage car with its paint, rims, upgrades, and plate (<code>VV-XXXX-XXXX</code>) straight from Vice Custom. You also get a permanent Creator Code (<code>VC-XXXX-XXXX</code>) so anyone can pull up everything you've shared.
             </p>
             <div style="display:flex;flex-wrap:wrap;gap:10px;">
-              <a class="vc-btn vc-btn-sunset" href="/showcase">Browse Community Showcase</a>
+              <a class="vc-btn vc-btn-sunset" href="/showcase">Open Community Showcase</a>
               <a class="vc-btn vc-btn-glass" href="<?= vc_e($installerUrl) ?>">Get Vice Custom v<?= vc_e($version) ?></a>
             </div>
           </div>

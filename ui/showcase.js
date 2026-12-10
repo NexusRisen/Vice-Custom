@@ -1,4 +1,4 @@
-// Vice Custom - Community Showcase & ACNH-Style Creator Codes UI (GNU GPL v3; see LICENSE).
+// Vice Custom - Community Showcase & Creator Codes UI (GNU GPL v3; see LICENSE).
 // Browse custom outfits (VO-XXXX-XXXX) and modded vehicles (VV-XXXX-XXXX), look up Creator Codes
 // (VC-XXXX-XXXX), publish directly from the Outfit Editor or Garage, and import into the active save.
 (function (window, document) {
@@ -344,7 +344,7 @@
                 <span>Page ${ST.page} of ${ST.pages} (${ST.total} creations)</span>
                 <button type="button" class="btn small quiet" data-sc-act="page" data-page="${ST.page + 1}" ${ST.page >= ST.pages ? 'disabled' : ''}>Next</button>
               </div>` : ''}`
-          : `<div class="empty"><p>No community creations match yet. Share an outfit from the Outfit Editor or a modded car from the Garage to be the first!</p></div>`}`;
+          : `<div class="empty"><p>No outfits or cars match yet. Share an outfit from the Outfit Editor or a modded car from your Garage to be the first.</p></div>`}`;
     } else if (ST.tab === 'lookup') {
       let resHtml = '';
       if (ST.lookupLoading) {
@@ -416,7 +416,7 @@
     body.innerHTML = `<div class="vc-sc-dlg-top">
         <div>
           <h3>Community Showcase ${meCode}</h3>
-          <p class="note">ACNH-style Creator Codes (<code>VC-</code>), Outfit Codes (<code>VO-</code>), and Modded Car Codes (<code>VV-</code>) hosted on <a href="https://vicecustom.net/showcase" target="_blank" rel="noopener">vicecustom.net/showcase</a>.</p>
+          <p class="note">Creator Codes (<code>VC-</code>), Outfit Codes (<code>VO-</code>), and Modded Car Codes (<code>VV-</code>) from <a href="https://vicecustom.net/showcase" target="_blank" rel="noopener">vicecustom.net/showcase</a>.</p>
         </div>
         <button type="button" class="btn small quiet" data-sc-act="close" aria-label="Close Showcase">Close</button>
       </div>

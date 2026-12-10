@@ -1,7 +1,7 @@
 # Vice Custom - Community Showcase & Creator Codes client (GNU GPL v3; see LICENSE).
 """Client for the Vice Custom Community Showcase API (https://vicecustom.net/api/showcase.php).
 
-Supports ACNH-style Creator Codes (VC-XXXX-XXXX) and short share codes for custom outfits
+Supports Creator Codes (VC-XXXX-XXXX) and short share codes for custom outfits
 (VO-XXXX-XXXX, wrapping validated SG1-L-/SG1-J- codes) and modded vehicles (VV-XXXX-XXXX,
 wrapping validated SGV1- codes).
 

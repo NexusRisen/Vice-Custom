@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 /**
  * Vice Custom Community Showcase Engine
- * ACNH-style Creator Codes (VC-XXXX-XXXX) & Short Share Codes for
+ * Creator Codes (VC-XXXX-XXXX) & Short Share Codes for
  * Custom Outfits (VO-XXXX-XXXX) and Modded Vehicles (VV-XXXX-XXXX).
  */
 
@@ -511,7 +511,7 @@ function vc_resolve_or_create_creator(PDO $pdo, string $creatorCode, string $edi
         return ['ok' => true, 'creator' => $row, 'is_new' => false];
     }
 
-    // Create a brand new zero-signup Creator ID (ACNH MA-style -> VC-XXXX-XXXX)
+    // Create a brand new zero-signup Creator ID (VC-XXXX-XXXX)
     $newCode  = vc_generate_code($pdo, 'VC', 'vc_creators', 'creator_code');
     $newToken = bin2hex(random_bytes(24)); // 48-char hex secret returned ONCE to desktop app
     $tokenHash = hash('sha256', $newToken);

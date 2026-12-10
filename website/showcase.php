@@ -141,8 +141,8 @@ if ($mode === 'detail' && $detailItem) {
         ['name' => $creatorProfile['display_name'], 'url' => $pagePath],
     ];
 } else {
-    $pageTitle = 'GTA 6 Outfits & Modded Vehicles Showcase (Creator Codes) | Vice Custom';
-    $pageDesc  = 'Browse community-made GTA 6 custom outfits for Lucia and Jason plus modded vehicles. Copy a short VO-, VV-, or Creator VC- code and import straight into your PS5, Xbox, or PC save in Vice Custom.';
+    $pageTitle = 'GTA 6 Outfits & Modded Cars Showcase | Vice Custom';
+    $pageDesc  = 'Browse Lucia and Jason outfits and modded cars shared by Vice Custom users. Copy a short VO-, VV-, or Creator VC- code and paste it into the desktop app to import into your PS5, Xbox, or PC save.';
     $pagePath  = '/showcase';
     $ogImg     = VC_BASE_URL . '/assets/screens/og-card.png';
     $crumbs    = [
@@ -295,13 +295,13 @@ function vc_render_showcase_card(array $item): void
 
             <div class="vc-sc-creator-strip">
               <div>
-                <div class="vc-muted" style="font-size:0.78rem;">Shared by Creator</div>
+                <div class="vc-muted" style="font-size:0.78rem;">Posted by</div>
                 <a class="vc-sc-creator-link" href="/creator/<?= rawurlencode($detailItem['creator']['creator_code']) ?>">
                   <strong><?= vc_e($detailItem['creator']['display_name']) ?></strong>
                   <span class="vc-sc-mini-code"><?= vc_e($detailItem['creator']['creator_code']) ?></span>
                 </a>
               </div>
-              <a class="vc-btn vc-btn-sm vc-btn-glass" href="/creator/<?= rawurlencode($detailItem['creator']['creator_code']) ?>">View All by Creator</a>
+              <a class="vc-btn vc-btn-sm vc-btn-glass" href="/creator/<?= rawurlencode($detailItem['creator']['creator_code']) ?>">More from <?= vc_e($detailItem['creator']['display_name']) ?></a>
             </div>
 
             <?php if ($detailItem['description'] !== ''): ?>
@@ -387,11 +387,11 @@ function vc_render_showcase_card(array $item): void
             <?php endif; ?>
 
             <div class="vc-sc-howto">
-              <h4>How to import this into your GTA 6 save</h4>
+              <h4>How to add this to your save</h4>
               <ol>
-                <li>Open <strong>Vice Custom</strong> on Windows, macOS, or Linux and load your PS5, Xbox, or PC save.</li>
-                <li>Click <strong>Showcase</strong> in the top bar (or open <?= $isCar ? '<strong>Garage &rarr; Share &amp; import</strong>' : '<strong>Wardrobe &rarr; Outfit Editor &rarr; Import</strong>' ?>).</li>
-                <li>Paste <code><?= vc_e($code) ?></code>, preview it in 3D, and save straight back to your console.</li>
+                <li>Open <strong>Vice Custom</strong> on Windows, Mac, or Linux and load your PS5, Xbox, or PC save.</li>
+                <li>Click <strong>Showcase</strong> at the top (or open <?= $isCar ? '<strong>Garage &rarr; Share &amp; import</strong>' : '<strong>Wardrobe &rarr; Outfit Editor &rarr; Import</strong>' ?>).</li>
+                <li>Paste <code><?= vc_e($code) ?></code>, check the 3D preview, and save it back to your console.</li>
               </ol>
               <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;">
                 <a class="vc-btn vc-btn-sm vc-btn-sunset" href="<?= vc_e($installerUrl) ?>">Download Vice Custom v<?= vc_e($version) ?></a>
@@ -404,7 +404,7 @@ function vc_render_showcase_card(array $item): void
       <?php elseif ($mode === 'creator' && $creatorProfile): ?>
         <div class="vc-sc-creator-hero">
           <div>
-            <span class="vc-kicker pink">Vice Custom Creator Boutique</span>
+            <span class="vc-kicker pink">Creator Profile</span>
             <h1><?= vc_e($creatorProfile['display_name']) ?></h1>
             <?php if ($creatorProfile['bio'] !== ''): ?>
               <p class="vc-hero-lead" style="margin-bottom:16px;"><?= vc_e($creatorProfile['bio']) ?></p>
@@ -439,9 +439,9 @@ function vc_render_showcase_card(array $item): void
         <div style="margin-top:34px;">
           <?php if (empty($creatorItems)): ?>
             <div class="vc-card" style="text-align:center;padding:42px 24px;">
-              <h3>No active uploads yet</h3>
-              <p>This creator has not shared any outfits or modded vehicles yet.</p>
-              <a class="vc-btn vc-btn-glass" href="/showcase" style="margin-top:16px;">Browse All Community Creations</a>
+              <h3>Nothing posted yet</h3>
+              <p>This creator hasn't uploaded any outfits or modded cars yet.</p>
+              <a class="vc-btn vc-btn-glass" href="/showcase" style="margin-top:16px;">Back to Showcase</a>
             </div>
           <?php else: ?>
             <div class="vc-sc-grid">
@@ -468,10 +468,10 @@ function vc_render_showcase_card(array $item): void
         <!-- ==================== MAIN SHOWCASE GALLERY ==================== -->
         <div class="vc-sc-header-row">
           <div>
-            <span class="vc-kicker">ACNH-Style Creator Codes for GTA 6</span>
+            <span class="vc-kicker">Player-Made Outfits &amp; Modded Cars</span>
             <h1>Community <span class="vc-text-sunset">Showcase</span></h1>
             <p class="vc-hero-lead" style="max-width:680px;">
-              Discover custom <strong>Lucia &amp; Jason outfits</strong> and <strong>modded garage builds</strong> shared by Vice Custom players. Grab any short <code>VO-</code>, <code>VV-</code>, or Creator <code>VC-</code> code and import it straight into your PS5, Xbox, or PC save using the desktop app.
+              Browse custom <strong>Lucia &amp; Jason outfits</strong> and <strong>modded cars</strong> shared by other Vice Custom users. Copy any short <code>VO-</code>, <code>VV-</code>, or Creator <code>VC-</code> code and paste it into the desktop app to drop it right into your PS5, Xbox, or PC save.
             </p>
           </div>
           <div class="vc-sc-mini-stats">
@@ -499,10 +499,10 @@ function vc_render_showcase_card(array $item): void
 
           <div class="vc-sc-filters">
             <div class="vc-sc-pills" role="navigation" aria-label="Category filters">
-              <a class="vc-tab-btn<?= ($filterKind === 'all' && $filterChar === '') ? ' is-active' : '' ?>" href="/showcase?sort=<?= rawurlencode($sort) ?><?= $searchQ !== '' ? '&amp;q=' . rawurlencode($searchQ) : '' ?>">All Creations</a>
+              <a class="vc-tab-btn<?= ($filterKind === 'all' && $filterChar === '') ? ' is-active' : '' ?>" href="/showcase?sort=<?= rawurlencode($sort) ?><?= $searchQ !== '' ? '&amp;q=' . rawurlencode($searchQ) : '' ?>">Everything</a>
               <a class="vc-tab-btn<?= $filterChar === 'lucia' ? ' is-active' : '' ?>" href="/showcase?kind=outfit&amp;character=lucia&amp;sort=<?= rawurlencode($sort) ?><?= $searchQ !== '' ? '&amp;q=' . rawurlencode($searchQ) : '' ?>">Lucia Outfits</a>
               <a class="vc-tab-btn<?= $filterChar === 'jason' ? ' is-active' : '' ?>" href="/showcase?kind=outfit&amp;character=jason&amp;sort=<?= rawurlencode($sort) ?><?= $searchQ !== '' ? '&amp;q=' . rawurlencode($searchQ) : '' ?>">Jason Outfits</a>
-              <a class="vc-tab-btn<?= $filterKind === 'vehicle' ? ' is-active' : '' ?>" href="/showcase?kind=vehicle&amp;sort=<?= rawurlencode($sort) ?><?= $searchQ !== '' ? '&amp;q=' . rawurlencode($searchQ) : '' ?>">Modded Vehicles</a>
+              <a class="vc-tab-btn<?= $filterKind === 'vehicle' ? ' is-active' : '' ?>" href="/showcase?kind=vehicle&amp;sort=<?= rawurlencode($sort) ?><?= $searchQ !== '' ? '&amp;q=' . rawurlencode($searchQ) : '' ?>">Modded Cars</a>
             </div>
 
             <form class="vc-sc-sort-form" action="/showcase" method="get">
@@ -545,10 +545,10 @@ function vc_render_showcase_card(array $item): void
           <?php endif; ?>
         <?php else: ?>
           <div class="vc-card vc-sc-empty">
-            <span class="vc-pill cyan">Ready for Your First Build</span>
-            <h2><?= $searchQ !== '' ? 'No creations matched "' . vc_e($searchQ) . '"' : 'Be the first Creator in the Showcase!' ?></h2>
+            <span class="vc-pill cyan">Showcase</span>
+            <h2><?= $searchQ !== '' ? 'Nothing matched "' . vc_e($searchQ) . '"' : 'No outfits or cars posted yet' ?></h2>
             <p>
-              Open <strong>Vice Custom v<?= vc_e($version) ?></strong> on Windows, macOS, or Linux, design a custom outfit for Lucia or Jason or tune a car in the Mod Shop, then click <strong>Share &rarr; Publish to Showcase</strong> to mint your own Creator Code (<code>VC-XXXX-XXXX</code>) and shareable build code!
+              Open <strong>Vice Custom v<?= vc_e($version) ?></strong> on Windows, Mac, or Linux, put together a Lucia or Jason outfit or mod a car in your garage, then click <strong>Share &rarr; Publish online</strong>. You'll get your own Creator Code (<code>VC-XXXX-XXXX</code>) and a short code anyone can import.
             </p>
             <div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:20px;">
               <?php if ($searchQ !== '' || $filterKind !== 'all'): ?>
@@ -565,18 +565,18 @@ function vc_render_showcase_card(array $item): void
         <div class="vc-grid-3" style="margin-top:46px;">
           <div class="vc-card glow-pink">
             <span class="vc-pill pink">VC-XXXX-XXXX</span>
-            <h3 style="margin-top:12px;">Your Creator Code</h3>
-            <p>Just like Animal Crossing's Able Sisters kiosk. Publish once in Vice Custom and get your permanent Creator Code (no login or password needed) so friends can browse all your outfits and builds.</p>
+            <h3 style="margin-top:12px;">One Code for All Your Builds</h3>
+            <p>Upload once in Vice Custom and you get your own permanent Creator Code with no login or password needed. Give that code to friends so they can pull up every outfit and car you share in one spot.</p>
           </div>
           <div class="vc-card glow-cyan">
-            <span class="vc-pill cyan">VO- &amp; VV- Short Codes</span>
-            <h3 style="margin-top:12px;">Easy to Share Anywhere</h3>
-            <p>Short 10-character codes like <code>VO-7K2M-9P4R</code> (outfit) and <code>VV-3H8N-5Q2W</code> (modded car) fit in TikTok bios, YouTube descriptions, Twitch chats, and Discord without pasting walls of text.</p>
+            <span class="vc-pill cyan">VO- &amp; VV- Codes</span>
+            <h3 style="margin-top:12px;">Short Enough to Post Anywhere</h3>
+            <p>Short 10-character codes like <code>VO-7K2M-9P4R</code> (outfit) and <code>VV-3H8N-5Q2W</code> (modded car) are easy to drop in Discord, TikTok bios, YouTube descriptions, or Twitch chat without pasting a huge block of text.</p>
           </div>
           <div class="vc-card">
-            <span class="vc-pill green">Safe &amp; Verified</span>
-            <h3 style="margin-top:12px;">3D Preview Before Saving</h3>
-            <p>Every code is CRC-32 verified and checked against your save inside the Vice Custom desktop app before anything changes. Your save files stay strictly on your own computer.</p>
+            <span class="vc-pill green">Checked First</span>
+            <h3 style="margin-top:12px;">Preview Before You Save</h3>
+            <p>Vice Custom checks every code against your save and lets you view the outfit or car in 3D before changing anything. Your save files stay right on your own computer.</p>
           </div>
         </div>
       <?php endif; ?>
