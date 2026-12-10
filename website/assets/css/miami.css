@@ -2562,3 +2562,92 @@ code, pre {
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------- Multi-OS Download Button Bar (Windows / macOS / Linux) ---------- */
+.vc-os-dl-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 11px;
+  margin-bottom: 14px;
+}
+.vc-os-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 13px 15px;
+  border-radius: 15px;
+  text-decoration: none;
+  color: #fff;
+  background: rgba(13, 18, 42, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+  min-width: 0;
+}
+.vc-os-btn:hover {
+  transform: translateY(-2px);
+  color: #fff;
+  background: rgba(20, 27, 60, 0.96);
+  border-color: rgba(255, 255, 255, 0.34);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.42);
+}
+.vc-os-btn-win {
+  background: linear-gradient(135deg, rgba(255, 46, 147, 0.92), rgba(255, 138, 61, 0.92));
+  border-color: rgba(255, 198, 128, 0.45);
+  box-shadow: 0 10px 26px rgba(255, 46, 147, 0.28);
+}
+.vc-os-btn-win:hover {
+  background: linear-gradient(135deg, #ff3c9b, #ff9952);
+  border-color: rgba(255, 230, 180, 0.72);
+  box-shadow: 0 14px 32px rgba(255, 46, 147, 0.4);
+}
+.vc-os-btn-mac {
+  background: linear-gradient(135deg, rgba(164, 72, 255, 0.26), rgba(255, 46, 147, 0.22));
+  border-color: rgba(255, 118, 196, 0.44);
+}
+.vc-os-btn-mac:hover {
+  background: linear-gradient(135deg, rgba(164, 72, 255, 0.4), rgba(255, 46, 147, 0.35));
+  border-color: rgba(255, 150, 214, 0.75);
+}
+.vc-os-btn-linux {
+  background: linear-gradient(135deg, rgba(0, 240, 255, 0.18), rgba(56, 229, 155, 0.22));
+  border-color: rgba(56, 229, 155, 0.46);
+}
+.vc-os-btn-linux:hover {
+  background: linear-gradient(135deg, rgba(0, 240, 255, 0.3), rgba(56, 229, 155, 0.35));
+  border-color: rgba(102, 248, 196, 0.78);
+}
+.vc-os-btn.is-detected {
+  box-shadow: 0 0 0 2px rgba(0, 240, 255, 0.85), 0 14px 32px rgba(0, 240, 255, 0.24);
+}
+.vc-os-btn svg {
+  flex-shrink: 0;
+  opacity: 0.96;
+}
+.vc-os-btn-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.18;
+}
+.vc-os-btn-text strong {
+  font-size: 0.92rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vc-os-btn-text small {
+  font-size: 0.73rem;
+  color: rgba(255, 255, 255, 0.8);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 680px) {
+  .vc-os-dl-bar {
+    grid-template-columns: 1fr;
+  }
+}

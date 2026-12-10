@@ -188,16 +188,31 @@ vc_render_head([
             Free, open-source <strong>GTA 6 / GTA VI story save editor</strong> and Save Garage alternative for <strong>PS5, Xbox Series X|S, VIctory, and Whiplash</strong>. Runs natively on <strong>Windows, macOS (Apple Silicon &amp; Intel), and Linux / Steam Deck</strong>, or right here in your browser.
           </p>
 
-          <div class="vc-cta-row">
-            <a class="vc-btn vc-btn-lg vc-btn-sunset" id="vc-hero-primary-dl"
-               href="<?= vc_e($installerUrl) ?>"
-               data-dl-windows="<?= vc_e($installerUrl) ?>"
-               data-dl-macos="<?= vc_e($macosUrl) ?>"
-               data-dl-linux="<?= vc_e($linuxUrl) ?>"
-               data-dl-ver="<?= vc_e($version) ?>">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg>
-              <span data-dl-label>Download for Windows (v<?= vc_e($version) ?>)</span>
+          <div class="vc-os-dl-bar" role="group" aria-label="Download Vice Custom for Windows, macOS, or Linux">
+            <a class="vc-os-btn vc-os-btn-win" data-os-dl="windows" href="<?= vc_e($installerUrl) ?>">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.55 10.6 4.5v7.05H3V5.55zm0 12.9 7.6 1.05v-7H3v5.95zm8.55 1.18L21 21v-8.45h-9.45v7.08zm0-15.26v7.18H21V3l-9.45 1.37z"/></svg>
+              <span class="vc-os-btn-text">
+                <strong>Download for Windows</strong>
+                <small>Setup.exe &middot; v<?= vc_e($version) ?> (<?= vc_e($installerSize) ?>)</small>
+              </span>
             </a>
+            <a class="vc-os-btn vc-os-btn-mac" data-os-dl="macos" href="<?= vc_e($macosUrl) ?>">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.36 12.66c-.02-2.08 1.7-3.08 1.78-3.13-.97-1.42-2.48-1.61-3.01-1.63-1.28-.13-2.5.75-3.15.75-.66 0-1.66-.73-2.73-.71-1.4.02-2.7.82-3.42 2.08-1.47 2.55-.38 6.32 1.05 8.39.7 1.01 1.53 2.15 2.63 2.11 1.06-.04 1.46-.68 2.74-.68 1.28 0 1.64.68 2.75.66 1.14-.02 1.86-1.03 2.55-2.05.81-1.18 1.14-2.32 1.16-2.38-.03-.01-2.33-.89-2.35-3.41zM14.3 6.53c.58-.7.97-1.68.86-2.66-.84.03-1.85.56-2.45 1.26-.53.61-1 1.61-.87 2.56.93.07 1.88-.47 2.46-1.16z"/></svg>
+              <span class="vc-os-btn-text">
+                <strong>Download for macOS</strong>
+                <small>M1-M4 &amp; Intel &middot; <?= vc_e($macosSize ?: 'ZIP') ?></small>
+              </span>
+            </a>
+            <a class="vc-os-btn vc-os-btn-linux" data-os-dl="linux" href="<?= vc_e($linuxUrl) ?>">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 10 3 2.5L7 15"/><path d="M13 15h4"/></svg>
+              <span class="vc-os-btn-text">
+                <strong>Download for Linux</strong>
+                <small>x64 &amp; Steam Deck &middot; <?= vc_e($linuxSize ?: 'tar.gz') ?></small>
+              </span>
+            </a>
+          </div>
+
+          <div class="vc-cta-row">
             <a class="vc-btn vc-btn-lg vc-btn-lagoon" href="/editor.php">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/></svg>
               Open Web Editor
@@ -205,13 +220,17 @@ vc_render_head([
             <a class="vc-btn vc-btn-lg vc-btn-discord" href="<?= vc_e(VC_DISCORD_URL) ?>" target="_blank" rel="noopener noreferrer">
               Join Discord
             </a>
+            <a class="vc-btn vc-btn-lg vc-btn-glass" href="/releases.php">
+              All Downloads
+            </a>
           </div>
 
           <div class="vc-hero-meta">
-            <span><strong style="color:var(--gold);">&bull;</strong> <a href="<?= vc_e($installerUrl) ?>">Windows Setup.exe (<?= vc_e($installerSize) ?>)</a></span>
-            <span><strong style="color:var(--pink);">&bull;</strong> <a href="<?= vc_e($macosUrl) ?>">macOS Universal (<?= vc_e($macosSize ?: 'ZIP') ?>)</a></span>
-            <span><strong style="color:var(--cyan);">&bull;</strong> <a href="<?= vc_e($linuxUrl) ?>">Linux x64 / Steam Deck (<?= vc_e($linuxSize ?: 'tar.gz') ?>)</a></span>
-            <span><strong style="color:var(--green);">&bull;</strong> <a href="<?= vc_e($portableUrl) ?>">Windows Portable ZIP</a> &middot; Ed25519 signed</span>
+            <span><strong style="color:var(--gold);">&bull;</strong> <a href="<?= vc_e($portableUrl) ?>">Windows Portable ZIP (<?= vc_e($portableSize) ?>)</a></span>
+            <?php if ($macosDmgUrl !== ''): ?>
+            <span><strong style="color:var(--pink);">&bull;</strong> <a href="<?= vc_e($macosDmgUrl) ?>">macOS Apple Silicon DMG (<?= vc_e($macosDmgSize) ?>)</a></span>
+            <?php endif; ?>
+            <span><strong style="color:var(--green);">&bull;</strong> Free, open source &amp; Ed25519 signed</span>
           </div>
         </div>
 

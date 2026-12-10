@@ -17,6 +17,7 @@ Zero .bat files & Zero browser popup:
 - Writes SHA256SUMS.txt for both release artifacts and Ed25519-signs SHA256SUMS.txt.sig with
   ~/.config/vicecustom-release/ed25519.key.
 """
+import argparse
 import hashlib
 import json
 import os
@@ -24,6 +25,7 @@ import re
 import shutil
 import subprocess
 import sys
+import urllib.request
 import zipfile
 from pathlib import Path
 
@@ -31,6 +33,7 @@ ROOT = Path(__file__).resolve().parent.parent
 APP_FILES = ('engine', 'vendor', 'ui', 'docs', 'LICENSE', 'NOTICE', 'CREDITS.md', 'README.md', 'requirements.txt')
 CSC = Path(r'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe')
 WV2_VER = '1.0.2903.40'
+PYWIN_VER = os.environ.get('PYWIN', '3.12.10')
 
 
 def app_version():
@@ -39,18 +42,68 @@ def app_version():
     return m.group(1)
 
 
-def find_python_runtime():
-    """Find a clean bundled embeddable Python runtime (preferring build_out/cache, then existing installs)."""
-    candidates = [
-        ROOT / 'build_out' / 'cache' / 'python-embed',
-        Path(os.environ.get('LOCALAPPDATA', '')) / 'Programs' / 'Save Garage' / 'app' / 'python',
-        Path(os.environ.get('LOCALAPPDATA', '')) / 'Programs' / 'Vice Custom' / 'app' / 'python',
-        Path(os.environ.get('USERPROFILE', '')) / 'OneDrive' / 'Desktop' / 'SaveGarage' / 'app' / 'python',
-    ]
-    for c in candidates:
-        if (c / 'python.exe').is_file() and (c / 'Lib' / 'site-packages' / 'cryptography').is_dir():
-            return c
-    raise SystemExit('Could not locate embeddable Python runtime with cryptography + psutil')
+def _build_fresh_embeddable_python(dest: Path) -> Path:
+    """Download official python.org Windows x64 embeddable runtime and prebuilt cryptography/psutil wheels."""
+    cache = ROOT / 'build_out' / 'cache'
+    cache.mkdir(parents=True, exist_ok=True)
+    embed_zip = cache / f'python-{PYWIN_VER}-embed-amd64.zip'
+    if not embed_zip.is_file():
+        url = f'https://www.python.org/ftp/python/{PYWIN_VER}/python-{PYWIN_VER}-embed-amd64.zip'
+        print(f'Downloading {url} ...')
+        urllib.request.urlretrieve(url, embed_zip)
+
+    if dest.exists():
+        shutil.rmtree(dest)
+    dest.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(embed_zip) as z:
+        z.extractall(dest)
+
+    pths = list(dest.glob('python3*._pth'))
+    assert pths, f'No ._pth file found in {dest}'
+    pth = pths[0]
+    pth_txt = pth.read_text('utf-8')
+    if 'Lib\\site-packages' not in pth_txt:
+        pth.write_text(pth_txt.rstrip() + '\r\nLib\\site-packages\r\nimport site\r\n', encoding='utf-8', newline='')
+
+    pytag = ''.join(PYWIN_VER.split('.')[:2])
+    wheels_dir = cache / f'wheels-win-{PYWIN_VER}'
+    wheels_dir.mkdir(parents=True, exist_ok=True)
+    if not list(wheels_dir.glob('*.whl')):
+        cmd = [
+            sys.executable, '-m', 'pip', 'download', '-q',
+            '--only-binary=:all:', '--platform', 'win_amd64',
+            '--implementation', 'cp', '--python-version', pytag,
+            '-r', str(ROOT / 'requirements.txt'), '-d', str(wheels_dir),
+        ]
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        assert r.returncode == 0, f'pip download failed:\n{r.stdout}\n{r.stderr}'
+
+    site_pkgs = dest / 'Lib' / 'site-packages'
+    site_pkgs.mkdir(parents=True, exist_ok=True)
+    for whl in sorted(wheels_dir.glob('*.whl')):
+        with zipfile.ZipFile(whl) as z:
+            z.extractall(site_pkgs)
+
+    assert (dest / 'python.exe').is_file() and (site_pkgs / 'cryptography').is_dir() and (site_pkgs / 'psutil').is_dir()
+    print(f'Prepared fresh embeddable Python {PYWIN_VER} runtime at {dest}')
+    return dest
+
+
+def find_python_runtime(fresh: bool = False):
+    """Find a clean bundled embeddable Python runtime, or download official python.org embeddable + wheels."""
+    cached_embed = ROOT / 'build_out' / 'cache' / f'python-embed-{PYWIN_VER}'
+    if not fresh:
+        candidates = [
+            cached_embed,
+            ROOT / 'build_out' / 'cache' / 'python-embed',
+            Path(os.environ.get('LOCALAPPDATA', '')) / 'Programs' / 'Save Garage' / 'app' / 'python',
+            Path(os.environ.get('LOCALAPPDATA', '')) / 'Programs' / 'Vice Custom' / 'app' / 'python',
+            Path(os.environ.get('USERPROFILE', '')) / 'OneDrive' / 'Desktop' / 'SaveGarage' / 'app' / 'python',
+        ]
+        for c in candidates:
+            if (c / 'python.exe').is_file() and (c / 'Lib' / 'site-packages' / 'cryptography').is_dir():
+                return c
+    return _build_fresh_embeddable_python(cached_embed)
 
 
 def find_webview2_dlls():
@@ -158,7 +211,7 @@ def copy_clean_tree(src: Path, dst: Path):
         shutil.copy2(src, dst)
 
 
-def build_release(out_dir: Path, sign: bool = True):
+def build_release(out_dir: Path, sign: bool = True, fresh_runtime: bool = False):
     version = app_version()
     stage = ROOT / 'build_out' / 'stage_vc'
     if stage.exists():
@@ -186,7 +239,7 @@ def build_release(out_dir: Path, sign: bool = True):
     print(f'Bundled Microsoft.Web.WebView2 {WV2_VER} into app/webview2/')
 
     # 3. Copy embeddable Python runtime
-    py_src = find_python_runtime()
+    py_src = find_python_runtime(fresh=fresh_runtime)
     shutil.copytree(py_src, app_dir / 'python', ignore=shutil.ignore_patterns('*.tmp'))
     print(f'Bundled Python runtime from {py_src}')
 
@@ -270,5 +323,9 @@ def build_release(out_dir: Path, sign: bool = True):
 
 
 if __name__ == '__main__':
-    out = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / 'build_out' / 'release'
-    build_release(out, sign=True)
+    ap = argparse.ArgumentParser(description='Build Vice Custom Windows Setup.exe + portable ZIP.')
+    ap.add_argument('out_dir', nargs='?', default=str(ROOT / 'build_out' / 'release'))
+    ap.add_argument('--no-sign', action='store_true', help='Skip local Ed25519 signing (for CI builds)')
+    ap.add_argument('--fresh-runtime', action='store_true', help='Download fresh official python.org embeddable runtime')
+    ns = ap.parse_args()
+    build_release(Path(ns.out_dir), sign=not ns.no_sign, fresh_runtime=ns.fresh_runtime)

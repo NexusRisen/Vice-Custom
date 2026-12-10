@@ -1,4 +1,4 @@
-name: Build Linux & macOS Releases
+name: Build Windows, Linux & macOS Releases
 
 on:
   workflow_dispatch:
@@ -15,6 +15,86 @@ permissions:
   contents: read
 
 jobs:
+  build-windows:
+    name: Windows x64 (Setup.exe + Portable ZIP)
+    runs-on: windows-latest
+    outputs:
+      unsigned-artifact-id: ${{ steps.upload-unsigned.outputs.artifact-id }}
+    steps:
+      - name: Checkout Vice Custom
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Build Windows Setup.exe and Portable ZIP
+        shell: pwsh
+        run: |
+          python scripts/package_vicecustom_windows.py "$env:GITHUB_WORKSPACE\build_out\release" --no-sign --fresh-runtime
+
+      - name: Verify Windows packages and auto-updater contract
+        shell: pwsh
+        run: |
+          @'
+          import pathlib, sys, tempfile
+          sys.path.insert(0, 'engine')
+          import updater
+
+          rel = pathlib.Path('build_out/release')
+          zips = list(rel.glob('ViceCustom-*-windows-x64.zip'))
+          exes = list(rel.glob('ViceCustom-*-Setup.exe'))
+          assert len(zips) == 1, f'Expected 1 windows zip, found {zips}'
+          assert len(exes) == 1, f'Expected 1 Setup.exe, found {exes}'
+          assert exes[0].read_bytes()[:2] == b'MZ', 'Setup.exe is not a valid PE executable'
+          ver = updater.app_version('.')
+
+          with tempfile.TemporaryDirectory() as td:
+              files, skipped = updater.unpack(
+                  zips[0], td, 'zip',
+                  skip=lambda rel_p: rel_p.startswith('ViceCustom/app/python/')
+              )
+              build = updater.check_package(pathlib.Path(td) / 'ViceCustom', 'windows', ver, files, skipped)
+              exe = pathlib.Path(td) / 'ViceCustom' / 'ViceCustom.exe'
+              assert exe.is_file() and exe.read_bytes()[:2] == b'MZ', 'ViceCustom.exe missing or invalid PE'
+              print('Windows CI package + updater check OK:', build['flavour'], build['version'], len(files), 'files')
+          '@ | python -
+
+      - name: Upload unsigned Windows artifacts
+        id: upload-unsigned
+        uses: actions/upload-artifact@v4
+        with:
+          name: vicecustom-windows-unsigned
+          path: |
+            build_out/release/ViceCustom-*-Setup.exe
+            build_out/release/ViceCustom-*-windows-x64.zip
+          if-no-files-found: error
+
+  sign-windows-signpath:
+    name: Windows Authenticode Signing (SignPath Foundation)
+    needs: build-windows
+    if: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Submit Windows binaries to SignPath
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'vice-custom' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
+          github-artifact-id: ${{ needs.build-windows.outputs.unsigned-artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed-windows
+
+      - name: Upload signed Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: vicecustom-windows-signed
+          path: signed-windows/
+          if-no-files-found: error
+
   build-linux:
     name: Linux x64 (PyInstaller)
     runs-on: ubuntu-latest
@@ -46,13 +126,11 @@ jobs:
           ver = updater.app_version('.')
           assert ver, 'Could not read app version'
 
-          # 1. Verify updater.unpack + updater.check_package accept the exact archive
           with tempfile.TemporaryDirectory() as td:
               files, skipped = updater.unpack(tar_path, td, 'tar')
               build = updater.check_package(pathlib.Path(td) / 'ViceCustom', 'linux', ver, files, skipped)
               print('Updater check_package OK:', build['flavour'], build['version'], len(files), 'files')
 
-              # 2. Verify extracted Linux binary boots --help and imports core modules
               exe = pathlib.Path(td) / 'ViceCustom' / 'ViceCustom'
               r = subprocess.run([str(exe), '--help'], capture_output=True, text=True, timeout=30)
               assert r.returncode == 0 and 'vicecustom' in r.stdout.lower(), f'--help failed: {r.stdout} {r.stderr}'
@@ -112,7 +190,6 @@ jobs:
               assert r.returncode == 0, f'bash -n failed: {r.stderr}'
               print('macOS Universal ZIP updater + bash syntax check OK:', build['flavour'], build['version'])
 
-          # Verify built .app binary boots --help on macOS
           app_bin = pathlib.Path('build_out/dist/Vice Custom.app/Contents/MacOS/Vice Custom')
           r2 = subprocess.run([str(app_bin), '--help'], capture_output=True, text=True, timeout=30)
           assert r2.returncode == 0 and 'vicecustom' in r2.stdout.lower(), f'macOS app --help failed: {r2.stdout} {r2.stderr}'

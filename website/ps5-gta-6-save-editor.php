@@ -9,6 +9,8 @@ $garlic = vc_garlic_stats();
 $latest = $gh['latest'];
 $version = $latest['version'] ?? VC_FALLBACK_VERSION;
 $installerUrl = $latest['installer']['url'] ?? VC_GITHUB_RELEASES_URL;
+$macosUrl = $latest['macos']['url'] ?? VC_GITHUB_RELEASES_URL;
+$linuxUrl = $latest['linux']['url'] ?? VC_GITHUB_RELEASES_URL;
 
 $breadcrumbs = [
     ['name' => 'Home', 'url' => '/'],
@@ -125,8 +127,9 @@ vc_render_head([
         </p>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:10px;">
-        <a class="vc-btn vc-btn-lg vc-btn-sunset" href="<?= vc_e($installerUrl) ?>">Download Setup.exe (v<?= vc_e($version) ?>)</a>
-        <a class="vc-btn vc-btn-lg vc-btn-glass" href="/xbox-gta-6-save-editor">Need Xbox instead?</a>
+        <a class="vc-btn vc-btn-sunset" href="<?= vc_e($installerUrl) ?>">Download for Windows</a>
+        <a class="vc-btn vc-btn-lagoon" href="<?= vc_e($macosUrl) ?>">Download for macOS</a>
+        <a class="vc-btn vc-btn-glass" href="<?= vc_e($linuxUrl) ?>">Download for Linux</a>
       </div>
     </div>
 

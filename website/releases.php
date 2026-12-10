@@ -58,13 +58,9 @@ vc_render_head([
         </p>
       </div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;">
-        <a class="vc-btn vc-btn-sunset" href="<?= vc_e($latest['installer']['url'] ?? VC_GITHUB_RELEASES_URL) ?>">Windows Setup.exe</a>
-        <?php if (!empty($latest['macos']['url'])): ?>
-          <a class="vc-btn vc-btn-lagoon" href="<?= vc_e($latest['macos']['url']) ?>">macOS ZIP</a>
-        <?php endif; ?>
-        <?php if (!empty($latest['linux']['url'])): ?>
-          <a class="vc-btn vc-btn-glass" href="<?= vc_e($latest['linux']['url']) ?>">Linux x64</a>
-        <?php endif; ?>
+        <a class="vc-btn vc-btn-sunset" href="<?= vc_e($latest['installer']['url'] ?? VC_GITHUB_RELEASES_URL) ?>">Download for Windows</a>
+        <a class="vc-btn vc-btn-lagoon" href="<?= vc_e($latest['macos']['url'] ?? VC_GITHUB_RELEASES_URL) ?>">Download for macOS</a>
+        <a class="vc-btn vc-btn-glass" href="<?= vc_e($latest['linux']['url'] ?? VC_GITHUB_RELEASES_URL) ?>">Download for Linux</a>
       </div>
     </div>
 

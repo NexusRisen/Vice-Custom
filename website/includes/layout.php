@@ -29,7 +29,9 @@ function vc_render_head(array $opts = []): void
     $schemaJson = $opts['schema'] ?? '';
     $breadcrumbs = is_array($opts['breadcrumbs'] ?? null) ? $opts['breadcrumbs'] : [];
     $installerUrl = $latest['installer']['url'] ?? VC_GITHUB_RELEASES_URL;
-    $assetV = $version . '.7';
+    $macosUrl = $latest['macos']['url'] ?? VC_GITHUB_RELEASES_URL;
+    $linuxUrl = $latest['linux']['url'] ?? VC_GITHUB_RELEASES_URL;
+    $assetV = $version . '.8';
 
     $breadcrumbSchema = '';
     if (!empty($breadcrumbs)) {
@@ -132,7 +134,13 @@ function vc_render_head(array $opts = []): void
             Discord &middot; <?= (int)($discord['online'] ?? 0) ?> online
           </a>
           <a class="vc-btn vc-btn-sm vc-btn-sunset" href="<?= vc_e($installerUrl) ?>">
-            Download Setup.exe (v<?= vc_e($version) ?>)
+            Download for Windows (v<?= vc_e($version) ?>)
+          </a>
+          <a class="vc-btn vc-btn-sm vc-btn-glass" href="<?= vc_e($macosUrl) ?>">
+            Download for macOS
+          </a>
+          <a class="vc-btn vc-btn-sm vc-btn-glass" href="<?= vc_e($linuxUrl) ?>">
+            Download for Linux
           </a>
         </div>
       </nav>
@@ -188,7 +196,9 @@ function vc_render_footer(array $gh = [], string $active = ''): void
     $latest = $gh['latest'] ?? [];
     $version = $latest['version'] ?? VC_FALLBACK_VERSION;
     $installerUrl = $latest['installer']['url'] ?? VC_GITHUB_RELEASES_URL;
-    $assetV = $version . '.7';
+    $macosUrl = $latest['macos']['url'] ?? VC_GITHUB_RELEASES_URL;
+    $linuxUrl = $latest['linux']['url'] ?? VC_GITHUB_RELEASES_URL;
+    $assetV = $version . '.8';
     $script = basename((string)($_SERVER['SCRIPT_NAME'] ?? 'index.php'));
     if ($active === '') {
         $active = match ($script) {
@@ -229,7 +239,9 @@ function vc_render_footer(array $gh = [], string $active = ''): void
             <li><a href="/gta-6-save-editor">GTA 6 &amp; GTA VI Save Editor</a></li>
             <li><a href="/editor.php">Online Web Save Editor</a></li>
             <li><a href="/releases.php">Downloads &amp; Changelogs</a></li>
-            <li><a href="<?= vc_e($installerUrl) ?>">Download Setup.exe (v<?= vc_e($version) ?>)</a></li>
+            <li><a href="<?= vc_e($installerUrl) ?>">Download for Windows (Setup.exe)</a></li>
+            <li><a href="<?= vc_e($macosUrl) ?>">Download for macOS (M1-M4 &amp; Intel)</a></li>
+            <li><a href="<?= vc_e($linuxUrl) ?>">Download for Linux / Steam Deck</a></li>
           </ul>
         </div>
 

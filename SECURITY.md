@@ -22,6 +22,6 @@ Vice Custom runs on your own computer, and your PS5 talks to it over your home n
 
 Only the latest release gets security fixes. Vice Custom 1.0.0 and later check and install signed updates automatically.
 
-## Downloads
+## Downloads & Code Signing
 
-Download Vice Custom only from the [official releases on GitHub](https://github.com/NexusRisen/Vice-Custom/releases). Fake "GTA 6" tools spread malware; verify `SHA256SUMS.txt` and `SHA256SUMS.txt.sig` before running any third-party copy.
+Download Vice Custom only from the [official releases on GitHub](https://github.com/NexusRisen/Vice-Custom/releases) or [vicecustom.net](https://vicecustom.net). Fake "GTA 6" tools spread malware; verify `SHA256SUMS.txt` and `SHA256SUMS.txt.sig` before running any third-party copy. See [docs/code-signing-policy.md](docs/code-signing-policy.md) for our Windows Authenticode code signing policy and SignPath Foundation enrollment details.

@@ -423,29 +423,26 @@
     });
   });
 
-  // ---- Smart OS Download Button Detection (Windows / macOS / Linux) ----
-  const heroDl = document.getElementById('vc-hero-primary-dl');
-  if (heroDl) {
+  // ---- Highlight Visitor's OS Download Button & Card (Windows / macOS / Linux stay all visible) ----
+  (function () {
     const ua = (navigator.userAgent || '').toLowerCase();
     const plat = ((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '').toLowerCase();
-    const ver = heroDl.dataset.dlVer || '';
-    const labelEl = heroDl.querySelector('[data-dl-label]');
-    let osKey = 'windows';
+    let osKey = '';
     if (!/iphone|ipad|ipod|android/.test(ua)) {
       if (plat.includes('mac') || ua.includes('mac os x')) osKey = 'macos';
       else if (plat.includes('linux') || ua.includes('linux')) osKey = 'linux';
+      else if (plat.includes('win') || ua.includes('windows')) osKey = 'windows';
     }
-    const targetUrl = heroDl.dataset['dl' + osKey.charAt(0).toUpperCase() + osKey.slice(1)];
-    if (osKey !== 'windows' && targetUrl && !targetUrl.endsWith('/releases')) {
-      heroDl.href = targetUrl;
-      if (labelEl) {
-        labelEl.textContent = (osKey === 'macos' ? 'Download for macOS' : 'Download for Linux') + (ver ? ' (v' + ver + ')' : '');
-      }
+    if (!osKey) return;
+    document.querySelectorAll('[data-os-dl]').forEach((btn) => {
+      btn.classList.toggle('is-detected', btn.dataset.osDl === osKey);
+    });
+    if (osKey !== 'windows') {
       document.querySelectorAll('[data-os-card]').forEach((card) => {
         card.classList.toggle('primary', card.dataset.osCard === osKey);
       });
     }
-  }
+  })();
 
   // ---- Live GarlicSaves & Discord Background Refresh ----
   const liveGarlicEl = document.getElementById('vc-live-garlic');

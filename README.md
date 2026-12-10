@@ -250,6 +250,10 @@ openssl pkeyutl -verify -pubin -inkey vicecustom-release.pem -rawin -in SHA256SU
 sha256sum -c --ignore-missing SHA256SUMS.txt
 ```
 
+### Windows Code Signing Policy
+
+Windows releases are built transparently via GitHub Actions ([`build-cross-platform.yml`](.github/workflows/build-cross-platform.yml)) and are prepared for free open-source Windows Authenticode signing through [SignPath.io](https://signpath.io/) with a certificate from the [SignPath Foundation](https://signpath.org/) *(enrollment in progress)*. See our [Code Signing Policy](docs/code-signing-policy.md) for full details on what is signed, build verification, and privacy.
+
 ---
 
 ## Good to Know
