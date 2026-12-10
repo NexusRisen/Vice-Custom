@@ -5586,9 +5586,18 @@ p, li, h1, h2, h3, h4, .task, .task-d, .task-t, .vc-boost-d, .wd3-view, .mg3-car
 }
 
 /* Room Container & Toolbar */
-.vc-arm-room {
+.vc-arm-room,
+#vc-arm-weapons-body {
   display: grid;
-  gap: 1.05rem;
+  gap: 1.15rem;
+}
+.vc-arm-room > *,
+#vc-arm-weapons-body > * {
+  margin: 0 !important;
+  min-width: 0;
+}
+.vc-arm-warn .weapons {
+  margin: 0.75rem 0 0 !important;
 }
 .vc-arm-toolbar {
   display: flex;
@@ -5845,13 +5854,17 @@ p, li, h1, h2, h3, h4, .task, .task-d, .task-t, .vc-boost-d, .wd3-view, .mg3-car
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
-  gap: 0.68rem;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  align-items: stretch;
+  gap: 0.78rem;
 }
 .vc-wcard {
-  display: grid;
-  gap: 0.62rem;
-  padding: 0.78rem 0.86rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.68rem;
+  min-width: 0;
+  padding: 0.82rem 0.9rem;
   border-radius: 14px;
   border: 1px solid rgba(255, 255, 255, 0.08);
   background: linear-gradient(180deg, rgba(22, 27, 48, 0.82), rgba(14, 18, 33, 0.9));
@@ -5929,16 +5942,18 @@ p, li, h1, h2, h3, h4, .task, .task-d, .task-t, .vc-boost-d, .wd3-view, .mg3-car
 }
 .vc-wcard-foot {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.45rem;
-  padding-top: 0.52rem;
+  padding-top: 0.56rem;
   border-top: 1px solid rgba(255, 255, 255, 0.06);
 }
 .vc-wloc {
   display: inline-flex;
   align-items: center;
-  padding: 0.16rem 0.5rem;
+  max-width: 100%;
+  padding: 0.18rem 0.54rem;
   border-radius: 999px;
   font-size: 0.71rem;
   font-weight: 720;
@@ -5946,6 +5961,8 @@ p, li, h1, h2, h3, h4, .task, .task-d, .task-t, .vc-boost-d, .wd3-view, .mg3-car
   background: rgba(255, 255, 255, 0.05);
   color: #cdd8ef;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .vc-wloc--wheel {
   background: rgba(255, 79, 168, 0.16);
@@ -5983,6 +6000,8 @@ p, li, h1, h2, h3, h4, .task, .task-d, .task-t, .vc-boost-d, .wd3-view, .mg3-car
 }
 .vc-wlock .icon { width: 0.85rem; height: 0.85rem; }
 .vc-wact {
+  margin-inline-start: auto;
+  flex-shrink: 0;
   min-height: 1.88rem !important;
   padding: 0.2rem 0.65rem !important;
   font-size: 0.76rem !important;
