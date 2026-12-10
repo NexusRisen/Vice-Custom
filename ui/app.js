@@ -945,7 +945,7 @@
   const viewFor = st => SIDE.includes(S.manualView) ? S.manualView : flowView(st);
   function flowView(st) {
     if (xboxUI()) return window.SGXboxFlow.getStep();
-    if (st.xboxCloudSession && S.manualView === 'connect') return 'connect';
+    if (st.xboxCloudSession) return 'connect';
     if (st.localEdit) return 'edit';
     const job = st.job || {};
     // a Re-pack from "Check my saves for cloud problems" runs where that check is, on the Send back step, so its progress
@@ -1240,7 +1240,45 @@
     passed.t = setTimeout(() => { el.hidden = true; }, 2600);
   }
 
+  function syncPlatformSwitch() {
+    const sw = $('#platform-switch');
+    if (!sw || !window.SGPlatformChoice) return;
+    const ok = window.SGPlatformChoice.isSupported();
+    sw.hidden = !ok;
+    if (!ok) return;
+    const cur = window.SGPlatformChoice.getPlatform();
+    const busyNow = running();
+    for (const btn of $$('[data-vc-plat]', sw)) {
+      const on = btn.dataset.vcPlat === cur;
+      btn.classList.toggle('is-on', on);
+      btn.setAttribute('aria-pressed', String(on));
+      btn.disabled = busyNow;
+    }
+  }
+  function switchConsolePlatform(target) {
+    if (!window.SGPlatformChoice?.isSupported?.()) return;
+    if (!['playstation', 'xbox'].includes(target)) return;
+    if (running()) { toast('Wait for the current operation to finish.', 'info'); return; }
+    const cur = window.SGPlatformChoice.getPlatform();
+    if (cur === target && !SIDE.includes(S.manualView) && !window.SGPlatformChoice.needsChoice()) return;
+    if (target === 'playstation' && S.state?.xboxCloudSession) {
+      S.manualView = 'connect';
+      api('/api/xbox-cloud/leave', {}).catch(() => {});
+    } else {
+      S.manualView = null;
+    }
+    window.SGPlatformChoice.selectPlatform(target);
+    window.scrollTo(0, 0);
+    toast(target === 'xbox' ? 'Switched to Xbox Series X|S mode.' : 'Switched to PS5 mode.', 'ok');
+  }
+  document.addEventListener('click', e => {
+    const pBtn = e.target.closest?.('[data-vc-plat]');
+    if (!pBtn || pBtn.disabled) return;
+    e.preventDefault();
+    switchConsolePlatform(pBtn.dataset.vcPlat);
+  });
   function renderStatus() {
+    syncPlatformSwitch();
     if (xboxUI()) { window.SGXboxFlow.renderStatus(statusEl); return; }
     const st = S.state || {};
     const c = st.console;
@@ -1561,9 +1599,10 @@
     if (!codeShown && main.querySelector('[data-signin-code]')) main.querySelector('[data-signin-open]')?.focus({preventScroll: true});   // the code came: next, open GarlicSaves
   }
 
-  window.SGPlatformChoice.setRefresh(() => {      // "Choose your console" opens the choice on Connect; PS5 goes on where it was
+  window.SGPlatformChoice.setRefresh(() => {      // "Choose your console" opens the choice on Connect; PS5/Xbox switches cleanly from anywhere
     S.manualView = window.SGPlatformChoice.needsChoice() ? 'connect' : null; S.mainKey = ''; S.shownView = null;
     renderStatus(); renderRoute(); renderMain(); renderPending();
+    window.scrollTo(0, 0);
   });
   window.SGXboxFlow.bind({
     refresh: () => { S.manualView = null; S.mainKey = ''; renderStatus(); renderRoute(); renderMain(); renderPending(); },
@@ -2400,7 +2439,7 @@
 
   function viewConnect() {
     if (window.SGPlatformChoice.needsChoice()) return window.SGPlatformChoice.platformChoiceHTML();
-    return (window.SGPlatformChoice.isSupported() ? '<div class="sgpm-return-row"><button class="btn quiet sgpm-return" type="button" data-sgpm-choice="reset">Choose your console</button></div>' : '') + viewPSConnect();
+    return (window.SGPlatformChoice.isSupported() ? '<div class="sgpm-return-row"><button class="btn small quiet" type="button" data-vc-plat="xbox" data-no-i18n>Switch to Xbox Series X|S</button><button class="btn small quiet sgpm-return" type="button" data-sgpm-choice="reset">Choose your console</button></div>' : '') + viewPSConnect();
   }
 
   function viewPSConnect() {
@@ -15700,6 +15739,8 @@
   const W_EDIT = 'Edit', W_WD = 'Wardrobe and gear', W_GA = 'Garage', W_COMP = 'Completion', W_WORLD = 'World';
   const FIND = [
     // the steps and what they hold
+    ['Switch to PS5 mode', ['Console'], 'ps5 playstation switch console platform', {plat: 'playstation'}],
+    ['Switch to Xbox Series X|S mode', ['Console'], 'xbox series cloud switch console platform', {plat: 'xbox'}],
     ['Find my PS5', ['Connect'], 'connect console ip address network search', {view: 'connect'}],
     ['Type the PS5’s IP address instead', ['Connect'], 'ip address manual network connection status not found', {view: 'connect', open: 'ipFold'}],
     ['Open a save on this computer', ['Download'], 'victory whiplash xbox pc file folder zip decrypted memory.dat sarc import local offline earlier downloads backup', {view: 'download', open: 'localPick', find: 'Open a save on this computer'}],
@@ -15918,6 +15959,7 @@
       S.localError = null; S.manualView = v; S.mainKey = '';
       renderRoute(); renderMain(); renderSigninLeft(); renderJob(); renderPending();
     };
+    if (go.plat) { switchConsolePlatform(go.plat); return; }
     if (go.lang) { const sel = $('#lang'); sel?.scrollIntoView({block: 'center'}); sel?.focus(); return; }
     if (go.foot) { const el = $(go.foot) || $('.foot'); el?.scrollIntoView({block: 'center', behavior: motionOK() ? 'smooth' : 'auto'}); findFlash(el); return; }
     if (go.help) { show('help'); helpGo(go.help[0], go.help[1]); findFlash(document.getElementById('help-' + go.help[1])); return; }

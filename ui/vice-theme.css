@@ -2295,3 +2295,61 @@ body.vc-streamer-nude [data-vc-sensitive="1"] {
   margin-left: auto;
   color: #ff9c9a !important;
 }
+
+/* ================================================================ 10. Instant PS5 / Xbox Console Switcher */
+.vc-plat-switch {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  gap: 3px;
+  border-radius: 999px;
+  background: rgba(9, 13, 26, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 8px 20px -10px rgba(0, 0, 0, 0.8);
+  backdrop-filter: blur(14px) saturate(145%);
+  -webkit-backdrop-filter: blur(14px) saturate(145%);
+}
+.vc-plat-switch[hidden] {
+  display: none !important;
+}
+.vc-plat-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #aebfd8;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  padding: 5px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  line-height: 1.1;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.vc-plat-btn:hover:not(:disabled):not(.is-on) {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.08);
+}
+.vc-plat-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.vc-plat-ps5.is-on {
+  background: linear-gradient(135deg, rgba(0, 112, 209, 0.42), rgba(56, 189, 248, 0.28));
+  border-color: rgba(56, 189, 248, 0.72);
+  color: #e6f6ff;
+  box-shadow: 0 0 14px -4px rgba(56, 189, 248, 0.55);
+}
+.vc-plat-xbox.is-on {
+  background: linear-gradient(135deg, rgba(16, 124, 16, 0.48), rgba(62, 232, 139, 0.28));
+  border-color: rgba(62, 232, 139, 0.72);
+  color: #e4ffef;
+  box-shadow: 0 0 14px -4px rgba(62, 232, 139, 0.52);
+}
+.sgpm-return-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}

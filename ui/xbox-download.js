@@ -24,7 +24,7 @@
   }
   function navMarkup() {
     const i=steps.findIndex(s=>s[0]===step);
-    return `<nav class="sgxb-nav" aria-label="Xbox steps"><button class="btn quiet" data-xbox-go="${i?steps[i-1][0]:'platform'}">Previous</button><button class="btn quiet" data-xbox-go="platform">Choose your console</button><button class="btn quiet" data-xbox-go="${steps[Math.min(i+1,5)][0]}" ${i===0&&!understood?'disabled':''}>Next</button></nav>`;
+    return `<nav class="sgxb-nav" aria-label="Xbox steps"><button class="btn quiet" data-xbox-go="${i?steps[i-1][0]:'platform'}">Previous</button><button class="btn quiet" data-vc-plat="playstation" data-no-i18n>Switch to PS5</button><button class="btn quiet" data-xbox-go="platform">Choose your console</button><button class="btn quiet" data-xbox-go="${steps[Math.min(i+1,5)][0]}" ${i===0&&!understood?'disabled':''}>Next</button></nav>`;
   }
   function go(next) {
     if(next==='platform') {window.SGPlatformChoice.selectPlatform(null);return;}
@@ -141,7 +141,7 @@
       ${uploadNotice()}
       <div class="panel sgxb-send">${status}${hint}
         ${t?.status==='verified'&&!t.restore?`<div class="callout info" data-no-i18n><p><strong>Dated copy saved automatically.</strong> A copy of the edited save you sent to Xbox was archived in Recent Saves and your Downloads/Vice Custom Saves folder so you can reopen or reuse it anytime.</p><div class="row"><button type="button" class="btn small" data-act="recent-open">View Recent Saves</button><button type="button" class="btn small quiet" data-act="recent-folder">Open Downloads folder</button></div></div>`:''}
-        <div class="row">${t?.status==='verified'&&!t.restore&&!c.pending?'':button('upload','Send to Xbox',busy()||!!why)}${c.canRestore?button('restore','Restore backup',busy()):''}<button type="button" class="btn quiet" data-xbox-go="platform">Choose your console</button></div>
+        <div class="row">${t?.status==='verified'&&!t.restore&&!c.pending?'':button('upload','Send to Xbox',busy()||!!why)}${c.canRestore?button('restore','Restore backup',busy()):''}<button type="button" class="btn quiet" data-vc-plat="playstation" data-no-i18n>Switch to PS5</button><button type="button" class="btn quiet" data-xbox-go="platform">Choose your console</button></div>
       </div>`;
   }
   function pageBody() {
