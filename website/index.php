@@ -15,6 +15,15 @@ $installerSize = vc_format_bytes((int)($latest['installer']['size'] ?? 0));
 $portableUrl = $latest['portable']['url'] ?? VC_GITHUB_RELEASES_URL;
 $portableName = $latest['portable']['name'] ?? ('ViceCustom-' . $version . '-windows-x64.zip');
 $portableSize = vc_format_bytes((int)($latest['portable']['size'] ?? 0));
+$macosUrl = $latest['macos']['url'] ?? VC_GITHUB_RELEASES_URL;
+$macosName = $latest['macos']['name'] ?? ('ViceCustom-' . $version . '-macos.zip');
+$macosSize = vc_format_bytes((int)($latest['macos']['size'] ?? 0));
+$macosDmgUrl = $latest['macos_dmg']['url'] ?? '';
+$macosDmgName = $latest['macos_dmg']['name'] ?? ('ViceCustom-' . $version . '-macos-arm64.dmg');
+$macosDmgSize = vc_format_bytes((int)($latest['macos_dmg']['size'] ?? 0));
+$linuxUrl = $latest['linux']['url'] ?? VC_GITHUB_RELEASES_URL;
+$linuxName = $latest['linux']['name'] ?? ('ViceCustom-' . $version . '-linux-x64.tar.gz');
+$linuxSize = vc_format_bytes((int)($latest['linux']['size'] ?? 0));
 $shaText = vc_latest_sha256_text($latest);
 $publishedIso = !empty($latest['published_at']) ? gmdate('Y-m-d', strtotime($latest['published_at']) ?: time()) : gmdate('Y-m-d');
 
@@ -54,7 +63,7 @@ $schema = json_encode([
                 'Xbox GTA 6 Save Editor',
                 'Save Garage Alternative',
             ],
-            'operatingSystem' => 'Windows 10, Windows 11, Web Browser',
+            'operatingSystem' => 'Windows 10, Windows 11, macOS, Linux, Web Browser',
             'applicationCategory' => 'UtilitiesApplication',
             'softwareVersion' => $version,
             'dateModified' => $publishedIso,
@@ -123,6 +132,14 @@ $schema = json_encode([
                 ],
                 [
                     '@type' => 'Question',
+                    'name' => 'Does Vice Custom run on Mac (Apple Silicon / Intel) and Linux / Steam Deck?',
+                    'acceptedAnswer' => [
+                        '@type' => 'Answer',
+                        'text' => 'Yes. Vice Custom ships official signed builds for Windows (.EXE installer + portable ZIP), macOS (Universal Apple Silicon & Intel auto-updating ZIP + Apple Silicon DMG), and Linux x64 / Steam Deck (self-contained auto-updating tar.gz with desktop menu launcher).',
+                    ],
+                ],
+                [
+                    '@type' => 'Question',
                     'name' => 'Is Vice Custom free and safe to download?',
                     'acceptedAnswer' => [
                         '@type' => 'Answer',
@@ -139,9 +156,9 @@ vc_render_head([
     'discord' => $discord,
     'active' => 'home',
     'path' => '/',
-    'title' => 'Vice Custom v' . $version . ' - Free GTA 6 & GTA VI Save Editor (PS5, Xbox & PC)',
-    'description' => 'Download Vice Custom v' . $version . ' or open the online GTA 6 / GTA VI Web Save Editor. Free story save editor for PS5, Xbox Series X|S, VIctory, and Whiplash with money, custom plates, 28 WAiNK styles, Streamer Mode, and dated Recent Saves.',
-    'keywords' => 'GTA 6 save editor, GTA VI save editor, GTA 6 save editor PS5, GTA 6 save editor Xbox, GTA 6 online save editor, Vice Custom, Save Garage alternative, GTA VI money editor, GTA 6 custom plates, GTA 6 WAiNK magazine styles, VIctory save editor, Whiplash save editor',
+    'title' => 'Vice Custom v' . $version . ' - Free GTA 6 & GTA VI Save Editor (Windows, macOS, Linux, PS5 & Xbox)',
+    'description' => 'Download Vice Custom v' . $version . ' for Windows, macOS (Apple Silicon & Intel), and Linux / Steam Deck, or open the online GTA 6 / GTA VI Web Save Editor. Free story save editor for PS5, Xbox Series X|S, VIctory, and Whiplash.',
+    'keywords' => 'GTA 6 save editor, GTA VI save editor, GTA 6 save editor PS5, GTA 6 save editor Xbox, GTA 6 save editor Mac, macOS GTA 6 save editor, Linux GTA 6 save editor, Steam Deck GTA 6 save editor, GTA 6 online save editor, Vice Custom, Save Garage alternative',
     'schema' => $schema,
 ]);
 ?>
@@ -158,7 +175,7 @@ vc_render_head([
         <div>
           <div class="vc-eyebrow">
             <span class="vc-eyebrow-tag">Latest v<?= vc_e($version) ?></span>
-            <span>Updated <?= vc_e(vc_time_ago($latest['published_at'] ?? null) ?: vc_format_date($latest['published_at'] ?? null)) ?> &middot; Windows .EXE + Web Editor</span>
+            <span>Updated <?= vc_e(vc_time_ago($latest['published_at'] ?? null) ?: vc_format_date($latest['published_at'] ?? null)) ?> &middot; Windows, macOS, Linux &amp; Web</span>
           </div>
 
           <h1>
@@ -168,13 +185,18 @@ vc_render_head([
           </h1>
 
           <p class="vc-hero-lead">
-            Free, open-source <strong>GTA 6 / GTA VI story save editor</strong> and Save Garage alternative for <strong>PS5, Xbox Series X|S, VIctory, and Whiplash</strong>. Edit Lucia &amp; Jason's money, BuckMe bank, 330+ garage cars, custom plates, 28 WAiNK Magazine styles, outfits, and weapons in a real Windows <code>.exe</code> or right here in your browser.
+            Free, open-source <strong>GTA 6 / GTA VI story save editor</strong> and Save Garage alternative for <strong>PS5, Xbox Series X|S, VIctory, and Whiplash</strong>. Runs natively on <strong>Windows, macOS (Apple Silicon &amp; Intel), and Linux / Steam Deck</strong>, or right here in your browser.
           </p>
 
           <div class="vc-cta-row">
-            <a class="vc-btn vc-btn-lg vc-btn-sunset" href="<?= vc_e($installerUrl) ?>">
+            <a class="vc-btn vc-btn-lg vc-btn-sunset" id="vc-hero-primary-dl"
+               href="<?= vc_e($installerUrl) ?>"
+               data-dl-windows="<?= vc_e($installerUrl) ?>"
+               data-dl-macos="<?= vc_e($macosUrl) ?>"
+               data-dl-linux="<?= vc_e($linuxUrl) ?>"
+               data-dl-ver="<?= vc_e($version) ?>">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg>
-              Download Setup.exe (v<?= vc_e($version) ?>)
+              <span data-dl-label>Download for Windows (v<?= vc_e($version) ?>)</span>
             </a>
             <a class="vc-btn vc-btn-lg vc-btn-lagoon" href="/editor.php">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/></svg>
@@ -186,9 +208,10 @@ vc_render_head([
           </div>
 
           <div class="vc-hero-meta">
-            <span><strong style="color:var(--gold);">&bull;</strong> <?= vc_e($installerName) ?> (<?= vc_e($installerSize) ?>)</span>
-            <span><strong style="color:var(--cyan);">&bull;</strong> <a href="<?= vc_e($portableUrl) ?>">Portable ZIP (<?= vc_e($portableSize) ?>)</a></span>
-            <span><strong style="color:var(--green);">&bull;</strong> Free, open source &amp; Ed25519 signed</span>
+            <span><strong style="color:var(--gold);">&bull;</strong> <a href="<?= vc_e($installerUrl) ?>">Windows Setup.exe (<?= vc_e($installerSize) ?>)</a></span>
+            <span><strong style="color:var(--pink);">&bull;</strong> <a href="<?= vc_e($macosUrl) ?>">macOS Universal (<?= vc_e($macosSize ?: 'ZIP') ?>)</a></span>
+            <span><strong style="color:var(--cyan);">&bull;</strong> <a href="<?= vc_e($linuxUrl) ?>">Linux x64 / Steam Deck (<?= vc_e($linuxSize ?: 'tar.gz') ?>)</a></span>
+            <span><strong style="color:var(--green);">&bull;</strong> <a href="<?= vc_e($portableUrl) ?>">Windows Portable ZIP</a> &middot; Ed25519 signed</span>
           </div>
         </div>
 
@@ -622,9 +645,9 @@ vc_render_head([
         </div>
 
         <div class="vc-asset-grid">
-          <a class="vc-asset-card primary" href="<?= vc_e($installerUrl) ?>">
+          <a class="vc-asset-card primary" data-os-card="windows" href="<?= vc_e($installerUrl) ?>">
             <div>
-              <span class="vc-pill gold" style="margin-bottom:8px;">Recommended</span>
+              <span class="vc-pill gold" style="margin-bottom:8px;">Windows 10 &amp; 11</span>
               <strong style="display:block;font-size:1.04rem;">Windows Setup Installer</strong>
               <small class="vc-muted"><?= vc_e($installerName) ?></small>
             </div>
@@ -634,9 +657,9 @@ vc_render_head([
             </div>
           </a>
 
-          <a class="vc-asset-card" href="<?= vc_e($portableUrl) ?>">
+          <a class="vc-asset-card" data-os-card="windows-zip" href="<?= vc_e($portableUrl) ?>">
             <div>
-              <span class="vc-pill cyan" style="margin-bottom:8px;">Portable</span>
+              <span class="vc-pill cyan" style="margin-bottom:8px;">Windows Portable</span>
               <strong style="display:block;font-size:1.04rem;">Windows x64 ZIP</strong>
               <small class="vc-muted"><?= vc_e($portableName) ?></small>
             </div>
@@ -646,14 +669,56 @@ vc_render_head([
             </div>
           </a>
 
+          <?php if (!empty($latest['macos']['url'])): ?>
+          <a class="vc-asset-card" data-os-card="macos" href="<?= vc_e($macosUrl) ?>">
+            <div>
+              <span class="vc-pill pink" style="margin-bottom:8px;">macOS &middot; M1-M4 &amp; Intel</span>
+              <strong style="display:block;font-size:1.04rem;">macOS Universal (Auto-Updates)</strong>
+              <small class="vc-muted"><?= vc_e($macosName) ?></small>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.84rem;color:#ff9dce;">
+              <span><?= vc_e($macosSize) ?></span>
+              <strong>Download .ZIP &rarr;</strong>
+            </div>
+          </a>
+          <?php endif; ?>
+
+          <?php if ($macosDmgUrl !== ''): ?>
+          <a class="vc-asset-card" data-os-card="macos-dmg" href="<?= vc_e($macosDmgUrl) ?>">
+            <div>
+              <span class="vc-pill pink" style="margin-bottom:8px;">macOS &middot; Apple Silicon</span>
+              <strong style="display:block;font-size:1.04rem;">macOS .app Installer (DMG)</strong>
+              <small class="vc-muted"><?= vc_e($macosDmgName) ?></small>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.84rem;color:#ff9dce;">
+              <span><?= vc_e($macosDmgSize) ?></span>
+              <strong>Download .DMG &rarr;</strong>
+            </div>
+          </a>
+          <?php endif; ?>
+
+          <?php if (!empty($latest['linux']['url'])): ?>
+          <a class="vc-asset-card" data-os-card="linux" href="<?= vc_e($linuxUrl) ?>">
+            <div>
+              <span class="vc-pill green" style="margin-bottom:8px;">Linux x64 &amp; Steam Deck</span>
+              <strong style="display:block;font-size:1.04rem;">Linux Self-Contained Bundle</strong>
+              <small class="vc-muted"><?= vc_e($linuxName) ?></small>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.84rem;color:var(--green);">
+              <span><?= vc_e($linuxSize) ?></span>
+              <strong>Download .tar.gz &rarr;</strong>
+            </div>
+          </a>
+          <?php endif; ?>
+
           <?php if (!empty($latest['checksums']['url'])): ?>
           <a class="vc-asset-card" href="<?= vc_e($latest['checksums']['url']) ?>">
             <div>
-              <span class="vc-pill green" style="margin-bottom:8px;">Checksums</span>
+              <span class="vc-pill" style="margin-bottom:8px;">Checksums</span>
               <strong style="display:block;font-size:1.04rem;">SHA-256 + Signature</strong>
               <small class="vc-muted">SHA256SUMS.txt &amp; .sig</small>
             </div>
-            <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.84rem;color:var(--green);">
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.84rem;color:var(--gold);">
               <span>Ed25519 signed</span>
               <strong>Download &rarr;</strong>
             </div>
@@ -817,6 +882,10 @@ vc_render_head([
         <details>
           <summary>What can I do in the online web save editor vs the Windows app?</summary>
           <p>On <a href="/editor.php">editor.php</a> you can check any PS5, Xbox, VIctory, or Whiplash save (or ZIP backup), edit decrypted JSAV saves for money, custom garage plates, and all 28 WAiNK Magazine beards/hairstyles/makeup, and keep dated copies in browser Recent Saves so you can come back and keep editing anytime. For direct PS5 Wi-Fi transfers, Streamer Mode, outfits, weapons, 3D garage modding, and teleporting, use the Windows app.</p>
+        </details>
+        <details>
+          <summary>Does Vice Custom run on macOS (Mac) and Linux / Steam Deck?</summary>
+          <p>Yes! Download the <strong>macOS Universal ZIP</strong> (Apple Silicon M1-M4 &amp; Intel, with signed auto-updates) or Apple Silicon <code>.dmg</code>, or the self-contained <strong>Linux x64 / Steam Deck</strong> <code>.tar.gz</code> bundle from <a href="/releases.php">Downloads &amp; Releases</a>. PS5 Wi-Fi transfers and local Xbox/VIctory/Whiplash/JSAV editing work across Windows, macOS, and Linux (Xbox Cloud sync requires Windows' Xbox app).</p>
         </details>
         <details>
           <summary>Is Vice Custom open source and safe to use?</summary>

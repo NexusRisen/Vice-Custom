@@ -97,7 +97,7 @@ vc_render_head([
           </tr>
         </thead>
         <tbody>
-          <tr><td><strong>Windows app</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; ViceCustom.exe + Setup.exe installer</span></td><td class="vc-badge-no">.bat launcher + regular browser tab</td></tr>
+          <tr><td><strong>Desktop builds</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Windows .EXE + Setup.exe, macOS Universal ZIP &amp; Apple Silicon DMG, Linux x64 tar.gz</span></td><td class="vc-badge-no">.bat launcher + regular browser tab</td></tr>
           <tr><td><strong>PS5 / Xbox Switcher</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; 1-click PS5 | Xbox toggle on every screen</span></td><td class="vc-badge-no">Separate navigation flow</td></tr>
           <tr><td><strong>Browser Save Editor</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Edit JSAV (Money, Plates, 28 WAiNK Styles, Recent Saves) &amp; check ASAV</span></td><td class="vc-badge-no">None</td></tr>
           <tr><td><strong>WAiNK Magazine Styles</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Unlock all 28 magazine beards, hair &amp; makeup (App + Web)</span></td><td class="vc-badge-no">Not included</td></tr>

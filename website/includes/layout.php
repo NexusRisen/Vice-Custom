@@ -16,9 +16,9 @@ function vc_render_head(array $opts = []): void
     $version = $latest['version'] ?? VC_FALLBACK_VERSION;
     $active = $opts['active'] ?? 'home';
 
-    $title = $opts['title'] ?? (VC_SITE_NAME . ' - Free GTA 6 & GTA VI Save Editor for PS5, Xbox & PC');
-    $desc  = $opts['description'] ?? 'Vice Custom is a free GTA 6 and GTA VI story save editor for PS5, Xbox Series X|S, VIctory, and Whiplash. Download the Windows .EXE app or edit saves in your browser.';
-    $keywords = $opts['keywords'] ?? 'GTA 6 save editor, GTA VI save editor, Vice Custom, PS5 GTA 6 save editor, Xbox GTA 6 save editor, GTA 6 online save editor, GTA VI web save editor, Save Garage alternative, GTA 6 money editor, GTA 6 garage plate editor, WAiNK magazine styles unlock, VIctory save editor, Whiplash save editor';
+    $title = $opts['title'] ?? (VC_SITE_NAME . ' - Free GTA 6 & GTA VI Save Editor for Windows, macOS, Linux, PS5 & Xbox');
+    $desc  = $opts['description'] ?? 'Vice Custom is a free GTA 6 and GTA VI story save editor for Windows, macOS (Apple Silicon & Intel), Linux, Steam Deck, and Web. Edits PS5, Xbox Series X|S, VIctory, and Whiplash saves.';
+    $keywords = $opts['keywords'] ?? 'GTA 6 save editor, GTA VI save editor, Vice Custom, PS5 GTA 6 save editor, Xbox GTA 6 save editor, macOS GTA 6 save editor, Mac GTA VI save editor, Linux GTA 6 save editor, Steam Deck GTA 6 save editor, GTA 6 online save editor, Save Garage alternative';
     $path  = $opts['path'] ?? '/';
     $canonical = VC_BASE_URL . $path;
     $ogType = $opts['og_type'] ?? 'website';
@@ -29,7 +29,7 @@ function vc_render_head(array $opts = []): void
     $schemaJson = $opts['schema'] ?? '';
     $breadcrumbs = is_array($opts['breadcrumbs'] ?? null) ? $opts['breadcrumbs'] : [];
     $installerUrl = $latest['installer']['url'] ?? VC_GITHUB_RELEASES_URL;
-    $assetV = $version . '.6';
+    $assetV = $version . '.7';
 
     $breadcrumbSchema = '';
     if (!empty($breadcrumbs)) {
@@ -188,7 +188,7 @@ function vc_render_footer(array $gh = [], string $active = ''): void
     $latest = $gh['latest'] ?? [];
     $version = $latest['version'] ?? VC_FALLBACK_VERSION;
     $installerUrl = $latest['installer']['url'] ?? VC_GITHUB_RELEASES_URL;
-    $assetV = $version . '.6';
+    $assetV = $version . '.7';
     $script = basename((string)($_SERVER['SCRIPT_NAME'] ?? 'index.php'));
     if ($active === '') {
         $active = match ($script) {
@@ -213,7 +213,7 @@ function vc_render_footer(array $gh = [], string $active = ''): void
             </span>
           </a>
           <p class="vc-muted" style="max-width:340px;font-size:0.9rem;margin:0 0 14px;">
-            Free, open-source GTA 6 and GTA VI story save editor for PS5, Xbox Series X|S, VIctory, and Whiplash saves. Maintained by NexusRisen as a Windows desktop app and online web save editor.
+            Free, open-source GTA 6 and GTA VI story save editor for PS5, Xbox Series X|S, VIctory, and Whiplash saves. Runs natively on Windows, macOS, Linux / Steam Deck, and in your browser.
           </p>
           <div style="display:flex;flex-wrap:wrap;gap:8px;">
             <span class="vc-pill pink">v<?= vc_e($version) ?> Live</span>

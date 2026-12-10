@@ -121,7 +121,7 @@ vc_render_head([
           PS5 <span class="vc-text-lagoon">GTA 6 &amp; GTA VI</span> Save Editor
         </h1>
         <p class="vc-muted" style="margin:0;font-size:1.01rem;">
-          Edit your PlayStation 5 GTA 6 story save (<code>PPSA01547</code>, <code>PPSA38500</code>, or <code>PPSA29660</code>) straight over home Wi-Fi or Ethernet without needing a jailbroken console. Works with any retail PS5, Windows 10/11 PC, and a free GarlicSaves account.
+          Edit your PlayStation 5 GTA 6 story save (<code>PPSA01547</code>, <code>PPSA38500</code>, or <code>PPSA29660</code>) straight over home Wi-Fi or Ethernet without needing a jailbroken console. Works with any retail PS5, a <strong>Windows, macOS, or Linux / Steam Deck</strong> computer, and a free GarlicSaves account.
         </p>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:10px;">
@@ -246,6 +246,14 @@ vc_render_head([
           <tr>
             <td><strong>CE-100028-1 cloud sync error</strong></td>
             <td>An older edited save doesn't match its declared <code>param.sfo</code> size. Click <strong>Check my saves for cloud problems</strong> on Send Back to repack it cleanly.</td>
+          </tr>
+          <tr>
+            <td><strong>macOS Local Network or Gatekeeper prompt</strong></td>
+            <td>Right-click <code>Start Vice Custom.command</code> (or <code>Vice Custom.app</code>) &rarr; <strong>Open</strong> once, then click <strong>Allow</strong> when macOS asks for Local Network access (or enable it under System Settings &rarr; Privacy &amp; Security &rarr; Local Network).</td>
+          </tr>
+          <tr>
+            <td><strong>Linux permission denied on ports 1004-1006</strong></td>
+            <td>Linux reserves ports below 1024 for root. Run <code>sudo sysctl -w net.ipv4.ip_unprivileged_port_start=1004</code> and allow TCP <code>1004-1005</code> / UDP <code>1006</code> in <code>ufw</code> or <code>firewalld</code>.</td>
           </tr>
           <tr>
             <td><strong>WinError 10054 / download stopped at queue 0</strong></td>

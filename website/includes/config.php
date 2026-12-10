@@ -7,7 +7,7 @@ declare(strict_types=1);
  */
 
 define('VC_SITE_NAME', 'Vice Custom');
-define('VC_TAGLINE', 'GTA 6 & GTA VI Story Save Editor for PS5, Xbox & PC');
+define('VC_TAGLINE', 'GTA 6 & GTA VI Story Save Editor for Windows, macOS, Linux, PS5 & Xbox');
 define('VC_DOMAIN', 'vicecustom.net');
 define('VC_BASE_URL', 'https://vicecustom.net');
 define('VC_GITHUB_OWNER', 'NexusRisen');
@@ -39,7 +39,7 @@ define('VC_GITHUB_CACHE_TTL', 60);       // 60 sec with ETag (304 Not Modified =
 define('VC_COMMUNITY_CACHE_TTL', 120);   // 2 min for Discord invite counts
 define('VC_GARLIC_CACHE_TTL', 20);       // 20 sec for live GarlicSaves queue telemetry
 
-define('VC_FALLBACK_VERSION', '1.1.12');
+define('VC_FALLBACK_VERSION', '1.1.13');
 
 /**
  * Resolve current request scheme/origin for canonical & asset helpers.

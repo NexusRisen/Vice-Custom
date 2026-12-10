@@ -23,7 +23,7 @@ $schema = json_encode([
             '@type' => 'SoftwareApplication',
             'name' => 'Vice Custom - GTA 6 & GTA VI Save Editor',
             'alternateName' => ['GTA 6 Save Editor', 'GTA VI Save Editor', 'Grand Theft Auto 6 Save Editor', 'Leonida Save Editor'],
-            'operatingSystem' => 'Windows 10, Windows 11, Web Browser',
+            'operatingSystem' => 'Windows 10, Windows 11, macOS, Linux, Web Browser',
             'applicationCategory' => 'UtilitiesApplication',
             'softwareVersion' => $version,
             'dateModified' => $publishedIso,
@@ -79,8 +79,8 @@ vc_render_head([
     'active' => 'guides',
     'path' => '/gta-6-save-editor',
     'title' => 'GTA 6 & GTA VI Save Editor (PS5, Xbox Series & PC) - Free Download | Vice Custom',
-    'description' => 'Complete guide to Vice Custom, the free open-source GTA 6 & GTA VI story save editor for PS5, Xbox Series X|S, VIctory, and Whiplash. Edit money, BuckMe bank, 330+ cars, custom plates, 28 WAiNK Magazine styles, outfits, weapons, and 100% completion.',
-    'keywords' => 'GTA 6 save editor, GTA VI save editor, Grand Theft Auto 6 save editor, GTA 6 money editor, GTA 6 garage editor, GTA 6 custom license plate editor, GTA 6 WAiNK magazine beards hairstyles, GTA 6 100% save editor, GTA VI PS5 save editor, GTA 6 Xbox save editor',
+    'description' => 'Complete guide to Vice Custom, the free open-source GTA 6 & GTA VI story save editor for Windows, macOS, Linux / Steam Deck, and Web. Edit PS5, Xbox Series X|S, VIctory, and Whiplash saves: money, BuckMe, 330+ cars, custom plates, 28 WAiNK Magazine styles, and 100% completion.',
+    'keywords' => 'GTA 6 save editor, GTA VI save editor, Grand Theft Auto 6 save editor, GTA 6 money editor, GTA 6 garage editor, macOS GTA 6 save editor, Linux GTA 6 save editor, Steam Deck GTA 6 save editor, GTA 6 WAiNK magazine beards hairstyles, GTA VI PS5 save editor, GTA 6 Xbox save editor',
     'breadcrumbs' => $breadcrumbs,
     'schema' => $schema,
 ]);
@@ -97,7 +97,7 @@ vc_render_head([
           GTA 6 &amp; GTA VI <span class="vc-text-sunset">Save Editor</span>
         </h1>
         <p class="vc-muted" style="margin:0;font-size:1.02rem;">
-          Vice Custom is a free, open-source story save editor for <strong>Grand Theft Auto VI (GTA 6)</strong> on <strong>PS5, Xbox Series X|S, VIctory, and Whiplash</strong>. Every edit only modifies the exact keys you touch, keeps automatic local backups, and works through either our Windows <code>.exe</code> app or the <a href="/editor.php">online web save editor</a>.
+          Vice Custom is a free, open-source story save editor for <strong>Grand Theft Auto VI (GTA 6)</strong> on <strong>PS5, Xbox Series X|S, VIctory, and Whiplash</strong>. Runs natively on <strong>Windows, macOS (Apple Silicon &amp; Intel), and Linux / Steam Deck</strong>, or right in your browser via our <a href="/editor.php">online web save editor</a>.
         </p>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:10px;">
@@ -246,8 +246,8 @@ vc_render_head([
         Grab the free signed Windows installer, download the portable ZIP, or test-drive the browser editor right now.
       </p>
       <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap;">
-        <a class="vc-btn vc-btn-lg vc-btn-sunset" href="<?= vc_e($installerUrl) ?>">Download Setup.exe (v<?= vc_e($version) ?>)</a>
-        <a class="vc-btn vc-btn-lg vc-btn-glass" href="<?= vc_e($portableUrl) ?>">Portable ZIP</a>
+        <a class="vc-btn vc-btn-lg vc-btn-sunset" href="<?= vc_e($installerUrl) ?>">Windows Setup.exe (v<?= vc_e($version) ?>)</a>
+        <a class="vc-btn vc-btn-lg vc-btn-glass" href="/releases.php">macOS &amp; Linux Downloads</a>
         <a class="vc-btn vc-btn-lg vc-btn-lagoon" href="/editor.php">Open Web Editor</a>
         <a class="vc-btn vc-btn-lg vc-btn-discord" href="<?= vc_e(VC_DISCORD_URL) ?>" target="_blank" rel="noopener noreferrer">Join Discord</a>
       </div>

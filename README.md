@@ -11,11 +11,11 @@
   <a href="https://github.com/NexusRisen/Vice-Custom"><img alt="GitHub stars" src="https://img.shields.io/github/stars/NexusRisen/Vice-Custom?style=flat-square&labelColor=0f1422&color=ffb443"></a>
   <a href="LICENSE"><img alt="Licence: GPL-3.0" src="https://img.shields.io/badge/licence-GPL--3.0-ff5e5b?style=flat-square&labelColor=0f1422"></a>
   <br>
-  <a href="#xbox-cloud-and-other-platforms"><img alt="Platforms: PS5 and Xbox" src="https://img.shields.io/badge/platforms-PS5%20%7C%20Xbox%20Series%20%7C%20VIctory%20%7C%20Whiplash-161d30?style=flat-square&labelColor=0f1422"></a>
+  <a href="#xbox-cloud-and-other-platforms"><img alt="Platforms: Windows, macOS, Linux, PS5, Xbox" src="https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20PS5%20%7C%20Xbox-161d30?style=flat-square&labelColor=0f1422"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/NexusRisen/Vice-Custom/releases/latest"><b>Download Windows App</b></a> &nbsp;·&nbsp;
+  <a href="https://github.com/NexusRisen/Vice-Custom/releases/latest"><b>Download (Windows / macOS / Linux)</b></a> &nbsp;·&nbsp;
   <a href="https://vicecustom.net/editor.php"><b>Open Web Editor</b></a> &nbsp;·&nbsp;
   <a href="https://vicecustom.net"><b>Website</b></a> &nbsp;·&nbsp;
   <a href="https://discord.gg/vicecustom"><b>Discord Support</b></a> &nbsp;·&nbsp;
@@ -28,7 +28,7 @@
 >
 > Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage) · [Support Save Garage](https://savegarage.dev/support)
 
-**Vice Custom** is a free, open-source **GTA VI story-mode save editor** for PS5, Xbox Series X|S, VIctory, and Whiplash. It runs as a proper Windows desktop app (`ViceCustom.exe` with a standard Setup installer, no `.bat` scripts or stray browser tabs), and also comes with a browser save editor at **[vicecustom.net/editor.php](https://vicecustom.net/editor.php)** for quick PC and phone edits.
+**Vice Custom** is a free, open-source **GTA VI / GTA 6 story-mode save editor** for **Windows, macOS (Apple Silicon & Intel), Linux / Steam Deck**, and the browser. It edits saves from PS5, Xbox Series X|S, VIctory, and Whiplash, ships native signed builds for all three desktop OSes, and also comes with an online browser save editor at **[vicecustom.net/editor.php](https://vicecustom.net/editor.php)** for quick PC and phone edits.
 
 Every edit touches only the exact values you change and leaves the rest of your save alone. Originals are always backed up locally before anything is modified, and every release is signed with Ed25519 so the built-in updater verifies files before installing.
 
@@ -45,12 +45,35 @@ Every edit touches only the exact values you change and leaves the rest of your 
 
 ## Quick Start
 
-### Windows 10 & 11 (Recommended)
+### Windows 10 & 11
 1. Grab **`ViceCustom-<version>-Setup.exe`** from [Releases](https://github.com/NexusRisen/Vice-Custom/releases/latest) (or the latest download on [vicecustom.net](https://vicecustom.net)).
    - Prefer portable? Grab **`ViceCustom-<version>-windows-x64.zip`**, unzip it anywhere, and double-click **`ViceCustom.exe`**.
 2. Run the installer. It installs for your user account (`%LOCALAPPDATA%\Programs\Vice Custom`) with no admin rights required, adds Start Menu & Desktop shortcuts, and automatically copies over any old Save Garage pairings or backups so you don't have to start over.
 3. If Windows SmartScreen pops up on a new build, click **More info** -> **Run anyway**.
 4. When Windows Firewall asks (or via the 1-click Firewall button inside the app), allow Python on **Private networks** so your PS5 can talk to your PC.
+
+### macOS (Apple Silicon M1-M4 & Intel)
+1. Grab **`ViceCustom-<version>-macos.zip`** (Universal Apple Silicon + Intel, with signed in-app auto-updates) or **`ViceCustom-<version>-macos-arm64.dmg`** (native Apple Silicon `Vice Custom.app`) from [Releases](https://github.com/NexusRisen/Vice-Custom/releases/latest).
+2. Unzip and right-click **`Start Vice Custom.command`** -> **Open** -> **Open** once to clear Gatekeeper (or drag `Vice Custom.app` into Applications from the DMG).
+3. First launch of `Start Vice Custom.command` creates a private Python virtual environment in `~/Library/Application Support/ViceCustom/venv` (needs Python 3.9+ from python.org or Homebrew).
+4. Click **Allow** when macOS asks for **Local Network** access so your Mac can discover and connect to your PS5. Existing Save Garage pairings/backups are copied automatically.
+
+### Linux x64 & Steam Deck
+1. Grab **`ViceCustom-<version>-linux-x64.tar.gz`** from [Releases](https://github.com/NexusRisen/Vice-Custom/releases/latest) (self-contained binary with signed in-app auto-updates; requires `curl`).
+2. Extract and run:
+   ```sh
+   tar -xzf ViceCustom-<version>-linux-x64.tar.gz
+   cd ViceCustom
+   ./ViceCustom --open
+   ```
+   Optional: run `./install-desktop.sh` to add a Vice Custom icon to your GNOME, KDE, or SteamOS Desktop application menu.
+3. For PS5 Wi-Fi Data Transfer (Linux reserves ports 1004-1006 for root):
+   ```sh
+   sudo sysctl -w net.ipv4.ip_unprivileged_port_start=1004
+   sudo ufw allow 1004:1005/tcp
+   sudo ufw allow 1006/udp
+   ```
+   *(You can set `ip_unprivileged_port_start=1024` back whenever you're done.)*
 
 ### Browser Save Editor (PC, iPhone & Android)
 Just want to check a save checksum, edit money, swap license plates, or unlock the 28 WAiNK Magazine styles without installing anything? Open **[vicecustom.net/editor.php](https://vicecustom.net/editor.php)** and drop in a decrypted JSAV save (or an encrypted PS5/Xbox/VIctory/Whiplash ASAV file or ZIP to inspect it). Server temp files auto-wipe after 15 minutes, and your **Recent Saves** stay privately inside your own browser so you can come back and keep editing later.
@@ -61,7 +84,7 @@ Just want to check a save checksum, edit money, swap license plates, or unlock t
 
 Vice Custom builds on NotHGM's Save Garage save engine and focuses on making everyday use smoother and safer:
 
-- **Real Windows App + Setup Installer:** Double-click `ViceCustom.exe` and it opens in its own clean app window (bundled Python + WebView2, animated startup splash, `F11` fullscreen, clean shutdown when you close it). No black console windows or `.bat` files.
+- **Cross-Platform Builds (Windows, macOS & Linux):** Native Windows `.EXE` + Setup installer (bundled Python + WebView2, animated startup splash, `F11` fullscreen), universal macOS Apple Silicon/Intel auto-updating ZIP + native `.dmg`, and a self-contained Linux x64 / Steam Deck bundle with a desktop menu installer.
 - **1-Click PS5 / Xbox Console Switcher:** A **PS5 | Xbox** toggle sits in the top bar on every screen on Windows, so you can jump between PS5 Data Transfer and Xbox Series Cloud saves whenever you need to.
 - **Streamer Mode (Desktop App):** One toggle in the top bar blurs undressed 3D character previews and swimwear/underwear thumbnails, hides PS5/Xbox LAN IP addresses, console names, PSN Account IDs, Xbox Gamertags/XUIDs, GarlicSaves usernames, local file paths, and redacts IPs inside `Show details` logs.
 - **28 WAiNK Magazine Beards, Hairstyles & Makeup Unlocks:** Unlock all 28 magazine-scan barber & salon styles (Jason's 6 beards including the Cowboy Horseshoe Mustache, Jason's 7 hairstyles, Lucia's 7 hairstyles, and Lucia's 8 makeup styles) in one click in both the desktop app and the web editor.
@@ -275,7 +298,11 @@ sudo ufw allow 1004:1005/tcp
 sudo ufw allow 1006/udp
 ```
 
-To build signed Windows packages (`ViceCustom-<version>-Setup.exe` + portable ZIP) from source, see [`scripts/package_vicecustom_windows.py`](scripts/package_vicecustom_windows.py) and [`scripts/sign_release.py`](scripts/sign_release.py).
+To build signed packages from source:
+- **Windows:** `python scripts/package_vicecustom_windows.py` (`Setup.exe` + `windows-x64.zip`)
+- **macOS:** `python3 scripts/package_vicecustom_macos.py` (Universal ZIP) and `./scripts/build_macos.sh` (native `.dmg`)
+- **Linux:** `./scripts/build_linux.sh` (`linux-x64.tar.gz`)
+- **Signing:** [`scripts/sign_release.py`](scripts/sign_release.py)
 
 ---
 

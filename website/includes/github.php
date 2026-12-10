@@ -13,6 +13,9 @@ function vc_normalize_github_release(array $rel): array
     $ver = ltrim($tag, 'vV');
     $installer = null;
     $portable = null;
+    $macos = null;
+    $macosDmg = null;
+    $linux = null;
     $checksums = null;
     $signature = null;
     $assets = [];
@@ -32,7 +35,19 @@ function vc_normalize_github_release(array $rel): array
         if (str_ends_with($low, 'setup.exe') || (str_ends_with($low, '.exe') && $installer === null)) {
             $installer = $item;
             $relDownloads += $dl;
-        } elseif (str_ends_with($low, '.zip')) {
+        } elseif (str_contains($low, 'windows') && str_ends_with($low, '.zip')) {
+            $portable = $item;
+            $relDownloads += $dl;
+        } elseif (str_contains($low, 'macos') && str_ends_with($low, '.zip')) {
+            $macos = $item;
+            $relDownloads += $dl;
+        } elseif (str_contains($low, 'macos') && str_ends_with($low, '.dmg')) {
+            $macosDmg = $item;
+            $relDownloads += $dl;
+        } elseif (str_contains($low, 'linux') && (str_ends_with($low, '.tar.gz') || str_ends_with($low, '.appimage'))) {
+            $linux = $item;
+            $relDownloads += $dl;
+        } elseif ($portable === null && str_ends_with($low, '.zip')) {
             $portable = $item;
             $relDownloads += $dl;
         } elseif ($low === 'sha256sums.txt') {
@@ -52,6 +67,9 @@ function vc_normalize_github_release(array $rel): array
         'body' => (string)($rel['body'] ?? ''),
         'installer' => $installer,
         'portable' => $portable,
+        'macos' => $macos,
+        'macos_dmg' => $macosDmg,
+        'linux' => $linux,
         'checksums' => $checksums,
         'signature' => $signature,
         'assets' => $assets,
@@ -136,6 +154,24 @@ function vc_github_releases(bool $forceRefresh = false): array
                 'name' => 'ViceCustom-' . VC_FALLBACK_VERSION . '-windows-x64.zip',
                 'url' => VC_GITHUB_RELEASES_URL . '/download/v' . VC_FALLBACK_VERSION . '/ViceCustom-' . VC_FALLBACK_VERSION . '-windows-x64.zip',
                 'size' => 38353894,
+                'downloads' => 0,
+            ],
+            'macos' => [
+                'name' => 'ViceCustom-' . VC_FALLBACK_VERSION . '-macos.zip',
+                'url' => VC_GITHUB_RELEASES_URL . '/download/v' . VC_FALLBACK_VERSION . '/ViceCustom-' . VC_FALLBACK_VERSION . '-macos.zip',
+                'size' => 21850820,
+                'downloads' => 0,
+            ],
+            'macos_dmg' => [
+                'name' => 'ViceCustom-' . VC_FALLBACK_VERSION . '-macos-arm64.dmg',
+                'url' => VC_GITHUB_RELEASES_URL . '/download/v' . VC_FALLBACK_VERSION . '/ViceCustom-' . VC_FALLBACK_VERSION . '-macos-arm64.dmg',
+                'size' => 42000000,
+                'downloads' => 0,
+            ],
+            'linux' => [
+                'name' => 'ViceCustom-' . VC_FALLBACK_VERSION . '-linux-x64.tar.gz',
+                'url' => VC_GITHUB_RELEASES_URL . '/download/v' . VC_FALLBACK_VERSION . '/ViceCustom-' . VC_FALLBACK_VERSION . '-linux-x64.tar.gz',
+                'size' => 45000000,
                 'downloads' => 0,
             ],
             'checksums' => [

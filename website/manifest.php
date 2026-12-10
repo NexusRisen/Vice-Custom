@@ -9,7 +9,7 @@ header('Cache-Control: public, max-age=86400');
 echo json_encode([
     'name' => 'Vice Custom - GTA 6 & GTA VI Save Editor',
     'short_name' => 'Vice Custom',
-    'description' => 'Free open-source GTA 6 and GTA VI story save editor for PS5, Xbox Series X|S, VIctory, and Whiplash saves.',
+    'description' => 'Free open-source GTA 6 and GTA VI story save editor for Windows, macOS, Linux, PS5, Xbox Series X|S, VIctory, and Whiplash saves.',
     'start_url' => '/',
     'scope' => '/',
     'display' => 'standalone',

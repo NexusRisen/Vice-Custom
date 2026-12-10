@@ -118,8 +118,8 @@ vc_render_head([
         <p>Make sure your PC and PS5 are on the same home Wi-Fi or router, click <strong>Allow Vice Custom through Windows Firewall</strong> inside the app (opens TCP 1004-1005 &amp; UDP 1006), and leave your PS5 awake on the home screen.</p>
       </div>
       <div class="vc-card">
-        <h3>Updating from v1.1.7 or older</h3>
-        <p>v1.1.8 fixed an Access Denied bug when swapping locked WebView2 files during live restarts. Install the latest <a href="/releases.php">Setup.exe</a> once and future updates will install in-app cleanly. Also see our <a href="/ps5-gta-6-save-editor">PS5 Guide</a> or <a href="/xbox-gta-6-save-editor">Xbox Guide</a>.</p>
+        <h3>macOS &amp; Linux PS5 setup</h3>
+        <p><strong>macOS:</strong> Right-click <code>Start Vice Custom.command</code> &rarr; <strong>Open</strong> once and allow Local Network access. <strong>Linux / Steam Deck:</strong> run <code>sudo sysctl -w net.ipv4.ip_unprivileged_port_start=1004</code> and open TCP <code>1004-1005</code> / UDP <code>1006</code>. See our <a href="/ps5-gta-6-save-editor">PS5 Guide</a> or <a href="/releases.php">Downloads</a>.</p>
       </div>
     </div>
 

@@ -423,6 +423,30 @@
     });
   });
 
+  // ---- Smart OS Download Button Detection (Windows / macOS / Linux) ----
+  const heroDl = document.getElementById('vc-hero-primary-dl');
+  if (heroDl) {
+    const ua = (navigator.userAgent || '').toLowerCase();
+    const plat = ((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '').toLowerCase();
+    const ver = heroDl.dataset.dlVer || '';
+    const labelEl = heroDl.querySelector('[data-dl-label]');
+    let osKey = 'windows';
+    if (!/iphone|ipad|ipod|android/.test(ua)) {
+      if (plat.includes('mac') || ua.includes('mac os x')) osKey = 'macos';
+      else if (plat.includes('linux') || ua.includes('linux')) osKey = 'linux';
+    }
+    const targetUrl = heroDl.dataset['dl' + osKey.charAt(0).toUpperCase() + osKey.slice(1)];
+    if (osKey !== 'windows' && targetUrl && !targetUrl.endsWith('/releases')) {
+      heroDl.href = targetUrl;
+      if (labelEl) {
+        labelEl.textContent = (osKey === 'macos' ? 'Download for macOS' : 'Download for Linux') + (ver ? ' (v' + ver + ')' : '');
+      }
+      document.querySelectorAll('[data-os-card]').forEach((card) => {
+        card.classList.toggle('primary', card.dataset.osCard === osKey);
+      });
+    }
+  }
+
   // ---- Live GarlicSaves & Discord Background Refresh ----
   const liveGarlicEl = document.getElementById('vc-live-garlic');
   const liveDiscordEl = document.getElementById('vc-live-discord-online');

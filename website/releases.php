@@ -20,10 +20,10 @@ $schema = json_encode([
     '@context' => 'https://schema.org',
     '@type' => 'SoftwareApplication',
     'name' => 'Vice Custom GTA 6 & GTA VI Save Editor',
-    'alternateName' => ['GTA 6 Save Editor Download', 'GTA VI Save Editor Windows EXE'],
+    'alternateName' => ['GTA 6 Save Editor Download', 'GTA VI Save Editor Windows macOS Linux'],
     'softwareVersion' => $version,
     'datePublished' => $publishedIso,
-    'operatingSystem' => 'Windows 10, Windows 11',
+    'operatingSystem' => 'Windows 10, Windows 11, macOS, Linux',
     'applicationCategory' => 'UtilitiesApplication',
     'downloadUrl' => $latest['installer']['url'] ?? VC_GITHUB_RELEASES_URL,
     'url' => VC_BASE_URL . '/releases.php',
@@ -36,9 +36,9 @@ vc_render_head([
     'discord' => $discord,
     'active' => 'releases',
     'path' => '/releases.php',
-    'title' => 'Download GTA 6 & GTA VI Save Editor v' . $version . ' (.EXE & Changelog) - Vice Custom',
-    'description' => 'Download Vice Custom v' . $version . ' Windows Setup.exe or Portable ZIP for GTA 6 and GTA VI story saves on PS5, Xbox Series X|S, VIctory, and Whiplash. Ed25519 signed with SHA-256 checksums and full GitHub release notes.',
-    'keywords' => 'GTA 6 save editor download, GTA VI save editor download, Vice Custom download, ViceCustom Setup.exe, GTA 6 save editor changelog, PS5 GTA 6 save editor download',
+    'title' => 'Download GTA 6 & GTA VI Save Editor v' . $version . ' (Windows, macOS & Linux) - Vice Custom',
+    'description' => 'Download Vice Custom v' . $version . ' for Windows (Setup.exe & Portable ZIP), macOS (Apple Silicon & Intel ZIP / DMG), and Linux x64 / Steam Deck (.tar.gz). Ed25519 signed with SHA-256 checksums.',
+    'keywords' => 'GTA 6 save editor download, GTA VI save editor download, Vice Custom Mac download, Vice Custom Linux download, Steam Deck GTA 6 save editor, ViceCustom Setup.exe',
     'breadcrumbs' => $breadcrumbs,
     'schema' => $schema,
 ]);
@@ -47,19 +47,69 @@ vc_render_head([
 <main class="vc-section" style="padding-top:34px;">
   <div class="vc-wrap">
     <?php vc_render_breadcrumbs($breadcrumbs); ?>
-    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:18px;margin-bottom:32px;">
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:18px;margin-bottom:26px;">
       <div>
-        <div class="vc-kicker">GitHub Releases</div>
+        <div class="vc-kicker">GitHub Releases &middot; Windows, macOS &amp; Linux</div>
         <h1 style="font-family:'Archivo',sans-serif;font-size:clamp(2rem,4vw,3.15rem);margin:0 0 10px;">
           GTA 6 Save Editor <span class="vc-text-sunset">Downloads</span>
         </h1>
-        <p class="vc-muted" style="margin:0;max-width:650px;">
-          Every official Vice Custom build is published on <a href="<?= vc_e(VC_GITHUB_URL) ?>" target="_blank" rel="noopener noreferrer">NexusRisen/Vice-Custom</a> and signed with our Ed25519 release key.
+        <p class="vc-muted" style="margin:0;max-width:690px;">
+          Every official Vice Custom build for <strong>Windows, macOS (Apple Silicon &amp; Intel), and Linux / Steam Deck</strong> is published on <a href="<?= vc_e(VC_GITHUB_URL) ?>" target="_blank" rel="noopener noreferrer">NexusRisen/Vice-Custom</a> and signed with our Ed25519 release key.
         </p>
       </div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;">
-        <a class="vc-btn vc-btn-sunset" href="<?= vc_e($latest['installer']['url'] ?? VC_GITHUB_RELEASES_URL) ?>">Download Setup.exe</a>
-        <a class="vc-btn vc-btn-glass" href="<?= vc_e(VC_GITHUB_RELEASES_URL) ?>" target="_blank" rel="noopener noreferrer">Open on GitHub</a>
+        <a class="vc-btn vc-btn-sunset" href="<?= vc_e($latest['installer']['url'] ?? VC_GITHUB_RELEASES_URL) ?>">Windows Setup.exe</a>
+        <?php if (!empty($latest['macos']['url'])): ?>
+          <a class="vc-btn vc-btn-lagoon" href="<?= vc_e($latest['macos']['url']) ?>">macOS ZIP</a>
+        <?php endif; ?>
+        <?php if (!empty($latest['linux']['url'])): ?>
+          <a class="vc-btn vc-btn-glass" href="<?= vc_e($latest['linux']['url']) ?>">Linux x64</a>
+        <?php endif; ?>
+      </div>
+    </div>
+
+    <!-- Cross-Platform Quick Install Cards -->
+    <div class="vc-grid-3" style="margin-bottom:28px;">
+      <div class="vc-card">
+        <span class="vc-pill gold" style="margin-bottom:10px;">Windows 10 &amp; 11</span>
+        <h3>Setup.exe or Portable ZIP</h3>
+        <p class="vc-muted" style="font-size:0.89rem;margin:0 0 12px;">
+          Run <code>ViceCustom-<?= vc_e($version) ?>-Setup.exe</code> for Start Menu &amp; Desktop shortcuts (no admin needed), or unzip the portable ZIP and launch <code>ViceCustom.exe</code>. Supports both PS5 Wi-Fi and Xbox Cloud sync.
+        </p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <a class="vc-btn vc-btn-sm vc-btn-sunset" href="<?= vc_e($latest['installer']['url'] ?? VC_GITHUB_RELEASES_URL) ?>">Setup.exe</a>
+          <a class="vc-btn vc-btn-sm vc-btn-glass" href="<?= vc_e($latest['portable']['url'] ?? VC_GITHUB_RELEASES_URL) ?>">Portable ZIP</a>
+        </div>
+      </div>
+
+      <div class="vc-card">
+        <span class="vc-pill pink" style="margin-bottom:10px;">macOS (M1-M4 &amp; Intel)</span>
+        <h3>Universal ZIP or Apple Silicon DMG</h3>
+        <p class="vc-muted" style="font-size:0.89rem;margin:0 0 12px;">
+          Unzip and right-click <code>Start Vice Custom.command</code> &rarr; <strong>Open</strong> once (sets up its own venv and auto-updates), or drag <code>Vice Custom.app</code> from the DMG. Click <strong>Allow</strong> when macOS asks for Local Network access.
+        </p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <?php if (!empty($latest['macos']['url'])): ?>
+            <a class="vc-btn vc-btn-sm vc-btn-sunset" href="<?= vc_e($latest['macos']['url']) ?>">Universal ZIP</a>
+          <?php endif; ?>
+          <?php if (!empty($latest['macos_dmg']['url'])): ?>
+            <a class="vc-btn vc-btn-sm vc-btn-glass" href="<?= vc_e($latest['macos_dmg']['url']) ?>">Apple Silicon DMG</a>
+          <?php endif; ?>
+        </div>
+      </div>
+
+      <div class="vc-card">
+        <span class="vc-pill green" style="margin-bottom:10px;">Linux x64 &amp; Steam Deck</span>
+        <h3>Self-Contained .tar.gz Bundle</h3>
+        <p class="vc-muted" style="font-size:0.89rem;margin:0 0 12px;">
+          Extract and run <code>./ViceCustom --open</code> (or <code>./install-desktop.sh</code> for a menu icon). For PS5 Wi-Fi ports 1004-1006, run <code>sudo sysctl -w net.ipv4.ip_unprivileged_port_start=1004</code>. Auto-updates in-app.
+        </p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <?php if (!empty($latest['linux']['url'])): ?>
+            <a class="vc-btn vc-btn-sm vc-btn-lagoon" href="<?= vc_e($latest['linux']['url']) ?>">Linux x64 tar.gz</a>
+          <?php endif; ?>
+          <a class="vc-btn vc-btn-sm vc-btn-glass" href="<?= vc_e(VC_GITHUB_RELEASES_URL) ?>" target="_blank" rel="noopener noreferrer">GitHub</a>
+        </div>
       </div>
     </div>
 
