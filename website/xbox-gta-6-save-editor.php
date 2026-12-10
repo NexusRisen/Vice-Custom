@@ -8,6 +8,8 @@ $discord = vc_discord_stats();
 $latest = $gh['latest'];
 $version = $latest['version'] ?? VC_FALLBACK_VERSION;
 $installerUrl = $latest['installer']['url'] ?? VC_GITHUB_RELEASES_URL;
+$macosUrl = $latest['macos']['url'] ?? VC_GITHUB_RELEASES_URL;
+$linuxUrl = $latest['linux']['url'] ?? VC_GITHUB_RELEASES_URL;
 
 $breadcrumbs = [
     ['name' => 'Home', 'url' => '/'],
@@ -79,7 +81,7 @@ $schema = json_encode([
                     'name' => 'Does Vice Custom also support VIctory and Whiplash GTA 6 saves?',
                     'acceptedAnswer' => [
                         '@type' => 'Answer',
-                        'text' => 'Yes. Click Open a save on this computer in Vice Custom to open VIctory F1 export ZIPs, Whiplash 7952987A backups, Xbox folders, or decrypted JSAV files, or inspect them in the online Web Save Editor.',
+                        'text' => 'Yes. Click Open a save on this computer in the Vice Custom desktop app to open VIctory F1 export ZIPs, Whiplash 7952987A backups, Xbox folders, or decrypted JSAV files cleanly.',
                     ],
                 ],
             ],
@@ -119,8 +121,9 @@ vc_render_head([
         </p>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:10px;">
-        <a class="vc-btn vc-btn-lg vc-btn-sunset" href="<?= vc_e($installerUrl) ?>">Download Setup.exe (v<?= vc_e($version) ?>)</a>
-        <a class="vc-btn vc-btn-lg vc-btn-lagoon" href="/editor.php">Open Web Editor</a>
+        <a class="vc-btn vc-btn-sunset" href="<?= vc_e($installerUrl) ?>">Download for Windows</a>
+        <a class="vc-btn vc-btn-lagoon" href="<?= vc_e($macosUrl) ?>">Download for macOS</a>
+        <a class="vc-btn vc-btn-glass" href="<?= vc_e($linuxUrl) ?>">Download for Linux</a>
       </div>
     </div>
 
@@ -181,7 +184,7 @@ vc_render_head([
         <ul class="vc-check-list" style="margin-top:10px;">
           <li>Click <strong>Open a save on this computer</strong> in Vice Custom to load VIctory F1 export ZIPs, Whiplash <code>7952987A</code> backups, Xbox folders, or decrypted <code>SARCxxxx</code> / <code>memory.dat</code> files.</li>
           <li>Vice Custom does not bundle copyrighted game keys; clicking <strong>Download the key file</strong> fetches and fingerprint-checks <code>gta6_save_tool.py</code> safely.</li>
-          <li>Want a quick check on your phone or browser? Drop any ASAV, ZIP, or decrypted JSAV save into <a href="/editor.php">editor.php</a>.</li>
+          <li>Every edit writes in the native save format with automatic original backups and dated Recent Saves in Downloads.</li>
         </ul>
       </article>
     </div>
@@ -192,9 +195,9 @@ vc_render_head([
         Vice Custom lets you switch between PS5 Data Transfer and Xbox Cloud in one click from the top bar without restarting.
       </p>
       <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap;">
-        <a class="vc-btn vc-btn-lg vc-btn-sunset" href="<?= vc_e($installerUrl) ?>">Download Vice Custom v<?= vc_e($version) ?></a>
-        <a class="vc-btn vc-btn-lg vc-btn-glass" href="/ps5-gta-6-save-editor">PS5 Save Editor Guide</a>
-        <a class="vc-btn vc-btn-lg vc-btn-lagoon" href="/editor.php">Open Web Editor</a>
+        <a class="vc-btn vc-btn-lg vc-btn-sunset" href="<?= vc_e($installerUrl) ?>">Download for Windows</a>
+        <a class="vc-btn vc-btn-lg vc-btn-lagoon" href="<?= vc_e($macosUrl) ?>">Download for macOS</a>
+        <a class="vc-btn vc-btn-lg vc-btn-glass" href="<?= vc_e($linuxUrl) ?>">Download for Linux</a>
         <a class="vc-btn vc-btn-lg vc-btn-discord" href="<?= vc_e(VC_DISCORD_URL) ?>" target="_blank" rel="noopener noreferrer">Join Discord</a>
       </div>
     </div>

@@ -25,7 +25,7 @@ $schema = json_encode([
             '@type' => 'SoftwareApplication',
             'name' => 'Vice Custom - GTA 6 & GTA VI Save Editor',
             'alternateName' => ['GTA 6 Save Editor', 'GTA VI Save Editor', 'Grand Theft Auto 6 Save Editor', 'Leonida Save Editor'],
-            'operatingSystem' => 'Windows 10, Windows 11, macOS, Linux, Web Browser',
+            'operatingSystem' => 'Windows 10, Windows 11, macOS, Linux',
             'applicationCategory' => 'UtilitiesApplication',
             'softwareVersion' => $version,
             'dateModified' => $publishedIso,
@@ -59,7 +59,7 @@ $schema = json_encode([
                     'name' => 'Can I unlock GTA 6 WAiNK Magazine beards and hairstyles without scanning them in game?',
                     'acceptedAnswer' => [
                         '@type' => 'Answer',
-                        'text' => 'Yes. Both the Vice Custom Windows app and the online Web Save Editor let you unlock all 28 WAiNK Magazine barber and salon styles (Jason 6 beards and 7 hairstyles, Lucia 7 hairstyles and 8 makeup styles) in one click.',
+                        'text' => 'Yes. The Vice Custom desktop app (Windows, macOS, and Linux) lets you unlock all 28 WAiNK Magazine barber and salon styles (Jason 6 beards and 7 hairstyles, Lucia 7 hairstyles and 8 makeup styles) in one click.',
                     ],
                 ],
                 [
@@ -81,7 +81,7 @@ vc_render_head([
     'active' => 'guides',
     'path' => '/gta-6-save-editor',
     'title' => 'GTA 6 & GTA VI Save Editor (PS5, Xbox Series & PC) - Free Download | Vice Custom',
-    'description' => 'Complete guide to Vice Custom, the free open-source GTA 6 & GTA VI story save editor for Windows, macOS, Linux / Steam Deck, and Web. Edit PS5, Xbox Series X|S, VIctory, and Whiplash saves: money, BuckMe, 330+ cars, custom plates, 28 WAiNK Magazine styles, and 100% completion.',
+    'description' => 'Complete guide to Vice Custom, the free open-source GTA 6 & GTA VI story save editor for Windows, macOS, and Linux (openSUSE, Fedora, Ubuntu, Steam Deck). Edit PS5, Xbox Series X|S, VIctory, and Whiplash saves: money, BuckMe, 330+ cars, custom plates, 28 WAiNK Magazine styles, and 100% completion.',
     'keywords' => 'GTA 6 save editor, GTA VI save editor, Grand Theft Auto 6 save editor, GTA 6 money editor, GTA 6 garage editor, macOS GTA 6 save editor, Linux GTA 6 save editor, Steam Deck GTA 6 save editor, GTA 6 WAiNK magazine beards hairstyles, GTA VI PS5 save editor, GTA 6 Xbox save editor',
     'breadcrumbs' => $breadcrumbs,
     'schema' => $schema,
@@ -99,14 +99,13 @@ vc_render_head([
           GTA 6 &amp; GTA VI <span class="vc-text-sunset">Save Editor</span>
         </h1>
         <p class="vc-muted" style="margin:0;font-size:1.02rem;">
-          Vice Custom is a free, open-source story save editor for <strong>Grand Theft Auto VI (GTA 6)</strong> on <strong>PS5, Xbox Series X|S, VIctory, and Whiplash</strong>. Runs natively on <strong>Windows, macOS (Apple Silicon &amp; Intel), and Linux / Steam Deck</strong>, or right in your browser via our <a href="/editor.php">online web save editor</a>.
+          Vice Custom is a free, open-source story save editor for <strong>Grand Theft Auto VI (GTA 6)</strong> on <strong>PS5, Xbox Series X|S, VIctory, and Whiplash</strong>. Runs natively on <strong>Windows, macOS (Apple Silicon &amp; Intel), and Linux (openSUSE, Fedora, Ubuntu, Steam Deck)</strong> so encrypted console saves stay in the right format with automatic backups.
         </p>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:10px;">
         <a class="vc-btn vc-btn-sunset" href="<?= vc_e($installerUrl) ?>">Download for Windows</a>
         <a class="vc-btn vc-btn-lagoon" href="<?= vc_e($macosUrl) ?>">Download for macOS</a>
         <a class="vc-btn vc-btn-glass" href="<?= vc_e($linuxUrl) ?>">Download for Linux</a>
-        <a class="vc-btn vc-btn-glass" href="/editor.php">Open Web Editor</a>
       </div>
     </div>
 
@@ -128,13 +127,13 @@ vc_render_head([
         </div>
         <span class="vc-guide-link">Read Xbox &amp; PC Guide &rarr;</span>
       </a>
-      <a class="vc-guide-card" href="/editor.php">
+      <a class="vc-guide-card" href="/releases.php">
         <div>
-          <span class="vc-pill gold">PC, iPhone &amp; Android</span>
-          <h3>Browser Web Save Editor</h3>
-          <p>No download needed. Edit decrypted JSAV money, custom plates, and 28 WAiNK Magazine styles, or check ASAV/ZIP headers.</p>
+          <span class="vc-pill gold">Windows · macOS · Linux</span>
+          <h3>Downloads &amp; Update Log</h3>
+          <p>Grab the latest Ed25519-signed Setup.exe, macOS ZIP / Apple Silicon DMG, or universal Linux tar.gz with SHA-256 hashes.</p>
         </div>
-        <span class="vc-guide-link">Open Web Editor &rarr;</span>
+        <span class="vc-guide-link">Open Downloads &rarr;</span>
       </a>
     </div>
 
@@ -163,7 +162,7 @@ vc_render_head([
       </article>
 
       <article class="vc-card">
-        <span class="vc-pill gold" style="margin-bottom:10px;">App + Web Editor</span>
+        <span class="vc-pill gold" style="margin-bottom:10px;">28 Unlocks &middot; Barber &amp; Salon</span>
         <h3>28 WAiNK Magazine Beards, Hairstyles &amp; Makeup</h3>
         <p class="vc-muted" style="font-size:0.93rem;">
           Skip hunting down every WAiNK magazine around Leonida. Unlock all 28 magazine-exclusive barber and salon styles directly in your save's native unlock arrays: Jason's 6 beards (including the Cowboy Horseshoe Mustache), Jason's 7 hairstyles, Lucia's 7 hairstyles, and Lucia's 8 makeup styles.
@@ -247,13 +246,13 @@ vc_render_head([
     <div class="vc-card glow-cyan" style="text-align:center;padding:34px;">
       <h2 style="font-family:'Archivo',sans-serif;font-size:1.8rem;margin:0 0 10px;">Ready to edit your GTA 6 save?</h2>
       <p class="vc-muted" style="max-width:600px;margin:0 auto 22px;">
-        Grab the free signed Windows installer, download the portable ZIP, or test-drive the browser editor right now.
+        Grab the free signed Vice Custom app for Windows, macOS, or Linux right now.
       </p>
       <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap;">
         <a class="vc-btn vc-btn-lg vc-btn-sunset" href="<?= vc_e($installerUrl) ?>">Download for Windows</a>
         <a class="vc-btn vc-btn-lg vc-btn-lagoon" href="<?= vc_e($macosUrl) ?>">Download for macOS</a>
         <a class="vc-btn vc-btn-lg vc-btn-glass" href="<?= vc_e($linuxUrl) ?>">Download for Linux</a>
-        <a class="vc-btn vc-btn-lg vc-btn-glass" href="/editor.php">Open Web Editor</a>
+        <a class="vc-btn vc-btn-lg vc-btn-discord" href="<?= vc_e(VC_DISCORD_URL) ?>" target="_blank" rel="noopener noreferrer">Join Discord</a>
       </div>
     </div>
   </div>

@@ -25,7 +25,7 @@ $schema = json_encode([
             'name' => 'What is the best Save Garage alternative for GTA 6 / GTA VI?',
             'acceptedAnswer' => [
                 '@type' => 'Answer',
-                'text' => 'Vice Custom is a free, open-source Save Garage alternative built on NotHGM\'s GPL v3 engine. It adds a standalone Windows .EXE and Setup installer, a 1-click PS5 | Xbox console switcher, Streamer Mode, 28 WAiNK Magazine styles, persistent Save & dated Recent Saves, a browser web save editor, live GarlicSaves queue tracking, and Discord support.',
+                'text' => 'Vice Custom is a free, open-source Save Garage alternative built on NotHGM\'s GPL v3 engine. It adds a standalone Windows .EXE and Setup installer, native macOS and Linux/openSUSE builds, a 1-click PS5 | Xbox console switcher, Streamer Mode, 28 WAiNK Magazine styles, persistent Save & dated Recent Saves, live GarlicSaves queue tracking, and Discord support.',
             ],
         ],
         [
@@ -45,7 +45,7 @@ vc_render_head([
     'active' => 'compare',
     'path' => '/compare.php',
     'title' => 'Vice Custom vs Save Garage - Best Free GTA 6 & GTA VI Save Editor Alternative',
-    'description' => 'Side-by-side comparison of Vice Custom vs Save Garage for GTA 6 and GTA VI story saves. Compare Windows .EXE packaging, 1-click PS5/Xbox switching, Streamer Mode, 28 WAiNK Magazine styles, dated Recent Saves, and the PHP web save editor.',
+    'description' => 'Side-by-side comparison of Vice Custom vs Save Garage for GTA 6 and GTA VI story saves. Compare Windows .EXE packaging, macOS & Linux/openSUSE builds, 1-click PS5/Xbox switching, Streamer Mode, 28 WAiNK Magazine styles, and dated Recent Saves.',
     'keywords' => 'Save Garage alternative, Vice Custom vs Save Garage, SaveGarage competitor, GTA 6 save editor comparison, GTA VI save editor Windows app, best GTA 6 save editor',
     'breadcrumbs' => $breadcrumbs,
     'schema' => $schema,
@@ -61,7 +61,7 @@ vc_render_head([
         <span class="vc-text-sunset">Vice Custom</span> vs Save Garage
       </h1>
       <p>
-        Vice Custom started from NotHGM's open-source Save Garage under GNU GPL v3, then focused on fixing everyday annoyances - turning it into a real Windows desktop app with a web save editor and Discord support.
+        Vice Custom started from NotHGM's open-source Save Garage under GNU GPL v3, then focused on fixing everyday annoyances - turning it into a real cross-platform desktop app for Windows, macOS, and Linux with Discord support.
       </p>
     </div>
 
@@ -101,8 +101,7 @@ vc_render_head([
         <tbody>
           <tr><td><strong>Desktop builds</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Windows .EXE + Setup.exe, macOS Universal ZIP &amp; Apple Silicon DMG, Linux x64 tar.gz</span></td><td class="vc-badge-no">.bat launcher + regular browser tab</td></tr>
           <tr><td><strong>PS5 / Xbox Switcher</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; 1-click PS5 | Xbox toggle on every screen</span></td><td class="vc-badge-no">Separate navigation flow</td></tr>
-          <tr><td><strong>Browser Save Editor</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Edit JSAV (Money, Plates, 28 WAiNK Styles, Recent Saves) &amp; check ASAV</span></td><td class="vc-badge-no">None</td></tr>
-          <tr><td><strong>WAiNK Magazine Styles</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Unlock all 28 magazine beards, hair &amp; makeup (App + Web)</span></td><td class="vc-badge-no">Not included</td></tr>
+          <tr><td><strong>WAiNK Magazine Styles</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Unlock all 28 magazine beards, hair &amp; makeup</span></td><td class="vc-badge-no">Not included</td></tr>
           <tr><td><strong>Dated Recent Saves &amp; Downloads</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Persistent Save button + dated archive on save &amp; PS5/Xbox send</span></td><td class="vc-badge-no">No dated Downloads archive</td></tr>
           <tr><td><strong>Streamer Mode (Desktop App)</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Blurs undressed 3D models &amp; PSN/Xbox IPs in Windows app</span></td><td class="vc-badge-no">Not included</td></tr>
           <tr><td><strong>Look &amp; layout</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Redesigned UI (desktop + phone friendly)</span></td><td class="vc-badge-no">Standard dark web layout</td></tr>
@@ -119,13 +118,12 @@ vc_render_head([
     <div class="vc-card" style="text-align:center;padding:34px;">
       <h2 style="font-family:'Archivo',sans-serif;font-size:1.8rem;margin:0 0 10px;">Want to give it a spin?</h2>
       <p class="vc-muted" style="max-width:580px;margin:0 auto 22px;">
-        Grab Setup.exe for Windows or test-drive the browser editor right now.
+        Download the free signed desktop app for Windows, macOS, or Linux right now.
       </p>
       <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap;">
         <a class="vc-btn vc-btn-lg vc-btn-sunset" href="<?= vc_e($installerUrl) ?>">Download for Windows</a>
         <a class="vc-btn vc-btn-lg vc-btn-lagoon" href="<?= vc_e($macosUrl) ?>">Download for macOS</a>
         <a class="vc-btn vc-btn-lg vc-btn-glass" href="<?= vc_e($linuxUrl) ?>">Download for Linux</a>
-        <a class="vc-btn vc-btn-lg vc-btn-glass" href="/editor.php">Open Web Editor</a>
         <a class="vc-btn vc-btn-lg vc-btn-discord" href="<?= vc_e(VC_DISCORD_URL) ?>" target="_blank" rel="noopener noreferrer">Join Discord</a>
       </div>
     </div>

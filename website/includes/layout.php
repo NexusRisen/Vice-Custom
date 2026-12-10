@@ -17,8 +17,8 @@ function vc_render_head(array $opts = []): void
     $active = $opts['active'] ?? 'home';
 
     $title = $opts['title'] ?? (VC_SITE_NAME . ' - Free GTA 6 & GTA VI Save Editor for Windows, macOS, Linux, PS5 & Xbox');
-    $desc  = $opts['description'] ?? 'Vice Custom is a free GTA 6 and GTA VI story save editor for Windows, macOS (Apple Silicon & Intel), Linux, Steam Deck, and Web. Edits PS5, Xbox Series X|S, VIctory, and Whiplash saves.';
-    $keywords = $opts['keywords'] ?? 'GTA 6 save editor, GTA VI save editor, Vice Custom, PS5 GTA 6 save editor, Xbox GTA 6 save editor, macOS GTA 6 save editor, Mac GTA VI save editor, Linux GTA 6 save editor, openSUSE GTA 6 save editor, Steam Deck GTA 6 save editor, GTA 6 online save editor, Save Garage alternative';
+    $desc  = $opts['description'] ?? 'Vice Custom is a free GTA 6 and GTA VI story save editor for Windows, macOS (Apple Silicon & Intel), and Linux / Steam Deck. Edits PS5, Xbox Series X|S, VIctory, and Whiplash saves safely on your computer.';
+    $keywords = $opts['keywords'] ?? 'GTA 6 save editor, GTA VI save editor, Vice Custom, PS5 GTA 6 save editor, Xbox GTA 6 save editor, macOS GTA 6 save editor, Mac GTA VI save editor, Linux GTA 6 save editor, openSUSE GTA 6 save editor, Steam Deck GTA 6 save editor, Save Garage alternative';
     $path  = $opts['path'] ?? '/';
     $canonical = VC_BASE_URL . $path;
     $ogType = $opts['og_type'] ?? 'website';
@@ -121,7 +121,6 @@ function vc_render_head(array $opts = []): void
 
       <nav class="vc-nav-links" aria-label="Main navigation">
         <a href="/" class="<?= $active === 'home' ? 'active' : '' ?>">Home</a>
-        <a href="/editor.php" class="<?= $active === 'editor' ? 'active' : '' ?>">Web Editor</a>
         <a href="/gta-6-save-editor" class="<?= $active === 'guides' ? 'active' : '' ?>">Guides</a>
         <a href="/releases.php" class="<?= $active === 'releases' ? 'active' : '' ?>">Releases</a>
         <a href="/compare.php" class="<?= $active === 'compare' ? 'active' : '' ?>">vs Save Garage</a>
@@ -202,7 +201,6 @@ function vc_render_footer(array $gh = [], string $active = ''): void
     $script = basename((string)($_SERVER['SCRIPT_NAME'] ?? 'index.php'));
     if ($active === '') {
         $active = match ($script) {
-            'editor.php'   => 'editor',
             'releases.php' => 'releases',
             'compare.php'  => 'compare',
             'support.php'  => 'support',
@@ -223,7 +221,7 @@ function vc_render_footer(array $gh = [], string $active = ''): void
             </span>
           </a>
           <p class="vc-muted" style="max-width:340px;font-size:0.9rem;margin:0 0 14px;">
-            Free, open-source GTA 6 and GTA VI story save editor for PS5, Xbox Series X|S, VIctory, and Whiplash saves. Runs natively on Windows, macOS, Linux / Steam Deck, and in your browser.
+            Free, open-source GTA 6 and GTA VI story save editor for PS5, Xbox Series X|S, VIctory, and Whiplash saves. Runs natively on Windows, macOS, and Linux / Steam Deck.
           </p>
           <div style="display:flex;flex-wrap:wrap;gap:8px;">
             <span class="vc-pill pink">v<?= vc_e($version) ?> Live</span>
@@ -237,7 +235,6 @@ function vc_render_footer(array $gh = [], string $active = ''): void
           <ul>
             <li><a href="/">Vice Custom Home</a></li>
             <li><a href="/gta-6-save-editor">GTA 6 &amp; GTA VI Save Editor</a></li>
-            <li><a href="/editor.php">Online Web Save Editor</a></li>
             <li><a href="/releases.php">Downloads &amp; Changelogs</a></li>
             <li><a href="<?= vc_e($installerUrl) ?>">Download for Windows (Setup.exe)</a></li>
             <li><a href="<?= vc_e($macosUrl) ?>">Download for macOS (M1-M4 &amp; Intel)</a></li>
@@ -292,10 +289,6 @@ function vc_render_footer(array $gh = [], string $active = ''): void
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/></svg>
       <span>Home</span>
     </a>
-    <a href="/editor.php" class="<?= $active === 'editor' ? 'is-active' : '' ?>">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/></svg>
-      <span>Editor</span>
-    </a>
     <a href="/gta-6-save-editor" class="<?= $active === 'guides' ? 'is-active' : '' ?>">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
       <span>Guides</span>
@@ -303,6 +296,10 @@ function vc_render_footer(array $gh = [], string $active = ''): void
     <a href="/releases.php" class="<?= $active === 'releases' ? 'is-active' : '' ?>">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg>
       <span>Releases</span>
+    </a>
+    <a href="/compare.php" class="<?= $active === 'compare' ? 'is-active' : '' ?>">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg>
+      <span>Compare</span>
     </a>
     <a href="/support.php" class="<?= $active === 'support' ? 'is-active' : '' ?>">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>

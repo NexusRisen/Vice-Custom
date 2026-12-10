@@ -16,7 +16,6 @@
 
 <p align="center">
   <a href="https://github.com/NexusRisen/Vice-Custom/releases/latest"><b>Download (Windows / macOS / Linux)</b></a> &nbsp;·&nbsp;
-  <a href="https://vicecustom.net/editor.php"><b>Open Web Editor</b></a> &nbsp;·&nbsp;
   <a href="https://vicecustom.net"><b>Website</b></a> &nbsp;·&nbsp;
   <a href="https://discord.gg/vicecustom"><b>Discord Support</b></a> &nbsp;·&nbsp;
   <a href="CREDITS.md"><b>Credits</b></a> &nbsp;·&nbsp;
@@ -28,7 +27,7 @@
 >
 > Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage) · [Support Save Garage](https://savegarage.dev/support)
 
-**Vice Custom** is a free, open-source **GTA VI / GTA 6 story-mode save editor** for **Windows, macOS (Apple Silicon & Intel), Linux / Steam Deck**, and the browser. It edits saves from PS5, Xbox Series X|S, VIctory, and Whiplash, ships native signed builds for all three desktop OSes, and also comes with an online browser save editor at **[vicecustom.net/editor.php](https://vicecustom.net/editor.php)** for quick PC and phone edits.
+**Vice Custom** is a free, open-source **GTA VI / GTA 6 story-mode save editor** for **Windows, macOS (Apple Silicon & Intel), and Linux (openSUSE, Fedora, Ubuntu, Steam Deck)**. It edits encrypted saves from PS5, Xbox Series X|S, VIctory, and Whiplash locally on your computer so every header, checksum, and encryption wrapper stays intact.
 
 Every edit touches only the exact values you change and leaves the rest of your save alone. Originals are always backed up locally before anything is modified, and every release is signed with Ed25519 so the built-in updater verifies files before installing.
 
@@ -81,9 +80,6 @@ Every edit touches only the exact values you change and leaves the rest of your 
    ```
    *(Run `./setup-ps5-ports.sh --reset` to set `ip_unprivileged_port_start=1024` back whenever you're done.)*
 
-### Browser Save Editor (PC, iPhone & Android)
-Just want to check a save checksum, edit money, swap license plates, or unlock the 28 WAiNK Magazine styles without installing anything? Open **[vicecustom.net/editor.php](https://vicecustom.net/editor.php)** and drop in a decrypted JSAV save (or an encrypted PS5/Xbox/VIctory/Whiplash ASAV file or ZIP to inspect it). Server temp files auto-wipe after 15 minutes, and your **Recent Saves** stay privately inside your own browser so you can come back and keep editing later.
-
 ---
 
 ## What Vice Custom Adds
@@ -93,7 +89,7 @@ Vice Custom builds on NotHGM's Save Garage save engine and focuses on making eve
 - **Cross-Platform Builds (Windows, macOS & Linux):** Native Windows `.EXE` + Setup installer (bundled Python + WebView2, animated startup splash, `F11` fullscreen), universal macOS Apple Silicon/Intel auto-updating ZIP + native `.dmg`, and a self-contained Linux x64 / Steam Deck bundle with a desktop menu installer.
 - **1-Click PS5 / Xbox Console Switcher:** A **PS5 | Xbox** toggle sits in the top bar on every screen on Windows, so you can jump between PS5 Data Transfer and Xbox Series Cloud saves whenever you need to.
 - **Streamer Mode (Desktop App):** One toggle in the top bar blurs undressed 3D character previews and swimwear/underwear thumbnails, hides PS5/Xbox LAN IP addresses, console names, PSN Account IDs, Xbox Gamertags/XUIDs, GarlicSaves usernames, local file paths, and redacts IPs inside `Show details` logs.
-- **28 WAiNK Magazine Beards, Hairstyles & Makeup Unlocks:** Unlock all 28 magazine-scan barber & salon styles (Jason's 6 beards including the Cowboy Horseshoe Mustache, Jason's 7 hairstyles, Lucia's 7 hairstyles, and Lucia's 8 makeup styles) in one click in both the desktop app and the web editor.
+- **28 WAiNK Magazine Beards, Hairstyles & Makeup Unlocks:** Unlock all 28 magazine-scan barber & salon styles (Jason's 6 beards including the Cowboy Horseshoe Mustache, Jason's 7 hairstyles, Lucia's 7 hairstyles, and Lucia's 8 makeup styles) in one click.
 - **Persistent Save File Button & Dated Recent Saves:** Save a copy of your work at any time while editing so you can stop and finish later. Sending an edited save to PS5 or Xbox (or saving a copy) automatically archives a dated copy into **Recent Saves** and `Downloads/Vice Custom Saves/<Date>_<Action>_<Slot>/` with the exact game filename (`SARCxxxx` / `memory.dat`) and a summary of your edits.
 - **Live GarlicSaves Queue & Longer Patience:** See the live `ppr_derive` queue and online workers before you start a download, with smarter waiting and 1-click Windows Firewall rule setup that works even on non-admin accounts.
 - **Quick Boosts & Extra Vehicles:** 5 one-click PS5-safe presets (`Starter God Save`, `Max All Money`, `Max Lucia & Jason`, `Full Ammo & Items`, `Full Map & Radio`), plus extra additions like the **Hauners Ridgway**, **Pulsebike (Rocket Bike)**, **Calder Dibnah (Yacht)** & 25 drivable watercraft phone calls, and all 6 **Criminal Profile** states with breaking-point controls.
@@ -119,11 +115,11 @@ Vice Custom builds on NotHGM's Save Garage save engine and focuses on making eve
   </tr>
   <tr>
     <td width="50%" valign="top"><img src="assets/vice-screens/streamer-mode.png" alt="Vice Custom Streamer Mode privacy settings modal" width="100%"><br><b>Streamer Mode (Desktop App):</b> Blurs undressed 3D models and hides PSN/Xbox IPs, account IDs, and local paths while live.</td>
-    <td width="50%" valign="top"><img src="assets/vice-screens/web-editor.png" alt="Vice Custom Web Save Editor at vicecustom.net/editor.php" width="100%"><br><b>Web Save Editor (<a href="https://vicecustom.net/editor.php">vicecustom.net</a>):</b> Edit decrypted JSAV saves (Money, Plates, 28 Magazine Styles, Recent Saves) or check ASAV/ZIP files on PC or phone.</td>
+    <td width="50%" valign="top"><img src="assets/vice-screens/splash-loader.png" alt="Vice Custom animated desktop startup splash window" width="100%"><br><b>Desktop Startup Loader:</b> Opens straight into the app window with no command prompt or browser popup.</td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><img src="assets/vice-screens/splash-loader.png" alt="Vice Custom animated desktop startup splash window" width="100%"><br><b>Desktop Startup Loader:</b> Opens straight into the app window with no command prompt or browser popup.</td>
     <td width="50%" valign="top"><img src="assets/vice-screens/windows-installer.png" alt="Vice Custom Windows Setup wizard" width="100%"><br><b>Windows Setup Installer:</b> Standard install with Desktop/Start Menu shortcuts and automatic Save Garage migration.</td>
+    <td width="50%" valign="top"><img src="assets/vice-screens/support-tips.png" alt="Support Vice Custom tips dialog" width="100%"><br><b>Free &amp; Open Source:</b> Every feature is unlocked for everyone under GNU GPL v3.</td>
   </tr>
 </table>
 
@@ -323,7 +319,7 @@ To build signed packages from source:
 Vice Custom support is handled **on Discord only** (no email support):
 
 - **Discord Community & Help:** **[discord.gg/vicecustom](https://discord.gg/vicecustom)**
-- **Website & Web Editor:** **[vicecustom.net](https://vicecustom.net)**
+- **Website & Downloads:** **[vicecustom.net](https://vicecustom.net)**
 - **Bug Reports & Feature Ideas:** [GitHub Issues](https://github.com/NexusRisen/Vice-Custom/issues) *(never attach a save file; it contains your PSN Account ID)*
 
 > [!CAUTION]

@@ -35,14 +35,6 @@ $pages = [
         ],
     ],
     [
-        'loc' => VC_BASE_URL . '/editor.php',
-        'changefreq' => 'weekly',
-        'priority' => '0.95',
-        'images' => [
-            ['loc' => VC_BASE_URL . '/assets/screens/web-editor.png', 'title' => 'Vice Custom Online GTA 6 Web Save Editor for JSAV and ASAV Files'],
-        ],
-    ],
-    [
         'loc' => VC_BASE_URL . '/ps5-gta-6-save-editor',
         'changefreq' => 'weekly',
         'priority' => '0.92',

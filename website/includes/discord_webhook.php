@@ -207,7 +207,7 @@ function vc_discord_build_release_payload(array $release): array
     // Quick Links & Verification
     $quickLinks = [
         '[Website](' . VC_BASE_URL . '/)',
-        '[Web Save Editor](' . VC_BASE_URL . '/editor.php)',
+        '[PS5 & Xbox Guides](' . VC_BASE_URL . '/gta-6-save-editor)',
         '[Full Changelog](' . VC_BASE_URL . '/releases.php)',
         '[GitHub Release](' . $htmlUrl . ')',
     ];
