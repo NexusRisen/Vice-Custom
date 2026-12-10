@@ -415,5 +415,83 @@ class PendingMoney(unittest.TestCase):
         self.assertTrue(any(e['what'] == 'pending_ledger' and e['entries'] == 2 for e in log))
 
 
+class PendingSender(unittest.TestCase):
+    """'from' on a pending change: who BuckMe says a queued deposit came from (money.PENDING_SENDERS)."""
+    YAS = ('0x72835a4a', '0x3a44e6c8')
+
+    @staticmethod
+    def who(e):
+        return e['$0xf0e40798']['$data'], e['$0x37f7ebed']['$data']
+
+    def test_anonymous_is_unchanged(self):
+        b = make_save(tier=4, bank_vals={0: 15000, 1: 85000, 2: 400000, 3: 1500000})
+        p = item_of(b, 'pending')
+        plain, _ = M.patch(b, [{'inv': p['inv'], 'idx': p['idx'], 'value': 0, 'newValue': 3500000}])
+        named, _ = M.patch(b, [{'inv': p['inv'], 'idx': p['idx'], 'value': 0, 'newValue': 3500000, 'from': 'anonymous'}])
+        self.assertEqual(plain, named)
+        self.assertTrue(all(self.who(e) == ('0x00000000', '0x00000000') for e in ledger_pending(plain)))
+
+    def test_yasmani_new_deposits(self):
+        b = make_save(tier=4, bank_vals={0: 15000, 1: 85000, 2: 400000, 3: 1500000})
+        p = item_of(b, 'pending')
+        out, log = M.patch(b, [{'inv': p['inv'], 'idx': p['idx'], 'value': 0, 'newValue': 3500000, 'from': 'yasmani'}])
+        entries = ledger_pending(out)
+        self.assertEqual([e[M.K_DELTA] for e in entries], [1000000, 1000000, 1000000, 500000])
+        self.assertTrue(all(self.who(e) == self.YAS for e in entries))
+        self.assertTrue(all(e['$0xd876c338']['$data'] == '0x00000000' for e in entries))
+        self.assertEqual(item_of(out, 'pending')['anonymous'], 0)
+        self.assertTrue(any(e['what'] == 'pending_sender' and e['from'] == 'yasmani' for e in log))
+        out2, _ = M.patch(b, [{'inv': p['inv'], 'idx': p['idx'], 'value': 0, 'newValue': 3500000, 'from': 'yasmani'}])
+        self.assertEqual(out, out2)
+
+    def test_yasmani_relabels_queued_anonymous_at_same_amount(self):
+        b = make_save(tier=4, bank_vals={0: 15000, 1: 85000, 2: 400000, 3: 1500000})
+        p = item_of(b, 'pending')
+        anon, _ = M.patch(b, [{'inv': p['inv'], 'idx': p['idx'], 'value': 0, 'newValue': 3500000}])
+        p = item_of(anon, 'pending')
+        self.assertEqual((p['anonymous'], p['anonymousTotal']), (4, 3500000))
+        out, log = M.patch(anon, [{'inv': p['inv'], 'idx': p['idx'], 'value': 3500000, 'newValue': 3500000, 'from': 'yasmani'}])
+        before, after = ledger_pending(anon), ledger_pending(out)
+        self.assertTrue(all(self.who(e) == self.YAS for e in after))
+        strip = lambda e: {k: v for k, v in e.items() if k not in ('$0xf0e40798', '$0x37f7ebed')}
+        self.assertEqual([strip(e) for e in before], [strip(e) for e in after])
+        self.assertEqual(M.scan(out)['stats'], M.scan(anon)['stats'])
+        self.assertTrue(any(e['what'] == 'pending_sender' and e['entries'] == 4 for e in log))
+
+    def test_game_deposits_keep_their_sender(self):
+        game = [{
+            M.K_ENTRY: 260, M.K_OWNER: 0xc0000003,
+            '$0xf0e40798': {'$data': '0x2913c629'}, '$0x37f7ebed': {'$data': '0x00000000'},
+            '$0xd876c338': {'$data': '0x00000000'}, '$0xcfcdc72c': 0, '$0x706a1287': 0,
+            M.K_DELTA: 79200, M.K_BALANCE: -1, M.K_PENDING_UUID: {'$data': 'b8080dcc-8027-11dd-a594-719b49cfc845'},
+        }]
+        b = make_save(tier=2, bank_vals={0: 5983, 1: 42626}, pending_qty=79200, pending_entries=game)
+        p = item_of(b, 'pending')
+        out, _ = M.patch(b, [{'inv': p['inv'], 'idx': p['idx'], 'value': 79200, 'newValue': 79200, 'from': 'yasmani'}])
+        self.assertEqual(out, b)
+        out, _ = M.patch(b, [{'inv': p['inv'], 'idx': p['idx'], 'value': 79200, 'newValue': 129200, 'from': 'yasmani'}])
+        entries = ledger_pending(out)
+        self.assertEqual(self.who(entries[0]), ('0x2913c629', '0x00000000'))
+        self.assertTrue(all(self.who(e) == self.YAS for e in entries[1:]))
+
+    def test_refused(self):
+        b = make_save(tier=4, bank_vals={0: 15000, 1: 85000, 2: 400000, 3: 1500000})
+        p, bank = item_of(b, 'pending'), item_of(b, 'bank')
+        with self.assertRaises(M.SaveError):
+            M.patch(b, [{'inv': p['inv'], 'idx': p['idx'], 'value': 0, 'newValue': 1000, 'from': 'nobody'}])
+        with self.assertRaises(M.SaveError):
+            M.patch(b, [{'inv': bank['inv'], 'idx': bank['idx'], 'value': bank['value'], 'newValue': 1000, 'from': 'yasmani'}])
+
+    def test_copy_edits_carry_from(self):
+        b = make_save(tier=4, bank_vals={0: 15000, 1: 85000, 2: 400000, 3: 1500000})
+        p = item_of(b, 'pending')
+        anon, _ = M.patch(b, [{'inv': p['inv'], 'idx': p['idx'], 'value': 0, 'newValue': 3500000}])
+        p = item_of(anon, 'pending')
+        ch = [{'inv': p['inv'], 'idx': p['idx'], 'value': 3500000, 'newValue': 3500000, 'from': 'yasmani'}]
+        out = copyedits._money(anon, anon, ch, [])
+        self.assertEqual(len(out), 1)
+        self.assertEqual(out[0].get('from'), 'yasmani')
+
+
 if __name__ == '__main__':
     unittest.main()

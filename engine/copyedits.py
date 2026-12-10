@@ -72,10 +72,13 @@ def _money(src, dst, changes, skipped):
             nc['stacks'] = True
         if ch.get('repair') and dt.get('foreignBoxes'):
             nc['repair'] = True
+        if ch.get('from') in money.PENDING_SENDERS and dt['kind'] == 'pending':
+            nc['from'] = ch['from']
         lim = dt.get('maxStacks') if nc.get('stacks') else dt.get('max')
         if lim is not None:
             nc['newValue'] = min(nc['newValue'], lim)
-        if nc['newValue'] == dt['value'] and not nc.get('repair') and not dt.get('stuck'):
+        relabel = nc.get('from', 'anonymous') != 'anonymous' and dt.get('anonymous')
+        if nc['newValue'] == dt['value'] and not nc.get('repair') and not dt.get('stuck') and not relabel:
             continue                                            # that save already has this amount
         out.append(nc)
     return out

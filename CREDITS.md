@@ -103,6 +103,8 @@ and issues.
 | **[ongaudi](https://github.com/ongaudi)** | Clearer warnings on the Completion page when picks would make saving fail: which parts, and why. | [#119](https://github.com/NotHGM/save-garage/pull/119) |
 | **[ShujiJaeger](https://github.com/ShujiJaeger)** | The strength, cardio and focus levels and the capacity bars. | [HelloMoon-1/save-garage#4](https://github.com/HelloMoon-1/save-garage/issues/4), [#22](https://github.com/NotHGM/save-garage/pull/22) |
 | **[Tushar49](https://github.com/Tushar49)** | Taking off items the game keeps outside the outfit, from the Outfit editor, and room for 60 garments in one outfit. | [#114](https://github.com/NotHGM/save-garage/pull/114), [#115](https://github.com/NotHGM/save-garage/pull/115) |
+| **[huoadf](https://github.com/huoadf)** | Garage Car Trunk Editor (capacity, stash bags, commodities, and item picker) and the 2-Stroke Sanchez standout vehicle integration (save & hash provided by **undercoverboss/135**). | [#222](https://github.com/NotHGM/save-garage/pull/222), [#227](https://github.com/NotHGM/save-garage/pull/227) |
+| **[trulow](https://github.com/trulow)** | BuckMe pending deposit sender picker (`money.PENDING_SENDERS`: Anonymous or Yasmani, relabelling queued anonymous payouts in place). | [#217](https://github.com/NotHGM/save-garage/pull/217) |
 | **[Zhiuannnn](https://github.com/Zhiuannnn)** | Handing a GarlicSaves save job that stays queued or times out to the backup service, instead of ending with an internal error. | [#122](https://github.com/NotHGM/save-garage/pull/122) |
 | **slaysohard** (on Discord) | The fully unlocked save used to research garages, clothing, properties, the bank tier and the full map. | |
 

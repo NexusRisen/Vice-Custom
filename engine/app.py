@@ -65,7 +65,7 @@ elif os.name == 'nt':
     GT_DIR = Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
 else:
     GT_DIR = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'garlic-transfer'
-VERSION = '1.1.16'
+VERSION = '1.1.17'
 PORT = int(os.environ.get('SAVEGARAGE_PORT', '7283'))          # 7283 spells SAVE on a phone keypad
 # The UI listens on this computer only unless SAVEGARAGE_HOST says otherwise. SAVEGARAGE_ALLOW lists the client
 # networks that may use the UI and API (default: this computer). The Host and Origin checks below also accept
@@ -2637,6 +2637,8 @@ def patch_edits(body):
         raise ValueError('stacks must be true or false')    # the bank's opt-in to its extra 85,000 stacks
     if any(isinstance(c, dict) and not isinstance(c.get('repair', False), bool) for c in edits['money']):
         raise ValueError('repair must be true or false')    # the BuckMe limit fix (issue #19)
+    if any(isinstance(c, dict) and c.get('from') is not None and c['from'] not in money.PENDING_SENDERS for c in edits['money']):
+        raise ValueError('from must be one of: ' + ', '.join(money.PENDING_SENDERS))   # who BuckMe pending says it's from
     if body.get('completion'):
         c = body['completion']
         if not isinstance(c, dict):

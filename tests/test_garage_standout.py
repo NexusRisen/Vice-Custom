@@ -41,8 +41,8 @@ class Standout(unittest.TestCase):
     def test_all_recipes_round_trip(self):
         # and the game configuration looks (1.52.0), the game's standouts (1.54.0, test_garage_game_variants.py), the
         # aircraft standouts and the mission looks (1.55.0, test_garage_standouts_155.py)
-        self.assertEqual(len([r for r in self.garage['standouts'] if not (r['look'] or r['game'] or r['called'] or r['mission'])]), 54)
-        self.assertEqual(len(standout.RECIPES), 54)
+        self.assertEqual(len([r for r in self.garage['standouts'] if not (r['look'] or r['game'] or r['called'] or r['mission'])]), 55)
+        self.assertEqual(len(standout.RECIPES), 55)
         self.assertTrue(all('status' not in row for row in self.garage['standouts']))
         for (model, preset), recipe in standout.RECIPES.items():
             with self.subTest(vehicle=recipe['name']):

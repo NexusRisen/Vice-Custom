@@ -816,7 +816,7 @@
   const S = {
     state: null, failures: 0, offline: false, manualView: null, consoles: null, searching: false, mainKey: '',
     slot: null, tab: 'overview', detail: {}, stats: {}, comp: {}, trophies: {}, world: {}, sd: {}, stuntSel: {}, stuntKeys: {}, drafts: {}, sig: '', deleted: false, reviewOpen: false,
-    preview: {}, compExp: {}, keep: (() => { try { return JSON.parse(localStorage.getItem(KEEP_KEY)) || {}; } catch { return {}; } })(), items: {}, catalog: null, garments: null, outfitArt: null,
+    preview: {}, compExp: {}, keep: {}, items: {}, catalog: null, garments: null, outfitArt: null,
     gunsExp: null,
     wd: {who: 'lucia', sub: 'clothing', cat: 'tops', gearCat: 'weapons', q: '', gun: null, partKind: '', game: false, story: false, watch: false, view: 'grid', ofQ: '', ofFilter: 'all', ofOpen: {}, limit: 120},
     garage: {}, ga: {q: '', cls: '', seen: false, view: 'grid', limit: 60, exp: null, target: null, replaceFor: null, moveFor: '', open: {},
@@ -1771,7 +1771,7 @@
     return [latest ? `<ul class="dl-list">${download(latest, 0)}</ul>` : '<p class="note">No downloads on this computer yet.</p>',
       downloads.length > 1 ? more('dlEarlier', 'Earlier downloads', downloads.slice(1).map((id, i) => download(id, i + 1)), false) : '',
       recs.length ? more('dlRecovered', 'Recovered copies', recs.map(recovered), false) : '',
-      files.length ? more('dlEdited', 'Saves edited on this computer', files.map(edited), !downloads.length) : ''].join('');
+      files.length ? more('dlEdited', 'Saves edited on this computer', files.map(edited), false) : ''].join('');
   }
 
   // permanently delete a download, recovered copy or saved local edit from this computer
@@ -2293,7 +2293,7 @@
     const p = S.state.platform, src = p?.source || 'ps5', at = p && p.kind !== 'download' && p.kind !== 'jsav';
     // 1.52.0 (the owner: "not overwhelming"): on a phone the box took a whole screen before every section, so there it
     // is one line that opens on tap; on a computer it starts open. Opened or closed by hand, it stays that way
-    const open = S.keep.localFile ?? !matchMedia('(max-width: 600px)').matches;
+    const open = !!S.keep.localFile;
     return `<section class="panel local-file" aria-labelledby="lf-h"><details class="lf-fold" data-keep="localFile" ${open ? 'open' : ''}>
       <summary class="lf-head"><h2 class="h3" id="lf-h">A save file on this computer</h2>${platTag(src)}${otherPlatform(src) ? riskTag('platform') : ''}<span class="lf-hint">Send, export or close</span>${ic('chevron-down')}</summary>
       <div class="lf-body">
@@ -2325,14 +2325,16 @@
         <div class="fp-text"><strong>Jailbroken PS5 or no Data Transfer? Open an encrypted save</strong>
           <p>${riskTag('experimental')}</p>
           <p class="note">For a PS5 that can’t pair or use Data Transfer. Vice Custom decrypts the save with your GarlicSaves sign-in, and encrypts it again for the same PS5 user when you’re done.</p>
-          <ol class="how plat-steps enc-steps">
-            <li><strong>With FTP, copy the save off the PS5. It is in this folder:</strong><span class="path" data-no-i18n>/user/home/&lt;user&gt;/savedata_prospero/&lt;TITLE&gt;/</span></li>
-            <li><strong>Choose it here, then edit it.</strong></li>
-            <li><strong>Download the encrypted file.</strong></li>
-            <li><strong>Close the game, then copy the file back over the original with FTP, under the same name.</strong></li>
-            <li><strong>Load it from Load Game, or with Continue for the Autosave.</strong></li></ol>
-          <p class="note"><span>Manual saves:</span> <span class="fn" data-no-i18n>sdimg_SAVEDATASARC0000 … sdimg_SAVEDATASARC0014</span></p>
-          <p class="note"><span>Autosave:</span> <span class="fn" data-no-i18n>sdimg_sce_sdmemory</span></p>
+          <details class="other-save adv" data-keep="encPickHow" ${S.keep.encPickHow ? 'open' : ''}><summary>${ic('chevron-down')}Show FTP instructions</summary>
+            <ol class="how plat-steps enc-steps">
+              <li><strong>With FTP, copy the save off the PS5. It is in this folder:</strong><span class="path" data-no-i18n>/user/home/&lt;user&gt;/savedata_prospero/&lt;TITLE&gt;/</span></li>
+              <li><strong>Choose it here, then edit it.</strong></li>
+              <li><strong>Download the encrypted file.</strong></li>
+              <li><strong>Close the game, then copy the file back over the original with FTP, under the same name.</strong></li>
+              <li><strong>Load it from Load Game, or with Continue for the Autosave.</strong></li></ol>
+            <p class="note"><span>Manual saves:</span> <span class="fn" data-no-i18n>sdimg_SAVEDATASARC0000 … sdimg_SAVEDATASARC0014</span></p>
+            <p class="note"><span>Autosave:</span> <span class="fn" data-no-i18n>sdimg_sce_sdmemory</span></p>
+          </details>
           ${st.encryptedCrypto ? '' : `<div class="callout signin-first"><span>Decrypting and encrypting the save needs your GarlicSaves sign-in. Nothing is sent to your PS5.</span><button class="btn small primary" type="button" data-act="signin" data-back="">${ic('sign-in', 1)}Sign in to GarlicSaves</button></div>`}</div>
         <div class="row fp-acts"><label class="btn small file-btn">${ic('upload')}<span>Choose the encrypted file</span><input type="file" data-enc-open ${busy}></label>
           <label class="btn small file-btn">${ic('upload')}<span>Choose the save folder</span><input type="file" webkitdirectory data-enc-folder ${busy}></label></div>
@@ -2461,12 +2463,12 @@
           : empty('No PS5 answered. Check it is on and on the same network, or type its IP address.', 'console')) : ''}
         ${jobBox('connect')}
         <div data-fw-check></div>
-        <details class="other-save adv st3-fold" data-keep="ipFold" ${list && !list.length || S.keep.ipFold ? 'open' : ''}><summary>${ic('chevron-down')}Type the PS5’s IP address instead</summary>
+        <details class="other-save adv st3-fold" data-keep="ipFold" ${S.keep.ipFold ? 'open' : ''}><summary>${ic('chevron-down')}Type the PS5’s IP address instead</summary>
           <div class="adv-body"><form data-form="ip" class="st3-ip"><label class="note" for="ip">Or type its IP address</label>
             <input id="ip" class="ip vc-priv-input" inputmode="decimal" autocomplete="off" placeholder="192.168.1.50">
             <button class="btn" type="submit">Use this address</button></form>
             <p class="note">The PS5 shows its IP address here:</p>${st3Menu(['Settings', 'Network', 'Connection Status', 'View Connection Status'])}</div></details>
-        ${returnFile ? '' : `<div class="st3-other"><p class="st3-other-h">No PS5 with you, or a save from somewhere else?</p><div class="row">${localButton()}</div>${localFold()}</div>`}
+        ${returnFile ? '' : `<div class="st3-other"><p class="st3-other-h">No PS5 with you, or a save from somewhere else?</p><p class="note olp-d" id="olp-d">A VIctory, Xbox or Whiplash save, a decrypted file, or an earlier download.</p>${localFold()}</div>`}
       </div>
       <details class="caps" data-keep="caps" ${S.keep.caps ? 'open' : ''}><summary><h2 id="caps-h">What you can change</h2>${ic('chevron-down')}</summary>
         <p class="note">Story mode only. Every edit is made on a copy, checked against the value it replaces, and can be put back.</p>
@@ -2929,7 +2931,7 @@
         <div data-fw-check></div>
         ${advanced('dlAdvanced', S.reuse, `<div class="opt"><label class="toggle small"><input type="checkbox" role="switch" data-reuse-download aria-describedby="reuse-help" ${S.reuse ? 'checked' : ''} ${running() ? 'disabled' : ''}><span class="track" aria-hidden="true"></span> Use an earlier download again if the saves on the PS5 look unchanged</label>
           <p class="help" id="reuse-help">This skips copying the saves from the PS5. It goes only by the dates and sizes the PS5 reports, so it can’t see saves sent to the PS5 from another computer, another data folder or an older Vice Custom. If you sent saves that way, leave this off: it would give you the older copy.</p></div>`)}
-        ${onThisComputer() ? `<div class="st3-other"><p class="st3-other-h">A save from somewhere else, or an earlier download?</p><div class="row">${localButton()}</div>${localFold()}</div>` : ''}
+        ${onThisComputer() ? `<div class="st3-other"><p class="st3-other-h">A save from somewhere else, or an earlier download?</p><p class="note olp-d" id="olp-d">A VIctory, Xbox or Whiplash save, a decrypted file, or an earlier download.</p>${localFold()}</div>` : ''}
       </div>`;
   }
 
@@ -3350,7 +3352,7 @@
   // ---- drafts: what the user wants each save to look like, always relative to the original save
   function seedDraft(s) {
     if (S.drafts[s.file]) return;
-    const d = {money: {}, ammo: {}, stats: {}, world: {}, raw: {}, completion: {}, guns: {}, items: {}, removeItems: {}, consumables: {}, missingAmmo: {}, outfits: {}, equip: {}, outfitEditor: {}, stacksOn: {}, repairOn: {}};
+    const d = {money: {}, ammo: {}, stats: {}, world: {}, raw: {}, completion: {}, guns: {}, items: {}, removeItems: {}, consumables: {}, missingAmmo: {}, outfits: {}, equip: {}, outfitEditor: {}, stacksOn: {}, repairOn: {}, fromOn: {}};
     const a = s.applied || {};
     if (a.outfitEditor) d.outfitEditor = JSON.parse(JSON.stringify(a.outfitEditor));
     for (const [who, v] of Object.entries(a.equip || {})) if (v && typeof v === 'object') d.equip[who] = JSON.parse(JSON.stringify(v));
@@ -3375,6 +3377,7 @@
       d.money[`${c.inv}:${c.idx}`] = c;
       if (c.stacks) d.stacksOn[`${c.inv}:${c.idx}`] = true;       // saved with the bank's extra stacks: the box stays ticked
       if (c.repair) d.repairOn[`${c.inv}:${c.idx}`] = true;       // saved with the BuckMe limit fix (issue #19)
+      if (c.from) (d.fromOn ??= {})[`${c.inv}:${c.idx}`] = c.from; // saved with who BuckMe pending says it's from
     }
     for (const c of a.ammo || []) d.ammo[`${c.inv}:${c.idx}`] = c;
     for (const c of a.stats || []) d.stats[`${c.group}:${c.row}`] = c;
@@ -3389,11 +3392,14 @@
   }
 
   const rawKey = (sec, path) => sec + ':' + JSON.stringify(path);
-  const draftOf = file => S.drafts[file] || (S.drafts[file] = {money: {}, ammo: {}, stats: {}, world: {}, raw: {}, completion: {}, guns: {}, items: {}, removeItems: {}, consumables: {}, missingAmmo: {}, outfits: {}, equip: {}, outfitEditor: {}, stacksOn: {}, repairOn: {}});
+  const draftOf = file => S.drafts[file] || (S.drafts[file] = {money: {}, ammo: {}, stats: {}, world: {}, raw: {}, completion: {}, guns: {}, items: {}, removeItems: {}, consumables: {}, missingAmmo: {}, outfits: {}, equip: {}, outfitEditor: {}, stacksOn: {}, repairOn: {}, fromOn: {}});
   // the bank's experimental extra stacks, ticked for this bank field ("inv:idx"); its changes then carry stacks: true
   const stacksOn = (file, key) => !!draftOf(file).stacksOn?.[key];
   // the BuckMe limit fix for this bank field: its change carries repair: true, and stays a change at the same amount
   const repairOn = (file, key) => !!draftOf(file).repairOn?.[key];
+  // who BuckMe pending says the money is from (money.PENDING_SENDERS): 'anonymous' (blank) or a named contact
+  const fromOn = (file, key) => draftOf(file).fromOn?.[key] || 'anonymous';
+  const PENDING_FROM = {anonymous: 'Anonymous', yasmani: 'Yasmani'};
   // Saved outfits (outfits.py) draft: d.outfits[who] is [outfit ids] to add, or {add: [ids], clear: [slot hexes], place:
   // {id: slot hex}} once a slot is cleared or replaced (place: the slot a replacing outfit goes into); the engine takes
   // either shape. These read and write it either way.
@@ -3526,7 +3532,7 @@
   // open again (after closing Save Garage, an update restart, a reload), the page offers them back: "You have N unsaved
   // changes from <time>", Keep them or Discard. Never for another save or a newer download of it (another key). A draft
   // whose edits are all saved is dropped: the save itself keeps those.
-  const DRAFT_PARTS = ['money', 'ammo', 'stats', 'world', 'raw', 'completion', 'guns', 'items', 'removeItems', 'consumables', 'missingAmmo', 'outfits', 'equip', 'outfitEditor', 'stacksOn', 'repairOn'];
+  const DRAFT_PARTS = ['money', 'ammo', 'stats', 'world', 'raw', 'completion', 'guns', 'items', 'removeItems', 'consumables', 'missingAmmo', 'outfits', 'equip', 'outfitEditor', 'stacksOn', 'repairOn', 'fromOn'];
   // a draft from somewhere else (an older version's page, a kept copy) in the shapes this page works with, or null when
   // it can't be: a missing part comes back empty, so counting and saving it never throws
   function draftFix(d) {
@@ -3699,29 +3705,45 @@
   const TIER = {standard: 'BuckMe tier: Standard', silver: 'BuckMe tier: Silver', gold: 'BuckMe tier: Gold', black: 'BuckMe tier: Premium'};
   function panelMoney(s) {
     const items = (s.items || []).filter(x => x.kind !== 'other');
-    const name = x => ({bank: 'Bank account', pending: 'BuckMe pending', savings: 'Family Savings', stash: 'Bed stash', cash: 'Cash, ' + (x.inv === 0 ? 'Lucia' : 'Jason')})[x.kind];
+    const name = x => ({bank: 'BuckMe Checking', pending: 'BuckMe Pending Deposits', savings: 'Family Savings', stash: 'Safehouse Bed Stash', cash: (x.inv === 0 ? 'Lucia' : 'Jason') + '’s Wallet'})[x.kind];
+    const subTag = x => ({bank: 'Shared checking account', pending: 'Queued incoming payouts', savings: 'Interest savings account', stash: `${nf.format(x.boxes || 10)} safehouse stash spots`, cash: 'Pocket cash'})[x.kind] || '';
     // a bank already past its own boxes (versions 1.26 to 1.30 put the rest in extra stacks); stuck money has its own fix
     const over = x => x.kind === 'bank' && !(x.stuck > 0) && x.value > x.max;
     // Family Savings boxes an older version put under the bank raise BuckMe's limit even when empty (issue #19)
     const extra = x => x.kind === 'bank' && x.foreignBoxes > 0;
-    const help = x => ({savings: `Up to $${nf.format(x.max)}.`,
-                        pending: `Queued BuckMe deposits (up to $${nf.format(x.max)}), stored in one inventory slot and split into $${nf.format(x.chunkSize || 0)} ledger chunks so each clears automatically as checking space opens up. Tested on a PS5 by NexusRisen: the money showed as pending in BuckMe, and the game paid it into the account.`,
-                        stash: `Cash hidden in your safehouse stash, up to $${nf.format(x.max)} across ${nf.format(x.boxes || 10)} stash spots. Not tested on a PS5 yet.`,
-                        cash: `Up to $${nf.format(x.max)}, the size of the wallet.`})[x.kind] || '';
-    // 1.53.0 (rd3): the switch past the bank's boxes or BuckMe's default cap sits in a fold under its card ("Need more
-    // than $2,000,000?"), open while it is on; the switch, its data-stacks and its help are as before
+    const help = x => ({savings: `Safe limit up to $${nf.format(x.max)}.`,
+                        pending: `Up to $${nf.format(x.max)} split into $${nf.format(x.chunkSize || 0)} ledger chunks that pay out automatically as checking room opens up. Tested on PS5.`,
+                        stash: `Cash stashed under the bed across ${nf.format(x.boxes || 10)} boxes (up to $${nf.format(x.max)}). Not tested on PS5 yet.`,
+                        cash: `Wallet holds up to $${nf.format(x.max)}.`})[x.kind] || '';
     const stacksOpt = (x, key, on) => `<details class="mg3-over" data-keep="mg3Over-${x.kind}" ${on || S.keep['mg3Over-' + x.kind] ? 'open' : ''}><summary>${ic('chevron-down')}<span>Need more than $${nf.format(x.max)}?</span></summary>
       <div class="stacks-opt">
         <div class="row"><label class="toggle small exp-switch"><input type="checkbox" role="switch" data-stacks="${key}" data-max="${x.max}" data-max-stacks="${x.maxStacks}" ${on ? 'checked' : ''}><span class="track" aria-hidden="true"></span> <span>Allow more than $${nf.format(x.max)}</span>${expMark()}</label>${riskTag(x.kind === 'pending' ? 'untested' : 'stacks')}</div>
         <span class="help">${x.kind === 'pending'
-          // BuckMe pending past 100 chunks of half the BuckMe limit (1.52.0, adam3735): larger chunks, still at most 100 entries
-          ? `Up to $${nf.format(x.maxStacks)}. Above $${nf.format(x.max)}, the deposits are queued in larger amounts, each more than half your BuckMe limit, still in at most ${nf.format(x.maxEntries || 100)} entries. The game may refuse deposits above half the BuckMe limit or more than ${nf.format(x.maxEntries || 100)} entries. Not tested on a PS5 yet. Keep a copy of your save.`
-          : `Up to $${nf.format(x.maxStacks)}. Amounts above $${nf.format(x.max)} go into extra stacks the game may not let you spend: a player couldn’t make a phone payment with them. Vice Custom adds at most ${nf.format(x.stackCap ?? 100)} stacks: with thousands of them, the game nearly froze whenever it paid. Use it only if you’re fine with that.`}</span></div></details>`;
-    const d = draftOf(s.file), shown = x => { const dr = x && d.money[`${x.inv}:${x.idx}`]; return dr ? dr.newValue : x?.value; };
+          ? `Up to $${nf.format(x.maxStacks)}. Above $${nf.format(x.max)}, deposits are queued in larger chunks (still at most ${nf.format(x.maxEntries || 100)} entries). The game may refuse chunks above half your BuckMe limit. Not tested on PS5 yet. Keep a backup.`
+          : `Up to $${nf.format(x.maxStacks)}. Amounts above $${nf.format(x.max)} go into extra stacks the game may not let you spend. Vice Custom caps this at ${nf.format(x.stackCap ?? 100)} stacks to prevent payment lag.`}</span></div></details>`;
+    // BuckMe pending: who the deposits say they came from (money.PENDING_SENDERS)
+    const pendingFrom = (x, key) => {
+      const cur = fromOn(s.file, key), opts = (x.senders || ['anonymous']).filter(k => PENDING_FROM[k]);
+      if (opts.length < 2) return '';
+      const now = x.anonymous ? `${nf.format(x.anonymous)} queued ${x.anonymous === 1 ? 'deposit' : 'deposits'} ($${nf.format(x.anonymousTotal || 0)}) currently ${x.anonymous === 1 ? 'shows' : 'show'} as Anonymous; picking Yasmani relabels ${x.anonymous === 1 ? 'it' : 'them'} in place too, even at the same amount.` : '';
+      return `<div class="vc-money-from">
+        <div class="vc-money-from-row">
+          <label class="vc-money-from-lbl" for="vc-pfrom-${x.inv}-${x.idx}">
+            <span>Deposit From</span>
+            <select id="vc-pfrom-${x.inv}-${x.idx}" data-pending-from="${key}" data-inv="${x.inv}" data-idx="${x.idx}" data-value="${x.value}">
+              ${opts.map(k => `<option value="${k}" ${k === cur ? 'selected' : ''}>${esc(PENDING_FROM[k])}</option>`).join('')}
+            </select>
+          </label>
+          ${riskTag('untested')}
+        </div>
+        <p class="help">Who BuckMe shows the payout came from. Anonymous matches earlier versions; Yasmani writes the game’s own fence payout values while keeping any game-written deposits untouched.${now ? ' ' + now : ''}</p>
+      </div>`;
+    };
+    const d = draftOf(s.file), shown = x => { const dr = x && d.money[`${x.inv}:${x.idx}`]; return dr ? dr.newValue : (x?.value || 0); };
     const bank = items.find(x => x.kind === 'bank'), sav = items.find(x => x.kind === 'savings');
+    const pend = items.find(x => x.kind === 'pending'), stash = items.find(x => x.kind === 'stash');
+    const cashItems = items.filter(x => x.kind === 'cash').sort((a, b) => a.inv - b.inv);
     const who = x => x.kind !== 'cash' ? '' : `<img class="av" src="art/${x.inv === 0 ? 'lucia' : 'jason'}-avatar-256.webp" alt="" width="256" height="256" decoding="async">`;
-    // what is wrong with the bank and how to fix it, next to it, with the button that fixes it.
-    // TODO(pb-): adopt the shared problem card from rd3-errors after the merge: mg3Problem's {what, fix, act} map onto it
     const problem = (x, key) => {
       if (x.stuck > 0) return mg3Problem('money-stuck',
         `$${nf.format(x.stuck)} of the $${nf.format(x.value)} in your bank can’t be spent. An older version of Vice Custom put it in Family Savings boxes under the bank, and the game can’t spend from those.`,
@@ -3741,44 +3763,111 @@
           `${riskTag('untested')} <button class="btn primary" data-act="repair" data-inv="${x.inv}" data-idx="${x.idx}" data-value="${x.value}" data-stacks="${x.value > x.max ? 1 : 0}">Fix the BuckMe limit</button>`);
       return '';
     };
-    // one card per balance: its name, what the save holds now, the amount box and Max; the bank's card is the big one,
-    // with quick amounts and the safe maximum in one line
     const card = x => {
       const key = `${x.inv}:${x.idx}`, exp = (x.kind === 'bank' || x.kind === 'pending') && x.maxStacks > x.max, main = x.kind === 'bank';
-      // a pending queue already past the default cap (queued with the option before) keeps the option on, so an edit isn't cut back
       if (exp && x.kind === 'pending' && x.value > x.max) (d.stacksOn ??= {})[key] = true;
       const on = exp && stacksOn(s.file, key), lim = on ? x.maxStacks : x.max, hid = `mg3-n-${x.kind}-${x.inv}`;
+      const curVal = shown(x), pct = lim > 0 ? Math.min(100, Math.round(100 * curVal / lim)) : 0;
       const quick = main && x.value < lim ? [100000, 1000000].filter(v => v < lim).map(v => `<button class="btn small mg3-quick" data-act="mg3-add" data-by="${v}" aria-describedby="${hid}">+$${nf.format(v)}</button>`).join('') : '';
       const tag = x.kind === 'bank' && TIER[x.tier] ? `<span class="tier">${TIER[x.tier]}</span>` : x.experimental ? riskTag(x.tested ? 'tested' : 'experimental') : '';
       const safe = !main ? `<p class="help">${esc(help(x))}</p>`
-        : x.empty ? `<p class="mg3-line is-caution">${sign('caution')}<span>Your bank account is empty. Filling it adds new money entries to the save, which hasn’t been tested on a PS5 yet. Safe maximum: $${nf.format(x.max)}.</span></p>`
+        : x.empty ? `<p class="mg3-line is-caution">${sign('caution')}<span>Your bank account is empty. Filling it adds new money entries to the save (not PS5-tested yet). Safe maximum: $${nf.format(x.max)}.</span></p>`
         : `<p class="mg3-line is-ok">${sign('tested')}<span>Safe maximum: $${nf.format(x.max)}. Shops can spend all of it.</span></p>`;
       return `
-        <section class="field mg3-card${main ? ' mg3-main' : ''}${x.kind === 'cash' ? ' cashfield' : ''}" aria-labelledby="${hid}" style="--tube: var(--sg-tube-${x.inv === 0 ? 'lucia' : 'jason'})">
-          <div class="mg3-card-head"><h3 class="mg3-name" id="${hid}">${who(x)}${esc(name(x))}</h3>${tag}</div>
-          <p class="mg3-now"><span>In the save now:</span> <b class="fig">$${nf.format(x.value)}</b></p>
+        <section class="field mg3-card vc-mcard is-${x.kind}${main ? ' mg3-main' : ''}${x.kind === 'cash' ? ' cashfield' : ''}" aria-labelledby="${hid}" style="--tube: var(--sg-tube-${x.inv === 0 ? 'lucia' : 'jason'})">
+          <div class="mg3-card-head">
+            <div class="vc-mcard-id">
+              ${who(x)}
+              <div>
+                <h3 class="mg3-name" id="${hid}">${esc(name(x))}</h3>
+                <span class="vc-mcard-sub">${esc(subTag(x))}</span>
+              </div>
+            </div>
+            ${tag}
+          </div>
+          <div class="vc-mcard-bal">
+            <span class="vc-mcard-bal-lbl">In save now: <b class="fig">$${nf.format(x.value)}</b></span>
+            <span class="vc-mcard-cap">Cap $${nf.format(lim)}</span>
+          </div>
+          <div class="vc-mcard-bar" aria-hidden="true"><span data-mbar="${key}" data-mmax="${lim}" style="width:${pct}%"></span></div>
           ${problem(x, key)}
           <div class="inputs">${cell({kind: 'money', key, label: 'Amount in dollars', value: x.value, display: String(x.value), unit: 'money', type: 'int', max: lim, wide: true, money: true,
-            attrs: `data-inv="${x.inv}" data-idx="${x.idx}" data-label="${esc(name(x))}"`, extra: quick + `<button class="btn small" data-act="fill" data-to="${lim}" aria-describedby="${hid}">Max</button>`})}</div>
+            attrs: `data-inv="${x.inv}" data-idx="${x.idx}" data-label="${esc(name(x))}"${x.kind === 'pending' ? ' data-pending-card="1"' : ''}`, extra: quick + `<button class="btn small" data-act="fill" data-to="${lim}" aria-describedby="${hid}">Max</button>`})}</div>
           ${safe}
+          ${x.kind === 'pending' ? pendingFrom(x, key) : ''}
           <p class="mg3-wait">${ic('check')}<span>Changed. Press Save edits to keep it.</span></p>
           ${exp ? stacksOpt(x, key, on) : ''}</section>`;
     };
-    const order = ['bank', 'savings', 'pending', 'stash', 'cash'], rest = items.filter(x => x !== bank).sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || a.inv - b.inv);
-    const pend = items.find(x => x.kind === 'pending');
-    // the limits, in plain words, so nobody wonders why money doesn't show up in the game
-    const limits = `<section class="mg3-limits" aria-labelledby="mg3-lim-h"><h3 id="mg3-lim-h">${ic('info')}Why money might not show in the game</h3><ul>
-        ${bank ? `<li>${sign('tested')}<span>Up to $${nf.format(bank.max)} in the bank is safe. Shops can spend all of it. This limit grows as the story goes on.</span></li>` : ''}
-        ${bank && bank.maxStacks > bank.max ? `<li>${sign('caution')}<span>Above $${nf.format(bank.max)}, the rest goes into extra stacks. The game may not let you spend them.</span></li>` : ''}
-        ${pend ? `<li>${ic('time')}<span>BuckMe pending is money on its way. BuckMe shows it as pending, and the game pays it into the bank bit by bit, when there is room under the limit.</span></li>` : ''}
-        <li>${ic('info')}<span>Cash or Family Savings of $0 isn’t stored in the save, so it isn’t listed here. Get a little in the game, save, and download again to edit it.</span></li></ul></section>`;
+    const bankSum = (bank ? shown(bank) : 0) + (sav ? shown(sav) : 0);
+    const pendSum = pend ? shown(pend) : 0;
+    const cashSum = cashItems.reduce((a, x) => a + shown(x), 0) + (stash ? shown(stash) : 0);
+    const netWorth = bankSum + pendSum + cashSum;
+    const kpiBar = items.length ? `<div class="vc-money-kpis" data-money-kpis>
+      <div class="vc-mkpi is-net"><span>Total Net Worth</span><b class="fig" data-mkpi="net">$${nf.format(netWorth)}</b></div>
+      <div class="vc-mkpi is-bank"><span>BuckMe Bank &amp; Savings</span><b class="fig" data-mkpi="bank">$${nf.format(bankSum)}</b></div>
+      <div class="vc-mkpi is-pend"><span>Pending Incoming</span><b class="fig" data-mkpi="pending">$${nf.format(pendSum)}</b></div>
+      <div class="vc-mkpi is-cash"><span>Pocket Cash &amp; Stash</span><b class="fig" data-mkpi="cash">$${nf.format(cashSum)}</b></div>
+    </div>` : '';
+    // Keep instructions tucked neatly inside a closed-by-default dropdown until clicked
+    const limits = `<details class="other-save adv vc-money-guide" data-keep="mg3Limits" ${S.keep.mg3Limits ? 'open' : ''}>
+      <summary>${ic('chevron-down')}<span>How BuckMe limits, pending payouts, and wallets work</span></summary>
+      <ul class="vc-money-guide-list">
+        ${bank ? `<li>${sign('tested')}<span>Up to $${nf.format(bank.max)} in Checking is spendable in shops. Your BuckMe tier grows as story progress unlocks bigger money boxes.</span></li>` : ''}
+        ${bank && bank.maxStacks > bank.max ? `<li>${sign('caution')}<span>Amounts above $${nf.format(bank.max)} go into extra $85,000 stacks which shops may not let you spend.</span></li>` : ''}
+        ${pend ? `<li>${ic('time')}<span>BuckMe Pending queues incoming payouts that automatically clear into Checking whenever space opens up. Pick Anonymous or Yasmani as the payout sender.</span></li>` : ''}
+        <li>${ic('info')}<span>A wallet or Family Savings account at $0 isn’t stored in the save yet. Collect a little cash in-game, save, and reopen to edit it.</span></li>
+      </ul>
+    </details>`;
+    const bankSub = [sav, pend].filter(Boolean);
+    const pocketAll = [...cashItems, ...(stash ? [stash] : [])];
     return `
-      <div class="group mg3 mg3-money"><div class="section-head"><h2>Money</h2>${riskTag('tested')}
-        <p class="mg3-lead">Change how much money is in your bank and the other places money is kept.</p></div>
-      ${!items.length ? empty('This save has no money balances to edit.', 'cash') + limits
-        : `<div class="mg3-money-top">${bank || sav ? `<div class="bank-stack" aria-hidden="true">${bankFace(bank, sav, shown)}</div>` : ''}${bank ? card(bank) : ''}</div>
+      <div class="group mg3 mg3-money">
+        <div class="section-head">
+          <h2>Money &amp; Bank Accounts</h2>${riskTag('tested')}
+          <p class="mg3-lead">Manage BuckMe Checking, Family Savings, incoming pending payouts, pocket wallets, and your safehouse bed stash.</p>
+        </div>
+        ${!items.length ? empty('This save has no money balances to edit.', 'cash') + limits : `
+          ${kpiBar}
+          ${(bank || bankSub.length) ? `<section class="vc-money-sec" aria-labelledby="vc-m-bank-h">
+            <div class="vc-money-sec-h">
+              <h3 id="vc-m-bank-h">${ic('bank')}<span>BuckMe Bank Accounts</span></h3>
+              ${bank && TIER[bank.tier] ? `<span class="tier">${TIER[bank.tier]}</span>` : ''}
+            </div>
+            ${bank ? `<div class="mg3-money-top">${bank || sav ? `<div class="bank-stack" aria-hidden="true">${bankFace(bank, sav, shown)}</div>` : ''}${card(bank)}</div>` : ''}
+            ${bankSub.length ? `<div class="vc-money-grid">${bankSub.map(card).join('')}</div>` : ''}
+          </section>` : ''}
+          ${pocketAll.length ? `<section class="vc-money-sec" aria-labelledby="vc-m-cash-h">
+            <div class="vc-money-sec-h">
+              <h3 id="vc-m-cash-h">${ic('cash')}<span>Pocket Cash &amp; Safehouse Stash</span></h3>
+            </div>
+            <div class="vc-money-grid is-pocket">${pocketAll.map(card).join('')}</div>
+          </section>` : ''}
           ${limits}
-          ${rest.length ? `<div class="mg3-cards">${rest.map(card).join('')}</div>` : ''}`}</div>`;
+        `}
+      </div>`;
+  }
+  function vcMoneyRefreshKPIs() {
+    const s = slotOf(S.slot);
+    if (!s || !$('[data-money-kpis]')) return;
+    const d = draftOf(s.file), items = (s.items || []).filter(x => x.kind !== 'other');
+    const valOf = x => { const dr = d.money[`${x.inv}:${x.idx}`]; return dr ? dr.newValue : (x.value || 0); };
+    let bankSum = 0, pendSum = 0, cashSum = 0;
+    for (const x of items) {
+      const v = valOf(x);
+      if (x.kind === 'bank' || x.kind === 'savings') bankSum += v;
+      else if (x.kind === 'pending') pendSum += v;
+      else if (x.kind === 'cash' || x.kind === 'stash') cashSum += v;
+      const bar = $(`[data-mbar="${x.inv}:${x.idx}"]`);
+      if (bar) {
+        const lim = Number(bar.dataset.mmax) || x.max || 1;
+        bar.style.width = `${Math.min(100, Math.round(100 * v / lim))}%`;
+      }
+    }
+    const setK = (k, n) => { const el = $(`[data-mkpi="${k}"]`); if (el) el.textContent = '$' + nf.format(n); };
+    setK('net', bankSum + pendSum + cashSum);
+    setK('bank', bankSum);
+    setK('pending', pendSum);
+    setK('cash', cashSum);
   }
   // a problem next to the thing it is about: what is wrong, how to fix it (left out when the text already says), and the
   // button that does it. what and fix are HTML (the page's own words, with game names in data-no-i18n); key names the
@@ -3800,12 +3889,31 @@
     if (el.checked) d.stacksOn[key] = true; else delete d.stacksOn[key];
     const input = field?.querySelector('input[data-edit="money"]'), fill = field?.querySelector('[data-act="fill"]');
     const lim = el.checked ? el.dataset.maxStacks : el.dataset.max;
+    const bar = field?.querySelector('[data-mbar]');
+    if (bar) bar.dataset.mmax = lim;
+    const capEl = field?.querySelector('.vc-mcard-cap');
+    if (capEl) capEl.textContent = 'Cap $' + nf.format(Number(lim) || 0);
     if (fill) fill.dataset.to = lim;
     if (!input) return;
     input.max = lim;
     const v = fromDisplay(input.value, 'money', 'int');
     if (!el.checked && input.value.trim() !== input.dataset.init && v != null && v > +el.dataset.max) input.value = el.dataset.max;
     onEdit(input);
+  }
+
+  // BuckMe pending's From picker: carries from on the pending change, and stays a change at the same amount so queued
+  // anonymous deposits are relabelled in place
+  function onPendingFrom(el) {
+    const s = slotOf(S.slot);
+    if (!s) return;
+    const d = draftOf(s.file), key = el.dataset.pendingFrom, v = el.value;
+    d.fromOn ??= {};
+    if (v === 'anonymous') delete d.fromOn[key]; else d.fromOn[key] = v;
+    const input = el.closest('.field')?.querySelector('input[data-edit="money"]');
+    if (input) { onEdit(input); return; }
+    const cur = d.money[key];
+    if (cur) { if (v === 'anonymous') delete cur.from; else cur.from = v; }
+    renderPending(); renderCounts();
   }
 
   // ---- ammo
@@ -9113,7 +9221,7 @@
   // the picks: cars to add (add), properties to give (give), plate and upgrade edits on parked cars by record id
   const GA_UP_LABELS = {turbo: 'Turbo', transmission: 'Transmission', nitrous: 'Nitrous'};
   const GA_UP_DETAIL = {turbo: 'Forced induction for stronger acceleration', transmission: 'Upgraded gearbox for quicker shifts', nitrous: 'Nitrous oxide boost system'};
-  const gaDraft = file => { const d = draftOf(file), g = d.garage || (d.garage = {add: {}, give: {}, plates: {}, upgrades: {}, remove: {}, replace: {}, untag: {}, untrack: {}, moves: [], specs: {}, exp: false, seq: 0}); g.plates ||= {}; g.upgrades ||= {}; g.remove ||= {}; g.replace ||= {}; g.untag ||= {}; g.untrack ||= {}; g.mods ||= {}; g.swaps ||= {}; g.sirens ||= {}; g.owners ||= {}; g.shared ||= {}; g.moves ||= []; return g; };
+  const gaDraft = file => { const d = draftOf(file), g = d.garage || (d.garage = {add: {}, give: {}, plates: {}, upgrades: {}, remove: {}, replace: {}, untag: {}, untrack: {}, trunks: {}, moves: [], specs: {}, exp: false, seq: 0}); g.plates ||= {}; g.upgrades ||= {}; g.remove ||= {}; g.replace ||= {}; g.untag ||= {}; g.untrack ||= {}; g.trunks ||= {}; g.mods ||= {}; g.swaps ||= {}; g.sirens ||= {}; g.owners ||= {}; g.shared ||= {}; g.moves ||= []; return g; };
   const gaUpCount = u => Object.values(u || {}).reduce((n, list) => n + (Array.isArray(list) ? list.length : 0), 0);
   // a roof light bar pick (garage.py LIGHTS AND SIREN): {bar: 8 hex digits, or null for none}; a character (OWNERS)
   // a LIGHTS AND SIREN choice (garage.py): any of bar (hex or null), livery and lights (hex), sound (true)
@@ -9127,7 +9235,7 @@
   };
   const gaOwnerOk = x => x === 'jason' || x === 'lucia' ? x : '';
   const gaOwnerLabel = x => x === 'jason' ? 'Jason' : x === 'lucia' ? 'Lucia' : 'Shared';
-  const gaCount = g => Object.keys(g?.add || {}).length + Object.keys(g?.give || {}).length + Object.keys(g?.plates || {}).length + gaUpCount(g?.upgrades) + Object.keys(g?.remove || {}).length + Object.keys(g?.replace || {}).length + Object.keys(g?.untag || {}).length + Object.keys(g?.untrack || {}).length + (g?.tracker ? 1 : 0) + Object.keys(g?.mods || {}).length + Object.keys(g?.swaps || {}).length + Object.keys(g?.sirens || {}).length + Object.keys(g?.owners || {}).length + Object.keys(g?.shared || {}).length + (g?.moves || []).length + Object.keys(g?.specs || {}).length;
+  const gaCount = g => Object.keys(g?.add || {}).length + Object.keys(g?.give || {}).length + Object.keys(g?.plates || {}).length + gaUpCount(g?.upgrades) + Object.keys(g?.remove || {}).length + Object.keys(g?.replace || {}).length + Object.keys(g?.untag || {}).length + Object.keys(g?.untrack || {}).length + (g?.tracker ? 1 : 0) + Object.keys(g?.mods || {}).length + Object.keys(g?.swaps || {}).length + Object.keys(g?.sirens || {}).length + Object.keys(g?.owners || {}).length + Object.keys(g?.shared || {}).length + (g?.moves || []).length + Object.keys(g?.specs || {}).length + Object.keys(g?.trunks || {}).length;
   // a pick's key: its spot (one car a spot), its edition car, or a car copied without a spot; uid keeps a pick's place and
   // its controls' ids while its spot changes
   const gaKey = a => a.edition ? 'e:' + a.model : a.spot ? 's:' + a.spot : 'a:' + a.model + ':' + a.uid;
@@ -9135,8 +9243,8 @@
   // a garage edit (saved earlier, or copied from another save) into a draft's picks. A copy has no spots: its cars wait for
   // the first free spot, and copying the same edit again adds no more of them
   function gaMerge(d, e, sameSave = false) {
-    const g = d.garage || (d.garage = {add: {}, give: {}, plates: {}, upgrades: {}, remove: {}, replace: {}, untag: {}, untrack: {}, moves: [], specs: {}, exp: false, seq: 0}), had = {}, got = {};
-    g.plates ||= {}; g.upgrades ||= {}; g.remove ||= {}; g.replace ||= {}; g.untag ||= {}; g.untrack ||= {}; g.mods ||= {}; g.swaps ||= {}; g.sirens ||= {}; g.owners ||= {}; g.shared ||= {}; g.moves ||= []; g.specs ||= {};
+    const g = d.garage || (d.garage = {add: {}, give: {}, plates: {}, upgrades: {}, remove: {}, replace: {}, untag: {}, untrack: {}, trunks: {}, moves: [], specs: {}, exp: false, seq: 0}), had = {}, got = {};
+    g.plates ||= {}; g.upgrades ||= {}; g.remove ||= {}; g.replace ||= {}; g.untag ||= {}; g.untrack ||= {}; g.trunks ||= {}; g.mods ||= {}; g.swaps ||= {}; g.sirens ||= {}; g.owners ||= {}; g.shared ||= {}; g.moves ||= []; g.specs ||= {};
     // These targets belong to the original save. Restore them when reopening that save only.
     if (sameSave) {
       // shared cars (vehicleshare.py): their spot or the car they replace is this save's; the engine checks the car again
@@ -9155,6 +9263,7 @@
       for (const mv of e.moves || []) if (mv?.key && mv?.to) { g.moves = g.moves.filter(x => x.key !== String(mv.key)); g.moves.push({key: String(mv.key), to: String(mv.to)}); }
       // a parked car on or off its police spec (garage.py POLICE SPEC, #155)
       for (const x of e.specs || []) if (/^[0-9a-f]{8}$/.test(String(x?.key)) && typeof x.police === 'boolean') g.specs[x.key] = x.police;
+      for (const tr of e.trunks || []) if (/^[0-9a-f]{16}$/i.test(String(tr?.guid || ''))) g.trunks[String(tr.guid).toLowerCase()] = structuredClone(tr);
     }
     for (const a of Object.values(g.add)) if (!a.edition && !a.spot) had[a.model] = (had[a.model] || 0) + 1;
     for (const a of e.add || []) {
@@ -9235,10 +9344,15 @@
     const owners = Object.entries(g.owners || {}).map(([key, owner]) => ({key, owner: owner || null}));
     const specs = Object.entries(g.specs || {}).filter(([, x]) => typeof x === 'boolean').map(([key, police]) => ({key, police}));
     const moves = (g.moves || []).filter(m => m && m.key && m.to).map(m => ({key: m.key, to: m.to}));
+    const trunks = Object.values(g.trunks || {}).filter(t => t && t.guid).map(t => ({
+      guid: t.guid, ...(t.size !== undefined ? {size: t.size} : {}),
+      ...(Array.isArray(t.slots) ? {slots: t.slots.map(sl => ({slotIndex: sl.slotIndex, item: sl.item, qty: sl.qty || 1,
+        contents: (sl.contents || []).map(c => ({item: c.item, qty: c.qty || 1}))}))} : {})
+    }));
     // shared cars (vehicleshare.py): experimental, so the edit says so; a car to replace that another pick takes out is left
     const shared = Object.values(g.shared || {}).filter(x => x.spot || (x.replace && !g.remove?.[x.replace] && !g.replace?.[x.replace]))
       .map(x => ({car: x.car, ...(x.spot ? {spot: x.spot} : {replace: x.replace}), ...(x.plate ? {plate: x.plate} : {}), ...(x.name ? {name: [...x.name]} : {})}));
-    return {...(shared.length ? {shared, experimental: true} : {}), ...(specs.length ? {specs} : {}), ...(mods.length ? {mods} : {}), ...(partSwaps.length ? {partSwaps} : {}), ...(sirens.length ? {sirens} : {}), ...(owners.length ? {owners} : {}), ...(moves.length ? {moves} : {}), ...(add.length ? {add} : {}), ...(give.length ? {properties: {give}} : {}), ...(plates.length ? {plates} : {}),
+    return {...(shared.length ? {shared, experimental: true} : {}), ...(specs.length ? {specs} : {}), ...(trunks.length ? {trunks} : {}), ...(mods.length ? {mods} : {}), ...(partSwaps.length ? {partSwaps} : {}), ...(sirens.length ? {sirens} : {}), ...(owners.length ? {owners} : {}), ...(moves.length ? {moves} : {}), ...(add.length ? {add} : {}), ...(give.length ? {properties: {give}} : {}), ...(plates.length ? {plates} : {}),
             ...(upgrades.length ? {upgrades} : {}), ...(remove.length ? {remove} : {}), ...(replace.length ? {replace} : {}),
             ...(untag.length ? {untag} : {}), ...(untrack.length ? {untrack} : {}), ...(g.tracker ? {tracker: true} : {}), ...(g.exp ? {experimental: true} : {})};
   }
@@ -9251,7 +9365,8 @@
     (e.owners || []).map(x => [x.key, x.owner ?? '']).sort(), (e.moves || []).map(x => [x.key, x.to]),
     (e.shared || []).map(x => [JSON.stringify(x.car || {}), x.spot || '', x.replace || '', x.plate || '', (x.name || []).join(',')]).sort(),
     (e.add || []).map(a => [Object.entries(a.mods || {}).sort(), a.siren?.bar ?? '', a.siren?.livery ?? '', a.siren?.lights ?? '', !!a.siren?.sound, a.owner ?? '', a.slotModel ?? '', !!a.policeSpec, !!a.armed]),
-    (e.specs || []).map(x => [x.key, !!x.police]).sort()]) : '';
+    (e.specs || []).map(x => [x.key, !!x.police]).sort(),
+    (e.trunks || []).map(t => [t.guid, t.size ?? -1, (t.slots || []).map(sl => [sl.slotIndex, sl.item, sl.qty || 1, (sl.contents || []).map(c => [c.item, c.qty || 1])])]).sort()]) : '';
   // the save's data, indexed once: the properties by id, the models by id with their search text, in list order
   function gaIndex(G) {
     if (G._ix) return G._ix;
@@ -9420,10 +9535,11 @@
     for (const ident of [...Object.values(g.remove || {}).map(r => r.ident), ...Object.values(g.replace || {}).map(r => r.ident), ...Object.values(g.shared || {}).map(sh => sh.replace).filter(Boolean)]) {
       going.add(ident);
       const v = target(ident);
-      if (v) { if (v.key) going.add(v.key); if (v.spotId) going.add(v.spotId); const lid = gaLooseId(v); if (lid) going.add(lid); }
+      if (v) { if (v.key) going.add(v.key); if (v.spotId) going.add(v.spotId); if (v.guid) going.add(v.guid); const lid = gaLooseId(v); if (lid) going.add(lid); }
     }
     for (const k of Object.keys(g.plates || {})) if (going.has(k)) delete g.plates[k];
     for (const k of Object.keys(g.upgrades || {})) if (going.has(k)) delete g.upgrades[k];
+    for (const k of Object.keys(g.trunks || {})) if (going.has(k) || !vehicles.some(v => v.guid === k)) delete g.trunks[k];
     // a red-tag repair only for a car read() still offers it on, and not on a car going out
     for (const k of Object.keys(g.untag || {})) if (going.has(k) || !(S.garage[file]?.vehicles || []).some(v => v.key === k && v.untagEdit)) delete g.untag[k];
     // a tracker removal only for a car read() still offers it on, and not on a car going out
@@ -9948,13 +10064,383 @@
     $(`[data-vsh="${k}"]`)?.focus({preventScroll: true});
   }
 
+  // ---- Car Trunk Editor (garage.py trunks): resize trunks (0/2/4/6/10 slots), edit stash bags, commodities, weapons & items
+  function gaTrunkState(file, v) {
+    const g = gaDraft(file), staged = g.trunks?.[v.guid];
+    const base = v.trunk || {size: 0, slots: [], value: 0};
+    if (!staged) return {size: base.size || 0, slots: (base.slots || []).map(sl => ({
+      slotIndex: sl.slotIndex ?? 0, item: sl.item, qty: sl.qty || 1,
+      contents: (sl.contents || []).map(c => ({item: c.item, qty: c.qty || 1}))
+    })), dirty: false};
+    return {size: staged.size !== undefined ? staged.size : (base.size || 0),
+      slots: Array.isArray(staged.slots) ? staged.slots : (base.slots || []).map(sl => ({
+        slotIndex: sl.slotIndex ?? 0, item: sl.item, qty: sl.qty || 1,
+        contents: (sl.contents || []).map(c => ({item: c.item, qty: c.qty || 1}))
+      })), dirty: true};
+  }
+  function gaTrunkEnsure(file, v) {
+    const g = gaDraft(file);
+    if (!g.trunks[v.guid]) {
+      const cur = gaTrunkState(file, v);
+      g.trunks[v.guid] = {guid: v.guid, size: cur.size, slots: structuredClone(cur.slots)};
+    }
+    return g.trunks[v.guid];
+  }
+  function gaTrunkVal(G, slots) {
+    const byId = new Map((G.trunkCatalog?.commodities || []).map(c => [c.id, c]));
+    let total = 0;
+    for (const sl of slots || []) for (const c of sl.contents || []) total += (byId.get(c.item)?.unitValue || 0) * (c.qty || 0);
+    return total;
+  }
+  function gaTrunks(s) {
+    if (!S.models3d) m3dLoad();
+    const G = S.garage[s.file], X = gaIndex(G), cat = G.trunkCatalog || {sizes: [0, 2, 4, 6, 10], bags: [], commodities: [], presets: [], items: []};
+    const bagById = new Map((cat.bags || []).map(b => [b.id, b]));
+    const commById = new Map((cat.commodities || []).map(c => [c.id, c]));
+    const itemById = new Map((cat.items || []).map(x => [x.id, x]));
+    const allVehs = [...(G.vehicles || [])].sort((a, b) => {
+      const ta = gaTrunkState(s.file, a), tb = gaTrunkState(s.file, b);
+      if (ta.dirty !== tb.dirty) return ta.dirty ? -1 : 1;
+      if ((tb.slots.length > 0) !== (ta.slots.length > 0)) return tb.slots.length - ta.slots.length;
+      if ((tb.size > 0) !== (ta.size > 0)) return tb.size - ta.size;
+      return String(a.label || '').localeCompare(String(b.label || ''));
+    });
+    if (!allVehs.length) return '<div class="gtr-empty-box">No vehicles found in this save.</div>';
+    const q = (S.ga.trunkQ || '').trim().toLowerCase();
+    const vehs = q ? allVehs.filter(v => `${v.label || ''} ${v.plate || ''} ${v.where || ''}`.toLowerCase().includes(q)) : allVehs;
+    if (!S.ga.trunkGuid || !allVehs.some(v => v.guid === S.ga.trunkGuid)) S.ga.trunkGuid = (vehs[0] || allVehs[0]).guid;
+    const sel = allVehs.find(v => v.guid === S.ga.trunkGuid) || allVehs[0];
+    const picOf = v => gaPicImg(X.byId.get(v.model), v);
+    const whereLbl = w => w === 'garage' ? 'Garage' : w === 'storage' ? 'Storage' : w === 'exclusive' ? 'Exclusive' : w === 'impound' ? 'Impound' : (w || 'Vehicle');
+    const railItems = vehs.length ? vehs.map(v => {
+      const st = gaTrunkState(s.file, v), val = gaTrunkVal(G, st.slots), on = v.guid === sel.guid;
+      const pct = st.size > 0 ? Math.min(100, Math.round(100 * st.slots.length / st.size)) : 0;
+      return `<button type="button" class="gtr-veh${on ? ' is-on' : ''}${st.dirty ? ' is-dirty' : ''}" data-act="ga-tr-sel" data-guid="${esc(v.guid)}">
+        <span class="gtr-vpic">${picOf(v)}</span>
+        <span class="gtr-vinfo">
+          <span class="gtr-vtop"><span class="gtr-vname">${esc(v.label)}</span>${st.dirty ? '<span class="gtr-vdot" title="Unsaved trunk edit"></span>' : ''}</span>
+          <span class="gtr-vmeta">
+            <span>${esc(whereLbl(v.where))}</span>
+            <span class="gtr-sep">·</span>
+            <span>${st.size ? `${st.slots.length}/${st.size} slots` : 'No trunk'}</span>
+            ${val ? `<span class="gtr-cash">$${nf.format(val)}</span>` : ''}
+          </span>
+          ${st.size ? `<span class="gtr-mini-bar" aria-hidden="true"><span style="width:${pct}%"></span></span>` : ''}
+        </span>
+      </button>`;
+    }).join('') : '<p class="note gtr-rail-empty">No vehicles match your search.</p>';
+
+    const st = gaTrunkState(s.file, sel), val = gaTrunkVal(G, st.slots), qtyMax = cat.qtyMax || 99;
+    const fillPct = st.size > 0 ? Math.min(100, Math.round(100 * st.slots.length / st.size)) : 0;
+    const byIdx = new Map(st.slots.map(sl => [sl.slotIndex, sl]));
+    const commOpts = (cat.commodities || []).map(c => `<option value="${esc(c.id)}">${esc(c.label)}${c.unitValue ? ` ($${nf.format(c.unitValue)})` : ''}</option>`).join('');
+    const sizeNames = {0: 'None', 2: '2 · Bike', 4: '4 · Sedan', 6: '6 · SUV', 10: '10 ★ Max'};
+    const sizePills = (cat.sizes || [0, 2, 4, 6, 10]).map(n =>
+      `<button type="button" class="gtr-sz${st.size === n ? ' is-on' : ''}${n === 10 ? ' is-max' : ''}" data-act="ga-tr-size" data-guid="${esc(sel.guid)}" data-size="${n}">${esc(sizeNames[n] || String(n))}</button>`
+    ).join('');
+    const quickPresets = [
+      ['marked_t5_99', 'Marked Bills T5 ×99', '$356.4k', 'cash'],
+      ['cocaine_99', 'Cocaine ×99', '$158.4k', 'narc'],
+      ['meth_99', 'Crystal ×99', '$82.2k', 'narc'],
+      ['jewelry_99', 'Jewelry ×99', '$20.8k', 'jewel'],
+      ['weed_99', 'Weed ×99', 'Stash', 'narc'],
+      ['lean_99', 'Lean ×99', 'Stash', 'narc'],
+    ];
+
+    const itemGroups = ['Weapons', 'Consumables', 'Stash Bags', 'Commodities'];
+    const itemOpts = itemGroups.map(grp => {
+      const grpItems = (cat.items || []).filter(x => x.group === grp);
+      return grpItems.length ? `<optgroup label="${esc(grp)}">${grpItems.map(x => `<option value="${esc(x.id)}">${esc(x.label)}</option>`).join('')}</optgroup>` : '';
+    }).join('');
+
+    const slotCards = [];
+    for (let i = 0; i < st.size; i++) {
+      const sl = byIdx.get(i);
+      if (sl) {
+        const bag = bagById.get(sl.item);
+        const itemInfo = itemById.get(sl.item);
+        const isBag = !!bag;
+        const badgeCls = isBag ? (bag.kind === 'narcotics' ? 'is-narc' : 'is-jewel') : itemInfo?.group === 'Weapons' ? 'is-wep' : itemInfo?.group === 'Consumables' ? 'is-cons' : 'is-item';
+        const badgeTxt = isBag ? 'Stash Bag' : (itemInfo?.group || 'Item');
+        const lbl = bag?.label || itemInfo?.label || commById.get(sl.item)?.label || ('Item 0x' + sl.item);
+        const slotVal = (sl.contents || []).reduce((sum, c) => sum + ((commById.get(c.item)?.unitValue || 0) * (c.qty || 0)), 0);
+        const rows = (sl.contents || []).map((c, ci) => {
+          const cm = commById.get(c.item);
+          const clbl = cm?.label || ('0x' + c.item);
+          const sub = cm?.unitValue ? `$${nf.format(cm.unitValue * (c.qty || 0))}` : `0x${c.item}`;
+          const valInput = cm?.unitValue ? `<label class="gtr-val-wrap" title="Target dollar value ($${cm.unitValue}/unit, max $${nf.format(cm.unitValue * qtyMax)})"><span>$</span><input class="gtr-val" type="number" min="${cm.unitValue}" max="${cm.unitValue * qtyMax}" step="${cm.unitValue}" value="${cm.unitValue * (c.qty || 1)}" data-ga-tr-cval="${esc(sel.guid)}" data-slot="${i}" data-ci="${ci}" data-unit="${cm.unitValue}" aria-label="Target dollar value"></label>` : '';
+          return `<div class="gtr-comm">
+            <div class="gtr-comm-l"><span class="gtr-comm-name">${esc(clbl)}</span><span class="gtr-comm-sub">${esc(sub)}</span></div>
+            <div class="gtr-comm-r">
+              ${valInput}
+              <button type="button" class="gtr-qbtn is-max" data-act="ga-tr-setqty" data-guid="${esc(sel.guid)}" data-slot="${i}" data-ci="${ci}" data-qty="${qtyMax}" title="Max stack (${qtyMax})">${qtyMax}</button>
+              <input class="gtr-qty" type="number" min="1" max="${qtyMax}" value="${c.qty || 1}" data-ga-tr-cqty="${esc(sel.guid)}" data-slot="${i}" data-ci="${ci}" aria-label="Quantity">
+              <button type="button" class="gtr-qbtn is-rm" data-act="ga-tr-rmc" data-guid="${esc(sel.guid)}" data-slot="${i}" data-ci="${ci}" title="Remove">×</button>
+            </div>
+          </div>`;
+        }).join('');
+        const addCommHtml = `<div class="gtr-addc">
+            <select id="tr-addc-${esc(sel.guid)}-${i}" aria-label="Add commodity">${commOpts}</select>
+            <input class="gtr-qty" type="number" id="tr-addcq-${esc(sel.guid)}-${i}" min="1" max="${qtyMax}" value="${qtyMax}" aria-label="Add quantity">
+            <button type="button" class="btn small" data-act="ga-tr-addc" data-guid="${esc(sel.guid)}" data-slot="${i}">+ Add</button>
+          </div>`;
+        slotCards.push(`<div class="gtr-slot is-filled">
+          <div class="gtr-slot-h">
+            <div class="gtr-slot-title">
+              <span class="gtr-slot-n">Slot ${i + 1}</span>
+              <span class="gtr-badge ${badgeCls}">${esc(badgeTxt)}</span>
+              <span class="gtr-slot-name">${esc(lbl)}</span>
+              ${slotVal ? `<span class="gtr-slot-val">$${nf.format(slotVal)}</span>` : ''}
+            </div>
+            <button type="button" class="btn small quiet" data-act="ga-tr-rmslot" data-guid="${esc(sel.guid)}" data-slot="${i}">${ic('trash')}Empty</button>
+          </div>
+          ${rows ? `<div class="gtr-comms">${rows}</div>` : isBag ? `<p class="note gtr-empty-note">Empty stash bag. Add commodities below.</p>` : `<div class="gtr-comm"><div class="gtr-comm-l"><span class="gtr-comm-name">Stack quantity</span><span class="gtr-comm-sub">Hash 0x${esc(sl.item)}</span></div><div class="gtr-comm-r"><input class="gtr-qty" type="number" min="1" max="${qtyMax}" value="${sl.qty || 1}" data-ga-tr-sqty="${esc(sel.guid)}" data-slot="${i}" aria-label="Slot quantity"></div></div>`}
+          ${isBag ? addCommHtml : `<details class="gtr-raw"><summary>Nested commodities (optional)</summary>${addCommHtml}</details>`}
+        </div>`);
+      } else {
+        const preBtns = quickPresets.map(([pid, lbl, sub, tone]) =>
+          `<button type="button" class="gtr-pre is-${tone}" data-act="ga-tr-qpre" data-guid="${esc(sel.guid)}" data-slot="${i}" data-preset="${pid}"><span>${esc(lbl)}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</button>`
+        ).join('');
+        slotCards.push(`<div class="gtr-slot is-empty">
+          <div class="gtr-slot-h">
+            <div class="gtr-slot-title"><span class="gtr-slot-n">Slot ${i + 1}</span><span class="gtr-empty-tag">Open slot</span></div>
+          </div>
+          <div class="gtr-presets">${preBtns}</div>
+          ${itemOpts ? `<div class="gtr-item-row">
+            <select id="tr-item-${esc(sel.guid)}-${i}" aria-label="Pick weapon, consumable, stash bag or commodity">${itemOpts}</select>
+            <input class="gtr-qty" type="number" id="tr-itemq-${esc(sel.guid)}-${i}" min="1" max="${qtyMax}" value="1" aria-label="Item quantity">
+            <button type="button" class="btn small" data-act="ga-tr-putitem" data-guid="${esc(sel.guid)}" data-slot="${i}">Put item</button>
+          </div>` : ''}
+          <details class="gtr-raw">
+            <summary>Advanced: raw 8-hex item hash</summary>
+            <div class="gtr-raw-row">
+              <input type="text" id="tr-raw-${esc(sel.guid)}-${i}" placeholder="e.g. 8c703474" maxlength="10">
+              <input class="gtr-qty" type="number" id="tr-rawq-${esc(sel.guid)}-${i}" min="1" max="${qtyMax}" value="1">
+              <button type="button" class="btn small quiet" data-act="ga-tr-raw" data-guid="${esc(sel.guid)}" data-slot="${i}">Put</button>
+            </div>
+          </details>
+        </div>`);
+      }
+    }
+
+    const totalTrunksValue = allVehs.reduce((sum, v) => sum + gaTrunkVal(G, gaTrunkState(s.file, v).slots), 0);
+    return `<div class="gtr-wrap">
+      <aside class="gtr-rail" aria-label="Vehicles">
+        <div class="gtr-rail-head">
+          <h3>Your vehicles</h3>
+          <span class="gtr-pill">${nf.format(allVehs.length)}</span>
+        </div>
+        <div class="gtr-rail-search">
+          <input type="search" id="gtr-search" value="${esc(S.ga.trunkQ || '')}" placeholder="Filter cars by name or plate…" data-ga-tr-search aria-label="Filter vehicles">
+        </div>
+        ${totalTrunksValue ? `<div class="gtr-rail-total"><span>Total cargo value</span><b>$${nf.format(totalTrunksValue)}</b></div>` : ''}
+        <div class="gtr-rail-list">${railItems}</div>
+      </aside>
+      <section class="gtr-main${st.dirty ? ' is-dirty' : ''}" aria-label="Selected vehicle trunk">
+        <div class="gtr-hero">
+          <div class="gtr-hero-top">
+            <div class="gtr-hero-l">
+              <div class="gtr-hero-pic">${picOf(sel)}</div>
+              <div class="gtr-hero-t">
+                <div class="gtr-hero-name-row">
+                  <h3>${esc(sel.label)}</h3>
+                  ${st.dirty ? `<span class="gtr-pill is-edited">Unsaved edit</span>` : ''}
+                </div>
+                <div class="gtr-hero-meta">
+                  ${gaM3d(X.byId.get(sel.model))}
+                  <span class="gtr-pill">${esc(whereLbl(sel.where))}</span>
+                  ${sel.plate ? `<span class="gtr-pill" data-no-i18n>${esc(sel.plate)}</span>` : ''}
+                  <span class="gtr-pill is-slots">${st.size ? `${st.slots.length} / ${st.size} slots` : 'No trunk'}</span>
+                  ${val ? `<span class="gtr-pill is-cash">$${nf.format(val)} cargo</span>` : ''}
+                </div>
+              </div>
+            </div>
+            ${st.dirty ? `<button type="button" class="btn small quiet" data-act="ga-tr-reset" data-guid="${esc(sel.guid)}">${ic('restore')}Reset trunk</button>` : ''}
+          </div>
+          <div class="gtr-cap-box">
+            <div class="gtr-cap-head">
+              <span class="gtr-sizes-lbl">Trunk capacity</span>
+              <span class="gtr-cap-pct">${st.size ? `${fillPct}% full` : 'Disabled'}</span>
+            </div>
+            <div class="gtr-cap-bar" aria-hidden="true"><span style="width:${fillPct}%"></span></div>
+            <div class="gtr-sizes" role="group" aria-label="Trunk capacity">${sizePills}</div>
+          </div>
+        </div>
+        ${st.size > 0 ? `<div class="gtr-toolbar">
+          <div class="gtr-acts">
+            <button type="button" class="btn small primary" data-act="ga-tr-fill" data-guid="${esc(sel.guid)}" data-preset="marked_t5_99">${ic('sparkles')}Fill all: Marked Bills T5 ×99</button>
+            <button type="button" class="btn small" data-act="ga-tr-fill" data-guid="${esc(sel.guid)}" data-preset="cocaine_99">Fill all: Cocaine ×99</button>
+            <div class="gtr-calc">
+              <label class="gtr-val-wrap" title="Target dollar value per bag ($3,600/unit Marked Bills T5, max 99 = $356,400)"><span>Bag target $</span><input class="gtr-val" type="number" id="tr-target-val-${esc(sel.guid)}" min="3600" max="${3600 * qtyMax}" step="3600" value="${3600 * qtyMax}" aria-label="Bag target dollars"></label>
+              <button type="button" class="btn small" data-act="ga-tr-fillval" data-guid="${esc(sel.guid)}">Fill all to $</button>
+            </div>
+            <button type="button" class="btn small quiet" data-act="ga-tr-clear" data-guid="${esc(sel.guid)}">${ic('trash')}Clear all</button>
+          </div>
+        </div>
+        <div class="gtr-grid">${slotCards.join('')}</div>`
+          : `<div class="gtr-empty-box"><p class="gtr-empty-h"><strong>No trunk storage on this vehicle yet.</strong></p><p class="note">Choose <b>2 · Bike</b>, <b>4 · Sedan</b>, <b>6 · SUV</b>, or <b>10 ★ Max</b> above to add trunk storage and load stash bags or items.</p></div>`}
+      </section>
+    </div>`;
+  }
+  function gaTrunkRender() {
+    const sy = window.scrollY, ry = $('.gtr-rail-list')?.scrollTop || 0;
+    const focusSearch = document.activeElement?.id === 'gtr-search';
+    const selStart = focusSearch ? document.activeElement.selectionStart : null;
+    gaRender();
+    window.scrollTo(0, sy);
+    const rail = $('.gtr-rail-list');
+    if (rail) rail.scrollTop = ry;
+    if (focusSearch) {
+      const box = $('#gtr-search');
+      if (box) { box.focus({preventScroll: true}); if (selStart != null) box.setSelectionRange(selStart, selStart); }
+    }
+  }
+  function gaTrunkAct(b) {
+    const s = slotOf(S.slot), G = s && S.garage[s.file];
+    if (!G) return;
+    const g = gaDraft(s.file), a = b.dataset.act, guid = b.dataset.guid, v = (G.vehicles || []).find(x => x.guid === guid);
+    if (a === 'ga-tr-jump') {
+      if (guid) S.ga.trunkGuid = guid;
+      S.ga.sub = 'trunks';
+      gaRender();
+      $('#ga-tab-trunks')?.scrollIntoView({block: 'nearest', behavior: motionOK() ? 'smooth' : 'auto'});
+      return;
+    }
+    if (!v) return;
+    const slot = Number(b.dataset.slot), qtyMax = G.trunkCatalog?.qtyMax || 99;
+    if (a === 'ga-tr-sel') { S.ga.trunkGuid = guid; gaTrunkRender(); return; }
+    if (a === 'ga-tr-size') {
+      const sz = parseInt(b.dataset.size, 10);
+      const tr = gaTrunkEnsure(s.file, v);
+      tr.size = sz;
+      if (sz === 0) tr.slots = [];
+      else tr.slots = (tr.slots || []).filter(x => x.slotIndex < sz);
+      gaTidy(s.file); gaTrunkRender(); return;
+    }
+    if (a === 'ga-tr-reset') { delete g.trunks[guid]; gaTidy(s.file); gaTrunkRender(); return; }
+    if (a === 'ga-tr-clear') { const tr = gaTrunkEnsure(s.file, v); tr.slots = []; gaTidy(s.file); gaTrunkRender(); return; }
+    if (a === 'ga-tr-fill') {
+      const pre = (G.trunkCatalog?.presets || []).find(p => p.id === (b.dataset.preset || 'marked_t5_99'));
+      if (!pre) return;
+      const tr = gaTrunkEnsure(s.file, v), n = tr.size || 6;
+      tr.size = n;
+      tr.slots = Array.from({length: n}, (_, i) => ({slotIndex: i, item: pre.item, qty: pre.qty || 1, contents: structuredClone(pre.contents || [])}));
+      gaTidy(s.file); gaTrunkRender(); return;
+    }
+    if (a === 'ga-tr-fillval') {
+      const dollars = Math.max(3600, parseInt($(`#tr-target-val-${guid}`)?.value || '356400', 10) || 356400);
+      const qty = Math.max(1, Math.min(qtyMax, Math.round(dollars / 3600)));
+      const tr = gaTrunkEnsure(s.file, v), n = tr.size || 6;
+      tr.size = n;
+      tr.slots = Array.from({length: n}, (_, i) => ({slotIndex: i, item: '0f8b3aa4', qty: 1, contents: [{item: 'faef2a6a', qty}]}));
+      gaTidy(s.file); gaTrunkRender(); return;
+    }
+    if (a === 'ga-tr-qpre') {
+      const pre = (G.trunkCatalog?.presets || []).find(p => p.id === b.dataset.preset);
+      if (!pre) return;
+      const tr = gaTrunkEnsure(s.file, v);
+      tr.slots = tr.slots.filter(x => x.slotIndex !== slot);
+      tr.slots.push({slotIndex: slot, item: pre.item, qty: pre.qty || 1, contents: structuredClone(pre.contents || [])});
+      gaTidy(s.file); gaTrunkRender(); return;
+    }
+    if (a === 'ga-tr-setqty') {
+      const ci = Number(b.dataset.ci), qty = Math.max(1, Math.min(qtyMax, parseInt(b.dataset.qty || '99', 10) || 99));
+      const tr = gaTrunkEnsure(s.file, v), sl = tr.slots.find(x => x.slotIndex === slot);
+      if (sl?.contents?.[ci]) sl.contents[ci].qty = qty;
+      gaTidy(s.file); gaTrunkRender(); return;
+    }
+    if (a === 'ga-tr-putitem') {
+      const itemId = ($(`#tr-item-${guid}-${slot}`)?.value || '').trim().toLowerCase();
+      const q = Math.max(1, Math.min(qtyMax, parseInt($(`#tr-itemq-${guid}-${slot}`)?.value || '1', 10) || 1));
+      if (!/^[0-9a-f]{8}$/.test(itemId)) return;
+      const tr = gaTrunkEnsure(s.file, v);
+      tr.slots = tr.slots.filter(x => x.slotIndex !== slot);
+      tr.slots.push({slotIndex: slot, item: itemId, qty: q, contents: []});
+      gaTidy(s.file); gaTrunkRender(); return;
+    }
+    if (a === 'ga-tr-raw') {
+      const rawIn = ($(`#tr-raw-${guid}-${slot}`)?.value || '').trim().toLowerCase().replace(/^0x/, '');
+      const rawQ = Math.max(1, Math.min(qtyMax, parseInt($(`#tr-rawq-${guid}-${slot}`)?.value || '1', 10) || 1));
+      if (!/^[0-9a-f]{8}$/.test(rawIn)) { toast('Enter an 8-character hex item hash (e.g. 8c703474)', 'warn'); return; }
+      const tr = gaTrunkEnsure(s.file, v);
+      tr.slots = tr.slots.filter(x => x.slotIndex !== slot);
+      tr.slots.push({slotIndex: slot, item: rawIn, qty: rawQ, contents: []});
+      gaTidy(s.file); gaTrunkRender(); return;
+    }
+    if (a === 'ga-tr-rmslot') {
+      const tr = gaTrunkEnsure(s.file, v);
+      tr.slots = tr.slots.filter(x => x.slotIndex !== slot);
+      gaTidy(s.file); gaTrunkRender(); return;
+    }
+    if (a === 'ga-tr-addc') {
+      const cid = $(`#tr-addc-${guid}-${slot}`)?.value;
+      const cqty = Math.max(1, Math.min(qtyMax, parseInt($(`#tr-addcq-${guid}-${slot}`)?.value || '99', 10) || 1));
+      if (!cid) return;
+      const tr = gaTrunkEnsure(s.file, v), sl = tr.slots.find(x => x.slotIndex === slot);
+      if (!sl) return;
+      sl.contents ||= [];
+      sl.contents.push({item: cid, qty: cqty});
+      gaTidy(s.file); gaTrunkRender(); return;
+    }
+    if (a === 'ga-tr-rmc') {
+      const ci = Number(b.dataset.ci), tr = gaTrunkEnsure(s.file, v), sl = tr.slots.find(x => x.slotIndex === slot);
+      if (!sl || !Array.isArray(sl.contents)) return;
+      sl.contents.splice(ci, 1);
+      gaTidy(s.file); gaTrunkRender(); return;
+    }
+  }
+  function gaTrunkChange(el) {
+    const s = slotOf(S.slot), G = s && S.garage[s.file];
+    if (!G) return;
+    const d = el.dataset, qtyMax = G.trunkCatalog?.qtyMax || 99;
+    if (d.gaTrSize !== undefined) {
+      const v = (G.vehicles || []).find(x => x.guid === d.gaTrSize);
+      if (!v) return;
+      const sz = parseInt(el.value, 10);
+      const tr = gaTrunkEnsure(s.file, v);
+      tr.size = sz;
+      if (sz === 0) tr.slots = [];
+      else tr.slots = (tr.slots || []).filter(x => x.slotIndex < sz);
+      gaTidy(s.file); gaTrunkRender(); return;
+    }
+    if (d.gaTrCqty !== undefined) {
+      const v = (G.vehicles || []).find(x => x.guid === d.gaTrCqty);
+      if (!v) return;
+      const slot = Number(d.slot), ci = Number(d.ci);
+      const qty = Math.max(1, Math.min(qtyMax, parseInt(el.value, 10) || 1));
+      const tr = gaTrunkEnsure(s.file, v), sl = tr.slots.find(x => x.slotIndex === slot);
+      if (sl?.contents?.[ci]) sl.contents[ci].qty = qty;
+      gaTidy(s.file); gaTrunkRender(); return;
+    }
+    if (d.gaTrCval !== undefined) {
+      const v = (G.vehicles || []).find(x => x.guid === d.gaTrCval);
+      if (!v) return;
+      const slot = Number(d.slot), ci = Number(d.ci), unit = Math.max(1, parseInt(d.unit || '1600', 10) || 1600);
+      const dollars = Math.max(unit, parseInt(el.value, 10) || unit);
+      const qty = Math.max(1, Math.min(qtyMax, Math.round(dollars / unit)));
+      const tr = gaTrunkEnsure(s.file, v), sl = tr.slots.find(x => x.slotIndex === slot);
+      if (sl?.contents?.[ci]) sl.contents[ci].qty = qty;
+      gaTidy(s.file); gaTrunkRender(); return;
+    }
+    if (d.gaTrSqty !== undefined) {
+      const v = (G.vehicles || []).find(x => x.guid === d.gaTrSqty);
+      if (!v) return;
+      const slot = Number(d.slot);
+      const qty = Math.max(1, Math.min(qtyMax, parseInt(el.value, 10) || 1));
+      const tr = gaTrunkEnsure(s.file, v), sl = tr.slots.find(x => x.slotIndex === slot);
+      if (sl) sl.qty = qty;
+      gaTidy(s.file); gaTrunkRender(); return;
+    }
+  }
+
   function panelGarage(s) {
     const G = S.garage[s.file];
     const head = `<div class="section-head"><h2>Garage</h2>${riskTag('caution')}
         <p>Parks cars in free spots of the garages the save owns, adds edition cars, and gives garages and properties, each written the way the game writes it. Nothing is bought, and no money is spent.</p></div>`;
     if (G.problem) return head + `<div class="callout danger">${esc(ERR['save_' + G.problem] || ERR.save_layout_changed)}</div>`;
-    const plan = gaPlan(s.file), sub = ['mine', 'studio', 'add', 'police', 'special', 'props', 'share'].includes(S.ga.sub) ? S.ga.sub : 'mine';
+    const plan = gaPlan(s.file), sub = ['mine', 'studio', 'trunks', 'add', 'police', 'special', 'props', 'share'].includes(S.ga.sub) ? S.ga.sub : 'mine';
     const body = sub === 'add' ? gaAddCar(s, plan)
+      : sub === 'trunks' ? gaTrunks(s)
       : sub === 'share' ? vshTab(s, plan)
       : sub === 'police' ? gaPolice(s, plan)
       : sub === 'studio' ? geEditor(s, plan)
@@ -9992,6 +10478,7 @@
     const tabs = [
       ['mine', 'Your garages', 'car', nf.format(totalCars), mineStaged],
       ['studio', 'Mod shop', 'wrench', nf.format(geCars(s, plan).length), new Set([...Object.keys(g.mods || {}), ...Object.keys(g.swaps || {})]).size + Object.values(g.add).filter(a => (a.mods && Object.keys(a.mods).length) || gaSirenOk(a.siren)).length],
+      ['trunks', 'Car Trunks', 'trunk', nf.format((G.vehicles || []).filter(v => (v.trunk?.size || 0) > 0).length), Object.keys(g.trunks || {}).length],
       ['add', 'Add a car', 'plus', nf.format(visCatalog), addPicks, addActive],
       ['police', 'Police & emergency', 'wanted', nf.format((G.policeLooks || []).length), polPicks],
       ['special', 'Edition & Special', 'trophy', nf.format(edSpecCount), specPicks],
@@ -10173,6 +10660,7 @@
   const GA3_LEAD = {
     mine: ['Change the cars you have, or fill an empty spot with a new one.', ['Pick a garage', 'Pick a car, or a free spot', 'Change it', GA3_SAVE]],
     studio: ['Try new parts and a livery on a car in 3D.', ['Pick a car', 'Pick a part for each place on the car', GA3_SAVE]],
+    trunks: ['Resize any vehicle trunk (2, 4, 6, or 10 slots), pack stash bags and commodities, or load weapons and gear.', ['Pick a vehicle', 'Set trunk capacity and fill slots', GA3_SAVE]],
     add: ['Put a new car in one of your free spots.', ['Find a car', 'Select Add', 'Check its spot under Cars to add', GA3_SAVE]],
     police: ['Add police cars, fire trucks and ambulances.', ['Pick a look', 'Select Add', GA3_SAVE]],
     special: ['Add edition cars, standout looks and special vehicles.', ['Pick a car', 'Select Add', GA3_SAVE]],
@@ -10295,7 +10783,7 @@
       ? `<button class="btn small ga-untrack${g.untrack[v.key] ? ' is-on' : ''}" data-act="ga-untrack" data-key="${esc(v.key)}" aria-pressed="${!!g.untrack[v.key]}" aria-describedby="${sid}-n">${ic('restore')}${g.untrack[v.key] ? 'Keep the tracker' : 'Remove tracker'}</button>`
       : '';
     return `<div class="ga-mod-sec ga3-more"><div class="ga-mod-sec-head"><span class="ga-mod-sec-title">More for this car</span></div>
-      <div class="ga-car-acts">${v.key ? geBtn('v:' + v.key, v.label) : ''}${v.shareable && v.key ? vshMenu(v.key, v.label) : ''}${trackBtn}
+      <div class="ga-car-acts">${v.key ? geBtn('v:' + v.key, v.label) : ''}${v.guid ? `<button type="button" class="btn small" data-act="ga-tr-jump" data-guid="${esc(v.guid)}">${ic('trunk')}<span>Edit trunk</span></button>` : ''}${v.shareable && v.key ? vshMenu(v.key, v.label) : ''}${trackBtn}
       ${canReplace ? `<button class="btn small ga-repl${replacing ? ' is-on' : ''}" data-act="ga-replace" data-spot="${spot}" data-ident="${esc(ident)}" aria-pressed="${!!replacing}" aria-describedby="${sid}-n">${ic('refresh')}${replacing ? 'Choosing…' : 'Replace'}</button>` : ''}
       ${moveBtn}<button class="btn small ga-danger" data-act="ga-rmcar" data-spot="${spot}" data-ident="${esc(ident)}" aria-describedby="${sid}-n">${ic('trash')}Remove</button></div>
       <p class="ga-mod-note">${esc(T('Replace swaps this car for another one in the same spot. Remove takes it out of the save.'))}</p>${moveOpen ? gaMoveCtl(file, v, sid) : ''}</div>`;
@@ -12842,7 +13330,8 @@
       return {label: `Vehicle moved (experimental): ${v ? name(v.model) : from}`, value: gaSpotWords(file, from), newValue: gaSpotWords(file, to)}; }),
     ...Object.keys(g.untag || {}).map(k => { const v = (G.vehicles || []).find(x => x.key === k); return {label: `Red tag: ${v ? name(v.model) : k}`, value: 'tagged', newValue: 'cleared'}; }),
     ...Object.keys(g.untrack || {}).map(k => { const v = (G.vehicles || []).find(x => x.key === k); return {label: `Tracker: ${v ? name(v.model) : k}`, value: v?.trackerKind === 'integrated' ? 'standard' : v?.trackerKind || 'advanced', newValue: 'removed'}; }),
-    ...Object.entries(g.specs || {}).map(([k, on]) => { const v = (G.vehicles || []).find(x => x.key === k); return {label: `Police spec: ${v ? name(v.model) : k}`, value: v?.policeSpec ? 'police spec' : 'normal spec', newValue: on ? 'police spec' : 'normal spec'}; }), ...tracker];
+    ...Object.entries(g.specs || {}).map(([k, on]) => { const v = (G.vehicles || []).find(x => x.key === k); return {label: `Police spec: ${v ? name(v.model) : k}`, value: v?.policeSpec ? 'police spec' : 'normal spec', newValue: on ? 'police spec' : 'normal spec'}; }),
+    ...Object.entries(g.trunks || {}).map(([, tr]) => { const v = (G.vehicles || []).find(x => x.guid === tr.guid); return {label: `Trunk: ${v ? v.label : tr.guid}`, value: `${v?.trunk?.size || 0}-slot (${v?.trunk?.slots?.length || 0} items)`, newValue: `${tr.size ?? v?.trunk?.size ?? 0}-slot (${(tr.slots || []).length} items)`}; }), ...tracker];
   }
 
   // what a value in All stats or Save data stands for: a game name (left as it is), or one of Save Garage's own words,
@@ -14664,7 +15153,7 @@
       <p class="note">Collectibles, stunts, shops and more. Pick one, then Teleport here.</p>
       <label class="vh" for="mp3-q">Search places</label><input type="search" id="mp3-q" placeholder="Search places" value="${esc(M.q)}" data-mp3-q autocomplete="off" aria-controls="mp3-results">
       <ul class="mp3-results" id="mp3-results" aria-label="Search results">${mpResults()}</ul>
-      <details class="mp3-layers st3-fold" data-keep="mp3Layers" ${S.keep.mp3Layers ?? true ? 'open' : ''}><summary>${ic('chevron-down')}<span>Show on the map</span> <span class="mp3-shown" id="mp3-shown">${mpShown()}</span></summary>
+      <details class="mp3-layers st3-fold" data-keep="mp3Layers" ${S.keep.mp3Layers ? 'open' : ''}><summary>${ic('chevron-down')}<span>Show on the map</span> <span class="mp3-shown" id="mp3-shown">${mpShown()}</span></summary>
         <div class="mp3-list" id="mp3-list">${mpLayers(s.file)}</div></details>
       <p class="mp3-credit"><span>Map data:</span> <a href="${MP_SOURCE}" target="_blank" rel="noopener noreferrer" data-no-i18n>GTAVIMap by jeanropke${ic('external', 1)}</a></p></div>`;
   }
@@ -15627,7 +16116,7 @@
             <div class="row"><button type="button" class="btn small" data-act="recent-open">${ic('save')}View Recent Saves</button>
               <button type="button" class="btn small quiet" data-act="recent-folder">Open Downloads folder</button></div></div>
           <div class="row"><button class="btn" data-act="go" data-view="edit">Edit more</button></div>
-          <details class="other-save adv st3-fold" data-keep="sendWontLoad" ${S.keep.sendWontLoad || running() ? 'open' : ''}><summary>${ic('chevron-down')}If the save won’t load</summary>
+          <details class="other-save adv st3-fold" data-keep="sendWontLoad" ${S.keep.sendWontLoad ? 'open' : ''}><summary>${ic('chevron-down')}If the save won’t load</summary>
             <div class="adv-body stack"><div class="st3-steps"><ol class="how"><li><strong>Delete the GTA VI save on the PS5 again.</strong>${st3Screen(st3Menu(PS5_MENU_DELETE))}</li>
               <li><strong>Click Put the originals back.</strong><span class="path">This swaps your untouched saves back in.</span></li>
               <li><strong>Send the save to the PS5 again from this page.</strong></li></ol></div>
@@ -17045,6 +17534,7 @@
       d.money[k] = c;
       if (c.stacks) d.stacksOn[k] = true;
       if (c.repair) d.repairOn[k] = true;
+      if (c.from) (d.fromOn ??= {})[k] = c.from;
     }
     for (const c of e.ammo || []) d.ammo[`${c.inv}:${c.idx}`] = c;
     for (const c of e.stats || []) d.stats[`${c.group}:${c.row}`] = c;
@@ -17363,17 +17853,18 @@
       if (bad) { delete d[bucket][key]; mark(cellEl, false, el); renderPending(); renderCounts(); return; }
     }
     const fix = kind === 'money' && repairOn(s.file, key);
-    if (same && !fix) delete d[bucket][key];
+    const frm = kind === 'money' && el.dataset.pendingCard ? fromOn(s.file, key) : 'anonymous';
+    if (same && !fix && frm === 'anonymous') delete d[bucket][key];
     else {
       const base = {value: orig, newValue: same ? orig : newValue, label: el.dataset.label || ''};
       d[bucket][key] = kind === 'stat'
         ? {group: el.dataset.group, row: +el.dataset.row, base: +el.dataset.base, qual: +el.dataset.qual, owner: +el.dataset.owner, ...base}
         : {inv: +el.dataset.inv, idx: +el.dataset.idx, ...base, ...(kind === 'money' && stacksOn(s.file, key) ? {stacks: true} : {}),
-           ...(fix ? {repair: true} : {})};
+           ...(fix ? {repair: true} : {}), ...(frm !== 'anonymous' ? {from: frm} : {})};
     }
     mark(cellEl, !same, el);
     if (kind === 'stat') updateTotal(el);
-    if (kind === 'money') { const f = $(`[data-face="${key}"]`); if (f) f.textContent = '$' + nf.format(same ? orig : newValue); }   // the bank card shows the new balance
+    if (kind === 'money') { const f = $(`[data-face="${key}"]`); if (f) f.textContent = '$' + nf.format(same ? orig : newValue); vcMoneyRefreshKPIs(); }   // the bank card & KPI strip show the new balance
     renderPending();
     renderCounts();
   }
@@ -18116,9 +18607,10 @@
       const g = gaDraft(s.file), list = () => { const m = $('#ga-models'); if (m) m.innerHTML = gaModelList(s, gaPlan(s.file), gaCanAdd(s.file, gaPlan(s.file))); };
       if (a === 'ga-sub') {
         const sub = b.dataset.sub;
-        if (['mine', 'studio', 'add', 'police', 'special', 'props', 'share'].includes(sub)) { S.ga.sub = sub; gaRender(); $(`#ga-tab-${sub}`)?.focus({preventScroll: true}); }
+        if (['mine', 'studio', 'trunks', 'add', 'police', 'special', 'props', 'share'].includes(sub)) { S.ga.sub = sub; gaRender(); $(`#ga-tab-${sub}`)?.focus({preventScroll: true}); }
         return;
       }
+      if (a.startsWith('ga-tr-')) { gaTrunkAct(b); return; }
       if (a.startsWith('ga-pol-')) { gpAct(b); return; }
       if (a === 'ga-exp-goto') { const x = $('#ga-exp'); x?.scrollIntoView({block: 'center', behavior: motionOK() ? 'smooth' : 'auto'}); x?.focus({preventScroll: true}); return; }
       if (a === 'ga-siren-reset') { delete g.sirens[b.dataset.key]; gaTidy(s.file); gaRender(); return; }
@@ -18790,6 +19282,11 @@
       clearTimeout(S.gaMT);
       S.gaMT = setTimeout(() => { const m = $('#ga-mine-body'), s = slotOf(S.slot); if (m && s && S.garage[s.file]) m.innerHTML = gaMineBody(s, gaPlan(s.file)); }, 120);
     }
+    if (el.dataset.gaTrSearch !== undefined) {
+      S.ga.trunkQ = el.value;
+      clearTimeout(S.gaTrT);
+      S.gaTrT = setTimeout(() => gaTrunkRender(), 120);
+    }
     if (el.dataset.find === 'q') {
       S.find.q = el.value; S.find.limit = 150;
       clearTimeout(S.findT);
@@ -18937,11 +19434,13 @@
     if (el.dataset.gpSel !== undefined) gpSelect(el);
     if (el.dataset.geSel !== undefined || el.dataset.geSlot !== undefined || el.dataset.geSirenBar !== undefined || el.dataset.geSirenLivery !== undefined
         || el.dataset.geSirenLights !== undefined || el.dataset.geSirenSound !== undefined) geSelect(el);
+    if (el.dataset.gaTrSize !== undefined || el.dataset.gaTrCqty !== undefined || el.dataset.gaTrCval !== undefined || el.dataset.gaTrSqty !== undefined) gaTrunkChange(el);
     if (el.dataset.gaSpot !== undefined || el.dataset.gaRecord !== undefined || el.dataset.gaPolice !== undefined || el.dataset.gaGive !== undefined || el.dataset.gaExp !== undefined
         || el.dataset.gaSeen !== undefined || el.dataset.gaUp !== undefined || el.dataset.gaTracker !== undefined || el.dataset.gaSirenBar !== undefined || el.dataset.gaSirenLivery !== undefined
         || el.dataset.gaSirenLights !== undefined || el.dataset.gaSirenSound !== undefined || el.dataset.gaOwner !== undefined || el.dataset.gaPickOwner !== undefined
         || el.dataset.gaCall !== undefined || el.dataset.gaCallSlot !== undefined || el.dataset.gaArmed !== undefined || el.dataset.gaMove !== undefined || el.dataset.gaPspec !== undefined) onGarage(el);
     if (el.dataset.stacks && el.type === 'checkbox') onStacks(el);
+    if (el.dataset.pendingFrom) onPendingFrom(el);
     if (el.dataset.edit && el.type === 'checkbox') onEdit(el);
     if (el.dataset.raw && el.type === 'checkbox') onRaw(el);
     if (el.dataset.find === 'varies' || el.dataset.find === 'named' || el.dataset.find === 'game') {
