@@ -73,7 +73,20 @@ if ($event !== 'release') {
 }
 
 $action = strtolower((string)($payload['action'] ?? ''));
-$refreshActions = ['published', 'released', 'edited', 'deleted', 'prereleased', 'created', 'unpublished'];
+$relPayload = is_array($payload['release'] ?? null) ? $payload['release'] : null;
+
+// Ignore draft-release events (gh release create uploads assets while draft=true before publishing)
+if ($relPayload !== null && !empty($relPayload['draft'])) {
+    vc_hook_reply(200, [
+        'ok' => true,
+        'ignored' => true,
+        'reason' => 'draft',
+        'event' => $event,
+        'action' => $action,
+    ]);
+}
+
+$refreshActions = ['published', 'released', 'edited', 'deleted', 'prereleased', 'unpublished'];
 if ($action !== '' && !in_array($action, $refreshActions, true)) {
     vc_hook_reply(200, [
         'ok' => true,
@@ -83,49 +96,63 @@ if ($action !== '' && !in_array($action, $refreshActions, true)) {
     ]);
 }
 
-// 1. Purge old disk cache + signal LiteSpeed Web Server cache purge (if enabled)
-$purged = vc_github_purge_release_cache();
-header('X-LiteSpeed-Purge: *');
-
-// 2. Immediately fetch fresh release list & new ETag from GitHub
-$gh = vc_github_releases(true);
-$latest = is_array($gh['latest'] ?? null) ? $gh['latest'] : [];
-$latestTag = (string)($latest['tag'] ?? '');
-
-// 3. Pre-warm SHA256SUMS.txt cache for the latest release
-$shaText = $latest ? vc_latest_sha256_text($latest) : '';
-
-// 4. Notify IndexNow / Bing on published/released/edited events
-$indexnowOk = null;
-if (in_array($action, ['published', 'released', 'edited', ''], true)) {
-    try {
-        $idx = vc_indexnow_submit();
-        $indexnowOk = !empty($idx['results']['indexnow']['ok']) || !empty($idx['results']['bing']['ok']);
-    } catch (Throwable) {
-        $indexnowOk = false;
-    }
-}
-
-// 5. Record last delivery metadata (never stores secrets)
+// Serialize concurrent published/released deliveries so an older request can never overwrite a newer one
 if (!is_dir(VC_CACHE_DIR)) {
     @mkdir(VC_CACHE_DIR, 0755, true);
 }
-@file_put_contents(
-    VC_CACHE_DIR . DIRECTORY_SEPARATOR . 'webhook_last.json',
-    json_encode([
-        'received_at' => gmdate('c'),
-        'delivery' => $delivery,
-        'event' => $event,
-        'action' => $action,
-        'payload_tag' => (string)($payload['release']['tag_name'] ?? ''),
-        'latest_tag' => $latestTag,
-        'release_count' => (int)($gh['release_count'] ?? 0),
-        'purged_files' => $purged,
-        'sha256_warmed' => ($shaText !== ''),
-        'indexnow_ok' => $indexnowOk,
-    ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES),
-    LOCK_EX
-);
+$lockFp = @fopen(VC_CACHE_DIR . DIRECTORY_SEPARATOR . 'webhook.lock', 'c+');
+if ($lockFp) {
+    @flock($lockFp, LOCK_EX);
+}
+
+try {
+    // 1. Purge old disk cache + signal LiteSpeed Web Server cache purge (if enabled)
+    $purged = vc_github_purge_release_cache();
+    header('X-LiteSpeed-Purge: *');
+
+    // 2. Immediately fetch fresh release list (retrying once if REST API lags, or merging signed payload directly)
+    $gh = vc_github_apply_webhook_release($action === 'deleted' || $action === 'unpublished' ? null : $relPayload);
+    $latest = is_array($gh['latest'] ?? null) ? $gh['latest'] : [];
+    $latestTag = (string)($latest['tag'] ?? '');
+
+    // 3. Pre-warm SHA256SUMS.txt cache for the latest release
+    $shaText = $latest ? vc_latest_sha256_text($latest) : '';
+
+    // 4. Notify IndexNow / Bing on published/released/edited events
+    $indexnowOk = null;
+    if (in_array($action, ['published', 'released', 'edited', ''], true)) {
+        try {
+            $idx = vc_indexnow_submit();
+            $indexnowOk = !empty($idx['results']['indexnow']['ok']) || !empty($idx['results']['bing']['ok']);
+        } catch (Throwable) {
+            $indexnowOk = false;
+        }
+    }
+
+    // 5. Record last delivery metadata (never stores secrets)
+    @file_put_contents(
+        VC_CACHE_DIR . DIRECTORY_SEPARATOR . 'webhook_last.json',
+        json_encode([
+            'received_at' => gmdate('c'),
+            'delivery' => $delivery,
+            'event' => $event,
+            'action' => $action,
+            'payload_tag' => (string)($relPayload['tag_name'] ?? ''),
+            'latest_tag' => $latestTag,
+            'release_count' => (int)($gh['release_count'] ?? 0),
+            'purged_files' => $purged,
+            'cache_mode' => (string)($gh['cache_mode'] ?? ''),
+            'sha256_warmed' => ($shaText !== ''),
+            'indexnow_ok' => $indexnowOk,
+        ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES),
+        LOCK_EX
+    );
+} finally {
+    if ($lockFp) {
+        @flock($lockFp, LOCK_UN);
+        @fclose($lockFp);
+    }
+}
 
 vc_hook_reply(200, [
     'ok' => true,

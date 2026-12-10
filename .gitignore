@@ -22,4 +22,5 @@ FTP/
 website/includes/webhook_secret.php
 # website runtime cache & temp saves
 website/cache/*.json
+website/cache/*.lock
 website/cache/tmp_saves/

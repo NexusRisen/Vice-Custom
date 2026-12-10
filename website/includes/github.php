@@ -7,6 +7,91 @@ require_once __DIR__ . '/config.php';
  * Live GitHub Releases & Repo Metadata Integration for NexusRisen/Vice-Custom.
  * Cached atomically on disk with stale fallback so pages always render instantly.
  */
+function vc_normalize_github_release(array $rel): array
+{
+    $tag = (string)($rel['tag_name'] ?? '');
+    $ver = ltrim($tag, 'vV');
+    $installer = null;
+    $portable = null;
+    $checksums = null;
+    $signature = null;
+    $assets = [];
+    $relDownloads = 0;
+
+    foreach (($rel['assets'] ?? []) as $a) {
+        $name = (string)($a['name'] ?? '');
+        $dl = (int)($a['download_count'] ?? 0);
+        $item = [
+            'name' => $name,
+            'url' => (string)($a['browser_download_url'] ?? ''),
+            'size' => (int)($a['size'] ?? 0),
+            'downloads' => $dl,
+        ];
+        $assets[] = $item;
+        $low = strtolower($name);
+        if (str_ends_with($low, 'setup.exe') || (str_ends_with($low, '.exe') && $installer === null)) {
+            $installer = $item;
+            $relDownloads += $dl;
+        } elseif (str_ends_with($low, '.zip')) {
+            $portable = $item;
+            $relDownloads += $dl;
+        } elseif ($low === 'sha256sums.txt') {
+            $checksums = $item;
+        } elseif ($low === 'sha256sums.txt.sig') {
+            $signature = $item;
+        }
+    }
+
+    return [
+        'tag' => $tag,
+        'version' => $ver ?: $tag,
+        'name' => (string)(($rel['name'] ?? '') ?: ('Vice Custom ' . $tag)),
+        'published_at' => (string)($rel['published_at'] ?? ''),
+        'prerelease' => !empty($rel['prerelease']),
+        'html_url' => (string)($rel['html_url'] ?? VC_GITHUB_RELEASES_URL),
+        'body' => (string)($rel['body'] ?? ''),
+        'installer' => $installer,
+        'portable' => $portable,
+        'checksums' => $checksums,
+        'signature' => $signature,
+        'assets' => $assets,
+        'downloads' => $relDownloads,
+    ];
+}
+
+function vc_github_apply_webhook_release(?array $relPayload = null): array
+{
+    vc_github_purge_release_cache();
+    $gh = vc_github_releases(true);
+    $wantTag = (is_array($relPayload) && empty($relPayload['draft'])) ? (string)($relPayload['tag_name'] ?? '') : '';
+
+    // GitHub's /releases REST endpoint can lag ~200-800ms behind the webhook delivery; retry once if needed
+    if ($wantTag !== '' && (string)($gh['latest']['tag'] ?? '') !== $wantTag) {
+        usleep(700000);
+        vc_github_purge_release_cache();
+        $gh = vc_github_releases(true);
+    }
+
+    // If REST API still hasn't propagated, merge the authoritative signed webhook payload directly so updates are truly instant
+    if ($wantTag !== '' && (string)($gh['latest']['tag'] ?? '') !== $wantTag) {
+        $norm = vc_normalize_github_release($relPayload);
+        $existing = array_values(array_filter(
+            is_array($gh['releases'] ?? null) ? $gh['releases'] : [],
+            static fn($r) => (string)($r['tag'] ?? '') !== $wantTag
+        ));
+        array_unshift($existing, $norm);
+        $gh['latest'] = $norm;
+        $gh['releases'] = $existing;
+        $gh['release_count'] = count($existing);
+        $gh['fetched_at'] = gmdate('c');
+        $gh['checked_at'] = gmdate('c');
+        $gh['cache_mode'] = 'webhook_payload';
+        vc_cache_write_raw('github_releases_v1', $gh, ['etag' => '']);
+    }
+
+    return $gh;
+}
+
 function vc_github_purge_release_cache(): int
 {
     $removed = 0;
@@ -129,55 +214,9 @@ function vc_github_releases(bool $forceRefresh = false): array
         if (!empty($rel['draft'])) {
             continue;
         }
-        $tag = (string)($rel['tag_name'] ?? '');
-        $ver = ltrim($tag, 'vV');
-        $installer = null;
-        $portable = null;
-        $checksums = null;
-        $signature = null;
-        $assets = [];
-        $relDownloads = 0;
-
-        foreach (($rel['assets'] ?? []) as $a) {
-            $name = (string)($a['name'] ?? '');
-            $dl = (int)($a['download_count'] ?? 0);
-            $item = [
-                'name' => $name,
-                'url' => (string)($a['browser_download_url'] ?? ''),
-                'size' => (int)($a['size'] ?? 0),
-                'downloads' => $dl,
-            ];
-            $assets[] = $item;
-            $low = strtolower($name);
-            if (str_ends_with($low, 'setup.exe') || (str_ends_with($low, '.exe') && $installer === null)) {
-                $installer = $item;
-                $relDownloads += $dl;
-            } elseif (str_ends_with($low, '.zip')) {
-                $portable = $item;
-                $relDownloads += $dl;
-            } elseif ($low === 'sha256sums.txt') {
-                $checksums = $item;
-            } elseif ($low === 'sha256sums.txt.sig') {
-                $signature = $item;
-            }
-        }
-        $totalDownloads += $relDownloads;
-
-        $releases[] = [
-            'tag' => $tag,
-            'version' => $ver ?: $tag,
-            'name' => (string)($rel['name'] ?: ('Vice Custom ' . $tag)),
-            'published_at' => (string)($rel['published_at'] ?? ''),
-            'prerelease' => !empty($rel['prerelease']),
-            'html_url' => (string)($rel['html_url'] ?? VC_GITHUB_RELEASES_URL),
-            'body' => (string)($rel['body'] ?? ''),
-            'installer' => $installer,
-            'portable' => $portable,
-            'checksums' => $checksums,
-            'signature' => $signature,
-            'assets' => $assets,
-            'downloads' => $relDownloads,
-        ];
+        $norm = vc_normalize_github_release($rel);
+        $totalDownloads += (int)$norm['downloads'];
+        $releases[] = $norm;
     }
 
     if (empty($releases)) {
