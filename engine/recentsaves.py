@@ -36,10 +36,27 @@ PLATFORM_TAGS = {
 
 
 def downloads_root(override=None):
-    """Folder inside the user's Downloads directory where dated save copies are mirrored."""
+    """Folder inside the user's Downloads directory where dated save copies are mirrored (Windows, macOS & Linux XDG)."""
     if override is not None:
         return Path(override)
-    return Path.home() / 'Downloads' / DOWNLOADS_SUBDIR
+    home = Path.home()
+    dl_base = home / 'Downloads'
+    if hasattr(Path, 'home') and not dl_base.exists():
+        # Respect localized Linux XDG_DOWNLOAD_DIR (e.g. ~/Descargas, ~/Téléchargements) when defined
+        import os
+        xdg_cfg = Path(os.environ.get('XDG_CONFIG_HOME') or (home / '.config')) / 'user-dirs.dirs'
+        if xdg_cfg.is_file():
+            try:
+                for line in xdg_cfg.read_text(encoding='utf-8', errors='ignore').splitlines():
+                    m = re.match(r'^\s*XDG_DOWNLOAD_DIR\s*=\s*"([^"]+)"', line)
+                    if m:
+                        raw_dir = m.group(1).replace('$HOME', str(home))
+                        if raw_dir:
+                            dl_base = Path(raw_dir)
+                            break
+            except OSError:
+                pass
+    return dl_base / DOWNLOADS_SUBDIR
 
 
 def _safe_inside(target, root):

@@ -241,8 +241,24 @@ def build_release(out_dir: Path, sign: bool = True):
     setup_sha = hashlib.sha256(setup_path.read_bytes()).hexdigest()
     print(f'Packaged {setup_path.name}: {setup_path.stat().st_size:,} bytes (SHA-256 {setup_sha[:16]}...)')
 
-    # 9. Write SHA256SUMS.txt covering both release artifacts and Ed25519-sign
-    sums = f'{setup_sha}  {setup_name}\n{zip_sha}  {zip_name}\n'
+    # 9. Include any cross-platform macOS / Linux release artifacts (from build_out/cross_artifacts or local macOS packager)
+    entries = [
+        (setup_sha, setup_name),
+        (zip_sha, zip_name),
+    ]
+    cross_dir = ROOT / 'build_out' / 'cross_artifacts'
+    if cross_dir.is_dir():
+        for extra in sorted(cross_dir.glob(f'ViceCustom-{version}-*')):
+            if not extra.is_file() or extra.name in (setup_name, zip_name):
+                continue
+            dst = out_dir / extra.name
+            shutil.copy2(extra, dst)
+            esh = hashlib.sha256(dst.read_bytes()).hexdigest()
+            entries.append((esh, dst.name))
+            print(f'Included cross-platform artifact {dst.name}: {dst.stat().st_size:,} bytes (SHA-256 {esh[:16]}...)')
+
+    # 10. Write unified SHA256SUMS.txt covering all release artifacts and Ed25519-sign
+    sums = ''.join(f'{h}  {n}\n' for h, n in entries)
     (out_dir / 'SHA256SUMS.txt').write_text(sums, encoding='utf-8', newline='\n')
 
     if sign:

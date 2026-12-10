@@ -1,30 +1,96 @@
 #!/bin/bash
-# Builds build_out/dist/SaveGarage.app and build_out/dist/SaveGarage-macos.zip for the CPU of the Mac that runs it.
+# Builds Vice Custom.app and ViceCustom-<version>-macos-<arch>.dmg on a Mac (Apple Silicon or Intel).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
 PY="${PYTHON:-python3}"
+VERSION=$("$PY" -c "import re; print(re.search(r\"VERSION = '([^']+)'\", open('engine/app.py', encoding='utf-8').read()).group(1))")
+ARCH="$(uname -m)"
+[ "$ARCH" = "arm64" ] || ARCH="x64"
+OUT="${OUT:-$ROOT/build_out/release}"
+mkdir -p "$OUT"
+
 [ -x .venv/bin/python ] || "$PY" -m venv .venv
+.venv/bin/pip install -q --upgrade pip
 .venv/bin/pip install -q -r requirements.txt pyinstaller
 
-.venv/bin/python -m PyInstaller "$ROOT/engine/main.py" --name SaveGarage --windowed --onedir --noconfirm --clean \
-  --icon "$ROOT/assets/icon.icns" --osx-bundle-identifier io.github.nothgm.savegarage \
+# Auto-discover all Python modules in engine/ and vendor/poc/
+HIDDEN_ARGS=()
+while IFS= read -r mod; do
+  [ -n "$mod" ] && HIDDEN_ARGS+=(--hidden-import "$mod")
+done < <(.venv/bin/python - <<'PY'
+from pathlib import Path
+
+mods = set([
+    'sqlite3', 'ipaddress', 'select', 'uuid', 'hashlib', 'tempfile',
+    'argparse', 'contextlib', 'stat', 'zipfile', 'tarfile', 'secrets',
+    'runpy', 'urllib.parse', 'urllib.request', 'webbrowser', 'fcntl',
+    'mimetypes', 'queue', 'filecmp', 'struct', 'math', 'atexit',
+])
+root = Path('.')
+for p in (root / 'engine').glob('*.py'):
+    if p.name != '__init__.py':
+        mods.add(p.stem)
+for p in (root / 'engine' / 'workers').glob('*.py'):
+    if p.name != '__init__.py':
+        mods.add(p.stem)
+for p in (root / 'vendor' / 'poc').glob('*.py'):
+    if p.name != '__init__.py':
+        mods.add('poc.' + p.stem)
+for m in sorted(mods):
+    print(m)
+PY
+)
+
+.venv/bin/python -m PyInstaller "$ROOT/engine/main.py" \
+  --name "Vice Custom" --windowed --onedir --noconfirm --clean \
+  --icon "$ROOT/assets/icon.icns" \
+  --osx-bundle-identifier net.vicecustom.app \
   --distpath build_out/dist --workpath build_out/work --specpath build_out \
-  --paths "$ROOT/engine" \
-  --add-data "$ROOT/vendor:vendor" --add-data "$ROOT/ui:ui" --add-data "$ROOT/engine/workers:engine/workers" \
-  --add-data "$ROOT/LICENSE:." --add-data "$ROOT/CREDITS.md:." --add-data "$ROOT/README.md:." \
-  --hidden-import app --hidden-import money --hidden-import garlic --hidden-import savedit --hidden-import statnames \
-  --hidden-import sqlite3 --hidden-import ipaddress --hidden-import select --hidden-import uuid --hidden-import hashlib \
-  --hidden-import tempfile --hidden-import argparse --hidden-import contextlib --hidden-import stat --hidden-import zipfile \
-  --hidden-import runpy --hidden-import urllib.parse \
+  --paths "$ROOT/engine" --paths "$ROOT/engine/workers" --paths "$ROOT/vendor" \
+  --add-data "$ROOT/vendor:vendor" \
+  --add-data "$ROOT/ui:ui" \
+  --add-data "$ROOT/docs:docs" \
+  --add-data "$ROOT/engine/workers:engine/workers" \
+  --add-data "$ROOT/LICENSE:." \
+  --add-data "$ROOT/NOTICE:." \
+  --add-data "$ROOT/CREDITS.md:." \
+  --add-data "$ROOT/README.md:." \
+  "${HIDDEN_ARGS[@]}" \
   --collect-all cryptography --collect-all psutil
 
-APP=build_out/dist/SaveGarage.app
+APP="$ROOT/build_out/dist/Vice Custom.app"
 PLIST="$APP/Contents/Info.plist"
-# The UI lives in the browser, so no Dock icon; macOS asks before the app reaches the PS5 on the local network.
-plutil -replace LSUIElement -bool true "$PLIST"
-plutil -replace NSLocalNetworkUsageDescription -string "Finds your PS5 and moves your save over your home network." "$PLIST"
+plutil -replace CFBundleShortVersionString -string "$VERSION" "$PLIST"
+plutil -replace CFBundleVersion -string "$VERSION" "$PLIST"
+plutil -replace NSHighResolutionCapable -bool true "$PLIST"
+plutil -replace LSUIElement -bool false "$PLIST"
+plutil -replace NSLocalNetworkUsageDescription -string "Vice Custom finds your PS5 and transfers your GTA VI story save over your home network." "$PLIST"
+
 codesign --force --deep --sign - "$APP"
-rm -f build_out/dist/SaveGarage-macos.zip
-ditto -c -k --keepParent "$APP" build_out/dist/SaveGarage-macos.zip
-echo "Built $APP"
+
+# Stage drag-to-Applications DMG
+DMG_STAGE="$ROOT/build_out/dmg_stage"
+rm -rf "$DMG_STAGE"
+mkdir -p "$DMG_STAGE"
+cp -R "$APP" "$DMG_STAGE/"
+ln -s /Applications "$DMG_STAGE/Applications"
+cat > "$DMG_STAGE/README.txt" <<TXT
+Vice Custom $VERSION for macOS ($ARCH)
+
+1. Drag "Vice Custom.app" into Applications.
+2. Open Vice Custom from Applications.
+   If macOS says the developer cannot be verified, right-click Vice Custom.app, click Open, then click Open again.
+   (Or run once in Terminal: xattr -dr com.apple.quarantine "/Applications/Vice Custom.app")
+3. Allow Local Network access when macOS prompts so your PS5 can connect.
+
+Note: For automatic in-app updates, you can also use ViceCustom-$VERSION-macos.zip (universal Apple Silicon + Intel).
+Support (Discord only): https://discord.gg/vicecustom
+Website: https://vicecustom.net
+TXT
+
+DMG="$OUT/ViceCustom-$VERSION-macos-$ARCH.dmg"
+rm -f "$DMG"
+hdiutil create -volname "Vice Custom $VERSION" -srcfolder "$DMG_STAGE" -ov -format UDZO "$DMG"
+rm -rf "$DMG_STAGE"
+echo "Built $DMG ($(stat -f%z "$DMG" 2>/dev/null || wc -c < "$DMG") bytes)"

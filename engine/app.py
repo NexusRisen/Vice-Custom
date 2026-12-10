@@ -65,7 +65,7 @@ elif os.name == 'nt':
     GT_DIR = Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
 else:
     GT_DIR = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'garlic-transfer'
-VERSION = '1.1.12'
+VERSION = '1.1.13'
 PORT = int(os.environ.get('SAVEGARAGE_PORT', '7283'))          # 7283 spells SAVE on a phone keypad
 # The UI listens on this computer only unless SAVEGARAGE_HOST says otherwise. SAVEGARAGE_ALLOW lists the client
 # networks that may use the UI and API (default: this computer). The Host and Origin checks below also accept
@@ -969,11 +969,25 @@ def failover_state():
 
 # ---------------- steps ----------------
 def local_ipv4s():
-    """(IP, broadcast) for each local interface. On macOS gethostbyname_ex often returns only 127.0.0.1, so read ifconfig."""
+    """(IP, broadcast) for each local IPv4 interface on Windows, macOS, and Linux.
+    Uses psutil first because gethostbyname_ex often returns only 127.0.0.1 / 127.0.1.1 on macOS and Linux."""
+    import socket
+    out, seen = [], set()
+    try:
+        import psutil
+        for addrs in psutil.net_if_addrs().values():
+            for a in addrs:
+                if a.family == socket.AF_INET and a.address and a.address not in seen:
+                    seen.add(a.address)
+                    bc = a.broadcast or (a.address.rsplit('.', 1)[0] + '.255')
+                    out.append((a.address, bc))
+    except Exception:
+        pass
+    if out:
+        return out
     if MAC:
         txt = subprocess.run(['/sbin/ifconfig'], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=5).stdout
         return re.findall(r'inet (\d+\.\d+\.\d+\.\d+) netmask \S+ broadcast (\d+\.\d+\.\d+\.\d+)', txt)
-    import socket
     return [(ip, ip.rsplit('.', 1)[0] + '.255') for ip in set(socket.gethostbyname_ex(socket.gethostname())[2])]
 
 
@@ -1590,7 +1604,15 @@ def open_folder_in_os(path_target):
         elif MAC:
             subprocess.Popen(['open', '-R', str(p)] if p.is_file() else ['open', str(p)])
         else:
-            subprocess.Popen(['xdg-open', str(p.parent if p.is_file() else p)])
+            env = None
+            if sys.platform.startswith('linux') and getattr(sys, 'frozen', False):
+                env = dict(os.environ)
+                orig = env.get('LD_LIBRARY_PATH_ORIG')
+                if orig:
+                    env['LD_LIBRARY_PATH'] = orig
+                else:
+                    env.pop('LD_LIBRARY_PATH', None)
+            subprocess.Popen(['xdg-open', str(p.parent if p.is_file() else p)], env=env)
     except OSError as e:
         raise Fail('internal', str(e)[:160])
 
@@ -6223,7 +6245,7 @@ def main():
         print('Using the worker key in %s (development and tests only).' % garlic.DEV_KEY_ENV, flush=True)
     if os.environ.get('SAVEGARAGE_LIFELINE') == 'stdin':   # a desktop app owns this service: it ends with the app
         threading.Thread(target=lifeline_watch, daemon=True).start()
-    elif DESKTOP and (MAC or os.name == 'nt'):     # desktop builds: quit when the page has been gone a while
+    elif DESKTOP and (MAC or os.name == 'nt' or open_ui):     # desktop builds: quit when the page has been gone a while
         threading.Thread(target=idle_watch, daemon=True).start()
     if open_ui:
         open_browser(url)

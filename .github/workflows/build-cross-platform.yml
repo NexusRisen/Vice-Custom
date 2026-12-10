@@ -1,0 +1,129 @@
+name: Build Linux & macOS Releases
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Branch or tag to build (optional)'
+        required: false
+        default: ''
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  build-linux:
+    name: Linux x64 (PyInstaller)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Vice Custom
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Build Linux x64 tar.gz
+        run: |
+          chmod +x scripts/build_linux.sh
+          OUT="$GITHUB_WORKSPACE/build_out/release" ./scripts/build_linux.sh
+
+      - name: Verify Linux binary and auto-updater contract
+        run: |
+          .venv/bin/python - <<'PY'
+          import pathlib, subprocess, sys, tempfile
+          sys.path.insert(0, 'engine')
+          import updater
+
+          rel = pathlib.Path('build_out/release')
+          tars = list(rel.glob('ViceCustom-*-linux-x64.tar.gz'))
+          assert len(tars) == 1, f'Expected 1 linux tar.gz, found {tars}'
+          tar_path = tars[0]
+          ver = updater.app_version('.')
+          assert ver, 'Could not read app version'
+
+          # 1. Verify updater.unpack + updater.check_package accept the exact archive
+          with tempfile.TemporaryDirectory() as td:
+              files, skipped = updater.unpack(tar_path, td, 'tar')
+              build = updater.check_package(pathlib.Path(td) / 'ViceCustom', 'linux', ver, files, skipped)
+              print('Updater check_package OK:', build['flavour'], build['version'], len(files), 'files')
+
+              # 2. Verify extracted Linux binary boots --help and imports core modules
+              exe = pathlib.Path(td) / 'ViceCustom' / 'ViceCustom'
+              r = subprocess.run([str(exe), '--help'], capture_output=True, text=True, timeout=30)
+              assert r.returncode == 0 and 'vicecustom' in r.stdout.lower(), f'--help failed: {r.stdout} {r.stderr}'
+              r2 = subprocess.run([str(exe), '--mod', 'magstyles'], capture_output=True, text=True, timeout=30)
+              assert r2.returncode == 0, f'magstyles failed: {r2.stdout} {r2.stderr}'
+              print('Linux binary boot + module check OK!')
+          PY
+
+      - name: Upload Linux x64 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vicecustom-linux-x64
+          path: build_out/release/ViceCustom-*-linux-x64.tar.gz
+          if-no-files-found: error
+
+  build-macos:
+    name: macOS (Universal ZIP + Apple Silicon DMG)
+    runs-on: macos-latest
+    steps:
+      - name: Checkout Vice Custom
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Build macOS Universal ZIP (Apple Silicon & Intel)
+        run: |
+          python3 scripts/package_vicecustom_macos.py "$GITHUB_WORKSPACE/build_out/release"
+
+      - name: Build macOS Native App DMG
+        run: |
+          chmod +x scripts/build_macos.sh
+          OUT="$GITHUB_WORKSPACE/build_out/release" ./scripts/build_macos.sh
+
+      - name: Verify macOS packages and auto-updater contract
+        run: |
+          python3 - <<'PY'
+          import pathlib, subprocess, sys, tempfile
+          sys.path.insert(0, 'engine')
+          import updater
+
+          rel = pathlib.Path('build_out/release')
+          zips = list(rel.glob('ViceCustom-*-macos.zip'))
+          dmgs = list(rel.glob('ViceCustom-*-macos-*.dmg'))
+          assert len(zips) == 1, f'Expected 1 macos.zip, found {zips}'
+          assert len(dmgs) == 1, f'Expected 1 macos dmg, found {dmgs}'
+          ver = updater.app_version('.')
+
+          with tempfile.TemporaryDirectory() as td:
+              files, skipped = updater.unpack(zips[0], td, 'zip')
+              build = updater.check_package(pathlib.Path(td) / 'ViceCustom', 'macos', ver, files, skipped)
+              cmd = pathlib.Path(td) / 'ViceCustom' / 'Start Vice Custom.command'
+              assert cmd.stat().st_mode & 0o111, 'Start Vice Custom.command is not executable!'
+              r = subprocess.run(['bash', '-n', str(cmd)], capture_output=True, text=True)
+              assert r.returncode == 0, f'bash -n failed: {r.stderr}'
+              print('macOS Universal ZIP updater + bash syntax check OK:', build['flavour'], build['version'])
+
+          # Verify built .app binary boots --help on macOS
+          app_bin = pathlib.Path('build_out/dist/Vice Custom.app/Contents/MacOS/Vice Custom')
+          r2 = subprocess.run([str(app_bin), '--help'], capture_output=True, text=True, timeout=30)
+          assert r2.returncode == 0 and 'vicecustom' in r2.stdout.lower(), f'macOS app --help failed: {r2.stdout} {r2.stderr}'
+          print('macOS .app binary boot OK! DMG:', dmgs[0].name, dmgs[0].stat().st_size, 'bytes')
+          PY
+
+      - name: Upload macOS artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: vicecustom-macos
+          path: |
+            build_out/release/ViceCustom-*-macos.zip
+            build_out/release/ViceCustom-*-macos-*.dmg
+          if-no-files-found: error
