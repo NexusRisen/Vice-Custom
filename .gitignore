@@ -17,8 +17,9 @@ screenshots/
 relay.token
 # local checkouts or downloads of the external hash database
 gta6-hash-database*/
-# local FTP files
+# local FTP files & server-only secrets
 FTP/
+website/includes/webhook_secret.php
 # website runtime cache & temp saves
 website/cache/*.json
 website/cache/tmp_saves/

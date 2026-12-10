@@ -7,7 +7,23 @@ require_once __DIR__ . '/config.php';
  * Live GitHub Releases & Repo Metadata Integration for NexusRisen/Vice-Custom.
  * Cached atomically on disk with stale fallback so pages always render instantly.
  */
-function vc_github_releases(): array
+function vc_github_purge_release_cache(): int
+{
+    $removed = 0;
+    if (vc_cache_forget('github_releases_v1')) {
+        $removed++;
+    }
+    if (is_dir(VC_CACHE_DIR)) {
+        foreach (@glob(VC_CACHE_DIR . DIRECTORY_SEPARATOR . 'sha256_*.json') ?: [] as $f) {
+            if (is_file($f) && @unlink($f)) {
+                $removed++;
+            }
+        }
+    }
+    return $removed;
+}
+
+function vc_github_releases(bool $forceRefresh = false): array
 {
     $fallback = [
         'repo' => [
@@ -58,103 +74,135 @@ function vc_github_releases(): array
         'fetched_at' => gmdate('c'),
     ];
 
-    return vc_cache_remember('github_releases_v1', VC_GITHUB_CACHE_TTL, static function (): ?array {
-        $relRes = vc_http_get('https://api.github.com/repos/' . VC_GITHUB_OWNER . '/' . VC_GITHUB_REPO . '/releases?per_page=20', 8, [
-            'Accept: application/vnd.github+json',
-            'X-GitHub-Api-Version: 2022-11-28',
-        ]);
-        if (!$relRes['ok']) {
-            return null;
+    $cacheKey = 'github_releases_v1';
+    $cached = vc_cache_read_raw($cacheKey);
+    $stale = (is_array($cached) && is_array($cached['data'] ?? null)) ? $cached['data'] : null;
+    $cachedEtag = (is_array($cached) && is_string($cached['etag'] ?? null)) ? $cached['etag'] : '';
+
+    if (!$forceRefresh && $stale !== null && (time() - (int)$cached['_cached_at']) < VC_GITHUB_CACHE_TTL) {
+        return $stale;
+    }
+
+    $reqHeaders = [
+        'Accept: application/vnd.github+json',
+        'X-GitHub-Api-Version: 2022-11-28',
+    ];
+    if (!$forceRefresh && $cachedEtag !== '' && $stale !== null) {
+        $reqHeaders[] = 'If-None-Match: ' . $cachedEtag;
+    }
+
+    $relRes = vc_http_get(
+        'https://api.github.com/repos/' . VC_GITHUB_OWNER . '/' . VC_GITHUB_REPO . '/releases?per_page=20',
+        8,
+        $reqHeaders
+    );
+
+    // GitHub 304 Not Modified does NOT count against the 60 req/hr unauthenticated rate limit!
+    if (!empty($relRes['not_modified']) && $stale !== null) {
+        $stale['checked_at'] = gmdate('c');
+        $stale['cache_mode'] = 'etag_304';
+        vc_cache_write_raw($cacheKey, $stale, ['etag' => $cachedEtag]);
+        return $stale;
+    }
+
+    if (!$relRes['ok']) {
+        return $stale ?? $fallback;
+    }
+
+    $rawReleases = json_decode($relRes['body'], true);
+    if (!is_array($rawReleases) || empty($rawReleases)) {
+        return $stale ?? $fallback;
+    }
+
+    $newEtag = (string)($relRes['headers']['etag'] ?? $cachedEtag);
+
+    $repoRes = vc_http_get('https://api.github.com/repos/' . VC_GITHUB_OWNER . '/' . VC_GITHUB_REPO, 6, [
+        'Accept: application/vnd.github+json',
+        'X-GitHub-Api-Version: 2022-11-28',
+    ]);
+    $repoRaw = $repoRes['ok'] ? (json_decode($repoRes['body'], true) ?: []) : [];
+
+    $releases = [];
+    $totalDownloads = 0;
+
+    foreach ($rawReleases as $rel) {
+        if (!empty($rel['draft'])) {
+            continue;
         }
-        $rawReleases = json_decode($relRes['body'], true);
-        if (!is_array($rawReleases) || empty($rawReleases)) {
-            return null;
-        }
+        $tag = (string)($rel['tag_name'] ?? '');
+        $ver = ltrim($tag, 'vV');
+        $installer = null;
+        $portable = null;
+        $checksums = null;
+        $signature = null;
+        $assets = [];
+        $relDownloads = 0;
 
-        $repoRes = vc_http_get('https://api.github.com/repos/' . VC_GITHUB_OWNER . '/' . VC_GITHUB_REPO, 6, [
-            'Accept: application/vnd.github+json',
-            'X-GitHub-Api-Version: 2022-11-28',
-        ]);
-        $repoRaw = $repoRes['ok'] ? (json_decode($repoRes['body'], true) ?: []) : [];
-
-        $releases = [];
-        $totalDownloads = 0;
-
-        foreach ($rawReleases as $rel) {
-            if (!empty($rel['draft'])) {
-                continue;
-            }
-            $tag = (string)($rel['tag_name'] ?? '');
-            $ver = ltrim($tag, 'vV');
-            $installer = null;
-            $portable = null;
-            $checksums = null;
-            $signature = null;
-            $assets = [];
-            $relDownloads = 0;
-
-            foreach (($rel['assets'] ?? []) as $a) {
-                $name = (string)($a['name'] ?? '');
-                $dl = (int)($a['download_count'] ?? 0);
-                $item = [
-                    'name' => $name,
-                    'url' => (string)($a['browser_download_url'] ?? ''),
-                    'size' => (int)($a['size'] ?? 0),
-                    'downloads' => $dl,
-                ];
-                $assets[] = $item;
-                $low = strtolower($name);
-                if (str_ends_with($low, 'setup.exe') || (str_ends_with($low, '.exe') && $installer === null)) {
-                    $installer = $item;
-                    $relDownloads += $dl;
-                } elseif (str_ends_with($low, '.zip')) {
-                    $portable = $item;
-                    $relDownloads += $dl;
-                } elseif ($low === 'sha256sums.txt') {
-                    $checksums = $item;
-                } elseif ($low === 'sha256sums.txt.sig') {
-                    $signature = $item;
-                }
-            }
-            $totalDownloads += $relDownloads;
-
-            $releases[] = [
-                'tag' => $tag,
-                'version' => $ver ?: $tag,
-                'name' => (string)($rel['name'] ?: ('Vice Custom ' . $tag)),
-                'published_at' => (string)($rel['published_at'] ?? ''),
-                'prerelease' => !empty($rel['prerelease']),
-                'html_url' => (string)($rel['html_url'] ?? VC_GITHUB_RELEASES_URL),
-                'body' => (string)($rel['body'] ?? ''),
-                'installer' => $installer,
-                'portable' => $portable,
-                'checksums' => $checksums,
-                'signature' => $signature,
-                'assets' => $assets,
-                'downloads' => $relDownloads,
+        foreach (($rel['assets'] ?? []) as $a) {
+            $name = (string)($a['name'] ?? '');
+            $dl = (int)($a['download_count'] ?? 0);
+            $item = [
+                'name' => $name,
+                'url' => (string)($a['browser_download_url'] ?? ''),
+                'size' => (int)($a['size'] ?? 0),
+                'downloads' => $dl,
             ];
+            $assets[] = $item;
+            $low = strtolower($name);
+            if (str_ends_with($low, 'setup.exe') || (str_ends_with($low, '.exe') && $installer === null)) {
+                $installer = $item;
+                $relDownloads += $dl;
+            } elseif (str_ends_with($low, '.zip')) {
+                $portable = $item;
+                $relDownloads += $dl;
+            } elseif ($low === 'sha256sums.txt') {
+                $checksums = $item;
+            } elseif ($low === 'sha256sums.txt.sig') {
+                $signature = $item;
+            }
         }
+        $totalDownloads += $relDownloads;
 
-        if (empty($releases)) {
-            return null;
-        }
-
-        return [
-            'repo' => [
-                'full_name' => (string)($repoRaw['full_name'] ?? (VC_GITHUB_OWNER . '/' . VC_GITHUB_REPO)),
-                'stars' => (int)($repoRaw['stargazers_count'] ?? 0),
-                'forks' => (int)($repoRaw['forks_count'] ?? 0),
-                'open_issues' => (int)($repoRaw['open_issues_count'] ?? 0),
-                'license' => (string)($repoRaw['license']['spdx_id'] ?? 'GPL-3.0'),
-                'html_url' => (string)($repoRaw['html_url'] ?? VC_GITHUB_URL),
-            ],
-            'latest' => $releases[0],
-            'releases' => $releases,
-            'total_downloads' => $totalDownloads,
-            'release_count' => count($releases),
-            'fetched_at' => gmdate('c'),
+        $releases[] = [
+            'tag' => $tag,
+            'version' => $ver ?: $tag,
+            'name' => (string)($rel['name'] ?: ('Vice Custom ' . $tag)),
+            'published_at' => (string)($rel['published_at'] ?? ''),
+            'prerelease' => !empty($rel['prerelease']),
+            'html_url' => (string)($rel['html_url'] ?? VC_GITHUB_RELEASES_URL),
+            'body' => (string)($rel['body'] ?? ''),
+            'installer' => $installer,
+            'portable' => $portable,
+            'checksums' => $checksums,
+            'signature' => $signature,
+            'assets' => $assets,
+            'downloads' => $relDownloads,
         ];
-    }, $fallback);
+    }
+
+    if (empty($releases)) {
+        return $stale ?? $fallback;
+    }
+
+    $fresh = [
+        'repo' => [
+            'full_name' => (string)($repoRaw['full_name'] ?? (VC_GITHUB_OWNER . '/' . VC_GITHUB_REPO)),
+            'stars' => (int)($repoRaw['stargazers_count'] ?? ($stale['repo']['stars'] ?? 0)),
+            'forks' => (int)($repoRaw['forks_count'] ?? ($stale['repo']['forks'] ?? 0)),
+            'open_issues' => (int)($repoRaw['open_issues_count'] ?? ($stale['repo']['open_issues'] ?? 0)),
+            'license' => (string)($repoRaw['license']['spdx_id'] ?? 'GPL-3.0'),
+            'html_url' => (string)($repoRaw['html_url'] ?? VC_GITHUB_URL),
+        ],
+        'latest' => $releases[0],
+        'releases' => $releases,
+        'total_downloads' => $totalDownloads,
+        'release_count' => count($releases),
+        'fetched_at' => gmdate('c'),
+        'checked_at' => gmdate('c'),
+        'cache_mode' => $forceRefresh ? 'webhook_refresh' : 'etag_200',
+    ];
+    vc_cache_write_raw($cacheKey, $fresh, ['etag' => $newEtag]);
+    return $fresh;
 }
 
 /**

@@ -35,7 +35,7 @@ define('VC_INDEXNOW_KEY_URL', VC_BASE_URL . '/' . VC_INDEXNOW_KEY . '.txt');
 
 // Cache paths & TTLs (seconds)
 define('VC_CACHE_DIR', dirname(__DIR__) . DIRECTORY_SEPARATOR . 'cache');
-define('VC_GITHUB_CACHE_TTL', 300);      // 5 min for releases & repo metadata
+define('VC_GITHUB_CACHE_TTL', 60);       // 60 sec with ETag (304 Not Modified = 0 GitHub quota) + instant webhook purge
 define('VC_COMMUNITY_CACHE_TTL', 120);   // 2 min for Discord invite counts
 define('VC_GARLIC_CACHE_TTL', 20);       // 20 sec for live GarlicSaves queue telemetry
 
@@ -129,6 +129,7 @@ function vc_http_get(string $url, int $timeout = 8, array $headers = []): array
         'Accept: application/json',
     ];
     $allHeaders = array_merge($defaultHeaders, $headers);
+    $respHeaders = [];
 
     if (function_exists('curl_init')) {
         $ch = curl_init($url);
@@ -140,12 +141,27 @@ function vc_http_get(string $url, int $timeout = 8, array $headers = []): array
             CURLOPT_TIMEOUT => $timeout,
             CURLOPT_HTTPHEADER => $allHeaders,
             CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_HEADERFUNCTION => static function ($chObj, string $headerLine) use (&$respHeaders): int {
+                $len = strlen($headerLine);
+                $parts = explode(':', $headerLine, 2);
+                if (count($parts) === 2) {
+                    $respHeaders[strtolower(trim($parts[0]))] = trim($parts[1]);
+                }
+                return $len;
+            },
         ]);
         $body = curl_exec($ch);
         $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $err = curl_error($ch);
         curl_close($ch);
-        return ['ok' => ($body !== false && $code >= 200 && $code < 300), 'code' => $code, 'body' => (string)$body, 'error' => $err];
+        return [
+            'ok' => ($body !== false && $code >= 200 && $code < 300),
+            'not_modified' => ($code === 304),
+            'code' => $code,
+            'body' => (string)$body,
+            'headers' => $respHeaders,
+            'error' => $err,
+        ];
     }
 
     $ctx = stream_context_create([
@@ -158,10 +174,69 @@ function vc_http_get(string $url, int $timeout = 8, array $headers = []): array
     ]);
     $body = @file_get_contents($url, false, $ctx);
     $code = 0;
-    if (!empty($http_response_header[0]) && preg_match('/\s(\d{3})\s/', $http_response_header[0], $m)) {
-        $code = (int)$m[1];
+    if (!empty($http_response_header)) {
+        if (preg_match('/\s(\d{3})\s/', $http_response_header[0], $m)) {
+            $code = (int)$m[1];
+        }
+        foreach ($http_response_header as $hline) {
+            $parts = explode(':', $hline, 2);
+            if (count($parts) === 2) {
+                $respHeaders[strtolower(trim($parts[0]))] = trim($parts[1]);
+            }
+        }
     }
-    return ['ok' => ($body !== false && $code >= 200 && $code < 300), 'code' => $code, 'body' => (string)$body, 'error' => $body === false ? 'request_failed' : ''];
+    return [
+        'ok' => ($body !== false && $code >= 200 && $code < 300),
+        'not_modified' => ($code === 304),
+        'code' => $code,
+        'body' => (string)$body,
+        'headers' => $respHeaders,
+        'error' => $body === false ? 'request_failed' : '',
+    ];
+}
+
+function vc_cache_path(string $key): string
+{
+    $safeKey = preg_replace('/[^a-zA-Z0-9_-]/', '_', $key);
+    return VC_CACHE_DIR . DIRECTORY_SEPARATOR . $safeKey . '.json';
+}
+
+function vc_cache_read_raw(string $key): ?array
+{
+    $file = vc_cache_path($key);
+    if (!is_file($file)) {
+        return null;
+    }
+    $raw = @file_get_contents($file);
+    if ($raw === false) {
+        return null;
+    }
+    $decoded = json_decode($raw, true);
+    return (is_array($decoded) && isset($decoded['_cached_at'], $decoded['data'])) ? $decoded : null;
+}
+
+function vc_cache_write_raw(string $key, array $data, array $meta = []): bool
+{
+    if (!is_dir(VC_CACHE_DIR)) {
+        @mkdir(VC_CACHE_DIR, 0755, true);
+    }
+    $file = vc_cache_path($key);
+    $envelope = array_merge($meta, ['_cached_at' => time(), 'data' => $data]);
+    $payload = json_encode($envelope, JSON_UNESCAPED_SLASHES);
+    if ($payload === false) {
+        return false;
+    }
+    $tmp = $file . '.' . bin2hex(random_bytes(4)) . '.tmp';
+    if (@file_put_contents($tmp, $payload, LOCK_EX) === false) {
+        return false;
+    }
+    return @rename($tmp, $file);
+}
+
+function vc_cache_forget(string $key): bool
+{
+    $file = vc_cache_path($key);
+    return is_file($file) ? @unlink($file) : false;
 }
 
 /**
