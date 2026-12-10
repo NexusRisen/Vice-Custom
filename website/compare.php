@@ -9,18 +9,50 @@ $latest = $gh['latest'];
 $version = $latest['version'] ?? VC_FALLBACK_VERSION;
 $installerUrl = $latest['installer']['url'] ?? VC_GITHUB_RELEASES_URL;
 
+$breadcrumbs = [
+    ['name' => 'Home', 'url' => '/'],
+    ['name' => 'Vice Custom vs Save Garage', 'url' => '/compare.php'],
+];
+
+$schema = json_encode([
+    '@context' => 'https://schema.org',
+    '@type' => 'FAQPage',
+    'mainEntity' => [
+        [
+            '@type' => 'Question',
+            'name' => 'What is the best Save Garage alternative for GTA 6 / GTA VI?',
+            'acceptedAnswer' => [
+                '@type' => 'Answer',
+                'text' => 'Vice Custom is a free, open-source Save Garage alternative built on NotHGM\'s GPL v3 engine. It adds a standalone Windows .EXE and Setup installer, a 1-click PS5 | Xbox console switcher, Streamer Mode, 28 WAiNK Magazine styles, persistent Save & dated Recent Saves, a browser web save editor, live GarlicSaves queue tracking, and Discord support.',
+            ],
+        ],
+        [
+            '@type' => 'Question',
+            'name' => 'Will Vice Custom keep my Save Garage PS5 pairings and backups?',
+            'acceptedAnswer' => [
+                '@type' => 'Answer',
+                'text' => 'Yes. On first launch, Vice Custom automatically imports your existing Save Garage pairings and save backups while leaving your original Save Garage folder untouched.',
+            ],
+        ],
+    ],
+], JSON_UNESCAPED_SLASHES);
+
 vc_render_head([
     'gh' => $gh,
     'discord' => $discord,
     'active' => 'compare',
     'path' => '/compare.php',
-    'title' => 'Vice Custom vs Save Garage - GTA VI Save Editor Comparison',
-    'description' => 'Side-by-side look at Vice Custom vs Save Garage. Compare desktop packaging, Windows Firewall setup, live GarlicSaves queue tracking, and the PHP web save editor.',
+    'title' => 'Vice Custom vs Save Garage - Best Free GTA 6 & GTA VI Save Editor Alternative',
+    'description' => 'Side-by-side comparison of Vice Custom vs Save Garage for GTA 6 and GTA VI story saves. Compare Windows .EXE packaging, 1-click PS5/Xbox switching, Streamer Mode, 28 WAiNK Magazine styles, dated Recent Saves, and the PHP web save editor.',
+    'keywords' => 'Save Garage alternative, Vice Custom vs Save Garage, SaveGarage competitor, GTA 6 save editor comparison, GTA VI save editor Windows app, best GTA 6 save editor',
+    'breadcrumbs' => $breadcrumbs,
+    'schema' => $schema,
 ]);
 ?>
 
-<main class="vc-section" style="padding-top:52px;">
+<main class="vc-section" style="padding-top:34px;">
   <div class="vc-wrap">
+    <?php vc_render_breadcrumbs($breadcrumbs); ?>
     <div class="vc-sec-head center">
       <div class="vc-kicker gold">Side-by-side</div>
       <h1 style="font-family:'Archivo',sans-serif;font-size:clamp(2.1rem,4.2vw,3.25rem);margin:0 0 14px;">
@@ -66,6 +98,7 @@ vc_render_head([
         </thead>
         <tbody>
           <tr><td><strong>Windows app</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; ViceCustom.exe + Setup.exe installer</span></td><td class="vc-badge-no">.bat launcher + regular browser tab</td></tr>
+          <tr><td><strong>PS5 / Xbox Switcher</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; 1-click PS5 | Xbox toggle on every screen</span></td><td class="vc-badge-no">Separate navigation flow</td></tr>
           <tr><td><strong>Browser Save Editor</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Edit JSAV (Money, Plates, 28 WAiNK Styles, Recent Saves) &amp; check ASAV</span></td><td class="vc-badge-no">None</td></tr>
           <tr><td><strong>WAiNK Magazine Styles</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Unlock all 28 magazine beards, hair &amp; makeup (App + Web)</span></td><td class="vc-badge-no">Not included</td></tr>
           <tr><td><strong>Dated Recent Saves &amp; Downloads</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Persistent Save button + dated archive on save &amp; PS5/Xbox send</span></td><td class="vc-badge-no">No dated Downloads archive</td></tr>
@@ -88,7 +121,8 @@ vc_render_head([
       </p>
       <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap;">
         <a class="vc-btn vc-btn-lg vc-btn-sunset" href="<?= vc_e($installerUrl) ?>">Download Setup.exe (v<?= vc_e($version) ?>)</a>
-        <a class="vc-btn vc-btn-lg vc-btn-lagoon" href="editor.php">Open Web Editor</a>
+        <a class="vc-btn vc-btn-lg vc-btn-lagoon" href="/editor.php">Open Web Editor</a>
+        <a class="vc-btn vc-btn-lg vc-btn-glass" href="/gta-6-save-editor">GTA 6 Feature Guide</a>
         <a class="vc-btn vc-btn-lg vc-btn-discord" href="<?= vc_e(VC_DISCORD_URL) ?>" target="_blank" rel="noopener noreferrer">Join Discord</a>
       </div>
     </div>

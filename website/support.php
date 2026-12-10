@@ -9,22 +9,62 @@ $garlic = vc_garlic_stats();
 $latest = $gh['latest'];
 $version = $latest['version'] ?? VC_FALLBACK_VERSION;
 
+$breadcrumbs = [
+    ['name' => 'Home', 'url' => '/'],
+    ['name' => 'Support & Troubleshooting', 'url' => '/support.php'],
+];
+
+$schema = json_encode([
+    '@context' => 'https://schema.org',
+    '@type' => 'FAQPage',
+    'mainEntity' => [
+        [
+            '@type' => 'Question',
+            'name' => 'Why did my PS5 GTA 6 save download fail when the GarlicSaves queue hit 0?',
+            'acceptedAnswer' => [
+                '@type' => 'Answer',
+                'text' => 'Sony PS5 firmware closes port 1004 if the Data Transfer handshake sits idle for 30 to 60 seconds. If GarlicSaves free queue takes over 2 minutes during rush hour, try again when the queue drops below 25, use a Priority key, or point to a local jailbroken PS5.',
+            ],
+        ],
+        [
+            '@type' => 'Question',
+            'name' => 'How do I fix WinError 10054 or CE-112025-1 when connecting PS5 to Vice Custom?',
+            'acceptedAnswer' => [
+                '@type' => 'Answer',
+                'text' => 'Put your PC and PS5 on the same home Wi-Fi or router (no VPN or guest network), set your Windows network profile to Private, and click Allow Vice Custom through Windows Firewall inside the app to open TCP 1004-1005 and UDP 1006.',
+            ],
+        ],
+        [
+            '@type' => 'Question',
+            'name' => 'How do I fix CE-120064-3 when sending an edited GTA 6 save back to PS5?',
+            'acceptedAnswer' => [
+                '@type' => 'Answer',
+                'text' => 'PS5 Data Transfer will not overwrite an existing GTA VI save on console storage. Delete your current GTA VI save under PS5 Settings -> Saved Data (PS5) -> Console Storage first, then open Data Transfer again without pressing the PS5 power button.',
+            ],
+        ],
+    ],
+], JSON_UNESCAPED_SLASHES);
+
 vc_render_head([
     'gh' => $gh,
     'discord' => $discord,
     'active' => 'support',
     'path' => '/support.php',
-    'title' => 'Discord Support & Common Fixes - Vice Custom',
-    'description' => 'Get help with Vice Custom on discord.gg/vicecustom, check live GarlicSaves queue status, fix PS5 Windows Firewall blocks, or support NexusRisen.',
+    'title' => 'GTA 6 & GTA VI Save Editor Help, PS5 Fixes & Discord Support - Vice Custom',
+    'description' => 'Get help with Vice Custom GTA 6 / GTA VI Save Editor on discord.gg/vicecustom, check live GarlicSaves queue status, and fix PS5 CE-112025-1, CE-120064-3, and WinError 10054 Firewall issues.',
+    'keywords' => 'GTA 6 save editor help, Vice Custom Discord, PS5 CE-112025-1 fix, CE-120064-3 GTA 6, GarlicSaves queue status, GTA VI save editor troubleshooting',
+    'breadcrumbs' => $breadcrumbs,
+    'schema' => $schema,
 ]);
 ?>
 
-<main class="vc-section" style="padding-top:52px;">
+<main class="vc-section" style="padding-top:34px;">
   <div class="vc-wrap">
+    <?php vc_render_breadcrumbs($breadcrumbs); ?>
     <div class="vc-sec-head">
       <div class="vc-kicker">Need a hand?</div>
       <h1 style="font-family:'Archivo',sans-serif;font-size:clamp(2rem,4vw,3.05rem);margin:0 0 12px;">
-        Discord Support &amp; <span class="vc-text-lagoon">Common Fixes</span>
+        GTA 6 Save Editor <span class="vc-text-lagoon">Support &amp; Fixes</span>
       </h1>
       <p>We handle all Vice Custom help in our Discord server (no email support) and on GitHub Issues.</p>
     </div>
@@ -79,7 +119,7 @@ vc_render_head([
       </div>
       <div class="vc-card">
         <h3>Updating from v1.1.7 or older</h3>
-        <p>v1.1.8 fixed an Access Denied bug when swapping locked WebView2 files during live restarts. Install the latest <a href="releases.php">Setup.exe</a> once and future updates will install in-app cleanly.</p>
+        <p>v1.1.8 fixed an Access Denied bug when swapping locked WebView2 files during live restarts. Install the latest <a href="/releases.php">Setup.exe</a> once and future updates will install in-app cleanly. Also see our <a href="/ps5-gta-6-save-editor">PS5 Guide</a> or <a href="/xbox-gta-6-save-editor">Xbox Guide</a>.</p>
       </div>
     </div>
 

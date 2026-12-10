@@ -4,8 +4,36 @@ Options -Indexes
 <IfModule mod_rewrite.c>
     RewriteEngine On
 
-    # Force PHP entry instead of legacy HTML
-    RewriteRule ^index\.html$ /index.php [R=301,L,NC]
+    # Canonical HTTPS + non-www for production domain
+    RewriteCond %{HTTP_HOST} ^www\.vicecustom\.net$ [NC]
+    RewriteRule ^(.*)$ https://vicecustom.net/$1 [R=301,L]
+
+    RewriteCond %{HTTP_HOST} ^vicecustom\.net$ [NC]
+    RewriteCond %{HTTPS} !=on
+    RewriteCond %{HTTP:X-Forwarded-Proto} !https [NC]
+    RewriteRule ^(.*)$ https://vicecustom.net/$1 [R=301,L]
+
+    # Force clean root URL instead of /index.php or legacy /index.html
+    RewriteRule ^index\.html$ / [R=301,L,NC]
+    RewriteCond %{THE_REQUEST} \s/+index\.php[\s?] [NC]
+    RewriteRule ^index\.php$ / [R=301,L]
+
+    # Canonicalize extensionless SEO guide pages (avoid duplicate .php indexing)
+    RewriteCond %{THE_REQUEST} \s/+(gta-6-save-editor|ps5-gta-6-save-editor|xbox-gta-6-save-editor)\.php[\s?] [NC]
+    RewriteRule ^(gta-6-save-editor|ps5-gta-6-save-editor|xbox-gta-6-save-editor)\.php$ /$1 [R=301,L,NC]
+
+    # Common search & shared link aliases -> canonical pages
+    RewriteRule ^(gta-vi-save-editor|gta6-save-editor|gtavi-save-editor|gta-6-editor|gta-vi-editor)/?$ /gta-6-save-editor [R=301,L,NC]
+    RewriteRule ^(ps5-save-editor|ps5-gta-vi-save-editor|gta-6-ps5-save-editor|gta-vi-ps5-save-editor)/?$ /ps5-gta-6-save-editor [R=301,L,NC]
+    RewriteRule ^(xbox-save-editor|xbox-gta-vi-save-editor|gta-6-xbox-save-editor|victory-save-editor|whiplash-save-editor)/?$ /xbox-gta-6-save-editor [R=301,L,NC]
+    RewriteRule ^(web-editor|online-save-editor|gta-6-web-save-editor|gta-vi-web-save-editor)/?$ /editor.php [R=301,L,NC]
+    RewriteRule ^(save-garage-alternative|savegarage-alternative|vs-save-garage)/?$ /compare.php [R=301,L,NC]
+    RewriteRule ^(download|downloads|changelog|updates)/?$ /releases.php [R=301,L,NC]
+
+    # Clean extensionless routes for dedicated SEO guide pages
+    RewriteRule ^gta-6-save-editor/?$ gta-6-save-editor.php [L,NC]
+    RewriteRule ^ps5-gta-6-save-editor/?$ ps5-gta-6-save-editor.php [L,NC]
+    RewriteRule ^xbox-gta-6-save-editor/?$ xbox-gta-6-save-editor.php [L,NC]
 
     # Map /sitemap.xml cleanly to dynamic sitemap.php
     RewriteRule ^sitemap\.xml$ sitemap.php [L,NC]

@@ -7,10 +7,10 @@ header('Content-Type: application/manifest+json; charset=utf-8');
 header('Cache-Control: public, max-age=86400');
 
 echo json_encode([
-    'name' => 'Vice Custom - GTA VI Save Editor',
+    'name' => 'Vice Custom - GTA 6 & GTA VI Save Editor',
     'short_name' => 'Vice Custom',
-    'description' => 'Free open-source GTA VI story save editor for PS5, Xbox Series, VIctory, and Whiplash saves.',
-    'start_url' => '/index.php',
+    'description' => 'Free open-source GTA 6 and GTA VI story save editor for PS5, Xbox Series X|S, VIctory, and Whiplash saves.',
+    'start_url' => '/',
     'scope' => '/',
     'display' => 'standalone',
     'orientation' => 'any',

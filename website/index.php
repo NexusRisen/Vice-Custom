@@ -16,27 +16,73 @@ $portableUrl = $latest['portable']['url'] ?? VC_GITHUB_RELEASES_URL;
 $portableName = $latest['portable']['name'] ?? ('ViceCustom-' . $version . '-windows-x64.zip');
 $portableSize = vc_format_bytes((int)($latest['portable']['size'] ?? 0));
 $shaText = vc_latest_sha256_text($latest);
+$publishedIso = !empty($latest['published_at']) ? gmdate('Y-m-d', strtotime($latest['published_at']) ?: time()) : gmdate('Y-m-d');
 
 $schema = json_encode([
     '@context' => 'https://schema.org',
     '@graph' => [
         [
-            '@type' => 'WebSite',
-            'name' => VC_SITE_NAME,
+            '@type' => 'Organization',
+            '@id' => VC_BASE_URL . '/#organization',
+            'name' => 'Vice Custom',
             'url' => VC_BASE_URL . '/',
-            'description' => 'Vice Custom is a free GTA VI story save editor for PS5, Xbox Series, VIctory, and Whiplash saves, built as an independent Save Garage alternative.',
+            'logo' => VC_BASE_URL . '/assets/art/icon-512.png',
+            'sameAs' => [
+                VC_GITHUB_URL,
+                VC_DISCORD_URL,
+            ],
+        ],
+        [
+            '@type' => 'WebSite',
+            '@id' => VC_BASE_URL . '/#website',
+            'name' => 'Vice Custom - GTA 6 & GTA VI Save Editor',
+            'alternateName' => ['GTA 6 Save Editor', 'GTA VI Save Editor', 'Vice Custom'],
+            'url' => VC_BASE_URL . '/',
+            'publisher' => ['@id' => VC_BASE_URL . '/#organization'],
+            'description' => 'Vice Custom is a free, open-source GTA 6 and GTA VI story save editor for PS5, Xbox Series X|S, VIctory, and Whiplash saves, with a Windows desktop app and online web save editor.',
         ],
         [
             '@type' => 'SoftwareApplication',
+            '@id' => VC_BASE_URL . '/#app',
             'name' => 'Vice Custom',
-            'alternateName' => ['Vice Custom GTA VI Save Editor', 'Vice Custom Save Garage Alternative'],
+            'alternateName' => [
+                'GTA 6 Save Editor',
+                'GTA VI Save Editor',
+                'Vice Custom GTA 6 Save Editor',
+                'Vice Custom GTA VI Save Editor',
+                'PS5 GTA 6 Save Editor',
+                'Xbox GTA 6 Save Editor',
+                'Save Garage Alternative',
+            ],
             'operatingSystem' => 'Windows 10, Windows 11, Web Browser',
             'applicationCategory' => 'UtilitiesApplication',
             'softwareVersion' => $version,
+            'dateModified' => $publishedIso,
             'license' => 'https://www.gnu.org/licenses/gpl-3.0.en.html',
             'url' => VC_BASE_URL . '/',
             'downloadUrl' => $installerUrl,
-            'image' => VC_BASE_URL . '/assets/screens/banner.png',
+            'releaseNotes' => VC_BASE_URL . '/releases.php',
+            'softwareHelp' => VC_BASE_URL . '/support.php',
+            'image' => VC_BASE_URL . '/assets/screens/og-card.png',
+            'screenshot' => [
+                VC_BASE_URL . '/assets/screens/studio-editor.png',
+                VC_BASE_URL . '/assets/screens/console-connect.png',
+                VC_BASE_URL . '/assets/screens/editor-money.png',
+                VC_BASE_URL . '/assets/screens/magazine-styles.png',
+                VC_BASE_URL . '/assets/screens/recent-saves.png',
+                VC_BASE_URL . '/assets/screens/streamer-mode.png',
+                VC_BASE_URL . '/assets/screens/web-editor.png',
+            ],
+            'featureList' => [
+                'GTA 6 and GTA VI story save editing for PS5, Xbox Series X|S, VIctory, and Whiplash',
+                '1-click PS5 and Xbox console switcher on Windows',
+                'Lucia and Jason cash, BuckMe Checking, and Family Savings editor',
+                '330+ vehicles, custom license plates, 3D garage & Mod Shop',
+                '28 WAiNK Magazine beards, hairstyles, and makeup unlocks',
+                'Streamer Mode privacy blur for undressed 3D models and PSN/Xbox IPs',
+                'Persistent Save File button and dated Recent Saves archive',
+                'Browser-based PHP Web Save Editor for JSAV and ASAV files',
+            ],
             'offers' => [
                 '@type' => 'Offer',
                 'price' => '0',
@@ -53,18 +99,26 @@ $schema = json_encode([
             'mainEntity' => [
                 [
                     '@type' => 'Question',
-                    'name' => 'How is Vice Custom different from Save Garage?',
+                    'name' => 'Does Vice Custom work as a GTA 6 / GTA VI save editor on PS5 and Xbox?',
                     'acceptedAnswer' => [
                         '@type' => 'Answer',
-                        'text' => 'Vice Custom started from NotHGM\'s open-source Save Garage, then turned it into a proper Windows desktop app (no .bat file or loose browser tabs) with a regular Setup installer, a cleaner UI, live GarlicSaves queue tracking, 1-click Windows Firewall setup, a browser save editor, and Discord support at discord.gg/vicecustom.',
+                        'text' => 'Yes. Vice Custom edits GTA 6 (GTA VI) story saves for PlayStation 5 (via home Wi-Fi Data Transfer and GarlicSaves), Xbox Series X|S (via Windows Xbox Cloud sync), VIctory, and Whiplash. You can switch between PS5 and Xbox in one click from the top bar.',
                     ],
                 ],
                 [
                     '@type' => 'Question',
-                    'name' => 'Can I edit GTA VI saves directly on the website?',
+                    'name' => 'How is Vice Custom different from Save Garage?',
                     'acceptedAnswer' => [
                         '@type' => 'Answer',
-                        'text' => 'Yes. Head to editor.php to check any PS5, Xbox Series, VIctory, or Whiplash ASAV save (or ZIP backup), or drop in a decrypted JSAV story save to edit Lucia and Jason\'s cash, BuckMe Checking, Family Savings, and custom garage plates right in your browser.',
+                        'text' => 'Vice Custom started from NotHGM\'s open-source Save Garage, then turned it into a standalone Windows desktop app (no .bat script or stray browser tabs) with a Setup installer, 1-click PS5/Xbox switching, Streamer Mode, 28 WAiNK Magazine styles, persistent Save & dated Recent Saves, live GarlicSaves queue tracking, a browser web save editor, and Discord support at discord.gg/vicecustom.',
+                    ],
+                ],
+                [
+                    '@type' => 'Question',
+                    'name' => 'Can I edit GTA 6 saves online directly in my browser?',
+                    'acceptedAnswer' => [
+                        '@type' => 'Answer',
+                        'text' => 'Yes. Open vicecustom.net/editor.php on PC, iPhone, or Android to inspect encrypted PS5, Xbox Series, VIctory, or Whiplash ASAV saves, or edit decrypted JSAV story saves for Lucia and Jason\'s cash, BuckMe Checking, Family Savings, custom garage plates, and all 28 WAiNK Magazine beards, hairstyles, and makeup.',
                     ],
                 ],
                 [
@@ -72,15 +126,7 @@ $schema = json_encode([
                     'name' => 'Is Vice Custom free and safe to download?',
                     'acceptedAnswer' => [
                         '@type' => 'Answer',
-                        'text' => 'Yes. It is completely free and open source under GNU GPL v3. Every GitHub release comes with SHA256SUMS.txt and an Ed25519 signature (SHA256SUMS.txt.sig) that the built-in updater checks before installing anything.',
-                    ],
-                ],
-                [
-                    '@type' => 'Question',
-                    'name' => 'Where do I get help if something goes wrong?',
-                    'acceptedAnswer' => [
-                        '@type' => 'Answer',
-                        'text' => 'Jump into our Discord server at https://discord.gg/vicecustom or open a GitHub issue on NexusRisen/Vice-Custom.',
+                        'text' => 'Yes. Vice Custom is free and open source under GNU GPL v3 with no ads, trackers, or keyloggers. Every GitHub release ships with SHA256SUMS.txt and an Ed25519 signature (SHA256SUMS.txt.sig) verified by the built-in updater before installation.',
                     ],
                 ],
             ],
@@ -93,8 +139,9 @@ vc_render_head([
     'discord' => $discord,
     'active' => 'home',
     'path' => '/',
-    'title' => 'Vice Custom v' . $version . ' - GTA VI Save Editor for PS5, Xbox & PC | Save Garage Alternative',
-    'description' => 'Download Vice Custom v' . $version . ' or open the web save editor. Free GTA VI story save editor and Save Garage alternative with a real Windows installer, live GitHub releases, and Discord support.',
+    'title' => 'Vice Custom v' . $version . ' - Free GTA 6 & GTA VI Save Editor (PS5, Xbox & PC)',
+    'description' => 'Download Vice Custom v' . $version . ' or open the online GTA 6 / GTA VI Web Save Editor. Free story save editor for PS5, Xbox Series X|S, VIctory, and Whiplash with money, custom plates, 28 WAiNK styles, Streamer Mode, and dated Recent Saves.',
+    'keywords' => 'GTA 6 save editor, GTA VI save editor, GTA 6 save editor PS5, GTA 6 save editor Xbox, GTA 6 online save editor, Vice Custom, Save Garage alternative, GTA VI money editor, GTA 6 custom plates, GTA 6 WAiNK magazine styles, VIctory save editor, Whiplash save editor',
     'schema' => $schema,
 ]);
 ?>
@@ -115,13 +162,13 @@ vc_render_head([
           </div>
 
           <h1>
-            Your GTA VI Save,<br>
-            <span class="vc-text-sunset">Your Rules.</span><br>
+            GTA 6 &amp; GTA VI<br>
+            <span class="vc-text-sunset">Save Editor</span><br>
             <span class="vc-text-lagoon">Vice Custom</span>
           </h1>
 
           <p class="vc-hero-lead">
-            A cleaner, easier Save Garage alternative for <strong>PS5, Xbox Series, VIctory, and Whiplash</strong> story saves. Edit Lucia &amp; Jason's money, BuckMe accounts, garages, custom plates, outfits, and weapons in a real Windows <code>.exe</code> - or open a save right here in your browser.
+            Free, open-source <strong>GTA 6 / GTA VI story save editor</strong> and Save Garage alternative for <strong>PS5, Xbox Series X|S, VIctory, and Whiplash</strong>. Edit Lucia &amp; Jason's money, BuckMe bank, 330+ garage cars, custom plates, 28 WAiNK Magazine styles, outfits, and weapons in a real Windows <code>.exe</code> or right here in your browser.
           </p>
 
           <div class="vc-cta-row">
@@ -129,7 +176,7 @@ vc_render_head([
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg>
               Download Setup.exe (v<?= vc_e($version) ?>)
             </a>
-            <a class="vc-btn vc-btn-lg vc-btn-lagoon" href="editor.php">
+            <a class="vc-btn vc-btn-lg vc-btn-lagoon" href="/editor.php">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/></svg>
               Open Web Editor
             </a>
@@ -152,32 +199,32 @@ vc_render_head([
               <span id="vc-hero-win-title">ViceCustom.exe &middot; v<?= vc_e($version) ?> &middot; Save Studio</span>
               <span class="vc-pill green">Live Build</span>
             </div>
-            <img id="vc-hero-preview-img" class="vc-window-img" src="assets/screens/studio-editor.png" alt="Vice Custom GTA VI Save Editor main screen" width="1280" height="800" style="transition:opacity 0.2s ease;">
+            <img id="vc-hero-preview-img" class="vc-window-img" src="/assets/screens/studio-editor.png" alt="Vice Custom GTA 6 and GTA VI Save Editor main studio screen with PS5 and Xbox switcher" width="1440" height="940" style="transition:opacity 0.2s ease;">
           </div>
 
           <div class="vc-hero-thumbs" role="group" aria-label="Switch preview screenshot">
             <button type="button" class="vc-hero-thumb is-active" data-hero-thumb
-              data-img="assets/screens/studio-editor.png"
-              data-alt="Vice Custom main editor"
+              data-img="/assets/screens/studio-editor.png"
+              data-alt="Vice Custom GTA 6 Save Editor main studio screen"
               data-label="ViceCustom.exe · v<?= vc_e($version) ?> · Save Studio">Studio</button>
             <button type="button" class="vc-hero-thumb" data-hero-thumb
-              data-img="assets/screens/console-connect.png"
-              data-alt="Vice Custom PS5 and Xbox Connect"
-              data-label="ViceCustom.exe · v<?= vc_e($version) ?> · PS5 &amp; Xbox Connect">Connect</button>
+              data-img="/assets/screens/console-connect.png"
+              data-alt="Vice Custom PS5 and Xbox Series X|S Console Switcher"
+              data-label="ViceCustom.exe · v<?= vc_e($version) ?> · PS5 &amp; Xbox Connect">PS5 / Xbox</button>
             <button type="button" class="vc-hero-thumb" data-hero-thumb
-              data-img="assets/screens/editor-money.png"
-              data-alt="Vice Custom Money and BuckMe Editor"
-              data-label="ViceCustom.exe · v<?= vc_e($version) ?> · BuckMe &amp; Cash">BuckMe</button>
+              data-img="/assets/screens/magazine-styles.png"
+              data-alt="GTA 6 WAiNK Magazine 28 Beards Hairstyles and Makeup Unlocks"
+              data-label="ViceCustom.exe · v<?= vc_e($version) ?> · WAiNK Styles">Magazine</button>
             <button type="button" class="vc-hero-thumb" data-hero-thumb
-              data-img="assets/screens/splash-loader.png"
-              data-alt="Vice Custom Splash Loader"
-              data-label="ViceCustom.exe · v<?= vc_e($version) ?> · Startup Loader">Splash</button>
+              data-img="/assets/screens/streamer-mode.png"
+              data-alt="Vice Custom Streamer Mode privacy blur and IP masking"
+              data-label="ViceCustom.exe · v<?= vc_e($version) ?> · Streamer Mode">Streamer</button>
           </div>
 
           <div class="vc-float-badge">
             <div>
-              <strong>No .BAT files. Just a real Windows app.</strong>
-              <small>Regular installer, animated startup, built-in updater &amp; live PS5 queue check</small>
+              <strong>1-click PS5 / Xbox switcher &amp; real Windows app.</strong>
+              <small>No .bat scripts, dated Recent Saves, Streamer Mode, and signed auto-updates</small>
             </div>
             <a class="vc-btn vc-btn-sm vc-btn-lagoon" href="#releases">What's new</a>
           </div>
@@ -224,50 +271,93 @@ vc_render_head([
   <!-- ==================== CAPABILITIES TICKER ==================== -->
   <div class="vc-marquee-bar" aria-hidden="true">
     <div class="vc-marquee-track">
-      <span class="vc-marquee-item"><i></i>PS5 Data Transfer</span>
-      <span class="vc-marquee-item"><i></i>Xbox Series X|S</span>
+      <span class="vc-marquee-item"><i></i>GTA 6 &amp; GTA VI Save Editor</span>
+      <span class="vc-marquee-item"><i></i>PS5 Wi-Fi Data Transfer</span>
+      <span class="vc-marquee-item"><i></i>Xbox Series X|S Cloud</span>
       <span class="vc-marquee-item"><i></i>VIctory &amp; Whiplash PC</span>
       <span class="vc-marquee-item"><i></i>BuckMe Checking &amp; Savings</span>
-      <span class="vc-marquee-item"><i></i>Custom Garage Plates</span>
-      <span class="vc-marquee-item"><i></i>3D Garage Viewer</span>
-      <span class="vc-marquee-item"><i></i>Browser Save Editor</span>
-      <span class="vc-marquee-item"><i></i>Live GarlicSaves Queue</span>
-      <span class="vc-marquee-item"><i></i>Signed Auto-Updates</span>
-      <span class="vc-marquee-item"><i></i>PS5 Data Transfer</span>
-      <span class="vc-marquee-item"><i></i>Xbox Series X|S</span>
+      <span class="vc-marquee-item"><i></i>28 WAiNK Magazine Styles</span>
+      <span class="vc-marquee-item"><i></i>Streamer Mode Privacy</span>
+      <span class="vc-marquee-item"><i></i>Dated Recent Saves</span>
+      <span class="vc-marquee-item"><i></i>Browser Web Save Editor</span>
+      <span class="vc-marquee-item"><i></i>GTA 6 &amp; GTA VI Save Editor</span>
+      <span class="vc-marquee-item"><i></i>PS5 Wi-Fi Data Transfer</span>
+      <span class="vc-marquee-item"><i></i>Xbox Series X|S Cloud</span>
       <span class="vc-marquee-item"><i></i>VIctory &amp; Whiplash PC</span>
       <span class="vc-marquee-item"><i></i>BuckMe Checking &amp; Savings</span>
-      <span class="vc-marquee-item"><i></i>Custom Garage Plates</span>
-      <span class="vc-marquee-item"><i></i>3D Garage Viewer</span>
-      <span class="vc-marquee-item"><i></i>Browser Save Editor</span>
-      <span class="vc-marquee-item"><i></i>Live GarlicSaves Queue</span>
-      <span class="vc-marquee-item"><i></i>Signed Auto-Updates</span>
+      <span class="vc-marquee-item"><i></i>28 WAiNK Magazine Styles</span>
+      <span class="vc-marquee-item"><i></i>Streamer Mode Privacy</span>
+      <span class="vc-marquee-item"><i></i>Dated Recent Saves</span>
+      <span class="vc-marquee-item"><i></i>Browser Web Save Editor</span>
     </div>
   </div>
 
-  <!-- ==================== 3-STEP WORKFLOW ==================== -->
+  <!-- ==================== PLATFORM & GUIDE HUB (SEO INTERNAL LINKS) ==================== -->
   <section class="vc-steps-band">
+    <div class="vc-wrap">
+      <div class="vc-guide-grid vc-reveal">
+        <a class="vc-guide-card" href="/gta-6-save-editor">
+          <div>
+            <span class="vc-pill pink">Complete Feature Guide</span>
+            <h3>GTA 6 &amp; GTA VI Save Editor</h3>
+            <p>Full breakdown of money, BuckMe, 330+ vehicles, custom plates, 28 WAiNK Magazine styles, Streamer Mode, and 100% completion.</p>
+          </div>
+          <span class="vc-guide-link">Explore GTA 6 features &rarr;</span>
+        </a>
+
+        <a class="vc-guide-card" href="/ps5-gta-6-save-editor">
+          <div>
+            <span class="vc-pill cyan">PlayStation 5</span>
+            <h3>PS5 GTA 6 Save Editor</h3>
+            <p>Step-by-step Wi-Fi Data Transfer guide, pairing once, Firewall ports 1004-1006, GarlicSaves queue tips, and error code fixes.</p>
+          </div>
+          <span class="vc-guide-link">Open PS5 guide &rarr;</span>
+        </a>
+
+        <a class="vc-guide-card" href="/xbox-gta-6-save-editor">
+          <div>
+            <span class="vc-pill green">Xbox Series &amp; PC</span>
+            <h3>Xbox, VIctory &amp; Whiplash</h3>
+            <p>Edit Xbox Series X|S cloud saves through the Windows Xbox app, switch PS5/Xbox in one click, or open VIctory &amp; Whiplash files.</p>
+          </div>
+          <span class="vc-guide-link">Open Xbox &amp; PC guide &rarr;</span>
+        </a>
+
+        <a class="vc-guide-card" href="/editor.php">
+          <div>
+            <span class="vc-pill gold">No Install Needed</span>
+            <h3>Online Web Save Editor</h3>
+            <p>Open decrypted JSAV saves on PC, iPhone, or Android to edit cash, plates, and 28 magazine styles, or check ASAV/ZIP headers.</p>
+          </div>
+          <span class="vc-guide-link">Launch Web Editor &rarr;</span>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 3-STEP WORKFLOW ==================== -->
+  <section class="vc-section" style="padding-bottom:24px;">
     <div class="vc-wrap">
       <div class="vc-grid-3">
         <div class="vc-step-card vc-reveal">
           <div class="vc-step-num">1</div>
           <div>
-            <h3>Grab your save</h3>
-            <p>Pull it straight off your PS5 over Wi-Fi, open an Xbox / VIctory / Whiplash backup, or drop a save into <a href="editor.php">editor.php</a> from PC or phone.</p>
+            <h3>Grab your GTA 6 save</h3>
+            <p>Pull your save straight off <a href="/ps5-gta-6-save-editor">PS5 over Wi-Fi</a>, sync from <a href="/xbox-gta-6-save-editor">Xbox Series Cloud</a>, open a VIctory/Whiplash backup, or drop a file into <a href="/editor.php">editor.php</a>.</p>
           </div>
         </div>
         <div class="vc-step-card vc-reveal">
           <div class="vc-step-num">2</div>
           <div>
-            <h3>Edit what you want</h3>
-            <p>Change Lucia &amp; Jason's cash, BuckMe balances, custom garage plates, outfits, weapons, and stats. Everything edits in place so your save stays clean.</p>
+            <h3>Edit only what you want</h3>
+            <p>Update Lucia &amp; Jason's cash, BuckMe accounts, garage cars, custom plates, 28 WAiNK Magazine styles, outfits, weapons, and stats. Save a dated copy anytime to finish later.</p>
           </div>
         </div>
         <div class="vc-step-card vc-reveal">
           <div class="vc-step-num">3</div>
           <div>
-            <h3>Send it back</h3>
-            <p>Vice Custom backs up your original slot automatically, then sends your edited save straight back to your PS5 or packs it ready for Xbox / PC.</p>
+            <h3>Send it straight back</h3>
+            <p>Vice Custom backs up your original slot automatically, archives a dated copy into Recent Saves &amp; Downloads, and sends your edited save back to PS5 or Xbox.</p>
           </div>
         </div>
       </div>
@@ -279,73 +369,81 @@ vc_render_head([
     <div class="vc-wrap">
       <div class="vc-sec-head vc-reveal">
         <div class="vc-kicker">Inside the app</div>
-        <h2>A save editor that actually feels good to use.</h2>
+        <h2>A GTA 6 save editor that feels good to use.</h2>
         <p>Real screenshots from Vice Custom v<?= vc_e($version) ?>. Click through the tabs below or tap any screenshot to zoom in.</p>
       </div>
 
       <div class="vc-showcase-tabs vc-reveal" role="tablist">
         <button class="vc-tab-btn is-active" type="button" data-showcase-tab
-          data-img="assets/screens/studio-editor.png"
-          data-badge="Garages, Outfits &amp; More"
-          data-title="Garages, custom plates, outfits &amp; weapons"
-          data-desc="Check every garage spot, add cars, write custom license plates (PS5-tested), unlock wardrobe clothes, top off ammo, and tweak story settings."
-          data-bullets="PS5-tested custom license plates plus turbo, transmission &amp; nitrous|Add vehicles, unlock guns &amp; clothes, and preview models in 3D|Edits only the exact values you change instead of rewriting the whole file|Saves a local backup before touching your slot">
-          Garage &amp; Studio
+          data-img="/assets/screens/studio-editor.png"
+          data-badge="Save Studio &amp; Quick Boosts"
+          data-title="Quick Boosts, persistent Save buttons &amp; 1-click console switch"
+          data-desc="Switch between PS5 and Xbox from the top bar, save dated copies at any point while editing, run 1-click PS5-safe Quick Boosts, or dive into garages, outfits, weapons, and completion."
+          data-bullets="1-click PS5 | Xbox switcher visible on every screen|Save file to Recent &amp; Save &amp; Download file buttons always within reach|5 PS5-safe Quick Boosts plus full garage, plate, outfit, and weapon editing|Edits only the exact values you change and keeps automatic original backups">
+          Save Studio
         </button>
         <button class="vc-tab-btn" type="button" data-showcase-tab
-          data-img="assets/screens/console-connect.png"
+          data-img="/assets/screens/console-connect.png"
           data-badge="PS5, Xbox &amp; PC"
           data-title="PS5 &amp; Xbox connect without the guesswork"
-          data-desc="Pair your PS5 once, see how busy GarlicSaves is before you click Download, fix Windows Firewall in one click, or open Xbox, VIctory &amp; Whiplash files."
-          data-bullets="1-click Windows Firewall rule setup that works even on standard accounts|Shows live GarlicSaves queue count and workers online right in the header|Waits up to 5 minutes in queue while watching your live PS5 connection|One button to save and send straight back to PS5 or Xbox">
-          Console Connect
+          data-desc="Pair your PS5 once, see how busy GarlicSaves is before clicking Download, fix Windows Firewall in one click, or switch straight to Xbox Series X|S, VIctory, and Whiplash saves."
+          data-bullets="1-click Windows Firewall rule setup that works even on standard accounts|Shows live GarlicSaves queue count and workers online right in the header|Switch freely between PS5 Data Transfer and Xbox Cloud anytime|One button to save and send straight back to PS5 or Xbox">
+          PS5 &amp; Xbox Connect
         </button>
         <button class="vc-tab-btn" type="button" data-showcase-tab
-          data-img="assets/screens/editor-money.png"
+          data-img="/assets/screens/editor-money.png"
           data-badge="BuckMe &amp; Cash"
           data-title="BuckMe Checking, Family Savings &amp; pocket cash"
           data-desc="Update Lucia and Jason's cash, checking, savings, pending payouts, and bed stashes while keeping the bank ledger and stat mirrors lined up."
-          data-bullets="Respects your BuckMe tier box limits so the money actually spends in game|Updates the checking ledger, savings ledger, and stat mirrors together|No broken balances or fake numbers that vanish on reload|You can also edit money right in the browser on editor.php">
+          data-bullets="Respects your BuckMe tier box limits so the money actually spends in game|Updates the checking ledger, savings ledger, and stat mirrors together|Sticky Save file and Download buttons right on every editor tab|You can also edit money right in your browser on editor.php">
           Money &amp; BuckMe
         </button>
         <button class="vc-tab-btn" type="button" data-showcase-tab
-          data-img="assets/screens/splash-loader.png"
-          data-badge="Windows Desktop App"
-          data-title="Double-click ViceCustom.exe and you're in"
-          data-desc="No black command prompt boxes, no .bat scripts, and no losing your editor inside 40 browser tabs. It opens in its own clean Windows app window."
-          data-bullets="Nothing extra to install - Python and WebView2 are already bundled|Cleans up properly when you close the window (no stuck background processes)|Checks GitHub for signed updates and restarts smoothly in one click|Automatically pulls in your old Save Garage pairings and backups on first run">
-          Desktop Launcher
+          data-img="/assets/screens/magazine-styles.png"
+          data-badge="28 WAiNK Magazine Styles"
+          data-title="Special Beards, Hairstyles &amp; Makeup Unlocks"
+          data-desc="Unlock all 28 WAiNK magazine-scan styles directly in your save's barber and salon unlock lists (Jason's 6 beards including the Cowboy Horseshoe Mustache, Jason's 7 hairstyles, Lucia's 7 hairstyles, and Lucia's 8 makeup styles)."
+          data-bullets="Works in both the Windows desktop app and the browser editor|Pick individual styles or unlock all 28 in one click|Writes directly to GTA 6's native barber &amp; salon unlock arrays|Reversible anytime with automatic backup copies">
+          WAiNK Magazine Styles
         </button>
         <button class="vc-tab-btn" type="button" data-showcase-tab
-          data-img="assets/screens/windows-installer.png"
-          data-badge="Windows Installer"
-          data-title="Normal Windows Setup installer"
-          data-desc="Install it like any normal Windows program with Desktop &amp; Start Menu shortcuts, optional PS5 Firewall setup, and a clean uninstaller."
-          data-bullets="Pick Setup.exe for a normal install or the portable ZIP to run from anywhere|Can open PS5 Data Transfer ports (TCP 1004-1005 &amp; UDP 1006) during setup|No admin password needed for standard installs|Every build includes SHA-256 hashes on GitHub">
-          Setup Installer
+          data-img="/assets/screens/recent-saves.png"
+          data-badge="Recent Saves &amp; Downloads"
+          data-title="Dated Recent Saves &amp; Downloads archive"
+          data-desc="Stop editing mid-session and come back later without losing track of files. Every saved copy and every PS5/Xbox transfer automatically saves into a dated folder with a summary of your edits."
+          data-bullets="Keeps exact game filenames (SARCxxxx / memory.dat) inside dated folders|Reopen any saved copy in 1 click with Edit again|Filter by Saved in Editor, Sent to PS5, or Sent to Xbox|Available in both the desktop app and browser IndexedDB storage">
+          Recent Saves
+        </button>
+        <button class="vc-tab-btn" type="button" data-showcase-tab
+          data-img="/assets/screens/streamer-mode.png"
+          data-badge="Streamer Mode (Desktop App)"
+          data-title="Safe for live streams and screenshots"
+          data-desc="Flip on Streamer Mode from the top bar to blur undressed 3D character previews and swimwear/underwear thumbnails while masking PS5/Xbox LAN IPs, console names, PSN Account IDs, XUIDs, and local paths."
+          data-bullets="Blurs undressed 3D models and swimwear/underwear thumbnails automatically|Masks PS5 &amp; Xbox IP addresses across the UI and Show details logs|Hides PSN Account IDs, Xbox Gamertags/XUIDs, and GarlicSaves usernames|One-click toggle right in the top bar">
+          Streamer Mode
         </button>
       </div>
 
       <div class="vc-showcase-frame vc-reveal">
         <div class="vc-showcase-media">
-          <img id="vc-showcase-img" src="assets/screens/studio-editor.png" alt="Garages, custom plates, outfits and weapons editor">
+          <img id="vc-showcase-img" src="/assets/screens/studio-editor.png" alt="Vice Custom GTA 6 Save Editor Save Studio screen">
           <span class="vc-zoom-hint">Click to zoom</span>
         </div>
         <div class="vc-showcase-info">
           <div>
-            <span id="vc-showcase-badge" class="vc-pill pink" style="margin-bottom:14px;">Garages, Outfits &amp; More</span>
-            <h3 id="vc-showcase-title" style="font-family:'Archivo',sans-serif;font-size:1.5rem;margin:0 0 12px;">Garages, custom plates, outfits &amp; weapons</h3>
-            <p id="vc-showcase-desc" class="vc-muted" style="margin:0;">Check every garage spot, add cars, write custom license plates (PS5-tested), unlock wardrobe clothes, top off ammo, and tweak story settings.</p>
+            <span id="vc-showcase-badge" class="vc-pill pink" style="margin-bottom:14px;">Save Studio &amp; Quick Boosts</span>
+            <h3 id="vc-showcase-title" style="font-family:'Archivo',sans-serif;font-size:1.5rem;margin:0 0 12px;">Quick Boosts, persistent Save buttons &amp; 1-click console switch</h3>
+            <p id="vc-showcase-desc" class="vc-muted" style="margin:0;">Switch between PS5 and Xbox from the top bar, save dated copies at any point while editing, run 1-click PS5-safe Quick Boosts, or dive into garages, outfits, weapons, and completion.</p>
             <ul id="vc-showcase-bullets" class="vc-check-list">
-              <li>PS5-tested custom license plates plus turbo, transmission &amp; nitrous</li>
-              <li>Add vehicles, unlock guns &amp; clothes, and preview models in 3D</li>
-              <li>Edits only the exact values you change instead of rewriting the whole file</li>
-              <li>Saves a local backup before touching your slot</li>
+              <li>1-click PS5 | Xbox switcher visible on every screen</li>
+              <li>Save file to Recent &amp; Save &amp; Download file buttons always within reach</li>
+              <li>5 PS5-safe Quick Boosts plus full garage, plate, outfit, and weapon editing</li>
+              <li>Edits only the exact values you change and keeps automatic original backups</li>
             </ul>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:10px;padding-top:10px;">
             <a class="vc-btn vc-btn-sunset" href="<?= vc_e($installerUrl) ?>">Download v<?= vc_e($version) ?></a>
-            <a class="vc-btn vc-btn-glass" href="editor.php">Open Web Editor</a>
+            <a class="vc-btn vc-btn-glass" href="/gta-6-save-editor">Full feature guide</a>
           </div>
         </div>
       </div>
@@ -357,12 +455,12 @@ vc_render_head([
     <div class="vc-wrap">
       <div class="vc-grid-2" style="align-items:center;">
         <div class="vc-reveal">
-          <div class="vc-kicker pink">Browser Save Editor</div>
+          <div class="vc-kicker pink">Online GTA 6 Save Editor</div>
           <h2 style="font-family:'Archivo',sans-serif;font-size:clamp(1.85rem,3.4vw,2.7rem);line-height:1.08;margin:0 0 16px;">
-            Quick edits right in your browser.
+            Quick GTA VI edits right in your browser.
           </h2>
           <p class="vc-muted" style="font-size:1rem;margin:0 0 20px;">
-            Just want to inspect a save file, check a checksum, or tweak cash and license plates without installing anything? Drop your file straight into <strong>editor.php</strong> from your PC, iPhone, or Android. Nothing gets stored permanently.
+            Just want to inspect a save file, verify a checksum, or edit cash, custom plates, and WAiNK Magazine styles without installing anything? Drop your file into <strong>editor.php</strong> from your PC, iPhone, or Android. Nothing gets stored permanently on our server.
           </p>
           <div class="vc-grid-2" style="gap:14px;margin-bottom:24px;">
             <div class="vc-card" style="padding:18px;">
@@ -375,8 +473,8 @@ vc_render_head([
             </div>
           </div>
           <div class="vc-cta-row" style="margin-bottom:0;">
-            <a class="vc-btn vc-btn-sunset" href="editor.php">Open Web Editor</a>
-            <a class="vc-btn vc-btn-glass" href="editor.php?demo=1">Try with a sample save</a>
+            <a class="vc-btn vc-btn-sunset" href="/editor.php">Open Web Save Editor</a>
+            <a class="vc-btn vc-btn-glass" href="/editor.php?demo=1">Try with a sample save</a>
           </div>
         </div>
 
@@ -388,7 +486,7 @@ vc_render_head([
           <div style="display:grid;gap:14px;">
             <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-radius:14px;background:rgba(5,8,20,0.74);border:1px solid rgba(255,255,255,0.08);">
               <div style="display:flex;align-items:center;gap:12px;">
-                <img src="assets/art/lucia-avatar-256.webp" alt="Lucia" width="42" height="42" style="border-radius:12px;">
+                <img src="/assets/art/lucia-avatar-256.webp" alt="Lucia GTA 6 save money" width="42" height="42" style="border-radius:12px;">
                 <div>
                   <strong style="display:block;">Lucia &middot; BuckMe Black</strong>
                   <small class="vc-muted">Cash, Checking &amp; Savings kept in sync</small>
@@ -399,7 +497,7 @@ vc_render_head([
 
             <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-radius:14px;background:rgba(5,8,20,0.74);border:1px solid rgba(255,255,255,0.08);">
               <div style="display:flex;align-items:center;gap:12px;">
-                <img src="assets/art/jason-avatar-256.webp" alt="Jason" width="42" height="42" style="border-radius:12px;">
+                <img src="/assets/art/jason-avatar-256.webp" alt="Jason GTA 6 magazine styles and custom plates" width="42" height="42" style="border-radius:12px;">
                 <div>
                   <strong style="display:block;">WAiNK Magazine Styles &amp; Plates</strong>
                   <small class="vc-muted">28 beard/hair/makeup unlocks + dated Recent Saves</small>
@@ -409,7 +507,7 @@ vc_render_head([
             </div>
 
             <div style="padding:14px 16px;border-radius:14px;background:rgba(255,46,147,0.09);border:1px solid var(--border-pink);font-size:0.87rem;color:#ffe2f0;">
-              <strong>Sending saves directly to your PS5 over Wi-Fi?</strong> Browsers aren't allowed to talk to home LAN ports like 1004, so grab the Windows <code>.exe</code> for direct PS5 transfers and full 3D modding.
+              <strong>Sending saves directly to your PS5 over Wi-Fi?</strong> Browsers can't talk to home LAN ports like 1004, so grab the Windows <code>.exe</code> for direct <a href="/ps5-gta-6-save-editor" style="color:#fff;text-decoration:underline;">PS5 transfers</a> and full 3D modding.
             </div>
           </div>
         </div>
@@ -423,7 +521,7 @@ vc_render_head([
       <div class="vc-sec-head center vc-reveal">
         <div class="vc-kicker gold">Side-by-side</div>
         <h2>Vice Custom vs Save Garage</h2>
-        <p>Vice Custom started from NotHGM's open-source Save Garage, then turned it into a standalone Windows app with a web editor and Discord support.</p>
+        <p>Vice Custom started from NotHGM's open-source Save Garage, then turned it into a standalone Windows GTA 6 save editor with a web editor and Discord support.</p>
       </div>
 
       <div class="vc-compare-wrap vc-reveal">
@@ -445,6 +543,11 @@ vc_render_head([
               <td><strong>Installation</strong></td>
               <td class="col-vc"><span class="vc-badge-yes">&#10003; Windows Setup.exe + Portable ZIP</span></td>
               <td class="vc-badge-no">Unzip manually</td>
+            </tr>
+            <tr>
+              <td><strong>PS5 / Xbox Switcher</strong></td>
+              <td class="col-vc"><span class="vc-badge-yes">&#10003; 1-click PS5 | Xbox toggle in the top bar</span></td>
+              <td class="vc-badge-no">Separate navigation flow</td>
             </tr>
             <tr>
               <td><strong>Web Save Editor</strong></td>
@@ -477,11 +580,6 @@ vc_render_head([
               <td class="vc-badge-no">PowerShell check (often misses non-admin rules)</td>
             </tr>
             <tr>
-              <td><strong>Sending saves back</strong></td>
-              <td class="col-vc"><span class="vc-badge-yes">&#10003; 1-click Save &amp; Send right inside the editor</span></td>
-              <td class="vc-badge-no">Separate multi-step screen</td>
-            </tr>
-            <tr>
               <td><strong>Signed Auto-Updates</strong></td>
               <td class="col-vc"><span class="vc-badge-yes">&#10003; Ed25519 signed in-app updater</span></td>
               <td class="vc-badge-yes">&#10003; Signed updates</td>
@@ -496,7 +594,7 @@ vc_render_head([
       </div>
 
       <div style="text-align:center;margin-top:26px;" class="vc-reveal">
-        <a class="vc-btn vc-btn-lagoon" href="compare.php">See full comparison &amp; switching guide</a>
+        <a class="vc-btn vc-btn-lagoon" href="/compare.php">See full comparison &amp; switching guide</a>
       </div>
     </div>
   </section>
@@ -506,8 +604,8 @@ vc_render_head([
     <div class="vc-wrap">
       <div class="vc-sec-head vc-reveal">
         <div class="vc-kicker">Straight from GitHub</div>
-        <h2>Downloads &amp; Update Log</h2>
-        <p>Pulled directly from <a href="<?= vc_e(VC_GITHUB_RELEASES_URL) ?>" target="_blank" rel="noopener noreferrer">NexusRisen/Vice-Custom</a> whenever a new build drops.</p>
+        <h2>GTA 6 Save Editor Downloads &amp; Update Log</h2>
+        <p>Pulled live from <a href="<?= vc_e(VC_GITHUB_RELEASES_URL) ?>" target="_blank" rel="noopener noreferrer">NexusRisen/Vice-Custom</a> whenever a new release drops.</p>
       </div>
 
       <!-- Latest Release Card -->
@@ -612,7 +710,7 @@ vc_render_head([
       <?php endif; ?>
 
       <div style="text-align:center;margin-top:26px;" class="vc-reveal">
-        <a class="vc-btn vc-btn-glass" href="releases.php">See all past releases &rarr;</a>
+        <a class="vc-btn vc-btn-glass" href="/releases.php">See all past releases &rarr;</a>
       </div>
     </div>
   </section>
@@ -630,7 +728,7 @@ vc_render_head([
               Stuck on something? Come hang out in <?= vc_e($discord['name'] ?? 'Vice Customs') ?>
             </h2>
             <p class="vc-muted" style="margin:0 0 20px;">
-              We handle all support in Discord instead of slow email tickets. Jump in for PS5 setup help, custom car builds, outfits, or to suggest what gets added next.
+              We handle all support in Discord instead of slow email tickets. Jump in for PS5 or Xbox setup help, custom car builds, outfits, or to suggest what gets added next.
             </p>
             <div style="display:flex;gap:22px;flex-wrap:wrap;margin-bottom:22px;">
               <div>
@@ -648,7 +746,7 @@ vc_render_head([
             <a class="vc-btn vc-btn-lg vc-btn-discord" href="<?= vc_e(VC_DISCORD_URL) ?>" target="_blank" rel="noopener noreferrer">
               Join discord.gg/vicecustom
             </a>
-            <a class="vc-btn vc-btn-lg vc-btn-glass" href="support.php">
+            <a class="vc-btn vc-btn-lg vc-btn-glass" href="/support.php">
               Common fixes
             </a>
           </div>
@@ -700,24 +798,28 @@ vc_render_head([
     <div class="vc-wrap" style="max-width:920px;">
       <div class="vc-sec-head center vc-reveal">
         <div class="vc-kicker">Quick Answers</div>
-        <h2>Common Questions</h2>
+        <h2>GTA 6 &amp; GTA VI Save Editor FAQ</h2>
       </div>
 
       <div class="vc-faq vc-reveal">
         <details open>
+          <summary>Does Vice Custom work on both PS5 and Xbox Series X|S?</summary>
+          <p>Yes. Vice Custom edits GTA 6 (GTA VI) story saves for <a href="/ps5-gta-6-save-editor">PS5 over home Wi-Fi Data Transfer</a>, <a href="/xbox-gta-6-save-editor">Xbox Series X|S via the Windows Xbox app</a>, VIctory, and Whiplash. You can switch between PS5 and Xbox anytime from the top bar.</p>
+        </details>
+        <details>
           <summary>Why use Vice Custom instead of Save Garage?</summary>
-          <p>Vice Custom builds on Save Garage's open-source GPL v3 code, but wraps it into a real Windows desktop app with a proper installer instead of a .bat script. It also adds a browser save editor, live GarlicSaves queue tracking, fixed non-admin Windows Firewall setup, a cleaner UI, and Discord support at discord.gg/vicecustom.</p>
+          <p>Vice Custom builds on Save Garage's open-source GPL v3 code, but wraps it into a real Windows desktop app with a Setup installer instead of a .bat script. It also adds a 1-click PS5/Xbox switcher, Streamer Mode, 28 WAiNK Magazine styles, persistent Save &amp; dated Recent Saves, a browser save editor, live GarlicSaves queue tracking, fixed non-admin Windows Firewall setup, and Discord support at discord.gg/vicecustom.</p>
         </details>
         <details>
           <summary>Will I lose my Save Garage PS5 pairing or backups if I switch?</summary>
           <p>Nope. The first time you open Vice Custom, it copies over your existing Save Garage pairings and backups automatically and leaves your original Save Garage folder untouched.</p>
         </details>
         <details>
-          <summary>What can I do in the browser editor vs the Windows app?</summary>
-          <p>On <a href="editor.php">editor.php</a> you can check any PS5, Xbox, VIctory, or Whiplash save (or ZIP backup), edit decrypted JSAV saves for money, custom garage plates, and all 28 WAiNK Magazine beards/hairstyles/makeup, and keep dated copies in browser Recent Saves so you can come back and keep editing anytime. For direct PS5 Wi-Fi transfers, Streamer Mode, outfits, weapons, 3D garage modding, and teleporting, use the Windows app.</p>
+          <summary>What can I do in the online web save editor vs the Windows app?</summary>
+          <p>On <a href="/editor.php">editor.php</a> you can check any PS5, Xbox, VIctory, or Whiplash save (or ZIP backup), edit decrypted JSAV saves for money, custom garage plates, and all 28 WAiNK Magazine beards/hairstyles/makeup, and keep dated copies in browser Recent Saves so you can come back and keep editing anytime. For direct PS5 Wi-Fi transfers, Streamer Mode, outfits, weapons, 3D garage modding, and teleporting, use the Windows app.</p>
         </details>
         <details>
-          <summary>Is Vice Custom open source and checked for safety?</summary>
+          <summary>Is Vice Custom open source and safe to use?</summary>
           <p>Yes. All the source code is public on GitHub under GPL v3 with no trackers, ads, or keyloggers. Every release includes SHA256SUMS.txt and an Ed25519 signature that the updater verifies automatically.</p>
         </details>
       </div>

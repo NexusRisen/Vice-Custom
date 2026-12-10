@@ -10,23 +10,48 @@ $version = $latest['version'] ?? VC_FALLBACK_VERSION;
 $releases = $gh['releases'] ?? [];
 $shaText = vc_latest_sha256_text($latest);
 
+$publishedIso = !empty($latest['published_at']) ? gmdate('Y-m-d', strtotime($latest['published_at']) ?: time()) : gmdate('Y-m-d');
+$breadcrumbs = [
+    ['name' => 'Home', 'url' => '/'],
+    ['name' => 'Downloads & Update Log', 'url' => '/releases.php'],
+];
+
+$schema = json_encode([
+    '@context' => 'https://schema.org',
+    '@type' => 'SoftwareApplication',
+    'name' => 'Vice Custom GTA 6 & GTA VI Save Editor',
+    'alternateName' => ['GTA 6 Save Editor Download', 'GTA VI Save Editor Windows EXE'],
+    'softwareVersion' => $version,
+    'datePublished' => $publishedIso,
+    'operatingSystem' => 'Windows 10, Windows 11',
+    'applicationCategory' => 'UtilitiesApplication',
+    'downloadUrl' => $latest['installer']['url'] ?? VC_GITHUB_RELEASES_URL,
+    'url' => VC_BASE_URL . '/releases.php',
+    'license' => 'https://www.gnu.org/licenses/gpl-3.0.en.html',
+    'offers' => ['@type' => 'Offer', 'price' => '0', 'priceCurrency' => 'USD'],
+], JSON_UNESCAPED_SLASHES);
+
 vc_render_head([
     'gh' => $gh,
     'discord' => $discord,
     'active' => 'releases',
     'path' => '/releases.php',
-    'title' => 'Downloads & Update Log - Vice Custom v' . $version,
-    'description' => 'Download the latest Vice Custom Windows Setup.exe, Portable ZIP, SHA-256 checksums, and full GitHub release notes.',
+    'title' => 'Download GTA 6 & GTA VI Save Editor v' . $version . ' (.EXE & Changelog) - Vice Custom',
+    'description' => 'Download Vice Custom v' . $version . ' Windows Setup.exe or Portable ZIP for GTA 6 and GTA VI story saves on PS5, Xbox Series X|S, VIctory, and Whiplash. Ed25519 signed with SHA-256 checksums and full GitHub release notes.',
+    'keywords' => 'GTA 6 save editor download, GTA VI save editor download, Vice Custom download, ViceCustom Setup.exe, GTA 6 save editor changelog, PS5 GTA 6 save editor download',
+    'breadcrumbs' => $breadcrumbs,
+    'schema' => $schema,
 ]);
 ?>
 
-<main class="vc-section" style="padding-top:52px;">
+<main class="vc-section" style="padding-top:34px;">
   <div class="vc-wrap">
+    <?php vc_render_breadcrumbs($breadcrumbs); ?>
     <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:18px;margin-bottom:32px;">
       <div>
         <div class="vc-kicker">GitHub Releases</div>
         <h1 style="font-family:'Archivo',sans-serif;font-size:clamp(2rem,4vw,3.15rem);margin:0 0 10px;">
-          Downloads &amp; <span class="vc-text-sunset">Update Log</span>
+          GTA 6 Save Editor <span class="vc-text-sunset">Downloads</span>
         </h1>
         <p class="vc-muted" style="margin:0;max-width:650px;">
           Every official Vice Custom build is published on <a href="<?= vc_e(VC_GITHUB_URL) ?>" target="_blank" rel="noopener noreferrer">NexusRisen/Vice-Custom</a> and signed with our Ed25519 release key.

@@ -51,7 +51,7 @@
       lightbox.classList.remove('is-open');
       lightbox.setAttribute('aria-hidden', 'true');
     };
-    document.querySelectorAll('.vc-window-img, #vc-showcase-img').forEach((img) => {
+    document.querySelectorAll('.vc-window-img, #vc-showcase-img, .vc-zoomable').forEach((img) => {
       img.addEventListener('click', () => {
         lightboxImg.src = img.currentSrc || img.src;
         lightboxImg.alt = img.alt || 'Vice Custom preview';
@@ -427,7 +427,7 @@
   const liveGarlicEl = document.getElementById('vc-live-garlic');
   const liveDiscordEl = document.getElementById('vc-live-discord-online');
   if (liveGarlicEl || liveDiscordEl) {
-    fetch('api/status.php', { cache: 'no-store' })
+    fetch('/api/status.php', { cache: 'no-store' })
       .then((r) => r.ok ? r.json() : null)
       .then((d) => {
         if (!d) return;

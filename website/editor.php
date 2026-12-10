@@ -11,15 +11,48 @@ $version = $latest['version'] ?? VC_FALLBACK_VERSION;
 $installerUrl = $latest['installer']['url'] ?? VC_GITHUB_RELEASES_URL;
 $autoDemo = isset($_GET['demo']) && $_GET['demo'] === '1';
 
+$breadcrumbs = [
+    ['name' => 'Home', 'url' => '/'],
+    ['name' => 'Online GTA 6 & GTA VI Web Save Editor', 'url' => '/editor.php'],
+];
+
 $schema = json_encode([
     '@context' => 'https://schema.org',
-    '@type' => 'WebApplication',
-    'name' => 'Vice Custom Web Save Editor',
-    'url' => VC_BASE_URL . '/editor.php',
-    'applicationCategory' => 'UtilitiesApplication',
-    'operatingSystem' => 'Any',
-    'offers' => ['@type' => 'Offer', 'price' => '0', 'priceCurrency' => 'USD'],
-    'description' => 'Browser-based GTA VI save editor and ASAV/JSAV file checker for PS5, Xbox Series, VIctory, and Whiplash saves. Edit money, custom plates, and WAiNK magazine beards, hairstyles & makeup with dated Recent Saves.',
+    '@graph' => [
+        [
+            '@type' => 'WebApplication',
+            'name' => 'Vice Custom Online GTA 6 & GTA VI Web Save Editor',
+            'alternateName' => ['GTA 6 Online Save Editor', 'GTA VI Web Save Editor', 'GTA 6 JSAV Save Editor'],
+            'url' => VC_BASE_URL . '/editor.php',
+            'applicationCategory' => 'UtilitiesApplication',
+            'operatingSystem' => 'Windows, macOS, Linux, iOS, Android',
+            'image' => VC_BASE_URL . '/assets/screens/web-editor.png',
+            'screenshot' => VC_BASE_URL . '/assets/screens/web-editor.png',
+            'offers' => ['@type' => 'Offer', 'price' => '0', 'priceCurrency' => 'USD'],
+            'description' => 'Free browser-based GTA 6 and GTA VI story save editor and ASAV/JSAV file checker for PS5, Xbox Series, VIctory, and Whiplash saves. Edit money, BuckMe, custom plates, and 28 WAiNK magazine beards, hairstyles & makeup with dated Recent Saves.',
+        ],
+        [
+            '@type' => 'FAQPage',
+            'mainEntity' => [
+                [
+                    '@type' => 'Question',
+                    'name' => 'What GTA 6 save files can I open in the Web Save Editor?',
+                    'acceptedAnswer' => [
+                        '@type' => 'Answer',
+                        'text' => 'You can edit decrypted GTA 6 / GTA VI JSAV saves (memory.dat, SARC0000-SARC0014, .jsav) directly in your browser, or upload encrypted PS5, Xbox Series, VIctory, or Whiplash ASAV files and ZIP backups to check headers, slot info, and checksums.',
+                    ],
+                ],
+                [
+                    '@type' => 'Question',
+                    'name' => 'Are my GTA 6 save files stored on the vicecustom.net server?',
+                    'acceptedAnswer' => [
+                        '@type' => 'Answer',
+                        'text' => 'No. Temporary editing buffers wipe automatically after 15 minutes (or immediately when you click Close & Wipe). Your dated Recent Saves stay privately inside your own browser using IndexedDB.',
+                    ],
+                ],
+            ],
+        ],
+    ],
 ], JSON_UNESCAPED_SLASHES);
 
 vc_render_head([
@@ -27,20 +60,27 @@ vc_render_head([
     'discord' => $discord,
     'active' => 'editor',
     'path' => '/editor.php',
-    'title' => 'Web Save Editor - Vice Custom GTA VI Save Editor',
-    'description' => 'Open, inspect, and edit GTA VI story saves right in your browser. Supports decrypted JSAV money, custom plates, WAiNK magazine beards/hairstyles/makeup unlocks, dated Recent Saves, plus PS5, Xbox Series, VIctory, and Whiplash ASAV checks.',
+    'title' => 'Online GTA 6 & GTA VI Web Save Editor (Free JSAV & ASAV Tool) - Vice Custom',
+    'description' => 'Open, inspect, and edit GTA 6 and GTA VI story saves right in your browser on PC, iPhone, or Android. Edit JSAV cash, BuckMe, custom plates, and 28 WAiNK Magazine beards/hairstyles/makeup with dated Recent Saves, or check PS5/Xbox ASAV saves.',
+    'keywords' => 'GTA 6 online save editor, GTA VI web save editor, GTA 6 save editor online, JSAV save editor, ASAV checker, GTA 6 money editor online, GTA 6 plate editor, GTA 6 WAiNK magazine unlock',
+    'og_image' => VC_BASE_URL . '/assets/screens/web-editor.png',
+    'og_image_width' => 1440,
+    'og_image_height' => 940,
+    'og_image_alt' => 'Vice Custom Online GTA 6 and GTA VI Web Save Editor',
+    'breadcrumbs' => $breadcrumbs,
     'schema' => $schema,
 ]);
 ?>
 
-<main class="vc-section" style="padding-top:46px;">
+<main class="vc-section" style="padding-top:34px;">
   <div class="vc-wrap">
+    <?php vc_render_breadcrumbs($breadcrumbs); ?>
     <!-- Top Header -->
     <div style="display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:20px;margin-bottom:28px;">
       <div>
         <div class="vc-kicker pink">Browser Save Editor</div>
         <h1 style="font-family:'Archivo',sans-serif;font-size:clamp(2rem,4vw,3.05rem);line-height:1.06;margin:0 0 10px;">
-          GTA VI <span class="vc-text-sunset">Web Save Editor</span>
+          GTA 6 &amp; GTA VI <span class="vc-text-sunset">Web Save Editor</span>
         </h1>
         <p class="vc-muted" style="margin:0;max-width:720px;">
           Drop in a <strong>decrypted JSAV save</strong> to edit Lucia &amp; Jason's cash, BuckMe Checking, Family Savings, custom garage plates, <strong>WAiNK Magazine beards, hairstyles &amp; makeup</strong>, and raw sections - or drop an encrypted <strong>PS5, Xbox, VIctory, or Whiplash ASAV save (or ZIP)</strong> to check its header, slot, and checksum.
@@ -250,6 +290,23 @@ vc_render_head([
         </section>
       </div>
     </div>
+
+    <!-- Helpful Platform Links below Editor -->
+    <section class="vc-card" style="margin-top:30px;padding:24px;">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:14px;">
+        <div style="max-width:680px;">
+          <h2 style="font-family:'Archivo',sans-serif;font-size:1.25rem;margin:0 0 6px;">Need direct PS5 Wi-Fi transfers or Xbox Cloud sync?</h2>
+          <p class="vc-muted" style="margin:0;font-size:0.9rem;">
+            Grab the free Windows desktop app to pull saves straight from your console, unlock Streamer Mode, and use the 3D garage &amp; outfit editors.
+          </p>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;">
+          <a class="vc-btn vc-btn-sm vc-btn-glass" href="/gta-6-save-editor">GTA 6 Feature Guide</a>
+          <a class="vc-btn vc-btn-sm vc-btn-glass" href="/ps5-gta-6-save-editor">PS5 Transfer Guide</a>
+          <a class="vc-btn vc-btn-sm vc-btn-glass" href="/xbox-gta-6-save-editor">Xbox &amp; PC Guide</a>
+        </div>
+      </div>
+    </section>
   </div>
 </main>
 
@@ -284,5 +341,5 @@ vc_render_head([
   </div>
 </dialog>
 
-<script defer src="assets/js/editor.js?v=<?= vc_e($version) ?>.5"></script>
+<script defer src="/assets/js/editor.js?v=<?= vc_e($version) ?>.6"></script>
 <?php vc_render_footer($gh); ?>

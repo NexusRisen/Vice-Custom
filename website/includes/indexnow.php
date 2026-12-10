@@ -10,12 +10,13 @@ function vc_indexnow_urls(): array
 {
     return [
         VC_BASE_URL . '/',
-        VC_BASE_URL . '/index.php',
+        VC_BASE_URL . '/gta-6-save-editor',
+        VC_BASE_URL . '/ps5-gta-6-save-editor',
+        VC_BASE_URL . '/xbox-gta-6-save-editor',
         VC_BASE_URL . '/editor.php',
         VC_BASE_URL . '/releases.php',
         VC_BASE_URL . '/compare.php',
         VC_BASE_URL . '/support.php',
-        VC_BASE_URL . '/sitemap.php',
     ];
 }
 

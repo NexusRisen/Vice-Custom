@@ -16,14 +16,43 @@ function vc_render_head(array $opts = []): void
     $version = $latest['version'] ?? VC_FALLBACK_VERSION;
     $active = $opts['active'] ?? 'home';
 
-    $title = $opts['title'] ?? (VC_SITE_NAME . ' - GTA VI Save Editor for PS5, Xbox & PC (Save Garage Alternative)');
-    $desc  = $opts['description'] ?? 'Vice Custom is a free Windows desktop app and web save editor for GTA VI story saves on PS5, Xbox Series, VIctory, and Whiplash. An independent Save Garage alternative with a real installer, live GarlicSaves queue tracking, and Discord support.';
+    $title = $opts['title'] ?? (VC_SITE_NAME . ' - Free GTA 6 & GTA VI Save Editor for PS5, Xbox & PC');
+    $desc  = $opts['description'] ?? 'Vice Custom is a free GTA 6 and GTA VI story save editor for PS5, Xbox Series X|S, VIctory, and Whiplash. Download the Windows .EXE app or edit saves in your browser.';
+    $keywords = $opts['keywords'] ?? 'GTA 6 save editor, GTA VI save editor, Vice Custom, PS5 GTA 6 save editor, Xbox GTA 6 save editor, GTA 6 online save editor, GTA VI web save editor, Save Garage alternative, GTA 6 money editor, GTA 6 garage plate editor, WAiNK magazine styles unlock, VIctory save editor, Whiplash save editor';
     $path  = $opts['path'] ?? '/';
     $canonical = VC_BASE_URL . $path;
-    $ogImg = VC_BASE_URL . '/assets/screens/banner.png';
+    $ogType = $opts['og_type'] ?? 'website';
+    $ogImg = $opts['og_image'] ?? (VC_BASE_URL . '/assets/screens/og-card.png');
+    $ogImgW = (int)($opts['og_image_width'] ?? 1200);
+    $ogImgH = (int)($opts['og_image_height'] ?? 630);
+    $ogImgAlt = $opts['og_image_alt'] ?? 'Vice Custom GTA 6 and GTA VI Save Editor for PS5, Xbox Series X|S, and PC';
     $schemaJson = $opts['schema'] ?? '';
+    $breadcrumbs = is_array($opts['breadcrumbs'] ?? null) ? $opts['breadcrumbs'] : [];
     $installerUrl = $latest['installer']['url'] ?? VC_GITHUB_RELEASES_URL;
-    $assetV = $version . '.5';
+    $assetV = $version . '.6';
+
+    $breadcrumbSchema = '';
+    if (!empty($breadcrumbs)) {
+        $items = [];
+        foreach (array_values($breadcrumbs) as $idx => $crumb) {
+            $item = [
+                '@type' => 'ListItem',
+                'position' => $idx + 1,
+                'name' => (string)($crumb['name'] ?? ''),
+            ];
+            if (!empty($crumb['url'])) {
+                $item['item'] = str_starts_with((string)$crumb['url'], 'http')
+                    ? (string)$crumb['url']
+                    : (VC_BASE_URL . (string)$crumb['url']);
+            }
+            $items[] = $item;
+        }
+        $breadcrumbSchema = (string)json_encode([
+            '@context' => 'https://schema.org',
+            '@type' => 'BreadcrumbList',
+            'itemListElement' => $items,
+        ], JSON_UNESCAPED_SLASHES);
+    }
 ?>
 <!doctype html>
 <html lang="en">
@@ -39,54 +68,65 @@ function vc_render_head(array $opts = []): void
   <meta name="format-detection" content="telephone=no">
   <title><?= vc_e($title) ?></title>
   <meta name="description" content="<?= vc_e($desc) ?>">
-  <meta name="keywords" content="Vice Custom, GTA VI save editor, GTA 6 save editor, Save Garage alternative, SaveGarage competitor, PS5 GTA 6 save editor, Xbox GTA VI save editor, VIctory save editor, Whiplash save editor, GTA 6 money editor, GTA VI garage plate editor, Leonida save editor">
-  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+  <meta name="keywords" content="<?= vc_e($keywords) ?>">
+  <meta name="author" content="NexusRisen">
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
   <link rel="canonical" href="<?= vc_e($canonical) ?>">
-  <link rel="manifest" href="manifest.php">
+  <link rel="manifest" href="/manifest.php">
 
-  <meta property="og:type" content="website">
+  <meta property="og:type" content="<?= vc_e($ogType) ?>">
+  <meta property="og:locale" content="en_US">
   <meta property="og:site_name" content="<?= vc_e(VC_SITE_NAME) ?>">
   <meta property="og:title" content="<?= vc_e($title) ?>">
   <meta property="og:description" content="<?= vc_e($desc) ?>">
   <meta property="og:url" content="<?= vc_e($canonical) ?>">
   <meta property="og:image" content="<?= vc_e($ogImg) ?>">
-  <meta property="og:image:width" content="1280">
-  <meta property="og:image:height" content="640">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="<?= $ogImgW ?>">
+  <meta property="og:image:height" content="<?= $ogImgH ?>">
+  <meta property="og:image:alt" content="<?= vc_e($ogImgAlt) ?>">
 
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="<?= vc_e($title) ?>">
   <meta name="twitter:description" content="<?= vc_e($desc) ?>">
   <meta name="twitter:image" content="<?= vc_e($ogImg) ?>">
+  <meta name="twitter:image:alt" content="<?= vc_e($ogImgAlt) ?>">
 
-  <link rel="icon" href="assets/art/icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" sizes="512x512" href="assets/art/icon-512.png">
-  <link rel="apple-touch-icon" sizes="128x128" href="assets/art/icon-128.png">
-  <link rel="preload" href="assets/fonts/archivo-display.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="assets/fonts/onest-text.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="assets/css/miami.css?v=<?= vc_e($assetV) ?>">
+  <link rel="icon" href="/assets/art/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" sizes="512x512" href="/assets/art/icon-512.png">
+  <link rel="apple-touch-icon" sizes="128x128" href="/assets/art/icon-128.png">
+  <link rel="preload" href="/assets/fonts/archivo-display.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/onest-text.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/css/miami.css?v=<?= vc_e($assetV) ?>">
 <?php if ($schemaJson !== ''): ?>
   <script type="application/ld+json"><?= $schemaJson ?></script>
+<?php endif; ?>
+<?php if ($breadcrumbSchema !== ''): ?>
+  <script type="application/ld+json"><?= $breadcrumbSchema ?></script>
 <?php endif; ?>
 </head>
 <body data-active-page="<?= vc_e($active) ?>">
   <div class="vc-deco-bar" aria-hidden="true"></div>
   <header class="vc-nav">
     <div class="vc-wrap vc-nav-inner">
-      <a class="vc-brand" href="index.php" aria-label="Vice Custom Home">
-        <img class="vc-brand-logo" src="assets/art/icon.svg" alt="Vice Custom logo" width="38" height="38">
+      <a class="vc-brand" href="/" aria-label="Vice Custom GTA 6 and GTA VI Save Editor Home">
+        <img class="vc-brand-logo" src="/assets/art/icon.svg" alt="Vice Custom logo" width="38" height="38">
         <span class="vc-brand-text">
           <span class="vc-brand-name">Vice Custom</span>
-          <span class="vc-brand-sub">GTA VI SAVE STUDIO</span>
+          <span class="vc-brand-sub">GTA 6 &amp; GTA VI SAVE EDITOR</span>
         </span>
       </a>
 
       <nav class="vc-nav-links" aria-label="Main navigation">
-        <a href="index.php" class="<?= $active === 'home' ? 'active' : '' ?>">Home</a>
-        <a href="editor.php" class="<?= $active === 'editor' ? 'active' : '' ?>">Web Editor</a>
-        <a href="releases.php" class="<?= $active === 'releases' ? 'active' : '' ?>">Releases</a>
-        <a href="compare.php" class="<?= $active === 'compare' ? 'active' : '' ?>">vs Save Garage</a>
-        <a href="support.php" class="<?= $active === 'support' ? 'active' : '' ?>">Support</a>
+        <a href="/" class="<?= $active === 'home' ? 'active' : '' ?>">Home</a>
+        <a href="/editor.php" class="<?= $active === 'editor' ? 'active' : '' ?>">Web Editor</a>
+        <a href="/gta-6-save-editor" class="<?= $active === 'guides' ? 'active' : '' ?>">Guides</a>
+        <a href="/releases.php" class="<?= $active === 'releases' ? 'active' : '' ?>">Releases</a>
+        <a href="/compare.php" class="<?= $active === 'compare' ? 'active' : '' ?>">vs Save Garage</a>
+        <a href="/support.php" class="<?= $active === 'support' ? 'active' : '' ?>">Support</a>
         <div class="vc-drawer-extras">
+          <a class="vc-btn vc-btn-sm vc-btn-glass" href="/ps5-gta-6-save-editor">PS5 Save Editor Guide</a>
+          <a class="vc-btn vc-btn-sm vc-btn-glass" href="/xbox-gta-6-save-editor">Xbox &amp; PC Save Guide</a>
           <a class="vc-btn vc-btn-sm vc-btn-discord" href="<?= vc_e(VC_DISCORD_URL) ?>" target="_blank" rel="noopener noreferrer">
             <span class="vc-dot" style="background:#38e59b;"></span>
             Discord &middot; <?= (int)($discord['online'] ?? 0) ?> online
@@ -117,6 +157,30 @@ function vc_render_head(array $opts = []): void
 }
 
 /**
+ * Render clean visual breadcrumbs matching BreadcrumbList JSON-LD.
+ */
+function vc_render_breadcrumbs(array $crumbs): void
+{
+    if (empty($crumbs)) {
+        return;
+    }
+    echo '<nav class="vc-breadcrumb" aria-label="Breadcrumb"><ol>';
+    $lastIdx = count($crumbs) - 1;
+    foreach (array_values($crumbs) as $idx => $crumb) {
+        $name = vc_e((string)($crumb['name'] ?? ''));
+        $url = (string)($crumb['url'] ?? '');
+        echo '<li>';
+        if ($idx < $lastIdx && $url !== '') {
+            echo '<a href="' . vc_e($url) . '">' . $name . '</a>';
+        } else {
+            echo '<span aria-current="page">' . $name . '</span>';
+        }
+        echo '</li>';
+    }
+    echo '</ol></nav>';
+}
+
+/**
  * Render the shared footer (GPL v3 + NOTICE section 7 compliant) + Native Mobile Bottom Dock.
  */
 function vc_render_footer(array $gh = [], string $active = ''): void
@@ -124,7 +188,7 @@ function vc_render_footer(array $gh = [], string $active = ''): void
     $latest = $gh['latest'] ?? [];
     $version = $latest['version'] ?? VC_FALLBACK_VERSION;
     $installerUrl = $latest['installer']['url'] ?? VC_GITHUB_RELEASES_URL;
-    $assetV = $version . '.5';
+    $assetV = $version . '.6';
     $script = basename((string)($_SERVER['SCRIPT_NAME'] ?? 'index.php'));
     if ($active === '') {
         $active = match ($script) {
@@ -132,6 +196,7 @@ function vc_render_footer(array $gh = [], string $active = ''): void
             'releases.php' => 'releases',
             'compare.php'  => 'compare',
             'support.php'  => 'support',
+            'gta-6-save-editor.php', 'ps5-gta-6-save-editor.php', 'xbox-gta-6-save-editor.php' => 'guides',
             default        => 'home',
         };
     }
@@ -140,15 +205,15 @@ function vc_render_footer(array $gh = [], string $active = ''): void
     <div class="vc-wrap">
       <div class="vc-footer-grid">
         <div>
-          <a class="vc-brand" href="index.php" style="margin-bottom:14px;">
-            <img class="vc-brand-logo" src="assets/art/icon.svg" alt="Vice Custom logo" width="36" height="36">
+          <a class="vc-brand" href="/" style="margin-bottom:14px;">
+            <img class="vc-brand-logo" src="/assets/art/icon.svg" alt="Vice Custom logo" width="36" height="36">
             <span class="vc-brand-text">
               <span class="vc-brand-name">Vice Custom</span>
-              <span class="vc-brand-sub">GTA VI SAVE STUDIO</span>
+              <span class="vc-brand-sub">GTA 6 &amp; GTA VI SAVE EDITOR</span>
             </span>
           </a>
           <p class="vc-muted" style="max-width:340px;font-size:0.9rem;margin:0 0 14px;">
-            Free, open-source GTA VI story save editor for PS5, Xbox Series, VIctory, and Whiplash saves. Maintained by NexusRisen as a standalone Windows app with a built-in web save editor.
+            Free, open-source GTA 6 and GTA VI story save editor for PS5, Xbox Series X|S, VIctory, and Whiplash saves. Maintained by NexusRisen as a Windows desktop app and online web save editor.
           </p>
           <div style="display:flex;flex-wrap:wrap;gap:8px;">
             <span class="vc-pill pink">v<?= vc_e($version) ?> Live</span>
@@ -158,35 +223,35 @@ function vc_render_footer(array $gh = [], string $active = ''): void
         </div>
 
         <div>
-          <h4>Platform</h4>
+          <h4>Save Editor</h4>
           <ul>
-            <li><a href="index.php">Overview</a></li>
-            <li><a href="editor.php">Web Save Editor (PHP)</a></li>
-            <li><a href="releases.php">GitHub Releases &amp; Changelogs</a></li>
-            <li><a href="compare.php">Vice Custom vs Save Garage</a></li>
-            <li><a href="<?= vc_e($installerUrl) ?>">Download Setup.exe</a></li>
+            <li><a href="/">Vice Custom Home</a></li>
+            <li><a href="/gta-6-save-editor">GTA 6 &amp; GTA VI Save Editor</a></li>
+            <li><a href="/editor.php">Online Web Save Editor</a></li>
+            <li><a href="/releases.php">Downloads &amp; Changelogs</a></li>
+            <li><a href="<?= vc_e($installerUrl) ?>">Download Setup.exe (v<?= vc_e($version) ?>)</a></li>
           </ul>
         </div>
 
         <div>
-          <h4>Community</h4>
+          <h4>Consoles &amp; Guides</h4>
           <ul>
-            <li><a href="<?= vc_e(VC_DISCORD_URL) ?>" target="_blank" rel="noopener noreferrer">Discord Support (discord.gg/vicecustom)</a></li>
-            <li><a href="<?= vc_e(VC_GITHUB_URL) ?>" target="_blank" rel="noopener noreferrer">GitHub Repository</a></li>
-            <li><a href="<?= vc_e(VC_GITHUB_RELEASES_URL) ?>" target="_blank" rel="noopener noreferrer">All Releases &amp; SHA-256</a></li>
-            <li><a href="<?= vc_e(VC_GITHUB_ISSUES_URL) ?>" target="_blank" rel="noopener noreferrer">Bug Reports &amp; Ideas</a></li>
-            <li><a href="support.php">Troubleshooting &amp; Guides</a></li>
+            <li><a href="/ps5-gta-6-save-editor">PS5 GTA 6 Save Editor Guide</a></li>
+            <li><a href="/xbox-gta-6-save-editor">Xbox Series &amp; PC Save Editor</a></li>
+            <li><a href="/compare.php">Vice Custom vs Save Garage</a></li>
+            <li><a href="/support.php">PS5 Fixes &amp; Troubleshooting</a></li>
+            <li><a href="/sitemap.xml">XML Sitemap</a></li>
           </ul>
         </div>
 
         <div>
-          <h4>Support Vice Custom</h4>
+          <h4>Community &amp; Support</h4>
           <ul>
+            <li><a href="<?= vc_e(VC_DISCORD_URL) ?>" target="_blank" rel="noopener noreferrer">Discord (discord.gg/vicecustom)</a></li>
+            <li><a href="<?= vc_e(VC_GITHUB_URL) ?>" target="_blank" rel="noopener noreferrer">GitHub Source &amp; SHA-256</a></li>
             <li><a href="<?= vc_e(VC_PAYPAL_BASE) ?>" target="_blank" rel="noopener noreferrer">Tip via PayPal / Venmo</a></li>
             <li><a href="<?= vc_e(VC_STRIPE_KOFI_URL) ?>" target="_blank" rel="noopener noreferrer">Card / Apple Pay / Google Pay</a></li>
-            <li><a href="sitemap.php">XML Sitemap</a></li>
-            <li><a href="LICENSE">GNU GPL v3 License</a></li>
-            <li><a href="NOTICE">Upstream NOTICE</a></li>
+            <li><a href="/LICENSE">GNU GPL v3</a> &middot; <a href="/NOTICE">Upstream NOTICE</a></li>
           </ul>
         </div>
       </div>
@@ -203,7 +268,7 @@ function vc_render_footer(array $gh = [], string $active = ''): void
           Voluntary tips through Vice Custom go directly to NexusRisen (independent of Save Garage / NotHGM).
         </div>
         <div>
-          Grand Theft Auto VI and Leonida artwork are &copy; Rockstar Games / Take-Two Interactive. Vice Custom is a fan-made tool and is not affiliated with, approved, or endorsed by Rockstar Games, Take-Two Interactive, Sony, or Microsoft.
+          Grand Theft Auto VI (GTA 6) and Leonida artwork are &copy; Rockstar Games / Take-Two Interactive. Vice Custom is a fan-made tool and is not affiliated with, approved, or endorsed by Rockstar Games, Take-Two Interactive, Sony, or Microsoft.
         </div>
       </div>
     </div>
@@ -211,23 +276,23 @@ function vc_render_footer(array $gh = [], string $active = ''): void
 
   <!-- Native Mobile Bottom Dock (Apple iOS & Android safe-area aware) -->
   <nav class="vc-mobile-dock" aria-label="Mobile quick navigation">
-    <a href="index.php" class="<?= $active === 'home' ? 'is-active' : '' ?>">
+    <a href="/" class="<?= $active === 'home' ? 'is-active' : '' ?>">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/></svg>
       <span>Home</span>
     </a>
-    <a href="editor.php" class="<?= $active === 'editor' ? 'is-active' : '' ?>">
+    <a href="/editor.php" class="<?= $active === 'editor' ? 'is-active' : '' ?>">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/></svg>
       <span>Editor</span>
     </a>
-    <a href="releases.php" class="<?= $active === 'releases' ? 'is-active' : '' ?>">
+    <a href="/gta-6-save-editor" class="<?= $active === 'guides' ? 'is-active' : '' ?>">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+      <span>Guides</span>
+    </a>
+    <a href="/releases.php" class="<?= $active === 'releases' ? 'is-active' : '' ?>">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg>
       <span>Releases</span>
     </a>
-    <a href="compare.php" class="<?= $active === 'compare' ? 'is-active' : '' ?>">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg>
-      <span>Compare</span>
-    </a>
-    <a href="support.php" class="<?= $active === 'support' ? 'is-active' : '' ?>">
+    <a href="/support.php" class="<?= $active === 'support' ? 'is-active' : '' ?>">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
       <span>Support</span>
     </a>
@@ -239,7 +304,7 @@ function vc_render_footer(array $gh = [], string $active = ''): void
     <img id="vc-lightbox-img" src="" alt="Vice Custom screenshot preview">
   </div>
 
-  <script defer src="assets/js/miami.js?v=<?= vc_e($assetV) ?>"></script>
+  <script defer src="/assets/js/miami.js?v=<?= vc_e($assetV) ?>"></script>
 </body>
 </html>
 <?php
