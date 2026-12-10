@@ -2,10 +2,12 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/includes/layout.php';
+require_once __DIR__ . '/includes/showcase_lib.php';
 
 $gh = vc_github_releases();
 $discord = vc_discord_stats();
 $garlic = vc_garlic_stats();
+$scStats = vc_showcase_stats();
 
 $latest = $gh['latest'];
 $version = $latest['version'] ?? VC_FALLBACK_VERSION;
@@ -549,6 +551,49 @@ vc_render_head([
 
             <div style="padding:14px 16px;border-radius:14px;background:rgba(255,46,147,0.09);border:1px solid var(--border-pink);font-size:0.87rem;color:#ffe2f0;">
               <strong>Direct PS5 Wi-Fi &amp; Xbox Cloud Transfers:</strong> Follow our <a href="/ps5-gta-6-save-editor" style="color:#fff;text-decoration:underline;">PS5 Transfer Guide</a> or <a href="/xbox-gta-6-save-editor" style="color:#fff;text-decoration:underline;">Xbox &amp; PC Guide</a> to get started in minutes.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== COMMUNITY SHOWCASE CALLOUT ==================== -->
+  <section class="vc-section vc-section-alt">
+    <div class="vc-wrap">
+      <div class="vc-card glow-pink" style="padding:32px;">
+        <div class="vc-grid-2" style="align-items:center;">
+          <div>
+            <div class="vc-kicker pink">NEW &middot; Community Creator Codes</div>
+            <h2 style="font-family:'Archivo',sans-serif;font-size:clamp(1.7rem,3.2vw,2.5rem);line-height:1.08;margin:0 0 12px;">
+              Share Custom Outfits &amp; Modded Cars with Short Codes
+            </h2>
+            <p class="vc-muted" style="margin:0 0 18px;font-size:0.98rem;">
+              Like Animal Crossing's Creator IDs, built for GTA 6. Publish a custom Lucia or Jason outfit (<code>VO-XXXX-XXXX</code>) or a tuned garage car with all mods and plates (<code>VV-XXXX-XXXX</code>) straight from Vice Custom, and share your permanent Creator Code (<code>VC-XXXX-XXXX</code>) anywhere.
+            </p>
+            <div style="display:flex;flex-wrap:wrap;gap:10px;">
+              <a class="vc-btn vc-btn-sunset" href="/showcase">Browse Community Showcase</a>
+              <a class="vc-btn vc-btn-glass" href="<?= vc_e($installerUrl) ?>">Get Vice Custom v<?= vc_e($version) ?></a>
+            </div>
+          </div>
+          <div style="display:grid;gap:12px;">
+            <form class="vc-sc-lookup-form" action="/showcase" method="get">
+              <input type="text" name="lookup" placeholder="Enter VO-..., VV-..., or Creator VC-... code" autocomplete="off">
+              <button type="submit" class="vc-btn vc-btn-lagoon">Look Up</button>
+            </form>
+            <div class="vc-grid-3" style="gap:10px;">
+              <div class="vc-stat-tile" style="padding:14px;">
+                <div class="vc-stat-k">Outfits</div>
+                <div class="vc-stat-v"><?= number_format((int)($scStats['total_outfits'] ?? 0)) ?></div>
+              </div>
+              <div class="vc-stat-tile" style="padding:14px;">
+                <div class="vc-stat-k">Modded Cars</div>
+                <div class="vc-stat-v"><?= number_format((int)($scStats['total_vehicles'] ?? 0)) ?></div>
+              </div>
+              <div class="vc-stat-tile" style="padding:14px;">
+                <div class="vc-stat-k">Creators</div>
+                <div class="vc-stat-v"><?= number_format((int)($scStats['active_creators'] ?? 0)) ?></div>
+              </div>
             </div>
           </div>
         </div>

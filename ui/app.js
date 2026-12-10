@@ -5434,6 +5434,7 @@
     return [at(x0, x1, left, right), at(y0, y1, top, bottom), side];
   }
   function tb3Fit(img) {
+    if (img.dataset.vcExt) return;
     const src = img.getAttribute('src') || '', k = tb3Key(src);
     if (!k || img.dataset.tb3 || TB3.zoom.has(src)) return;
     const done = TB3.url.get(src);
@@ -5474,10 +5475,16 @@
     }, 'image/webp', .92);
   }
   document.addEventListener('load', e => { if (e.target instanceof HTMLImageElement && !e.target.src.startsWith('blob:')) tb3Fit(e.target); }, true);
-  const w3eThumb = (who, id) => tb3Src(S.models3d?.manifest?.thumbs?.[who]?.has(id) ? new URL(`thumbs/${who}/${id}.webp`, S.models3d.assets.base).href : '');
-  const w3ePic = (who, id, cls) => { const u = w3eThumb(who, id), z = u && TB3.zoom.get(u);
+  const w3eThumb = (who, id) => {
+    if (S.models3d?.manifest?.thumbs?.[who]?.has(id)) {
+      return tb3Src(new URL(`thumbs/${who}/${id}.webp`, S.models3d.assets.base).href);
+    }
+    const famKey = typeof gg3Of === 'function' ? gg3Of(id)?.fam?.key : '';
+    return window.VCExplorerArt?.garment(id, famKey) || '';
+  };
+  const w3ePic = (who, id, cls) => { const u = w3eThumb(who, id), ext = u.startsWith('https://six.mics.dev/'), z = !ext && u && TB3.zoom.get(u);
     const sens = window.VCStreamer?.isSensitiveItem(vcGarmentMeta(who, id)) ? ' data-vc-sensitive="1"' : '';
-    return u ? `<img class="${cls}${z ? ' tb3-zoom' : ''}"${z ? ` style="--tb3-z:${z}"` : ''}${sens} src="${esc(u)}" alt="" loading="lazy" decoding="async" crossorigin="anonymous">` : `<span class="${cls} is-ic" aria-hidden="true">${ic(wdGarmentIcon(id))}</span>`; };
+    return u ? `<img class="${cls}${z ? ' tb3-zoom' : ''}"${z ? ` style="--tb3-z:${z}"` : ''}${ext ? ' data-vc-ext="1"' : ' crossorigin="anonymous"'}${sens} src="${esc(u)}" alt="" loading="lazy" decoding="async">` : `<span class="${cls} is-ic" aria-hidden="true">${ic(wdGarmentIcon(id))}</span>`; };
   // a piece's status in an outfit (outfiteditor.py: UNOWNED and the evidence rules): 'ok'; 'add' (a catalogue item the
   // character lacks: saving adds it to the wardrobe); 'no' (won't show in the game: nothing shows the game giving it
   // to this character ('x'), or it isn't owned and can't be, outside the game outfit it comes with ('own')); 'allowed'
@@ -7926,8 +7933,9 @@
             ${saves.length ? `<label class="ga-sel"><span>Copy to another save</span><select data-oe="copy"><option value="">${esc(T('Choose a save'))}</option>${saves.map(z => `<option value="${esc(z.file)}">${esc(z.subtitle || z.inner || z.file)}</option>`).join('')}</select></label>` : ''}</div>
             <div class="w3e-adv-row"><button class="btn small quiet" data-act="oe-clear" ${t ? '' : 'disabled'}>${ic('trash')}<span>Empty this outfit</span></button>
               <button class="btn small quiet" data-act="oe-restore" ${edited ? '' : 'disabled'}>${ic('restore')}<span>Put back the original</span></button></div></div>
-          <div class="w3e-adv-sec"><h5>Share</h5><p class="w3e-fine">Share this outfit as a code to paste in a chat, or as a file. Codes and files from others go in with Import a shared outfit, above the outfits.</p>
-            <div class="w3e-adv-row"><button class="btn small quiet" data-act="osh-copy" data-key="oe:${who}:${esc(sel)}" ${t?.kits?.length && t.label !== '00000000' ? '' : 'disabled'}>${ic('copy')}<span>Copy code</span></button>
+          <div class="w3e-adv-sec"><h5>Share</h5><p class="w3e-fine">Publish online for a short Creator/Outfit code (<code>VO-XXXX-XXXX</code>), copy the raw code, or export a file.</p>
+            <div class="w3e-adv-row"><button class="btn small primary" data-act="osh-publish" data-key="oe:${who}:${esc(sel)}" ${t?.kits?.length && t.label !== '00000000' ? '' : 'disabled'}>${ic('sparkles')}<span>Publish online (VO- code)</span></button>
+              <button class="btn small quiet" data-act="osh-copy" data-key="oe:${who}:${esc(sel)}" ${t?.kits?.length && t.label !== '00000000' ? '' : 'disabled'}>${ic('copy')}<span>Copy raw code</span></button>
               <button class="btn small quiet" data-act="osh-file" data-key="oe:${who}:${esc(sel)}" ${t?.kits?.length && t.label !== '00000000' ? '' : 'disabled'}>${ic('download')}<span>Download file</span></button>
               <button class="btn small quiet" data-act="osh-open">${ic('upload')}<span>Import a shared outfit</span></button></div></div>
           ${exp || t?.allowUnwritten || dr.acknowledgeUnverified || dr.allowUntested ? `<div class="w3e-adv-sec is-exp"><h5>Experimental ${riskTag('caution')}</h5>
@@ -8170,7 +8178,9 @@
   const oshCan = x => !!(x && x.t.kits.length && x.t.label && x.t.label !== '00000000');
   // the Share control: Copy code and Download file, folded under one button
   const oshMenu = (key, label) => `<details class="osh-menu"><summary class="btn small quiet">${ic('send')}<span>Share</span></summary>
-      <div class="osh-pop" role="group" aria-label="${esc(`${T('Share')}: ${label}`)}"><button type="button" class="btn small quiet" data-act="osh-copy" data-key="${esc(key)}">${ic('copy')}<span>Copy code</span></button>
+      <div class="osh-pop" role="group" aria-label="${esc(`${T('Share')}: ${label}`)}">
+        <button type="button" class="btn small primary" data-act="osh-publish" data-key="${esc(key)}">${ic('sparkles')}<span>Publish online (VO- code)</span></button>
+        <button type="button" class="btn small quiet" data-act="osh-copy" data-key="${esc(key)}">${ic('copy')}<span>Copy raw code</span></button>
         <button type="button" class="btn small quiet" data-act="osh-file" data-key="${esc(key)}">${ic('download')}<span>Download file</span></button></div></details>`;
   function oshClip(text) {
     const done = () => toast(T('Code copied. Paste it in a chat, or in Import a shared outfit in the Outfit editor.'), 'ok');
@@ -8218,6 +8228,24 @@
     OSH.reading = reading;
     const SH = window.SGOutfitShare;
     Object.assign(OSH, {err: null, detail: '', list: null, pick: 0, slot: '', allow: false, allowSet: false, autoAllow: null, check: null, checking: false, src: kind});
+    if (kind === 'code' && window.VCShowcase?.isShortCode(text)) {
+      const sc = window.VCShowcase.normalizeCode(text);
+      if (sc.startsWith('VC-')) {
+        window.VCShowcase.open(null, {tab: 'lookup', code: sc});
+        return;
+      }
+      if (sc.startsWith('VV-')) {
+        OSH.err = 'share_not_code'; OSH.detail = 'That is a Vehicle code (VV-). Import it under Garage -> Share & import, or open Showcase.';
+        wdRender(true); $('#osh-msg')?.focus({preventScroll: true}); return;
+      }
+      const lu = await window.VCShowcase.lookupRaw(sc, true).catch(() => null);
+      if (OSH.reading !== reading || OSH.file !== file || S.slot !== file) return;
+      if (!lu?.ok || !lu.item?.payload) {
+        OSH.err = 'share_bad_code'; OSH.detail = lu?.error || `Could not find outfit code ${sc} on Showcase.`;
+        wdRender(true); $('#osh-msg')?.focus({preventScroll: true}); return;
+      }
+      text = lu.item.payload;
+    }
     try { kind === 'code' ? SH.decode(text) : SH.parseFile(text); }
     catch (e) { OSH.err = e.code || 'share_bad_file'; OSH.detail = e.detail || ''; wdRender(true); $('#osh-msg')?.focus({preventScroll: true}); return; }
     let r;
@@ -8241,9 +8269,10 @@
       OSH.who = who; OSH.slot = oshSlots(c).find(sl => oeFree(s.file, who, c, sl))?.slot || ''; OSH.check = null; OSH.checking = false;
     }
     if (o && o.character === who && !OSH.check && !OSH.checking) oshCheck(s.file, who);
-    const input = `<div class="osh-in"><label class="osh-lab" for="osh-code">Outfit code</label>
-        <textarea id="osh-code" class="in" data-osh="code" rows="3" placeholder="SG1-L-…" spellcheck="false" autocomplete="off" autocapitalize="off" data-no-i18n>${esc(OSH.text)}</textarea>
+    const input = `<div class="osh-in"><label class="osh-lab" for="osh-code">Outfit or Creator code</label>
+        <textarea id="osh-code" class="in" data-osh="code" rows="3" placeholder="VO-XXXX-XXXX, VC-XXXX-XXXX, or SG1-L-..." spellcheck="false" autocomplete="off" autocapitalize="off" data-no-i18n>${esc(OSH.text)}</textarea>
         <div class="row"><button type="button" class="btn small primary" data-act="osh-read">${ic('search')}<span>Read the code</span></button>
+          <button type="button" class="btn small quiet" data-act="showcase-open">${ic('grid')}<span>Browse Showcase</span></button>
           <label class="btn small quiet file-btn">${ic('upload')}<span>Open outfit file</span><input type="file" accept=".json,application/json" data-osh="file" class="vh"></label>
           <button type="button" class="btn small quiet" data-act="osh-close">Close</button></div></div>`;
     const err = OSH.err ? `<div class="w3e-note is-bad" id="osh-msg" tabindex="-1" role="alert">${ic('sign-caution')}<div><p>${esc(oshSays(OSH.err))}</p>
@@ -8304,7 +8333,7 @@
       }
     }
     return `<section class="osh-imp" aria-labelledby="osh-h"><div class="w3e-sec-h"><h4 class="w3e-h" id="osh-h">Import a shared outfit</h4></div>
-      <p class="w3e-fine">Paste a code someone shared (it starts with SG1-), or open an outfit file (.sgoutfit.json). You see the outfit and what the check says before anything changes.</p>
+      <p class="w3e-fine">Paste a short Showcase code (<code>VO-XXXX-XXXX</code>), a Creator Code (<code>VC-XXXX-XXXX</code>), a raw <code>SG1-</code> code, or open an outfit file (.sgoutfit.json). You see the outfit and what the check says before anything changes.</p>
       ${input}${err}${prev}</section>`;
   }
   async function onShare(a, b) {
@@ -8313,12 +8342,27 @@
     if (!SH) { toast(T('Couldn’t load the share tools. Reload the page.'), 'error'); return; }
     if (OSH.file !== s.file) oshReset(s.file);
     const who = S.wd.who;
-    if (a === 'osh-copy' || a === 'osh-file') {
+    if (a === 'osh-publish' || a === 'osh-copy' || a === 'osh-file') {
       const x = oshResolve(b.dataset.key);
       b.closest('details')?.removeAttribute('open');
       if (!oshCan(x)) { toast(T('Only an outfit with clothes and a name can be shared.')); return; }
       try {
-        if (a === 'osh-copy') oshClip(SH.encode(x.who, x.t.kits, x.t.label, x.t.flag || 0));
+        if (a === 'osh-publish') {
+          const code = SH.encode(x.who, x.t.kits, x.t.label, x.t.flag || 0);
+          const pieceNames = x.t.kits.map(([id]) => oshPieceName(x.who, id)).filter(Boolean);
+          const sensitive = x.t.kits.some(([id]) => window.VCStreamer?.isSensitiveItem?.(vcGarmentMeta(x.who, id)));
+          const canvas = document.querySelector('.w3e-stage canvas, [data-w3d-host] canvas');
+          window.VCShowcase?.openPublish({
+            kind: 'outfit',
+            payload: code,
+            character: x.who,
+            defaultTitle: x.name || `${whoName(x.who)} Custom Outfit`,
+            defaultTags: `${x.who}, outfit`,
+            meta: {piece_count: x.t.kits.length, piece_names: pieceNames},
+            thumbCanvas: canvas,
+            isSensitive: sensitive,
+          }, b);
+        } else if (a === 'osh-copy') oshClip(SH.encode(x.who, x.t.kits, x.t.label, x.t.flag || 0));
         else { oshDownload([oshOutfit(x.who, x.t, x.name)], `${whoName(x.who)}-${x.name}`); toast(T('Outfit file saved to your downloads.'), 'ok'); }
       } catch (e) { toast(oshSays(e.code), 'error'); }
       return;
@@ -9536,7 +9580,11 @@
       return `<button type="button" class="${cls} pic-btn is-render" data-act="art-preview" data-kind="vehicle" data-src="${big}" data-title="${esc(title)}" data-sub="${esc(sub)}" aria-label="${esc(T(`Preview ${title}`))}">${gaCarImg(key, cls)}</button>`;
     }
     const x = photo ? [so.name, so.image] : gaArt(m);
-    if (!x) return `<span class="${cls} is-fallback">${ic(gaIcon(m))}</span>`;
+    if (!x) {
+      const extVeh = window.VCExplorerArt?.vehicle(m?.name || m?.model);
+      if (extVeh) return `<button type="button" class="${cls} pic-btn" data-act="art-preview" data-kind="vehicle" data-src="${esc(extVeh)}" data-title="${esc(title)}" data-sub="${esc(sub)}" aria-label="${esc(T(`Preview ${title}`))}"><img src="${esc(extVeh)}" data-vc-ext="1" alt="" width="320" height="180" loading="lazy" decoding="async"></button>`;
+      return `<span class="${cls} is-fallback">${ic(gaIcon(m))}</span>`;
+    }
     const src = photo || `art/vehicles/${esc(x[1])}`, size = photo ? ' width="720" height="405"' : ` width="${x[2]}" height="${x[3]}"`;
     return `<button type="button" class="${cls} pic-btn" data-act="art-preview" data-kind="vehicle" data-src="${src}" data-title="${esc(title || x[0])}" data-sub="${esc(sub)}" aria-label="${esc(T(`Preview ${title || x[0]}`))}"><img src="${src}" alt=""${size} loading="lazy" decoding="async"></button>`;
   };
@@ -9545,7 +9593,9 @@
   const geBtn = (id, label) => `<button type="button" class="btn small quiet ge-open" data-act="ge-open" data-car="${esc(id)}" title="Mod shop"${label ? ` aria-label="${esc(`${T('Mod shop')}: ${label}`)}"` : ''}>${ic('wrench')}<span class="btn-lbl">Mod shop</span></button>`;
   // a model's picture alone (inside another button: the Mod shop's car cards), or its class icon
   const gaPicImg = (m, v = null) => { const key = gaCarKey(m, null, v); if (key) return gaCarImg(key, 'ge-card-pic', ' class="ge-card-pic is-render"');
-    const x = gaArt(m); return x ? `<img class="ge-card-pic" src="art/vehicles/${esc(x[1])}" alt="" width="${x[2]}" height="${x[3]}" loading="lazy" decoding="async">` : `<span class="ge-card-pic is-fallback">${ic(gaIcon(m))}</span>`; };
+    const x = gaArt(m); if (x) return `<img class="ge-card-pic" src="art/vehicles/${esc(x[1])}" alt="" width="${x[2]}" height="${x[3]}" loading="lazy" decoding="async">`;
+    const extVeh = window.VCExplorerArt?.vehicle(m?.name || m?.model);
+    return extVeh ? `<img class="ge-card-pic" src="${esc(extVeh)}" data-vc-ext="1" alt="" width="320" height="180" loading="lazy" decoding="async">` : `<span class="ge-card-pic is-fallback">${ic(gaIcon(m))}</span>`; };
   // a vehicle's View in 3D button (the Save Garage assets' model of that model hash), or ''
   const gaM3d = (m, config = null) => (m?.model ? m3dBtn('vehicle', m.model, {title: m.label || m.name || m.model, sub: m.class ? T(gaClass(m.class)) : '', config}) : '') || '';
   const gaVehicles = (file, plan) => (S.garage[file].vehicles || []).length + Object.keys(gaDraft(file).add).length - Object.keys(gaDraft(file).remove || {}).length
@@ -9608,7 +9658,9 @@
   const vshAt = (g, spot) => Object.values(g.shared || {}).find(x => x.spot === spot || x.replace === spot) || null;
   // Share on a car: Copy code and Download file, folded under one button (as an outfit's)
   const vshMenu = (key, label) => `<details class="osh-menu vsh-menu"><summary class="btn small quiet">${ic('send')}<span>Share</span></summary>
-      <div class="osh-pop" role="group" aria-label="${esc(`${T('Share')}: ${label}`)}"><button type="button" class="btn small quiet" data-act="vsh-copy" data-key="${esc(key)}">${ic('copy')}<span>Copy code</span></button>
+      <div class="osh-pop" role="group" aria-label="${esc(`${T('Share')}: ${label}`)}">
+        <button type="button" class="btn small primary" data-act="vsh-publish" data-key="${esc(key)}">${ic('sparkles')}<span>Publish online (VV- code)</span></button>
+        <button type="button" class="btn small quiet" data-act="vsh-copy" data-key="${esc(key)}">${ic('copy')}<span>Copy raw code</span></button>
         <button type="button" class="btn small quiet" data-act="vsh-file" data-key="${esc(key)}">${ic('download')}<span>Download file</span></button></div></details>`;
   const vshName = (G, words) => (words || []).map(h => (G.appNames || []).find(n => n.hash === h)?.text).filter(Boolean).join(' ');
   function vshClip(text) {
@@ -9677,6 +9729,23 @@
   // a code or a file's text, read by the engine against this save
   async function vshRead(file, kind, text) {
     Object.assign(VSH, {err: null, detail: '', cars: null, pick: 0, target: '', plate: '', name: null, trial: null, checking: false, added: {}});
+    if (kind === 'code' && window.VCShowcase?.isShortCode(text)) {
+      const sc = window.VCShowcase.normalizeCode(text);
+      if (sc.startsWith('VC-')) {
+        window.VCShowcase.open(null, {tab: 'lookup', code: sc});
+        return;
+      }
+      if (sc.startsWith('VO-')) {
+        VSH.err = 'share_outfit_code'; VSH.detail = 'That is an Outfit code (VO-). Import it in the Outfit editor under Wardrobe, or open Showcase.';
+        gaRender(); $('#vsh-msg')?.focus({preventScroll: true}); return;
+      }
+      const lu = await window.VCShowcase.lookupRaw(sc, true).catch(() => null);
+      if (!lu?.ok || !lu.item?.payload) {
+        VSH.err = 'share_bad_code'; VSH.detail = lu?.error || `Could not find vehicle code ${sc} on Showcase.`;
+        gaRender(); $('#vsh-msg')?.focus({preventScroll: true}); return;
+      }
+      text = lu.item.payload;
+    }
     let r;
     try { r = await api('/api/garage/import', kind === 'code' ? {file, code: text} : {file, text}); } catch (e) { r = {refused: e.code || 'request_failed'}; }
     if (r.refused || !Array.isArray(r.cars) || !r.cars.length) { VSH.err = r.refused || 'share_bad_file'; VSH.detail = r.detail || ''; }
@@ -9740,9 +9809,10 @@
   function vshTab(s, plan) {
     const G = S.garage[s.file], X = gaIndex(G), g = gaDraft(s.file);
     if (VSH.file !== s.file) vshReset(s.file);
-    const input = `<div class="osh-in"><label class="osh-lab" for="vsh-code">Vehicle code</label>
-        <textarea id="vsh-code" class="in" data-vsh="code" rows="3" placeholder="SGV1-…" spellcheck="false" autocomplete="off" autocapitalize="off" data-no-i18n>${esc(VSH.text)}</textarea>
+    const input = `<div class="osh-in"><label class="osh-lab" for="vsh-code">Vehicle or Creator code</label>
+        <textarea id="vsh-code" class="in" data-vsh="code" rows="3" placeholder="VV-XXXX-XXXX, VC-XXXX-XXXX, or SGV1-..." spellcheck="false" autocomplete="off" autocapitalize="off" data-no-i18n>${esc(VSH.text)}</textarea>
         <div class="row"><button type="button" class="btn small primary" data-act="vsh-read">${ic('search')}<span>Read the code</span></button>
+          <button type="button" class="btn small quiet" data-act="showcase-open">${ic('grid')}<span>Browse Showcase</span></button>
           <label class="btn small quiet file-btn">${ic('upload')}<span>Open vehicle file</span><input type="file" accept=".json,application/json" data-vsh="file" class="vh"></label>
           ${VSH.cars || VSH.err ? '<button type="button" class="btn small quiet" data-act="vsh-clear">Clear</button>' : ''}</div></div>`;
     const err = VSH.err ? `<div class="w3e-note is-bad" id="vsh-msg" tabindex="-1" role="alert">${ic('sign-caution')}<div><p>${esc(vshSays(VSH.err))}</p>
@@ -9769,7 +9839,7 @@
         ${v.shareable && v.key ? vshMenu(v.key, label) : `<span class="w3e-fine vsh-why" title="${esc(T(vshSays(why)))}">${esc(T(VSH_WHY_SHORT[why] || 'Can’t be shared'))}</span>`}</li>`;
     }).join('');
     return `<div class="group vsh"><div class="section-head"><h3>Import a shared car</h3>${riskTag('share')}
-        <p>Paste a code someone shared (it starts with SGV1-), or open a vehicle file (.sgvehicle.json). You see the car and what Vice Custom’s checks say about it in this save before anything changes. It goes in with its parts, upgrades, plate and phone-app name, under new identities of this save.</p></div>
+        <p>Paste a short Showcase code (<code>VV-XXXX-XXXX</code>), a Creator Code (<code>VC-XXXX-XXXX</code>), a raw <code>SGV1-</code> code, or open a vehicle file (.sgvehicle.json). You see the car and what Vice Custom’s checks say about it in this save before anything changes. It goes in with its parts, upgrades, plate and phone-app name, under new identities of this save.</p></div>
       ${input}${err}${prev}${pending}</div>
       <div class="group vsh"><div class="section-head"><h3>Share your cars</h3>${riskTag('share')}
         <p>A code holds a parked car’s model and configuration, every part (paint, rims, body kit, roof, lights…), its upgrades and mod rows, its plate and its name in the phone app. Never your save’s own identities, trackers or what is in the trunk.</p></div>
@@ -9782,14 +9852,36 @@
     if (!G || G.failed || G.problem) return;
     if (VSH.file !== s.file) vshReset(s.file);
     const X = gaIndex(G), g = gaDraft(s.file);
-    if (a === 'vsh-copy' || a === 'vsh-file' || a === 'vsh-all') {
+    if (a === 'vsh-publish' || a === 'vsh-copy' || a === 'vsh-file' || a === 'vsh-all') {
       b.closest('details')?.removeAttribute('open');
       const keys = a === 'vsh-all' ? (G.vehicles || []).filter(v => v.shareable && v.key).map(v => v.key) : [b.dataset.key];
       let r;
       try { r = await api('/api/garage/share', a === 'vsh-all' ? {file: s.file, keys} : {file: s.file, key: keys[0]}); } catch (e) { r = {refused: e.code || 'request_failed'}; }
       if (r.refused || !r.cars?.length) { toast(vshSays(r.refused), 'error'); return; }
       const c = r.cars[0];
-      if (a === 'vsh-copy') vshClip(c.code);
+      if (a === 'vsh-publish') {
+        const vObj = (G.vehicles || []).find(v => v.key === keys[0]);
+        const mObj = vObj && X.byId.get(vObj.model);
+        const art = mObj ? gaArt(mObj) : null;
+        const sm = c.summary || {};
+        window.VCShowcase?.openPublish({
+          kind: 'vehicle',
+          payload: c.code,
+          defaultTitle: c.label ? `${c.label}${c.plate ? ' (' + c.plate + ')' : ''}` : 'Modded Vehicle',
+          defaultTags: [mObj?.class ? gaClass(mObj.class).toLowerCase() : '', 'modded', 'garage'].filter(Boolean).join(', '),
+          meta: {
+            model: mObj?.name || vObj?.model || '',
+            model_label: c.label || mObj?.label || '',
+            vehicle_class: mObj?.class ? gaClass(mObj.class) : '',
+            plate: c.plate || vObj?.plate || '',
+            app_name: sm.appName || vObj?.appName || '',
+            mod_count: Number(sm.words || 0),
+            upgrades: Array.isArray(sm.upgrades) ? sm.upgrades : [],
+            parts: [...(sm.parts || []), ...(sm.installed || [])].slice(0, 14),
+          },
+          thumbImgSrc: art ? `art/vehicles/${art[1]}` : '',
+        }, b);
+      } else if (a === 'vsh-copy') vshClip(c.code);
       else { vshDownload(r.file, a === 'vsh-all' ? 'garage' : `${c.label}${c.plate ? '-' + c.plate : ''}`); toast(T('Vehicle file saved to your downloads.'), 'ok'); }
       return;
     }
@@ -11918,9 +12010,24 @@
       const filter = types.length > 1 ? `<label class="ge-wt" for="${id}-wt"><span>${esc(T('Wheel type'))}</span>
         <select id="${id}-wt" data-ge-sel="wt" data-ge-wt-slot="${esc(sl.slot)}"><option value="">${esc(T('All wheel types'))}</option>${types.map(([k, name]) => `<option value="${esc(k)}"${k === wt ? ' selected' : ''}>${esc(T(name))}</option>`).join('')}</select></label>` : '';
       const fresh = sl.new && !groupNew ? `<span class="ga-flag ge-new">${esc(T('New, not tested on a PS5'))}</span>` : '';
+      let rimUi = '';
+      if (sl.slot === 'rims' && window.VCExplorerArt) {
+        const curRimUrl = cur ? window.VCExplorerArt.rim(cur) : '';
+        const rimThumbs = shown.map(o => ({o, u: window.VCExplorerArt.rim(o.p)})).filter(x => x.u);
+        const stripList = rimThumbs.slice(0, 36);
+        if (curRimUrl || stripList.length) {
+          const canPick = (live || car.kind === 'model') && !locked;
+          rimUi = `<div class="vc-rim-box" data-no-i18n>
+            ${curRimUrl ? `<div class="vc-rim-cur"><img src="${esc(curRimUrl)}" data-vc-ext="1" alt="${esc(partName(sl, cur))}" width="76" height="76" loading="lazy" decoding="async"><div><strong>${esc(partName(sl, cur))}</strong><span>Wheel preview via GTA VI Explorer (six.mics.dev)</span></div></div>` : ''}
+            ${stripList.length ? `<div class="vc-rim-strip" role="group" aria-label="Visual rim picker">${stripList.map(({o, u}) => `<button type="button" class="vc-rim-tile${o.p === cur ? ' is-on' : ''}" data-act="ge-rim-pick" data-slot="${esc(sl.slot)}" data-part="${esc(o.p)}" title="${esc(o.name || `Option ${o.i + 1}`)}" ${canPick ? '' : 'disabled'}><img src="${esc(u)}" data-vc-ext="1" alt="" width="56" height="56" loading="lazy" decoding="async"><span>${esc((o.name || `#${o.i + 1}`).replace(/\s+Rims$/i, ''))}</span></button>`).join('')}</div>` : ''}
+            ${rimThumbs.length > stripList.length ? `<p class="ge-fine">Pick a Wheel type above to browse visual previews for all ${nf.format(rimThumbs.length)} rims.</p>` : ''}
+          </div>`;
+        }
+      }
       return `<div class="ge-slot${changed ? ' is-changed' : ''}"><label for="${id}">${ic(GE_ICON[sl.slot] || 'wrench')}<span>${esc(T(geSlotLabel(sl)))}</span></label>${fresh}
         ${filter}<select id="${id}" data-ge-slot="${esc(sl.slot)}" ${(live || car.kind === 'model') && !locked ? '' : 'disabled'}>
           ${sl.nullable !== false ? `<option value=""${cur == null ? ' selected' : ''}>${esc(T('Stock'))}</option>` : ''}${opts}${cur != null && !(sl.options || []).includes(cur) ? `<option value="${esc(cur)}" selected>${esc(T(geOther(sl, cur) ? 'A part from another car' : 'A part not in the list'))}</option>` : ''}</select>
+        ${rimUi}
         ${mostLack ? `<p class="ge-fine">${esc(T(car.kind === 'model' ? 'Most of these have no 3D model yet, so the car is shown without them.' : 'Most of these have no 3D model yet, so the car is shown without them. They are still fitted when you save.'))}</p>` : ''}
         ${changed ? `<span class="ga-flag new">${car.kind === 'model' ? esc(T('Tried on')) : 'Will be changed'}</span>` : ''}${diff}</div>`;
     };
@@ -12125,6 +12232,14 @@
       const car = geCar(), g = s && gaDraft(s.file);
       if (car?.kind === 'car') delete g.sirens[car.v.key]; else if (car?.kind === 'add') delete car.a.siren;
       gaTidy(s.file); gaRender(); return;
+    }
+    if (a === 'ge-rim-pick') {
+      const sel = $(`#ge-sl-${CSS.escape(b.dataset.slot || 'rims')}`);
+      if (sel && !sel.disabled && b.dataset.part) {
+        sel.value = b.dataset.part;
+        geSelect(sel);
+      }
+      return;
     }
     if (!v) return;
     if (a === 'ge-3d') { geTurn(b.dataset.do); return; }
@@ -17225,6 +17340,7 @@
     }
     if (b.tagName === 'A') return;
     e.preventDefault();
+    if (a === 'showcase-open') { window.VCShowcase?.open(b); return; }
     if (a === 'streamer-open') { window.VCStreamer?.openDialog(b, api); return; }
     if (a === 'recent-open') { window.VCRecentSaves?.openDialog(b); return; }
     if (a === 'recent-folder') { api('/api/recent-saves/open-folder', {}).catch(e => toast(e?.detail || 'Could not open Downloads folder.', 'bad')); return; }
@@ -18800,6 +18916,43 @@
       S.mainKey = '';
       onState(st);
       window.scrollTo(0, 0);
+    },
+  });
+
+  window.VCShowcase?.bind({
+    api,
+    toast,
+    hasSave: () => !!slotOf(S.slot),
+    onImportOutfit: async (item) => {
+      const s = slotOf(S.slot);
+      if (!s) return;
+      const who = item.character === 'jason' ? 'jason' : 'lucia';
+      S.manualView = 'edit';
+      S.tab = 'wardrobe';
+      S.wd.who = who;
+      S.wd.sub = 'editor';
+      S.mainKey = '';
+      renderMain();
+      await loadItems(s.file);
+      if (OSH.file !== s.file) oshReset(s.file);
+      OSH.open = true;
+      OSH.text = item.share_code || item.payload;
+      await oshRead(s.file, who, 'code', item.payload);
+      $('#osh-msg')?.scrollIntoView({block: 'nearest', behavior: motionOK() ? 'smooth' : 'auto'});
+    },
+    onImportVehicle: async (item) => {
+      const s = slotOf(S.slot);
+      if (!s) return;
+      S.manualView = 'edit';
+      S.tab = 'garage';
+      S.ga.sub = 'share';
+      S.mainKey = '';
+      renderMain();
+      await loadGarage(s.file);
+      if (VSH.file !== s.file) vshReset(s.file);
+      VSH.text = item.share_code || item.payload;
+      await vshRead(s.file, 'code', item.payload);
+      $('#vsh-msg')?.scrollIntoView({block: 'nearest', behavior: motionOK() ? 'smooth' : 'auto'});
     },
   });
 

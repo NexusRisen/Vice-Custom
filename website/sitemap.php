@@ -24,6 +24,12 @@ $pages = [
         ],
     ],
     [
+        'loc' => VC_BASE_URL . '/showcase',
+        'changefreq' => 'daily',
+        'priority' => '0.96',
+        'images' => [],
+    ],
+    [
         'loc' => VC_BASE_URL . '/gta-6-save-editor',
         'changefreq' => 'weekly',
         'priority' => '0.95',

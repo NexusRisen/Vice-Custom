@@ -31,7 +31,7 @@ function vc_render_head(array $opts = []): void
     $installerUrl = $latest['installer']['url'] ?? VC_GITHUB_RELEASES_URL;
     $macosUrl = $latest['macos']['url'] ?? VC_GITHUB_RELEASES_URL;
     $linuxUrl = $latest['linux']['url'] ?? VC_GITHUB_RELEASES_URL;
-    $assetV = $version . '.8';
+    $assetV = $version . '.9';
 
     $breadcrumbSchema = '';
     if (!empty($breadcrumbs)) {
@@ -121,6 +121,7 @@ function vc_render_head(array $opts = []): void
 
       <nav class="vc-nav-links" aria-label="Main navigation">
         <a href="/" class="<?= $active === 'home' ? 'active' : '' ?>">Home</a>
+        <a href="/showcase" class="<?= $active === 'showcase' ? 'active' : '' ?>">Showcase</a>
         <a href="/gta-6-save-editor" class="<?= $active === 'guides' ? 'active' : '' ?>">Guides</a>
         <a href="/releases.php" class="<?= $active === 'releases' ? 'active' : '' ?>">Releases</a>
         <a href="/compare.php" class="<?= $active === 'compare' ? 'active' : '' ?>">vs Save Garage</a>
@@ -197,10 +198,11 @@ function vc_render_footer(array $gh = [], string $active = ''): void
     $installerUrl = $latest['installer']['url'] ?? VC_GITHUB_RELEASES_URL;
     $macosUrl = $latest['macos']['url'] ?? VC_GITHUB_RELEASES_URL;
     $linuxUrl = $latest['linux']['url'] ?? VC_GITHUB_RELEASES_URL;
-    $assetV = $version . '.8';
+    $assetV = $version . '.9';
     $script = basename((string)($_SERVER['SCRIPT_NAME'] ?? 'index.php'));
     if ($active === '') {
         $active = match ($script) {
+            'showcase.php' => 'showcase',
             'releases.php' => 'releases',
             'compare.php'  => 'compare',
             'support.php'  => 'support',
@@ -234,6 +236,7 @@ function vc_render_footer(array $gh = [], string $active = ''): void
           <h4>Save Editor</h4>
           <ul>
             <li><a href="/">Vice Custom Home</a></li>
+            <li><a href="/showcase">Community Showcase (Codes)</a></li>
             <li><a href="/gta-6-save-editor">GTA 6 &amp; GTA VI Save Editor</a></li>
             <li><a href="/releases.php">Downloads &amp; Changelogs</a></li>
             <li><a href="<?= vc_e($installerUrl) ?>">Download for Windows (Setup.exe)</a></li>
@@ -289,17 +292,17 @@ function vc_render_footer(array $gh = [], string $active = ''): void
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/></svg>
       <span>Home</span>
     </a>
-    <a href="/gta-6-save-editor" class="<?= $active === 'guides' ? 'is-active' : '' ?>">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
-      <span>Guides</span>
+    <a href="/showcase" class="<?= $active === 'showcase' ? 'is-active' : '' ?>">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+      <span>Showcase</span>
     </a>
     <a href="/releases.php" class="<?= $active === 'releases' ? 'is-active' : '' ?>">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg>
       <span>Releases</span>
     </a>
-    <a href="/compare.php" class="<?= $active === 'compare' ? 'is-active' : '' ?>">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg>
-      <span>Compare</span>
+    <a href="/gta-6-save-editor" class="<?= $active === 'guides' ? 'is-active' : '' ?>">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+      <span>Guides</span>
     </a>
     <a href="/support.php" class="<?= $active === 'support' ? 'is-active' : '' ?>">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>

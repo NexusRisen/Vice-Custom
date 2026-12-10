@@ -131,11 +131,12 @@ def page_csp(html, cfg):
     import hashlib
     hashes = ["'sha256-%s'" % base64.b64encode(hashlib.sha256(m.group(1)).digest()).decode()
               for m in IMPORTMAP.finditer(html)]
-    connect, img = ["'self'", 'blob:'], ["'self'", 'data:', 'blob:']
+    connect, img = ["'self'", 'blob:'], ["'self'", 'data:', 'blob:', 'https://vicecustom.net', 'https://six.mics.dev']
     o = origin_of(settings(cfg)['assetsBase'])
     if o:
         connect.append(o)
-        img.append(o)                           # the catalogue's garment pictures, hosted with the models
+        if o not in img:
+            img.append(o)                       # the catalogue's garment pictures, hosted with the models
     return '; '.join([
         "default-src 'self'", 'script-src ' + ' '.join(["'self'"] + hashes),
         "style-src 'self' 'unsafe-inline'", 'img-src ' + ' '.join(img), "font-src 'self'",

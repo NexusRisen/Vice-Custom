@@ -8,7 +8,7 @@ from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import urlsplit, parse_qs, quote, unquote
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import money, garlic, savedit, updater, slotreuse, savetimes, gtatitles, drafts, recentsaves
+import money, garlic, savedit, updater, slotreuse, savetimes, gtatitles, drafts, recentsaves, showcase
 import winfirewall
 import models3d
 
@@ -65,7 +65,7 @@ elif os.name == 'nt':
     GT_DIR = Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
 else:
     GT_DIR = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'garlic-transfer'
-VERSION = '1.1.14'
+VERSION = '1.1.15'
 PORT = int(os.environ.get('SAVEGARAGE_PORT', '7283'))          # 7283 spells SAVE on a phone keypad
 # The UI listens on this computer only unless SAVEGARAGE_HOST says otherwise. SAVEGARAGE_ALLOW lists the client
 # networks that may use the UI and API (default: this computer). The Host and Origin checks below also accept
@@ -5654,6 +5654,17 @@ class H(BaseHTTPRequestHandler):
             except Exception as e:
                 code = str(e) if type(e).__name__ == 'FeatureError' else 'internal'
                 return self._send(400 if code != 'internal' else 500, {'error': code, 'detail': repr(e)[:300]})
+        if path == '/api/showcase/me':
+            return self._send(200, showcase.creator_public(CFG))
+        if path == '/api/showcase/browse':
+            q = parse_qs(url.query)
+            params = {k: (q.get(k) or [''])[0] for k in ('kind', 'character', 'q', 'creator', 'sort', 'page', 'limit')}
+            return self._send(200, showcase.browse(CFG, params))
+        if path == '/api/showcase/lookup':
+            q = parse_qs(url.query)
+            code = (q.get('code') or [''])[0]
+            cnt = (q.get('count') or [''])[0] in ('1', 'true', 'yes')
+            return self._send(200, showcase.lookup(CFG, code, count_download=cnt))
         if path == '/api/wardrobe-check':              # an earlier clothing edit missing from this download (wardrobecheck.py)
             try:
                 return self._send(200, wardrobe_check())
@@ -5872,6 +5883,26 @@ class H(BaseHTTPRequestHandler):
                 if not ok:
                     raise Fail('bad_slot')
                 return self._send(200, {'ok': True, 'count': len(recentsaves.list_entries(DATA))})
+            if path == '/api/showcase/profile':
+                if not isinstance(body, dict):
+                    raise Fail('bad_request')
+                return self._send(200, showcase.update_profile(CFG, save_config, body.get('display_name', ''), body.get('bio', '')))
+            if path == '/api/showcase/publish':
+                if not isinstance(body, dict):
+                    raise Fail('bad_request')
+                return self._send(200, showcase.publish(CFG, save_config, body))
+            if path == '/api/showcase/like':
+                if not isinstance(body, dict):
+                    raise Fail('bad_request')
+                return self._send(200, showcase.like(CFG, body.get('code', '')))
+            if path == '/api/showcase/report':
+                if not isinstance(body, dict):
+                    raise Fail('bad_request')
+                return self._send(200, showcase.report(CFG, body.get('code', ''), body.get('reason', '')))
+            if path == '/api/showcase/delete':
+                if not isinstance(body, dict):
+                    raise Fail('bad_request')
+                return self._send(200, showcase.delete_share(CFG, body.get('code', '')))
             if path == '/api/firewall/allow':          # Windows only, on the player's click: add the two rules elevated (UAC prompt)
                 if not winfirewall.supported():
                     raise Fail('not_supported')

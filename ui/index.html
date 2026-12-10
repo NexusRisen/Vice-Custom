@@ -19,6 +19,7 @@
   <script type="importmap">{"imports": {"three": "./vendor/three/build/three.module.min.js", "three/addons/": "./vendor/three/examples/jsm/"}}</script>
   <script defer src="i18n.js"></script>
   <script defer src="art/pictures.js"></script>
+  <script defer src="art/explorer_thumbs.js"></script>
   <link rel="stylesheet" href="platform-choice.css">
   <link rel="stylesheet" href="xbox-cloud.css">
   <script defer src="platform-choice.js"></script>
@@ -28,6 +29,7 @@
   <script defer src="quality3d.js"></script>
   <script defer src="streamer.js"></script>
   <script defer src="recentsaves.js"></script>
+  <script defer src="showcase.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
@@ -139,6 +141,7 @@
         </div>
         <div class="status" id="status" aria-live="polite"></div>
         <button class="mast-pill" id="update-pill" type="button" data-act="update-open" aria-haspopup="dialog" hidden></button>
+        <button class="mast-pill vc-showcase-pill" id="showcase-pill" type="button" data-act="showcase-open" aria-haspopup="dialog" data-no-i18n><svg class="icon" aria-hidden="true"><use href="#i-grid"/></svg><span class="mast-pill-label">Showcase</span></button>
         <button class="mast-pill vc-recent-pill" id="recent-pill" type="button" data-act="recent-open" aria-haspopup="dialog" data-no-i18n><svg class="icon" aria-hidden="true"><use href="#i-save"/></svg><span class="mast-pill-label">Recent Saves</span><span class="vc-recent-cnt" hidden></span></button>
         <button class="mast-pill vc-streamer-pill" id="streamer-pill" type="button" data-act="streamer-open" aria-haspopup="dialog" aria-pressed="false" data-no-i18n><svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg><span class="mast-pill-label">Streamer Mode</span></button>
         <button class="mast-pill vc-support-pill" id="support-pill" type="button" data-act="support" aria-haspopup="dialog" data-no-i18n><svg class="icon" aria-hidden="true"><use href="#i-heart"/></svg><span class="mast-pill-label">Support Vice Custom</span></button>

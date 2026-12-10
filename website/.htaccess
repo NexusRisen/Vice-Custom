@@ -35,6 +35,13 @@ Options -Indexes
     RewriteRule ^ps5-gta-6-save-editor/?$ ps5-gta-6-save-editor.php [L,NC]
     RewriteRule ^xbox-gta-6-save-editor/?$ xbox-gta-6-save-editor.php [L,NC]
 
+    # Community Showcase clean routes (/showcase, /code/VO-XXXX-XXXX, /creator/VC-XXXX-XXXX)
+    RewriteCond %{THE_REQUEST} \s/+showcase\.php[\s?] [NC]
+    RewriteRule ^showcase\.php$ /showcase [R=301,L,NC]
+    RewriteRule ^showcase/?$ showcase.php [L,QSA,NC]
+    RewriteRule ^code/([A-Za-z0-9-]+)/?$ showcase.php?code=$1 [L,QSA,NC]
+    RewriteRule ^creator/([A-Za-z0-9-]+)/?$ showcase.php?creator=$1 [L,QSA,NC]
+
     # Map /sitemap.xml cleanly to dynamic sitemap.php
     RewriteRule ^sitemap\.xml$ sitemap.php [L,NC]
 

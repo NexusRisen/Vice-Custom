@@ -17,6 +17,7 @@
 <p align="center">
   <a href="https://github.com/NexusRisen/Vice-Custom/releases/latest"><b>Download (Windows / macOS / Linux)</b></a> &nbsp;·&nbsp;
   <a href="https://vicecustom.net"><b>Website</b></a> &nbsp;·&nbsp;
+  <a href="https://vicecustom.net/showcase"><b>Community Showcase</b></a> &nbsp;·&nbsp;
   <a href="https://discord.gg/vicecustom"><b>Discord Support</b></a> &nbsp;·&nbsp;
   <a href="CREDITS.md"><b>Credits</b></a> &nbsp;·&nbsp;
   <a href="NOTICE"><b>Notice &amp; Licence</b></a>
@@ -86,6 +87,8 @@ Every edit touches only the exact values you change and leaves the rest of your 
 
 Vice Custom builds on NotHGM's Save Garage save engine and focuses on making everyday use smoother and safer:
 
+- **Community Showcase & Creator Codes (ACNH-Style):** Publish custom Lucia & Jason outfits (`VO-XXXX-XXXX`) and modded vehicles with all upgrades, rims, paint, body kits, and plates (`VV-XXXX-XXXX`) right from Vice Custom. Claim a zero-signup permanent Creator Code (`VC-XXXX-XXXX`) so friends can browse your full catalog inside the app or on [vicecustom.net/showcase](https://vicecustom.net/showcase) and import builds straight into their save in one click.
+- **Visual Rim Picker & GTA VI Explorer Previews:** Browse 497 Mod Shop rims with live WebP wheel thumbnails, plus fallback clothing and vehicle previews powered lazily via [GTA VI Explorer](https://six.mics.dev) (`six.mics.dev`) with Streamer Mode blur compliance.
 - **Cross-Platform Builds (Windows, macOS & Linux):** Native Windows `.EXE` + Setup installer (bundled Python + WebView2, animated startup splash, `F11` fullscreen), universal macOS Apple Silicon/Intel auto-updating ZIP + native `.dmg`, and a self-contained Linux x64 / Steam Deck bundle with a desktop menu installer.
 - **1-Click PS5 / Xbox Console Switcher:** A **PS5 | Xbox** toggle sits in the top bar on every screen on Windows, so you can jump between PS5 Data Transfer and Xbox Series Cloud saves whenever you need to.
 - **Streamer Mode (Desktop App):** One toggle in the top bar blurs undressed 3D character previews and swimwear/underwear thumbnails, hides PS5/Xbox LAN IP addresses, console names, PSN Account IDs, Xbox Gamertags/XUIDs, GarlicSaves usernames, local file paths, and redacts IPs inside `Show details` logs.
