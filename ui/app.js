@@ -692,8 +692,8 @@
     const raw = e.code || 'internal', perm = ctx.perm ?? /PermissionError/.test(e.detail || '');
     const code = perm ? 'permission' : pbCode(raw, e.detail);
     let base = PB[code], fam = null;
-    if (!base && code === 'permission') base = {title: 'This computer blocked the PS5 connection', why: 'Linux lets programs use the connection Vice Custom needs only when you allow it.',
-      steps: ['Open a terminal.', ['Run this command:', 'sudo sysctl -w net.ipv4.ip_unprivileged_port_start=1004'], 'Try again.'], help: ['connect', 'permission'], cmd: true};
+    if (!base && code === 'permission') base = {title: 'This computer blocked the PS5 connection', why: 'Linux lets programs use ports 1004-1006 only when you allow unprivileged ports (and open them in firewalld on openSUSE/Fedora or ufw on Ubuntu/Debian).',
+      steps: ['Open a terminal in your Vice Custom folder (or anywhere).', ['Allow ports 1004-1006:', 'sudo sysctl -w net.ipv4.ip_unprivileged_port_start=1004'], ['openSUSE / Fedora (firewalld):', 'sudo firewall-cmd --add-port=1004-1005/tcp --add-port=1006/udp'], ['Ubuntu / Debian / Mint (ufw):', 'sudo ufw allow 1004:1005/tcp && sudo ufw allow 1006/udp'], 'Or run ./setup-ps5-ports.sh from the Vice Custom folder, then try again.'], help: ['connect', 'permission'], cmd: true};
     if (!base) fam = (PB_FAMILY.find(([re]) => re.test(code)) || [])[1];
     const p = {pb: true, code: raw, key: code, tone: 'bad', ...(fam || base || PB.internal)};
     p.steps = [...(p.steps || [])];

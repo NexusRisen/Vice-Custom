@@ -18,7 +18,7 @@ function vc_render_head(array $opts = []): void
 
     $title = $opts['title'] ?? (VC_SITE_NAME . ' - Free GTA 6 & GTA VI Save Editor for Windows, macOS, Linux, PS5 & Xbox');
     $desc  = $opts['description'] ?? 'Vice Custom is a free GTA 6 and GTA VI story save editor for Windows, macOS (Apple Silicon & Intel), Linux, Steam Deck, and Web. Edits PS5, Xbox Series X|S, VIctory, and Whiplash saves.';
-    $keywords = $opts['keywords'] ?? 'GTA 6 save editor, GTA VI save editor, Vice Custom, PS5 GTA 6 save editor, Xbox GTA 6 save editor, macOS GTA 6 save editor, Mac GTA VI save editor, Linux GTA 6 save editor, Steam Deck GTA 6 save editor, GTA 6 online save editor, Save Garage alternative';
+    $keywords = $opts['keywords'] ?? 'GTA 6 save editor, GTA VI save editor, Vice Custom, PS5 GTA 6 save editor, Xbox GTA 6 save editor, macOS GTA 6 save editor, Mac GTA VI save editor, Linux GTA 6 save editor, openSUSE GTA 6 save editor, Steam Deck GTA 6 save editor, GTA 6 online save editor, Save Garage alternative';
     $path  = $opts['path'] ?? '/';
     $canonical = VC_BASE_URL . $path;
     $ogType = $opts['og_type'] ?? 'website';

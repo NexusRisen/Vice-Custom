@@ -95,10 +95,10 @@ vc_render_head([
       </div>
 
       <div class="vc-card">
-        <span class="vc-pill green" style="margin-bottom:10px;">Linux x64 &amp; Steam Deck</span>
-        <h3>Self-Contained .tar.gz Bundle</h3>
+        <span class="vc-pill green" style="margin-bottom:10px;">Linux x64 (openSUSE, Fedora, Ubuntu, Steam Deck)</span>
+        <h3>Universal glibc 2.28+ .tar.gz Bundle</h3>
         <p class="vc-muted" style="font-size:0.89rem;margin:0 0 12px;">
-          Extract and run <code>./ViceCustom --open</code> (or <code>./install-desktop.sh</code> for a menu icon). For PS5 Wi-Fi ports 1004-1006, run <code>sudo sysctl -w net.ipv4.ip_unprivileged_port_start=1004</code>. Auto-updates in-app.
+          Built for <strong>openSUSE Leap &amp; Tumbleweed, Fedora, Ubuntu, Debian, Mint, Arch &amp; SteamOS</strong>. Extract and run <code>./ViceCustom --open</code> (or <code>./install-desktop.sh</code>). For PS5 ports 1004-1006, run <code>./setup-ps5-ports.sh</code> (auto-configures <code>firewalld</code> on openSUSE/Fedora or <code>ufw</code> on Ubuntu/Debian).
         </p>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <?php if (!empty($latest['linux']['url'])): ?>

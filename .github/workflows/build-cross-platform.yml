@@ -96,25 +96,30 @@ jobs:
           if-no-files-found: error
 
   build-linux:
-    name: Linux x64 (PyInstaller)
+    name: Linux x64 (Universal glibc 2.28 + openSUSE Tested)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Vice Custom
         uses: actions/checkout@v4
 
-      - name: Set up Python 3.12
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-
-      - name: Build Linux x64 tar.gz
+      - name: Build universal Linux x64 tar.gz in manylinux_2_28 (glibc 2.28)
         run: |
           chmod +x scripts/build_linux.sh
-          OUT="$GITHUB_WORKSPACE/build_out/release" ./scripts/build_linux.sh
+          mkdir -p "$GITHUB_WORKSPACE/build_out/release"
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/src" \
+            -w /src \
+            -e PYTHON=/opt/python/cp312-cp312/bin/python \
+            -e VENV=/tmp/vc-venv \
+            -e WORK=/tmp/vc-work \
+            -e DIST_PARENT=/tmp/vc-dist \
+            -e OUT=/src/build_out/release \
+            quay.io/pypa/manylinux_2_28_x86_64 \
+            bash -c './scripts/build_linux.sh'
 
-      - name: Verify Linux binary and auto-updater contract
+      - name: Verify auto-updater contract on host
         run: |
-          .venv/bin/python - <<'PY'
+          python3 - <<'PY'
           import pathlib, subprocess, sys, tempfile
           sys.path.insert(0, 'engine')
           import updater
@@ -122,22 +127,48 @@ jobs:
           rel = pathlib.Path('build_out/release')
           tars = list(rel.glob('ViceCustom-*-linux-x64.tar.gz'))
           assert len(tars) == 1, f'Expected 1 linux tar.gz, found {tars}'
-          tar_path = tars[0]
           ver = updater.app_version('.')
-          assert ver, 'Could not read app version'
-
           with tempfile.TemporaryDirectory() as td:
-              files, skipped = updater.unpack(tar_path, td, 'tar')
+              files, skipped = updater.unpack(tars[0], td, 'tar')
               build = updater.check_package(pathlib.Path(td) / 'ViceCustom', 'linux', ver, files, skipped)
-              print('Updater check_package OK:', build['flavour'], build['version'], len(files), 'files')
-
-              exe = pathlib.Path(td) / 'ViceCustom' / 'ViceCustom'
-              r = subprocess.run([str(exe), '--help'], capture_output=True, text=True, timeout=30)
-              assert r.returncode == 0 and 'vicecustom' in r.stdout.lower(), f'--help failed: {r.stdout} {r.stderr}'
-              r2 = subprocess.run([str(exe), '--mod', 'magstyles'], capture_output=True, text=True, timeout=30)
-              assert r2.returncode == 0, f'magstyles failed: {r2.stdout} {r2.stderr}'
-              print('Linux binary boot + module check OK!')
+              for sh in ('install-desktop.sh', 'setup-ps5-ports.sh'):
+                  p = pathlib.Path(td) / 'ViceCustom' / sh
+                  assert p.is_file() and (p.stat().st_mode & 0o111), f'{sh} missing or not executable'
+                  r = subprocess.run(['bash', '-n', str(p)], capture_output=True, text=True)
+                  assert r.returncode == 0, f'bash -n {sh} failed: {r.stderr}'
+              print('Updater + scripts check OK:', build['flavour'], build['version'], len(files), 'files')
           PY
+
+      - name: Smoke-test Linux binary on openSUSE Leap 15.6 & openSUSE Tumbleweed
+        run: |
+          TAR_NAME="$(basename build_out/release/ViceCustom-*-linux-x64.tar.gz)"
+          for IMG in registry.opensuse.org/opensuse/leap:15.6 registry.opensuse.org/opensuse/tumbleweed:latest; do
+            echo "=== Testing $TAR_NAME inside $IMG ==="
+            docker run --rm -v "$GITHUB_WORKSPACE/build_out/release:/rel:ro" "$IMG" bash -euo pipefail -c '
+              mkdir -p /tmp/test_vc
+              tar -xzf "/rel/'"$TAR_NAME"'" -C /tmp/test_vc
+              cd /tmp/test_vc/ViceCustom
+              ./ViceCustom --help | grep -qi vicecustom
+              ./ViceCustom --mod magstyles
+              ./ViceCustom --no-browser --port 17283 >/tmp/vc.log 2>&1 &
+              PID=$!
+              trap "kill $PID 2>/dev/null || true" EXIT
+              OK=0
+              for i in $(seq 1 30); do
+                if bash -c "exec 3<>/dev/tcp/127.0.0.1/17283; printf \"GET /api/state HTTP/1.1\r\nHost: 127.0.0.1:17283\r\nConnection: close\r\n\r\n\" >&3; cat <&3" 2>/dev/null | grep -q "\"version\""; then
+                  OK=1
+                  break
+                fi
+                sleep 0.5
+              done
+              if [ "$OK" != "1" ]; then
+                echo "Server failed to answer /api/state! Log:"
+                cat /tmp/vc.log || true
+                exit 1
+              fi
+              echo "PASS: Vice Custom binary + HTTP /api/state booted cleanly on '"$IMG"'!"
+            '
+          done
 
       - name: Upload Linux x64 artifact
         uses: actions/upload-artifact@v4

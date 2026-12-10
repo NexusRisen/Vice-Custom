@@ -255,8 +255,8 @@ vc_render_head([
             <td>Right-click <code>Start Vice Custom.command</code> (or <code>Vice Custom.app</code>) &rarr; <strong>Open</strong> once, then click <strong>Allow</strong> when macOS asks for Local Network access (or enable it under System Settings &rarr; Privacy &amp; Security &rarr; Local Network).</td>
           </tr>
           <tr>
-            <td><strong>Linux permission denied on ports 1004-1006</strong></td>
-            <td>Linux reserves ports below 1024 for root. Run <code>sudo sysctl -w net.ipv4.ip_unprivileged_port_start=1004</code> and allow TCP <code>1004-1005</code> / UDP <code>1006</code> in <code>ufw</code> or <code>firewalld</code>.</td>
+            <td><strong>Linux (openSUSE / Fedora / Ubuntu / SteamOS) ports 1004-1006</strong></td>
+            <td>Run <code>./setup-ps5-ports.sh</code> inside the Vice Custom folder (auto-sets <code>sysctl -w net.ipv4.ip_unprivileged_port_start=1004</code> and opens TCP <code>1004-1005</code> / UDP <code>1006</code> in <code>firewalld</code> on openSUSE/Fedora or <code>ufw</code> on Ubuntu/Debian).</td>
           </tr>
           <tr>
             <td><strong>WinError 10054 / download stopped at queue 0</strong></td>

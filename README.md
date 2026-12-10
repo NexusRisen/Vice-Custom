@@ -58,22 +58,28 @@ Every edit touches only the exact values you change and leaves the rest of your 
 3. First launch of `Start Vice Custom.command` creates a private Python virtual environment in `~/Library/Application Support/ViceCustom/venv` (needs Python 3.9+ from python.org or Homebrew).
 4. Click **Allow** when macOS asks for **Local Network** access so your Mac can discover and connect to your PS5. Existing Save Garage pairings/backups are copied automatically.
 
-### Linux x64 & Steam Deck
-1. Grab **`ViceCustom-<version>-linux-x64.tar.gz`** from [Releases](https://github.com/NexusRisen/Vice-Custom/releases/latest) (self-contained binary with signed in-app auto-updates; requires `curl`).
+### Linux x64 (openSUSE Leap & Tumbleweed, Fedora, Ubuntu, Debian, Arch & Steam Deck)
+1. Grab **`ViceCustom-<version>-linux-x64.tar.gz`** from [Releases](https://github.com/NexusRisen/Vice-Custom/releases/latest) (built with universal `glibc 2.28+` compatibility and tested directly on **openSUSE Leap 15.6**, **openSUSE Tumbleweed**, and **Ubuntu**; includes signed in-app auto-updates; requires `curl`).
 2. Extract and run:
    ```sh
    tar -xzf ViceCustom-<version>-linux-x64.tar.gz
    cd ViceCustom
    ./ViceCustom --open
    ```
-   Optional: run `./install-desktop.sh` to add a Vice Custom icon to your GNOME, KDE, or SteamOS Desktop application menu.
-3. For PS5 Wi-Fi Data Transfer (Linux reserves ports 1004-1006 for root):
+   Optional: run `./install-desktop.sh` to add a Vice Custom icon to your KDE Plasma, GNOME, XFCE, or SteamOS Desktop application menu.
+3. For PS5 Wi-Fi Data Transfer (ports 1004-1006), run the included helper script (auto-detects **`firewalld`** on openSUSE/Fedora and **`ufw`** on Ubuntu/Debian/Mint):
+   ```sh
+   ./setup-ps5-ports.sh
+   ```
+   Or manually:
    ```sh
    sudo sysctl -w net.ipv4.ip_unprivileged_port_start=1004
-   sudo ufw allow 1004:1005/tcp
-   sudo ufw allow 1006/udp
+   # openSUSE (Leap & Tumbleweed) / Fedora (firewalld):
+   sudo firewall-cmd --add-port=1004-1005/tcp --add-port=1006/udp
+   # Ubuntu / Debian / Linux Mint (ufw):
+   sudo ufw allow 1004:1005/tcp && sudo ufw allow 1006/udp
    ```
-   *(You can set `ip_unprivileged_port_start=1024` back whenever you're done.)*
+   *(Run `./setup-ps5-ports.sh --reset` to set `ip_unprivileged_port_start=1024` back whenever you're done.)*
 
 ### Browser Save Editor (PC, iPhone & Android)
 Just want to check a save checksum, edit money, swap license plates, or unlock the 28 WAiNK Magazine styles without installing anything? Open **[vicecustom.net/editor.php](https://vicecustom.net/editor.php)** and drop in a decrypted JSAV save (or an encrypted PS5/Xbox/VIctory/Whiplash ASAV file or ZIP to inspect it). Server temp files auto-wipe after 15 minutes, and your **Recent Saves** stay privately inside your own browser so you can come back and keep editing later.
@@ -294,12 +300,14 @@ python3 -m venv .venv
 
 Useful flags: `--port N` (default `7283`), `--host ADDRESS`, `--allow NETWORKS`, `--no-browser`.
 
-On Linux, PS5 Data Transfer uses ports `1004-1006`, which normally require allowing unprivileged ports and opening the firewall:
+On Linux (openSUSE, Fedora, Ubuntu, Debian, Arch, SteamOS), PS5 Data Transfer uses ports `1004-1006`, which normally require allowing unprivileged ports and opening the firewall:
 
 ```sh
 sudo sysctl -w net.ipv4.ip_unprivileged_port_start=1004
-sudo ufw allow 1004:1005/tcp
-sudo ufw allow 1006/udp
+# openSUSE / Fedora (firewalld):
+sudo firewall-cmd --add-port=1004-1005/tcp --add-port=1006/udp
+# Ubuntu / Debian / Mint (ufw):
+sudo ufw allow 1004:1005/tcp && sudo ufw allow 1006/udp
 ```
 
 To build signed packages from source:

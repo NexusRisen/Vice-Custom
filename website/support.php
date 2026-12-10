@@ -118,8 +118,8 @@ vc_render_head([
         <p>Make sure your PC and PS5 are on the same home Wi-Fi or router, click <strong>Allow Vice Custom through Windows Firewall</strong> inside the app (opens TCP 1004-1005 &amp; UDP 1006), and leave your PS5 awake on the home screen.</p>
       </div>
       <div class="vc-card">
-        <h3>macOS &amp; Linux PS5 setup</h3>
-        <p><strong>macOS:</strong> Right-click <code>Start Vice Custom.command</code> &rarr; <strong>Open</strong> once and allow Local Network access. <strong>Linux / Steam Deck:</strong> run <code>sudo sysctl -w net.ipv4.ip_unprivileged_port_start=1004</code> and open TCP <code>1004-1005</code> / UDP <code>1006</code>. See our <a href="/ps5-gta-6-save-editor">PS5 Guide</a> or <a href="/releases.php">Downloads</a>.</p>
+        <h3>macOS &amp; Linux (openSUSE, Ubuntu, Fedora) PS5 setup</h3>
+        <p><strong>macOS:</strong> Right-click <code>Start Vice Custom.command</code> &rarr; <strong>Open</strong> once and allow Local Network access. <strong>Linux / openSUSE / Steam Deck:</strong> run <code>./setup-ps5-ports.sh</code> (configures <code>sysctl</code> + <code>firewall-cmd</code> on openSUSE/Fedora or <code>ufw</code> on Ubuntu/Debian). See our <a href="/ps5-gta-6-save-editor">PS5 Guide</a>.</p>
       </div>
     </div>
 

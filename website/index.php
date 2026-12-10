@@ -207,7 +207,7 @@ vc_render_head([
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 10 3 2.5L7 15"/><path d="M13 15h4"/></svg>
               <span class="vc-os-btn-text">
                 <strong>Download for Linux</strong>
-                <small>x64 &amp; Steam Deck &middot; <?= vc_e($linuxSize ?: 'tar.gz') ?></small>
+                <small>openSUSE, Ubuntu, Fedora, Steam Deck &middot; <?= vc_e($linuxSize ?: 'tar.gz') ?></small>
               </span>
             </a>
           </div>
@@ -719,8 +719,8 @@ vc_render_head([
           <?php if (!empty($latest['linux']['url'])): ?>
           <a class="vc-asset-card" data-os-card="linux" href="<?= vc_e($linuxUrl) ?>">
             <div>
-              <span class="vc-pill green" style="margin-bottom:8px;">Linux x64 &amp; Steam Deck</span>
-              <strong style="display:block;font-size:1.04rem;">Linux Self-Contained Bundle</strong>
+              <span class="vc-pill green" style="margin-bottom:8px;">Linux x64 (openSUSE, Ubuntu, Fedora, Steam Deck)</span>
+              <strong style="display:block;font-size:1.04rem;">Linux Universal Bundle (glibc 2.28+)</strong>
               <small class="vc-muted"><?= vc_e($linuxName) ?></small>
             </div>
             <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.84rem;color:var(--green);">
