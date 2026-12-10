@@ -70,11 +70,11 @@ SEC = 0x940e954d
 K_DISCOVERED, K_RECORDS = fl.key('Discovered'), '$0x713b0597'
 K_NAME, K_HASH, K_BITS = fl.key('Name'), fl.key('Hash'), fl.key('Discovered')
 
-# name hash: (name or None, $bits, label or None, kind). Sizes from records seen in this console's saves.
+# name hash: (name or None, $bits, label or None, kind). Sizes from records seen in game saves (0 when only seen completed).
 CATEGORIES = {
     0x2cddda1c: (None, 287, None, 'unknown'),
     0x0f25b442: (None, 202, 'Under the bridge', 'stunt'),
-    0xc5c374dc: (None, 188, None, 'unknown'),
+    0xc5c374dc: ('atms_interior', 188, 'Indoor ATMs', 'place'),
     0xfab2dbe2: (None, 168, None, 'unknown'),
     0x07b59c95: (None, 130, 'Stunt jumps', 'stunt'),
     0x5a5d0eac: (None, 127, None, 'unknown'),
@@ -83,7 +83,7 @@ CATEGORIES = {
     0x200384af: (None, 99, None, 'unknown'),
     0x359a0e32: ('deli', 79, 'Delis', 'place'),
     0xfcc7049b: ('kiosk', 78, 'Kiosks', 'place'),
-    0xe4c5d48d: (None, 75, 'Ambient bars? (barambient, unconfirmed)', 'unknown'),
+    0xe4c5d48d: ('barambient', 75, 'Street bars', 'place'),
     0x0a1d2e2d: ('convenience', 70, 'Convenience stores', 'place'),
     0x6a0bf12f: ('gasstation', 57, 'Gas stations', 'place'),
     0x7cb6fc16: ('basketball_vicedalecounty', 49, 'Basketball hoops: Vice-Dale County', 'collectible'),
@@ -91,7 +91,7 @@ CATEGORIES = {
     0x96ea6837: (None, 46, None, 'unknown'),
     0xaa91f7c1: ('foodtruck', 45, 'Food trucks', 'place'),
     0xc8c1866f: (None, 40, 'Knife flights', 'stunt'),
-    0x19b39fbd: ('counter', 37, 'Food counters', 'place'),
+    0x19b39fbd: ('counter', 37, 'Bar & food counters', 'place'),
     0x80409109: ('bar', 37, 'Bars', 'place'),
     0x55862f48: (None, 35, None, 'unknown'),
     0x453c1e7c: (None, 25, None, 'unknown'),
@@ -112,40 +112,64 @@ CATEGORIES = {
     0xae8a0040: ('pawn', 13, 'Pawn shops', 'place'),
     0x43d760cb: ('tattoo', 11, 'Tattoo parlors', 'place'),
     0x10710633: ('othercriminals', 10, 'Other criminals', 'gang'),
-    0x286fa610: (None, 10, None, 'unknown'),
+    0x286fa610: ('barambientinterior', 10, 'Indoor bars', 'place'),
     0x047430ea: ('gym', 9, 'Gyms', 'place'),
-    0xbe77c0fd: (None, 9, None, 'unknown'),
-    0x49729722: (None, 8, None, 'unknown'),
-    0xb8650d01: ('loan', 7, 'Loan stores', 'place'),
+    0xbe77c0fd: ('ammunationstandard', 9, 'Ammu-Nation stores', 'place'),
+    0x49729722: ('barbermakeupnails', 8, 'Beauty & nail salons', 'place'),
+    0xb8650d01: ('loan', 7, 'Loan shops', 'place'),
     0x48d6f312: (None, 6, None, 'unknown'),
-    0x51029d88: ('pawnweapon', 6, 'Pawn shops (weapons)', 'place'),
+    0x51029d88: ('pawnweapon', 6, 'Gun pawn shops', 'place'),
     0x78f795d4: (None, 6, None, 'unknown'),
-    0x83444fce: (None, 6, None, 'unknown'),
+    0x83444fce: ('ammunationexpanded', 6, 'Ammu-Nation (expanded) stores', 'place'),
     0x9978380b: ('carwash', 6, 'Car washes', 'place'),
     0x08957af2: ('basketball_lummoxcounty', 5, 'Basketball hoops: Lummox County', 'collectible'),
     0x15ec0179: ('koltandassociates', 5, 'Kolt & Associates', 'gang'),
-    0x908033a2: (None, 5, 'Barbers and makeup? (barbermakeup, unconfirmed)', 'unknown'),
-    0x973f529a: ('barber', 5, 'Barbers', 'place'),
-    0xa3855b81: ('fastfood', 5, 'Fast food restaurants', 'place'),
+    0x908033a2: ('barbermakeup', 5, 'Barber & make-up salons', 'place'),
+    0x973f529a: ('barber', 5, 'Barbershops', 'place'),
+    0xa3855b81: ('fastfood', 5, 'Fast-food restaurants', 'place'),
     0xd3044985: ('fronts', 5, 'Fronts', 'gang'),
-    0xdd94c23e: (None, 5, None, 'unknown'),
-    0x018c64b6: (None, 4, None, 'unknown'),
+    0xdd94c23e: ('clothesthrift', 5, 'Thrift stores', 'place'),
+    0x018c64b6: ('juicebarambient', 4, 'Juice bars', 'place'),
     0x20cee0c9: (None, 4, 'Faux shops? (fauxshops, unconfirmed)', 'unknown'),
     0x3a6b47cb: ('finalchapter', 4, 'Final Chapter', 'gang'),
     0x4bb8431d: ('san4san', 4, 'San4San', 'gang'),
     0x809630e3: (None, 4, None, 'unknown'),
-    0xf2011a8f: (None, 4, None, 'unknown'),
-    0x0f9c45d3: (None, 3, 'Gang 0f9c45d3', 'gang'),
+    0xf2011a8f: ('deliambient', 4, 'Deli stands', 'place'),
+    0x0f9c45d3: ('pullthetriggeryoungins', 3, 'Pull the Trigger Youngins', 'gang'),
     0x7f850cc4: ('kingfishers', 3, 'Kingfishers', 'gang'),
     0x0869eb84: ('lapolillanegra', 2, 'La Polilla Negra', 'gang'),
     0x741cf5a0: (None, 2, None, 'unknown'),
     0x8515596a: ('nightclub', 2, 'Nightclubs', 'place'),
-    0x9386ea4c: (None, 2, 'Gang 9386ea4c', 'gang'),
-    0x96da0717: (None, 2, None, 'unknown'),
+    0x9386ea4c: ('murabuntagrandem7', 2, 'Murabunta Grande M7', 'gang'),
+    0x96da0717: ('ammunationhunting', 2, 'Hunting stores', 'place'),
     0xc5a7de66: (None, 2, None, 'unknown'),
     0xce2c423e: ('bargainstore', 2, 'Bargain stores', 'place'),
     0xff992f08: ('shootingrange', 2, 'Shooting ranges', 'place'),
+    # 5 place kinds confirmed in real PS5/Xbox Discovered lists (seen completed; live $bits read from partial saves)
+    0x5fef989b: ('clothessports', 0, 'Sportswear stores', 'place'),
+    0x2d628655: ('clothesformal', 0, 'Formal-wear stores', 'place'),
+    0x5fe98dfd: ('deliicecream', 0, 'Ice-cream shops', 'place'),
+    0x6dca3720: ('souvenirambient', 0, 'Souvenir stands', 'place'),
+    0x48b9fa8e: ('jewelrypawn', 0, 'Jewelry pawn shops', 'place'),
 }
+# UI group & display order for all 44 verified shop and place kinds
+PLACE_GROUP = {
+    0xc2286f01: 'clothing', 0xb68e74bd: 'clothing', 0x5fef989b: 'clothing',
+    0xdd94c23e: 'clothing', 0xce2c423e: 'clothing', 0x2d628655: 'clothing',
+    0x43d760cb: 'salons', 0x973f529a: 'salons', 0x908033a2: 'salons', 0x49729722: 'salons',
+    0xbe77c0fd: 'weapons', 0x83444fce: 'weapons', 0x96da0717: 'weapons',
+    0x51029d88: 'weapons', 0xff992f08: 'weapons',
+    0x3a15db98: 'finance', 0xc5c374dc: 'finance', 0xb8650d01: 'finance',
+    0xae8a0040: 'finance', 0xd85c6e4d: 'finance', 0x48b9fa8e: 'finance',
+    0x359a0e32: 'food', 0xf2011a8f: 'food', 0x5fe98dfd: 'food', 0xfcc7049b: 'food',
+    0xaa91f7c1: 'food', 0xa3855b81: 'food', 0xf2d189b2: 'food', 0x0a1d2e2d: 'food',
+    0x018c64b6: 'food', 0x8c1a765c: 'food', 0xe69efb52: 'food',
+    0x80409109: 'nightlife', 0x19b39fbd: 'nightlife', 0xe4c5d48d: 'nightlife',
+    0x286fa610: 'nightlife', 0x8515596a: 'nightlife',
+    0x9978380b: 'services', 0x049177fe: 'services', 0x6ddc7642: 'services',
+    0x6dca3720: 'services', 0x047430ea: 'services', 0x6a0bf12f: 'services', 0x3da6786c: 'services',
+}
+PLACE_ORDER = tuple(PLACE_GROUP.keys())
 BLOCKED = {'stunt': 'linked to the per-stunt stats; use the stunts feature', 'gang': 'gang operations are not edited',
            'collectible': 'follows the collectibles; use the hoops or collectibles feature'}
 # Collectible categories whose name is the pattern's guess, never seen in a save (see EVIDENCE): completed only once the
@@ -198,26 +222,35 @@ def read(b):
     t = fl.Save(b).text(SEC)
     names, recs = _state(t)
     done = set(names)
+    order_idx = {hh: idx for idx, hh in enumerate(PLACE_ORDER)}
     cats = []
     seen = set()
     for hh, r in sorted(recs.items(), key=lambda x: -x[1]['bits']):
         meta = CATEGORIES.get(hh, (None, r['bits'], None, 'unknown'))
-        cats.append({'id': fl.hexid(hh), 'name': meta[0], 'label': _label(hh, r['bits']), 'kind': meta[3], 'locations': r['bits'],
-                     'found': r['found'], 'state': 'partial', 'editable': meta[3] in ('place', 'unknown'),
-                     'blocked': BLOCKED.get(meta[3]), 'padOk': len(r['words']) == (r['bits'] + 31) // 32 and
+        cats.append({'id': fl.hexid(hh), 'hex': '0x%08x' % hh, 'name': meta[0], 'label': _label(hh, r['bits']),
+                     'kind': meta[3], 'group': PLACE_GROUP.get(hh), 'order': order_idx.get(hh, 999),
+                     'locations': r['bits'], 'found': r['found'], 'state': 'partial',
+                     'editable': meta[3] in ('place', 'unknown'), 'blocked': BLOCKED.get(meta[3]),
+                     'padOk': len(r['words']) == (r['bits'] + 31) // 32 and
                      (r['bits'] % 32 == 0 or r['words'][-1] >> (r['bits'] % 32) == 0)})
         seen.add(hh)
     for hh, meta in sorted(CATEGORIES.items(), key=lambda x: -x[1][1]):
         if hh in seen:
             continue
         state = 'complete' if hh in done else 'not_started'
-        cats.append({'id': fl.hexid(hh), 'name': meta[0], 'label': _label(hh, meta[1]), 'kind': meta[3], 'locations': meta[1],
-                     'found': meta[1] if state == 'complete' else 0, 'state': state, 'editable': meta[3] in ('place', 'unknown'),
-                     'blocked': BLOCKED.get(meta[3])})
+        cats.append({'id': fl.hexid(hh), 'hex': '0x%08x' % hh, 'name': meta[0], 'label': _label(hh, meta[1]),
+                     'kind': meta[3], 'group': PLACE_GROUP.get(hh), 'order': order_idx.get(hh, 999),
+                     'locations': meta[1], 'found': meta[1] if state == 'complete' else 0, 'state': state,
+                     'editable': meta[3] in ('place', 'unknown'), 'blocked': BLOCKED.get(meta[3])})
     other = [n for n in names if n not in CATEGORIES]
+    places = [c for c in cats if c['kind'] == 'place']
     return {'feature': FEATURE, 'categories': cats,
             'counts': {'complete': sum(1 for c in cats if c['state'] == 'complete'), 'partial': sum(1 for c in cats if c['state'] == 'partial'),
                        'notStarted': sum(1 for c in cats if c['state'] == 'not_started')},
+            'placeCounts': {'total': len(places),
+                            'complete': sum(1 for c in places if c['state'] == 'complete'),
+                            'partial': sum(1 for c in places if c['state'] == 'partial'),
+                            'notStarted': sum(1 for c in places if c['state'] == 'not_started')},
             'possible': [c['id'] for c in cats if c['state'] != 'complete' and c['kind'] == 'place'],
             'otherDiscovered': len(other), 'risk': 'medium',
             'notes': ["Completing a category marks all of its map locations discovered, the way the game records a finished category.",
@@ -256,7 +289,7 @@ def apply(b, choice):
     if want == 'all':
         ids = [hh for hh, meta in CATEGORIES.items() if meta[3] == 'place' or (allow_unknown and meta[3] == 'unknown')]
         ids += [hh for hh in recs if hh not in CATEGORIES and allow_unknown]
-    else:
+    elif isinstance(want, (list, tuple)):
         ids = []
         for c in want:
             hh = _resolve(c)
@@ -267,6 +300,8 @@ def apply(b, choice):
             if kind == 'unknown' and not allow_unknown:
                 raise fl.FeatureError('unknown_category')
             ids.append(hh)
+    else:
+        raise fl.FeatureError('bad_request')
     include_new = choice.get('include_not_started', True)
     done = set(names)
     log, to_move, to_fill, to_add = [], [], [], []

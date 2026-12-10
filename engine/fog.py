@@ -224,30 +224,50 @@ def read(b):
     _, visited = _visited(s)
     named = [{'key': n, 'name': PLACE[n], 'revealed': REGION_ID[n] in ids, 'visited': visited.get(n),
               'keptCovered': None if problem else _kept(n, ids)} for n in sorted(PLACE, key=PLACE.get)]
+    sw_rev = REGION_ID['southwind'] in ids
+    sw_vis = visited.get('southwind')
+    southwind = {
+        'key': 'southwind',
+        'name': PLACE['southwind'],
+        'revealed': sw_rev,
+        'visited': sw_vis,
+        'canLeave': (not problem) and (sw_vis is False),
+        'canLeaveCovered': (not problem) and (sw_vis is False) and (not sw_rev),
+    }
     return {'feature': FEATURE, 'regions': len(have), 'named': sum(1 for _, k in have if k == NAMED),
             'cells': sum(1 for _, k in have if k == CELL), 'unknown': sum(1 for i in ids if i not in KNOWN),
             'known': len(KNOWN), 'knownNamed': len(NAMED_IDS), 'knownCells': len(fogdata.CELLS), 'mapTotal': MAP_TOTAL,
             'missing': 0 if problem else sum(1 for i in ORDER if i not in ids),
             'visited': sum(1 for v in visited.values() if v) if visited else None,
             'visitedMissing': sum(1 for v in visited.values() if not v), 'namedRegions': named,
-            'leaveDefault': None if problem else _leave_default(visited, ids), 'problem': problem, 'risk': 'tested'}
+            'leaveDefault': None if problem else _leave_default(visited, ids),
+            'southwind': southwind, 'problem': problem, 'risk': 'tested'}
 
 
 def _choice(choice):
-    """'known' -> None; {'leave': '<region name>'} -> the name; anything else is bad_request."""
+    """'known' -> (None, False); 'except_southwind' -> ('southwind', True);
+    {'leave': '<region name>'} -> (name, False);
+    {'leave': '<region name>', 'clearFog': bool} -> (name, clearFog);
+    anything else is bad_request."""
     if choice == 'known':
-        return None
-    leave = choice.get('leave') if isinstance(choice, dict) and set(choice) == {'leave'} else None
-    if isinstance(leave, str) and leave in PLACE:
-        return leave
+        return None, False
+    if choice == 'except_southwind':
+        return 'southwind', True
+    if isinstance(choice, dict):
+        keys = set(choice)
+        leave = choice.get('leave')
+        if keys == {'leave'} and isinstance(leave, str) and leave in PLACE:
+            return leave, False
+        if keys == {'leave', 'clearFog'} and isinstance(leave, str) and leave in PLACE and isinstance(choice.get('clearFog'), bool):
+            return leave, choice['clearFog']
     raise fl.FeatureError('bad_request')
 
 
 def apply(b, choice):
-    """choice: 'known' (every region Save Garage knows) or {'leave': '<region name>'} (every named region but that one,
-    which must not be visited yet nor on the map list, and only the cells known not to be its own: CLEAR) -> (new
-    bytes, log). A second run finds nothing to add."""
-    leave = _choice(choice)
+    """choice: 'known' (every region Vice Custom knows), 'except_southwind' (clears the whole map's fog and marks
+    every area visited except Southwind), or {'leave': '<region name>', 'clearFog'?: bool} -> (new bytes, log).
+    A second run finds nothing to add."""
+    leave, clear_fog = _choice(choice)
     s = fl.Save(b)
     t = s.text(SEC)
     (_, le), have = _regions(t)
@@ -256,9 +276,9 @@ def apply(b, choice):
     if leave is not None and visited.get(leave) is not False:
         raise fl.FeatureError('fog_leave_visited')
     skip = REGION_ID[leave] if leave else None
-    if skip is not None and skip in ids:           # on the map already: its fog can't be put back (see above)
+    if skip is not None and skip in ids and not clear_fog:   # on the map already: its fog can't be put back (see above)
         raise fl.FeatureError('fog_leave_revealed')
-    add = [i for i in ORDER if i not in ids and i != skip and (skip is None or KNOWN[i] == NAMED or i in CLEAR[leave])]
+    add = [i for i in ORDER if i not in ids and i != skip and (skip is None or clear_fog or KNOWN[i] == NAMED or i in CLEAR[leave])]
     flags = [n for n, v in visited.items() if not v and n != leave]
     if not add and not flags:
         return b, []
@@ -281,8 +301,9 @@ def apply(b, choice):
     out = s.build()
     r = read(out)                              # read back: nothing left to add but the region left for the game
     _, vis = _visited(fl.Save(out))
-    kept = _kept(leave, ids) if leave else 0       # the left region's possible cells: none added, none taken out
-    if r['problem'] or r['missing'] != ((1 + kept) if leave else 0) or \
+    kept = 0 if (leave is None or clear_fog) else _kept(leave, ids)  # the left region's possible cells when keeping fog
+    want_missing = 0 if (skip is None or skip in ids) else (1 + kept)
+    if r['problem'] or r['missing'] != want_missing or \
             any(not v for n, v in vis.items() if n != leave) or (leave and vis.get(leave) is not False):
         raise fl.FeatureError('verify_failed')
     return out, log

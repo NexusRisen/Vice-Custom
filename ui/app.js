@@ -821,6 +821,7 @@
     preview: {}, compExp: {}, keep: {}, items: {}, catalog: null, garments: null, outfitArt: null,
     gunsExp: null,
     arm: {sub: 'weapons', who: 'lucia', q: '', cat: 'all', loc: 'all'},
+    mapDisc: {q: '', grp: 'all', onlyFound: true},
     wd: {who: 'lucia', sub: 'clothing', cat: 'tops', gearCat: 'weapons', q: '', gun: null, partKind: '', game: false, story: false, watch: false, view: 'grid', ofQ: '', ofFilter: 'all', ofOpen: {}, limit: 120},
     garage: {}, ga: {q: '', cls: '', seen: false, view: 'grid', limit: 60, exp: null, target: null, replaceFor: null, moveFor: '', open: {},
                      sub: 'mine', mineQ: '', garageKey: '', looseFilter: '', propFilter: 'all',
@@ -14689,12 +14690,8 @@
     const comp = !C.compendium ? '' : `<div class="group"><div class="section-head"><h3>Compendium</h3><p>Marks animals and weapons as discovered in the game’s compendium, with the counters and the 100% checklist rows that go with them. Vehicles aren’t offered: the game’s vehicle pages don’t match the list in the save.</p></div>
       <div class="fields">${types.map(t => `<div class="field"><div class="name">${t.group === 'animals' ? 'Animals' : 'Weapons'}<span class="help">${nf.format(t.discovered)} of ${nf.format(t.candidates)} discovered in this save.</span></div>
         <div class="inputs">${cg.has(t.group) ? pending('compendium:' + t.group, 'Will be marked discovered.') : `<button class="btn small" data-act="comp-add" data-feature="compendium" data-value="${t.group}" ${t.discovered >= t.candidates ? 'disabled' : ''}>${t.discovered >= t.candidates ? 'All discovered' : 'Mark all discovered'}</button>`}</div></div>`).join('')}</div></div>`;
-    // map discoveries: shop and place categories
-    const places = (C.discovery?.categories || []).filter(x => x.kind === 'place');
-    const placeDone = places.filter(x => x.state === 'complete').length;
-    const disc = !C.discovery ? '' : `<div class="group"><div class="section-head"><h3>Map discoveries</h3>${riskTag('tested')}<p>Shops and places on the map, by kind: ${nf.format(placeDone)} of ${nf.format(places.length)} kinds fully discovered. Completing a kind marks all its locations discovered, the way the game records a finished kind. Stunt and gang locations aren’t touched here.</p></div>
-      <div class="fields"><div class="field"><div class="name">Every shop and place<span class="help">${places.some(x => x.state !== 'complete') ? `<span data-no-i18n>${places.filter(x => x.state !== 'complete').map(x => `${esc(x.label)} ${x.found}/${x.locations}`).join(', ')}</span>` : 'All done.'}</span></div>
-        <div class="inputs">${d.discovery ? pending('discovery', 'Will be discovered.') : `<button class="btn small" data-act="comp-add" data-feature="discovery" data-value="all" ${placeDone >= places.length ? 'disabled' : ''}>${placeDone >= places.length ? 'All discovered' : 'Discover all'}</button>`}</div></div></div></div>`;
+    // map discoveries: all 44 shop and place categories (reuses the World map discovery studio)
+    const disc = !C.discovery ? '' : `<div class="group">${mapPlacesPanel(s, C.discovery, true)}</div>`;
     // challenges by category
     const cats = C.challenges?.categories || [];
     const chosen = d.challenges ? (d.challenges.categories === 'all' ? new Set(cats.map(x => x.key)) : new Set(d.challenges.categories)) : new Set();
@@ -15066,40 +15063,273 @@
       ${bar != null ? pp3Slider(id, min, max, step, value, label) : ''}${range ? `<span class="pp3-range-note">${esc(`${nf.format(min)} to ${nf.format(max)}`)}</span>` : ''}<span class="was">${changed ? 'was ' + esc(was) : ''}</span></div>`;
   }
 
-  // the map's fog of war: every region Save Garage knows, with each named region marked visited (fog.py); or all but
-  // one named region the player hasn't visited and the map hasn't uncovered, left for the game to uncover (the trophy's
-  // own moment)
-  function mapGroup(s, time = '') {
-    const F = S.world[s.file].fog, d = draftOf(s.file).world;
-    let help = 'This part of the save can’t be read yet.', ctl = '', leave = '';
-    if (F?.problem) help = ERR['save_' + F.problem] || ERR.save_layout_changed;
-    else if (F) {
-      const todo = F.missing || F.visitedMissing;
-      help = (F.known >= F.mapTotal ? `Clears the fog of war from the whole map, all ${nf.format(F.mapTotal)} regions. This save has ${nf.format(F.regions)} uncovered, and ${nf.format(F.missing)} are still covered.`
-        : `Clears the fog of war from the regions Vice Custom knows so far, about ${nf.format(F.known)} of the map’s ${nf.format(F.mapTotal)}; the others stay covered until you explore them. This save has ${nf.format(F.regions)} uncovered, and ${nf.format(F.missing)} of the known ones are still covered.`)
-        + ' Every named region is marked as visited too, as the game does when it has revealed the whole map itself.';
-      ctl = d.fog === 'known' ? pp3Waiting('Will be revealed.', 'data-act="world-undo" data-what="fog"')
-        : `<button class="btn small" data-act="world-fill" data-what="fog" ${todo ? '' : 'disabled'}>${todo ? 'Reveal the map' : F.known >= F.mapTotal ? 'Whole map revealed' : 'All known regions revealed'}</button>`;
-      // only a region not visited and not on the map yet: one the map has uncovered can't be covered again (fog.py;
-      // a PS5 test on a save with it uncovered showed no fog at all)
-      const named = F.namedRegions || [], open = named.filter(r => r.visited === false && !r.revealed);
-      const lhelp = 'For the trophy The Goodtime State. Reveals the map and marks every named region visited except the one you pick. Go there in the game, and the game uncovers the last region itself. Tested on a PS5 by .88888: entering the region left popped The Goodtime State. It only works on a save where that region isn’t revealed yet: a region already on the map can’t be covered again. The region you pick keeps its fog: only the map’s smaller areas known to lie outside it are uncovered, so a little fog can stay nearby too. Saint Attaway, Frampton and Zephyr Islands always turned up together, so leaving one keeps all three covered. Keeping the fog is new and not tested on a PS5 yet.';
-      const left = d.fog?.leave && named.find(r => r.key === d.fog.leave);
-      const lctl = left ? `<span class="note">Will be revealed except one region. Save edits to apply it.</span> <span class="note">Left for the game:</span> <b data-no-i18n>${esc(left.name)}</b> ${left.keptCovered ? `<span class="note">${nf.format(left.keptCovered)} of the map’s smaller areas stay covered.</span> ` : ''}<button class="btn small" data-act="world-undo" data-what="fog">Undo</button>`
-        : open.length ? `<label class="vh" for="w-fog-leave">Region to leave</label><select id="w-fog-leave">${open.map(r => `<option value="${esc(r.key)}" ${r.key === F.leaveDefault ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select>`
-          + ` <button class="btn small" data-act="world-fill" data-what="fogLeave">Reveal all but this region</button>`
-        : `<button class="btn small" disabled>Reveal all but this region</button> <span class="note">${named.some(r => r.visited === false)
-          ? 'Every named region is already revealed on this save’s map, so there is none to leave. This only works on a save where a region isn’t revealed yet.'
-          : 'Every named region is visited already in this save, so there is none to leave.'}</span>`;
-      leave = worldField('Reveal the map, but leave one region', 'fogLeave', lhelp, lctl, 'For the trophy The Goodtime State: the map is revealed except one region you pick, and the game uncovers that one when you go there.');
+  // ---- Leonida Map & Shop Discoveries Studio (fog.py + discovery.py: 2 fog modes + all 44 shop & place kinds)
+  const MAP_DISC_GROUPS = [
+    ['all', 'All places', 'grid'],
+    ['clothing', 'Clothing & Style', 'shirt'],
+    ['salons', 'Salons & Ink', 'scissors'],
+    ['weapons', 'Weapons & Ranges', 'gun'],
+    ['finance', 'Finance & Pawn', 'bank'],
+    ['food', 'Food & Drink', 'bag'],
+    ['nightlife', 'Bars & Nightlife', 'sparkles'],
+    ['services', 'Services & Auto', 'car'],
+  ];
+  const MAP_DISC_GROUP_ICON = Object.fromEntries(MAP_DISC_GROUPS.map(([k, , ico]) => [k, ico]));
+  function mapDiscIcon(c) {
+    if (c.name === 'shoe') return 'shoe';
+    if (c.name === 'jewelry' || c.name === 'jewelrypawn') return 'gem';
+    if (c.name === 'gym') return 'strength';
+    if (c.name === 'payandspray') return 'wrench';
+    if (c.name === 'foodtruck') return 'truck';
+    return MAP_DISC_GROUP_ICON[c.group] || 'pin';
+  }
+  const mapDiscSource = file => S.world[file]?.discovery || S.comp[file]?.discovery || null;
+  const mapDiscPlaces = disc => (disc?.categories || [])
+    .filter(c => c.kind === 'place')
+    .sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
+  function mapDiscLabel(file, id) {
+    const key = String(id || '').toLowerCase().replace(/^0x/, '');
+    const hit = mapDiscPlaces(mapDiscSource(file)).find(c => c.id === key || c.name === key);
+    return hit ? hit.label : id;
+  }
+  const mapDiscActionable = (places, onlyFound) => places.filter(c => c.state === 'partial' || (!onlyFound && c.state === 'not_started'));
+  function mapDiscPickedSet(discDraft, places) {
+    if (!discDraft) return new Set();
+    if (discDraft.categories === 'all') {
+      const onlyFound = discDraft.include_not_started === false;
+      return new Set(mapDiscActionable(places, onlyFound).map(c => c.id));
     }
-    const fogBar = F && !F.problem && F.mapTotal ? (() => {
-      const shown = d.fog === 'known' ? F.known : F.regions;
-      const pct = Math.min(100, Math.round((shown / F.mapTotal) * 100));
-      return `<div class="vc-map-meter" data-no-i18n><div class="vc-map-meter-top"><span>Map explored</span><b class="fig">${nf.format(shown)} / ${nf.format(F.mapTotal)} (${pct}%)</b></div><div class="vc-mcard-bar" aria-hidden="true"><span style="width:${pct}%"></span></div></div>`;
-    })() : '';
-    const line = !F || F.problem ? '' : F.known >= F.mapTotal ? 'Clears the fog of war, so the whole map shows.' : 'Clears the fog of war from the regions Vice Custom knows.';
-    return `<section class="group pp3-group vc-world-sec" aria-labelledby="pp3-map-h"><div class="vc-world-sec-h"><h3 id="pp3-map-h">${ic('world')}Time of Day &amp; Leonida Map</h3><span class="vc-sec-sub">In-game clock &amp; fog of war</span></div><div class="pp3-cards">${time}${worldField('Reveal the map', 'tested', help, `${fogBar}${ctl}`, line)}${leave}</div></section>`;
+    if (Array.isArray(discDraft.categories)) {
+      return new Set(discDraft.categories.map(x => String(x).toLowerCase().replace(/^0x/, '')));
+    }
+    return new Set();
+  }
+  function mapDiscGridHtml(s, disc) {
+    const places = mapDiscPlaces(disc);
+    const md = S.mapDisc || {q: '', grp: 'all', onlyFound: true};
+    const d = draftOf(s.file).completion;
+    const onlyFound = d.discovery ? d.discovery.include_not_started === false : !!md.onlyFound;
+    const picked = mapDiscPickedSet(d.discovery, places);
+    const q = (md.q || '').trim().toLowerCase().replace(/^0x/, '');
+    const shown = places.filter(c => {
+      if (md.grp && md.grp !== 'all' && c.group !== md.grp) return false;
+      if (!q) return true;
+      return `${c.label || ''} ${c.name || ''} ${c.hex || ''} ${c.id || ''}`.toLowerCase().includes(q);
+    });
+    if (!shown.length) {
+      return '<div class="vc-map-empty">No shop or place types match that filter.</div>';
+    }
+    return shown.map(c => {
+      const isDone = c.state === 'complete';
+      const isPartial = c.state === 'partial';
+      const isHiddenBySafe = c.state === 'not_started' && onlyFound;
+      const isOn = !isDone && !isHiddenBySafe && picked.has(c.id);
+      const statusText = isDone
+        ? (c.locations > 0 ? `Discovered (${nf.format(c.locations)}/${nf.format(c.locations)})` : 'Already discovered')
+        : isPartial
+          ? `Found ${nf.format(c.found)} / ${nf.format(c.locations)}`
+          : isHiddenBySafe
+            ? 'Not found yet (stays hidden)'
+            : (c.locations > 0 ? `0 / ${nf.format(c.locations)} (not started)` : 'Not started yet');
+      const statusCls = isDone ? 'is-done' : isPartial ? 'is-part' : isHiddenBySafe ? 'is-muted' : 'is-open';
+      const btn = isDone
+        ? '<button type="button" class="btn small vc-map-btn is-done" disabled>Done</button>'
+        : isHiddenBySafe
+          ? '<button type="button" class="btn small vc-map-btn is-muted" disabled title="Uncheck Keep unfound place types hidden above to unlock this kind">Hidden</button>'
+          : `<button type="button" class="btn small vc-map-btn ${isOn ? 'is-on' : ''}" data-act="disc-toggle" data-id="${esc(c.id)}" aria-pressed="${isOn ? 'true' : 'false'}">${isOn ? 'On' : 'Off'}</button>`;
+      return `<article class="vc-map-card ${isOn ? 'is-on' : ''} ${isDone ? 'is-done' : ''}">
+        <div class="vc-map-card-top">
+          <span class="vc-map-ico">${ic(mapDiscIcon(c))}</span>
+          <div class="vc-map-card-title">
+            <strong data-no-i18n>${esc(c.label)}</strong>
+            <span class="vc-map-pill vc-map-pill--tested">${ic('sign-tested')}Tested</span>
+          </div>
+        </div>
+        <p class="vc-map-card-desc">Shows every place of this kind on the map. Kinds of places you haven’t found even once stay hidden.</p>
+        <div class="vc-map-card-foot">
+          <div class="vc-map-card-meta">
+            <span class="vc-map-stat ${statusCls}">${esc(statusText)}</span>
+            <code class="vc-map-hex" data-no-i18n>${esc(c.hex || ('0x' + c.id))}</code>
+          </div>
+          ${btn}
+        </div>
+      </article>`;
+    }).join('');
+  }
+  function mapPlacesPanel(s, disc, inComp = false) {
+    if (!disc) {
+      return '<div class="vc-map-places"><p class="note">Shop and place discovery data could not be read from this save.</p></div>';
+    }
+    const places = mapDiscPlaces(disc);
+    const md = S.mapDisc || (S.mapDisc = {q: '', grp: 'all', onlyFound: true});
+    const d = draftOf(s.file).completion;
+    const onlyFound = d.discovery ? d.discovery.include_not_started === false : !!md.onlyFound;
+    const doneCount = places.filter(c => c.state === 'complete').length;
+    const partialCount = places.filter(c => c.state === 'partial').length;
+    const notStartedCount = places.filter(c => c.state === 'not_started').length;
+    const actionable = mapDiscActionable(places, onlyFound);
+    const picked = mapDiscPickedSet(d.discovery, places);
+    const allOn = actionable.length > 0 && (d.discovery?.categories === 'all' || actionable.every(c => picked.has(c.id)));
+    const groupCounts = Object.fromEntries(MAP_DISC_GROUPS.map(([k]) => [k, k === 'all' ? places.length : places.filter(c => c.group === k).length]));
+    const masterHint = actionable.length
+      ? (onlyFound
+          ? `Ready to expand ${nf.format(actionable.length)} started ${actionable.length === 1 ? 'kind' : 'kinds'} (${nf.format(notStartedCount)} not found yet stay hidden).`
+          : `Ready to unlock all ${nf.format(actionable.length)} remaining ${actionable.length === 1 ? 'kind' : 'kinds'} across Leonida.`)
+      : (notStartedCount > 0 && onlyFound
+          ? `All started kinds are done. Turn off safe mode to unlock the ${nf.format(notStartedCount)} kinds you haven’t found yet.`
+          : 'Every shop and place kind in this save is already discovered.');
+    return `<div class="vc-map-places" data-map-places>
+      <div class="vc-map-places-head">
+        <div>
+          <div class="vc-map-places-title">
+            <h4>${ic('pin')}${inComp ? 'Map discoveries: Shops &amp; Places' : 'Shops &amp; Places on the Map'}</h4>
+            <span class="vc-map-count">${nf.format(places.length)} kinds</span>
+            <span class="vc-map-count is-done">${nf.format(doneCount)} / ${nf.format(places.length)} done</span>
+          </div>
+          <p class="note">Toggle any individual shop or place kind on or off, or flip the master switch to reveal them all at once. Stunt and gang markers are left untouched.</p>
+        </div>
+        <label class="vc-map-safe-toggle">
+          <input type="checkbox" data-disc-only-found ${onlyFound ? 'checked' : ''}>
+          <span>Keep unfound place types hidden (safe)</span>
+        </label>
+      </div>
+
+      <article class="vc-map-master ${allOn ? 'is-on' : ''} ${!actionable.length && !notStartedCount ? 'is-done' : ''}">
+        <div class="vc-map-master-body">
+          <div class="vc-map-card-top">
+            <span class="vc-map-ico is-master">${ic('sparkles')}</span>
+            <div class="vc-map-card-title">
+              <strong>Every shop and place type</strong>
+              <span class="vc-map-pill vc-map-pill--tested">${ic('sign-tested')}Tested</span>
+              ${picked.size ? `<span class="vc-map-pill vc-map-pill--queued">${nf.format(picked.size)} queued</span>` : ''}
+            </div>
+          </div>
+          <p class="vc-map-card-desc">Shows all ${nf.format(places.length)} kinds of shops and places on the map at once. ${onlyFound ? 'Kinds of places you haven’t found even once stay hidden.' : 'Safe mode is off: started and unfound place types are both included.'}</p>
+          <p class="vc-map-master-hint">${esc(masterHint)}</p>
+        </div>
+        <div class="vc-map-master-act">
+          ${actionable.length
+            ? `<button type="button" class="btn small vc-map-btn vc-map-btn--lg ${allOn ? 'is-on' : ''}" data-act="disc-all" aria-pressed="${allOn ? 'true' : 'false'}">${allOn ? 'On' : 'Off'}</button>`
+            : '<button type="button" class="btn small vc-map-btn vc-map-btn--lg is-done" disabled>All done</button>'}
+          ${picked.size && !allOn ? '<button type="button" class="btn small quiet" data-act="comp-undo" data-feature="discovery">Clear picks</button>' : ''}
+        </div>
+      </article>
+
+      <div class="vc-map-toolbar">
+        <span class="search vc-map-search">${ic('search')}<input type="search" data-map-q placeholder="Search all ${nf.format(places.length)} shops &amp; places (e.g. Ammu-Nation, ATM, salon, bar, thrift, hex)..." value="${esc(md.q || '')}" autocomplete="off" spellcheck="false"></span>
+        <div class="vc-map-pills" role="tablist" aria-label="Shop and place groups">
+          ${MAP_DISC_GROUPS.map(([k, label, ico]) => `<button type="button" class="vc-map-tab ${(md.grp || 'all') === k ? 'is-active' : ''}" data-act="disc-grp" data-grp="${k}" role="tab" aria-selected="${(md.grp || 'all') === k ? 'true' : 'false'}">${ic(ico)}<span>${esc(label)}</span><em>${groupCounts[k]}</em></button>`).join('')}
+        </div>
+      </div>
+
+      <div class="vc-map-grid" data-map-places-grid>${mapDiscGridHtml(s, disc)}</div>
+    </div>`;
+  }
+
+  // the map's fog of war: Unlock all map, Unlock all map except Southwind (Beta), optional leave-other-region picker,
+  // and all 44 shop & place map discovery toggles right underneath
+  function mapGroup(s, time = '') {
+    const W = S.world[s.file] || {}, F = W.fog, d = draftOf(s.file).world;
+    const disc = W.discovery || S.comp[s.file]?.discovery || null;
+    let fogBlock = '';
+    if (F?.problem) {
+      fogBlock = `<div class="vc-map-err note">${esc(ERR['save_' + F.problem] || ERR.save_layout_changed)}</div>`;
+    } else if (F) {
+      const todo = F.missing || F.visitedMissing;
+      const allOn = d.fog === 'known';
+      const swOn = d.fog === 'except_southwind';
+      const sw = F.southwind || {};
+      const swReady = !!sw.canLeave;
+      const named = F.namedRegions || [], open = named.filter(r => r.visited === false && !r.revealed);
+      const left = d.fog?.leave && named.find(r => r.key === d.fog.leave);
+      const shown = allOn ? F.known : swOn ? Math.max(F.regions, F.known - (sw.revealed ? 0 : 1)) : F.regions;
+      const pct = F.mapTotal ? Math.min(100, Math.round((shown / F.mapTotal) * 100)) : 0;
+      const visNow = F.visited != null ? (allOn ? F.knownNamed : swOn ? Math.max(F.visited, F.knownNamed - 1) : F.visited) : null;
+      const fogMeter = F.mapTotal ? `<div class="vc-map-meter" data-no-i18n>
+        <div class="vc-map-meter-top">
+          <span>Leonida map explored</span>
+          <b class="fig">${nf.format(shown)} / ${nf.format(F.mapTotal)} (${pct}%)${visNow != null ? ` &middot; ${nf.format(visNow)}/${nf.format(F.knownNamed)} areas visited` : ''}</b>
+        </div>
+        <div class="vc-mcard-bar" aria-hidden="true"><span style="width:${pct}%"></span></div>
+      </div>` : '';
+      const allBtn = allOn
+        ? '<button type="button" class="btn small vc-map-btn is-on" data-act="world-undo" data-what="fog" aria-pressed="true">On</button>'
+        : todo
+          ? '<button type="button" class="btn small vc-map-btn" data-act="world-fill" data-what="fog" aria-pressed="false">Off</button>'
+          : '<button type="button" class="btn small vc-map-btn is-done" disabled>Done</button>';
+      const swStatus = swOn
+        ? 'Queued: whole map cleared, Southwind left unvisited for the trophy.'
+        : !swReady
+          ? (sw.visited === true ? 'Southwind is already visited in this save.' : 'This save does not hold a Region visited row for Southwind.')
+          : sw.revealed
+            ? 'Southwind is already unvisited on this save (ready).'
+            : 'Southwind is still unvisited and covered (ideal for The Goodtime State).';
+      const swBtn = swOn
+        ? '<button type="button" class="btn small vc-map-btn is-on" data-act="world-undo" data-what="fog" aria-pressed="true">On</button>'
+        : swReady
+          ? '<button type="button" class="btn small vc-map-btn" data-act="world-fill" data-what="fogSouthwind" aria-pressed="false">Off</button>'
+          : '<button type="button" class="btn small vc-map-btn is-muted" disabled>Unavailable</button>';
+      const otherLeave = `<details class="vc-map-more" ${left ? 'open' : ''}>
+        <summary>Or leave a different named region covered instead (${nf.format(open.length)} available)</summary>
+        <div class="vc-map-more-body">
+          <p class="note">For The Goodtime State trophy with fog kept on the region you pick. Only works on a region not visited or uncovered on the map yet.</p>
+          <div class="vc-map-more-ctl">
+            ${left
+              ? `<span class="note">Left for the game: <b data-no-i18n>${esc(left.name)}</b>${left.keptCovered ? ` (${nf.format(left.keptCovered)} smaller areas stay covered)` : ''}.</span> <button type="button" class="btn small" data-act="world-undo" data-what="fog">Undo</button>`
+              : open.length
+                ? `<label class="vh" for="w-fog-leave">Region to leave</label><select id="w-fog-leave">${open.map(r => `<option value="${esc(r.key)}" ${r.key === F.leaveDefault ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select> <button type="button" class="btn small" data-act="world-fill" data-what="fogLeave">Reveal all but this region</button>`
+                : `<span class="note">${named.some(r => r.visited === false) ? 'Every named region is already on this save’s map, so none can keep fog.' : 'Every named region is already visited in this save.'}</span>`}
+          </div>
+        </div>
+      </details>`;
+      fogBlock = `${fogMeter}
+        <div class="vc-map-fog-pair">
+          <article class="vc-map-card vc-map-card--fog ${allOn ? 'is-on' : ''} ${!todo ? 'is-done' : ''}">
+            <div class="vc-map-card-top">
+              <span class="vc-map-ico is-fog">${ic('world')}</span>
+              <div class="vc-map-card-title">
+                <strong>Unlock all map</strong>
+                <span class="vc-map-pill vc-map-pill--tested">${ic('sign-tested')}Tested</span>
+              </div>
+            </div>
+            <p class="vc-map-card-desc">Removes the fog from the map of Leonida, every area at once, and counts every area as explored. A few small spots can stay dark until you go there.</p>
+            <div class="vc-map-card-foot">
+              <span class="vc-map-stat ${todo ? 'is-part' : 'is-done'}">${todo ? `${nf.format(F.missing)} regions &middot; ${nf.format(F.visitedMissing)} areas left` : 'Whole map already explored'}</span>
+              ${allBtn}
+            </div>
+          </article>
+          <article class="vc-map-card vc-map-card--fog ${swOn ? 'is-on' : ''}">
+            <div class="vc-map-card-top">
+              <span class="vc-map-ico is-beta">${ic('trophy')}</span>
+              <div class="vc-map-card-title">
+                <strong>Unlock all map except Southwind</strong>
+                <span class="vc-map-pill vc-map-pill--beta">${ic('sign-caution')}Beta</span>
+              </div>
+            </div>
+            <p class="vc-map-card-desc">Removes the fog from the whole map of Leonida and counts every area as explored except Southwind, a small area. Southwind is left for you: going there in-game pops The Goodtime State.</p>
+            <div class="vc-map-card-foot">
+              <span class="vc-map-stat ${swOn ? 'is-part' : swReady ? 'is-open' : 'is-muted'}">${esc(swStatus)}</span>
+              ${swBtn}
+            </div>
+          </article>
+        </div>
+        ${otherLeave}`;
+    } else {
+      fogBlock = '<p class="note">This part of the save can’t be read yet.</p>';
+    }
+    const placesTotal = mapDiscPlaces(disc).length;
+    const mapFeatureCount = 2 + (placesTotal ? placesTotal + 1 : 0);
+    return `<section class="group pp3-group vc-world-sec" aria-labelledby="pp3-map-h">
+      <div class="vc-world-sec-h">
+        <h3 id="pp3-map-h">${ic('world')}Time of Day &amp; Leonida Map</h3>
+        <span class="vc-sec-sub">In-game clock, fog of war &amp; ${nf.format(mapFeatureCount)} map features</span>
+      </div>
+      ${time ? `<div class="vc-map-time-wrap">${time}</div>` : ''}
+      <div class="vc-map-studio">
+        ${fogBlock}
+        ${mapPlacesPanel(s, disc, false)}
+      </div>
+    </section>`;
   }
 
   // ---- radio tracks (radio.py) and phone contacts (phonecontacts.py), 1.55.0, both experimental. GET /api/world carries
@@ -16994,7 +17224,8 @@
     ['World', [W_EDIT], 'world lucia jason characters people', {tab: 'world'}],
     ['Health and armour', [W_EDIT, W_WORLD], 'health armour armor overpowered vest fill', {tab: 'world', find: 'Health and armour'}],
     ['Time of day', [W_EDIT, W_WORLD], 'time clock hour', {tab: 'world', find: 'Time of day'}],
-    ['Map', [W_EDIT, W_WORLD], 'fog of war reveal map regions', {tab: 'world', find: 'Reveal the map'}],
+    ['Map (Unlock all map & except Southwind)', [W_EDIT, W_WORLD], 'fog of war reveal map regions unlock all southwind goodtime state trophy', {tab: 'world', find: 'Unlock all map'}],
+    ['Shops & places on the map (44 kinds)', [W_EDIT, W_WORLD], 'map discovery shops stores clothing shoe sportswear thrift formal bargain tattoo barber salon ammu-nation hunting gun pawn shooting range bank atm loan deli ice-cream kiosk food truck fast-food liquor convenience bar nightclub car wash jewelry electronics souvenir gym juice gas station payandspray', {tab: 'world', find: 'Every shop and place type'}],
     ['Radio tracks', [W_EDIT, W_WORLD], 'radio songs tracks stations unlock vcrr music', {tab: 'world', find: 'Radio tracks'}],
     ['Phone contacts', [W_EDIT, W_WORLD], 'phone contacts call cellphone restore add wyman', {tab: 'world', find: 'Phone contacts'}],
     ['Weight', [W_EDIT, W_WORLD], 'body weight fat thin muscle bodybuilder shape', {tab: 'world', find: 'Weight'}],
@@ -18093,8 +18324,9 @@
       w.radio && {label: 'Locked radio tracks', value: now?.radio ? now.radio.lockedMusic + now.radio.lockedTalk : '', newValue: now?.radio ? (w.radio.unlock === 'all' ? 0 : now.radio.lockedTalk) : 0},
       ...[...(w.contacts?.restore || []), ...(w.contacts?.add || [])].map(id => ({label: 'Phone contact: ' + ([...(now?.contacts?.restore || []), ...(now?.contacts?.add || [])].find(x => x.id === id)?.name || id),
         value: (w.contacts.restore || []).includes(id) ? 'no phone' : 'not in this save', newValue: 'on the phone'})),
-      w.fog && {label: 'Map regions uncovered', value: F ? F.regions : '', newValue: F ? F.regions + F.missing - (w.fog.leave && !F.namedRegions?.find(r => r.key === w.fog.leave)?.revealed ? 1 + (F.namedRegions.find(r => r.key === w.fog.leave).keptCovered || 0) : 0) : 'all known'},
-      w.fog && F?.visited != null && {label: 'Named regions visited', value: F.visited, newValue: F.visited + F.visitedMissing - (w.fog.leave ? 1 : 0)},
+      w.fog && {label: 'Map regions uncovered', value: F ? F.regions : '', newValue: F ? (w.fog === 'except_southwind' ? F.regions + F.missing - (F.southwind?.revealed ? 0 : 1) : F.regions + F.missing - (w.fog.leave && !F.namedRegions?.find(r => r.key === w.fog.leave)?.revealed ? 1 + (F.namedRegions.find(r => r.key === w.fog.leave).keptCovered || 0) : 0)) : 'all known'},
+      w.fog && F?.visited != null && {label: 'Named regions visited', value: F.visited, newValue: F.visited + F.visitedMissing - (w.fog === 'except_southwind' || w.fog.leave ? 1 : 0)},
+      w.fog === 'except_southwind' && {label: 'Region left for the game', value: '', newValue: 'Southwind (Beta)'},
       w.fog?.leave && {label: 'Region left for the game', value: '', newValue: F?.namedRegions?.find(r => r.key === w.fog.leave)?.name || w.fog.leave},
       w.teleport && {label: 'Load-in position', value: now?.teleport?.position ? xyz(now.teleport.position) : '',
         newValue: w.teleport.custom ? xyz({x: w.teleport.custom.x, y: w.teleport.custom.y, z: w.teleport.custom.z + (now?.teleport?.lift ?? 1)})
@@ -18124,7 +18356,11 @@
       w.relationship != null && {label: 'Relationship', value: P?.relationship?.value ?? '', newValue: w.relationship}].filter(Boolean);
     const cp = d.completion || {};
     const compList = [cp.compendium && {label: 'Compendium: ' + cp.compendium.groups.join(' and '), value: '', newValue: 'discovered'},
-      cp.discovery && {label: 'Map: every shop and place', value: '', newValue: 'discovered'},
+      cp.discovery && {label: cp.discovery.categories === 'all'
+        ? ('Map: every shop and place type' + (cp.discovery.include_not_started === false ? ' (started kinds)' : ''))
+        : ('Map places: ' + (Array.isArray(cp.discovery.categories)
+          ? (cp.discovery.categories.length <= 3 ? cp.discovery.categories.map(id => mapDiscLabel(s.file, id)).join(', ') : `${cp.discovery.categories.length} shop & place kinds`)
+          : 'selected')), value: '', newValue: 'discovered'},
       cp.challenges && {label: 'Challenges: ' + (cp.challenges.categories === 'all' ? 'every category' : cp.challenges.categories.join(', ')), value: '', newValue: 'completed'},
       cp.gyms && {label: 'Gym memberships: ' + (cp.gyms.gyms === 'all' ? 'all' : cp.gyms.gyms.length), value: '', newValue: 'owned'},
       cp.activities && {label: 'Meditation spots: all, as ' + (cp.activities.character === 'jason' ? 'Jason' : 'Lucia'), value: '', newValue: 'completed'},
@@ -19373,6 +19609,7 @@
         }
         if (Object.keys(ch).length) d[who] = ch; else delete d[who];
       } else if (what === 'fog') { if (a === 'world-fill') d.fog = 'known'; else delete d.fog; }
+      else if (what === 'fogSouthwind') { if (a === 'world-fill') d.fog = 'except_southwind'; else delete d.fog; }
       else if (what === 'radio') { if (a === 'world-fill' && ['music', 'all'].includes(b.dataset.mode)) d.radio = {unlock: b.dataset.mode}; else delete d.radio; }   // radio.py
       else if (what === 'fogLeave') { const r = $('#w-fog-leave')?.value; if (r) d.fog = {leave: r}; }   // fog.py's leave-one choice
       else if (what === 'teleport') { delete d.teleport; const st = tpx(s.file); st.m = st.res = st.problem = st.mode = st.raw = null; }
@@ -19390,6 +19627,43 @@
           const pc = d[who] || {}; pc.meter = 'full'; d[who] = pc;
         }
       }
+      S.mainKey = ''; renderMain(); renderPending(); renderCounts();
+      return;
+    }
+    if (a === 'disc-grp') {
+      (S.mapDisc ||= {q: '', grp: 'all', onlyFound: true}).grp = b.dataset.grp || 'all';
+      S.mainKey = ''; renderMain();
+      return;
+    }
+    if (a === 'disc-all') {
+      const s = slotOf(S.slot), disc = s && mapDiscSource(s.file);
+      if (!s || !disc) return;
+      const d = draftOf(s.file).completion, places = mapDiscPlaces(disc);
+      const md = S.mapDisc || (S.mapDisc = {q: '', grp: 'all', onlyFound: true});
+      const onlyFound = d.discovery ? d.discovery.include_not_started === false : !!md.onlyFound;
+      const actionable = mapDiscActionable(places, onlyFound);
+      const picked = mapDiscPickedSet(d.discovery, places);
+      const allOn = actionable.length > 0 && (d.discovery?.categories === 'all' || actionable.every(c => picked.has(c.id)));
+      if (allOn || !actionable.length) delete d.discovery;
+      else d.discovery = {categories: 'all', include_not_started: !onlyFound};
+      S.mainKey = ''; renderMain(); renderPending(); renderCounts();
+      return;
+    }
+    if (a === 'disc-toggle') {
+      const s = slotOf(S.slot), disc = s && mapDiscSource(s.file), id = (b.dataset.id || '').toLowerCase().replace(/^0x/, '');
+      if (!s || !disc || !id) return;
+      const d = draftOf(s.file).completion, places = mapDiscPlaces(disc);
+      const md = S.mapDisc || (S.mapDisc = {q: '', grp: 'all', onlyFound: true});
+      const onlyFound = d.discovery ? d.discovery.include_not_started === false : !!md.onlyFound;
+      const actionable = mapDiscActionable(places, onlyFound);
+      const actIds = new Set(actionable.map(c => c.id));
+      if (!actIds.has(id)) return;
+      const cur = mapDiscPickedSet(d.discovery, places);
+      if (cur.has(id)) cur.delete(id); else cur.add(id);
+      const kept = [...cur].filter(x => actIds.has(x));
+      if (!kept.length) delete d.discovery;
+      else if (kept.length === actionable.length) d.discovery = {categories: 'all', include_not_started: !onlyFound};
+      else d.discovery = {categories: kept, include_not_started: !onlyFound};
       S.mainKey = ''; renderMain(); renderPending(); renderCounts();
       return;
     }
@@ -19726,6 +20000,13 @@
 
   document.addEventListener('input', e => {
     const el = e.target;
+    if (el.hasAttribute('data-map-q')) {
+      (S.mapDisc ||= {q: '', grp: 'all', onlyFound: true}).q = el.value;
+      const s = slotOf(S.slot), disc = s && mapDiscSource(s.file);
+      const grid = el.closest('[data-map-places]')?.querySelector('[data-map-places-grid]');
+      if (grid && s && disc) grid.innerHTML = mapDiscGridHtml(s, disc);
+      return;
+    }
     if (el.hasAttribute('data-arm-q')) { S.arm.q = el.value; const host = $('#vc-arm-weapons-body'), s = slotOf(S.slot), d = s && S.detail[s.file]; if (host && d) host.innerHTML = armoryWeaponsBody(s, d); return; }
     if (el.hasAttribute('data-flamingo-q')) { filterFlamingos(el); return; }
     if (el.hasAttribute('data-cp3-q')) { const host = el.closest('[data-cp3-cat]'); if (host) { cp3View(host.dataset.cp3File, host.dataset.cp3Cat).q = el.value; cp3Filter(host); } return; }
@@ -19823,6 +20104,28 @@
 
   document.addEventListener('change', e => {
     const el = e.target;
+    if (el.hasAttribute('data-disc-only-found')) {
+      const onlyFound = !!el.checked;
+      (S.mapDisc ||= {q: '', grp: 'all', onlyFound: true}).onlyFound = onlyFound;
+      const s = slotOf(S.slot), disc = s && mapDiscSource(s.file);
+      if (s && disc) {
+        const d = draftOf(s.file).completion, places = mapDiscPlaces(disc);
+        if (d.discovery) {
+          d.discovery.include_not_started = !onlyFound;
+          if (onlyFound) {
+            const partialIds = new Set(places.filter(c => c.state === 'partial').map(c => c.id));
+            if (Array.isArray(d.discovery.categories)) {
+              const kept = d.discovery.categories.filter(id => partialIds.has(String(id).toLowerCase().replace(/^0x/, '')));
+              if (kept.length) d.discovery.categories = kept; else delete d.discovery;
+            } else if (d.discovery.categories === 'all' && !partialIds.size) {
+              delete d.discovery;
+            }
+          }
+        }
+        S.mainKey = ''; renderMain(); renderPending(); renderCounts();
+      }
+      return;
+    }
     if (el.hasAttribute('data-flamingo-state')) { filterFlamingos(el); return; }
     if (el.hasAttribute('data-fw-public')) {        // Rules cover Public networks too
       FW.publicSet = true; FW.publicToo = el.checked; const box = $('[data-fw-check]');
