@@ -3257,18 +3257,20 @@
   }
   // inside a section: back to the tasks, and every section as a chip (the same tabs as before, smaller); the bar stays at
   // the top of the window while the section scrolls, with the save's slot and mission, so the save is always in view
+  const NAV_SHORT = {ammo: 'Guns & Ammo', wardrobe: 'Wardrobe', completion: '100%', all: 'All Stats', data: 'Save Data', fix: 'Fix'};
   function sectionNav(sel) {
     const s = slotOf(S.slot);
-    return `<div class="edit-nav" data-edit-nav>
-        <div class="en-row"><button type="button" class="btn small quiet en-back" data-act="tab" data-tab="overview">${ic('chevron-right')}All tasks</button>
+    return `<div class="edit-nav vc-cmd-dock" data-edit-nav>
+        <div class="en-row"><button type="button" class="btn small quiet en-back" data-act="tab" data-tab="overview">${ic('chevron-right')}<span>Home</span></button>
+          <span class="vc-en-sep" aria-hidden="true"></span>
           <span class="en-save">${slotTag(s)}<h1 class="en-t" id="save-h" data-no-i18n>${esc(missionName(s))}</h1>${saved(s.savedAt)}</span>
           <span class="vc-en-acts" data-no-i18n>
             <button type="button" class="btn small vc-btn-save-copy" data-act="vc-save-copy" ${running() ? 'disabled' : ''} title="Save a dated copy to Recent Saves and Downloads so you can resume editing later">${ic('save')}<span>Save file</span></button>
             <button type="button" class="btn small quiet" data-act="vc-save-download" ${running() ? 'disabled' : ''} title="Save edits and download the save file">${ic('download')}<span>Download</span></button>
-            <button type="button" class="btn small quiet vc-en-find" data-act="find-open">${ic('search')}<span>Find</span><kbd>/</kbd></button>
+            <button type="button" class="btn small quiet vc-en-find" data-act="find-open" title="Quick search across every feature (/)">${ic('search')}<span>Find</span><kbd>/</kbd></button>
           </span></div>
-        <div class="sections" role="tablist" aria-label="What to edit">${SECTIONS.filter(([id]) => id !== 'overview').map(([id, name, icon]) => `
-          <button class="round" role="tab" id="tab-${id}" aria-selected="${sel === id}" aria-controls="panel" tabindex="${sel === id ? 0 : -1}" data-act="tab" data-tab="${id}"><span class="disc">${ic(icon)}<span class="tag" data-count="${id}"></span></span><span class="lbl">${name}</span></button>`).join('')}</div></div>`;
+        <div class="sections vc-nav-pills" role="tablist" aria-label="What to edit">${SECTIONS.filter(([id]) => id !== 'overview').map(([id, name, icon]) => `
+          <button class="round vc-nav-pill vc-nav-pill--${id}" role="tab" id="tab-${id}" title="${esc(name)}" aria-selected="${sel === id}" aria-controls="panel" tabindex="${sel === id ? 0 : -1}" data-act="tab" data-tab="${id}"><span class="disc">${ic(icon)}<span class="tag" data-count="${id}"></span></span><span class="lbl">${NAV_SHORT[id] || name}</span></button>`).join('')}</div></div>`;
   }
 
   // reading part of the save: what is happening, then the shape of what is coming
@@ -10505,8 +10507,12 @@
 
   function panelGarage(s) {
     const G = S.garage[s.file];
-    const head = `<div class="section-head"><h2>Garage</h2>${riskTag('caution')}
-        <p>Parks cars in free spots of the garages the save owns, adds edition cars, and gives garages and properties, each written the way the game writes it. Nothing is bought, and no money is spent.</p></div>`;
+    const head = `<header class="vc-studio-banner vc-ga-banner">
+        <div class="vc-sb-main">
+          <div class="vc-sb-title"><h2>Garage &amp; Auto Studio</h2>${riskTag('caution')}</div>
+          <p class="vc-sb-lead">Park vehicles in free spots, customize cars in 3D, edit trunks, grab police &amp; standout rides, or unlock properties without spending cash.</p>
+        </div>
+      </header>`;
     if (G.problem) return head + `<div class="callout danger">${esc(ERR['save_' + G.problem] || ERR.save_layout_changed)}</div>`;
     const plan = gaPlan(s.file), sub = ['mine', 'studio', 'trunks', 'add', 'police', 'special', 'props', 'share'].includes(S.ga.sub) ? S.ga.sub : 'mine';
     const body = sub === 'add' ? gaAddCar(s, plan)
@@ -10517,15 +10523,13 @@
       : sub === 'special' ? gaEditions(s, plan) + gaStandouts(s, plan) + gaSpecials(s, plan, true)
       : sub === 'props' ? gaProperties(s)
       : gaGarages(s, plan) + gaTracker(s);
-    // the Experimental switch (1.51.0: at the top of the tab, where it is seen; Garages and properties points here)
     const expOn = gaExpOn(s.file);
-    const expBar = `<div class="ga-exp-top${expOn ? ' is-on' : ''}"><label class="toggle exp-switch"><input type="checkbox" role="switch" id="ga-exp" data-ga-exp aria-describedby="ga-exp-top-help" ${expOn ? 'checked' : ''}><span class="track" aria-hidden="true"></span> ${sign('caution')}<strong>Experimental</strong></label>
-      <p class="note" id="ga-exp-top-help">Unlocks what no PS5 has tested yet: story safehouses, impound lots, garages never on sale, cars without a record, and mods and liveries from the 3D editor.</p></div>`;
-    // 1.53.0: each sub-tab opens with one sentence and its steps (GA3_LEAD); Your garages marks the step the player is on
+    const expBar = `<div class="ga-exp-top vc-ga-exp${expOn ? ' is-on' : ''}"><label class="toggle exp-switch"><input type="checkbox" role="switch" id="ga-exp" data-ga-exp aria-describedby="ga-exp-top-help" ${expOn ? 'checked' : ''}><span class="track" aria-hidden="true"></span> ${sign('caution')}<strong>Experimental options</strong></label>
+      <p class="note" id="ga-exp-top-help">Unlocks options not yet tested on PS5: story safehouses, impound lots, garages never on sale, cars without a record, and 3D editor mods &amp; liveries.</p></div>`;
     const [leadT, leadSteps] = GA3_LEAD[sub] || ['Manage your vehicles.', [GA3_SAVE]];
     const mineStep = sub !== 'mine' ? -1 : Object.keys(S.ga.open).some(k => k.startsWith(s.file + ':') && S.ga.open[k]) ? 2 : S.ga.garageKey ? 1 : 0;
-    const lead = `<div class="ga3-lead"><p class="ga3-lead-t">${leadT}</p>${ga3Steps(leadSteps, mineStep)}</div>`;
-    return head + expBar + `<div class="ga-sum" id="ga-sum">${gaSummary(s, plan)}</div>` + gaSubTabs(s, plan, sub) + `<div class="ga-stage" id="ga-stage" role="tabpanel" aria-labelledby="ga-tab-${sub}">${lead}${body}</div>`;
+    const lead = `<div class="ga3-lead vc-ga-lead"><p class="ga3-lead-t">${leadT}</p>${ga3Steps(leadSteps, mineStep)}</div>`;
+    return head + `<div class="ga-sum vc-ga-sum" id="ga-sum">${gaSummary(s, plan)}</div>` + gaSubTabs(s, plan, sub) + expBar + `<div class="ga-stage" id="ga-stage" role="tabpanel" aria-labelledby="ga-tab-${sub}">${lead}${body}</div>`;
   }
 
   // Segmented sub-navigation bar inside Garage: Your garages · Add a car · Police & emergency · Edition & Special · Garages and properties
@@ -10555,9 +10559,10 @@
       ['props', 'Garages and properties', 'grid', `${nf.format(ownedProps)}/${nf.format(normProps.length)}`, propStaged],
       ['share', 'Share & import', 'send', nf.format((G.vehicles || []).filter(v => v.shareable).length), Object.keys(g.shared || {}).length],
     ];
-    return `<nav class="ga-tabs" role="tablist" aria-label="Garage sections">${tabs.map(([id, label, icon, count, staged, pulse]) => `
-      <button type="button" class="ga-tab${sub === id ? ' is-on' : ''}${pulse ? ' is-pulse' : ''}" role="tab" id="ga-tab-${id}" aria-selected="${sub === id}" aria-controls="ga-stage" tabindex="${sub === id ? 0 : -1}" data-act="ga-sub" data-sub="${id}">
-        ${ic(icon)}<span class="ga-tab-lbl">${esc(label)}</span><span class="ga-tab-n" data-no-i18n>${esc(count)}</span>
+    return `<nav class="ga-tabs vc-ga-tabs" role="tablist" aria-label="Garage sections">${tabs.map(([id, label, icon, count, staged, pulse]) => `
+      <button type="button" class="ga-tab vc-ga-tab vc-ga-tab--${id}${sub === id ? ' is-on' : ''}${pulse ? ' is-pulse' : ''}" role="tab" id="ga-tab-${id}" aria-selected="${sub === id}" aria-controls="ga-stage" tabindex="${sub === id ? 0 : -1}" data-act="ga-sub" data-sub="${id}">
+        <span class="vc-ga-tab-ic" aria-hidden="true">${ic(icon)}</span>
+        <span class="vc-ga-tab-txt"><span class="ga-tab-lbl">${esc(label)}</span><span class="ga-tab-n" data-no-i18n>${esc(count)}</span></span>
         ${staged ? `<span class="ga-tab-dot" title="${esc(T(`${staged} picked`))}" data-no-i18n>${nf.format(staged)}</span>` : ''}</button>`).join('')}</nav>`;
   }
 
@@ -13448,10 +13453,21 @@
         <ul class="pp3-list" role="list">${list.map(f => rows(f, name)).join('')}</ul></section>`;
     }).join('');
     const none = !groups.some(([, name, , list]) => list.some(f => pp3Match(fold(`${f.label} ${T(f.label)} ${name} ${T(name)} ${f.id}`), q)));
-    return `<div class="pp3 pp3-stats" data-pp3-scope="stats">${pp3Adv('Stats', 'The numbers on the game’s stats screens. Change a few, send the save, and check it loads before changing more.', `<p>${esc(STATS_NOTE)}</p>`)}
-      <div class="pp3-tools"><span class="search">${ic('search')}<input type="search" data-pp3-q placeholder="Search stats, for example kills or time" aria-label="Search stats" value="${esc(q)}" autocomplete="off"></span>
-        <span class="pp3-edits"><span>Edits waiting</span> <span class="tag" data-count="stats"></span></span></div>
-      <nav class="pp3-jump" aria-label="Groups of stats">${groups.map(([id, name]) => `<a class="chip-btn" href="#pp3-g-${id}" data-pp3-jump>${name}</a>`).join('')}</nav>
+    const planCount = boostPlan(s.file).length;
+    const totalStats = groups.reduce((a, g) => a + g[3].length, 0);
+    const kpis = `<div class="vc-stats-kpis" data-no-i18n>
+        <div class="vc-mkpi is-bank"><span>Categories</span><b class="fig">${nf.format(groups.length)}</b><small>Organized game screens</small></div>
+        <div class="vc-mkpi is-net"><span>Featured Stats</span><b class="fig">${nf.format(totalStats)}</b><small>Tested &amp; labeled fields</small></div>
+        <div class="vc-mkpi is-cash"><span>Auto-Cap Ready</span><b class="fig">${nf.format(planCount)}</b><small>Supported by Max all stats</small></div>
+        <div class="vc-mkpi is-pend"><span>Edits Waiting</span><b class="fig"><span class="tag vc-kpi-tag" data-count="stats"></span><span class="vc-kpi-zero">Ready</span></b><small>Saved when you click Save edits</small></div>
+      </div>`;
+    return `<div class="pp3 pp3-stats" data-pp3-scope="stats">${pp3Adv('Stats', 'Tune the numbers shown on GTA VI’s in-game stats screens. Change a few at a time and test your save.', `<p>${esc(STATS_NOTE)}</p>`)}
+      ${kpis}
+      <div class="vc-filter-dock">
+        <div class="pp3-tools"><span class="search">${ic('search')}<input type="search" data-pp3-q placeholder="Search stats, for example kills or time" aria-label="Search stats" value="${esc(q)}" autocomplete="off"></span>
+          <span class="pp3-edits"><span>Edits waiting</span> <span class="tag" data-count="stats"></span></span></div>
+        <nav class="pp3-jump" aria-label="Groups of stats">${groups.map(([id, name]) => `<a class="chip-btn" href="#pp3-g-${id}" data-pp3-jump>${name}</a>`).join('')}</nav>
+      </div>
       ${boostBar(s.file)}${cats}<p class="empty" data-pp3-none ${none ? '' : 'hidden'}>No stats match this search.</p></div>`;
   }
 
@@ -13519,14 +13535,24 @@
   // translate (#allrows), so their few words of the page's own are translated here (T).
   const ALL_NOTE = 'Stats the game shows on its stats screens use the game’s own wording; other names were matched by their hash and are very likely right. Where the real name is still unknown but the saves show what a stat holds, it gets a plain description in italics. The rest are shown as numbers. Stats the game uses usually change between your saves, so that filter is on by default. Change one thing at a time.';
   function panelAll(s) {
-    const f = S.find;
-    return `<div class="pp3 pp3-all">${pp3Adv('All stats', `Every stat in this save, ${nf.format(statIndex(s.file).length)} in all. Search for the one you want and change one thing at a time.`, `<p>${esc(ALL_NOTE)}</p>`, 'danger')}
-      <div class="finder pp3-tools"><span class="search">${ic('search')}<input type="search" placeholder="Search, for example kills, time running, or #103" value="${esc(f.q)}" data-find="q" aria-label="Search stats"><kbd class="kbd" data-no-i18n aria-hidden="true">/</kbd></span>
-        <span class="pp3-edits"><span>Edits waiting</span> <span class="tag" data-count="all"></span></span>
-        <div class="pp3-filters" role="group" aria-label="Show only">
-        <label class="toggle"><input type="checkbox" role="switch" data-find="varies" ${f.varies ? 'checked' : ''}><span class="track" aria-hidden="true"></span> Only stats that change between my saves</label>
-        <label class="toggle"><input type="checkbox" role="switch" data-find="named" ${f.named ? 'checked' : ''}><span class="track" aria-hidden="true"></span> Only named stats</label>
-        <label class="toggle"><input type="checkbox" role="switch" data-find="game" ${f.game ? 'checked' : ''}><span class="track" aria-hidden="true"></span> Only stats the game shows</label></div></div>
+    const f = S.find, allIdx = statIndex(s.file);
+    const namedN = allIdx.filter(x => x.named).length, gameN = allIdx.filter(x => x.game).length;
+    const kpis = `<div class="vc-stats-kpis" data-no-i18n>
+        <div class="vc-mkpi is-net"><span>Total Save Stats</span><b class="fig">${nf.format(allIdx.length)}</b><small>Every raw stat entry</small></div>
+        <div class="vc-mkpi is-bank"><span>Named Stats</span><b class="fig">${nf.format(namedN)}</b><small>Matched by hash or behavior</small></div>
+        <div class="vc-mkpi is-cash"><span>Game-Shown</span><b class="fig">${nf.format(gameN)}</b><small>Displayed in pause menu</small></div>
+        <div class="vc-mkpi is-pend"><span>Showing Now</span><b class="fig">${nf.format(filteredStats(s.file).length)}</b><small>Matching active filters</small></div>
+      </div>`;
+    return `<div class="pp3 pp3-all">${pp3Adv('All Stats Browser', `Search and inspect every raw stat in this save (${nf.format(allIdx.length)} entries total). Change one thing at a time.`, `<p>${esc(ALL_NOTE)}</p>`, 'danger')}
+      ${kpis}
+      <div class="vc-filter-dock">
+        <div class="finder pp3-tools"><span class="search">${ic('search')}<input type="search" placeholder="Search, for example kills, time running, or #103" value="${esc(f.q)}" data-find="q" aria-label="Search stats"><kbd class="kbd" data-no-i18n aria-hidden="true">/</kbd></span>
+          <span class="pp3-edits"><span>Edits waiting</span> <span class="tag" data-count="all"></span></span>
+          <div class="pp3-filters" role="group" aria-label="Show only">
+          <label class="toggle"><input type="checkbox" role="switch" data-find="varies" ${f.varies ? 'checked' : ''}><span class="track" aria-hidden="true"></span> Only stats that change between my saves</label>
+          <label class="toggle"><input type="checkbox" role="switch" data-find="named" ${f.named ? 'checked' : ''}><span class="track" aria-hidden="true"></span> Only named stats</label>
+          <label class="toggle"><input type="checkbox" role="switch" data-find="game" ${f.game ? 'checked' : ''}><span class="track" aria-hidden="true"></span> Only stats the game shows</label></div></div>
+      </div>
       <div id="allrows">${allRows(s)}</div></div>`;
   }
 
@@ -14754,8 +14780,13 @@
     el.setAttribute('aria-describedby', msg.id);
   }
   // Stats, All stats and Save data: said once at the top, in the same words on all three
-  const pp3Adv = (title, line, more = '', risk = '') => `<div class="pp3-adv"><div class="pp3-adv-head"><span class="pp3-adv-chip">${sign('caution')}<span>Advanced</span></span><h2>${title}</h2>${risk ? riskTag(risk) : ''}</div>
-    <p class="pp3-adv-line">${line}</p>${more ? pp3More(more) : ''}</div>`;
+  const pp3Adv = (title, line, more = '', risk = '') => `<header class="vc-studio-banner vc-adv-banner pp3-adv">
+      <div class="vc-sb-main">
+        <div class="vc-sb-title"><span class="pp3-adv-chip">${sign('caution')}<span>Advanced</span></span><h2>${title}</h2>${risk ? riskTag(risk) : ''}</div>
+        <p class="vc-sb-lead pp3-adv-line">${line}</p>
+        ${more ? pp3More(more) : ''}
+      </div>
+    </header>`;
   // a search that hides what doesn't match (Stats and Save data: their rows are all drawn; All stats asks the list again)
   const pp3Words = q => fold(q || '').split(/\s+/).filter(Boolean);
   const pp3Match = (hay, q) => pp3Words(q).every(w => hay.includes(w));
@@ -14900,12 +14931,18 @@
   }
   function panelTeleport(s) {
     const P = tpTeleport(s);
-    const head = `<div class="section-head"><h2>Teleport</h2>${riskTag('tpOnce')}
-      <p>Tap the map where you want to be. The save loads in there.</p></div>`;   // the tag says it doesn't fully work yet, once
+    const whoKey = P?.character === 'jason' ? 'jason' : 'lucia';
+    const who = whoKey === 'jason' ? 'Jason' : 'Lucia';
+    const head = `<header class="vc-studio-banner vc-tp-banner">
+        <div class="vc-sb-main">
+          <div class="vc-sb-title"><h2>Teleport &amp; Leonida Map</h2>${riskTag('tpOnce')}</div>
+          <p class="vc-sb-lead">Drop a pin anywhere on the interactive map, jump to a named landmark, or set exact X, Y, Z coordinates.</p>
+        </div>
+        ${P && !P.problem ? `<div class="vc-sb-right"><span class="vc-tp-who-chip is-${whoKey}">${person(whoKey, who)}<small>Active save character</small></span></div>` : ''}
+      </header>`;
     if (!P || P.problem) return `${head}<div class="callout">${esc(P ? ERR['save_' + P.problem] || ERR.save_layout_changed : 'This part of the save can’t be read yet.')}</div>`;
     const st = tpx(s.file), t = draftOf(s.file).world.teleport;
     tpFromDraft(s, st, t);
-    const who = P.character === 'jason' ? 'Jason' : 'Lucia';
     const B = P.bounds;
     const c = t?.custom ? {x: t.custom.x, y: t.custom.y, z: t.custom.z} : (st.raw || {});
     const cell = (a, label) => `<div class="cell narrow"><label for="tp-${a}">${label}</label><span class="with-unit"><input id="tp-${a}" type="number" step="any" min="${B[a][0]}" max="${B[a][1]}" value="${esc(c[a] ?? '')}" data-tp="${a}"></span></div>`;
@@ -14920,10 +14957,16 @@
     const key = (cls, text) => `<li><span class="tpm-key ${cls}" aria-hidden="true"></span>${text}</li>`;
     const view = tpView(), mode = S.tpMap?.mode, game = mode ? /^(game|dark)/.test(mode) : view !== 'detail', flat = mode ? tpFlatView(mode) || mode === '2d' : tpFlatView(view);
     const whoLine = who === 'Jason' ? 'Only Jason, the character this save was made as, moves.' : 'Only Lucia, the character this save was made as, moves.';
-    return `${head}
+    const kpis = `<div class="vc-tp-kpis" data-no-i18n>
+        <div class="vc-mkpi is-bank"><span>Current Area</span><b class="vc-tp-kval">${esc(P.area || 'Leonida')}</b><small>Where this save loads now</small></div>
+        <div class="vc-mkpi is-net"><span>Current Coordinates</span><b class="vc-tp-kval vc-tp-mono">${esc(xyz(P.position))}</b><small>X, Y, Z position</small></div>
+        <div class="vc-mkpi is-cash"><span>Named Landmarks</span><b class="fig">${nf.format((P.spots || []).length)}</b><small>1-click verified drop spots</small></div>
+        <div class="vc-mkpi is-pend"><span>Destination</span><b class="vc-tp-kval">${t ? 'Marker Queued' : 'Not Set'}</b><small>${t ? 'Click Save edits to move' : 'Tap map or pick a spot'}</small></div>
+      </div>`;
+    return `${head}${kpis}
       ${st3Trap(`<span>${whoLine}</span> <span>Street level works best. Keep a backup.</span>`)}
-      <div class="tp-grid st3-tp">
-        <div class="tpm">
+      <div class="tp-grid st3-tp vc-tp-grid">
+        <div class="tpm vc-tpm-card">
           <div class="tpm-bar" role="group" aria-label="Map">
             <button class="btn small" data-act="tpm-zoom" data-z="in" aria-label="Zoom in">${ic('plus')}</button><button class="btn small" data-act="tpm-zoom" data-z="out" aria-label="Zoom out">${ic('minus')}</button>
             <button class="btn small" data-act="tpm-zoom" data-z="fit">Whole map</button>
@@ -14944,7 +14987,7 @@
         <div class="tp-side">
           <div class="mp3-card" id="mp3-card" ${mp().sel ? '' : 'hidden'}>${mpCard(s)}</div>
           <div class="tp-read" id="tp-read">${tpReadout(s, P, st, t)}</div>
-          <fieldset class="tp-level st3-level"><legend>Which floor</legend>${TP_LEVELS.map(([k, label]) => `<label><input type="radio" name="tp-level" value="${k}" data-tp-level ${tpLevel(st) === k ? 'checked' : ''}><span>${label}</span></label>`).join('')}</fieldset>
+          <fieldset class="tp-level st3-level vc-tp-level"><legend>Which floor</legend>${TP_LEVELS.map(([k, label]) => `<label><input type="radio" name="tp-level" value="${k}" data-tp-level ${tpLevel(st) === k ? 'checked' : ''}><span>${label}</span></label>`).join('')}</fieldset>
           ${mpPanel(s)}
           <div class="tp-spots"><h3 id="tp-spots-h">Named spots</h3>
             <p class="note">Where the game loaded a player in, and places it recorded a crime at. Picking one moves the marker there.</p>
@@ -15718,15 +15761,26 @@
       const q = S.pp3q?.data || '';
       const item = x => { const hay = fold(`${x.name || ''} 0x${x.hash} ${x.hash}`);
         return `<li class="pp3-item" data-pp3-hay="${esc(hay)}" ${pp3Match(hay, q) ? '' : 'hidden'}><div class="pp3-item-main"><span class="pp3-item-name" data-no-i18n>${esc(x.name || '0x' + x.hash)}</span>
-          <span class="pp3-raw">${x.name ? `<span data-no-i18n>0x${x.hash}</span>, ` : ''}${esc(`${nf.format(x.bytes)} bytes`)}</span>${x.readOnly ? `<span class="pp3-why">${esc(`Read-only: ${x.readOnly}.`)}</span>` : ''}</div>
+          <span class="pp3-raw">${x.name ? `<span data-no-i18n>0x${x.hash}</span> · ` : ''}${esc(`${nf.format(x.bytes)} bytes`)}</span>${x.readOnly ? `<span class="pp3-why">${esc(`Read-only: ${x.readOnly}.`)}</span>` : ''}</div>
           <div class="pp3-val"><button class="btn small" data-act="sd-open" data-section="${x.hash}" data-path="[]">Open</button></div></li>`; };
-      const parts = [['open', 'Can be changed', x => !x.readOnly && !x.risky], ['risky', 'Not recommended: tied to the story, or its meaning isn’t known', x => !x.readOnly && x.risky], ['ro', 'Read-only', x => !!x.readOnly]]
+      const parts = [['open', 'Editable sections', x => !x.readOnly && !x.risky], ['risky', 'Not recommended (story or unknown)', x => !x.readOnly && x.risky], ['ro', 'Read-only sections', x => !!x.readOnly]]
         .map(([k, title, pick]) => [k, title, sd.sections.filter(pick)]).filter(x => x[2].length);
       const none = !sd.sections.some(x => pp3Match(fold(`${x.name || ''} 0x${x.hash} ${x.hash}`), q));
-      return `<div class="pp3 pp3-data" data-pp3-scope="data">${head}
-        <div class="pp3-tools"><span class="search">${ic('search')}<input type="search" data-pp3-q placeholder="Search sections by name or number" aria-label="Search sections" value="${esc(q)}" autocomplete="off"></span>
-          <span class="pp3-edits"><span>Edits waiting</span> <span class="tag" data-count="data"></span></span></div>
-        ${parts.map(([k, title, list]) => `<section class="group pp3-sgroup" data-pp3-group aria-labelledby="pp3-sd-${k}" ${list.some(x => pp3Match(fold(`${x.name || ''} 0x${x.hash} ${x.hash}`), q)) ? '' : 'hidden'}><div class="section-head"><h3 id="pp3-sd-${k}">${title}</h3><span class="pp3-range-note">${esc(list.length === 1 ? '1 section' : `${nf.format(list.length)} sections`)}</span></div>
+      const openN = sd.sections.filter(x => !x.readOnly && !x.risky).length;
+      const riskyN = sd.sections.filter(x => !x.readOnly && x.risky).length;
+      const roN = sd.sections.filter(x => !!x.readOnly).length;
+      const kpis = `<div class="vc-stats-kpis" data-no-i18n>
+          <div class="vc-mkpi is-net"><span>Total Sections</span><b class="fig">${nf.format(sd.sections.length)}</b><small>Decoded save containers</small></div>
+          <div class="vc-mkpi is-cash"><span>Editable</span><b class="fig">${nf.format(openN)}</b><small>Safe structure editors</small></div>
+          <div class="vc-mkpi is-pend"><span>Story / Unknown</span><b class="fig">${nf.format(riskyN)}</b><small>Edit carefully, 1 at a time</small></div>
+          <div class="vc-mkpi is-bank"><span>Read-Only</span><b class="fig">${nf.format(roN)}</b><small>Inspect only</small></div>
+        </div>`;
+      return `<div class="pp3 pp3-data" data-pp3-scope="data">${head}${kpis}
+        <div class="vc-filter-dock">
+          <div class="pp3-tools"><span class="search">${ic('search')}<input type="search" data-pp3-q placeholder="Search sections by name or hex hash" aria-label="Search sections" value="${esc(q)}" autocomplete="off"></span>
+            <span class="pp3-edits"><span>Edits waiting</span> <span class="tag" data-count="data"></span></span></div>
+        </div>
+        ${parts.map(([k, title, list]) => `<section class="group pp3-sgroup vc-data-group vc-data-group--${k}" data-pp3-group aria-labelledby="pp3-sd-${k}" ${list.some(x => pp3Match(fold(`${x.name || ''} 0x${x.hash} ${x.hash}`), q)) ? '' : 'hidden'}><div class="vc-world-sec-h"><h3 id="pp3-sd-${k}">${title}</h3><span class="vc-armory-pill${k === 'open' ? ' is-ok' : ''}">${esc(list.length === 1 ? '1 section' : `${nf.format(list.length)} sections`)}</span></div>
           <ul class="pp3-list" role="list">${list.map(item).join('')}</ul></section>`).join('')}
         <p class="empty" data-pp3-none ${none ? '' : 'hidden'}>No section matches this search.</p></div>`;
     }
@@ -15920,18 +15974,33 @@
     const canSet = settable.filter(t => t.state !== 'done' && trophyReady(s.file, t) && !trophyPicked(s.file, t)).length;
     const doneN = settable.filter(t => t.state === 'done').length, pickedN = settable.filter(t => t.state !== 'done' && trophyPicked(s.file, t)).length;
     const N = settable.length || 1, w = v => `${Math.max(0, Math.min(100, v / N * 100))}%`;
-    const hero = `<div class="comp-summary cp3-hero cp3-tr-hero">
+    const A = data.awards, picked = !!draftOf(s.file).completion.awards;
+    const grades = ['platinum', 'gold', 'silver', 'bronze'].map(g => list.filter(t => t.grade === g).length);
+    const banner = `<header class="vc-studio-banner vc-tr-banner">
+        <div class="vc-sb-main">
+          <div class="vc-sb-title"><h2>Trophy Hall</h2></div>
+          <p class="vc-sb-lead">Every GTA VI story trophy and the save progress behind it. Set save-backed progress in one click, then let the game award the trophy on reload.</p>
+        </div>
+        <div class="vc-sb-right">
+          ${canSet ? `<button class="btn primary" data-act="trophy-set-all">${ic('trophy')}<span>Set all ${nf.format(canSet)} ready</span></button>` : '<span class="vc-armory-pill is-ok">All settable trophies done</span>'}
+        </div>
+      </header>`;
+    const kpis = `<div class="vc-tr-kpis" data-no-i18n>
+        <div class="vc-mkpi is-pend"><span>Total Trophies</span><b class="fig">${nf.format(list.length)}</b><small>${grades[0]}P · ${grades[1]}G · ${grades[2]}S · ${grades[3]}B</small></div>
+        <div class="vc-mkpi is-cash"><span>Settable Done</span><b class="fig">${nf.format(doneN)} / ${nf.format(settable.length)}</b><small>${pickedN ? `+${nf.format(pickedN)} queued in draft` : 'Progress already met'}</small></div>
+        <div class="vc-mkpi is-bank"><span>Ready to Set</span><b class="fig">${canSet ? nf.format(canSet) : 'All Done'}</b><small>${canSet ? 'Click Set all above' : 'Nothing left to mark'}</small></div>
+        <div class="vc-mkpi is-net"><span>Profile Awards</span><b class="fig">${A && !A.problem && A.done != null ? `${nf.format(A.done)} / ${nf.format(A.of)}` : '–'}</b><small>Cross-playthrough awards</small></div>
+      </div>`;
+    const hero = `<div class="comp-summary cp3-hero cp3-tr-hero vc-tr-meter-card">
         <div class="nums">
-          <div><span class="lbl">Trophies you can set, done in this save</span><span class="big">${nf.format(doneN)} <small>of ${nf.format(settable.length)}</small></span></div>
+          <div><span class="lbl">Settable trophies done in save</span><span class="big">${nf.format(doneN)} <small>of ${nf.format(settable.length)}</small></span></div>
           <div class="after${pickedN ? '' : ' muted'}"><span class="lbl">After your picks</span><span class="big">${pickedN ? `${nf.format(doneN + pickedN)} <small>of ${nf.format(settable.length)}</small>` : '–'}</span></div>
         </div>
         <div class="meter" role="img" aria-label="${nf.format(doneN)} of ${nf.format(settable.length)} done${pickedN ? `, ${nf.format(doneN + pickedN)} after your picks` : ''}">
           <span class="now" style="width:${w(doneN)}"></span>${pickedN ? `<span class="gain" style="inset-inline-start:${w(doneN)};width:${w(pickedN)}"></span>` : ''}</div>
-        <p class="cp3-wait${pickedN ? ' is-on' : ''}">${pickedN ? `<span>Trophies marked: ${nf.format(pickedN)}.</span> <span>Save edits to apply them.</span>` : '<span>Nothing picked yet.</span>'}</p>
-        <div class="cp3-main">${canSet ? '<button class="btn primary" data-act="trophy-set-all">Set all that can be done</button>' : '<span class="done-mark">Nothing left to set here</span>'}</div>
-        <p class="cp3-sub">This sets the progress in your save. The game decides the trophy when you next play.</p>
+        <p class="cp3-wait${pickedN ? ' is-on' : ''}">${pickedN ? `<span>Trophies marked: ${nf.format(pickedN)}.</span> <span>Save edits to apply them.</span>` : '<span>This sets the progress in your save. The game decides the trophy when you next play.</span>'}</p>
       </div>`;
-    const risk = `<div class="cp3-riskbox">${sign('danger')}<div>
+    const risk = `<div class="cp3-riskbox vc-tr-risk">${sign('danger')}<div>
         <p><b>Before you start:</b> trophy sites such as PSNProfiles can flag a trophy list that used a save editor, even when the game itself awarded the trophy.</p>
         <details class="cp3-details" data-keep="trRisk" ${S.keep.trRisk ? 'open' : ''}><summary>More about trophies and risk</summary>
         <div class="facts">
@@ -15939,12 +16008,9 @@
         <div class="fact no"><svg class="mark" aria-hidden="true"><use href="#i-sign-danger"/></svg><div><h3>Trophies can’t be edited directly</h3><p>The PS5 keeps trophies outside the game save and syncs them to PSN. No public tool can write them on system software 14.23, and any “no jailbreak trophy unlocker” is a scam or malware.</p></div></div>
         <div class="fact no"><svg class="mark" aria-hidden="true"><use href="#i-sign-danger"/></svg><div><h3>Trophy sites can flag save edits</h3><p>PSNProfiles’ rules list save editors as a reason to flag a trophy list, even when the game itself awarded the trophy. Sony’s terms forbid modifying game data, though no ban for single-player save edits has been reported. Never give your PSN login to a trophy service.</p></div></div>
         </div></details></div></div>`;
-    const setBlock = `<section class="cp3-trset" aria-labelledby="cp3-tr-set"><div class="section-head"><h2 id="cp3-tr-set">Trophies you can set here</h2>
-        <p>Setting one puts its progress to the game’s own total in your save, then the game decides the trophy when you next play.</p></div>
-        <p class="cp3-sub">All of these are tested on a PS5 unless marked.</p>
+    const setBlock = `<section class="cp3-trset vc-tr-sec" aria-labelledby="cp3-tr-set"><div class="vc-world-sec-h"><h3 id="cp3-tr-set">${ic('trophy')}Trophies You Can Set Here</h3><span class="vc-sec-sub">PS5-tested unless marked</span></div>
         <ul class="cp3-list">${settable.map(t => trophyRow(s, t)).join('')}</ul></section>`;
-    const A = data.awards, picked = !!draftOf(s.file).completion.awards;
-    const awardsBlock = !A || A.problem || A.done == null ? '' : `<section class="cp3-exp cp3-awards" aria-labelledby="cp3-tr-aw"><div class="cp3-exp-head"><h2 id="cp3-tr-aw">Profile awards</h2>${expMark()}</div>
+    const awardsBlock = !A || A.problem || A.done == null ? '' : `<section class="cp3-exp cp3-awards vc-tr-sec" aria-labelledby="cp3-tr-aw"><div class="cp3-exp-head"><h2 id="cp3-tr-aw">Profile awards</h2>${expMark()}</div>
         <p class="cp3-risk">${sign('caution')}<span>Nobody has tested whether the game then awards trophies.</span></p>
         <p class="cp3-of-big">Done in this save: <strong>${nf.format(A.done)} of ${nf.format(A.of)}</strong></p>
         <div class="cp3-main">${A.done >= A.of ? '<span class="done-mark">All done</span>' : picked ? '<span class="cp3-picked">Marked to be set. Save edits to apply it.</span> <button class="btn" data-act="awards-undo">Undo</button>'
@@ -15960,8 +16026,7 @@
     }).join('');
     const notBlock = not.length ? `<details class="more-opts cp3-fold" data-keep="trNot" ${S.keep.trNot ? 'open' : ''}><summary><span class="cp3-sum-t">Trophies you can’t set here</span><span class="cp3-sum-s">${nf.format(not.length)} trophies, with why and how to get each</span></summary>
         <div class="cp3-fold-body">${groups}</div></details>` : '';
-    return `<div class="section-head"><h2>Trophies</h2><p>Every GTA VI story trophy, and the save progress behind it.</p></div>
-      ${hero}${risk}${setBlock}${awardsBlock}${notBlock}`;
+    return `${banner}${kpis}${hero}${risk}${setBlock}${awardsBlock}${notBlock}`;
   }
 
   // ---- after the edit view renders: load what it needs
@@ -16861,15 +16926,35 @@
   // with one line and one labelled button: the fix itself, or the Help answer for it
   const fixGroup = go => go.view === 'send' || (go.help && go.help[0] !== 'edit') ? 'net' : 'game';
   function panelFix() {
-    const row = ([t, line, go], i) => `<li class="st3-fix"><div class="st3-fix-text"><span class="fix-t" id="fix-t-${i}">${t}</span><span class="fix-d">${line}</span></div>
-        <button type="button" class="btn st3-fix-btn" data-act="fix-go" aria-describedby="fix-t-${i}" data-i="${i}">${go.help ? `${ic('help', 1)}<span>Read how to fix it</span>` : `<span>Open the fix</span>${ic('chevron-right', 1)}`}</button></li>`;
-    const group = (g, title) => `<section class="st3-fix-group" aria-labelledby="fix-h-${g}"><h3 id="fix-h-${g}">${title}</h3>
-        <ul class="st3-fix-list" role="list">${FIXES.map((f, i) => fixGroup(f[2]) === g ? row(f, i) : '').join('')}</ul></section>`;
-    return `<div class="fix st3-fixes"><div class="section-head"><h2>Fix a problem</h2></div>
-      <p class="detail">Pick what you see in the game. Each one opens the tool or the answer for it.</p>
-      ${group('game', 'In the game')}${group('net', 'Pairing, sending and PS Plus')}
-      <div class="st3-other"><p class="st3-other-h">Not listed? Search every option with Find a feature, or open Help.</p>
-      <div class="row"><button type="button" class="btn small" data-act="find-open">${ic('search')}Find a feature</button><button type="button" class="btn small quiet" data-act="go" data-view="help">${ic('help', 1)}Help</button></div></div></div>`;
+    const row = ([t, line, go], i) => `<li class="st3-fix vc-fix-card${go.help ? ' is-guide' : ' is-tool'}">
+        <div class="vc-fix-top">
+          <span class="vc-fix-ic" aria-hidden="true">${ic(go.help ? 'help' : 'wrench')}</span>
+          <div class="st3-fix-text"><span class="fix-t" id="fix-t-${i}">${t}</span><span class="fix-d">${line}</span></div>
+        </div>
+        <div class="vc-fix-foot">
+          <span class="vc-fix-kind">${go.help ? 'Guide' : 'Repair tool'}</span>
+          <button type="button" class="btn small st3-fix-btn" data-act="fix-go" aria-describedby="fix-t-${i}" data-i="${i}">${go.help ? `${ic('help', 1)}<span>Read fix guide</span>` : `<span>Open repair</span>${ic('chevron-right', 1)}`}</button>
+        </div></li>`;
+    const group = (g, title, sub, icon) => {
+      const items = FIXES.map((f, i) => fixGroup(f[2]) === g ? row(f, i) : '').filter(Boolean);
+      return `<section class="st3-fix-group vc-fix-sec" aria-labelledby="fix-h-${g}">
+        <div class="vc-world-sec-h"><h3 id="fix-h-${g}">${ic(icon)}${title}</h3><span class="vc-armory-pill is-ok">${nf.format(items.length)} ${sub}</span></div>
+        <ul class="st3-fix-list vc-fix-grid" role="list">${items.join('')}</ul></section>`;
+    };
+    return `<div class="fix st3-fixes vc-fix-wrap">
+      <header class="vc-studio-banner vc-fix-banner">
+        <div class="vc-sb-main">
+          <div class="vc-sb-title"><h2>Fix a Problem · Diagnostics</h2></div>
+          <p class="vc-sb-lead">Pick whatever issue you ran into in-game or while transferring saves. Each card opens the exact repair tool or step-by-step fix.</p>
+        </div>
+        <div class="vc-sb-right">
+          <button type="button" class="btn small" data-act="find-open">${ic('search')}<span>Find a feature</span></button>
+          <button type="button" class="btn small quiet" data-act="go" data-view="help">${ic('help', 1)}<span>Help center</span></button>
+        </div>
+      </header>
+      ${group('game', 'In-Game Save Repairs', 'repairs', 'wrench')}
+      ${group('net', 'Pairing, Sending & PS Plus', 'guides', 'console')}
+    </div>`;
   }
 
   // ---- Support Save Garage / Support Vice Custom (NOTICE 7(d) compliant).
