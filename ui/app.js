@@ -2,6 +2,7 @@
 'use strict';
 // Save Garage: redesigned UI for the local save editor service (same /api as the original UI, plus /api/slot and /api/stats).
 (() => {
+  try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; window.scrollTo(0, 0); } catch { /* ignore */ }
   const $ = (sel, el = document) => el.querySelector(sel);
   const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -772,16 +773,17 @@
       if (pbSeen.has(k)) continue;
       pbSeen.add(k); first ||= c;
     }
-    if (first) pbFocus(first);
+    // Passive cards injected during initial page load or background checks (like Windows Firewall) must not yank the scroll away from top
+    if (first) pbFocus(first, false);
     else { const c = $$('.pb-card', scope).find(x => x.getClientRects().length); if (c) pbKeep(c); }
   }
   // a redraw took the focused card away (the page lost focus to <body>): back on the card, where it was
   const pbKeep = card => { const a = document.activeElement; if (!a || a === document.body) card.focus({preventScroll: true}); };
-  function pbFocus(card) {
+  function pbFocus(card, scroll = true) {
     const r = card.getBoundingClientRect(), bar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bar-h')) || 0;
-    if (r.top < 0 || r.bottom > innerHeight - bar) card.scrollIntoView({block: r.height > innerHeight * .7 ? 'start' : 'center', behavior: motionOK() ? 'smooth' : 'auto'});
+    if (scroll && (r.top < 0 || r.bottom > innerHeight - bar)) card.scrollIntoView({block: r.height > innerHeight * .7 ? 'start' : 'nearest', behavior: motionOK() ? 'smooth' : 'auto'});
     const a = document.activeElement;
-    if (!(a && a.matches?.('input[type="text"], input[type="search"], input[type="number"], input:not([type]), textarea, select'))) card.focus({preventScroll: true});
+    if (scroll && !(a && a.matches?.('input[type="text"], input[type="search"], input[type="number"], input:not([type]), textarea, select'))) card.focus({preventScroll: true});
     card.classList.add('pb-arrive'); setTimeout(() => card.classList.remove('pb-arrive'), 1800);   // a short ring, so the eye finds it
   }
   function problemShow(box, err, opts = {}) {
@@ -1088,7 +1090,7 @@
   // show the sign-in step; back: the step that needed the sign-in, to return to once signed in; start: begin at once
   function goSignIn(back, start) {
     S.localError = null; S.signinFor = back || S.signinFor || null; S.manualView = 'signin'; S.mainKey = '';
-    renderRoute(); renderMain(); renderSigninLeft(); renderJob(); renderPending(); main.focus();
+    renderRoute(); renderMain(); renderSigninLeft(); renderJob(); renderPending(); window.scrollTo(0, 0); main.focus({preventScroll: true});
     if (start) {
       act('/api/signin', {}, g => { if (S.state) S.state.garlic = g; S.mainKey = ''; renderStatus(); renderMain(); renderSigninLeft(); });
     }
@@ -1496,8 +1498,11 @@
     const st = S.state;
     const view = viewFor(st);
     if (xboxUI() && !SIDE.includes(view) && (view !== 'edit' || !st.xboxCloud?.editorActive)) {
-      S.shownView = 'xbox-' + view; S.mainKey = '';
+      const nextXbox = 'xbox-' + view;
+      const xboxChanged = nextXbox !== S.shownView;
+      S.shownView = nextXbox; S.shownTab = null; S.mainKey = '';
       window.SGXboxFlow.renderInto(main);
+      if (xboxChanged) window.scrollTo(0, 0);
       return;
     }
     const job = st.job || {};
@@ -1512,9 +1517,10 @@
     if (key === S.mainKey) return;
     const codeShown = !!main.querySelector('[data-signin-code]');
     const newView = view !== S.shownView;
+    const tabChanged = view === 'edit' && S.tab !== S.shownTab;
     const had = main.contains(document.activeElement) && document.activeElement !== main ? focusKey(document.activeElement) : null;
-    S.mainKey = key; S.shownView = view;
-    const scroll = window.scrollY, inner = keepScrolls(), editor = view === 'edit' ? keepEditor(newView) : null;
+    S.mainKey = key; S.shownView = view; S.shownTab = view === 'edit' ? S.tab : null;
+    const scroll = window.scrollY, inner = keepScrolls(), editor = view === 'edit' ? keepEditor(newView || tabChanged) : null;
     main.innerHTML = (xboxUI() && view === 'edit' ? window.SGXboxFlow.editorNav() : '') + ({connect: viewConnect, signin: viewSignin, pair: viewPair, download: viewDownload, edit: viewEdit, send: viewSend, credits: viewCredits, help: viewHelp, usage: viewUsage})[view]();
     if (xboxUI() && view === 'edit') main.insertAdjacentHTML('beforeend', window.SGXboxFlow.editorSend());
     const kept = editor ? editor() : false;      // the wardrobe editor: the same elements, patched (keepEditor), before anything mounts in it
@@ -1536,16 +1542,23 @@
     // before its scroll goes back, so nothing moves after (the 1.52.0 jump of 100 to 200 pixels on every pick)
     if (!['help', 'credits', 'usage'].includes(view)) { clampLong(); foldWarnings(); }
     if (view === 'edit') {                       // the save chosen stays in view in its row, which scrolls sideways on phones
-      afterEdit(); savesRowShow(); window.scrollTo(0, scroll);
-      if (kept) editor.anchor();
+      afterEdit(); savesRowShow();
+      if (newView || tabChanged) {
+        if (!S.scrollTo) window.scrollTo(0, 0);
+      } else {
+        window.scrollTo(0, scroll);
+        if (kept) editor.anchor();
+      }
+    } else if (newView && !S.scrollTo) {
+      window.scrollTo(0, 0);
     }
-    if (!newView) inner();                       // the panels that scroll on their own (the Wardrobe's clothes picker) stay where they were
+    if (!newView && !tabChanged) inner();        // the panels that scroll on their own (the Wardrobe's clothes picker) stay where they were
     if (!kept) pickerBack();
     if (S.refocus) { main.querySelector('.round[aria-selected="true"]')?.focus({preventScroll: true}); S.refocus = false; }   // keyboard: stay on the section buttons
-    else if (had && !newView && !(kept && main.querySelector('.w3e')?.contains(document.activeElement))) { try { main.querySelector(had)?.focus({preventScroll: true}); } catch { /* not a selector */ } }
+    else if (had && !newView && !tabChanged && !(kept && main.querySelector('.w3e')?.contains(document.activeElement))) { try { main.querySelector(had)?.focus({preventScroll: true}); } catch { /* not a selector */ } }
     const to = S.scrollTo && document.getElementById(S.scrollTo);   // a character card's Edit: their part of World
     if (to) { S.scrollTo = null; to.scrollIntoView({block: 'start', behavior: motionOK() ? 'smooth' : 'auto'}); }
-    if (!codeShown && main.querySelector('[data-signin-code]')) main.querySelector('[data-signin-open]')?.focus();   // the code came: next, open GarlicSaves
+    if (!codeShown && main.querySelector('[data-signin-code]')) main.querySelector('[data-signin-open]')?.focus({preventScroll: true});   // the code came: next, open GarlicSaves
   }
 
   window.SGPlatformChoice.setRefresh(() => {      // "Choose your console" opens the choice on Connect; PS5 goes on where it was
@@ -17218,8 +17231,7 @@
       S.localError = null; S.manualView = v === 'back' ? S.sideFrom || null : v; if (v !== 'signin') S.signinFor = null; S.mainKey = '';
       renderRoute(); renderMain(); renderSigninLeft(); renderJob(); renderPending();
       if (v === 'help' && b.dataset.help) { helpGo(b.dataset.help, b.dataset.entry); return; }   // a Help link: its answer, open
-      const top = !!b.closest('.foot') || v === 'back';   // Credits, Help and back from the footer: from the bottom of the page to the top
-      if (top) window.scrollTo({top: 0}); main.focus({preventScroll: !top}); return;
+      window.scrollTo(0, 0); main.focus({preventScroll: true}); return;
     }
     if (a === 'copy-code') {                    // a command in Help: to the clipboard, else selected for Ctrl+C
       const pre = document.getElementById(b.dataset.code), text = pre?.textContent || '';
@@ -17240,7 +17252,7 @@
       act('/api/signin/cancel', {}, g => { if (S.state) S.state.garlic = g; S.mainKey = ''; renderMain(); renderSigninLeft(); });
       return;
     }
-    if (a === 'signin-done') { S.manualView = null; S.signinFor = null; S.mainKey = ''; renderRoute(); renderMain(); renderJob(); renderPending(); main.focus(); return; }
+    if (a === 'signin-done') { S.manualView = null; S.signinFor = null; S.mainKey = ''; renderRoute(); renderMain(); renderJob(); renderPending(); window.scrollTo(0, 0); main.focus({preventScroll: true}); return; }
     if (a === 'signout') {                      // forgets the key on this computer (config.json); refused while a task runs
       if (!confirm(T('Sign out of GarlicSaves? Vice Custom forgets its key on this computer, and you’ll need to sign in again to pair, download, save edits or send saves back.'))) return;
       act('/api/signout', {}, g => { if (S.state) S.state.garlic = g; S.signinFor = null; S.mainKey = ''; renderStatus(); renderRoute(); renderMain(); });
@@ -17381,7 +17393,7 @@
       $('#wd-tab-editor')?.scrollIntoView({block: 'start', behavior: motionOK() ? 'smooth' : 'auto'});
       return;
     }
-    if (a === 'slot') { S.slot = b.dataset.file; if (returnFile) returnTarget = S.slot; S.reviewOpen = false; S.copyOpen = false; S.copyTo = {}; S.mainKey = ''; renderMain(); renderPending(); return; }
+    if (a === 'slot') { S.slot = b.dataset.file; if (returnFile) returnTarget = S.slot; S.reviewOpen = false; S.copyOpen = false; S.copyTo = {}; S.mainKey = ''; renderMain(); renderPending(); window.scrollTo(0, 0); return; }
     if (a === 'sendto') { S.sendTo = b.dataset.user || null; S.mainKey = ''; renderMain(); return; }
     if (a === 'find-open') { findOpen(); return; }
     if (a === 'open-local-pick') { findGo({open: 'localPick'}); return; }
@@ -17396,16 +17408,10 @@
       const fromHome = was === 'overview' && S.tab !== 'overview', toHome = S.tab === 'overview' && was !== 'overview';
       S.mainKey = ''; renderMain();
       if (was !== S.tab) ignite($(`.round[data-tab="${S.tab}"]`));
-      // from the tasks into a section: the section starts at the top of the window, its chip focused; back to the tasks:
-      // the task card of the section left, so the keyboard picks up where it was
-      if (fromHome && !b.dataset.who) {
-        const nav = $('[data-edit-nav]');
-        if (nav) window.scrollTo({top: Math.max(0, nav.getBoundingClientRect().top + window.scrollY - 8), behavior: 'auto'});
-        $('.round[aria-selected="true"]')?.focus({preventScroll: true});
-      } else if (toHome) {
-        const t = TASKS.find(x => x[4] === was);
-        const card = t ? $('#task-' + t[0]) : $(`.chip-btn[data-tab="${was}"]`);
-        card?.scrollIntoView({block: 'center'}); card?.focus({preventScroll: true});
+      // Always start cleanly from the top of the window when switching tabs or returning to Overview
+      if (was !== S.tab && !b.dataset.who) {
+        window.scrollTo(0, 0);
+        if (!toHome) $('.round[aria-selected="true"]')?.focus({preventScroll: true});
       }
       return;
     }
@@ -18751,6 +18757,7 @@
       S.tab = 'overview';
       S.mainKey = '';
       onState(st);
+      window.scrollTo(0, 0);
     },
   });
 
