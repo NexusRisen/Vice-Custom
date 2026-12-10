@@ -3707,3 +3707,1092 @@ textarea.in,
   font-size: 0.84rem;
   color: #b7c5e3;
 }
+
+/* ==========================================================================
+   Vice Custom v1.1.18 - Studio UI Overhaul:
+   1. Clean Global Typography (zero broken mid-word hyphenation)
+   2. Save Home & Overview Command Dashboard
+   ========================================================================== */
+
+/* Kill ugly browser hyphen breaks ("cus-tomise", "po-lice", "ar-mour", "col-lectibles") */
+p, li, h1, h2, h3, h4, .task, .task-d, .task-t, .vc-boost-d, .wd3-view, .mg3-card, .pp3-field, .round .lbl {
+  hyphens: none !important;
+  -webkit-hyphens: none !important;
+  word-break: normal;
+}
+
+/* Shared Clean Section Header */
+.vc-sec-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.95rem;
+}
+.vc-sec-head > h2,
+.vc-sec-head > h3 {
+  margin: 0 !important;
+}
+.vc-sec-sub {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #889bc2;
+  letter-spacing: 0.01em;
+}
+
+/* 1. Save Command Hero Card */
+.vc-save-hero {
+  justify-items: stretch !important;
+  padding: 1.35rem 1.5rem 1.4rem !important;
+  margin-bottom: 1.5rem !important;
+  border-radius: 22px !important;
+  background:
+    radial-gradient(560px 240px at 0% 0%, rgba(255, 42, 133, 0.16), transparent 68%),
+    radial-gradient(560px 240px at 100% 0%, rgba(38, 230, 216, 0.12), transparent 68%),
+    linear-gradient(162deg, rgba(20, 27, 50, 0.92) 0%, rgba(10, 14, 28, 0.96) 62%, rgba(7, 10, 20, 0.98) 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 24px 56px -22px rgba(0, 0, 0, 0.84) !important;
+}
+.vc-hero-top,
+.vc-hero-title {
+  width: 100%;
+}
+.vc-save-hero::before {
+  content: "";
+  position: absolute;
+  inset-inline: 24px;
+  top: 0;
+  height: 2px;
+  border-radius: 0 0 999px 999px;
+  background: linear-gradient(90deg, transparent, #ff2a85 28%, #ffb443 52%, #26e6d8 78%, transparent);
+  opacity: 0.85;
+  pointer-events: none;
+}
+.vc-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.75rem;
+}
+.vc-hero-top .sh-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.65rem;
+  margin: 0 !important;
+}
+.vc-hero-acts {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-inline-start: auto;
+}
+.vc-hero-acts .btn.small {
+  min-height: 2.15rem;
+  padding: 0.35rem 0.82rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.vc-hero-acts .vc-btn-save-copy {
+  background: linear-gradient(135deg, rgba(38, 230, 216, 0.18), rgba(20, 32, 58, 0.92)) !important;
+  border-color: rgba(38, 230, 216, 0.45) !important;
+  color: #a8fcf6 !important;
+}
+.vc-hero-acts .vc-btn-save-copy:hover:not(:disabled) {
+  border-color: rgba(38, 230, 216, 0.78) !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 18px -6px rgba(38, 230, 216, 0.55) !important;
+}
+.vc-hero-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.6rem 1.25rem;
+  flex-wrap: wrap;
+}
+.vc-hero-title h1 {
+  margin: 0 !important;
+  font-size: clamp(1.9rem, 3.6vw, 2.75rem) !important;
+  line-height: 1.06 !important;
+  letter-spacing: -0.02em;
+}
+.vc-hero-chips {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.vc-hero-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  padding: 0.28rem 0.72rem;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #b7c6e4;
+  background: rgba(8, 12, 24, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+}
+.vc-hero-chip strong { color: #f6f8ff; font-weight: 750; }
+.vc-hero-chip small { color: #8fa3ca; font-weight: 500; }
+.vc-hero-chip .icon { width: 0.9rem; height: 0.9rem; color: #ffd17a; }
+.vc-hero-chip--gold {
+  background: rgba(255, 180, 67, 0.13);
+  border-color: rgba(255, 180, 67, 0.38);
+  color: #ffe0a3;
+}
+.vc-hero-chip--gold strong { color: #ffd17a; }
+.vc-hero-chip--ok {
+  background: rgba(62, 232, 139, 0.13);
+  border-color: rgba(62, 232, 139, 0.38);
+  color: #82f7b6;
+}
+.vc-hero-chip--warn {
+  background: rgba(255, 180, 67, 0.12);
+  border-color: rgba(255, 180, 67, 0.35);
+  color: #ffd485;
+}
+
+/* Balanced 4-column KPI Strip inside Save Hero */
+.vc-kpi-row {
+  grid-template-columns: repeat(var(--vc-kpis, 4), minmax(0, 1fr)) !important;
+  gap: 0.72rem !important;
+  margin-top: 1.05rem !important;
+}
+@media (max-width: 860px) {
+  .vc-kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+}
+@media (max-width: 480px) {
+  .vc-kpi-row { grid-template-columns: 1fr !important; }
+}
+.vc-kpi {
+  gap: 0.18rem !important;
+  padding: 0.82rem 1rem !important;
+  transition: transform 0.16s ease, border-color 0.16s ease;
+}
+.vc-kpi:hover {
+  transform: translateY(-1px);
+  border-color: rgba(255, 255, 255, 0.18) !important;
+}
+.vc-kpi--net {
+  background:
+    radial-gradient(240px 120px at 0% 0%, rgba(255, 42, 133, 0.20), transparent 72%),
+    linear-gradient(155deg, rgba(24, 30, 58, 0.90), rgba(10, 14, 28, 0.96)) !important;
+  border-top: 1px solid rgba(255, 79, 154, 0.42) !important;
+}
+.vc-kpi--net::before {
+  background: linear-gradient(90deg, transparent, #ff2a85, #26e6d8, transparent);
+}
+.vc-kpi--net .vc-kpi-val {
+  color: #ffffff;
+}
+.vc-kpi-val {
+  font-size: 1.24rem !important;
+  line-height: 1.15;
+}
+.vc-kpi-sub {
+  font-size: 0.72rem;
+  font-weight: 550;
+  color: #7d92bc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 2. Balanced 4x2 Category Command Hub */
+.vc-hub {
+  margin: 0 0 1.65rem !important;
+}
+.vc-hub .hub-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 0.78rem !important;
+}
+@media (max-width: 1100px) {
+  .vc-hub .hub-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+}
+@media (max-width: 560px) {
+  .vc-hub .hub-grid { grid-template-columns: 1fr !important; }
+}
+.vc-hub .task {
+  position: relative;
+  overflow: hidden;
+  padding: 1rem 1.05rem !important;
+  column-gap: 0.85rem !important;
+  row-gap: 0.22rem !important;
+  border-radius: 17px !important;
+  align-items: start;
+}
+.vc-hub .task::before {
+  content: "";
+  position: absolute;
+  inset-inline: 16px;
+  top: 0;
+  height: 2px;
+  border-radius: 0 0 999px 999px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.16), transparent);
+  opacity: 0.6;
+  transition: opacity 0.18s ease;
+  pointer-events: none;
+}
+.vc-hub .task:hover::before { opacity: 1; }
+.vc-hub .task-ic {
+  width: 2.65rem !important;
+  height: 2.65rem !important;
+  border-radius: 12px !important;
+  border-width: 1px !important;
+}
+.vc-hub .task-ic .icon {
+  width: 1.25rem !important;
+  height: 1.25rem !important;
+}
+.vc-hub .task-t {
+  font-size: 1.06rem !important;
+  line-height: 1.18 !important;
+  letter-spacing: -0.01em;
+}
+.vc-hub .task-d {
+  font-size: 0.79rem !important;
+  line-height: 1.44 !important;
+  color: #96a8ca !important;
+}
+.vc-hub .task-s {
+  margin-top: 0.35rem !important;
+  font-size: 0.76rem !important;
+  padding: 0.18rem 0.55rem;
+  border-radius: 999px;
+  width: fit-content;
+  background: rgba(7, 11, 22, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+#task-consumables .task-ic {
+  background: rgba(52, 211, 153, 0.17);
+  color: #6ee7b7;
+  border-color: rgba(52, 211, 153, 0.40);
+}
+#task-money:hover::before       { background: linear-gradient(90deg, transparent, #3ee88b, transparent); }
+#task-clothes:hover::before     { background: linear-gradient(90deg, transparent, #ff4f9a, transparent); }
+#task-guns:hover::before        { background: linear-gradient(90deg, transparent, #ffb443, transparent); }
+#task-consumables:hover::before { background: linear-gradient(90deg, transparent, #34d399, transparent); }
+#task-cars:hover::before        { background: linear-gradient(90deg, transparent, #26e6d8, transparent); }
+#task-people:hover::before      { background: linear-gradient(90deg, transparent, #a78bfa, transparent); }
+#task-complete:hover::before    { background: linear-gradient(90deg, transparent, #facc15, transparent); }
+#task-fix:hover::before         { background: linear-gradient(90deg, transparent, #ff5e5b, transparent); }
+
+/* Sleek More Tools Bar */
+.vc-more-tools {
+  margin-top: 0.9rem !important;
+  padding: 0.65rem 0.95rem;
+  border-radius: 14px;
+  background: rgba(8, 12, 24, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+.vc-more-tools .more-tools-h {
+  font-size: 0.75rem !important;
+  font-weight: 750 !important;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: #7d92bc !important;
+  margin-inline-end: 0.25rem !important;
+}
+.vc-more-tools .chip-btn {
+  min-height: 2rem !important;
+  padding: 0.25rem 0.78rem !important;
+  font-size: 0.8rem !important;
+  font-weight: 600 !important;
+}
+
+/* 3. Tighter, Sharper Quick Boosts Studio Tray */
+.vc-studio-wrap {
+  margin: 0 0 1.75rem !important;
+  padding: 1.15rem 1.25rem 1.25rem !important;
+}
+.vc-easy-guide {
+  margin-bottom: 0.95rem !important;
+}
+.vc-boost-grid {
+  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  gap: 0.65rem !important;
+}
+@media (max-width: 1120px) {
+  .vc-boost-grid { grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)) !important; }
+}
+.vc-boost {
+  padding: 0.88rem 0.95rem !important;
+}
+.vc-boost-t { font-size: 0.93rem !important; }
+.vc-boost-d { font-size: 0.77rem !important; line-height: 1.4 !important; }
+
+/* 4. Elevated At-a-Glance Showcase (Lucia · Jason · BuckMe) */
+.vc-glance-sec {
+  margin-bottom: 1.5rem;
+}
+.overview {
+  gap: 1rem !important;
+}
+.overview .char,
+.overview .bank {
+  border-radius: 20px !important;
+  border-color: rgba(255, 255, 255, 0.11) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 20px 44px -20px rgba(0, 0, 0, 0.84) !important;
+}
+.overview .char-art {
+  --art-h: 12.25rem;
+}
+.overview .char-art::after {
+  background: linear-gradient(0deg, rgba(12, 17, 32, 0.98) 0%, rgba(12, 17, 32, 0.76) 24%, rgba(12, 17, 32, 0) 62%) !important;
+}
+.overview .char-rings {
+  padding: 0.85rem 0.9rem 0.45rem !important;
+}
+.overview .pp3-fact {
+  margin: 0.25rem 1.15rem 0.75rem !important;
+  padding: 0.42rem 0.78rem;
+  border-radius: 10px;
+  background: rgba(7, 11, 22, 0.70);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.8rem;
+}
+.overview .char-foot,
+.overview .bank-foot {
+  background: rgba(7, 10, 20, 0.50);
+  padding: 0.72rem 1rem 0.72rem 1.15rem !important;
+}
+.overview .bank {
+  padding: 1.05rem !important;
+}
+.overview .bank-face {
+  border-radius: 16px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 16px 32px -14px rgba(0, 0, 0, 0.88) !important;
+}
+
+/* 5. Local Save Footer Utility tucked cleanly at the bottom */
+.vc-home-footer-util {
+  margin-top: 0.5rem;
+  opacity: 0.96;
+}
+.vc-home-footer-util .panel,
+.vc-home-footer-util details.other-save {
+  border-radius: 16px !important;
+}
+
+/* ==========================================================================
+   Vice Custom v1.1.18 - Shared Section Studio Banner + Wardrobe & Gear Studio
+   ========================================================================== */
+
+/* Shared Luxury Section Studio Banner (used by Wardrobe, Guns, Consumables, World) */
+.vc-studio-banner {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.15rem 1.5rem;
+  flex-wrap: wrap;
+  padding: 1.25rem 1.45rem;
+  margin-bottom: 1.15rem;
+  border-radius: 20px;
+  background:
+    radial-gradient(480px 200px at 0% 0%, rgba(255, 42, 133, 0.14), transparent 70%),
+    radial-gradient(480px 200px at 100% 100%, rgba(38, 230, 216, 0.11), transparent 70%),
+    linear-gradient(160deg, rgba(20, 27, 50, 0.90) 0%, rgba(10, 14, 28, 0.96) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 18px 44px -20px rgba(0, 0, 0, 0.82);
+}
+.vc-studio-banner::before {
+  content: "";
+  position: absolute;
+  inset-inline: 22px;
+  top: 0;
+  height: 2px;
+  border-radius: 0 0 999px 999px;
+  background: linear-gradient(90deg, transparent, #ff2a85 32%, #26e6d8 72%, transparent);
+  opacity: 0.78;
+  pointer-events: none;
+}
+.vc-sb-main {
+  flex: 1 1 22rem;
+  min-width: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+.vc-sb-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+.vc-sb-title h2 {
+  margin: 0 !important;
+  font-size: clamp(1.45rem, 2.4vw, 1.85rem) !important;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+}
+.vc-sb-lead {
+  margin: 0 !important;
+  color: #9cb0d1;
+  font-size: 0.88rem;
+  line-height: 1.48;
+  max-width: 58ch;
+}
+.vc-sb-right {
+  flex: 0 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+.vc-studio-banner .wd3-fold {
+  margin-top: 0.15rem;
+}
+.vc-studio-banner .wd3-fold > summary {
+  min-height: 2rem;
+  padding: 0.2rem 0.7rem;
+  border-radius: 999px;
+  background: rgba(8, 12, 24, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  font-size: 0.78rem;
+  color: #9cb0d1;
+}
+.vc-studio-banner .wd3-fold > summary:hover {
+  border-color: rgba(38, 230, 216, 0.45);
+  color: #f4f7ff;
+}
+
+/* Wardrobe Banner Lucia/Jason Compact Studio Switcher */
+.vc-wd-who-pills {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(11.5rem, 1fr));
+  gap: 0.6rem;
+}
+@media (max-width: 640px) {
+  .vc-wd-who-pills {
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.wd-who-card.is-compact {
+  border-radius: 14px !important;
+  min-height: 3.65rem;
+}
+.wd-who-card.is-compact .wd-who-inner {
+  min-height: 3.65rem !important;
+  padding: 0.5rem 0.78rem !important;
+  gap: 0.6rem !important;
+}
+.wd-who-card.is-compact .wd-who-av {
+  width: 2.35rem !important;
+  height: 2.35rem !important;
+}
+.wd-who-card.is-compact .wd-who-nm {
+  font-size: 0.98rem !important;
+}
+.wd-who-card.is-compact .wd-who-sub {
+  font-size: 0.72rem !important;
+  color: #9bb0d4 !important;
+}
+.wd-who-card.is-compact.is-on.is-lucia {
+  border-color: rgba(255, 79, 154, 0.78) !important;
+  box-shadow: 0 0 0 1px rgba(255, 79, 154, 0.28), 0 10px 24px -12px rgba(255, 42, 133, 0.45) !important;
+}
+.wd-who-card.is-compact.is-on.is-jason {
+  border-color: rgba(38, 230, 216, 0.78) !important;
+  box-shadow: 0 0 0 1px rgba(38, 230, 216, 0.28), 0 10px 24px -12px rgba(38, 230, 216, 0.42) !important;
+}
+
+/* Wardrobe 3x2 Studio Room Tiles (replaces cramped 6-across strip) */
+.ga-tabs.wd3-tabs.vc-wd-tabs {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 0.65rem !important;
+  padding: 0 !important;
+  margin-bottom: 1rem !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+@media (max-width: 960px) {
+  .ga-tabs.wd3-tabs.vc-wd-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+}
+@media (max-width: 560px) {
+  .ga-tabs.wd3-tabs.vc-wd-tabs { grid-template-columns: 1fr !important; }
+}
+.ga-tab.wd3-tab.vc-wd-tab {
+  position: relative;
+  overflow: hidden;
+  min-height: 4.35rem !important;
+  padding: 0.78rem 0.95rem !important;
+  border-radius: 15px !important;
+  background: linear-gradient(158deg, rgba(20, 28, 50, 0.84), rgba(10, 14, 28, 0.95)) !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 10px 24px -16px rgba(0, 0, 0, 0.78) !important;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.18s ease, background 0.16s ease !important;
+}
+.vc-wd-tab:hover:not(.is-on) {
+  transform: translateY(-2px);
+  border-color: rgba(255, 255, 255, 0.22) !important;
+  background: linear-gradient(158deg, rgba(26, 36, 64, 0.92), rgba(12, 17, 34, 0.96)) !important;
+}
+.vc-wd-tab.is-on {
+  border-color: rgba(255, 79, 154, 0.78) !important;
+  background: linear-gradient(148deg, rgba(255, 42, 133, 0.22) 0%, rgba(16, 22, 42, 0.95) 68%) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 0 0 1px rgba(255, 79, 154, 0.28), 0 14px 28px -14px rgba(255, 42, 133, 0.42) !important;
+}
+.vc-wd-tab .wd3-tab-ic {
+  width: 2.5rem !important;
+  height: 2.5rem !important;
+  border-radius: 12px !important;
+  border-width: 1px !important;
+}
+.vc-wd-tab--clothing .wd3-tab-ic { background: rgba(255, 42, 133, 0.16); color: #ff6aa8; border-color: rgba(255, 42, 133, 0.36); }
+.vc-wd-tab--weapons  .wd3-tab-ic { background: rgba(255, 180, 67, 0.16); color: #ffc66b; border-color: rgba(255, 180, 67, 0.36); }
+.vc-wd-tab--outfits  .wd3-tab-ic { background: rgba(38, 230, 216, 0.15); color: #56f3e8; border-color: rgba(38, 230, 216, 0.36); }
+.vc-wd-tab--editor   .wd3-tab-ic { background: rgba(167, 139, 250, 0.17); color: #c4b5fd; border-color: rgba(167, 139, 250, 0.38); }
+.vc-wd-tab--barber   .wd3-tab-ic { background: rgba(250, 204, 21, 0.15); color: #fde047; border-color: rgba(250, 204, 21, 0.36); }
+.vc-wd-tab--tools    .wd3-tab-ic { background: rgba(255, 94, 91, 0.16); color: #ff8c89; border-color: rgba(255, 94, 91, 0.36); }
+.vc-wd-tab-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+}
+.vc-wd-tab-cnt {
+  font-size: 0.71rem;
+  font-weight: 700;
+  color: #8fa3ca;
+  padding: 0.1rem 0.48rem;
+  border-radius: 999px;
+  background: rgba(7, 10, 20, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  white-space: nowrap;
+}
+.vc-wd-tab.is-on .vc-wd-tab-cnt {
+  color: #ffd6e8;
+  border-color: rgba(255, 79, 154, 0.38);
+  background: rgba(255, 42, 133, 0.18);
+}
+
+/* Slimmer Experimental Toggle Ribbon inside Wardrobe */
+.wd-exp-top {
+  padding: 0.75rem 1.05rem !important;
+  margin-bottom: 1rem !important;
+  border-radius: 14px !important;
+}
+.wd-exp-top .note {
+  font-size: 0.8rem !important;
+  margin-top: 0.25rem !important;
+}
+
+/* Refined Wardrobe Bulk Ribbon + Frosted Category Rail + Boutique Tiles */
+.wd3-intro {
+  padding: 1rem 1.2rem !important;
+  border-radius: 16px !important;
+  gap: 0.75rem 1rem !important;
+}
+.wd3-intro-ic {
+  border-radius: 12px !important;
+  background: rgba(255, 42, 133, 0.16) !important;
+  border: 1px solid rgba(255, 42, 133, 0.34) !important;
+  color: #ff6aa8 !important;
+}
+.wd-layout {
+  gap: 1.15rem !important;
+}
+.wd-cats {
+  padding: 0.65rem !important;
+  border-radius: 16px;
+  background: linear-gradient(165deg, rgba(16, 22, 40, 0.88), rgba(8, 12, 24, 0.95));
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 14px 32px -18px rgba(0, 0, 0, 0.78);
+  max-height: calc(100vh - 140px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.wd-group {
+  font-size: 0.71rem !important;
+  text-transform: uppercase;
+  letter-spacing: 0.07em !important;
+  padding: 0.65rem 0.65rem 0.25rem !important;
+}
+.wd-cat {
+  min-height: 2.35rem !important;
+  padding: 0.35rem 0.65rem !important;
+  border-radius: 10px !important;
+  font-size: 0.83rem !important;
+}
+.wd-cat[aria-pressed="true"] {
+  background: linear-gradient(135deg, rgba(255, 42, 133, 0.22), rgba(255, 94, 91, 0.10)) !important;
+  border-color: rgba(255, 79, 154, 0.58) !important;
+  box-shadow: inset 3px 0 0 #ff4f9a;
+}
+.wd-tools {
+  padding: 0.75rem 0.95rem;
+  border-radius: 14px;
+  background: rgba(9, 13, 26, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  margin-bottom: 0.9rem;
+}
+.wd-list li {
+  border-radius: 12px !important;
+  background: rgba(13, 18, 34, 0.78);
+  border-color: rgba(255, 255, 255, 0.07) !important;
+}
+.wd-list li:hover {
+  border-color: rgba(38, 230, 216, 0.38) !important;
+}
+.vc-wd-foot {
+  margin-top: 1.4rem;
+  padding: 1.15rem 1.25rem;
+  border-radius: 18px;
+  background: linear-gradient(165deg, rgba(16, 22, 40, 0.82), rgba(8, 12, 24, 0.94));
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+.vc-wd-foot .wd3-step-h {
+  margin: 0 !important;
+  font-size: 0.98rem !important;
+}
+.vc-wd-foot .wd-sum {
+  margin-bottom: 0 !important;
+}
+
+/* ==========================================================================
+   Vice Custom v1.1.18 - Guns, Ammo & Consumables Armory Redesign
+   ========================================================================== */
+
+.vc-armory-banner::before {
+  background: linear-gradient(90deg, transparent, #ffb443 32%, #ff2a85 68%, transparent);
+}
+.vc-cons-banner::before {
+  background: linear-gradient(90deg, transparent, #34d399 30%, #26e6d8 72%, transparent);
+}
+.vc-armory-safe {
+  margin-top: 0.2rem !important;
+  font-size: 0.78rem !important;
+  color: #82f7b6 !important;
+}
+
+/* 4-Tile Armory KPI Strip */
+.vc-armory-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1.3rem;
+}
+@media (max-width: 960px) {
+  .vc-armory-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 520px) {
+  .vc-armory-kpis { grid-template-columns: 1fr; }
+}
+.vc-armory-kpis .vc-mkpi small {
+  font-size: 0.74rem;
+  color: #8599bf;
+  font-weight: 550;
+}
+.vc-armory-status-kpi {
+  align-content: center;
+}
+.vc-armory-status {
+  display: grid !important;
+  gap: 0.35rem !important;
+  margin: 0.15rem 0 0 !important;
+}
+.vc-armory-status li {
+  font-size: 0.78rem;
+  gap: 0.45rem !important;
+}
+.vc-armory-status .who img {
+  width: 1.45rem !important;
+  height: 1.45rem !important;
+}
+
+/* Character Armory & Consumables Glass Containers */
+.vc-armory-who,
+.vc-cons-card {
+  position: relative;
+  overflow: hidden;
+  padding: 1.15rem 1.25rem;
+  margin-top: 0 !important;
+  margin-bottom: 1.25rem;
+  border-radius: 18px;
+  background: linear-gradient(168deg, rgba(16, 22, 40, 0.80), rgba(9, 13, 24, 0.94));
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 16px 38px -20px rgba(0, 0, 0, 0.80);
+}
+.vc-armory-who::before,
+.vc-cons-card::before {
+  content: "";
+  position: absolute;
+  inset-inline: 22px;
+  top: 0;
+  height: 2px;
+  border-radius: 0 0 999px 999px;
+  opacity: 0.78;
+  pointer-events: none;
+}
+.vc-armory-who--lucia::before,
+.vc-cons-card--lucia::before {
+  background: linear-gradient(90deg, transparent, #ff4f9a, transparent);
+}
+.vc-armory-who--jason::before,
+.vc-cons-card--jason::before {
+  background: linear-gradient(90deg, transparent, #26e6d8, transparent);
+}
+.vc-armory-who-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding-bottom: 0.8rem;
+  margin-bottom: 0.95rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.vc-armory-who-l {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+.vc-armory-who-h h3 {
+  margin: 0 !important;
+  font-size: 1.12rem !important;
+}
+.vc-armory-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #ffd485;
+  background: rgba(255, 180, 67, 0.14);
+  border: 1px solid rgba(255, 180, 67, 0.34);
+}
+.vc-armory-pill.is-ok {
+  color: #6ef5ab;
+  background: rgba(52, 211, 153, 0.14);
+  border-color: rgba(52, 211, 153, 0.36);
+}
+
+/* Individual Ammo Cards with Live Capacity Bar */
+.mg3-guns .mg3-cards {
+  grid-template-columns: repeat(auto-fill, minmax(15.5rem, 1fr)) !important;
+  gap: 0.78rem !important;
+}
+.field.mg3-card.vc-ammo-card {
+  padding: 0.95rem 1rem !important;
+  display: flex;
+  flex-direction: column;
+  gap: 0.48rem !important;
+}
+.vc-ammo-card .mg3-card-head {
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+.vc-ammo-card .mg3-name {
+  font-size: 0.96rem !important;
+  font-weight: 750 !important;
+}
+.vc-ammo-cap {
+  font-size: 0.76rem;
+  font-weight: 750;
+  color: #9bb0d4;
+  padding: 0.14rem 0.52rem;
+  border-radius: 999px;
+  background: rgba(6, 10, 20, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  white-space: nowrap;
+}
+.vc-ammo-card.is-full .vc-ammo-cap {
+  color: #6ef5ab;
+  border-color: rgba(52, 211, 153, 0.34);
+  background: rgba(52, 211, 153, 0.12);
+}
+.vc-ammo-bar {
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.vc-ammo-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #ffb443, #ff2a85);
+  transition: width 0.25s ease;
+}
+.vc-ammo-card.is-full .vc-ammo-bar > span {
+  background: linear-gradient(90deg, #34d399, #26e6d8);
+}
+.vc-ammo-card .mg3-now {
+  font-size: 0.76rem !important;
+  margin: 0 !important;
+  color: #8498be !important;
+}
+.vc-ammo-card .mg3-now .fig {
+  font-size: 0.85rem !important;
+  color: #dce6fa !important;
+}
+
+/* Gun Wall Display Tiles (Carried, Add Guns, Standouts, Legendaries) */
+.weapons {
+  gap: 0.7rem !important;
+}
+.weapons li {
+  border-radius: 14px !important;
+  background: linear-gradient(165deg, rgba(19, 26, 46, 0.88), rgba(9, 13, 25, 0.96)) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 10px 24px -16px rgba(0, 0, 0, 0.82) !important;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.18s ease !important;
+}
+.weapons li:hover {
+  transform: translateY(-2px);
+  border-color: rgba(38, 230, 216, 0.45) !important;
+}
+.weapons li.on {
+  border-color: rgba(255, 79, 154, 0.72) !important;
+  background: linear-gradient(155deg, rgba(255, 42, 133, 0.16), rgba(12, 18, 36, 0.96)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 0 0 1px rgba(255, 79, 154, 0.25), 0 14px 28px -16px rgba(255, 42, 133, 0.42) !important;
+}
+.weapons li .pic {
+  background: radial-gradient(75% 75% at 50% 50%, rgba(255, 255, 255, 0.06), transparent 76%), rgba(5, 8, 17, 0.82) !important;
+  border-radius: 10px !important;
+}
+.mg3-wtype {
+  font-size: 0.78rem !important;
+  font-weight: 750 !important;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #9eb2d6 !important;
+  margin-bottom: 0.55rem !important;
+}
+
+/* 2-Column Lucia & Jason Consumables Pantry Layout */
+.vc-cons-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 1.05rem !important;
+  align-items: start;
+}
+@media (max-width: 980px) {
+  .vc-cons-grid { grid-template-columns: 1fr !important; }
+}
+.vc-cons-card {
+  margin-bottom: 0 !important;
+}
+.vc-cons-card .cons {
+  grid-template-columns: 1fr !important;
+  gap: 0.55rem !important;
+}
+.vc-cons-card .cons li {
+  min-height: 4.85rem !important;
+  padding: 0.72rem 0.9rem !important;
+  border-radius: 13px !important;
+  background: rgba(8, 12, 24, 0.76) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+.vc-cons-card .cons li:hover {
+  border-color: rgba(255, 255, 255, 0.17) !important;
+}
+.vc-cons-card .cons li.on {
+  border-color: rgba(52, 211, 153, 0.65) !important;
+  background: linear-gradient(135deg, rgba(52, 211, 153, 0.14), rgba(10, 18, 30, 0.92)) !important;
+}
+.vc-cons-card .cons li.is-maxed .mg3-bar > i {
+  background: linear-gradient(90deg, #34d399, #26e6d8) !important;
+}
+.vc-cons-card .cons li.on .mg3-bar > i {
+  background: linear-gradient(90deg, #ff2a85, #34d399) !important;
+}
+.vc-cons-card .cons .btn.small {
+  min-height: 2.25rem !important;
+  min-width: 4.85rem !important;
+  font-size: 0.82rem !important;
+  font-weight: 700 !important;
+}
+.vc-cons-card .cons .cons-done {
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.74rem !important;
+  font-weight: 700;
+  color: #6ef5ab !important;
+  background: rgba(52, 211, 153, 0.12);
+  border: 1px solid rgba(52, 211, 153, 0.30);
+  min-height: 0 !important;
+}
+
+/* ==========================================================================
+   Vice Custom v1.1.18 - World & Character Status Dashboard Redesign
+   ========================================================================== */
+
+.vc-world-banner::before {
+  background: linear-gradient(90deg, transparent, #a78bfa 28%, #ff4f9a 54%, #26e6d8 78%, transparent);
+}
+.vc-world-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1.35rem;
+}
+@media (max-width: 960px) {
+  .vc-world-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 520px) {
+  .vc-world-kpis { grid-template-columns: 1fr; }
+}
+.vc-world-kpis .vc-mkpi small {
+  font-size: 0.74rem;
+  color: #8599bf;
+  font-weight: 550;
+}
+
+/* Side-by-Side Lucia & Jason Hero Columns */
+.pp3-world .pp3-duo {
+  gap: 1.15rem !important;
+}
+.pp3-world .pp3-char {
+  position: relative;
+  overflow: hidden;
+  padding: 1.15rem !important;
+  border-radius: 20px;
+  background: linear-gradient(168deg, rgba(16, 22, 40, 0.84), rgba(8, 12, 24, 0.96));
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 18px 42px -20px rgba(0, 0, 0, 0.84);
+}
+.pp3-world .pp3-char::before {
+  content: "";
+  position: absolute;
+  inset-inline: 22px;
+  top: 0;
+  height: 2px;
+  border-radius: 0 0 999px 999px;
+  background: linear-gradient(90deg, transparent, var(--tube, #ff4f9a), transparent);
+  opacity: 0.85;
+  pointer-events: none;
+}
+.pp3-world .pp3-char-head {
+  padding: 0 0 0.85rem !important;
+  margin-bottom: 0.9rem !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+.pp3-world .pp3-face {
+  border: 2px solid color-mix(in oklab, var(--tube, #ff4f9a) 70%, transparent) !important;
+  box-shadow: 0 0 16px -4px color-mix(in oklab, var(--tube, #ff4f9a) 55%, transparent);
+}
+.pp3-world .pp3-char .pp3-field {
+  padding: 0.95rem 1.05rem !important;
+  border-radius: 14px !important;
+  background: rgba(7, 11, 22, 0.72) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+  box-shadow: none !important;
+}
+.pp3-world .pp3-char .pp3-field:hover {
+  border-color: rgba(255, 255, 255, 0.16) !important;
+}
+
+/* Unified World Section Panels (Health/Armour, Relationship, Clock/Map, Radio/Phone) */
+.vc-world-sec {
+  padding: 1.15rem 1.25rem;
+  margin-top: 1.25rem !important;
+  border-radius: 18px;
+  background: linear-gradient(168deg, rgba(16, 22, 40, 0.78), rgba(9, 13, 24, 0.94));
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 16px 36px -20px rgba(0, 0, 0, 0.80);
+}
+.vc-world-sec-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  padding-bottom: 0.72rem;
+  margin-bottom: 0.95rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.vc-world-sec-h h3 {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.52rem;
+  margin: 0 !important;
+  font-size: 1.04rem !important;
+  font-weight: 800;
+  color: #f4f7ff;
+}
+.vc-world-sec-h h3 .icon {
+  width: 1.15rem;
+  height: 1.15rem;
+  color: #26e6d8;
+}
+.vc-world-sec .pp3-field {
+  padding: 1rem 1.1rem !important;
+  border-radius: 14px !important;
+  background: rgba(7, 11, 22, 0.74) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+  box-shadow: none !important;
+}
+
+/* Quick Time-of-Day Preset Chips */
+.vc-time-presets {
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.42rem;
+  margin-bottom: 0.35rem;
+}
+.vc-tp-btn {
+  min-height: 2rem !important;
+  padding: 0.22rem 0.68rem !important;
+  border-radius: 999px !important;
+  font-size: 0.77rem !important;
+  font-weight: 700 !important;
+  gap: 0.35rem !important;
+}
+.vc-tp-btn span {
+  font-weight: 500;
+  color: #8fa3ca;
+  font-variant-numeric: tabular-nums;
+}
+.vc-tp-btn.is-on {
+  border-color: rgba(255, 79, 154, 0.72) !important;
+  background: linear-gradient(135deg, rgba(255, 42, 133, 0.24), rgba(38, 230, 216, 0.14)) !important;
+  color: #ffffff !important;
+}
+.vc-tp-btn.is-on span {
+  color: #ffd6e8;
+}
+
+/* Visual Map Exploration Progress Meter */
+.vc-map-meter {
+  flex: 1 1 100%;
+  display: grid;
+  gap: 0.38rem;
+  padding: 0.65rem 0.8rem;
+  border-radius: 11px;
+  background: rgba(12, 18, 34, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+.vc-map-meter-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.78rem;
+  color: #93a6cc;
+}
+.vc-map-meter-top b {
+  color: #6df7ee;
+  font-size: 0.84rem;
+}

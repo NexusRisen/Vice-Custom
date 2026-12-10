@@ -38,14 +38,15 @@
   // covers; the sections a task doesn't name stay one click away under More tools, and every section keeps its tab id.
   // [task, title, what it covers, icon, section, Wardrobe or Garage sub-tab, the sections whose edit counts it shows]
   const TASKS = [
-    ['money', 'Money', 'Bank, Family Savings, cash, the bed stash and BuckMe deposits.', 'cash', 'money', '', ['money']],
-    ['clothes', 'Clothes and outfits', 'Unlock clothing, saved and story outfits, the outfit editor, hair and tattoos.', 'shirt', 'wardrobe', 'clothing', ['wardrobe']],
-    ['guns', 'Guns and ammo', 'Fill ammo, add guns, standout weapons, finishes and parts.', 'gun', 'ammo', '', ['ammo']],
-    ['cars', 'Cars and garages', 'Add, remove and customise cars, plates, police cars and garages.', 'car', 'garage', '', ['garage']],
-    ['complete', '100% and trophies', 'The 100% checklist, collectibles, medals, missed events and trophies.', 'checklist', 'completion', '', ['completion', 'trophies']],
-    ['people', 'Lucia and Jason', 'Skill levels, health, armour, criminal profile, relationship and the map.', 'world', 'world', '', ['world']],
-    ['fix', 'Fix a problem', 'A stuck shop, a broken wardrobe, a hideout that won’t complete, money you can’t spend.', 'wrench', 'fix', '', []]];
-  const MORE_TOOLS = ['consumables', 'stats', 'teleport', 'trophies', 'all', 'data'];
+    ['money', 'Money', 'Bank, Family Savings, pocket cash, bed stash and BuckMe deposits.', 'cash', 'money', '', ['money']],
+    ['clothes', 'Wardrobe & outfits', 'Unlock clothing, saved outfits, outfit editor, hair and tattoos.', 'shirt', 'wardrobe', 'clothing', ['wardrobe']],
+    ['guns', 'Guns & ammo', 'Refill ammo, add weapons, standouts, finishes and weapon parts.', 'gun', 'ammo', '', ['ammo']],
+    ['consumables', 'Consumables', 'Adrenaline, Zombix, Cigarettes, Cigar, Vape and pocket refills.', 'health', 'consumables', '', ['consumables']],
+    ['cars', 'Cars & garages', 'Add and tune vehicles, custom plates, car trunks and garages.', 'car', 'garage', '', ['garage']],
+    ['people', 'Lucia & Jason', 'Skill levels, health, armour, criminal profile, map and radio.', 'world', 'world', '', ['world']],
+    ['complete', '100% & trophies', 'The 100% checklist, collectibles, medals, events and trophies.', 'checklist', 'completion', '', ['completion', 'trophies']],
+    ['fix', 'Fix a problem', 'Stuck shops, broken wardrobes, hideouts or unspendable cash.', 'wrench', 'fix', '', []]];
+  const MORE_TOOLS = ['stats', 'teleport', 'trophies', 'all', 'data'];
   // weapon and vehicle pictures (art/pictures.js, from the art manifests; credited in the Credits view and art/CREDITS.md)
   const ART = window.SG_ART || {weapons: {}, vehicles: {}, credits: {weapons: [], vehicles: []}};
   const WEAPON_BY_NAME = Object.fromEntries(Object.values(ART.weapons).map(w => [w[0].toLowerCase(), w]));
@@ -2972,34 +2973,61 @@
     // the save being edited, said at the top of every Edit screen (1.53.0): which slot, its mission and when the game wrote
     // it, so "which save am I editing" never needs the save row. On the home screen it also has the account, money and
     // 100%; in a section it is a slim bar that stays at the top while the section scrolls.
+    const pct = afterOf(s) ?? overallOf(s);
     const kpiBar = (() => {
       if (!home) return '';
       const d = draftOf(s.file), items = s.items || [];
-      const valOf = x => { if (!x) return null; const dr = d.money?.[`${x.inv}:${x.idx}`]; return dr ? dr.newValue : x.value; };
+      const valOf = x => { if (!x) return 0; const dr = d.money?.[`${x.inv}:${x.idx}`]; return dr ? dr.newValue : x.value; };
       const luciaC = items.find(x => x.kind === 'cash' && x.inv === 0);
       const jasonC = items.find(x => x.kind === 'cash' && x.inv === 1);
       const bankC = items.find(x => x.kind === 'bank');
-      const pct = afterOf(s) ?? overallOf(s);
-      const cells = [
-        luciaC ? `<div class="vc-kpi vc-kpi--lucia"><span class="vc-kpi-lbl">Lucia Cash</span><strong class="vc-kpi-val fig">$${nf.format(valOf(luciaC))}</strong></div>` : '',
-        jasonC ? `<div class="vc-kpi vc-kpi--jason"><span class="vc-kpi-lbl">Jason Cash</span><strong class="vc-kpi-val fig">$${nf.format(valOf(jasonC))}</strong></div>` : '',
-        bankC ? `<div class="vc-kpi vc-kpi--bank"><span class="vc-kpi-lbl">BuckMe Bank</span><strong class="vc-kpi-val fig">$${nf.format(valOf(bankC))}</strong></div>` : '',
-        pct != null ? `<div class="vc-kpi vc-kpi--comp"><span class="vc-kpi-lbl">100% Progress</span><strong class="vc-kpi-val fig">${nf2.format(pct)}%</strong></div>` : ''
-      ].filter(Boolean);
-      return cells.length ? `<div class="vc-kpi-row" data-no-i18n>${cells.join('')}</div>` : '';
+      const savC = items.find(x => x.kind === 'savings');
+      const stashSum = items.filter(x => x.kind === 'stash').reduce((a, x) => a + valOf(x), 0);
+      const cashSum = (luciaC ? valOf(luciaC) : 0) + (jasonC ? valOf(jasonC) : 0);
+      const netWorth = (bankC ? valOf(bankC) : 0) + (savC ? valOf(savC) : 0) + cashSum + stashSum;
+      const hasAnyMoney = !!(bankC || savC || luciaC || jasonC || stashSum);
+      const cashSub = [luciaC ? `Lucia $${nf.format(valOf(luciaC))}` : '', jasonC ? `Jason $${nf.format(valOf(jasonC))}` : ''].filter(Boolean).join(' · ');
+      const cells = [];
+      if (hasAnyMoney) {
+        cells.push(`<div class="vc-kpi vc-kpi--net"><span class="vc-kpi-lbl">Total Net Worth</span><strong class="vc-kpi-val fig">$${nf.format(netWorth)}</strong><span class="vc-kpi-sub">All balances combined</span></div>`);
+      }
+      if (bankC) {
+        cells.push(`<div class="vc-kpi vc-kpi--bank"><span class="vc-kpi-lbl">BuckMe Bank</span><strong class="vc-kpi-val fig">$${nf.format(valOf(bankC))}</strong><span class="vc-kpi-sub">Main checking account</span></div>`);
+      }
+      if (savC) {
+        cells.push(`<div class="vc-kpi vc-kpi--comp"><span class="vc-kpi-lbl">Family Savings</span><strong class="vc-kpi-val fig">$${nf.format(valOf(savC))}</strong><span class="vc-kpi-sub">Shared vault reserve</span></div>`);
+      } else if (pct != null) {
+        cells.push(`<div class="vc-kpi vc-kpi--comp"><span class="vc-kpi-lbl">100% Progress</span><strong class="vc-kpi-val fig">${nf2.format(pct)}%</strong><span class="vc-kpi-sub">${afterOf(s) != null ? 'Projected after edits' : 'Story & collectibles'}</span></div>`);
+      }
+      if (luciaC || jasonC) {
+        cells.push(`<div class="vc-kpi vc-kpi--jason"><span class="vc-kpi-lbl">Pocket Cash</span><strong class="vc-kpi-val fig">$${nf.format(cashSum)}</strong><span class="vc-kpi-sub">${esc(cashSub)}</span></div>`);
+      } else if (pct != null && savC) {
+        cells.push(`<div class="vc-kpi vc-kpi--lucia"><span class="vc-kpi-lbl">100% Progress</span><strong class="vc-kpi-val fig">${nf2.format(pct)}%</strong><span class="vc-kpi-sub">${afterOf(s) != null ? 'Projected after edits' : 'Story & collectibles'}</span></div>`);
+      }
+      return cells.length ? `<div class="vc-kpi-row" style="--vc-kpis:${cells.length}" data-no-i18n>${cells.join('')}</div>` : '';
     })();
+    const metaNotes = home ? [
+      st.user?.name ? `<span class="vc-hero-chip">Account <strong class="vc-priv-id">${esc(st.user.name)}</strong></span>` : '',
+      st.titleCopy?.several ? `<span class="vc-hero-chip">Copy <strong>${gtaCopy(st.titleCopy.title, st.titleCopy.region)}</strong></span>` : '',
+      pct != null ? `<span class="vc-hero-chip vc-hero-chip--gold">${ic('trophy')}100% Progress <strong>${nf2.format(pct)}%</strong>${afterOf(s) != null && overallOf(s) != null && afterOf(s) !== overallOf(s) ? ` <small>(was ${nf2.format(overallOf(s))}%)</small>` : ''}</span>` : '',
+      isAuto(s) ? `<span class="vc-hero-chip vc-hero-chip--warn">Autosave · Continue loads this slot</span>` : '',
+      s.modified && !st.localEdit ? `<span class="vc-hero-chip vc-hero-chip--ok">Edits ready to send</span>` : ''
+    ].filter(Boolean).join('') : '';
     const head = `<section class="title-card save-head vc-save-hero" aria-labelledby="save-h">
-        <div class="sh-meta">${slotTag(s)}<span class="vc-dest-pill ${xboxUI() ? 'vc-dest-pill--xbox' : 'vc-dest-pill--ps5'}" data-no-i18n>${ic('console')}${xboxUI() ? 'Destination: Xbox Series X|S Cloud' : st.localEdit ? 'Local Save · Send to PS5 or Xbox' : 'Destination: PS5 Data Transfer'}</span>${saved(s.savedAt, newest)}${s.modified && !st.localEdit ? '<span class="m">Edited</span>' : ''}</div>
-        <h1 id="save-h" data-no-i18n>${esc(missionName(s))}</h1>
-        ${home ? `${st.user?.name ? `<p>PS5 account: <strong class="vc-priv-id">${esc(st.user.name)}</strong></p>` : ''}
-        ${st.titleCopy?.several ? `<p>Game copy: <strong>${gtaCopy(st.titleCopy.title, st.titleCopy.region)}</strong></p>` : ''}
-        <p>${moneySummary(s) || 'No money balances in this save'}.${overallOf(s) != null ? ` 100% completion: <strong>${nf2.format(overallOf(s))}%</strong>${afterOf(s) != null ? `, <strong class="gold">${nf2.format(afterOf(s))}%</strong> after your edits` : ''}.` : ''}${isAuto(s) ? ' Continue in the game loads this save.' : ''}${s.modified && !st.localEdit ? ' This save has edits waiting to be sent.' : ''}</p>${kpiBar}
-        <div class="vc-save-toolbar" data-no-i18n>
-          <button type="button" class="btn small vc-btn-save-copy" data-act="vc-save-copy" ${running() ? 'disabled' : ''}>${ic('save')}Save file to Recent</button>
-          <button type="button" class="btn small" data-act="vc-save-download" ${running() ? 'disabled' : ''}>${ic('download')}Save &amp; Download file</button>
-          <button type="button" class="btn small quiet" data-act="recent-open">${ic('time')}Recent Saves</button>
-          <span class="vc-st-hint">Save anytime to keep a dated copy in Downloads and come back to edit more later.</span>
-        </div>` : ''}</section>`;
+        <div class="vc-hero-top">
+          <div class="sh-meta">${slotTag(s)}<span class="vc-dest-pill ${xboxUI() ? 'vc-dest-pill--xbox' : 'vc-dest-pill--ps5'}" data-no-i18n>${ic('console')}${xboxUI() ? 'Xbox Series X|S Cloud' : st.localEdit ? 'Local Save · PS5 / Xbox' : 'PS5 Data Transfer'}</span>${saved(s.savedAt, newest)}${s.modified && !st.localEdit ? '<span class="m">Edited</span>' : ''}</div>
+          ${home ? `<div class="vc-hero-acts" data-no-i18n>
+            <button type="button" class="btn small vc-btn-save-copy" data-act="vc-save-copy" ${running() ? 'disabled' : ''} title="Save a dated backup copy to Recent Saves & Downloads">${ic('save')}Save to Recent</button>
+            <button type="button" class="btn small" data-act="vc-save-download" ${running() ? 'disabled' : ''} title="Apply edits and download a copy of this save file">${ic('download')}Save &amp; Download</button>
+            <button type="button" class="btn small quiet" data-act="recent-open" title="Browse your recently saved files">${ic('time')}Recent Saves</button>
+          </div>` : ''}
+        </div>
+        <div class="vc-hero-title">
+          <h1 id="save-h" data-no-i18n>${esc(missionName(s))}</h1>
+          ${metaNotes ? `<div class="vc-hero-chips" data-no-i18n>${metaNotes}</div>` : ''}
+        </div>
+        ${kpiBar}
+      </section>`;
     // the Autosave, said plainly where it is chosen: edits to it were the ones players lost (1.52.0), a manual save keeps them
     const autoNote = isAuto(s) && !st.localEdit && home ? `<div class="callout autosave-head" role="note"><strong>This is the Autosave.</strong>
         <span>The game writes over the Autosave as soon as it saves again, so edits to it are easy to lose.</span>
@@ -3019,9 +3047,9 @@
       ${s.recovered && !returnFile ? `<div class="callout info recovered">This save holds your file from this computer now, and it goes to the PS5 with the rest of this download. It keeps its own mission title on the PS5.</div>${S.journeyFrom && st.recoveredSlot === s.file ? `<div class="plat-journey">${journey('send', S.journeyFrom, true)}</div>` : ''}` : ''}`}
       ${(st.skipped || []).length ? `<div class="callout skipped"><div>Vice Custom couldn’t read these saves, so they can’t be edited this time. They stay on the PS5 as they are, and you can edit the other saves as usual. Downloading again later may help.<ul class="skipped-list">${st.skipped.map(x => `
         <li><span>${label(x)}</span>: <span data-no-i18n>${esc(skippedName(x))}</span>${saved(x.savedAt)}${SKIP_NOTE[x.why] ? ` <span class="note">${SKIP_NOTE[x.why]}</span>` : ''}</li>`).join('')}</ul></div></div>` : ''}
-      ${home ? vcQuickStudio(s) + taskHub(s) : ''}
-      ${home && st.localEdit ? `<div class="edit-local">${xboxUI() ? window.SGXboxFlow.localPanel() : localPanel(s)}</div>` : ''}
-      <section ${home ? 'id="panel" aria-labelledby="glance-h"' : `role="tabpanel" id="panel" aria-labelledby="tab-${sel}"`}>${home ? `<h2 class="h3 glance-h" id="glance-h">At a glance</h2>` : ''}${panel(s)}</section>
+      ${home ? taskHub(s) + vcQuickStudio(s) : ''}
+      <section ${home ? 'id="panel" class="vc-glance-sec" aria-labelledby="glance-h"' : `role="tabpanel" id="panel" aria-labelledby="tab-${sel}"`}>${home ? `<div class="vc-sec-head"><h2 class="h3 glance-h" id="glance-h">At a glance</h2><span class="vc-sec-sub">Lucia, Jason &amp; BuckMe snapshot</span></div>` : ''}${panel(s)}</section>
+      ${home && st.localEdit ? `<div class="edit-local vc-home-footer-util">${xboxUI() ? window.SGXboxFlow.localPanel() : localPanel(s)}</div>` : ''}
       ${home && otherWays ? `<div class="edit-more">${otherWays}</div>` : ''}`;
   }
 
@@ -3213,7 +3241,8 @@
     const pct = overallOf(s);
     const status = {money: (() => { const bank = (s.items || []).find(x => x.kind === 'bank'); return bank ? `<span>Bank</span> <span class="cash fig">$${nf.format(bank.value)}</span>` : ''; })(),
       complete: pct != null ? `<span class="fig">${esc(`${nf2.format(pct)}% complete`)}</span>` : ''};
-    return `<section class="hub" aria-labelledby="hub-h"><h2 class="hub-h" id="hub-h">What do you want to change?</h2>
+    return `<section class="hub vc-hub" aria-labelledby="hub-h">
+      <div class="vc-sec-head"><h2 class="hub-h" id="hub-h">What do you want to change?</h2><span class="vc-sec-sub">Pick any category to dive in</span></div>
       <ul class="hub-grid" role="list">${TASKS.map(([id, title, line, icon, tab, sub, counts]) => `
         <li><button type="button" class="task${id === 'fix' ? ' is-fix' : ''}" data-act="tab" data-tab="${tab}"${sub ? ` data-sub="${sub}"` : ''} id="task-${id}" aria-describedby="task-${id}-d">
           <span class="task-ic" aria-hidden="true">${ic(icon)}</span>
@@ -3221,7 +3250,7 @@
           <span class="task-d" id="task-${id}-d">${line}</span>
           ${status[id] ? `<span class="task-s">${status[id]}</span>` : ''}
           <span class="task-go" aria-hidden="true">${ic('chevron-right', 1)}</span></button></li>`).join('')}</ul>
-      <div class="more-tools"><h3 class="more-tools-h" id="more-tools-h">More tools</h3>
+      <div class="more-tools vc-more-tools"><h3 class="more-tools-h" id="more-tools-h">More tools</h3>
         <ul class="tool-row" role="list" aria-labelledby="more-tools-h">${MORE_TOOLS.map(id => { const [, name, icon] = SECTIONS.find(x => x[0] === id); return `
           <li><button type="button" class="chip-btn" data-act="tab" data-tab="${id}">${ic(icon)}<span>${name}</span><span class="tag" data-count="${id}"></span></button></li>`; }).join('')}</ul></div>
       </section>`;
@@ -3923,33 +3952,55 @@
     const dm = draftOf(s.file).ammo || {}, cur = a => dm[`${a.inv}:${a.idx}`]?.newValue ?? a.value;
     const by = inv => d.ammo.filter(a => a.inv === inv);
     const toFill = inv => by(inv).filter(a => a.full && cur(a) < a.full).length;
-    const status = inv => { const n = toFill(inv); return !n ? 'Every ammo type is full.' : n === 1 ? '1 ammo type isn’t full.' : `${nf.format(n)} ammo types aren’t full.`; };
+    const status = inv => { const n = toFill(inv); return !n ? 'All ammo full' : n === 1 ? '1 type below full' : `${nf.format(n)} types below full`; };
+    const totalWeapons = (d.weapons || []).length;
+    const luciaW = (d.weapons || []).filter(w => w.inv === 0).length;
+    const jasonW = (d.weapons || []).filter(w => w.inv === 1).length;
+    const any = toFill(0) + toFill(1);
     const block = (inv, who) => {
       const rows = by(inv);
       if (!rows.length) return '';
+      const keyName = inv ? 'jason' : 'lucia';
       const carried = (d.weapons || []).filter(w => w.inv === inv), named = carried.filter(w => w.label), unnamed = carried.length - named.length;
       const fold = carried.length ? `<details class="plat-more mg3-carried" data-keep="mg3Carried-${inv}" ${S.keep['mg3Carried-' + inv] ? 'open' : ''}><summary><span class="pm-text"><span>Weapons carried</span><span class="mg3-count">${nf.format(carried.length)}</span></span></summary>
           <div class="plat-more-body">${mg3Grouped(named, w => w.name, gunTile, 'weapons', `mg3-c${inv}`)}${unnamed ? `<p class="note">${unnamed === 1 ? '1 more isn’t identified yet.' : `${nf.format(unnamed)} more aren’t identified yet.`}</p>` : ''}</div></details>` : '';
       const cards = rows.map(a => {
         const id = `mg3-a-${a.inv}-${a.idx}`;
-        return `<div class="field mg3-card mg3-ammo"><div class="mg3-card-head"><span class="mg3-name" id="${id}">${esc(a.label)}</span></div>
-            <p class="mg3-now"><span>In the save now:</span> <b class="fig">${a.full ? `${nf.format(a.value)} of ${nf.format(a.full)}` : nf.format(a.value)}</b></p>
-            <div class="inputs" data-scope="ammo-${inv}">${cell({kind: 'ammo', key: `${a.inv}:${a.idx}`, label: /^(thrown|molotov)/.test(a.type) ? 'How many' : 'Rounds', value: a.value, display: String(a.value), unit: 'count', type: 'int', min: 1, max: a.max,
+        const key = `${a.inv}:${a.idx}`, nowV = cur(a), cap = a.full || a.max || 1;
+        const pct = Math.min(100, Math.max(0, Math.round((nowV / cap) * 100)));
+        const isFull = a.full && nowV >= a.full;
+        return `<div class="field mg3-card mg3-ammo vc-ammo-card${isFull ? ' is-full' : ''}">
+            <div class="mg3-card-head"><span class="mg3-name" id="${id}">${esc(a.label)}</span><span class="vc-ammo-cap fig">${a.full ? `${nf.format(nowV)} / ${nf.format(a.full)}` : nf.format(nowV)}</span></div>
+            <div class="vc-ammo-bar" aria-hidden="true"><span data-abar="${key}" data-amax="${cap}" style="width:${pct}%"></span></div>
+            <p class="mg3-now"><span>In save:</span> <b class="fig">${a.full ? `${nf.format(a.value)} of ${nf.format(a.full)}` : nf.format(a.value)}</b></p>
+            <div class="inputs" data-scope="ammo-${inv}">${cell({kind: 'ammo', key, label: /^(thrown|molotov)/.test(a.type) ? 'How many' : 'Rounds', value: a.value, display: String(a.value), unit: 'count', type: 'int', min: 1, max: a.max,
               attrs: `data-inv="${a.inv}" data-idx="${a.idx}" data-label="${esc(a.label + ', ' + who)}" data-full="${a.full || ''}" data-max="${a.max}"`,
               extra: a.full ? `<button class="btn small" data-act="fill" data-to="${a.full}" aria-describedby="${id}">Full</button>` : `<button class="btn small" data-act="fill" data-to="${a.max}" aria-describedby="${id}">Max</button>`})}</div>
-            ${a.full ? '' : `<p class="help">Can go up to ${nf.format(a.max)}. The game’s full load for this isn’t known yet.</p>`}
-            <p class="mg3-wait">${ic('check')}<span>Changed. Press Save edits to keep it.</span></p></div>`;
+            ${a.full ? '' : `<p class="help">Up to ${nf.format(a.max)}. Exact full load isn’t known yet.</p>`}
+            <p class="mg3-wait">${ic('check')}<span>Queued. Press Save edits to keep it.</span></p></div>`;
       }).join('');
-      return `<section class="group mg3-who" aria-labelledby="mg3-ammo-${inv}"><div class="section-head"><h3 id="mg3-ammo-${inv}">${person(inv ? 'jason' : 'lucia', who)}</h3><div class="head-actions"><button class="btn small" data-act="fillall" data-scope="ammo-${inv}" ${toFill(inv) ? '' : 'disabled'}>Refill all</button></div></div>
+      return `<section class="group mg3-who vc-armory-who vc-armory-who--${keyName}" aria-labelledby="mg3-ammo-${inv}">
+        <div class="vc-armory-who-h">
+          <div class="vc-armory-who-l"><h3 id="mg3-ammo-${inv}">${person(keyName, who)}</h3><span class="vc-armory-pill${toFill(inv) ? '' : ' is-ok'}">${status(inv)}</span></div>
+          <div class="head-actions"><button class="btn small" data-act="fillall" data-scope="ammo-${inv}" ${toFill(inv) ? '' : 'disabled'}>Refill all ${who}</button></div>
+        </div>
         <div class="mg3-cards">${cards}</div>${fold}</section>`;
     };
-    const any = toFill(0) + toFill(1);
-    const hero = d.ammo.length ? `<div class="mg3-hero"><button class="btn primary mg3-big" data-act="mg3-ammo-all" ${any ? '' : 'disabled'}>${ic('ammo')}<span>Fill all ammo</span></button>
-        <ul class="mg3-status" id="mg3-ammo-status" tabindex="-1">${[[0, 'lucia', 'Lucia'], [1, 'jason', 'Jason']].filter(([inv]) => by(inv).length).map(([inv, k, n]) => `<li>${person(k, n)}<span>${status(inv)}</span></li>`).join('')}</ul>
-        <p class="mg3-line is-ok">${sign('tested')}<span>Tested on a PS5. The game keeps up to a full load and cuts larger amounts back to it.</span></p></div>` : '';
-    return `<div class="mg3 mg3-guns"><div class="section-head"><h2>Guns and ammo</h2>${riskTag('tested')}
-        <p class="mg3-lead">Fill up Lucia’s and Jason’s ammo, and give them guns they don’t have yet.</p></div>
-      ${hero}
+    const kpis = d.ammo.length ? `<div class="vc-armory-kpis" data-no-i18n>
+        <div class="vc-mkpi is-bank"><span>Ammo Types</span><b class="fig">${nf.format(d.ammo.length)}</b><small>Lucia ${nf.format(by(0).length)} · Jason ${nf.format(by(1).length)}</small></div>
+        <div class="vc-mkpi ${any ? 'is-pend' : 'is-cash'}"><span>Needs Refill</span><b class="fig">${any ? nf.format(any) : 'All Full'}</b><small>${any ? 'Ready for 1-click fill' : 'Every load topped up'}</small></div>
+        <div class="vc-mkpi is-net"><span>Weapons Carried</span><b class="fig">${nf.format(totalWeapons)}</b><small>Lucia ${nf.format(luciaW)} · Jason ${nf.format(jasonW)}</small></div>
+        <div class="vc-mkpi vc-armory-status-kpi"><span>Status</span><ul class="mg3-status vc-armory-status" id="mg3-ammo-status" tabindex="-1">${[[0, 'lucia', 'Lucia'], [1, 'jason', 'Jason']].filter(([inv]) => by(inv).length).map(([inv, k, n]) => `<li>${person(k, n)}<span>${status(inv)}</span></li>`).join('')}</ul></div>
+      </div>` : '';
+    const banner = `<header class="vc-studio-banner vc-armory-banner">
+        <div class="vc-sb-main">
+          <div class="vc-sb-title"><h2>Guns &amp; Ammo</h2>${riskTag('tested')}</div>
+          <p class="vc-sb-lead">Refill Lucia and Jason’s ammo loads, browse carried weapons, or add new guns, standouts and finishes.</p>
+          <p class="mg3-line is-ok vc-armory-safe">${sign('tested')}<span>Tested on PS5. The game keeps up to a full load and caps higher numbers automatically.</span></p>
+        </div>
+        ${d.ammo.length ? `<div class="vc-sb-right"><button class="btn primary mg3-big" data-act="mg3-ammo-all" ${any ? '' : 'disabled'}>${ic('ammo')}<span>Fill all ammo</span></button></div>` : ''}
+      </header>`;
+    return `<div class="mg3 mg3-guns">${banner}${kpis}
       ${d.ammo.length ? block(0, 'Lucia') + block(1, 'Jason') : empty('Neither character is carrying ammo in this save.', 'ammo')}
       ${expFold('mammo', 'Missing ammo', consCount(draftOf(s.file).missingAmmo || {}), missingAmmoSection(s, d))}
       ${gunsSection(s, d)}</div>`;
@@ -4046,41 +4097,51 @@
     const C = d.consumables, picks = draftOf(s.file).consumables || {};
     const open = (C?.characters || []).filter(c => !c.problem).flatMap(c => c.consumables.filter(consOpen).map(x => [c.key, x.id]));
     const left = open.filter(([who, id]) => !(picks[who] || []).includes(id)).length;
-    // 1.53.0 (rd3): one line on what it does, Fill all consumables as the one big action, then a plain list per
-    // character (name, a bar, how many of the most, Max or Undo); the longer explanation folds under How it works
-    const head = `<div class="group consumables mg3 mg3-cons" id="consumables"><div class="section-head"><h2>Consumables</h2>${riskTag('caution')}
-        <p class="mg3-lead">Fill up the pocket items Lucia and Jason carry, such as Adrenaline, Zombix and Cigarettes.</p></div>
-        <details class="mg3-about" data-keep="mg3AboutCons" ${S.keep.mg3AboutCons ? 'open' : ''}><summary>${ic('chevron-down')}<span>How filling consumables works</span></summary><div class="mg3-about-body">
-        <p>Fills Lucia’s and Jason’s consumables to the most a character can carry. The save keeps no limit for them, so the most is the highest amount the game has been seen to save, on three different consoles.</p>
-        <p>If a character has none of one, it is added, which takes one inventory slot. The Driip Vape, the Joint and the two Manifesticks are included alongside Adrenaline, Zombix, Cigarettes and the Macizo Cigar. The Coke Baggie isn’t offered yet (its item isn’t in the names). Tested on a PS5 for Lucia’s Adrenaline and Zombix; the rest take the same route but haven’t been checked yet.</p></div></details>`;
-    if (!C) return head + '<div class="callout">This part of the save can’t be read yet.</div></div>';
     const status = c => {
-      if (c.problem) return 'Can’t be read.';
+      if (c.problem) return 'Can’t be read';
       const mine = new Set(picks[c.key] || []), n = c.consumables.filter(x => consOpen(x) && !mine.has(x.id)).length;
-      return !n ? 'Nothing left to fill.' : n === 1 ? '1 item can be filled.' : `${nf.format(n)} items can be filled.`;
+      return !n ? 'All maxed out' : n === 1 ? '1 item ready to fill' : `${nf.format(n)} items ready to fill`;
     };
-    const acts = `<div class="mg3-hero"><div class="mg3-hero-row"><button class="btn primary mg3-big" data-act="cons-all" ${left ? '' : 'disabled'}>${ic('health')}<span>Fill all consumables</span></button>
-        <button class="btn quiet" data-act="cons-none" ${consCount(picks) ? '' : 'disabled'}>Clear</button></div>
-        <ul class="mg3-status">${C.characters.map(c => `<li>${person(c.key, c.name)}<span>${status(c)}</span></li>`).join('')}</ul></div>`;
+    const isAllFull = c => {
+      if (c.problem) return false;
+      const mine = new Set(picks[c.key] || []);
+      return c.consumables.filter(x => consOpen(x) && !mine.has(x.id)).length === 0;
+    };
+    const banner = `<header class="vc-studio-banner vc-cons-banner">
+        <div class="vc-sb-main">
+          <div class="vc-sb-title"><h2>Consumables</h2>${riskTag('caution')}</div>
+          <p class="vc-sb-lead">Stock up pocket boosters like Adrenaline, Zombix, Cigarettes, Macizo Cigar, Driip Vape and Manifesticks.</p>
+          <details class="wd3-fold" data-keep="mg3AboutCons" ${S.keep.mg3AboutCons ? 'open' : ''}><summary>${ic('chevron-down')}<span>How filling consumables works</span></summary><div class="wd3-fold-body">
+            <p>Fills Lucia’s and Jason’s consumables to the most a character can carry. The save keeps no limit for them, so the most is the highest amount the game has been seen to save, on three different consoles.</p>
+            <p>If a character has none of one, it is added, which takes one inventory slot. The Driip Vape, the Joint and the two Manifesticks are included alongside Adrenaline, Zombix, Cigarettes and the Macizo Cigar. The Coke Baggie isn’t offered yet (its item isn’t in the names). Tested on a PS5 for Lucia’s Adrenaline and Zombix; the rest take the same route but haven’t been checked yet.</p>
+          </div></details>
+        </div>
+        ${C ? `<div class="vc-sb-right">
+          <button class="btn primary mg3-big" data-act="cons-all" ${left ? '' : 'disabled'}>${ic('health')}<span>Fill all consumables</span></button>
+          <button class="btn quiet" data-act="cons-none" ${consCount(picks) ? '' : 'disabled'}>Clear</button>
+        </div>` : ''}
+      </header>`;
+    if (!C) return `<div class="group consumables mg3 mg3-cons" id="consumables">${banner}<div class="callout">This part of the save can’t be read yet.</div></div>`;
     const rows = C.characters.map(c => {
       const who = `<span id="cons-who-${c.key}">${person(c.key, c.name)}</span>`;
-      // TODO(pb-): the character's problem and the no-room refusal use mg3Problem until the shared pb- problem card lands
-      if (c.problem) return `<section class="mg3-who consfield"><h3>${who}</h3>${mg3Problem('cons-read', esc(ERR['save_' + c.problem] || ERR.save_layout_changed), '')}</section>`;
+      if (c.problem) return `<section class="mg3-who consfield vc-cons-card vc-cons-card--${c.key}"><div class="vc-armory-who-h"><h3>${who}</h3></div>${mg3Problem('cons-read', esc(ERR['save_' + c.problem] || ERR.save_layout_changed), '')}</section>`;
       const mine = new Set(picks[c.key] || []), room = (c.itemsFree ?? 0) - consAdds(c, mine) - missingAmmoRows(s.file, c.key);
       const blocked = room < 1 && c.consumables.some(x => x.state === 'add' && !mine.has(x.id));
       const items = c.consumables.map(x => {
         const on = mine.has(x.id), id = `cons-${c.key}-${x.id}`, now = on ? x.max : x.value;
         const btn = (act, text, cls, off) => `<button class="btn small${cls}" id="${id}-b" data-act="${act}" data-who="${c.key}" data-id="${x.id}" aria-labelledby="${id}-b ${id}-n cons-who-${c.key}" ${off ? 'disabled' : ''}>${text}</button>`;
         const ctl = on ? btn('cons-undo', 'Undo', ' quiet') : consOpen(x) ? btn('cons-max', 'Max', '', x.state === 'add' && room < 1) : '<span class="cons-done">Maxed out</span>';
-        return `<li class="${on ? 'on' : ''}"><span class="nm" id="${id}-n" data-no-i18n>${esc(x.label)}</span>
+        return `<li class="${on ? 'on' : ''}${!on && !consOpen(x) ? ' is-maxed' : ''}"><span class="nm" id="${id}-n" data-no-i18n>${esc(x.label)}</span>
           <span class="mg3-bar" aria-hidden="true"><i style="--f: ${x.max ? Math.min(1, now / x.max).toFixed(3) : 0}"></i></span>
           <span class="n">${nf.format(now)} of ${nf.format(x.max)}</span><span class="was">${on ? `was ${nf.format(x.value)}` : ''}</span>${ctl}</li>`;
       }).join('');
       const pb = blocked ? mg3Problem('cons-room', 'This character has no free inventory slots left, so items they have none of can’t be added.',
         'Undo another pick here or under Missing ammo on the Guns and ammo page.') : '';
-      return `<section class="mg3-who consfield" aria-labelledby="cons-who-${c.key}"><h3>${who}</h3>${pb}<ul class="cons" aria-labelledby="cons-who-${c.key}">${items}</ul></section>`;
+      return `<section class="mg3-who consfield vc-cons-card vc-cons-card--${c.key}" aria-labelledby="cons-who-${c.key}">
+        <div class="vc-armory-who-h"><div class="vc-armory-who-l"><h3>${who}</h3><span class="vc-armory-pill${isAllFull(c) ? ' is-ok' : ''}">${status(c)}</span></div></div>
+        ${pb}<ul class="cons" aria-labelledby="cons-who-${c.key}">${items}</ul></section>`;
     }).join('');
-    return head + acts + `<div class="mg3-cons-list">${rows}</div></div>`;
+    return `<div class="group consumables mg3 mg3-cons" id="consumables">${banner}<div class="mg3-cons-list vc-cons-grid">${rows}</div></div>`;
   }
   // Max on one consumable, its Undo, Fill all consumables (every one both characters can take, adds as far as the free
   // inventory slots go) and Clear
@@ -6391,16 +6452,20 @@
     // 1.53.0 redesign: five big tiles, each with one line on what it is for, and a dot counting what is picked there (how
     // many items each part offers shows in the part itself, so the tiles carry no second number)
     const tabs = [
-      ['clothing', 'Clothing & style', 'shirt', 'Clothes, shoes, jewellery, tattoos and phone mods', nf.format(styleAvail), styleStaged],
-      ['weapons', 'Weapons & gear', 'gun', 'Weapons and parts for your guns', nf.format(wepAvail), wepStaged],
-      ['outfits', 'Saved outfits', 'hanger', 'Ready-made and story outfits', nf.format(outfitAvail), outfitStaged],
-      ['editor', 'Outfit editor', 'sliders', 'Make your own outfit in 3D', edCount, edStaged],
-      ['barber', 'Barber', 'scissors', 'Hairstyles, beards & magazine styles', '', bbStaged(s.file, who) + msStaged(s.file, who)],
-      ['tools', 'Tools & hair', 'wrench', 'Hair and repairs', tools.avail ? nf.format(tools.avail) : '', tools.staged],
+      ['clothing', 'Clothing & style', 'shirt', 'Clothes, shoes, jewellery, tattoos and phone mods', styleAvail ? `${nf.format(styleAvail)} items` : '', styleStaged],
+      ['weapons', 'Weapons & gear', 'gun', 'Weapons, camos, finishes and gun parts', wepAvail ? `${nf.format(wepAvail)} items` : '', wepStaged],
+      ['outfits', 'Saved outfits', 'hanger', 'Ready-made and story outfits', outfitAvail ? `${nf.format(outfitAvail)} outfits` : '', outfitStaged],
+      ['editor', 'Outfit editor', 'sliders', 'Build and share custom 3D outfits', edCount ? `${edCount} slots` : '', edStaged],
+      ['barber', 'Barber & Hair', 'scissors', 'Hairstyles, beards and magazine styles', '', bbStaged(s.file, who) + msStaged(s.file, who)],
+      ['tools', 'Tools & fixes', 'wrench', 'Story hair, item codes and shop fixes', tools.avail ? `${nf.format(tools.avail)} tools` : '', tools.staged],
     ];
-    return `<nav class="ga-tabs wd-tabs wd3-tabs" role="tablist" aria-label="Wardrobe sections">${tabs.map(([id, label, icon, line, count, staged]) => `
-      <button type="button" class="ga-tab wd-tab wd3-tab${sub === id ? ' is-on' : ''}" role="tab" id="wd-tab-${id}" aria-selected="${sub === id}" aria-controls="wd-stage" tabindex="${sub === id ? 0 : -1}" data-act="wd-sub" data-sub="${id}">
-        <span class="wd3-tab-ic" aria-hidden="true">${ic(icon)}</span><span class="wd3-tab-txt"><span class="ga-tab-lbl">${esc(label)}</span><span class="wd3-tab-sub">${esc(line)}</span></span>
+    return `<nav class="ga-tabs wd-tabs wd3-tabs vc-wd-tabs" role="tablist" aria-label="Wardrobe sections">${tabs.map(([id, label, icon, line, count, staged]) => `
+      <button type="button" class="ga-tab wd-tab wd3-tab vc-wd-tab vc-wd-tab--${id}${sub === id ? ' is-on' : ''}" role="tab" id="wd-tab-${id}" aria-selected="${sub === id}" aria-controls="wd-stage" tabindex="${sub === id ? 0 : -1}" data-act="wd-sub" data-sub="${id}">
+        <span class="wd3-tab-ic" aria-hidden="true">${ic(icon)}</span>
+        <span class="wd3-tab-txt">
+          <span class="vc-wd-tab-row"><span class="ga-tab-lbl">${esc(label)}</span>${count ? `<span class="vc-wd-tab-cnt" data-no-i18n>${esc(count)}</span>` : ''}</span>
+          <span class="wd3-tab-sub">${esc(line)}</span>
+        </span>
         ${staged ? `<span class="ga-tab-dot" title="${esc(T(`${staged} picked`))}" data-no-i18n>${nf.format(staged)}</span>` : ''}</button>`).join('')}</nav>`;
   }
   // ---- 1.53.0 redesign of Wardrobe and gear (rd3-wardrobe): each part starts with one sentence on what it does and its
@@ -6417,20 +6482,21 @@
       <p class="wd3-problem-t">${esc(title)}</p>${what ? `<p class="wd3-problem-what"><span class="wd3-problem-k">What is wrong:</span> ${what}</p>` : ''}${fix ? `<p class="wd3-problem-fix"><span class="wd3-problem-k">How to fix it:</span> ${fix}</p>` : ''}
       ${acts ? `<div class="wd3-problem-acts">${acts}</div>` : ''}</div></div>`;
   // Lucia or Jason, as two big toggles (every part but the Outfit editor, which has them as its step 1)
-  function wd3Who(s, who) {
+  function wd3Who(s, who, compact = false) {
     const X = WDX, card = k => {
       const ck = wdChar(s.file, k), n = wdPickCount(s.file, k);
       const slots = ck && !ck.problem ? (k === 'lucia' ? luciaSlots(s.file) : ck.items + wdEstimate(s.file, k).rows + consRows(s.file, 'jason') + missingAmmoRows(s.file, 'jason') + ofRows(s.file, 'jason')) : null;
-      return `<button type="button" class="wd-who-card wd3-who-card${who === k ? ' is-on' : ''} is-${k}" data-act="wd-who" data-who="${k}" aria-pressed="${who === k}">
+      return `<button type="button" class="wd-who-card wd3-who-card${compact ? ' is-compact' : ''}${who === k ? ' is-on' : ''} is-${k}" data-act="wd-who" data-who="${k}" aria-pressed="${who === k}">
         <img class="wd-who-bg" src="art/${k}-portrait-1200.webp" alt="" aria-hidden="true" decoding="async">
         <span class="wd-who-inner">
           <img class="wd-who-av" src="art/${k}-avatar-256.webp" alt="" width="48" height="48" decoding="async">
           <span class="wd-who-txt"><span class="wd-who-nm" data-no-i18n>${whoName(k)}</span>
-            ${slots != null ? `<span class="wd-who-sub" title="${esc(T('Inventory slots'))}" data-no-i18n>${nf.format(slots)} / ${nf.format(X.max)}</span>` : ''}</span>
+            ${slots != null ? `<span class="wd-who-sub" title="${esc(T('Inventory slots'))}" data-no-i18n>${nf.format(slots)} / ${nf.format(X.max)} slots</span>` : ''}</span>
           ${n ? `<span class="m fig" data-no-i18n>${nf.format(n)}</span>` : ''}
           ${who === k ? `<span class="wd3-who-on" aria-hidden="true">${ic('check')}</span>` : ''}
         </span></button>`;
     };
+    if (compact) return `<div class="wd-who wd3-who vc-wd-who-pills" role="group" aria-label="Choose character">${card('lucia')}${card('jason')}</div>`;
     return `<div class="wd3-who-row"><h3 class="wd3-step-h" id="wd3-who-h">Who?</h3>
       <div class="wd-who wd-hero wd3-who" role="group" aria-labelledby="wd3-who-h">${card('lucia')}${card('jason')}</div></div>`;
   }
@@ -6500,24 +6566,28 @@
     const X = wdIndex(), R = S.items[s.file], W = S.wd;
     if (!X || !R) return loading('Reading this save…');
     const who = W.who, c = wdChar(s.file, who);
-    const head = `<div class="section-head wd3-head"><h2>Wardrobe and gear</h2>${riskTag('caution')}
-        <p class="wd3-lead">Give Lucia and Jason clothes, outfits and weapons. Nothing changes in your save until you save your edits.</p>
-        ${wd3Fold('wd3-about', 'How it works', `<p>Adds clothing in every colour, piercings, phone mods, weapons, editions and weapon parts to Lucia’s or Jason’s inventory. It leaves out hair, makeup and tattoos, because the game’s own shops (barber, salon, tattoo parlour) manage those, and filling them in breaks the shops. Add those one at a time from their lists if you want them. Everything listed was seen in a save, most of it only in saves another tool had edited, so the game may drop some items. Nothing a character has already is added again, and nothing is worn or fitted: do that in the game. Tested on a PS5 for clothing: it shows in the wardrobe once the save loads. Not checked yet: the other items, and whether everything stays after the game saves and loads again.</p>`, 'wd3-about')}</div>`;
-    if (!c || c.problem) return head + wd3Who(s, who) + `<div class="callout danger">${esc(ERR['save_' + (c?.problem || 'items_layout')] || ERR.save_items_layout)}</div>` + wdFixInventory(s, who);
+    const sub = ['clothing', 'weapons', 'outfits', 'editor', 'barber', 'tools'].includes(W.sub) ? W.sub : 'clothing';
+    const head = `<header class="vc-studio-banner vc-wd-banner">
+        <div class="vc-sb-main">
+          <div class="vc-sb-title"><h2>Wardrobe &amp; Gear</h2>${riskTag('caution')}</div>
+          <p class="vc-sb-lead">Unlock clothes, outfits, hairstyles, tattoos and gun gear for Lucia and Jason. Everything stays in your draft until you save.</p>
+          ${wd3Fold('wd3-about', 'How wardrobe unlocks work', `<p>Adds clothing in every colour, piercings, phone mods, weapons, editions and weapon parts to Lucia’s or Jason’s inventory. It leaves out hair, makeup and tattoos, because the game’s own shops (barber, salon, tattoo parlour) manage those, and filling them in breaks the shops. Add those one at a time from their lists if you want them. Everything listed was seen in a save, most of it only in saves another tool had edited, so the game may drop some items. Nothing a character has already is added again, and nothing is worn or fitted: do that in the game. Tested on a PS5 for clothing: it shows in the wardrobe once the save loads. Not checked yet: the other items, and whether everything stays after the game saves and loads again.</p>`, 'wd3-about')}
+        </div>
+        ${sub === 'editor' && c && !c.problem ? '' : `<div class="vc-sb-right">${wd3Who(s, who, true)}</div>`}
+      </header>`;
+    if (!c || c.problem) return head + `<div class="callout danger">${esc(ERR['save_' + (c?.problem || 'items_layout')] || ERR.save_items_layout)}</div>` + wdFixInventory(s, who);
     const gunsHere = [...wdGuns(s.file, who)].filter(g => (X.fits[g] || []).length).sort((a, b) => (X.byId.get(a)?.name || a).localeCompare(X.byId.get(b)?.name || b));
     if (!gunsHere.includes(W.gun)) W.gun = gunsHere[0] || null;
-    const sub = ['clothing', 'weapons', 'outfits', 'editor', 'barber', 'tools'].includes(W.sub) ? W.sub : 'clothing';
     const stage = sub === 'weapons' ? wdWeaponsStage(s, gunsHere)
       : sub === 'outfits' ? `<div class="group wd-stage-card">${ofMain(s, who)}</div>`
       : sub === 'editor' ? `<div class="group wd-stage-card">${oeMain(s, who)}</div>`
       : sub === 'tools' ? wdToolsStage(s, who)
       : sub === 'barber' ? `<div class="wd-barber">${wdBarberStage(s, who)}</div>`
       : wdClothingStage(s, gunsHere);
-    return head + wdExpPanel() + `<h3 class="wd3-step-h wd3-what-h">What do you want to do?</h3>` + wdSubTabs(s, gunsHere, sub)
-      + (sub === 'editor' ? '' : wd3Who(s, who))
+    return head + wdSubTabs(s, gunsHere, sub) + wdExpPanel()
       + `<div class="wd3-sum-warn" id="wd3-sum-warn" aria-live="polite">${wdSummary(s, true)}</div>`
       + `<div class="wd-stage" id="wd-stage" role="tabpanel" aria-labelledby="wd-tab-${sub}">${stage}</div>`
-      + `<section class="wd3-foot" aria-labelledby="wd3-foot-h"><h3 class="wd3-step-h" id="wd3-foot-h">Space in this save</h3>
+      + `<section class="wd3-foot vc-wd-foot" aria-labelledby="wd3-foot-h"><div class="vc-sec-head"><h3 class="wd3-step-h" id="wd3-foot-h">Save Capacity &amp; Space</h3><span class="vc-sec-sub">Live inventory &amp; file size meter</span></div>
         <div class="wd-sum wd3-sum" id="wd-sum" aria-live="polite">${wdSummary(s)}</div></section>`;
   }
 
@@ -14615,8 +14685,15 @@
     const w = S.world[s.file], d = draftOf(s.file).world, c = w.clock;
     const t = d.time || {hour: c.hour, minute: c.minute};
     const hp = d.health ?? w.health;
+    const arm = d.armour === 'full' ? w.armourMax : w.armour;
+    const F = w.fog, R = w.radio, CT = w.contacts;
+    const timePresets = [['Dawn', 6, 0], ['Noon', 12, 0], ['Sunset', 18, 30], ['Midnight', 0, 0]].map(([lbl, h, m]) => {
+      const on = Number(t.hour) === h && Number(t.minute) === m;
+      return `<button type="button" class="btn small vc-tp-btn${on ? ' is-on' : ''}" data-act="vc-time-preset" data-h="${h}" data-m="${m}" aria-pressed="${on}">${lbl} <span>${two(h)}:${two(m)}</span></button>`;
+    }).join('');
     const time = worldField('Time of day', 'tested', `Now ${two(c.hour)}:${two(c.minute)} on ${c.day} ${monthName(c.month)} ${c.year} in the game. The date stays the same.`,
-      `<div class="cell narrow ${d.time ? 'changed' : ''}"><label for="w-hour">Hour</label><span class="with-unit"><input id="w-hour" type="number" min="0" max="23" step="1" value="${t.hour}" data-world="hour"></span><span class="pp3-range-note">0 to 23</span></div>
+      `<div class="vc-time-presets" role="group" aria-label="Quick time presets" data-no-i18n>${timePresets}</div>
+        <div class="cell narrow ${d.time ? 'changed' : ''}"><label for="w-hour">Hour</label><span class="with-unit"><input id="w-hour" type="number" min="0" max="23" step="1" value="${t.hour}" data-world="hour"></span><span class="pp3-range-note">0 to 23</span></div>
         <div class="cell narrow ${d.time ? 'changed' : ''}"><label for="w-min">Minute</label><span class="with-unit"><input id="w-min" type="number" min="0" max="59" step="1" value="${two(t.minute)}" data-world="minute"></span><span class="pp3-range-note">0 to 59</span></div>`);
     const health = worldField('Health', 'tested', `Now ${nf2.format(w.health)}. Up to ${nf.format(w.healthMax)}; above 100 is overpowered health.`,
       `<div class="cell pp3-slide ${d.health != null ? 'changed' : ''}"><label for="w-hp">Health</label><span class="with-unit"><input id="w-hp" type="number" min="1" max="${w.healthMax}" step="any" value="${hp}" data-world="health" data-was="${esc(nf2.format(w.health))}">
@@ -14625,10 +14702,22 @@
     const armour = worldField('Armour', 'tested', `Now ${nf2.format(w.armour)} of ${nf2.format(w.armourMax)}, for both characters’ armour together. The game shows a character’s armour only while that character wears the vest.`,
       d.armour === 'full' ? pp3Waiting('Will be filled.', `data-act="world-undo" data-what="armour"`)
         : `<button class="btn small" data-act="world-fill" data-what="armour" ${w.armour >= w.armourMax ? 'disabled' : ''}>${w.armour >= w.armourMax ? 'Already full' : 'Fill armour'}</button>`);
-    return `<div class="pp3 pp3-world"><div class="section-head pp3-head"><h2>Lucia and Jason</h2>
-        <p>Their skills, body, armour and criminal profile, how close they are, and the world: the time of day and the map.</p></div>
+    const mapPct = F && !F.problem && F.mapTotal ? Math.min(100, Math.round(((d.fog === 'known' ? F.known : F.regions) / F.mapTotal) * 100)) : null;
+    const kpis = `<div class="vc-world-kpis" data-no-i18n>
+        <div class="vc-mkpi is-net"><span>In-Game Clock</span><b class="fig">${two(t.hour)}:${two(t.minute)}</b><small>${c.day} ${esc(monthName(c.month))} ${c.year}</small></div>
+        <div class="vc-mkpi is-cash"><span>Health &amp; Armour</span><b class="fig">${nf2.format(hp)} HP</b><small>Armour ${nf2.format(arm)} / ${nf2.format(w.armourMax)}</small></div>
+        <div class="vc-mkpi is-bank"><span>Leonida Map</span><b class="fig">${mapPct != null ? `${mapPct}%` : '–'}</b><small>${F && !F.problem ? `${nf.format(d.fog === 'known' ? F.known : F.regions)} / ${nf.format(F.mapTotal)} regions` : 'Map unavailable'}</small></div>
+        <div class="vc-mkpi is-pend"><span>Radio &amp; Phone</span><b class="fig">${R && !R.problem ? (R.lockedMusic ? `${nf.format(R.lockedMusic)} locked` : 'All music') : '–'}</b><small>${CT && !CT.problem ? `${nf.format(CT.onPhones)} phone contacts` : 'Radio & contacts'}</small></div>
+      </div>`;
+    const banner = `<header class="vc-studio-banner vc-world-banner">
+        <div class="vc-sb-main">
+          <div class="vc-sb-title"><h2>Lucia &amp; Jason · World</h2></div>
+          <p class="vc-sb-lead">Tune character skills, capacity bars, body and criminal profile, relationship score, Leonida clock, map fog and radio tracks.</p>
+        </div>
+      </header>`;
+    return `<div class="pp3 pp3-world">${banner}${kpis}
       ${characterGroups(s)}
-      <section class="group pp3-group" aria-labelledby="pp3-hp-h"><div class="section-head"><h3 id="pp3-hp-h">Health and armour</h3></div><div class="pp3-cards">${health}${armour}</div></section>
+      <section class="group pp3-group vc-world-sec" aria-labelledby="pp3-hp-h"><div class="vc-world-sec-h"><h3 id="pp3-hp-h">${ic('health')}Health &amp; Armour</h3><span class="vc-sec-sub">Shared vitality &amp; vest protection</span></div><div class="pp3-cards">${health}${armour}</div></section>
       ${relationshipGroup(w.player, d)}
       ${mapGroup(s, time)}
       ${radioPhoneGroup(s)}</div>`;
@@ -14721,8 +14810,13 @@
           : 'Every named region is visited already in this save, so there is none to leave.'}</span>`;
       leave = worldField('Reveal the map, but leave one region', 'fogLeave', lhelp, lctl, 'For the trophy The Goodtime State: the map is revealed except one region you pick, and the game uncovers that one when you go there.');
     }
+    const fogBar = F && !F.problem && F.mapTotal ? (() => {
+      const shown = d.fog === 'known' ? F.known : F.regions;
+      const pct = Math.min(100, Math.round((shown / F.mapTotal) * 100));
+      return `<div class="vc-map-meter" data-no-i18n><div class="vc-map-meter-top"><span>Map explored</span><b class="fig">${nf.format(shown)} / ${nf.format(F.mapTotal)} (${pct}%)</b></div><div class="vc-mcard-bar" aria-hidden="true"><span style="width:${pct}%"></span></div></div>`;
+    })() : '';
     const line = !F || F.problem ? '' : F.known >= F.mapTotal ? 'Clears the fog of war, so the whole map shows.' : 'Clears the fog of war from the regions Vice Custom knows.';
-    return `<section class="group pp3-group" aria-labelledby="pp3-map-h"><div class="section-head"><h3 id="pp3-map-h">Time of day and the map</h3></div><div class="pp3-cards">${time}${worldField('Reveal the map', 'tested', help, ctl, line)}${leave}</div></section>`;
+    return `<section class="group pp3-group vc-world-sec" aria-labelledby="pp3-map-h"><div class="vc-world-sec-h"><h3 id="pp3-map-h">${ic('world')}Time of Day &amp; Leonida Map</h3><span class="vc-sec-sub">In-game clock &amp; fog of war</span></div><div class="pp3-cards">${time}${worldField('Reveal the map', 'tested', help, `${fogBar}${ctl}`, line)}${leave}</div></section>`;
   }
 
   // ---- radio tracks (radio.py) and phone contacts (phonecontacts.py), 1.55.0, both experimental. GET /api/world carries
@@ -14749,7 +14843,7 @@
     }
     const phelp = 'Puts a contact the story took off the phones back on them, or adds a contact this save doesn’t have yet, on the phones the game gives that contact. Only contacts Vice Custom has seen in saves the game wrote. Experimental: not tested on a PS5. The game may take a contact off again, and a contact the story took away may be gone for a reason, so keep a backup of your save.';
     const phone = worldField('Phone contacts', 'experimental', phelp, `<div class="ct-list">${pctl}</div>`, P && !P.problem ? esc(`Contacts on the phones in this save: ${P.onPhones}.`) : '');
-    return `<section class="group pp3-group" aria-labelledby="pp3-radio-h"><div class="section-head"><h3 id="pp3-radio-h">Radio and phone</h3></div><div class="pp3-cards">${radio}${phone}</div></section>`;
+    return `<section class="group pp3-group vc-world-sec" aria-labelledby="pp3-radio-h"><div class="vc-world-sec-h"><h3 id="pp3-radio-h">${ic('phone')}Radio &amp; Phone</h3><span class="vc-sec-sub">Music unlocks &amp; story contacts</span></div><div class="pp3-cards">${radio}${phone}</div></section>`;
   }
 
   // ---- Teleport (teleport.py, experimental; its own tab since 1.50.0): where the player loads in. A 3D map of the
@@ -15434,7 +15528,7 @@
       ctl = worldCell({what: 'relationship', label: 'Score', min: R.lowerCap, max: R.cap, step: 1, value: d.relationship ?? R.value, init: R.value, was: String(R.value), changed: d.relationship != null,
         bar: barPct(d.relationship ?? R.value, R.cap), extra: `<button class="btn small" data-act="pp3-max" data-for="w-relationship-both">Max</button>`});
     }
-    return `<section class="group pp3-group" aria-labelledby="pp3-rel-h"><div class="section-head"><h3 id="pp3-rel-h">Jason and Lucia</h3></div><div class="pp3-cards">${worldField('Relationship', 'tested', help, ctl,
+    return `<section class="group pp3-group vc-world-sec" aria-labelledby="pp3-rel-h"><div class="vc-world-sec-h"><h3 id="pp3-rel-h">${ic('heart')}Jason &amp; Lucia Relationship</h3><span class="vc-sec-sub">Story bond score &amp; override</span></div><div class="pp3-cards">${worldField('Relationship', 'tested', help, ctl,
       `How close Jason and Lucia are. A higher score is closer.${R.value != null ? ` Now ${R.value}.` : ''}`)}</div></section>`;
   }
 
@@ -17865,6 +17959,18 @@
     mark(cellEl, !same, el);
     if (kind === 'stat') updateTotal(el);
     if (kind === 'money') { const f = $(`[data-face="${key}"]`); if (f) f.textContent = '$' + nf.format(same ? orig : newValue); vcMoneyRefreshKPIs(); }   // the bank card & KPI strip show the new balance
+    if (kind === 'ammo') {
+      const abar = $(`[data-abar="${key}"]`);
+      if (abar) {
+        const cap = Number(abar.dataset.amax) || 1;
+        const v = same ? orig : newValue;
+        abar.style.width = `${Math.min(100, Math.max(0, Math.round((v / cap) * 100)))}%`;
+        const card = abar.closest('.vc-ammo-card');
+        const capLbl = card?.querySelector('.vc-ammo-cap');
+        if (capLbl) capLbl.textContent = el.dataset.full ? `${nf.format(v)} / ${nf.format(Number(el.dataset.full))}` : nf.format(v);
+        if (card && el.dataset.full) card.classList.toggle('is-full', v >= Number(el.dataset.full));
+      }
+    }
     renderPending();
     renderCounts();
   }
@@ -17986,6 +18092,14 @@
       return;
     }
     if (a === 'vc-boost') { vcRunBoost(b.dataset.boost); return; }
+    if (a === 'vc-time-preset') {
+      const s = slotOf(S.slot), w = S.world[s?.file];
+      if (!s || !w) return;
+      const h = Number(b.dataset.h), m = Number(b.dataset.m), dw = draftOf(s.file).world;
+      if (h === w.clock.hour && m === w.clock.minute) delete dw.time; else dw.time = {hour: h, minute: m};
+      S.mainKey = ''; renderMain(); renderPending(); renderCounts();
+      return;
+    }
     if (a === 'vc-tip-freq') {
       vcTipState.freq = b.dataset.freq === 'monthly' ? 'monthly' : 'once';
       vcSyncTipStudio(b.closest('.vc-tip-studio'));
