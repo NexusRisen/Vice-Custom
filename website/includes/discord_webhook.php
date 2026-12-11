@@ -243,7 +243,7 @@ function vc_discord_build_release_payload(array $release): array
                 ],
                 'fields' => $fields,
                 'image' => [
-                    'url' => VC_BASE_URL . '/assets/screens/og-card.png',
+                    'url' => VC_BASE_URL . '/assets/screens/og-card.png?v=1129',
                 ],
                 'footer' => [
                     'text' => 'Vice Custom v' . $version . ' • Free & Open Source (GPL v3) • Ed25519 Signed',

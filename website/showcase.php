@@ -228,7 +228,7 @@ if ($mode === 'detail' && $detailItem) {
     $pageDesc  = 'Import ' . $detailItem['title'] . ' by ' . $detailItem['creator']['display_name']
         . ' (' . $detailItem['share_code'] . ') directly into your GTA 6 PS5, Xbox, or PC save with Vice Custom.';
     $pagePath  = '/code/' . rawurlencode($detailItem['share_code']);
-    $ogImg     = !empty($detailItem['thumb_url']) ? $detailItem['thumb_url'] : (VC_BASE_URL . '/assets/screens/og-card.png');
+    $ogImg     = !empty($detailItem['thumb_url']) ? $detailItem['thumb_url'] : (VC_BASE_URL . '/assets/screens/og-card.png?v=1129');
     $crumbs    = [
         ['name' => 'Home', 'url' => '/'],
         ['name' => 'Community Showcase', 'url' => '/showcase'],
@@ -239,7 +239,7 @@ if ($mode === 'detail' && $detailItem) {
     $pageDesc  = 'Browse ' . (int)$creatorProfile['total_shares'] . ' shared GTA 6 outfits and modded vehicles by '
         . $creatorProfile['display_name'] . ' (Creator Code ' . $creatorProfile['creator_code'] . ') on Vice Custom.';
     $pagePath  = '/creator/' . rawurlencode($creatorProfile['creator_code']);
-    $ogImg     = VC_BASE_URL . '/assets/screens/og-card.png';
+    $ogImg     = VC_BASE_URL . '/assets/screens/og-card.png?v=1129';
     $crumbs    = [
         ['name' => 'Home', 'url' => '/'],
         ['name' => 'Community Showcase', 'url' => '/showcase'],
@@ -249,7 +249,7 @@ if ($mode === 'detail' && $detailItem) {
     $pageTitle = 'GTA 6 Outfits & Modded Cars Showcase | Vice Custom';
     $pageDesc  = 'Browse Lucia and Jason outfits and modded cars shared by Vice Custom users. Copy a short VO-, VV-, or Creator VC- code and paste it into the desktop app to import into your PS5, Xbox, or PC save.';
     $pagePath  = '/showcase';
-    $ogImg     = VC_BASE_URL . '/assets/screens/og-card.png';
+    $ogImg     = VC_BASE_URL . '/assets/screens/og-card.png?v=1129';
     $crumbs    = [
         ['name' => 'Home', 'url' => '/'],
         ['name' => 'Community Showcase', 'url' => '/showcase'],

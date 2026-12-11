@@ -19,6 +19,11 @@ $pages = [
         'priority' => '1.0',
         'images' => [
             ['loc' => VC_BASE_URL . '/assets/screens/og-card.png', 'title' => 'Vice Custom GTA 6 & GTA VI Save Editor for PS5, Xbox Series, and PC'],
+            ['loc' => VC_BASE_URL . '/assets/screens/garage-studio.png', 'title' => 'Vice Custom 3D Garage and Car Editor Studio for GTA 6'],
+            ['loc' => VC_BASE_URL . '/assets/screens/garage-fleet.png', 'title' => 'GTA 6 Car Quick Actions Repair Fuel Clean Bigger Trunk and 25 Radio Stations'],
+            ['loc' => VC_BASE_URL . '/assets/screens/trunk-editor.png', 'title' => 'GTA 6 Car Trunk Editor Capacity and Stash Bags in Vice Custom'],
+            ['loc' => VC_BASE_URL . '/assets/screens/guns-consumables.png', 'title' => 'GTA 6 Pocket Consumables Zombix Adrenaline Coke Baggie Editor'],
+            ['loc' => VC_BASE_URL . '/assets/screens/world-map-regions.png', 'title' => 'GTA 6 30 Leonida Map Regions Fog Unlocks in Vice Custom'],
             ['loc' => VC_BASE_URL . '/assets/screens/studio-editor.png', 'title' => 'Vice Custom GTA 6 Save Editor Main Studio Screen'],
             ['loc' => VC_BASE_URL . '/assets/screens/editor-money.png', 'title' => 'GTA VI Money and BuckMe Bank Account Save Editor'],
         ],
@@ -34,6 +39,11 @@ $pages = [
         'changefreq' => 'weekly',
         'priority' => '0.95',
         'images' => [
+            ['loc' => VC_BASE_URL . '/assets/screens/garage-studio.png', 'title' => 'Vice Custom 3D Garage and Car Editor Studio for GTA 6'],
+            ['loc' => VC_BASE_URL . '/assets/screens/garage-fleet.png', 'title' => 'GTA 6 Car Quick Actions Repair Fuel Clean Trunk and Radio Stations'],
+            ['loc' => VC_BASE_URL . '/assets/screens/trunk-editor.png', 'title' => 'GTA 6 Car Trunk Editor with Stash Bags and Commodities'],
+            ['loc' => VC_BASE_URL . '/assets/screens/guns-consumables.png', 'title' => 'GTA 6 Pocket Consumables Zombix Adrenaline Coke Baggie 0 to max'],
+            ['loc' => VC_BASE_URL . '/assets/screens/world-map-regions.png', 'title' => 'GTA 6 30 Leonida Map Region Fog Unlocks'],
             ['loc' => VC_BASE_URL . '/assets/screens/studio-editor.png', 'title' => 'GTA 6 and GTA VI Save Editor Overview in Vice Custom'],
             ['loc' => VC_BASE_URL . '/assets/screens/magazine-styles.png', 'title' => 'GTA 6 WAiNK Magazine 28 Beards Hairstyles and Makeup Unlocks'],
             ['loc' => VC_BASE_URL . '/assets/screens/recent-saves.png', 'title' => 'Vice Custom Dated Recent Saves and Downloads Backup Manager'],

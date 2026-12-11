@@ -22,7 +22,7 @@ function vc_render_head(array $opts = []): void
     $path  = $opts['path'] ?? '/';
     $canonical = VC_BASE_URL . $path;
     $ogType = $opts['og_type'] ?? 'website';
-    $ogImg = $opts['og_image'] ?? (VC_BASE_URL . '/assets/screens/og-card.png');
+    $ogImg = $opts['og_image'] ?? (VC_BASE_URL . '/assets/screens/og-card.png?v=1129');
     $ogImgW = (int)($opts['og_image_width'] ?? 1200);
     $ogImgH = (int)($opts['og_image_height'] ?? 630);
     $ogImgAlt = $opts['og_image_alt'] ?? 'Vice Custom GTA 6 and GTA VI Save Editor for PS5, Xbox Series X|S, and PC';

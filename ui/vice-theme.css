@@ -6303,12 +6303,16 @@ p, li, h1, h2, h3, h4, .task, .task-d, .task-t, .vc-boost-d, .wd3-view, .mg3-car
   gap: 0.72rem;
 }
 .vc-map-search {
+  position: relative;
   display: flex;
   align-items: center;
   width: 100%;
-  max-width: 34rem;
+  max-width: 36rem;
 }
-.vc-map-search input { width: 100%; }
+.vc-map-search input {
+  width: 100%;
+  padding-left: 2.35rem !important;
+}
 .vc-map-pills {
   display: flex;
   flex-wrap: wrap;

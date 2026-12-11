@@ -24,7 +24,7 @@ $schema = json_encode([
             '@type' => 'HowTo',
             'name' => 'How to Edit a GTA 6 / GTA VI Save on Xbox Series X|S with Vice Custom',
             'description' => 'Guide to syncing, editing, backing up, and uploading GTA 6 (GTA VI) Xbox Series X|S cloud saves, VIctory export ZIPs, and Whiplash saves in Vice Custom.',
-            'image' => VC_BASE_URL . '/assets/screens/console-connect.png',
+            'image' => VC_BASE_URL . '/assets/screens/console-connect.png?v=1129',
             'totalTime' => 'PT8M',
             'tool' => [
                 ['@type' => 'HowToTool', 'name' => 'Vice Custom Windows App (v' . $version . ')'],
@@ -97,7 +97,7 @@ vc_render_head([
     'title' => 'Xbox Series X|S, VIctory & Whiplash GTA 6 Save Editor Guide | Vice Custom',
     'description' => 'Edit GTA 6 and GTA VI story saves on Xbox Series X|S via Xbox Cloud, plus VIctory F1 ZIPs and Whiplash 7952987A backups. Switch between Xbox and PS5 in 1 click inside Vice Custom.',
     'keywords' => 'Xbox GTA 6 save editor, Xbox Series X GTA VI save editor, GTA 6 Xbox cloud save editor, VIctory save editor, Whiplash save editor, GTA 6 PC save editor, Vice Custom Xbox',
-    'og_image' => VC_BASE_URL . '/assets/screens/console-connect.png',
+    'og_image' => VC_BASE_URL . '/assets/screens/console-connect.png?v=1129',
     'og_image_width' => 1440,
     'og_image_height' => 900,
     'og_image_alt' => 'Vice Custom Xbox Series X|S and PS5 GTA 6 Save Editor',
