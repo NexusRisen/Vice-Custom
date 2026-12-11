@@ -10578,7 +10578,13 @@
     }
 
     const totalTrunksValue = allVehs.reduce((sum, v) => sum + gaTrunkVal(G, gaTrunkState(s.file, v).slots), 0);
-    return `<div class="gtr-wrap">
+    const studioTarget = sel.key ? `v:${sel.key}` : `m:${sel.model}`;
+    return `<div class="gtr-back-bar" data-no-i18n>
+      <button type="button" class="btn small primary" data-act="ge-open" data-car="${esc(studioTarget)}">${ic('chevron-left')}<span>Back to Garage &amp; Car Editor</span></button>
+      <button type="button" class="btn small quiet" data-act="ga-sub" data-sub="mine">${ic('grid')}<span>Your garages</span></button>
+      <span class="gtr-back-hint">Inspecting cargo for <b>${esc(sel.label)}</b></span>
+    </div>
+    <div class="gtr-wrap">
       <aside class="gtr-rail" aria-label="Vehicles">
         <div class="gtr-rail-head">
           <h3>Your vehicles</h3>
@@ -10609,7 +10615,10 @@
                 </div>
               </div>
             </div>
-            ${st.dirty ? `<button type="button" class="btn small quiet" data-act="ga-tr-reset" data-guid="${esc(sel.guid)}">${ic('restore')}Reset trunk</button>` : ''}
+            <div class="gtr-hero-acts">
+              <button type="button" class="btn small" data-act="ge-open" data-car="${esc(studioTarget)}">${ic('wrench')}<span>Open in Studio</span></button>
+              ${st.dirty ? `<button type="button" class="btn small quiet" data-act="ga-tr-reset" data-guid="${esc(sel.guid)}">${ic('restore')}Reset trunk</button>` : ''}
+            </div>
           </div>
           <div class="gtr-cap-box">
             <div class="gtr-cap-head">
@@ -11633,7 +11642,7 @@
     // the error's id goes last: the typing handler finds the error box as the last of them
     const desc = [`${sid}-n`, untested ? `ga-plate-untested-${k}` : '', v.plateReverts && !p ? `ga-plate-revert-${k}` : '', `ga-plate-err-${k}`].filter(Boolean).join(' ');
     return gaPlateField({id: `ga-plate-${k}`, data: `data-ga-plate="${k}"`, l: h.l, r: h.r, pic: p && !h.error ? gaLay(h.l, h.r) : v.plate || '',
-      describe: desc}) + gaPlateErr('ga-plate-err-' + k) + warn;
+      hold: 'VIC  666', describe: desc}) + gaPlateErr('ga-plate-err-' + k) + warn;
   }
   function gaUpgradeCtl(file, v, sid) {
     const G = S.garage[file], items = G?.upgrades?.items;
@@ -12723,9 +12732,9 @@
     return Object.keys(out).length ? out : null;
   }
   const geSlotLabel = sl => sl.label || GE_SLOT[sl.slot] || `Slot ${sl.slot}`;
-  // the cars the editor can show: Jason & Lucia's active/personal vehicles with a record, the save's parked garage cars, and cars picked to add
+  // the cars the editor can show: editable garage cars first (Jason & Lucia's owned/active garage cars first, then all other parked garage cars), then unparked storage cars, then cars picked to add
   function geCars(s, plan) {
-    const G = S.garage[s.file], X = gaIndex(G), g = gaDraft(s.file), personal = [], garage = [], adds = [], seen = new Set();
+    const G = S.garage[s.file], X = gaIndex(G), g = gaDraft(s.file), personal = [], garage = [], looseCars = [], adds = [], seen = new Set();
     const placed = new Set();
     for (const o of plan.spots.values()) {
       const v = o.car?.v;
@@ -12747,11 +12756,9 @@
       if (seen.has(id)) continue;
       seen.add(id);
       const m = X.byId.get(v.model);
-      const isPers = v.owner === 'jason' || v.owner === 'lucia' || v.tracked || v.where === 'storage';
-      const eyebrow = v.owner === 'jason' ? "JASON'S CAR" : v.owner === 'lucia' ? "LUCIA'S CAR" : v.tracked ? 'ACTIVE VEHICLE' : String(gaLooseWhere(v)).toUpperCase();
-      const entry = {id, kind: 'car', group: isPers ? 'personal' : 'garage', v, model: v.model, label: m?.label || v.label || v.model,
-        eyebrow, where: v.owner === 'jason' ? "Jason's car" : v.owner === 'lucia' ? "Lucia's car" : gaLooseWhere(v)};
-      (isPers ? personal : garage).push(entry);
+      const eyebrow = v.owner === 'jason' ? "JASON'S CAR · OUTSIDE GARAGE" : v.owner === 'lucia' ? "LUCIA'S CAR · OUTSIDE GARAGE" : String(gaLooseWhere(v)).toUpperCase();
+      looseCars.push({id, kind: 'car', group: 'loose', v, model: v.model, label: m?.label || v.label || v.model,
+        eyebrow, where: v.owner === 'jason' ? "Jason's car (unparked)" : v.owner === 'lucia' ? "Lucia's car (unparked)" : gaLooseWhere(v)});
     }
     for (const [key, a] of Object.entries(g.add)) {
       if (a.edition) continue;
@@ -12759,7 +12766,7 @@
       adds.push({id: 'a:' + key, kind: 'add', group: 'add', a, key, model: a.model, label: (a.police ? 'Police ' : '') + (m?.label || a.model),
         eyebrow: 'WILL BE ADDED', where: T('Will be added')});
     }
-    const out = [...personal, ...garage, ...adds];
+    const out = [...personal, ...garage, ...looseCars, ...adds];
     // any other car of the game opened from Add a car, Edition & Special or Police & emergency: tried on here only
     const sel = S.ga.ge.sel;
     if (/^m:[0-9a-f]{8}$/.test(sel || '') && !out.some(c => c.id === sel)) {
@@ -12804,11 +12811,11 @@
     });
     return out.sort((a, b) => (!a.name - !b.name) || (a.name && coll.compare(a.name, b.name)) || a.i - b.i);
   }
-  // a car's picks: for a parked car the draft's (written) on top of its record; for a pick its add's mods
+  // a car's picks: for an editable parked car the draft's (written) on top of its record; for a pick its add's mods; for read-only/preview cars E.look (3D try-on)
   function gePicks(file, car) {
     const g = gaDraft(file);
     if (car.kind === 'add') return car.a.mods || {};
-    if (car.kind === 'model') return S.ga.ge.look[car.id] || {};
+    if (car.kind === 'model' || (car.kind === 'car' && !car.v.modEdit)) return S.ga.ge.look[car.id] || {};
     return g.mods[car.v.key] || {};
   }
   // PARTS FROM OTHER CARS (1.55.0, garage.py; EXPERIMENTAL, not tested on a PS5): a part of another model in one of this
@@ -13094,15 +13101,16 @@
     const slots = geSlots(s.file, car.model);
     const pv = car.kind === 'car' ? car.v : null;
     const canWrite = car.kind === 'car' ? !!car.v.modEdit : car.kind === 'add' ? car.a.record === 'donor' && !car.a.edition && !car.a.standout : false;
-    const canStance = car.kind === 'car' && !!car.v.stanceEdit && expOn;
+    const canStance = car.kind === 'car' && !!car.v.stanceEdit;
     const canFuel = car.kind === 'car' && !!car.v.fuelEdit;
-    const live = canWrite && expOn;
-    const why = car.kind === 'model' ? 'Add this car to write its parts. You can try them on here.'
-      : car.kind === 'car' && !car.v.modEdit ? ({not_parked: 'Body & shop parts edit on garage-parked cars. Wheel spacing, suspension, and fuel still work on this street record.',
+    const firstEditable = cars.find(c => c.kind === 'car' && c.v?.modEdit && c.id !== car.id);
+    const live = canWrite;
+    const why = car.kind === 'model' ? 'Add this car to write its parts. You can try them on in 3D here.'
+      : car.kind === 'car' && !car.v.modEdit ? ({not_parked: 'This car is outside a garage right now. Parts you select here preview in 3D only; Wheel Spacing, Suspension & Cargo still save! To save body parts, plate text & plate frames, park this car in a garage in-game or pick a garage-parked car below.',
       no_record: 'This car has no record yet, so there is nothing to write its mods into. Call it once in the game and park it in a garage.',
       shared: 'Another car shares this car’s record, so its mods are left alone.',
-      street_record: 'Street record: Fuel, Wheel Spacing, Stance and Suspension Kits write straight to this record. Park it in a garage to swap body kits or rims.',
-      layout: 'This car’s record doesn’t look the way Vice Custom expects, so its mods are left alone.', no_slots: 'The game has no mod slots for this model.'}[car.v.modWhy] || 'This car’s mods can’t be changed.')
+      street_record: 'Street record: Fuel, Wheel Spacing, Stance and Suspension Kits write straight to this record.',
+      layout: 'This car’s record doesn’t look the way Vice Custom expects, so its mods are left alone.', no_slots: 'The game has no mod slots for this model.'}[car.v.modWhy] || 'This car’s mods are preview-only.')
       : car.kind === 'add' && !canWrite ? 'A car added without a record has no parts to change. Pick the car record for it under Add a car.' : '';
     const picks = gePicks(s.file, car), swaps = geSwaps(s.file, car), view = slots ? geView(s.file, car, slots) : {};
     const dis = loaded && !GE.busy ? '' : 'disabled';
@@ -13150,8 +13158,10 @@
         ? [...shown.filter(o => !o.type).map(one), ...types.map(([k, name]) => `<optgroup label="${esc(T(name))}">${shown.filter(o => o.type === k).map(one).join('')}</optgroup>`)].join('')
         : shown.map(one).join('');
       const id = `ge-sl-${esc(sl.slot)}`, changed = Object.prototype.hasOwnProperty.call(picks, sl.slot) || !!swapped;
-      const canPick = (live || car.kind === 'model') && !locked;
-      const diff = changed && car.kind !== 'model' ? `<p class="ga3-slot-diff"><span class="ga3-was" data-no-i18n>${esc(partName(sl, nowOf(sl)))}</span>${ic('arrow-right', true)}<span class="ga3-now" data-no-i18n>${esc(partName(sl, cur))}</span></p>` : '';
+      const canPick = !locked;
+      const optQ = (E.optQ || '').trim().toLowerCase();
+      const quickShown = optQ ? shown.filter(o => (o.name || `Option ${o.i + 1}`).toLowerCase().includes(optQ) || o.p.includes(optQ)) : shown;
+      const diff = changed && canWrite ? `<p class="ga3-slot-diff"><span class="ga3-was" data-no-i18n>${esc(partName(sl, nowOf(sl)))}</span>${ic('arrow-right', true)}<span class="ga3-now" data-no-i18n>${esc(partName(sl, cur))}</span></p>` : '';
       const filter = types.length > 1 ? `<label class="ge-wt" for="${id}-wt"><span>${esc(T('Wheel type'))}</span>
         <select id="${id}-wt" data-ge-sel="wt" data-ge-wt-slot="${esc(sl.slot)}"><option value="">${esc(T('All wheel types'))}</option>${types.map(([k, name]) => `<option value="${esc(k)}"${k === wt ? ' selected' : ''}>${esc(T(name))}</option>`).join('')}</select></label>` : '';
       let rimUi = '';
@@ -13167,12 +13177,15 @@
           </div>`;
         }
       }
-      // Quick-pick list for non-rim slots with <= 30 options (or plate designs!)
-      const quickList = sl.slot !== 'rims' && shown.length > 0 && shown.length <= 28
-        ? `<div class="vc-opt-list">${sl.nullable !== false ? `<button type="button" class="vc-opt-btn${cur == null ? ' is-on' : ''}" data-act="ge-slot-pick" data-slot="${esc(sl.slot)}" data-part="" ${canPick ? '' : 'disabled'}><span>Factory / Stock</span>${cur == null ? ic('check') : ''}</button>` : ''}
-            ${shown.map(o => `<button type="button" class="vc-opt-btn${o.p === cur ? ' is-on' : ''}" data-act="ge-slot-pick" data-slot="${esc(sl.slot)}" data-part="${esc(o.p)}" ${canPick ? '' : 'disabled'}><span>${esc(o.name || `Option ${o.i + 1}`)}</span>${o.p === cur ? ic('check') : ''}</button>`).join('')}</div>` : '';
+      // Searchable clickable list for EVERY non-rim slot (including all 77 plate designs, 20 plate frames, 12 exhaust flames, hoods, bumpers, spoilers)
+      const optSearch = sl.slot !== 'rims' && shown.length > 14
+        ? `<div class="vc-opt-search"><span class="search">${ic('search')}<input type="search" data-ge-opt-q placeholder="Filter ${nf.format(shown.length)} options..." value="${esc(E.optQ || '')}" aria-label="Filter options"></span></div>` : '';
+      const quickList = sl.slot !== 'rims' && shown.length > 0
+        ? `${optSearch}<div class="vc-opt-list" id="ge-opt-list">${sl.nullable !== false && !optQ ? `<button type="button" class="vc-opt-btn${cur == null ? ' is-on' : ''}" data-act="ge-slot-pick" data-slot="${esc(sl.slot)}" data-part="" ${canPick ? '' : 'disabled'}><span>Factory / Stock</span>${cur == null ? ic('check') : ''}</button>` : ''}
+            ${quickShown.map(o => `<button type="button" class="vc-opt-btn${o.p === cur ? ' is-on' : ''}" data-act="ge-slot-pick" data-slot="${esc(sl.slot)}" data-part="${esc(o.p)}" ${canPick ? '' : 'disabled'}><span>${esc(o.name || `Option ${o.i + 1}`)}</span>${o.p === cur ? ic('check') : ''}</button>`).join('')}
+            ${!quickShown.length ? '<p class="note">No options match your search.</p>' : ''}</div>` : '';
       return `<div class="ge-slot vc-slot-detail${changed ? ' is-changed' : ''}">
-        <label for="${id}">${ic(GE_ICON[sl.slot] || 'wrench')}<span>${esc(T(geSlotLabel(sl)))}</span></label>
+        <label for="${id}">${ic(GE_ICON[sl.slot] || 'wrench')}<span>${esc(T(geSlotLabel(sl)))}</span>${!canWrite ? '<span class="vc-preview-pill">3D preview</span>' : ''}</label>
         ${filter}
         <select id="${id}" data-ge-slot="${esc(sl.slot)}" ${canPick ? '' : 'disabled'}>
           ${sl.nullable !== false ? `<option value=""${cur == null ? ' selected' : ''}>${esc(T('Factory / Stock'))}</option>` : ''}${opts}${cur != null && !(sl.options || []).includes(cur) ? `<option value="${esc(cur)}" selected>${esc(T(geOther(sl, cur) ? 'A part from another car' : 'Custom part'))}</option>` : ''}</select>
@@ -13231,8 +13244,8 @@
     let inspTitle = GE_RAIL.find(([k]) => k === rail)?.[1] || 'More';
     let inspIcon = GE_RAIL.find(([k]) => k === rail)?.[2] || 'sliders';
     let inspBody = '';
-    const expHint = !expOn && car.kind !== 'model'
-      ? `<div class="vc-insp-alert">${ic('info')}<span>Turn on <b>Experimental options</b> above to write mods, wheel spacing &amp; suspension to the save.</span><button type="button" class="btn small" data-act="ga-exp-goto">Turn on</button></div>` : '';
+    const expHint = !canWrite && car.kind === 'car'
+      ? `<div class="vc-insp-alert">${ic('info')}<span>${esc(T(why || 'Outside a garage: parts here preview in 3D only.'))}</span>${firstEditable ? `<button type="button" class="btn small" data-act="ge-car" data-car="${esc(firstEditable.id)}">Switch to ${esc(firstEditable.label)}</button>` : ''}</div>` : '';
 
     if (drill) {
       if (drill === '__suspension') {
@@ -13370,17 +13383,17 @@
             ${vcPlateBadge(curPlateText || 'SAV  GAR', plateDesignName, 'hero', pv?.key || '', pedited)}
             <span class="vc-plate-design-lbl">${esc(plateDesignName || 'Leonida Flamingo (Default)')}</span>
           </div>
-          ${pv ? `<div class="vc-insp-grp">
-            <div class="vc-insp-gh-row"><h5 class="vc-insp-gh">PLATE TEXT</h5>${pv.plateEdit && pv.key ? `<button type="button" class="btn small quiet" id="ga-plate-reset-${esc(pv.key)}" data-act="ga-plate-reset" data-key="${esc(pv.key)}"${pedited ? '' : ' hidden'}>${ic('restore')}Reset</button>` : ''}</div>
+          ${pv ? `<div class="vc-insp-grp vc-plate-ctl-box">
+            <div class="vc-insp-gh-row"><h5 class="vc-insp-gh">CUSTOM PLATE TEXT (LETTERS &amp; NUMBERS)</h5>${pv.plateEdit && pv.key ? `<button type="button" class="btn small quiet" id="ga-plate-reset-${esc(pv.key)}" data-act="ga-plate-reset" data-key="${esc(pv.key)}"${pedited ? '' : ' hidden'}>${ic('restore')}Reset</button>` : ''}</div>
             <span class="vh" id="ge-car-n" data-no-i18n>${esc(car.label)}</span>
-            ${pv.plateEdit && pv.key ? gaPlateCtl(s.file, pv, 'ge-car')
-              : pv.record && pv.plate ? `<p class="ge-fine">${esc(T(GA_PLATE_WHY[pv.plateWhy] || GA_PLATE_WHY.layout))}</p>`
+            ${pv.plateEdit && pv.key ? `${gaPlateCtl(s.file, pv, 'ge-car')}<p class="ge-fine">Type up to 3 letters/numbers left of the emblem and 3 to 5 on the right (up to 8 characters total).</p>`
+              : pv.record && pv.plate ? `<p class="ge-fine">${esc(T(GA_PLATE_WHY[pv.plateWhy] || GA_PLATE_WHY.layout))}</p>${firstEditable ? `<button type="button" class="btn small" data-act="ge-car" data-car="${esc(firstEditable.id)}">Edit plate on ${esc(firstEditable.label)}</button>` : ''}`
               : `<p class="ge-fine">${gaNoPlate(pv)} ${esc(T(GA_NO_PLATE_HELP[gaNoPlateKind(pv)]))}</p>`}
           </div>` : ''}
           ${plateSlots.length ? `<div class="vc-insp-grp">
             <h5 class="vc-insp-gh">PLATE DESIGN, FRAME &amp; POSITION</h5>
             <div class="vc-insp-rows">${plateSlots.map(sl => drillRow(geSlotLabel(sl), partName(sl, curOf(sl)), sl.slot, Object.prototype.hasOwnProperty.call(picks, sl.slot))).join('')}</div>
-          </div>` : '<p class="ge-fine">Park this vehicle in a garage to swap among all 76 Leonida/Gloriana plate designs and 20 frames.</p>'}`;
+          </div>` : '<p class="ge-fine">This model has no plate design or frame slots in the game data.</p>'}`;
       } else {
         // rail === 'car'
         const detailLines = [
@@ -13422,10 +13435,11 @@
         || ['engine', 'transmission', 'boost', 'intakes'].some(sl => sl in picks) || !!(pv?.key && (g.upgrades?.[pv.key] || []).length),
     };
 
-    // Build bottom floating car dock grouped by JASON & LUCIA / IN THE GAME NOW / WILL BE ADDED
+    // Build bottom floating car dock grouped by JASON & LUCIA / IN THE GAME NOW / OUTSIDE GARAGE / WILL BE ADDED
     const dockGroups = [
       ['personal', 'JASON & LUCIA'],
       ['garage', 'IN THE GAME NOW'],
+      ['loose', 'OUTSIDE GARAGE'],
       ['add', 'WILL BE ADDED'],
     ].map(([grpKey, grpTitle]) => {
       const list = cars.filter(c => c.group === grpKey);
@@ -13621,11 +13635,11 @@
   function geAct(b) {
     const E = S.ga.ge, a = b.dataset.act, v = GE.viewer, s = slotOf(S.slot);
     if (a === 'ge-load') { E.want = true; GE.fail = ''; geMount(); $('[data-ge3d-host]')?.focus({preventScroll: true}); return; }
-    if (a === 'ge-open') { E.sel = b.dataset.car; E.slot = ''; E.want = true; S.ga.sub = 'studio'; gaRender(); $('#ga-tab-studio')?.scrollIntoView({block: 'start', behavior: motionOK() ? 'smooth' : 'auto'}); $('[data-ge3d-host]')?.focus({preventScroll: true}); return; }
-    if (a === 'ge-car') { E.sel = b.dataset.car; E.slot = ''; E.want = E.want || gpAuto(); gaRender(); $('[data-ge3d-host]')?.focus({preventScroll: true}); return; }
-    if (a === 'ge-rail') { E.rail = b.dataset.rail || 'more'; E.slot = ''; geRefresh(); return; }
-    if (a === 'ge-drill') { E.slot = b.dataset.drill || ''; geRefresh(); return; }
-    if (a === 'ge-drill-back') { E.slot = ''; geRefresh(); return; }
+    if (a === 'ge-open') { if (b.dataset.car) E.sel = b.dataset.car; E.slot = ''; E.optQ = ''; E.want = true; S.ga.sub = 'studio'; gaRender(); $('#ga-tab-studio')?.scrollIntoView({block: 'start', behavior: motionOK() ? 'smooth' : 'auto'}); $('[data-ge3d-host]')?.focus({preventScroll: true}); return; }
+    if (a === 'ge-car') { E.sel = b.dataset.car; E.slot = ''; E.optQ = ''; E.want = E.want || gpAuto(); gaRender(); $('[data-ge3d-host]')?.focus({preventScroll: true}); return; }
+    if (a === 'ge-rail') { E.rail = b.dataset.rail || 'more'; E.slot = ''; E.optQ = ''; geRefresh(); return; }
+    if (a === 'ge-drill') { E.slot = b.dataset.drill || ''; E.optQ = ''; geRefresh(); return; }
+    if (a === 'ge-drill-back') { E.slot = ''; E.optQ = ''; geRefresh(); return; }
     if (a === 'ge-paint-mode') { E.paintMode = b.dataset.mode || 'primary'; geRefresh(); return; }
     if (a === 'ge-light-toggle') { E.lightMode = E.lightMode === 'room' ? 'studio' : 'room'; v?.setLights?.(E.lightMode); geRefresh(); return; }
     if (a === 'ge-dock-scroll') { const tr = $('#ge-dock-track'); if (tr) tr.scrollBy({left: (+b.dataset.dir || 1) * 260, behavior: motionOK() ? 'smooth' : 'auto'}); return; }
@@ -13636,13 +13650,15 @@
     }
     if (a === 'ge-stance-one') {
       const car = geCar(), g = s && gaDraft(s.file), ax = b.dataset.axis, val = parseInt(b.dataset.val, 10);
-      if (!car?.v?.key || !car.v.stanceEdit || !gaExpOn(s.file) || !Number.isInteger(val)) return;
+      if (!car?.v?.key || !car.v.stanceEdit || !Number.isInteger(val)) return;
+      if (!gaExpOn(s.file)) gaExpSet(true);
       (g.stance[car.v.key] ||= {})[ax] = val;
       gaTidy(s.file); gaRender(); return;
     }
     if (a === 'ge-stance-preset') {
       const car = geCar(), g = s && gaDraft(s.file);
-      if (!car?.v?.key || !car.v.stanceEdit || !gaExpOn(s.file)) return;
+      if (!car?.v?.key || !car.v.stanceEdit) return;
+      if (!gaExpOn(s.file)) gaExpSet(true);
       try {
         const map = JSON.parse(b.dataset.preset || '{}');
         g.stance[car.v.key] = {...(g.stance[car.v.key] || {}), ...map};
@@ -13656,7 +13672,8 @@
       return;
     }
     if (a === 'ge-slot-pick') {
-      const sel = $(`#ge-sl-${CSS.escape(b.dataset.slot || '')}`);
+      const slot = b.dataset.slot || '';
+      const sel = $(`#ge-sl-${CSS.escape(slot)}`);
       if (sel && !sel.disabled) { sel.value = b.dataset.part || ''; geSelect(sel); }
       return;
     }
@@ -13781,7 +13798,8 @@
   }
   function geStanceInput(el, commit = false) {
     const s = slotOf(S.slot), car = geCar(), ax = el.dataset.geStance;
-    if (!s || !car?.v?.key || !car.v.stanceEdit || !gaExpOn(s.file) || !ax) return;
+    if (!s || !car?.v?.key || !car.v.stanceEdit || !ax) return;
+    if (!gaExpOn(s.file)) gaExpSet(true);
     const val = parseInt(el.value, 10);
     if (!Number.isInteger(val)) return;
     const spec = geStanceSpecs(s.file).find(x => x.key === ax);
@@ -13867,12 +13885,13 @@
         gaTidy(s.file); gaRender(); return;
       }
       if (sw[slot]) { delete sw[slot]; if (car.kind === 'car' && !Object.keys(sw).length) delete g.swaps[car.v.key]; }
-      if (car.kind === 'model') {                        // tried on only: kept for the view, never written
+      const writableCar = car.kind === 'car' ? !!car.v.modEdit : car.kind === 'add' ? car.a.record === 'donor' && !car.a.edition && !car.a.standout : false;
+      if (car.kind === 'model' || !writableCar) {          // tried on only: kept for the view, never written
         const set = {...(E.look[car.id] || {})};
         if (part == null) delete set[slot]; else set[slot] = part;
         E.look[car.id] = set; geRefresh(); return;
       }
-      if (!gaExpOn(s.file)) return;
+      if (!gaExpOn(s.file)) gaExpSet(true);
       const rec = car.kind === 'car' ? car.v.mods?.slots?.[slot]?.part ?? null : null;
       const set = car.kind === 'car' ? {...(g.mods[car.v.key] || {})} : {...(car.a.mods || {})};
       if (part === rec && car.kind === 'car') delete set[slot]; else if (part == null && car.kind === 'add') delete set[slot]; else set[slot] = part;
@@ -20717,6 +20736,13 @@
     if (el.dataset.geStance !== undefined) geStanceInput(el, false);
     if (el.dataset.geFuel !== undefined) geFuelInput(el, false);
     if (el.dataset.gePaintQ !== undefined) gePaintSearch(el);
+    if (el.dataset.geOptQ !== undefined) {
+      S.ga.ge.optQ = el.value;
+      const pos = el.selectionStart;
+      geRefresh();
+      const inp = $('[data-ge-opt-q]');
+      if (inp) { inp.focus({preventScroll: true}); if (pos != null) inp.setSelectionRange(pos, pos); }
+    }
     if (el.dataset.find === 'q') {
       S.find.q = el.value; S.find.limit = 150;
       clearTimeout(S.findT);

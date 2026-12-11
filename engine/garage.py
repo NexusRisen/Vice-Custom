@@ -1967,7 +1967,7 @@ def _car_mods(v, recs, cars=None):
     for r in v['vehicles']:
         car = cars.get(r['guid']) or {'key': None, 'index': None, 'why': 'layout'}
         m = by_item.get(r['item'])
-        why = None if car['why'] in (None, 'no_plate') else car['why']
+        why = None if car['why'] in (None, 'no_plate', 'street_record') else car['why']
         st = {'key': car['key'], 'index': car['index'], 'model': m['hash'] if m else None, 'why': why, 'words': None,
               'slots': {}}
         out[r['guid']] = st

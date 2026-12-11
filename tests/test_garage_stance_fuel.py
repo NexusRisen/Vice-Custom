@@ -171,6 +171,27 @@ class RealSaveRoundTrip(unittest.TestCase):
         self.assertEqual(p3['stance']['spacing_rear'], 0)
         self.assertEqual(p3['stance']['suspension_all'], 0)
 
+        # Street-record garage car (e.g. Thrax) supports Hood (bonnet), Exhaust flames (exhaust_vfx), Plate frame (plate_base), Plate design (plate_front_rear), and Plate text!
+        self.assertTrue(street.get('modEdit'), f"Expected street-record garage car {street['label']} to have modEdit=True")
+        self.assertTrue(street.get('plateEdit'), f"Expected street-record garage car {street['label']} to have plateEdit=True")
+        m_slots = {sl['slot']: sl for sl in info['mods']['models'][street['model']]}
+        mod_set = {}
+        for sname in ('bonnet', 'exhaust_vfx', 'plate_base', 'plate_front_rear'):
+            if sname in m_slots and m_slots[sname]['options']:
+                mod_set[sname] = m_slots[sname]['options'][0]
+        self.assertIn('exhaust_vfx', mod_set)
+        self.assertIn('plate_base', mod_set)
+        self.assertIn('plate_front_rear', mod_set)
+        out_m, _ = garage.apply(raw, {
+            'experimental': True,
+            'mods': [{'key': street['key'], 'set': mod_set}],
+            'plates': [{'key': street['key'], 'from': street.get('plate') or '', 'to': 'VIC  999'}],
+        })
+        st_after = next(v for v in garage.read(out_m)['vehicles'] if v['key'] == street['key'])
+        self.assertEqual(st_after['plate'], 'VIC  999')
+        for sname, ph in mod_set.items():
+            self.assertEqual(st_after['mods']['slots'][sname]['part'], ph)
+
 
 class ShowroomUIContract(unittest.TestCase):
     def test_icons_and_studio_markers_and_css(self):
