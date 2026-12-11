@@ -3,6 +3,20 @@
   const toastEl = document.getElementById('vc-sc-toast');
   let toastTimer = null;
 
+  // Automatic fallback to GTA VI Explorer renders if an uploaded thumbnail fails to load
+  document.querySelectorAll('img[data-fallback-src]').forEach((img) => {
+    const swap = () => {
+      const fb = img.getAttribute('data-fallback-src');
+      if (!fb || img.dataset.fbApplied) return;
+      img.dataset.fbApplied = '1';
+      img.setAttribute('referrerpolicy', 'no-referrer');
+      img.classList.add('is-explorer-fit');
+      img.src = fb;
+    };
+    img.addEventListener('error', swap, {once: true});
+    if (img.complete && img.naturalWidth === 0) swap();
+  });
+
   function showToast(msg) {
     if (!toastEl) return;
     toastEl.textContent = msg;

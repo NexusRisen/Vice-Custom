@@ -37,7 +37,7 @@ WHAT IT CHANGES (Lucia's inventory 0 in section d3f59a5e holds every vehicle and
   * the record (Vehicles section 7e56d644): a complete garage-form vehicle record built from garagestock.STOCK (native
     stock part lists from the SaveRift catalog, or shared community builds), a police look (garagepolice) or a donor
     record of the same model from garagedata.DONORS, without any tracker word (TRACKERS below), written as {id,
-    version 1, crc = zlib CRC-32 of the bytes, bytes}, with the plate the add names ("plate") or else Save Garage's own, "SAV  GAR" (see PLATES below), or none:
+    version 1, crc = zlib CRC-32 of the bytes, bytes}, with the plate the add names ("plate") or else Vice Custom's own, "VIC  CUS" (see PLATES below), or none:
     SaveKey 0 when no build exists or none is asked for. A record built here carries a number in its bytes 24-25
     (_record_number), as every record the game wrote does; a donor record keeps the game's;
   * stats: ownednow.<model>_base_spec true (every owned model reads true in game-written saves; nothing is bought, so
@@ -196,7 +196,7 @@ PLATES (how the game lays one out, and what a plate written here may be)
   A plate written here (plate_halves): the left and the right half with spaces between them ("NZT EST", or "NZT  EST"
   as read() shows it), or up to 6 characters without a space, split before the last 3 ("NZTEST"), or a block of 7 or 8
   ("PARTYGRL"); 1 to 3 characters left of the emblem and 1 to 3 right of it. A car the Garage adds with a record gets
-  DONOR_PLATE "SAV  GAR" (Save Garage) unless the add names a plate: garagedata.py's donor records hold "SGARAGE " as a
+  DONOR_PLATE "VIC  CUS" (Vice Custom) unless the add names a plate: garagedata.py's donor records hold "SGARAGE " as a
   template, and a plate is always written over it.
   PLATE WORD (6 Dec 2026, PS5 Pro, system software 14.40.00.05): a record's tag-1 word list can hold a plate_text word
   (slot a622a940, the game's 923 words are garageplates.PLATE_TEXT_WORDS, from the item database), each standing for a
@@ -1188,7 +1188,7 @@ PLATE_TAG, PLATE_LEN, PLATE_HALF = 7, 8, 3
 PLATE_GAP = PLATE_LEN - 2 * PLATE_HALF
 PLATE_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
 PLACEHOLDER = b'BOB  RU'
-DONOR_PLATE = 'SAV  GAR'
+DONOR_PLATE = 'VIC  CUS'
 _PLATE_BYTES = re.compile(rb'[A-Z0-9 ]{8}')
 _PLATE_TEXT = re.compile(r'([A-Z0-9]+)(?: +([A-Z0-9]+))?')    # a group, then maybe spaces and a second one
 # the cars whose plate can be changed (_plates' why): parked in a garage spot with the plate in a garage-form record

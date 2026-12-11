@@ -1,8 +1,8 @@
 """Plates in the Garage (engine/garage.py; built on NexusRisen's pull request #38 and HelloMoon-1's pull request #41):
 the record layout every game-written record has, the plate TLV and its two forms, the placeholder the game writes when
 it holds no plate, the plates a player may write and how they are laid out (two halves of up to 3 either side of the
-state emblem, a short half padded at its end, as the game writes its plates), the refusals, Save Garage's own plate
-SAV  GAR on a donor record and another plate instead, and the in-place change of a record's plate and CRC-32.
+state emblem, a short half padded at its end, as the game writes its plates), the refusals, Vice Custom's own plate
+VIC  CUS on a donor record and another plate instead, and the in-place change of a record's plate and CRC-32.
 Synthetic records only: the real saves are checked by the dev test."""
 import json
 import pathlib
@@ -164,10 +164,10 @@ class Plates(unittest.TestCase):
                 self.assertEqual(str(e.exception), 'plate_characters', c)
 
     def test_the_default_plate(self):
-        # Save Garage's own: 3 + 3 in the game's layout, letters only (so never one of the game's registrations, which
+        # Vice Custom's own: 3 + 3 in the game's layout, letters only (so never one of the game's registrations, which
         # are letter, letter, digit, digit, digit, letter), and not the donors' old SGARAGE
-        self.assertEqual(garage.DONOR_PLATE, 'SAV  GAR')
-        self.assertEqual(garage.DONOR_BYTES, b'SAV  GAR')
+        self.assertEqual(garage.DONOR_PLATE, 'VIC  CUS')
+        self.assertEqual(garage.DONOR_BYTES, b'VIC  CUS')
         self.assertEqual(garage.plate_bytes(garage.DONOR_PLATE), garage.DONOR_BYTES)
         self.assertEqual(garage.plate_text(garage.DONOR_BYTES), garage.DONOR_PLATE)
         self.assertTrue(garage.DONOR_BYTES[:3].isalpha() and garage.DONOR_BYTES[5:].isalpha() and garage.DONOR_BYTES[3:5] == b'  ')
@@ -180,9 +180,9 @@ class Plates(unittest.TestCase):
             form, off, p = garage.record_plate(tpl)
             self.assertEqual((form, p), ('garage', b'SGARAGE '))                 # the template's plate is never written
             raw0, crc0 = garage._donor_raw(d)
-            self.assertEqual(raw0, tpl[:off] + b'SAV  GAR' + tpl[off + 8:])
+            self.assertEqual(raw0, tpl[:off] + b'VIC  CUS' + tpl[off + 8:])
             self.assertEqual(crc0, zlib.crc32(raw0))
-            self.assertEqual(garage.record_plate(raw0), ('garage', off, b'SAV  GAR'))
+            self.assertEqual(garage.record_plate(raw0), ('garage', off, b'VIC  CUS'))
             raw, crc = garage._donor_raw(d, garage.plate_bytes('LUC 123'))
             self.assertEqual(raw, tpl[:off] + b'LUC  123' + tpl[off + 8:])
             self.assertEqual(crc, zlib.crc32(raw))

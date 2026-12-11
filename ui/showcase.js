@@ -119,6 +119,23 @@
       ctx.fillStyle = '#090d1e';
       ctx.fillRect(0, 0, w, h);
       ctx.drawImage(canvas, 0, 0, w, h);
+      // Reject blank / single-color WebGL frames so GTA VI Explorer or local vehicle art is used instead
+      try {
+        const px = ctx.getImageData(0, 0, w, h).data;
+        let minR = 255, maxR = 0, minG = 255, maxG = 0, minB = 255, maxB = 0;
+        const stepX = Math.max(1, Math.floor(w / 12));
+        const stepY = Math.max(1, Math.floor(h / 12));
+        for (let y = stepY; y < h - stepY; y += stepY) {
+          for (let x = stepX; x < w - stepX; x += stepX) {
+            const i = (y * w + x) * 4;
+            const r = px[i], g = px[i + 1], b = px[i + 2];
+            if (r < minR) minR = r; if (r > maxR) maxR = r;
+            if (g < minG) minG = g; if (g > maxG) maxG = g;
+            if (b < minB) minB = b; if (b > maxB) maxB = b;
+          }
+        }
+        if (Math.max(maxR - minR, maxG - minG, maxB - minB) < 12) return '';
+      } catch {}
       let data = out.toDataURL('image/webp', 0.82);
       if (!data.startsWith('data:image/webp') || data.length > 210000) {
         data = out.toDataURL('image/jpeg', 0.80);
@@ -271,9 +288,20 @@
       ? [meta.model_label || meta.model || 'Custom Vehicle', meta.plate ? `Plate ${meta.plate}` : ''].filter(Boolean).join(' · ')
       : `${Number(meta.piece_count || 0)} ${Number(meta.piece_count || 0) === 1 ? 'piece' : 'pieces'}`;
     const sensAttr = item.is_sensitive ? ' data-vc-sensitive="1"' : '';
-    const imgHtml = item.thumb_url
-      ? `<img src="${esc(item.thumb_url)}"${sensAttr} alt="${esc(item.title)}" loading="lazy" decoding="async">`
-      : `<div class="vc-sc-ph ${badgeCls}"><span>${esc(badge)}</span><small>${esc(sub)}</small></div>`;
+    const em = item.explorer_media || {};
+    const isExplorer = item.thumb_source === 'explorer' || (item.thumb_url && item.thumb_url.startsWith('https://six.mics.dev/'));
+    let imgHtml = '';
+    if (!isCar && item.thumb_source === 'explorer' && (em.explorer_char_url || (Array.isArray(em.garments) && em.garments.length))) {
+      const pieces = Array.isArray(em.garments) ? em.garments.slice(0, 4) : [];
+      imgHtml = `<div class="vc-sc-mlook ${badgeCls}${pieces.length ? ' has-pieces' : ''}">
+        ${em.explorer_char_url ? `<div class="vc-sc-mlook-char"><img src="${esc(em.explorer_char_url)}"${sensAttr} alt="${esc(item.title)}" referrerpolicy="no-referrer" loading="lazy" decoding="async"></div>` : ''}
+        ${pieces.length ? `<div class="vc-sc-mlook-grid">${pieces.map(p => `<div class="vc-sc-mlook-tile"><img src="${esc(p.url)}"${sensAttr} alt="${esc(p.name || 'Outfit piece')}" referrerpolicy="no-referrer" loading="lazy" decoding="async"></div>`).join('')}</div>` : ''}
+      </div>`;
+    } else if (item.thumb_url) {
+      imgHtml = `<img src="${esc(item.thumb_url)}" class="${isExplorer ? 'is-explorer' : ''}"${sensAttr}${isExplorer ? ' referrerpolicy="no-referrer"' : ''} alt="${esc(item.title)}" loading="lazy" decoding="async">`;
+    } else {
+      imgHtml = `<div class="vc-sc-ph ${badgeCls}"><span>${esc(badge)}</span><small>${esc(sub)}</small></div>`;
+    }
     const canSave = hooks.hasSave();
     const creator = item.creator || {};
     const tags = Array.isArray(item.tags) ? item.tags.slice(0, 4) : [];

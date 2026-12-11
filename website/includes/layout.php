@@ -31,7 +31,7 @@ function vc_render_head(array $opts = []): void
     $installerUrl = $latest['installer']['url'] ?? VC_GITHUB_RELEASES_URL;
     $macosUrl = $latest['macos']['url'] ?? VC_GITHUB_RELEASES_URL;
     $linuxUrl = $latest['linux']['url'] ?? VC_GITHUB_RELEASES_URL;
-    $assetV = $version . '.9';
+    $assetV = $version . '.10';
 
     $breadcrumbSchema = '';
     if (!empty($breadcrumbs)) {
@@ -198,7 +198,7 @@ function vc_render_footer(array $gh = [], string $active = ''): void
     $installerUrl = $latest['installer']['url'] ?? VC_GITHUB_RELEASES_URL;
     $macosUrl = $latest['macos']['url'] ?? VC_GITHUB_RELEASES_URL;
     $linuxUrl = $latest['linux']['url'] ?? VC_GITHUB_RELEASES_URL;
-    $assetV = $version . '.9';
+    $assetV = $version . '.10';
     $script = basename((string)($_SERVER['SCRIPT_NAME'] ?? 'index.php'));
     if ($active === '') {
         $active = match ($script) {

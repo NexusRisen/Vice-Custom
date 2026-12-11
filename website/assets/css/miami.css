@@ -2653,7 +2653,7 @@ code, pre {
 }
 
 
-/* ==================== COMMUNITY SHOWCASE (ACNH-STYLE CREATOR CODES) ==================== */
+/* ==================== COMMUNITY SHOWCASE & SHARE CODES ==================== */
 .vc-sc-hero {
   padding-top: 36px;
   padding-bottom: 72px;
@@ -2790,6 +2790,389 @@ code, pre {
 
 .vc-sc-media.is-sensitive:hover img {
   filter: none;
+}
+
+.vc-sc-detail-media.is-sensitive img {
+  filter: blur(18px);
+  transition: filter 0.25s ease;
+}
+
+.vc-sc-detail-media.is-sensitive:hover img {
+  filter: none;
+}
+
+/* GTA VI Explorer Visual Stages (Vehicles, Characters & Clothing Lookbooks) */
+.vc-sc-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 62%, rgba(28, 38, 82, 0.72), rgba(7, 10, 24, 0.98) 76%);
+}
+
+.vc-sc-stage.is-lg {
+  min-height: 380px;
+  aspect-ratio: 4 / 3;
+}
+
+.vc-sc-stage.is-car {
+  background:
+    radial-gradient(ellipse at 50% 82%, rgba(0, 240, 255, 0.24), transparent 58%),
+    radial-gradient(circle at 82% 16%, rgba(255, 46, 147, 0.16), transparent 48%),
+    linear-gradient(180deg, #0b1128 0%, #070a19 100%);
+  padding: 14px 16px 20px;
+}
+
+.vc-sc-stage.is-car::after {
+  content: "";
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  bottom: 11%;
+  height: 22px;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.78) 0%, transparent 72%);
+  pointer-events: none;
+}
+
+.vc-sc-stage.is-lucia {
+  background:
+    radial-gradient(circle at 22% 24%, rgba(255, 46, 147, 0.26), transparent 54%),
+    radial-gradient(circle at 82% 80%, rgba(0, 240, 255, 0.14), transparent 52%),
+    linear-gradient(160deg, #130b27 0%, #070a19 100%);
+}
+
+.vc-sc-stage.is-jason {
+  background:
+    radial-gradient(circle at 22% 24%, rgba(255, 168, 61, 0.26), transparent 54%),
+    radial-gradient(circle at 82% 80%, rgba(0, 240, 255, 0.14), transparent 52%),
+    linear-gradient(160deg, #161124 0%, #070a19 100%);
+}
+
+.vc-sc-stage-glow {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, transparent 45%, rgba(0, 0, 0, 0.35) 100%);
+  pointer-events: none;
+}
+
+.vc-sc-media img.vc-sc-car-img,
+.vc-sc-detail-media img.vc-sc-car-img,
+.vc-sc-stage img.vc-sc-car-img {
+  position: relative;
+  z-index: 1;
+  width: 92%;
+  height: 92%;
+  max-height: 100%;
+  object-fit: contain;
+  background: transparent;
+  filter: drop-shadow(0 14px 20px rgba(0, 0, 0, 0.65));
+  transition: transform 0.28s ease;
+}
+
+.vc-sc-card:hover .vc-sc-car-img,
+.vc-sc-preview-card:hover .vc-sc-car-img {
+  transform: scale(1.05) translateY(-2px);
+}
+
+.vc-sc-media img.is-explorer-fit {
+  object-fit: contain;
+  padding: 12px;
+  background: radial-gradient(circle at 50% 60%, rgba(0, 240, 255, 0.16), #070a19 75%);
+}
+
+.vc-sc-plate-float {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 2;
+  padding: 3px 9px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, #fff6fb 0%, #ffd5ea 52%, #bfefff 100%);
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  color: #161530;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: pre;
+}
+
+.vc-sc-source-pill {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  z-index: 2;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(7, 10, 24, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(8px);
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.78);
+  letter-spacing: 0.03em;
+}
+
+/* Outfit Lookbook Stage: Character Render + Real Clothing Piece Mosaic */
+.vc-sc-stage.is-outfit.has-pieces {
+  display: grid;
+  grid-template-columns: 44% 56%;
+  align-items: stretch;
+  padding: 10px;
+  gap: 8px;
+}
+
+.vc-sc-stage.is-outfit.is-solo {
+  padding: 14px;
+}
+
+.vc-sc-lb-char {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background: rgba(6, 9, 24, 0.52);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  overflow: hidden;
+  padding: 8px 4px 28px;
+}
+
+.vc-sc-stage.is-outfit.is-solo .vc-sc-lb-char {
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  border: 0;
+  padding: 6px 12px 34px;
+}
+
+.vc-sc-media img.vc-sc-char-model,
+.vc-sc-detail-media img.vc-sc-char-model,
+.vc-sc-stage img.vc-sc-char-model {
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  background: transparent;
+  filter: drop-shadow(0 10px 16px rgba(0, 0, 0, 0.55));
+}
+
+.vc-sc-char-chip {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px 3px 3px;
+  border-radius: 999px;
+  background: rgba(7, 10, 24, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #fff;
+  line-height: 1;
+}
+
+.vc-sc-char-chip img {
+  width: 22px !important;
+  height: 22px !important;
+  border-radius: 999px;
+  object-fit: cover !important;
+  flex-shrink: 0;
+}
+
+.vc-sc-lb-grid {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.vc-sc-lb-grid.count-1 {
+  grid-template-columns: 1fr;
+  grid-template-rows: 1fr;
+}
+
+.vc-sc-lb-grid.count-2 {
+  grid-template-columns: 1fr;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+}
+
+.vc-sc-stage.is-lg .vc-sc-lb-grid.count-5,
+.vc-sc-stage.is-lg .vc-sc-lb-grid.count-6 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+}
+
+.vc-sc-lb-tile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px;
+  border-radius: 10px;
+  background: rgba(6, 10, 26, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.vc-sc-media .vc-sc-lb-tile img,
+.vc-sc-detail-media .vc-sc-lb-tile img,
+.vc-sc-stage .vc-sc-lb-tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: transparent;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.5));
+}
+
+/* Detail Outfit Visual Piece Breakdown */
+.vc-sc-piece-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 10px;
+}
+
+.vc-sc-piece-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 12px;
+  background: rgba(6, 9, 24, 0.76);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  text-align: center;
+}
+
+.vc-sc-piece-card img {
+  width: 68px;
+  height: 68px;
+  object-fit: contain;
+  background: transparent;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.5));
+}
+
+.vc-sc-piece-card span {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-soft);
+  line-height: 1.2;
+  word-break: break-word;
+}
+
+/* Explorer Preview Strip (Showcase Page + Homepage Callout) */
+.vc-sc-preview-band {
+  margin-top: 38px;
+}
+
+.vc-sc-preview-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.vc-sc-preview-head h3 {
+  margin: 4px 0 0;
+  font-family: 'Archivo', sans-serif;
+  font-size: 1.35rem;
+}
+
+.vc-sc-preview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 16px;
+}
+
+.vc-home-sc-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 24px;
+  padding-top: 22px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.vc-sc-preview-card {
+  display: flex;
+  flex-direction: column;
+  text-decoration: none;
+  color: inherit;
+  border-radius: 16px;
+  overflow: hidden;
+  background: rgba(7, 10, 24, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.vc-sc-preview-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--border-cyan);
+}
+
+.vc-sc-preview-card .vc-sc-stage {
+  aspect-ratio: 4 / 3;
+}
+
+.vc-sc-preview-foot {
+  padding: 11px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.vc-sc-preview-foot strong {
+  font-family: 'Archivo', sans-serif;
+  font-size: 0.94rem;
+  color: #fff;
+}
+
+.vc-sc-preview-foot span {
+  font-size: 0.78rem;
+}
+
+.vc-sc-explorer-credit {
+  margin: 30px 0 0;
+  text-align: center;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.vc-sc-explorer-credit a {
+  color: var(--cyan);
+  text-decoration: none;
+}
+
+.vc-sc-explorer-credit a:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 980px) {
+  .vc-home-sc-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .vc-home-sc-strip {
+    grid-template-columns: 1fr;
+  }
+  .vc-sc-stage.is-lg {
+    min-height: 270px;
+  }
 }
 
 .vc-sc-sens-tag {

@@ -267,7 +267,7 @@ export class Viewer {
     this.quality = quality === 'simple' || quality === 'web' ? quality : quality !== 'hd' && lowEnd() ? 'web' : 'hd';
     let renderer;
     try {
-      renderer = new THREE.WebGLRenderer({antialias: this.quality !== 'simple', alpha: true, powerPreference: this.quality === 'hd' ? 'default' : 'low-power'});
+      renderer = new THREE.WebGLRenderer({antialias: this.quality !== 'simple', alpha: true, preserveDrawingBuffer: true, powerPreference: this.quality === 'hd' ? 'default' : 'low-power'});
     } catch (e) { throw new ModelError('webgl', String(e?.message || e)); }
     if (!renderer.getContext()) throw new ModelError('webgl');
     // a driver that draws in software: Simple, unless the player picked a quality themselves

@@ -11570,7 +11570,7 @@
   // (the game drops a plate whose last position is blank; #161). More than 3 in the right box makes one block of 7 or 8
   // with the left box, across the emblem and ending at position 8 (PLATE BLOCK: PAR + TYGRL is PARTYGRL). Built on
   // NexusRisen's pull request #38 and HelloMoon-1's #41
-  const GA_HALF = 3, GA_GAP = 2, GA_DONOR = 'SAV  GAR';                // garage.py's PLATE_HALF, PLATE_GAP and DONOR_PLATE
+  const GA_HALF = 3, GA_GAP = 2, GA_DONOR = 'VIC  CUS';                // garage.py's PLATE_HALF, PLATE_GAP and DONOR_PLATE
   const GA_LEN = 2 * GA_HALF + GA_GAP;
   const gaLay = (l, r) => r.length > GA_HALF ? (l + r).padStart(GA_LEN)                                // the plate's 8 positions
     : l.padEnd(GA_HALF) + ' '.repeat(GA_GAP) + r.padStart(GA_HALF);
@@ -11607,7 +11607,7 @@
   // a plate field: the two halves, the emblem between them, and the plate as the game will show it. A parked car's
   // (garage.py can change it where read() says plateEdit: a car in a garage spot whose record holds its plate) shows its
   // plate, its halves in the fields when the plate is in the game's layout; the change goes in the draft as {key, from,
-  // to} by the car's record id. A car the Garage adds with a record gets Save Garage's SAV  GAR, or the plate written here
+  // to} by the car's record id. A car the Garage adds with a record gets Vice Custom's VIC  CUS, or the plate written here
   function gaPlateField(o) {
     const {id, data, l, r, pic, describe, hold = ''} = o;
     const half = (side, value, label, ph) => `<label><span class="vh">${label}</span><input type="text" id="${id}-${side}" ${data} data-half="${side}" value="${esc(value)}"
@@ -13380,7 +13380,7 @@
         const plateDesignName = pv ? vcPlateDesignOf(s.file, pv) : '';
         const plateSlots = (slots || []).filter(sl => GE_RAIL_SLOTS.plate.includes(sl.slot));
         inspBody = `<div class="vc-plate-hero-box">
-            ${vcPlateBadge(curPlateText || 'SAV  GAR', plateDesignName, 'hero', pv?.key || '', pedited)}
+            ${vcPlateBadge(curPlateText || 'VIC  CUS', plateDesignName, 'hero', pv?.key || '', pedited)}
             <span class="vc-plate-design-lbl">${esc(plateDesignName || 'Leonida Flamingo (Default)')}</span>
           </div>
           ${pv ? `<div class="vc-insp-grp vc-plate-ctl-box">
@@ -14134,7 +14134,7 @@
   }
   // a plate typed into its halves: capitals, as the game writes them; a space, or the third character typed at the end
   // of the left half, goes on to the right half. Halves garage.py takes go in the draft at once (the save's own plate,
-  // or nothing typed: no change for a parked car; nothing typed: Save Garage's SAV  GAR for a car added), and the plate
+  // or nothing typed: no change for a parked car; nothing typed: Vice Custom's VIC  CUS for a car added), and the plate
   // the game will show follows them; anything else shows why and waits. Leaving the plate (not for its other half) puts
   // the last good plate back. Nothing else on the page is drawn again, so the keyboard stays where it is
   const gaPlateHalves = el => { const box = el.closest('.ga-plate'); return box ? [box, ...box.querySelectorAll('input[data-half]')] : []; };
@@ -14197,7 +14197,7 @@
       for (const elLive of $$(`[data-vc-plate-live="${CSS.escape(v.key)}"]`)) {
         const isHero = elLive.classList.contains('vc-plate--hero');
         const tmp = document.createElement('div');
-        tmp.innerHTML = vcPlateBadge(liveText || 'SAV  GAR', liveDesign, isHero ? 'hero' : 'mini', v.key, !!g.plates[v.key]);
+        tmp.innerHTML = vcPlateBadge(liveText || 'VIC  CUS', liveDesign, isHero ? 'hero' : 'mini', v.key, !!g.plates[v.key]);
         if (tmp.firstElementChild) elLive.replaceWith(tmp.firstElementChild);
       }
       const rst = document.getElementById('ga-plate-reset-' + v.key);

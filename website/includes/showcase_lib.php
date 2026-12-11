@@ -8,6 +8,7 @@ declare(strict_types=1);
  */
 
 require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/explorer_art.php';
 
 // Unambiguous alphabet: excludes 0/O, 1/I/L so players never misread codes on stream or Discord
 define('VC_CODE_ALPHABET', 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789');
@@ -346,6 +347,12 @@ function vc_save_thumbnail(string $shareCode, string $dataUri): string
                 imagesavealpha($dst, true);
             }
 
+            // Reject solid-color / blank WebGL canvas captures so Explorer art shows instead
+            if (vc_is_blank_gd_image($dst)) {
+                imagedestroy($dst);
+                return '';
+            }
+
             if (function_exists('imagewebp')) {
                 $target = VC_UPLOAD_DIR . DIRECTORY_SEPARATOR . $safeName . '.webp';
                 if (@imagewebp($dst, $target, 82)) {
@@ -437,23 +444,38 @@ function vc_format_share_row(array $row, bool $includePayload = true, bool $like
         }
     }
     $tags = array_values(array_filter(explode(',', (string)($row['tags'] ?? ''))));
-    $thumbUrl = '';
     $tp = (string)($row['thumb_path'] ?? '');
-    if ($tp !== '' && str_starts_with($tp, '/uploads/showcase/')) {
-        $thumbUrl = VC_BASE_URL . $tp;
-    }
+    $itemStub = [
+        'kind'       => (string)$row['kind'],
+        'character'  => (string)($row['character_name'] ?? ''),
+        'title'      => (string)$row['title'],
+        'meta'       => $meta,
+        'thumb_path' => $tp,
+        'payload'    => (string)($row['payload'] ?? ''),
+    ];
+    $media = vc_showcase_resolve_media($itemStub);
+    $thumbUrl = (string)($media['abs_url'] ?? '');
+    $effectiveThumbPath = ($media['source'] ?? '') === 'upload' ? $tp : '';
 
     $out = [
-        'share_code'   => (string)$row['share_code'],
-        'kind'         => (string)$row['kind'],
-        'character'    => (string)($row['character_name'] ?? ''),
-        'title'        => (string)$row['title'],
-        'description'  => (string)($row['description'] ?? ''),
-        'tags'         => $tags,
-        'meta'         => $meta,
-        'thumb_path'   => $tp,
-        'thumb_url'    => $thumbUrl,
-        'is_sensitive' => (bool)((int)($row['is_sensitive'] ?? 0)),
+        'share_code'     => (string)$row['share_code'],
+        'kind'           => (string)$row['kind'],
+        'character'      => (string)($row['character_name'] ?? ''),
+        'title'          => (string)$row['title'],
+        'description'    => (string)($row['description'] ?? ''),
+        'tags'           => $tags,
+        'meta'           => $meta,
+        'thumb_path'     => $effectiveThumbPath,
+        'thumb_url'      => $thumbUrl,
+        'thumb_source'   => (string)($media['source'] ?? 'explorer'),
+        'explorer_media' => [
+            'mode'              => (string)($media['mode'] ?? ''),
+            'fallback_url'      => (string)($media['fallback_url'] ?? ''),
+            'avatar_url'        => (string)($media['avatar_url'] ?? ''),
+            'explorer_char_url' => (string)($media['explorer_char_url'] ?? ''),
+            'garments'          => array_slice(is_array($media['garments'] ?? null) ? $media['garments'] : [], 0, 8),
+        ],
+        'is_sensitive'   => (bool)((int)($row['is_sensitive'] ?? 0)),
         'downloads'    => (int)($row['downloads'] ?? 0),
         'likes'        => (int)($row['likes'] ?? 0),
         'liked'        => $likedByMe,
