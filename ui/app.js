@@ -3215,8 +3215,11 @@
       for (const c of (det.consumables?.characters || [])) {
         if (c.problem) continue;
         let room = Math.max(0, (c.itemsFree ?? 0) - missingAmmoRows(s.file, c.key));
-        const ids = (c.consumables || []).filter(x => x.state === 'raise' || (x.state === 'add' && room-- > 0)).map(x => x.id);
-        if (ids.length) d.consumables[c.key] = ids;
+        const map = {};
+        for (const x of (c.consumables || [])) {
+          if (x.state === 'raise' || (x.state === 'add' && room-- > 0)) map[x.id] = x.max;
+        }
+        if (Object.keys(map).length) d.consumables[c.key] = map;
       }
     };
 
@@ -3412,7 +3415,10 @@
     if (a.world) d.world = JSON.parse(JSON.stringify(a.world));
     if (a.completion) d.completion = JSON.parse(JSON.stringify(a.completion));
     if (a.guns) d.guns = JSON.parse(JSON.stringify(a.guns));
-    for (const [who, ids] of Object.entries(a.consumables || {})) if (Array.isArray(ids) && ids.length) d.consumables[who] = [...ids];
+    for (const [who, val] of Object.entries(a.consumables || {})) {
+      if (Array.isArray(val) && val.length) d.consumables[who] = [...val];
+      else if (val && typeof val === 'object' && Object.keys(val).length) d.consumables[who] = {...val};
+    }
     for (const [who, ids] of Object.entries(a.missingAmmo || {})) if (Array.isArray(ids) && ids.length) d.missingAmmo[who] = [...ids];
     for (const [who, v] of Object.entries(a.outfits || {})) { const w = ofWho(v); if (w.add.length || w.clear.length) d.outfits[who] = ofShape(w); }
     for (const c of a.raw || []) d.raw[rawKey(c.section, c.path)] = c;
@@ -3515,7 +3521,8 @@
   // (1.55.0: phone contacts count one per contact put back or added)
   const worldCount = w => Object.entries(w || {}).reduce((n, [k, v]) => n + (k === 'lucia' || k === 'jason' ? Object.keys(v || {}).length
     : k === 'levels' || k === 'growth' ? Object.values(v || {}).reduce((m, c) => m + Object.keys(c || {}).length, 0)
-    : k === 'contacts' ? (v?.restore || []).length + (v?.add || []).length : 1), 0);
+    : k === 'contacts' ? (v?.restore || []).length + (v?.add || []).length
+    : k === 'fog' && Array.isArray(v?.regions) ? v.regions.length : 1), 0);
   // guns to add, copy or remove: {lucia?: [ids], jason?: [ids], experimental?: {...}, copy?: {...}, remove?: {...}}
   const gunPicksOf = (g, who) => [...(Array.isArray(g?.[who]) ? g[who] : []),
     ...(Array.isArray(g?.experimental?.[who]) ? g.experimental[who] : []),
@@ -3565,10 +3572,19 @@
   // alone makes the save dirty and shows Save edits (they were left out here, and the bar said "Edits saved" instead)
   const rmKey = r => (r?.remove || []).map(p => `${p.owner}:${p.item}`).sort().join(',');
   const rcKey = r => [...(r?.all || [])].sort().join(',') + '/' + rmKey(r);    // Remove owned clothing ({all, remove}), the same way
+  const consSig = c => {
+    const out = {};
+    for (const w of ['lucia', 'jason']) {
+      const v = c?.[w];
+      if (Array.isArray(v) && v.length) out[w] = [...v].sort();
+      else if (v && typeof v === 'object' && Object.keys(v).length) out[w] = v;
+    }
+    return stable(out);
+  };
   const norm = e => JSON.stringify(['money', 'ammo', 'stats'].map(k => (e?.[k] || []).map(c => [c.inv, c.idx, c.group, c.row, c.newValue]).sort())) + worldKey(e?.world)
     + JSON.stringify((e?.raw || []).map(c => [rawKey(c.section, c.path), c.newValue]).sort()) + worldKey(e?.completion) + gunsKey(e?.guns) + '|' + itemsKey(e?.items) + '|' + rmKey(e?.removeItems) + '|' + rcKey(e?.removeClothing) + '|' + gaSig(e?.garage)
     + '|' + stable(shEdit(e?.storyHair)) + '|' + ttKey(e) + '|' + stable(bbEdit(e?.barber)) + '|' + stable(msEdit(e?.magazineStyles))
-    + '|' + gunsKey(e?.consumables) + '|' + gunsKey(e?.missingAmmo) + '|' + ofKey(e?.outfits) + '|' + stable(eqEdit(e?.equip)) + '|' + stable(oeEdit(e?.outfitEditor)) + '|' + (e?.fixVariants === true ? 'v' : '') + '|' + [...(e?.fixInventory?.characters || [])].sort().join(',');          // consumables' and missing ammo's picks have the guns' shape {who: [ids]}; outfits add {who: {add, clear}}
+    + '|' + consSig(e?.consumables) + '|' + gunsKey(e?.missingAmmo) + '|' + ofKey(e?.outfits) + '|' + stable(eqEdit(e?.equip)) + '|' + stable(oeEdit(e?.outfitEditor)) + '|' + (e?.fixVariants === true ? 'v' : '') + '|' + [...(e?.fixInventory?.characters || [])].sort().join(',');          // consumables accept {who: {id: qty}} or {who: [ids]}; missing ammo uses {who: [ids]}
   const dirty = s => norm(draftList(draftOf(s.file))) !== norm(s.applied);
 
   // ---- unsaved edits kept across a restart (1.53.0, sv3; engine/drafts.py). Each save's draft goes to Save Garage's
@@ -4201,8 +4217,11 @@
     const ammoLeft = toFill(0) + toFill(1);
 
     const C = d.consumables, cPicks = draftOf(s.file).consumables || {};
-    const consOpenList = (C?.characters || []).filter(c => !c.problem).flatMap(c => c.consumables.filter(consOpen).map(x => [c.key, x.id]));
-    const consLeft = consOpenList.filter(([who, id]) => !(cPicks[who] || []).includes(id)).length;
+    const consOpenList = (C?.characters || []).filter(c => !c.problem).flatMap(c => c.consumables.filter(consOpen).map(x => [c.key, x]));
+    const consLeft = consOpenList.filter(([who, x]) => {
+      const m = consWhoMap(cPicks[who], [x]);
+      return (x.id in m ? m[x.id] : x.value) < x.max;
+    }).length;
 
     const G = d.guns, gPicks = draftOf(s.file).guns || {};
     const luciaHeld = G?.characters?.find(c => c.key === 'lucia')?.held?.length ?? (d.weapons || []).filter(w => w.inv === 0).length;
@@ -4331,45 +4350,57 @@
     next?.focus({preventScroll: true});
   }
 
-  // ---- consumables (issue #44): Adrenaline, Zombix, Cigarettes and the Macizo Cigar, each to the most a character carries
-  // (consumables.py). Picks are {lucia: [ids], jason: [ids]}, each id one change; the names are the game's, never translated
-  const consCount = c => Object.values(c || {}).reduce((n, v) => n + (Array.isArray(v) ? v.length : 0), 0);
-  const consOpen = x => x.state === 'add' || x.state === 'raise';           // what Max still changes: a row to add, or one to raise
-  // a character's picks that add a row, and whether one more may: each takes an inventory slot, up to the free ones
-  const consAdds = (c, ids) => c.consumables.filter(x => x.state === 'add' && ids.has(x.id)).length;
-  // the rows a character's picks add (once the Ammo tab has read the save), for the size and slot figures of the
-  // Wardrobe and Garage sections: about 60 bytes each in game-written saves; a row raised in place adds none
+  // ---- consumables: official GTA VI in-game names (Zombix, Adrenaline, Cigarettes, Macizo Cigar, Driip Vape,
+  // Coke Baggie, Joint, Vitality Manifestick, Pure Manifestick + 5 experimental pocket items) with 0..max custom qty
+  const consCount = c => Object.values(c || {}).reduce((n, v) => n + (Array.isArray(v) ? v.length : v && typeof v === 'object' ? Object.keys(v).length : 0), 0);
+  const consOpen = x => x.state === 'add' || x.state === 'raise';
+  const consAllOf = c => [...(c?.consumables || []), ...(c?.experimental || [])];
+  const consWhoMap = (v, list = []) => {
+    const out = {};
+    if (Array.isArray(v)) {
+      const byId = new Map(list.map(x => [x.id, x]));
+      for (const id of v) out[id] = byId.get(id)?.max ?? 1;
+    } else if (v && typeof v === 'object') {
+      for (const [id, q] of Object.entries(v)) if (typeof q === 'number' && !Number.isNaN(q)) out[id] = q;
+    }
+    return out;
+  };
+  const consAdds = (c, map) => consAllOf(c).filter(x => x.state === 'add' && (map[x.id] ?? 0) > 0).length;
   const CONS_ROW_BYTES = 60;
   const consRows = (file, who) => {
     const c = S.detail[file]?.consumables?.characters?.find(x => x.key === who);
-    return c && !c.problem ? consAdds(c, new Set(draftOf(file).consumables?.[who] || [])) : 0;
+    return c && !c.problem ? consAdds(c, consWhoMap(draftOf(file).consumables?.[who], consAllOf(c))) : 0;
   };
   function consumablesSection(s, d, embedded = false) {
     const C = d.consumables, picks = draftOf(s.file).consumables || {};
-    const open = (C?.characters || []).filter(c => !c.problem).flatMap(c => c.consumables.filter(consOpen).map(x => [c.key, x.id]));
-    const left = open.filter(([who, id]) => !(picks[who] || []).includes(id)).length;
+    const open = (C?.characters || []).filter(c => !c.problem).flatMap(c => c.consumables.filter(consOpen).map(x => [c.key, x]));
+    const left = open.filter(([who, x]) => {
+      const m = consWhoMap(picks[who], [x]);
+      return (x.id in m ? m[x.id] : x.value) < x.max;
+    }).length;
     const status = c => {
       if (c.problem) return 'Can’t be read';
-      const mine = new Set(picks[c.key] || []), n = c.consumables.filter(x => consOpen(x) && !mine.has(x.id)).length;
+      const mine = consWhoMap(picks[c.key], consAllOf(c));
+      const n = c.consumables.filter(x => (x.id in mine ? mine[x.id] : x.value) < x.max).length;
       return !n ? 'All maxed out' : n === 1 ? '1 item ready to fill' : `${nf.format(n)} items ready to fill`;
     };
     const isAllFull = c => {
       if (c.problem) return false;
-      const mine = new Set(picks[c.key] || []);
-      return c.consumables.filter(x => consOpen(x) && !mine.has(x.id)).length === 0;
+      const mine = consWhoMap(picks[c.key], consAllOf(c));
+      return c.consumables.filter(x => (x.id in mine ? mine[x.id] : x.value) < x.max).length === 0;
     };
-    const aboutFold = `<details class="wd3-fold" data-keep="mg3AboutCons" ${S.keep.mg3AboutCons ? 'open' : ''}><summary>${ic('chevron-down')}<span>How filling consumables works</span></summary><div class="wd3-fold-body">
-            <p>Fills Lucia’s and Jason’s consumables to the most a character can carry. The save keeps no limit for them, so the most is the highest amount the game has been seen to save, on three different consoles.</p>
-            <p>If a character has none of one, it is added, which takes one inventory slot. The Driip Vape, the Joint and the two Manifesticks are included alongside Adrenaline, Zombix, Cigarettes and the Macizo Cigar. The Coke Baggie isn’t offered yet (its item isn’t in the names). Tested on a PS5 for Lucia’s Adrenaline and Zombix; the rest take the same route but haven’t been checked yet.</p>
+    const aboutFold = `<details class="wd3-fold" data-keep="mg3AboutCons" ${S.keep.mg3AboutCons ? 'open' : ''}><summary>${ic('chevron-down')}<span>How pocket consumables work</span></summary><div class="wd3-fold-body">
+            <p>Set exact pocket amounts (0 to pouch max) or hit Max for Lucia and Jason. Uses official GTA VI in-game names from catalog_sp: Zombix (health pills, 0-5), Adrenaline (orange vial, 0-3), Cigarettes (0-40), Macizo Cigar (0-3), Driip Vape (0-3), Coke Baggie (0-5), Joint (0-3), Vitality Manifestick (0-5), and Pure Manifestick (0-5).</p>
+            <p>Adding an item a character does not carry yet takes 1 inventory slot; setting an owned item to 0 cleanly removes its pocket row. Five extra experimental pocket items from catalog_sp (Trauma Kit, First Aid Kit, Energy Bar, Veterinary Pills, Pet Snacks x10) are tucked under Experimental below and are never included in Fill all.</p>
           </div></details>`;
     const banner = embedded
-      ? `<div class="vc-arm-card-h vc-cons-subhead"><div><h3>Pocket Consumables ${riskTag('caution')}</h3><p class="vc-arm-sub">Adrenaline, Zombix, Cigarettes, Macizo Cigar, Driip Vape, Joint &amp; Manifesticks.</p>${aboutFold}</div>
+      ? `<div class="vc-arm-card-h vc-cons-subhead"><div><h3>Pocket Consumables ${riskTag('tested')}</h3><p class="vc-arm-sub">Zombix, Adrenaline, Cigarettes, Macizo Cigar, Driip Vape, Coke Baggie, Joint &amp; Manifesticks (0 to max).</p>${aboutFold}</div>
           ${C ? `<div class="vc-arm-card-acts"><button class="btn small primary" data-act="cons-all" ${left ? '' : 'disabled'}>${ic('health')}Fill all consumables</button>
             <button class="btn small quiet" data-act="cons-none" ${consCount(picks) ? '' : 'disabled'}>Clear</button></div>` : ''}</div>`
       : `<header class="vc-studio-banner vc-cons-banner">
         <div class="vc-sb-main">
-          <div class="vc-sb-title"><h2>Consumables</h2>${riskTag('caution')}</div>
-          <p class="vc-sb-lead">Stock up pocket boosters like Adrenaline, Zombix, Cigarettes, Macizo Cigar, Driip Vape and Manifesticks.</p>
+          <div class="vc-sb-title"><h2>Consumables</h2>${riskTag('tested')}</div>
+          <p class="vc-sb-lead">Dial exact pocket quantities (0 to pouch max) for Zombix, Adrenaline, Cigarettes, Macizo Cigar, Driip Vape, Coke Baggie, Joint and Manifesticks.</p>
           ${aboutFold}
         </div>
         ${C ? `<div class="vc-sb-right">
@@ -4378,47 +4409,94 @@
         </div>` : ''}
       </header>`;
     if (!C) return `<div class="group consumables mg3 mg3-cons" id="consumables">${banner}<div class="callout">This part of the save can’t be read yet.</div></div>`;
+    const renderItem = (c, mine, room, x) => {
+      const edited = Object.prototype.hasOwnProperty.call(mine, x.id);
+      const id = `cons-${c.key}-${x.id}`;
+      const now = edited ? mine[x.id] : x.value;
+      const atMax = now >= x.max;
+      const needsSlot = x.state === 'add' && !edited && room < 1;
+      const hint = x.hint ? `<span class="vc-cons-hint">${esc(x.hint)}</span>` : '';
+      const btn = (act, text, cls, off) => `<button class="btn small${cls}" id="${id}-b" data-act="${act}" data-who="${c.key}" data-id="${x.id}" aria-labelledby="${id}-b ${id}-n cons-who-${c.key}" ${off ? 'disabled' : ''}>${text}</button>`;
+      const maxBtn = atMax && !edited
+        ? '<span class="cons-done">Maxed</span>'
+        : atMax && edited
+          ? btn('cons-undo', 'Undo', ' quiet', false)
+          : btn('cons-max', 'Max', '', needsSlot);
+      const undoBtn = edited && !atMax ? btn('cons-undo', 'Undo', ' quiet', false) : '';
+      return `<li class="${edited ? 'on' : ''}${!edited && atMax ? ' is-maxed' : ''}">
+        <span class="nm" id="${id}-n" data-no-i18n>${esc(x.label)}${hint}</span>
+        <span class="mg3-bar" aria-hidden="true"><i style="--f: ${x.max ? Math.min(1, now / x.max).toFixed(3) : 0}"></i></span>
+        <span class="vc-cons-ctl">
+          <input type="number" class="vc-cons-qty" min="0" max="${x.max}" step="1" value="${now}" data-cons-qty data-who="${c.key}" data-id="${x.id}" aria-label="${esc(`${x.label} quantity (0 to ${x.max})`)}" ${needsSlot ? 'disabled' : ''}>
+          <span class="vc-cons-of">/ ${nf.format(x.max)}</span>
+          ${maxBtn}${undoBtn}
+        </span>
+        <span class="was">${edited ? `was ${nf.format(x.value)}` : ''}</span></li>`;
+    };
     const rows = C.characters.map(c => {
       const who = `<span id="cons-who-${c.key}">${person(c.key, c.name)}</span>`;
       if (c.problem) return `<section class="mg3-who consfield vc-cons-card vc-cons-card--${c.key}"><div class="vc-armory-who-h"><h3>${who}</h3></div>${mg3Problem('cons-read', esc(ERR['save_' + c.problem] || ERR.save_layout_changed), '')}</section>`;
-      const mine = new Set(picks[c.key] || []), room = (c.itemsFree ?? 0) - consAdds(c, mine) - missingAmmoRows(s.file, c.key);
-      const blocked = room < 1 && c.consumables.some(x => x.state === 'add' && !mine.has(x.id));
-      const items = c.consumables.map(x => {
-        const on = mine.has(x.id), id = `cons-${c.key}-${x.id}`, now = on ? x.max : x.value;
-        const btn = (act, text, cls, off) => `<button class="btn small${cls}" id="${id}-b" data-act="${act}" data-who="${c.key}" data-id="${x.id}" aria-labelledby="${id}-b ${id}-n cons-who-${c.key}" ${off ? 'disabled' : ''}>${text}</button>`;
-        const ctl = on ? btn('cons-undo', 'Undo', ' quiet') : consOpen(x) ? btn('cons-max', 'Max', '', x.state === 'add' && room < 1) : '<span class="cons-done">Maxed out</span>';
-        return `<li class="${on ? 'on' : ''}${!on && !consOpen(x) ? ' is-maxed' : ''}"><span class="nm" id="${id}-n" data-no-i18n>${esc(x.label)}</span>
-          <span class="mg3-bar" aria-hidden="true"><i style="--f: ${x.max ? Math.min(1, now / x.max).toFixed(3) : 0}"></i></span>
-          <span class="n">${nf.format(now)} of ${nf.format(x.max)}</span><span class="was">${on ? `was ${nf.format(x.value)}` : ''}</span>${ctl}</li>`;
-      }).join('');
+      const all = consAllOf(c), mine = consWhoMap(picks[c.key], all);
+      const room = (c.itemsFree ?? 0) - consAdds(c, mine) - missingAmmoRows(s.file, c.key);
+      const blocked = room < 1 && c.consumables.some(x => x.state === 'add' && !(x.id in mine));
+      const itemsHtml = c.consumables.map(x => renderItem(c, mine, room, x)).join('');
+      const expList = c.experimental || [];
+      const expEdited = expList.filter(x => x.id in mine).length;
+      const expBlock = expList.length
+        ? `<details class="vc-cons-exp" data-keep="consExp_${c.key}" ${S.keep[`consExp_${c.key}`] || expEdited ? 'open' : ''}>
+            <summary>${ic('chevron-down')}<span>Experimental pocket items (${expList.length})${expEdited ? ` · ${expEdited} queued` : ''}</span>${riskTag('experimental')}</summary>
+            <p class="note vc-cons-exp-note">In GTA VI’s item catalog but never seen in a game-only save yet. Not included in Fill all consumables.</p>
+            <ul class="cons" aria-label="Experimental pocket items">${expList.map(x => renderItem(c, mine, room, x)).join('')}</ul>
+          </details>` : '';
       const pb = blocked ? mg3Problem('cons-room', 'This character has no free inventory slots left, so items they have none of can’t be added.',
         'Undo another pick here or under Missing ammo on the Guns and ammo page.') : '';
       return `<section class="mg3-who consfield vc-cons-card vc-cons-card--${c.key}" aria-labelledby="cons-who-${c.key}">
         <div class="vc-armory-who-h"><div class="vc-armory-who-l"><h3>${who}</h3><span class="vc-armory-pill${isAllFull(c) ? ' is-ok' : ''}">${status(c)}</span></div></div>
-        ${pb}<ul class="cons" aria-labelledby="cons-who-${c.key}">${items}</ul></section>`;
+        ${pb}<ul class="cons" aria-labelledby="cons-who-${c.key}">${itemsHtml}</ul>${expBlock}</section>`;
     }).join('');
     return `<div class="group consumables mg3 mg3-cons" id="consumables">${banner}<div class="mg3-cons-list vc-cons-grid">${rows}</div></div>`;
   }
-  // Max on one consumable, its Undo, Fill all consumables (every one both characters can take, adds as far as the free
-  // inventory slots go) and Clear
+  function onConsQty(el) {
+    const s = slotOf(S.slot), d = draftOf(s.file), C = S.detail[s.file]?.consumables;
+    const who = el.dataset.who, id = el.dataset.id;
+    const ch = C?.characters?.find(c => c.key === who);
+    const item = ch && consAllOf(ch).find(x => x.id === id);
+    if (!item) return;
+    let q = parseInt(el.value, 10);
+    if (Number.isNaN(q)) q = item.value;
+    q = Math.max(0, Math.min(item.max, q));
+    el.value = String(q);
+    d.consumables ||= {};
+    const cur = consWhoMap(d.consumables[who], consAllOf(ch));
+    if (q === item.value) delete cur[id];
+    else cur[id] = q;
+    if (Object.keys(cur).length) d.consumables[who] = cur; else delete d.consumables[who];
+    S.mainKey = ''; renderMain(); renderPending(); renderCounts();
+  }
   function onCons(a, b) {
     const s = slotOf(S.slot), d = draftOf(s.file), C = S.detail[s.file]?.consumables;
     d.consumables ||= {};
     if (a === 'cons-all') {
       for (const c of C?.characters || []) {
         if (c.problem) continue;
-        let room = Math.max(0, (c.itemsFree ?? 0) - missingAmmoRows(s.file, c.key));
-        const ids = c.consumables.filter(x => x.state === 'raise' || (x.state === 'add' && room-- > 0)).map(x => x.id);
-        if (ids.length) d.consumables[c.key] = ids; else delete d.consumables[c.key];
+        const cur = consWhoMap(d.consumables[c.key], consAllOf(c));
+        let room = Math.max(0, (c.itemsFree ?? 0) - missingAmmoRows(s.file, c.key) - consAdds(c, cur));
+        for (const x of c.consumables) {
+          if (x.value >= x.max) { delete cur[x.id]; continue; }
+          if (x.state === 'raise' || x.id in cur || (x.state === 'add' && room-- > 0)) cur[x.id] = x.max;
+        }
+        if (Object.keys(cur).length) d.consumables[c.key] = cur; else delete d.consumables[c.key];
       }
     } else if (a === 'cons-none') d.consumables = {};
     else {
-      const who = b.dataset.who, cur = new Set(d.consumables[who] || []);
-      if (a === 'cons-max') cur.add(b.dataset.id); else cur.delete(b.dataset.id);
-      if (cur.size) d.consumables[who] = [...cur]; else delete d.consumables[who];
+      const who = b.dataset.who, id = b.dataset.id;
+      const ch = C?.characters?.find(c => c.key === who);
+      const item = ch && consAllOf(ch).find(x => x.id === id);
+      const cur = consWhoMap(d.consumables[who], ch ? consAllOf(ch) : []);
+      if (a === 'cons-max' && item) cur[id] = item.max; else delete cur[id];
+      if (Object.keys(cur).length) d.consumables[who] = cur; else delete d.consumables[who];
     }
     S.mainKey = ''; renderMain(); renderPending(); renderCounts();
-    // the keyboard stays where it was: on the consumable's button (Undo after Max, Max after Undo), or on the other action
     const next = a === 'cons-max' || a === 'cons-undo' ? $(`#cons-${b.dataset.who}-${b.dataset.id}-b`)
       : $(`[data-act="${a === 'cons-all' ? 'cons-none' : 'cons-all'}"]:not(:disabled)`) || $(`[data-act="${a}"]`);
     next?.focus({preventScroll: true});
@@ -9547,7 +9625,7 @@
   // the picks: cars to add (add), properties to give (give), plate and upgrade edits on parked cars by record id
   const GA_UP_LABELS = {turbo: 'Turbo', transmission: 'Transmission', nitrous: 'Nitrous'};
   const GA_UP_DETAIL = {turbo: 'Forced induction for stronger acceleration', transmission: 'Upgraded gearbox for quicker shifts', nitrous: 'Nitrous oxide boost system'};
-  const gaDraft = file => { const d = draftOf(file), g = d.garage || (d.garage = {add: {}, give: {}, plates: {}, upgrades: {}, remove: {}, replace: {}, untag: {}, untrack: {}, trunks: {}, stance: {}, fuel: {}, moves: [], specs: {}, exp: false, seq: 0}); g.plates ||= {}; g.upgrades ||= {}; g.remove ||= {}; g.replace ||= {}; g.untag ||= {}; g.untrack ||= {}; g.trunks ||= {}; g.stance ||= {}; g.fuel ||= {}; g.mods ||= {}; g.swaps ||= {}; g.sirens ||= {}; g.owners ||= {}; g.shared ||= {}; g.moves ||= []; return g; };
+  const gaDraft = file => { const d = draftOf(file), g = d.garage || (d.garage = {add: {}, give: {}, plates: {}, upgrades: {}, remove: {}, replace: {}, untag: {}, untrack: {}, trunks: {}, stance: {}, fuel: {}, condition: {}, radios: {}, fleet: {}, moves: [], specs: {}, exp: false, seq: 0}); g.plates ||= {}; g.upgrades ||= {}; g.remove ||= {}; g.replace ||= {}; g.untag ||= {}; g.untrack ||= {}; g.trunks ||= {}; g.stance ||= {}; g.fuel ||= {}; g.condition ||= {}; g.radios ||= {}; g.fleet ||= {}; g.mods ||= {}; g.swaps ||= {}; g.sirens ||= {}; g.owners ||= {}; g.shared ||= {}; g.moves ||= []; return g; };
   const gaUpCount = u => Object.values(u || {}).reduce((n, list) => n + (Array.isArray(list) ? list.length : 0), 0);
   // a roof light bar pick (garage.py LIGHTS AND SIREN): {bar: 8 hex digits, or null for none}; a character (OWNERS)
   // a LIGHTS AND SIREN choice (garage.py): any of bar (hex or null), livery and lights (hex), sound (true)
@@ -9561,7 +9639,8 @@
   };
   const gaOwnerOk = x => x === 'jason' || x === 'lucia' ? x : '';
   const gaOwnerLabel = x => x === 'jason' ? 'Jason' : x === 'lucia' ? 'Lucia' : 'Shared';
-  const gaCount = g => Object.keys(g?.add || {}).length + Object.keys(g?.give || {}).length + Object.keys(g?.plates || {}).length + gaUpCount(g?.upgrades) + Object.keys(g?.remove || {}).length + Object.keys(g?.replace || {}).length + Object.keys(g?.untag || {}).length + Object.keys(g?.untrack || {}).length + (g?.tracker ? 1 : 0) + Object.keys(g?.mods || {}).length + Object.keys(g?.swaps || {}).length + Object.keys(g?.sirens || {}).length + Object.keys(g?.owners || {}).length + Object.keys(g?.shared || {}).length + (g?.moves || []).length + Object.keys(g?.specs || {}).length + Object.keys(g?.trunks || {}).length + Object.keys(g?.stance || {}).length + Object.keys(g?.fuel || {}).length;
+  const gaFleetCount = fl => !fl || typeof fl !== 'object' ? 0 : ['repairAll', 'refuelAll', 'cleanAll', 'biggerTrunkAll'].filter(k => fl[k] === true).length + (fl.radioAll != null ? 1 : 0);
+  const gaCount = g => Object.keys(g?.add || {}).length + Object.keys(g?.give || {}).length + Object.keys(g?.plates || {}).length + gaUpCount(g?.upgrades) + Object.keys(g?.remove || {}).length + Object.keys(g?.replace || {}).length + Object.keys(g?.untag || {}).length + Object.keys(g?.untrack || {}).length + (g?.tracker ? 1 : 0) + Object.keys(g?.mods || {}).length + Object.keys(g?.swaps || {}).length + Object.keys(g?.sirens || {}).length + Object.keys(g?.owners || {}).length + Object.keys(g?.shared || {}).length + (g?.moves || []).length + Object.keys(g?.specs || {}).length + Object.keys(g?.trunks || {}).length + Object.keys(g?.stance || {}).length + Object.keys(g?.fuel || {}).length + Object.keys(g?.condition || {}).length + Object.keys(g?.radios || {}).length + gaFleetCount(g?.fleet);
   // a pick's key: its spot (one car a spot), its edition car, or a car copied without a spot; uid keeps a pick's place and
   // its controls' ids while its spot changes
   const gaKey = a => a.edition ? 'e:' + a.model : a.spot ? 's:' + a.spot : 'a:' + a.model + ':' + a.uid;
@@ -9569,8 +9648,8 @@
   // a garage edit (saved earlier, or copied from another save) into a draft's picks. A copy has no spots: its cars wait for
   // the first free spot, and copying the same edit again adds no more of them
   function gaMerge(d, e, sameSave = false) {
-    const g = d.garage || (d.garage = {add: {}, give: {}, plates: {}, upgrades: {}, remove: {}, replace: {}, untag: {}, untrack: {}, trunks: {}, stance: {}, fuel: {}, moves: [], specs: {}, exp: false, seq: 0}), had = {}, got = {};
-    g.plates ||= {}; g.upgrades ||= {}; g.remove ||= {}; g.replace ||= {}; g.untag ||= {}; g.untrack ||= {}; g.trunks ||= {}; g.stance ||= {}; g.fuel ||= {}; g.mods ||= {}; g.swaps ||= {}; g.sirens ||= {}; g.owners ||= {}; g.shared ||= {}; g.moves ||= []; g.specs ||= {};
+    const g = d.garage || (d.garage = {add: {}, give: {}, plates: {}, upgrades: {}, remove: {}, replace: {}, untag: {}, untrack: {}, trunks: {}, stance: {}, fuel: {}, condition: {}, radios: {}, fleet: {}, moves: [], specs: {}, exp: false, seq: 0}), had = {}, got = {};
+    g.plates ||= {}; g.upgrades ||= {}; g.remove ||= {}; g.replace ||= {}; g.untag ||= {}; g.untrack ||= {}; g.trunks ||= {}; g.stance ||= {}; g.fuel ||= {}; g.condition ||= {}; g.radios ||= {}; g.fleet ||= {}; g.mods ||= {}; g.swaps ||= {}; g.sirens ||= {}; g.owners ||= {}; g.shared ||= {}; g.moves ||= []; g.specs ||= {};
     // These targets belong to the original save. Restore them when reopening that save only.
     if (sameSave) {
       // shared cars (vehicleshare.py): their spot or the car they replace is this save's; the engine checks the car again
@@ -9651,6 +9730,22 @@
       const k = String(fl?.key || '').toLowerCase();
       if (/^[0-9a-f]{8}$/.test(k) && typeof fl?.pct === 'number' && fl.pct >= 0 && fl.pct <= 100) g.fuel[k] = Math.round(fl.pct);
     }
+    for (const c of e.condition || []) {
+      const k = String(c?.key || '').toLowerCase();
+      if (/^[0-9a-f]{8}$/.test(k)) {
+        const cur = {...(g.condition[k] || {})};
+        for (const f of ['repair', 'refuel', 'clean']) if (c[f] === true) cur[f] = true;
+        if (Object.keys(cur).length) g.condition[k] = cur;
+      }
+    }
+    for (const r of e.radios || []) {
+      const id = String(r?.guid || '').toLowerCase().replace(/^guid:/, ''), st = String(r?.station || '').toLowerCase();
+      if (/^[0-9a-f]{16}$/.test(id) && /^[0-9a-f]{8}$/.test(st)) g.radios[id] = st;
+    }
+    if (e.fleet && typeof e.fleet === 'object') {
+      for (const bk of ['repairAll', 'refuelAll', 'cleanAll', 'biggerTrunkAll']) if (e.fleet[bk] === true) g.fleet[bk] = true;
+      if (typeof e.fleet.radioAll === 'string' && /^[0-9a-f]{8}$/i.test(e.fleet.radioAll)) g.fleet.radioAll = e.fleet.radioAll.toLowerCase();
+    }
     if (e.experimental) g.exp = true;
     if (e.tracker === true) g.tracker = true;           // the tracker removal: gaTidy drops it where the save can't take it
   }
@@ -9689,10 +9784,15 @@
     }));
     const stance = Object.entries(g.stance || {}).filter(([, x]) => x && Object.keys(x).length).map(([key, set]) => ({key, set: {...set}}));
     const fuel = Object.entries(g.fuel || {}).filter(([, pct]) => typeof pct === 'number' && pct >= 0 && pct <= 100).map(([key, pct]) => ({key, pct: Math.round(pct)}));
+    const condition = Object.entries(g.condition || {}).map(([key, c]) => ({key, ...(c?.repair ? {repair: true} : {}), ...(c?.refuel ? {refuel: true} : {}), ...(c?.clean ? {clean: true} : {})})).filter(c => c.repair || c.refuel || c.clean);
+    const radios = Object.entries(g.radios || {}).filter(([id, st]) => /^[0-9a-f]{16}$/.test(id) && /^[0-9a-f]{8}$/.test(String(st || ''))).map(([guid, station]) => ({guid, station}));
+    const fleet = {};
+    for (const bk of ['repairAll', 'refuelAll', 'cleanAll', 'biggerTrunkAll']) if (g.fleet?.[bk] === true) fleet[bk] = true;
+    if (typeof g.fleet?.radioAll === 'string' && /^[0-9a-f]{8}$/.test(g.fleet.radioAll)) fleet.radioAll = g.fleet.radioAll;
     // shared cars (vehicleshare.py): experimental, so the edit says so; a car to replace that another pick takes out is left
     const shared = Object.values(g.shared || {}).filter(x => x.spot || (x.replace && !g.remove?.[x.replace] && !g.replace?.[x.replace]))
       .map(x => ({car: x.car, ...(x.spot ? {spot: x.spot} : {replace: x.replace}), ...(x.plate ? {plate: x.plate} : {}), ...(x.name ? {name: [...x.name]} : {})}));
-    return {...(shared.length ? {shared, experimental: true} : {}), ...(specs.length ? {specs} : {}), ...(trunks.length ? {trunks} : {}), ...(stance.length ? {stance} : {}), ...(fuel.length ? {fuel} : {}), ...(mods.length ? {mods} : {}), ...(partSwaps.length ? {partSwaps} : {}), ...(sirens.length ? {sirens} : {}), ...(owners.length ? {owners} : {}), ...(moves.length ? {moves} : {}), ...(add.length ? {add} : {}), ...(give.length ? {properties: {give}} : {}), ...(plates.length ? {plates} : {}),
+    return {...(shared.length ? {shared, experimental: true} : {}), ...(specs.length ? {specs} : {}), ...(trunks.length ? {trunks} : {}), ...(stance.length ? {stance} : {}), ...(fuel.length ? {fuel} : {}), ...(condition.length ? {condition} : {}), ...(radios.length ? {radios} : {}), ...(Object.keys(fleet).length ? {fleet} : {}), ...(mods.length ? {mods} : {}), ...(partSwaps.length ? {partSwaps} : {}), ...(sirens.length ? {sirens} : {}), ...(owners.length ? {owners} : {}), ...(moves.length ? {moves} : {}), ...(add.length ? {add} : {}), ...(give.length ? {properties: {give}} : {}), ...(plates.length ? {plates} : {}),
             ...(upgrades.length ? {upgrades} : {}), ...(remove.length ? {remove} : {}), ...(replace.length ? {replace} : {}),
             ...(untag.length ? {untag} : {}), ...(untrack.length ? {untrack} : {}), ...(g.tracker ? {tracker: true} : {}), ...(g.exp ? {experimental: true} : {})};
   }
@@ -9708,6 +9808,9 @@
     (e.specs || []).map(x => [x.key, !!x.police]).sort(),
     (e.stance || []).map(x => [x.key, Object.entries(x.set || {}).sort()]).sort(),
     (e.fuel || []).map(x => [x.key, x.pct]).sort(),
+    (e.condition || []).map(x => [x.key, !!x.repair, !!x.refuel, !!x.clean]).sort(),
+    (e.radios || []).map(x => [x.guid, x.station]).sort(),
+    e.fleet ? [!!e.fleet.repairAll, !!e.fleet.refuelAll, !!e.fleet.cleanAll, !!e.fleet.biggerTrunkAll, e.fleet.radioAll || ''] : [],
     (e.trunks || []).map(t => [t.guid, t.size ?? -1, (t.slots || []).map(sl => [sl.slotIndex, sl.item, sl.qty || 1, (sl.contents || []).map(c => [c.item, c.qty || 1])])]).sort()]) : '';
   // the save's data, indexed once: the properties by id, the models by id with their search text, in list order
   function gaIndex(G) {
@@ -9901,6 +10004,15 @@
     for (const k of Object.keys(g.fuel || {})) {
       const v = (S.garage[file]?.vehicles || []).find(x => x.key === k && x.fuelEdit);
       if (going.has(k) || !v || (typeof v.fuel === 'number' ? v.fuel : v.fuel?.pct) === g.fuel[k]) delete g.fuel[k];
+    }
+    for (const k of Object.keys(g.condition || {})) {
+      const v = (S.garage[file]?.vehicles || []).find(x => x.key === k && x.conditionEdit);
+      const c = g.condition[k];
+      if (going.has(k) || !v || !c || !(c.repair || c.refuel || c.clean)) delete g.condition[k];
+    }
+    for (const id of Object.keys(g.radios || {})) {
+      const v = (S.garage[file]?.vehicles || []).find(x => x.guid === id);
+      if (!v || (v.key && going.has(v.key)) || (v.radio || '00000000') === g.radios[id]) delete g.radios[id];
     }
     // parts from other cars the same way; a part the record holds already is no change
     for (const k of Object.keys(g.swaps || {})) {
@@ -11115,7 +11227,7 @@
   function ga3CarCount(file, v) {
     if (!v) return 0;
     const g = gaDraft(file), k = v.key;
-    return gaCarStagedCount(file, v) + (k && g.untrack[k] ? 1 : 0) + (k && geChangedN(file, k) ? 1 : 0) + (k && Object.keys(g.stance?.[k] || {}).length ? 1 : 0) + (k && k in (g.fuel || {}) ? 1 : 0);
+    return gaCarStagedCount(file, v) + (k && g.untrack[k] ? 1 : 0) + (k && geChangedN(file, k) ? 1 : 0) + (k && Object.keys(g.stance?.[k] || {}).length ? 1 : 0) + (k && k in (g.fuel || {}) ? 1 : 0) + (k && g.condition?.[k] ? 1 : 0) + (v.guid && v.guid in (g.radios || {}) ? 1 : 0);
   }
   // before and after, for every change waiting on a parked car
   function ga3Diff(file, v) {
@@ -11148,6 +11260,14 @@
     const nStance = k ? Object.keys(g.stance?.[k] || {}).length : 0;
     if (nStance) rows.push(`<div><dt><span>Stance &amp; suspension</span></dt><dd><span class="ga3-now">${esc(nStance === 1 ? '1 setting changed' : `${nf.format(nStance)} settings changed`)}</span></dd></div>`);
     if (k && k in (g.fuel || {})) row('<span>Fuel</span>', `${typeof v.fuel === 'number' ? v.fuel : (v.fuel?.pct ?? 100)}%`, `${g.fuel[k]}%`);
+    if (k && g.condition?.[k]) {
+      const cf = ['repair', 'refuel', 'clean'].filter(f => g.condition[k][f]).map(f => f === 'repair' ? 'Repair' : f === 'refuel' ? 'Full fuel' : 'Clean');
+      if (cf.length) rows.push(`<div><dt><span>Condition</span></dt><dd><span class="ga3-now">${esc(cf.join(', '))}</span></dd></div>`);
+    }
+    if (v.guid && v.guid in (g.radios || {})) {
+      const radName = h => (G?.radioStations || []).find(x => x.id === h)?.label || h;
+      row('<span>Radio</span>', esc(v.radioLabel || 'Radio Off'), esc(radName(g.radios[v.guid])));
+    }
     return rows.length ? `<dl class="ga3-diff" aria-label="${esc(T('Changes waiting'))}">${rows.join('')}</dl>` : '';
   }
   // how to fix a tracker a mod shop refuses (gaTrackerNote says what is wrong and stays as the tests run it)
@@ -11211,6 +11331,9 @@
     if (v.appName) pills.push(`<span class="ga-mod-chip is-name" title="${esc(T('Its name in the phone’s vehicle app'))}">${ic('tag')}<span data-no-i18n>${esc(v.appName)}</span></span>`);
     // a police variant (garage.py POLICE VARIANTS): the game's name for it, read from its parts
     if (v.policeVariantLabel) pills.push(`<span class="ga-mod-chip is-part" data-no-i18n>${esc(v.policeVariantLabel)}</span>`);
+    const shownRadio = v.guid && v.guid in (g.radios || {}) ? ((G?.radioStations || []).find(x => x.id === g.radios[v.guid])?.label || g.radios[v.guid])
+      : g.fleet?.radioAll ? ((G?.radioStations || []).find(x => x.id === g.fleet.radioAll)?.label || g.fleet.radioAll) : v.radioLabel;
+    if (shownRadio && shownRadio !== 'Radio Off') pills.push(`<span class="ga-mod-chip is-radio" data-no-i18n title="Car radio station">${ic('radio')}<span>${esc(shownRadio)}</span></span>`);
     // the other installed parts are listed in the car's panel (gaCustomizePanel), not counted on the card
     // the red tag (garage.py RED TAG): the bit the game sets on a car it hasn't registered to the player, which
     // Save Garage 1.42.2 to 1.44.1 wrote on every car it added; only an added car's can be cleared here
@@ -11385,7 +11508,79 @@
       </div>
       ${heroLineup ? `<div class="vc-ghub-hero-stage" aria-hidden="true">${heroLineup}</div>` : ''}
     </section>`;
-    return `<div class="group ga-own">${hero}
+    const fleetInfo = G.fleet || {};
+    const fl = g.fleet || {};
+    const fleetActive = gaFleetCount(fl);
+    const radioStations = G.radioStations || [];
+    const featuredRadios = radioStations.filter(x => x.featured);
+    const extraRadios = radioStations.filter(x => !x.featured);
+    const fleetCards = [
+      ['repairAll', 'Repair every car', 'Repairs all your cars in one go: the cars in your garages and Jason’s and Lucia’s own cars.', 'wrench',
+        fleetInfo.damagedCount ? `${nf.format(fleetInfo.damagedCount)} with damage or repair cost` : (fleetInfo.streetCount ? `${nf.format(fleetInfo.streetCount)} active cars checked` : 'Clears repair costs & active damage')],
+      ['refuelAll', 'Full fuel', 'Fills your cars’ fuel tanks, as full as this save allows (up to 100%).', 'fuel',
+        fleetInfo.lowFuelCount ? `${nf.format(fleetInfo.lowFuelCount)} below 100% fuel` : (fleetInfo.streetCount ? `${nf.format(fleetInfo.streetCount)} active tanks` : 'Applies to active street cars')],
+      ['cleanAll', 'Clean cars', 'Washes your cars: dirt to 0%.', 'sparkles',
+        fleetInfo.dirtyCount ? `${nf.format(fleetInfo.dirtyCount)} with dirt` : (fleetInfo.streetCount ? `${nf.format(fleetInfo.streetCount)} active cars` : 'Applies to active street cars')],
+      ['biggerTrunkAll', 'Bigger trunk', 'Gives eligible cars the size-10 trunk (10 storage slots). Safely skips motorcycles and 0-trunk models.', 'trunk',
+        fleetInfo.biggerTrunkCount ? `${nf.format(fleetInfo.biggerTrunkCount)} cars eligible for 10 slots` : 'Every eligible car already has 10 slots'],
+    ];
+    const fleetDeck = `<details class="vc-fleet-deck${fleetActive ? ' has-active' : ''}" data-keep="gaFleetOpen" ${S.keep.gaFleetOpen || fleetActive ? 'open' : ''}>
+      <summary class="vc-fleet-sum">
+        <span class="vc-fleet-sum-l">${ic('wrench')}<strong>Car Quick Actions &amp; Radio</strong><span class="vc-map-count">${nf.format(4 + featuredRadios.length)} tools</span>${fleetActive ? `<span class="vc-map-pill vc-map-pill--queued">${nf.format(fleetActive)} active</span>` : ''}</span>
+        <span class="vc-fleet-sum-r">Repair, Full fuel, Clean, Bigger trunk &amp; Car radio${ic('chevron-down')}</span>
+      </summary>
+      <div class="vc-fleet-body">
+        <div class="vc-fleet-grid">
+          ${fleetCards.map(([key, title, desc, ico, stat]) => {
+            const on = fl[key] === true;
+            const dis = key === 'biggerTrunkAll' && !fleetInfo.biggerTrunkCount && !on;
+            return `<article class="vc-map-card vc-fleet-card${on ? ' is-on' : ''}${dis ? ' is-done' : ''}">
+              <div class="vc-map-card-top">
+                <span class="vc-map-ico">${ic(ico)}</span>
+                <div class="vc-map-card-title">
+                  <strong>${esc(title)}</strong>
+                  <span class="vc-map-pill vc-map-pill--tested">${ic('sign-tested')}Tested</span>
+                </div>
+              </div>
+              <p class="vc-map-card-desc">${esc(desc)}</p>
+              <div class="vc-map-card-foot">
+                <span class="vc-map-stat ${on ? 'is-part' : dis ? 'is-done' : 'is-open'}">${esc(stat)}</span>
+                <button type="button" class="btn small vc-map-btn${on ? ' is-on' : ''}" data-act="ga-fleet-toggle" data-key="${key}" aria-pressed="${on}" ${dis ? 'disabled' : ''}>${dis ? 'Done' : on ? 'On' : 'Off'}</button>
+              </div>
+            </article>`;
+          }).join('')}
+        </div>
+        <div class="vc-fleet-radio">
+          <div class="vc-fleet-radio-h">
+            <div>
+              <h5>${ic('radio')}Car radio (all cars)</h5>
+              <p class="note">Sets LastRadioStations on every vehicle in your save so your favorite Leonida station is playing when you hop in.</p>
+            </div>
+            ${fl.radioAll != null ? `<button type="button" class="btn small quiet" data-act="ga-fleet-radio" data-station="">Clear station</button>` : ''}
+          </div>
+          <div class="vc-radio-grid">
+            ${featuredRadios.map(st => {
+              const on = fl.radioAll === st.id;
+              return `<button type="button" class="vc-radio-chip${on ? ' is-on' : ''}" data-act="ga-fleet-radio" data-station="${esc(st.id)}" aria-pressed="${on}">
+                <span class="vc-radio-nm" data-no-i18n>${esc(st.label)}</span>
+                <span class="vc-radio-badge ${st.tested ? 'is-tested' : 'is-beta'}">${st.tested ? 'Tested' : 'Beta'}</span>
+              </button>`;
+            }).join('')}
+          </div>
+          ${extraRadios.length ? `<details class="vc-radio-more"><summary>More stations &amp; Radio Off (${extraRadios.length})</summary>
+            <div class="vc-radio-grid">
+              ${extraRadios.map(st => {
+                const on = fl.radioAll === st.id;
+                return `<button type="button" class="vc-radio-chip${on ? ' is-on' : ''}" data-act="ga-fleet-radio" data-station="${esc(st.id)}" aria-pressed="${on}">
+                  <span class="vc-radio-nm" data-no-i18n>${esc(st.label)}</span>
+                  <span class="vc-radio-badge ${st.tested ? 'is-tested' : 'is-beta'}">${st.tested ? 'Tested' : 'Beta'}</span>
+                </button>`;
+              }).join('')}
+            </div></details>` : ''}
+        </div>
+      </div>
+    </details>`;
+    return `<div class="group ga-own">${hero}${fleetDeck}
       <div class="section-head vh"><h3>Your garages</h3>${riskTag('tested')}
         <p id="ga-plate-help">Select Change this car to change a parked car’s plate or add Turbo, Transmission and Nitrous, tested on a PS5. A plate takes up to 3 letters or numbers on each side of the state emblem. New body parts and liveries are in the Mod shop.</p></div>
       <div class="ga-mine-bar">
@@ -13299,14 +13494,16 @@
     // Total changes across all cars + changes on active car
     const totalChangedCars = new Set([
       ...Object.keys(g.mods || {}), ...Object.keys(g.swaps || {}), ...Object.keys(g.stance || {}),
-      ...Object.keys(g.fuel || {}), ...Object.keys(g.plates || {}), ...Object.keys(g.upgrades || {}),
-      ...Object.keys(g.trunks || {}),
+      ...Object.keys(g.fuel || {}), ...Object.keys(g.condition || {}), ...Object.keys(g.radios || {}),
+      ...Object.keys(g.plates || {}), ...Object.keys(g.upgrades || {}), ...Object.keys(g.trunks || {}),
     ]).size;
     const totalChangesN = gaCount(g);
     const carStanceN = pv?.key ? Object.keys(g.stance?.[pv.key] || {}).length : 0;
     const carFuelDirty = !!(pv?.key && pv.key in (g.fuel || {}));
+    const carCondDirty = !!(pv?.key && g.condition?.[pv.key]);
+    const carRadioDirty = !!(pv?.guid && pv.guid in (g.radios || {}));
     const carModsN = new Set([...Object.keys(picks), ...Object.keys(swaps)]).size;
-    const carTotalEdits = carModsN + carStanceN + (carFuelDirty ? 1 : 0) + (pv?.key && g.plates[pv.key] ? 1 : 0);
+    const carTotalEdits = carModsN + carStanceN + (carFuelDirty ? 1 : 0) + (carCondDirty ? 1 : 0) + (carRadioDirty ? 1 : 0) + (pv?.key && g.plates[pv.key] ? 1 : 0);
 
     const rail = GE_RAIL.some(([k]) => k === E.rail) ? E.rail : 'more';
     const drill = E.slot || '';
@@ -13361,6 +13558,36 @@
             : `<div class="vc-fuel-foot"><span class="vc-fuel-note">Writes Tag-5 float32 fuel directly into the save.</span>${fuelDirty ? `<button type="button" class="link" data-act="ge-fuel-reset">Reset</button>` : ''}</div>`}
         </div>`;
 
+        const condEdit = pv?.key ? (g.condition?.[pv.key] || {}) : {};
+        const canCond = !!(pv?.key && pv.conditionEdit);
+        const rc = pv?.condition || null;
+        const dirtPct = rc && typeof rc.dirt === 'number' ? Math.round(rc.dirt * 100) : null;
+        const condCard = `<div class="vc-cond-card${carCondDirty ? ' is-dirty' : ''}${canCond ? '' : ' is-ro'}">
+          <div class="vc-cond-head">
+            <span class="vc-fuel-lbl">${ic('wrench')}<span>Condition</span></span>
+            <span class="vc-cond-status">${canCond
+              ? `${rc?.damaged ? 'Damaged' : 'Intact'}${dirtPct != null ? ` · Dirt ${dirtPct}%` : ''}${pv?.repairCost ? ` · $${nf.format(pv.repairCost)} repair` : ''}`
+              : (pv?.repairCost ? `Parked · $${nf.format(pv.repairCost)} repair cost` : 'Parked (spawns mint)')}</span>
+          </div>
+          <div class="vc-cond-btns">
+            <button type="button" class="btn small vc-cond-btn${condEdit.repair ? ' is-on' : ''}" data-act="ge-cond" data-what="repair" ${canCond ? '' : 'disabled'}>${condEdit.repair ? 'Repair: On' : 'Repair'}</button>
+            <button type="button" class="btn small vc-cond-btn${condEdit.refuel ? ' is-on' : ''}" data-act="ge-cond" data-what="refuel" ${canCond ? '' : 'disabled'}>${condEdit.refuel ? 'Full fuel: On' : 'Full fuel'}</button>
+            <button type="button" class="btn small vc-cond-btn${condEdit.clean ? ' is-on' : ''}" data-act="ge-cond" data-what="clean" ${canCond ? '' : 'disabled'}>${condEdit.clean ? 'Clean: On' : 'Clean car'}</button>
+          </div>
+        </div>`;
+
+        const radioList = G.radioStations || [];
+        const curRadio = pv?.guid ? (pv.guid in (g.radios || {}) ? g.radios[pv.guid] : (pv.radio || '00000000')) : '00000000';
+        const radioCard = `<div class="vc-radio-card${carRadioDirty ? ' is-dirty' : ''}">
+          <div class="vc-cond-head">
+            <span class="vc-fuel-lbl">${ic('radio')}<span>Car Radio</span></span>
+            ${carRadioDirty ? '<button type="button" class="link" data-act="ge-radio-reset">Reset</button>' : `<span class="vc-cond-status" data-no-i18n>${esc(pv?.radioLabel || 'Radio Off')}</span>`}
+          </div>
+          <select class="vc-radio-sel" data-ge-radio="${esc(pv?.guid || '')}" aria-label="Car radio station" ${pv?.guid ? '' : 'disabled'}>
+            ${radioList.map(st => `<option value="${esc(st.id)}" ${curRadio === st.id ? 'selected' : ''}>${esc(st.label)}</option>`).join('')}
+          </select>
+        </div>`;
+
         const engSl = slotById.get('engine'), trSl = slotById.get('transmission'), boSl = slotById.get('boost'), inSl = slotById.get('intakes'), raSl = slotById.get('roof_attachments');
         const suspAll = pv ? geStanceVal(s.file, pv, 'suspension_all') : 0;
         const suspF = pv ? geStanceVal(s.file, pv, 'suspension_front') : 0;
@@ -13372,7 +13599,7 @@
         const turboSummary = boSl && curOf(boSl) ? partName(boSl, curOf(boSl)) : hasTurboUp ? 'Turbo Upgrade' : 'Factory';
         const trunkSt = pv ? gaTrunkState(s.file, pv) : null;
         const trunkLabel = trunkSt && trunkSt.size > 0 ? `${trunkSt.size} slots (${trunkSt.slots.length} packed)` : 'Factory';
-        inspBody = `${expHint}${fuelCard}
+        inspBody = `${expHint}${fuelCard}${condCard}${radioCard}
           <div class="vc-insp-grp">
             <h5 class="vc-insp-gh">PERFORMANCE</h5>
             <div class="vc-insp-rows">
@@ -13743,6 +13970,19 @@
       if (car?.v?.key) { delete g.fuel[car.v.key]; gaTidy(s.file); gaRender(); }
       return;
     }
+    if (a === 'ge-cond') {
+      const car = geCar(), g = s && gaDraft(s.file), what = b.dataset.what;
+      if (!car?.v?.key || !car.v.conditionEdit || !['repair', 'refuel', 'clean'].includes(what)) return;
+      const cur = {...(g.condition[car.v.key] || {})};
+      if (cur[what]) delete cur[what]; else cur[what] = true;
+      if (Object.keys(cur).length) g.condition[car.v.key] = cur; else delete g.condition[car.v.key];
+      gaTidy(s.file); gaRender(); return;
+    }
+    if (a === 'ge-radio-reset') {
+      const car = geCar(), g = s && gaDraft(s.file);
+      if (car?.v?.guid) { delete g.radios[car.v.guid]; gaTidy(s.file); gaRender(); }
+      return;
+    }
     if (a === 'ge-slot-pick') {
       const slot = b.dataset.slot || '';
       const sel = $(`#ge-sl-${CSS.escape(slot)}`);
@@ -13752,7 +13992,7 @@
     if (a === 'ge-tint') { E.tint[E.sel] = +b.dataset.tint || 0; v?.setWindowTint?.(+b.dataset.tint || 0); geRefresh(); return; }
     if (a === 'ge-reset') {
       const car = geCar(), g = s && gaDraft(s.file);
-      if (car?.kind === 'car') { delete g.mods[car.v.key]; delete g.swaps[car.v.key]; delete g.stance[car.v.key]; delete g.fuel[car.v.key]; } else if (car?.kind === 'add') delete car.a.mods; else if (car) delete E.look[car.id];
+      if (car?.kind === 'car') { delete g.mods[car.v.key]; delete g.swaps[car.v.key]; delete g.stance[car.v.key]; delete g.fuel[car.v.key]; delete g.condition[car.v.key]; if (car.v.guid) delete g.radios[car.v.guid]; } else if (car?.kind === 'add') delete car.a.mods; else if (car) delete E.look[car.id];
       if (car && E.psLook) delete E.psLook[car.id];
       gaTidy(s.file); gaRender(); return;
     }
@@ -14375,6 +14615,13 @@
     ...Object.entries(g.mods || {}).filter(([, m]) => m && Object.keys(m).length).map(([k, m]) => { const v = (G.vehicles || []).find(x => x.key === k); return {label: `Visual mods: ${v ? name(v.model) : k}`, value: '', newValue: `${Object.keys(m).length} slot${Object.keys(m).length === 1 ? '' : 's'}`}; }),
     ...Object.entries(g.stance || {}).filter(([, st]) => st && Object.keys(st).length).map(([k, st]) => { const v = (G.vehicles || []).find(x => x.key === k); return {label: `Wheel spacing & stance: ${v ? name(v.model) : k}`, value: '', newValue: Object.entries(st).map(([ax, val]) => `${ax.replace(/_/g, ' ')} ${val > 0 ? '+' + val : val}`).join(', ')}; }),
     ...Object.entries(g.fuel || {}).map(([k, pct]) => { const v = (G.vehicles || []).find(x => x.key === k); return {label: `Fuel: ${v ? name(v.model) : k}`, value: typeof v?.fuel === 'number' ? `${v.fuel}%` : '', newValue: `${pct}%`}; }),
+    ...Object.entries(g.condition || {}).map(([k, c]) => { const v = (G.vehicles || []).find(x => x.key === k); const acts = ['repair', 'refuel', 'clean'].filter(f => c[f]).map(f => f === 'repair' ? 'Repair' : f === 'refuel' ? 'Full fuel' : 'Clean'); return {label: `Condition: ${v ? name(v.model) : k}`, value: '', newValue: acts.join(', ')}; }),
+    ...Object.entries(g.radios || {}).map(([id, st]) => { const v = (G.vehicles || []).find(x => x.guid === id); const nm = (G.radioStations || []).find(x => x.id === st)?.label || st; return {label: `Car radio: ${v ? name(v.model) : id}`, value: v?.radioLabel || 'Radio Off', newValue: nm}; }),
+    ...(g.fleet?.repairAll ? [{label: 'Fleet: Repair every car', value: '', newValue: 'repaired'}] : []),
+    ...(g.fleet?.refuelAll ? [{label: 'Fleet: Full fuel', value: '', newValue: '100%'}] : []),
+    ...(g.fleet?.cleanAll ? [{label: 'Fleet: Clean cars', value: '', newValue: '0% dirt'}] : []),
+    ...(g.fleet?.biggerTrunkAll ? [{label: 'Fleet: Bigger trunk', value: '', newValue: '10 slots (eligible cars)'}] : []),
+    ...(g.fleet?.radioAll ? [{label: 'Fleet: Car radio (all cars)', value: '', newValue: (G.radioStations || []).find(x => x.id === g.fleet.radioAll)?.label || g.fleet.radioAll}] : []),
     ...Object.entries(g.swaps || {}).filter(([, m]) => m && Object.keys(m).length).map(([k, m]) => { const v = (G.vehicles || []).find(x => x.key === k); return {label: `Parts from other cars (experimental): ${v ? name(v.model) : k}`, value: '', newValue: `${Object.keys(m).length} slot${Object.keys(m).length === 1 ? '' : 's'}`}; }),
     ...Object.entries(g.owners || {}).map(([k, ow]) => { const v = (G.vehicles || []).find(x => x.key === k || gaLooseId(x) === k); return {label: `Registered to: ${v ? name(v.model) : k}`, value: gaOwnerLabel(v?.owner), newValue: gaOwnerLabel(ow)}; }),
     ...[...gaMoveSim(file).final].map(([from, to]) => { const v = (G.vehicles || []).find(x => x.spotId === from);
@@ -15949,8 +16196,87 @@
     </div>`;
   }
 
-  // the map's fog of war: Unlock all map, Unlock all map except Southwind (Beta), optional leave-other-region picker,
-  // and all 44 shop & place map discovery toggles right underneath
+  function mapRegionList(F, showAll52 = false) {
+    if (!F || F.problem) return [];
+    const feat = F.featuredRegions || [];
+    if (!showAll52 && feat.length) return feat;
+    const featByKey = new Map(feat.map(x => [x.key, x]));
+    return (F.namedRegions || []).map(r => {
+      const f = featByKey.get(r.key);
+      return f ? f : {key: r.key, name: r.name, revealed: r.revealed, visited: r.visited, done: !!r.revealed && r.visited !== false};
+    }).sort((a, b) => a.name.localeCompare(b.name));
+  }
+  function mapRegionsGridHtml(s, F) {
+    const mr = S.mapReg || {q: '', all52: false};
+    const d = draftOf(s.file).world;
+    const allOn = d.fog === 'known';
+    const picked = new Set(Array.isArray(d.fog?.regions) ? d.fog.regions : []);
+    const list = mapRegionList(F, !!mr.all52);
+    const q = (mr.q || '').trim().toLowerCase();
+    const shown = list.filter(r => !q || `${r.name} ${r.key}`.toLowerCase().includes(q));
+    if (!shown.length) return '<div class="vc-map-empty">No map regions match that filter.</div>';
+    return shown.map(r => {
+      const isDone = !!r.done;
+      const isOn = !isDone && (allOn || picked.has(r.key));
+      const statusText = isDone ? 'Explored'
+        : isOn ? 'Queued to reveal & mark explored'
+        : r.revealed ? (r.visited === false ? 'On map (not marked visited)' : 'On map (partial fog)')
+        : 'Covered by fog';
+      const statusCls = isDone ? 'is-done' : isOn ? 'is-part' : r.revealed ? 'is-part' : 'is-open';
+      const btn = isDone
+        ? '<button type="button" class="btn small vc-map-btn is-done" disabled>Done</button>'
+        : `<button type="button" class="btn small vc-map-btn ${isOn ? 'is-on' : ''}" data-act="fog-reg-toggle" data-key="${esc(r.key)}" aria-pressed="${isOn ? 'true' : 'false'}">${isOn ? 'On' : 'Off'}</button>`;
+      return `<article class="vc-map-card vc-reg-card ${isOn ? 'is-on' : ''} ${isDone ? 'is-done' : ''}">
+        <div class="vc-map-card-top">
+          <span class="vc-map-ico is-fog">${ic('world')}</span>
+          <div class="vc-map-card-title">
+            <strong data-no-i18n>Map: ${esc(r.name)}</strong>
+            <span class="vc-map-pill vc-map-pill--tested">${ic('sign-tested')}Tested</span>
+          </div>
+        </div>
+        <p class="vc-map-card-desc">Removes the fog over this part of the map of Leonida and counts it as explored. Its edges can differ a little.</p>
+        <div class="vc-map-card-foot">
+          <span class="vc-map-stat ${statusCls}">${esc(statusText)}</span>
+          ${btn}
+        </div>
+      </article>`;
+    }).join('');
+  }
+  function mapRegionsPanel(s, F) {
+    if (!F || F.problem) return '';
+    const mr = S.mapReg || (S.mapReg = {q: '', all52: false});
+    const d = draftOf(s.file).world;
+    const list = mapRegionList(F, !!mr.all52);
+    const doneN = list.filter(r => r.done).length;
+    const open = list.filter(r => !r.done);
+    const picked = new Set(Array.isArray(d.fog?.regions) ? d.fog.regions : []);
+    const allPicked = open.length > 0 && (d.fog === 'known' || open.every(r => picked.has(r.key)));
+    return `<div class="vc-map-regions" data-map-regions>
+      <div class="vc-map-places-head">
+        <div>
+          <div class="vc-map-places-title">
+            <h4>${ic('world')}Map: Regions</h4>
+            <span class="vc-map-count">${nf.format(list.length)} regions</span>
+            <span class="vc-map-count is-done">${nf.format(doneN)} / ${nf.format(list.length)} explored</span>
+            ${picked.size ? `<span class="vc-map-pill vc-map-pill--queued">${nf.format(picked.size)} queued</span>` : ''}
+          </div>
+          <p class="note">Unlock individual Leonida regions one by one without clearing the entire map. Each toggle clears fog cells for that region and marks it visited.</p>
+        </div>
+        <div class="vc-map-reg-acts">
+          <button type="button" class="btn small ${allPicked ? 'is-on' : ''}" data-act="fog-reg-all" ${open.length ? '' : 'disabled'}>${allPicked ? 'Selected all' : `Select all ${nf.format(list.length)}`}</button>
+          ${picked.size ? '<button type="button" class="btn small quiet" data-act="fog-reg-clear">Clear</button>' : ''}
+          <button type="button" class="btn small quiet" data-act="fog-reg-all52" aria-pressed="${mr.all52 ? 'true' : 'false'}">${mr.all52 ? 'Show 30 main' : 'Show all 52'}</button>
+        </div>
+      </div>
+      <div class="vc-map-toolbar">
+        <span class="search vc-map-search">${ic('search')}<input type="search" data-map-reg-q placeholder="Filter Leonida regions (e.g. Vice City, Ambrosia, Keys, Port Gellhorn)..." value="${esc(mr.q || '')}" autocomplete="off" spellcheck="false"></span>
+      </div>
+      <div class="vc-map-grid" data-map-regions-grid>${mapRegionsGridHtml(s, F)}</div>
+    </div>`;
+  }
+
+  // the map's fog of war: Unlock all map, Unlock all map except Southwind (Beta), 30 individual Leonida Map Regions,
+  // optional leave-other-region picker, and all 44 shop & place map discovery toggles right underneath
   function mapGroup(s, time = '') {
     const W = S.world[s.file] || {}, F = W.fog, d = draftOf(s.file).world;
     const disc = W.discovery || S.comp[s.file]?.discovery || null;
@@ -16041,7 +16367,8 @@
       fogBlock = '<p class="note">This part of the save can’t be read yet.</p>';
     }
     const placesTotal = mapDiscPlaces(disc).length;
-    const mapFeatureCount = 2 + (placesTotal ? placesTotal + 1 : 0);
+    const regionsTotal = (F?.featuredRegions || []).length;
+    const mapFeatureCount = 2 + regionsTotal + (placesTotal ? placesTotal + 1 : 0);
     return `<section class="group pp3-group vc-world-sec" aria-labelledby="pp3-map-h">
       <div class="vc-world-sec-h">
         <h3 id="pp3-map-h">${ic('world')}Time of Day &amp; Leonida Map</h3>
@@ -16050,6 +16377,7 @@
       ${time ? `<div class="vc-map-time-wrap">${time}</div>` : ''}
       <div class="vc-map-studio">
         ${fogBlock}
+        ${mapRegionsPanel(s, F)}
         ${mapPlacesPanel(s, disc, false)}
       </div>
     </section>`;
@@ -18950,7 +19278,12 @@
     d.items ||= {};
     for (const p of e.items?.add || []) d.items[wdKey(p.owner, p.item, p.gun)] = p;
     d.consumables ||= {};
-    for (const [who, ids] of Object.entries(e.consumables || {})) if (Array.isArray(ids)) d.consumables[who] = [...new Set([...(d.consumables[who] || []), ...ids])];
+    for (const [who, val] of Object.entries(e.consumables || {})) {
+      const ch = S.detail[file]?.consumables?.characters?.find(c => c.key === who);
+      const list = ch ? consAllOf(ch) : [];
+      const merged = {...consWhoMap(d.consumables[who], list), ...consWhoMap(val, list)};
+      if (Object.keys(merged).length) d.consumables[who] = merged;
+    }
     d.missingAmmo ||= {};
     for (const [who, ids] of Object.entries(e.missingAmmo || {})) if (Array.isArray(ids)) d.missingAmmo[who] = [...new Set([...(d.missingAmmo[who] || []), ...ids])];
     d.outfits ||= {};
@@ -19050,8 +19383,9 @@
       w.radio && {label: 'Locked radio tracks', value: now?.radio ? now.radio.lockedMusic + now.radio.lockedTalk : '', newValue: now?.radio ? (w.radio.unlock === 'all' ? 0 : now.radio.lockedTalk) : 0},
       ...[...(w.contacts?.restore || []), ...(w.contacts?.add || [])].map(id => ({label: 'Phone contact: ' + ([...(now?.contacts?.restore || []), ...(now?.contacts?.add || [])].find(x => x.id === id)?.name || id),
         value: (w.contacts.restore || []).includes(id) ? 'no phone' : 'not in this save', newValue: 'on the phone'})),
-      w.fog && {label: 'Map regions uncovered', value: F ? F.regions : '', newValue: F ? (w.fog === 'except_southwind' ? F.regions + F.missing - (F.southwind?.revealed ? 0 : 1) : F.regions + F.missing - (w.fog.leave && !F.namedRegions?.find(r => r.key === w.fog.leave)?.revealed ? 1 + (F.namedRegions.find(r => r.key === w.fog.leave).keptCovered || 0) : 0)) : 'all known'},
-      w.fog && F?.visited != null && {label: 'Named regions visited', value: F.visited, newValue: F.visited + F.visitedMissing - (w.fog === 'except_southwind' || w.fog.leave ? 1 : 0)},
+      w.fog && !Array.isArray(w.fog?.regions) && {label: 'Map regions uncovered', value: F ? F.regions : '', newValue: F ? (w.fog === 'except_southwind' ? F.regions + F.missing - (F.southwind?.revealed ? 0 : 1) : F.regions + F.missing - (w.fog.leave && !F.namedRegions?.find(r => r.key === w.fog.leave)?.revealed ? 1 + (F.namedRegions.find(r => r.key === w.fog.leave).keptCovered || 0) : 0)) : 'all known'},
+      w.fog && !Array.isArray(w.fog?.regions) && F?.visited != null && {label: 'Named regions visited', value: F.visited, newValue: F.visited + F.visitedMissing - (w.fog === 'except_southwind' || w.fog.leave ? 1 : 0)},
+      Array.isArray(w.fog?.regions) && w.fog.regions.length > 0 && {label: 'Map regions: ' + (w.fog.regions.length <= 4 ? w.fog.regions.map(k => F?.featuredRegions?.find(r => r.key === k)?.name || F?.namedRegions?.find(r => r.key === k)?.name || k).join(', ') : `${w.fog.regions.length} Leonida regions`), value: '', newValue: 'explored'},
       w.fog === 'except_southwind' && {label: 'Region left for the game', value: '', newValue: 'Southwind (Beta)'},
       w.fog?.leave && {label: 'Region left for the game', value: '', newValue: F?.namedRegions?.find(r => r.key === w.fog.leave)?.name || w.fog.leave},
       w.teleport && {label: 'Load-in position', value: now?.teleport?.position ? xyz(now.teleport.position) : '',
@@ -19129,10 +19463,14 @@
         return {label: k === 'lucia' ? 'Inventory fixed (Lucia)' : 'Inventory fixed (Jason)', value: '', newValue: R?.changes ? R.changes.rows + R.changes.items + (R.changes.orphans || 0) + (R.changes.reparented || 0) : 'yes'}; }))
       .concat(d.fixVariants && S.items[s.file]?.variantStates?.garments ? [{label: 'Owned garments shown in the wardrobe', value: '', newValue: S.items[s.file].variantStates.garments}] : []);
     // a consumable as the engine's log names it, "Adrenaline (Lucia)", from what it carries to the most (once the Ammo tab has read it)
-    const consList = Object.entries(d.consumables || {}).flatMap(([k, ids]) => (Array.isArray(ids) ? ids : []).map(id => {
-      const x = S.detail[s.file]?.consumables?.characters?.find(c => c.key === k)?.consumables?.find(y => y.id === id);
-      return {label: `${x?.label || id} (${whoName(k)})`, value: x ? x.value : '', newValue: x ? x.max : 'max'};
-    }));
+    const consList = Object.entries(d.consumables || {}).flatMap(([k, val]) => {
+      const ch = S.detail[s.file]?.consumables?.characters?.find(c => c.key === k);
+      const list = ch ? consAllOf(ch) : [];
+      return Object.entries(consWhoMap(val, list)).map(([id, qty]) => {
+        const x = list.find(y => y.id === id);
+        return {label: `${x?.label || id} (${whoName(k)})`, value: x ? x.value : '', newValue: qty};
+      });
+    });
     const mammoList = Object.entries(d.missingAmmo || {}).flatMap(([k, ids]) => (Array.isArray(ids) ? ids : []).map(id => {
       const x = S.detail[s.file]?.missingAmmo?.characters?.find(c => c.key === k)?.missing?.find(y => y.id === id);
       return {label: `${x?.label || 'Ammo'} (${whoName(k)})`, value: 0, newValue: x ? x.full : 'full'};
@@ -20067,6 +20405,22 @@
         if (['mine', 'studio', 'trunks', 'add', 'police', 'special', 'props', 'share'].includes(sub)) { S.ga.sub = sub; gaRender(); $(`#ga-tab-${sub}`)?.focus({preventScroll: true}); }
         return;
       }
+      if (a === 'ga-fleet-toggle') {
+        const k = b.dataset.key;
+        if (['repairAll', 'refuelAll', 'cleanAll', 'biggerTrunkAll'].includes(k)) {
+          g.fleet ||= {};
+          if (g.fleet[k]) delete g.fleet[k]; else g.fleet[k] = true;
+          gaTidy(s.file); gaRender();
+        }
+        return;
+      }
+      if (a === 'ga-fleet-radio') {
+        const st = b.dataset.station || '';
+        g.fleet ||= {};
+        if (!st || g.fleet.radioAll === st) delete g.fleet.radioAll; else g.fleet.radioAll = st;
+        gaTidy(s.file); gaRender();
+        return;
+      }
       if (a.startsWith('ga-tr-')) { gaTrunkAct(b); return; }
       if (a.startsWith('ga-pol-')) { gpAct(b); return; }
       if (a === 'ga-exp-goto') { const x = $('#ga-exp'); x?.scrollIntoView({block: 'center', behavior: motionOK() ? 'smooth' : 'auto'}); x?.focus({preventScroll: true}); return; }
@@ -20352,6 +20706,29 @@
         if (cur && cur.meter < (w.player.meterFull ?? 100)) {
           const pc = d[who] || {}; pc.meter = 'full'; d[who] = pc;
         }
+      }
+      S.mainKey = ''; renderMain(); renderPending(); renderCounts();
+      return;
+    }
+    if (a.startsWith('fog-reg-')) {
+      const s = slotOf(S.slot), F = s && S.world[s.file]?.fog;
+      if (!s || !F || F.problem) return;
+      const d = draftOf(s.file).world, mr = S.mapReg || (S.mapReg = {q: '', all52: false});
+      if (a === 'fog-reg-all52') { mr.all52 = !mr.all52; S.mainKey = ''; renderMain(); return; }
+      if (a === 'fog-reg-clear') { delete d.fog; S.mainKey = ''; renderMain(); renderPending(); renderCounts(); return; }
+      const list = mapRegionList(F, !!mr.all52);
+      const openKeys = list.filter(r => !r.done).map(r => r.key);
+      if (a === 'fog-reg-all') {
+        const cur = new Set(Array.isArray(d.fog?.regions) ? d.fog.regions : []);
+        const allOn = openKeys.length > 0 && openKeys.every(k => cur.has(k));
+        if (allOn) delete d.fog;
+        else if (openKeys.length) d.fog = {regions: openKeys};
+      } else if (a === 'fog-reg-toggle') {
+        const key = b.dataset.key;
+        if (!key) return;
+        const cur = new Set(Array.isArray(d.fog?.regions) ? d.fog.regions : (d.fog === 'known' ? openKeys : []));
+        if (cur.has(key)) cur.delete(key); else cur.add(key);
+        if (cur.size) d.fog = {regions: [...cur]}; else delete d.fog;
       }
       S.mainKey = ''; renderMain(); renderPending(); renderCounts();
       return;
@@ -20682,6 +21059,17 @@
   });
   document.addEventListener('change', e => {
     const el = e.target;
+    if (el.hasAttribute('data-ge-radio')) {
+      const s = slotOf(S.slot), G = s && S.garage[s.file], guid = el.dataset.geRadio, st = el.value;
+      if (s && G && guid && /^[0-9a-f]{8}$/.test(st)) {
+        const g = gaDraft(s.file), v = (G.vehicles || []).find(x => x.guid === guid);
+        if (v && (v.radio || '00000000') === st) delete g.radios[guid];
+        else g.radios[guid] = st;
+        gaTidy(s.file); gaRender();
+      }
+      return;
+    }
+    if (el.hasAttribute('data-cons-qty')) { onConsQty(el); return; }
     if (el.hasAttribute('data-local-folder')) {      // a folder: its save files go up as one zip, to see what it holds
       const files = Array.from(el.files);
       el.value = '';
@@ -20726,6 +21114,13 @@
 
   document.addEventListener('input', e => {
     const el = e.target;
+    if (el.hasAttribute('data-map-reg-q')) {
+      (S.mapReg ||= {q: '', all52: false}).q = el.value;
+      const s = slotOf(S.slot), F = s && S.world[s.file]?.fog;
+      const grid = el.closest('[data-map-regions]')?.querySelector('[data-map-regions-grid]');
+      if (grid && s && F) grid.innerHTML = mapRegionsGridHtml(s, F);
+      return;
+    }
     if (el.hasAttribute('data-map-q')) {
       (S.mapDisc ||= {q: '', grp: 'all', onlyFound: true}).q = el.value;
       const s = slotOf(S.slot), disc = s && mapDiscSource(s.file);

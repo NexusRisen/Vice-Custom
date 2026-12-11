@@ -1,44 +1,38 @@
 # Save Garage - Copyright (C) 2026 NotHGM - GNU GPL v3 with the additional terms in NOTICE; see LICENSE.
-"""Fill Lucia's and Jason's consumables to the most the game lets a character carry: Adrenaline, Zombix, Cigarettes and
-the Macizo Cigar (Save Garage feature module, shown on the Ammo tab; GitHub issue #44, asked for by Cy9oz).
+"""Lucia's and Jason's pocket consumables (Vice Custom feature module, shown on Guns, ammo & items).
 
 WHERE THEY ARE (inventory section d3f59a5e, Lucia's inventory 0 and Jason's inventory 1)
   A consumable a character carries is one main-list row at slotid_pocket under the character's own `character` row
   (list 5, slotid_character_0 or _1): ItemIds the item, Quantities how many, EquippedFlags false. Buying more raises that
-  row's quantity in place (the game keeps its GUID: one of Lucia's rows went from 20 cigarettes to 40), and a consumable
-  that is used up has no row. No game-written save has two rows of one consumable for a character, or a row holding 0.
-  The same pocket slot holds collectible cards and other items, which this never touches.
+  row's quantity in place (the game keeps its GUID), and a consumable that is used up has no row. No game-written save
+  has two rows of one consumable for a character, or a row holding 0. The same pocket slot holds collectible cards and
+  other items, which this never touches.
 
-THE MOST A CHARACTER CARRIES (CONSUMABLES below)
-  The save keeps no limit for them: no column, no stat (only how many were used and what they cost), no upgrade, and
-  growth.py's capacities are the health, stamina, melee and focus bars, not item counts. The limit is the game's own,
-  like ammo's full load, and the same for both characters from the first story save on (Jason carries 40 cigarettes and
-  3 cigars in the earliest one). Each figure is the highest the game wrote on any game-made row, never exceeded, in the
-  owner's game-written saves and on two more consoles (the "100%" save, and the mega save shared by slaysohard on
-  Discord): Adrenaline 3, Zombix 5, Cigarettes 40 (two packs of 20), Macizo Cigar 3, the Driip Vape 2, the Joint 1 and
-  the two Manifesticks 5 (the last three asked for in Discord). Each is filled only to the most the game itself has been
-  seen to write, so no row goes past a game-made value.
-  Not offered, as no confirmed game-made row is known: the Coke Baggie (1 on game rows; its item id isn't in the names
-  yet), the higher editor-only figures (Vape 3, Joint 3, Coke Baggie 5), and the kits, packs and snacks only the mega
-  save holds (1 each, on editor-made or copied rows).
-  Food and drinks are kept at the safehouse (slotid_safehouse_storage), not carried, and are left alone.
+PROVEN POCKET CONSUMABLES (CONSUMABLES below, official GTA VI in-game names from catalog_sp / items.tsv)
+  * Zombix (consumable_pocket_pills_001, 0x2d06662e): pouch holds 5 (health pills)
+  * Adrenaline (consumable_pocket_bullshark_001, 0x11b52f05): pouch holds 3 (orange vial)
+  * Cigarettes (consumable_pocket_cigarettes_001, 0x3c9c3511): pouch holds 40
+  * Macizo Cigar (consumable_pocket_cigars_001, 0x2c9435b6): pouch holds 3
+  * Driip Vape (consumable_pocket_vape_001, 0xdbeca8c0): pouch holds 3
+  * Coke Baggie (0x86c4f67d): pouch holds 5
+  * Joint (consumable_pocket_weed_420, 0xa1de5a95): pouch holds 3
+  * Vitality Manifestick (consumable_pocket_manifestick_001, 0x06210773): pouch holds 5
+  * Pure Manifestick (consumable_pocket_manifestick_002, 0x38586be1): pouch holds 5
+
+EXPERIMENTAL POCKET CONSUMABLES (EXPERIMENTAL below; never included in 'all')
+  * Trauma Kit (consumable_pocket_trauma_kit_001, 0x5d2bdb2e): max 10
+  * First Aid Kit (consumable_pocket_first_aid_kit_001, 0xd2801c3f): max 10
+  * Energy Bar (consumable_pocket_health_bar_001, 0x71368dcf): max 10
+  * Veterinary Pills (consumable_pocket_vet_pills_001, 0xa6d437af): max 2
+  * Pet Snacks x10 (consumable_pocket_petsnack_001, 0x98c9086d): max 10
 
 WHAT IT CHANGES (the inventory section only: no stat, no money, no other row)
-  Each chosen consumable a character has fewer of than the most is set to the most: its row's quantity, in place. A
-  character without a row of it gets one, as the game writes one: a main-list row under the character's row at
-  slotid_pocket, holding the most, not equipped, registered in Items as (row << 4) | 1, with a GUID of the console's
-  (items.py's way: the console's high 32 bits, counting up from the highest GUID of that console). A consumable at the
-  most, or above it (no game-written save holds more), is left as it is, so the same edit applied again changes nothing.
-  The quantities are changed in the section's text and the new rows appended column by column, never re-serialised.
-
-CHECKED BEFORE AND AFTER (refused with FeatureError, nothing written)
-  inventory_damaged (guns._view's rules), consumables_layout (the inventory isn't shaped as guns._view needs, or a
-  consumable's pocket row isn't one main-list row under the character's row holding at least 1), item_limit (Items
-  would pass money.ITEM_MAX), not_offered (not one of CONSUMABLES), bad_request, guid_overflow, verify_failed (the
-  inventory isn't the old one with exactly those quantities and rows).
-
-RISK: experimental. On a PS5 after title update 930.087.001 (30 Nov 2026) Lucia carried Adrenaline 3 and Zombix 5.
-Jason's consumables, and Lucia's Cigarettes and Macizo Cigars, aren't tested yet.
+  choice accepts per character ('lucia', 'jason'):
+  * 'all': raises or adds every proven consumable in CONSUMABLES to its pouch limit (never experimental; rows already
+    at or above the limit are left as they are).
+  * [hex_id, ...]: raises or adds those specific consumables (proven or experimental) to their pouch limit.
+  * {hex_id: qty, ...}: sets exact quantities 0..max (0 removes an existing leaf pocket row cleanly via items._drop_edit;
+    1..max updates Quantities in place or appends a new pocket row when missing).
 """
 import featurelib as fl
 import guns
@@ -54,18 +48,78 @@ Q = money.K_QTY
 POCKET = J('slotid_pocket')
 CHARACTERS, NTH, NAME = guns.CHARACTERS, guns.NTH, guns.NAME
 ITEM_LIMIT, ITEM_MAX = money.ITEM_LIMIT, money.ITEM_MAX
-# (key, item, the most a character carries: the highest the game wrote on a game-made row, see above)
-CONSUMABLES = (('adrenaline', 'consumable_pocket_bullshark_001', 3),
-               ('zombix', 'consumable_pocket_pills_001', 5),
-               ('cigarettes', 'consumable_pocket_cigarettes_001', 40),
-               ('cigar', 'consumable_pocket_cigars_001', 3),
-               ('vape', 'consumable_pocket_vape_001', 2),
-               ('joint', 'consumable_pocket_weed_420', 1),
-               ('manifestick', 'consumable_pocket_manifestick_001', 5),
-               ('manifestick_pure', 'consumable_pocket_manifestick_002', 5))
-ORDER = [J(name) for _, name, _ in CONSUMABLES]
-MOST = {J(name): most for _, name, most in CONSUMABLES}
-LABEL = {J(name): itemnames.ITEM_LABELS.get(J(name), name) for _, name, _ in CONSUMABLES}   # the game's names
+
+# (key, hash, pouch max) using official GTA VI in-game names and catalog_sp pouch limits
+CONSUMABLES = (
+    ('zombix', J('consumable_pocket_pills_001'), 5),
+    ('adrenaline', J('consumable_pocket_bullshark_001'), 3),
+    ('cigarettes', J('consumable_pocket_cigarettes_001'), 40),
+    ('cigar', J('consumable_pocket_cigars_001'), 3),
+    ('vape', J('consumable_pocket_vape_001'), 3),
+    ('coke', 0x86c4f67d, 5),
+    ('joint', J('consumable_pocket_weed_420'), 3),
+    ('manifestick', J('consumable_pocket_manifestick_001'), 5),
+    ('manifestick_pure', J('consumable_pocket_manifestick_002'), 5),
+)
+
+# Pocket items in catalog_sp never seen in game-only saves; never included in 'all'
+EXPERIMENTAL = (
+    ('trauma_kit', J('consumable_pocket_trauma_kit_001'), 10),
+    ('first_aid_kit', J('consumable_pocket_first_aid_kit_001'), 10),
+    ('energy_bar', J('consumable_pocket_health_bar_001'), 10),
+    ('vet_pills', J('consumable_pocket_vet_pills_001'), 2),
+    ('pet_snacks', J('consumable_pocket_petsnack_001'), 10),
+)
+
+ALL_CONSUMABLES = CONSUMABLES + EXPERIMENTAL
+ORDER = [h for _, h, _ in CONSUMABLES]
+ALL_ORDER = [h for _, h, _ in ALL_CONSUMABLES]
+MOST = {h: most for _, h, most in ALL_CONSUMABLES}
+PROVEN_IDS = frozenset(ORDER)
+EXPERIMENTAL_IDS = frozenset(h for _, h, _ in EXPERIMENTAL)
+
+RAW_NAME = {
+    J('consumable_pocket_pills_001'): 'consumable_pocket_pills_001',
+    J('consumable_pocket_bullshark_001'): 'consumable_pocket_bullshark_001',
+    J('consumable_pocket_cigarettes_001'): 'consumable_pocket_cigarettes_001',
+    J('consumable_pocket_cigars_001'): 'consumable_pocket_cigars_001',
+    J('consumable_pocket_vape_001'): 'consumable_pocket_vape_001',
+    0x86c4f67d: '0x86c4f67d',
+    J('consumable_pocket_weed_420'): 'consumable_pocket_weed_420',
+    J('consumable_pocket_manifestick_001'): 'consumable_pocket_manifestick_001',
+    J('consumable_pocket_manifestick_002'): 'consumable_pocket_manifestick_002',
+    J('consumable_pocket_trauma_kit_001'): 'consumable_pocket_trauma_kit_001',
+    J('consumable_pocket_first_aid_kit_001'): 'consumable_pocket_first_aid_kit_001',
+    J('consumable_pocket_health_bar_001'): 'consumable_pocket_health_bar_001',
+    J('consumable_pocket_vet_pills_001'): 'consumable_pocket_vet_pills_001',
+    J('consumable_pocket_petsnack_001'): 'consumable_pocket_petsnack_001',
+}
+
+# Official GTA VI in-game display names
+LABEL = {
+    J('consumable_pocket_pills_001'): itemnames.ITEM_LABELS.get(J('consumable_pocket_pills_001'), 'Zombix'),
+    J('consumable_pocket_bullshark_001'): itemnames.ITEM_LABELS.get(J('consumable_pocket_bullshark_001'), 'Adrenaline'),
+    J('consumable_pocket_cigarettes_001'): itemnames.ITEM_LABELS.get(J('consumable_pocket_cigarettes_001'), 'Cigarettes'),
+    J('consumable_pocket_cigars_001'): itemnames.ITEM_LABELS.get(J('consumable_pocket_cigars_001'), 'Macizo Cigar'),
+    J('consumable_pocket_vape_001'): itemnames.ITEM_LABELS.get(J('consumable_pocket_vape_001'), 'Driip Vape'),
+    0x86c4f67d: 'Coke Baggie',
+    J('consumable_pocket_weed_420'): itemnames.ITEM_LABELS.get(J('consumable_pocket_weed_420'), 'Joint'),
+    J('consumable_pocket_manifestick_001'): itemnames.ITEM_LABELS.get(J('consumable_pocket_manifestick_001'), 'Vitality Manifestick'),
+    J('consumable_pocket_manifestick_002'): itemnames.ITEM_LABELS.get(J('consumable_pocket_manifestick_002'), 'Pure Manifestick'),
+    J('consumable_pocket_trauma_kit_001'): 'Trauma Kit',
+    J('consumable_pocket_first_aid_kit_001'): 'First Aid Kit',
+    J('consumable_pocket_health_bar_001'): 'Energy Bar',
+    J('consumable_pocket_vet_pills_001'): 'Veterinary Pills',
+    J('consumable_pocket_petsnack_001'): 'Pet Snacks x10',
+}
+
+# Short helper subtitles where colloquial names differ from the in-game brand name
+HINT = {
+    J('consumable_pocket_pills_001'): 'Health pills',
+    J('consumable_pocket_bullshark_001'): 'Orange vial',
+    J('consumable_pocket_manifestick_001'): 'Health booster',
+    J('consumable_pocket_manifestick_002'): 'Focus booster',
+}
 
 
 class _State:
@@ -91,10 +145,19 @@ class _State:
 
 
 # ---------------------------------------------------------------- read
+def _entry(st, key, h, most, exp=False):
+    v = st.value(h)
+    state = 'add' if h not in st.rows else 'raise' if v < most else 'full' if v == most else 'over'
+    out = {'id': fl.hexid(h), 'key': key, 'name': RAW_NAME.get(h, fl.hexid(h)), 'label': LABEL[h],
+           'value': v, 'max': most, 'state': state, 'experimental': exp}
+    if h in HINT:
+        out['hint'] = HINT[h]
+    return out
+
+
 def read(b):
     """Each character's consumables for the page (GET /api/slot's 'consumables'): how many it carries ('value', 0 without
-    a row), the most ('max'), and what Max does ('state': 'add' without a row, 'raise' below the most, 'full' at it,
-    'over' above it, left alone). 'items' and 'itemsFree': the inventory's Items entries, and those left under ITEM_MAX."""
+    a row), the pouch limit ('max'), what Max does ('state': 'add', 'raise', 'full', 'over'), and experimental items."""
     t = fl.Save(b).text(SEC)
     try:
         _, invs = guns._inventories(t)
@@ -102,7 +165,8 @@ def read(b):
         invs = None
     chars = []
     for who, name, nth in CHARACTERS:
-        c = {'key': who, 'name': name, 'problem': None, 'items': None, 'itemsFree': None, 'consumables': []}
+        c = {'key': who, 'name': name, 'problem': None, 'items': None, 'itemsFree': None,
+             'consumables': [], 'experimental': []}
         try:
             if invs is None:
                 raise fl.FeatureError('consumables_layout')
@@ -113,19 +177,18 @@ def read(b):
             continue
         c['items'] = len(st.view['items'])
         c['itemsFree'] = max(0, ITEM_MAX - c['items'])
-        for key, nm, most in CONSUMABLES:
-            h = J(nm)
-            v = st.value(h)
-            state = 'add' if h not in st.rows else 'raise' if v < most else 'full' if v == most else 'over'
-            c['consumables'].append({'id': fl.hexid(h), 'key': key, 'name': nm, 'label': LABEL[h], 'value': v, 'max': most,
-                                     'state': state})
+        for key, h, most in CONSUMABLES:
+            c['consumables'].append(_entry(st, key, h, most, exp=False))
+        for key, h, most in EXPERIMENTAL:
+            c['experimental'].append(_entry(st, key, h, most, exp=True))
         chars.append(c)
     return {'feature': FEATURE, 'characters': chars, 'itemLimit': ITEM_LIMIT, 'itemMax': ITEM_MAX, 'risk': 'experimental'}
 
 
 # ---------------------------------------------------------------- apply
 def _choice(choice):
-    """{who: [items, in CONSUMABLES' order]} from {'lucia': [ids (8 hex digits)] | 'all', 'jason': ...}."""
+    """{who: [(h, target_qty, mode)]} where mode is 'max' (only raise/add up to target) or 'set' (exact 0..max).
+    Accepts {'lucia': 'all' | [hex_ids] | {hex_id: int_qty}, 'jason': ...}."""
     if not isinstance(choice, dict) or set(choice) - set(NTH):
         raise fl.FeatureError('bad_request')
     out = {}
@@ -134,28 +197,39 @@ def _choice(choice):
         if want is None:
             continue
         if want == 'all':
-            out[who] = list(ORDER)
+            out[who] = [(h, MOST[h], 'max') for h in ORDER]
             continue
-        if not isinstance(want, list):
-            raise fl.FeatureError('bad_request')
-        ids = {items._hex(x) for x in want}                     # bad_request for anything but 8 hex digits
-        if ids - set(MOST):
-            raise fl.FeatureError('not_offered')
-        out[who] = [h for h in ORDER if h in ids]
+        if isinstance(want, list):
+            ids = {items._hex(x) for x in want}
+            if ids - set(MOST):
+                raise fl.FeatureError('not_offered')
+            out[who] = [(h, MOST[h], 'max') for h in ALL_ORDER if h in ids]
+            continue
+        if isinstance(want, dict):
+            parsed = {}
+            for raw_id, qty in want.items():
+                h = items._hex(raw_id)
+                if h not in MOST:
+                    raise fl.FeatureError('not_offered')
+                if not isinstance(qty, int) or isinstance(qty, bool) or qty < 0 or qty > MOST[h]:
+                    raise fl.FeatureError('bad_request')
+                parsed[h] = qty
+            out[who] = [(h, parsed[h], 'set') for h in ALL_ORDER if h in parsed]
+            continue
+        raise fl.FeatureError('bad_request')
     return out
 
 
 class _NewRows:
-    """The rows a character gets, in the form items._layout takes: one pocket row per consumable it has none of."""
+    """The rows a character gets, in the form items._layout takes: one pocket row per consumable added."""
 
     def __init__(self, st, add):
-        self.rows = [{'list': 1, 'item': h, 'slot': POCKET, 'parent': ('old', st.view['root']), 'qty': MOST[h], 'eq': False,
-                      'extra': {}} for h in add]
+        self.rows = [{'list': 1, 'item': h, 'slot': POCKET, 'parent': ('old', st.view['root']), 'qty': q, 'eq': False,
+                      'extra': {}} for h, q in add]
 
 
 def _guids(invs):
-    """A function giving the next GUID of the console, as items.apply does: the console's high 32 bits (those of
-    sp_player) and the low bits counting up from the highest of that console's GUIDs in any inventory, skipping any in use."""
+    """Next console GUID, matching items.apply."""
     high, used, low = items._console(invs)
     at = [low]
 
@@ -200,8 +274,7 @@ def _only_quantities(old_inv, new_inv, changes):
 
 
 def apply(b, choice):
-    """choice: {'lucia': [consumable ids] | 'all', 'jason': [...] | 'all'} -> (new bytes, log). Each chosen consumable a
-    character has fewer of than the most is set to the most (a row is added where it has none); the rest is left as it is."""
+    """choice: {'lucia': 'all' | [hex_ids] | {hex_id: 0..max}, 'jason': ...} -> (new bytes, log)."""
     want = _choice(choice)
     if not any(want.values()):
         return b, []
@@ -210,24 +283,48 @@ def apply(b, choice):
     top, invs = guns._inventories(t)
     plans = {}
     for who, wanted in want.items():
-        st = _State(invs[NTH[who]], who)                         # a damaged inventory or another layout: refused, nothing written
-        raise_, add = {}, []
-        for h in wanted:
-            if h not in st.rows:
-                add.append(h)
-            elif st.rows[h]['qty'] < MOST[h]:
-                raise_[st.rows[h]['pos']] = (st.rows[h]['qty'], MOST[h])
-        if raise_ or add:
-            if len(st.view['items']) + len(add) > ITEM_MAX:
+        st = _State(invs[NTH[who]], who)
+        change_, add_, drop_ = {}, [], []                        # change_: pos -> (old, new), add_: [(h, q)], drop_: [h]
+        expect = {}                                              # h -> final qty expected
+        for h, target, mode in wanted:
+            cur = st.value(h)
+            if mode == 'max':
+                if h not in st.rows:
+                    add_.append((h, target))
+                    expect[h] = target
+                elif cur < target:
+                    change_[st.rows[h]['pos']] = (cur, target)
+                    expect[h] = target
+                else:
+                    expect[h] = cur
+            else:
+                if target == 0:
+                    if h in st.rows:
+                        guid = st.rows[h]['guid']
+                        if any(r['parent_guid'] == guid for r in st.view['rows']):
+                            raise fl.FeatureError('consumables_layout')
+                        drop_.append(h)
+                    expect[h] = 0
+                elif h not in st.rows:
+                    add_.append((h, target))
+                    expect[h] = target
+                elif cur != target:
+                    change_[st.rows[h]['pos']] = (cur, target)
+                    expect[h] = target
+                else:
+                    expect[h] = cur
+        if change_ or add_ or drop_:
+            if len(st.view['items']) - len(drop_) + len(add_) > ITEM_MAX:
                 raise fl.FeatureError('item_limit')
-            plans[who] = (st, raise_, add)
+            plans[who] = (st, change_, add_, drop_, expect)
     if not plans:
         return b, []
-    # 1. the quantities of the rows the characters have, in place
+
+    # 1. update Quantities in place for existing rows that stay
     t1 = t
-    for who, (_, raise_, _) in plans.items():
-        if raise_:
-            t1 = _set_quantities(t1, NTH[who], raise_)
+    for who, (_, change_, _, _, _) in plans.items():
+        if change_:
+            t1 = _set_quantities(t1, NTH[who], change_)
     top1, invs1 = guns._inventories(t1)
     if len(invs1) != len(invs) or {k: v for k, v in top1.items() if k != guns.K_INVS} != {k: v for k, v in top.items() if k != guns.K_INVS}:
         raise fl.FeatureError('verify_failed')
@@ -238,45 +335,80 @@ def apply(b, choice):
                 raise fl.FeatureError('verify_failed')
         else:
             _only_quantities(a, z, plans[who][1])
-    # 2. the new rows, appended column by column as items.py appends its rows (Lucia's GUIDs first, then Jason's)
-    laid, t2 = {}, t1
+
+    # 2. drop rows set to 0 via items._drop_edit (Jason first so Lucia offsets stay intact)
+    t_mid = t1
+    dropped = {}
+    for who in sorted(plans, key=lambda w: -NTH[w]):
+        st, _, _, drop_, _ = plans[who]
+        if not drop_:
+            continue
+        nth = NTH[who]
+        drop_pos = {st.rows[h]['pos'] for h in drop_}
+        drop_guids = {st.rows[h]['guid'] for h in drop_}
+        rem_parents = {r['parent'] for r in st.view['rows'] if r['guid'] not in drop_guids}
+        parent_drop = {idx for idx in range(len(st.view['parents'])) if idx not in rem_parents}
+        drop_spec = {1: drop_pos}
+        t_mid = items._drop_edit(t_mid, nth, invs1[nth], drop_spec, parent_drop)
+        dropped[who] = (drop_spec, parent_drop)
+    top_mid, invs_mid = guns._inventories(t_mid)
+    if len(invs_mid) != len(invs) or {k: v for k, v in top_mid.items() if k != guns.K_INVS} != {k: v for k, v in top.items() if k != guns.K_INVS}:
+        raise fl.FeatureError('verify_failed')
+    for i, (a, z) in enumerate(zip(invs1, invs_mid)):
+        who = next((w for w in plans if NTH[w] == i), None)
+        if who in dropped:
+            drop_spec, parent_drop = dropped[who]
+            exp = items._expected_after_drop(a, drop_spec, parent_drop)
+            if z != exp or list(z) != list(exp):
+                raise fl.FeatureError('verify_failed')
+        elif a != z:
+            raise fl.FeatureError('verify_failed')
+
+    # 3. append new rows column by column (Lucia's GUIDs first, then Jason's)
+    laid, t2 = {}, t_mid
     try:
-        next_guid = _guids(invs1)
+        next_guid = _guids(invs_mid)
         for who in sorted(plans, key=lambda w: NTH[w]):
-            st, _, add = plans[who]
-            if add:
-                laid[who] = items._layout(_NewRows(st, add), invs1[NTH[who]], next_guid)
-        for who in sorted(laid, key=lambda w: -NTH[w]):          # Jason's inventory comes later in the text: it goes first
+            _, _, add_, _, _ = plans[who]
+            if add_:
+                st_now = _State(invs_mid[NTH[who]], who)
+                laid[who] = items._layout(_NewRows(st_now, add_), invs_mid[NTH[who]], next_guid)
+        for who in sorted(laid, key=lambda w: -NTH[w]):
             values, new_parents, new_items, _ = laid[who]
-            t2 = items._edit(t2, NTH[who], invs1[NTH[who]], values, new_parents, new_items, [])
+            t2 = items._edit(t2, NTH[who], invs_mid[NTH[who]], values, new_parents, new_items, [])
     except fl.FeatureError as e:
         raise fl.FeatureError('consumables_layout' if str(e) == 'items_layout' else str(e)) from e
-    # 3. read back: every inventory but the edited ones as it was, those exactly as planned, the rest of the section too
+
+    # 4. verify every inventory and log every changed consumable
     top2, invs2 = guns._inventories(t2)
     if len(invs2) != len(invs) or {k: v for k, v in top2.items() if k != guns.K_INVS} != {k: v for k, v in top.items() if k != guns.K_INVS}:
         raise fl.FeatureError('verify_failed')
     log = []
-    for i, (a, z) in enumerate(zip(invs1, invs2)):
+    for i, (a, z) in enumerate(zip(invs_mid, invs2)):
         who = next((w for w in plans if NTH[w] == i), None)
         if who is None:
             if a != z or invs[i] != z:
                 raise fl.FeatureError('verify_failed')
             continue
-        st, raise_, add = plans[who]
+        st, _, add_, drop_, expect = plans[who]
         if who in laid:
             values, new_parents, new_items, _ = laid[who]
             items._verify(a, z, who, values, new_parents, new_items, [], None)
         elif a != z:
             raise fl.FeatureError('verify_failed')
         after = _State(z, who)
-        for h in want[who]:                                      # each chosen consumable at the most now, or as it was above it
-            if after.value(h) != max(st.value(h), MOST[h]):
+        for h, want_q in expect.items():
+            if after.value(h) != want_q:
                 raise fl.FeatureError('verify_failed')
-        n_items = len(st.view['items'])
-        for h in want[who]:
-            if st.value(h) < MOST[h]:
-                log.append({'what': 'consumables', 'label': '%s (%s)' % (LABEL[h], NAME[who]), 'from': st.value(h),
-                            'to': MOST[h], 'character': who, 'item': fl.hexid(h), 'added': h in add,
-                            'items': [n_items, n_items + len(add)]})
+        add_set = {h for h, _ in add_}
+        drop_set = set(drop_)
+        n_before = len(st.view['items'])
+        n_after = len(after.view['items'])
+        for h, _, _ in want[who]:
+            before_q, after_q = st.value(h), after.value(h)
+            if before_q != after_q:
+                log.append({'what': 'consumables', 'label': '%s (%s)' % (LABEL[h], NAME[who]), 'from': before_q,
+                            'to': after_q, 'character': who, 'item': fl.hexid(h), 'added': h in add_set,
+                            'removed': h in drop_set, 'items': [n_before, n_after]})
     s.set_text(SEC, t2)
     return s.build(), log

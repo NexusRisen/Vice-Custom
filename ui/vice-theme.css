@@ -8057,3 +8057,288 @@ p, li, h1, h2, h3, h4, .task, .task-d, .task-t, .vc-boost-d, .wd3-view, .mg3-car
 .vc-studio-insp .ga-plate-pv {
   display: none;
 }
+
+
+/* ---- v1.1.29: Consumables 0..max stepper, Fleet Quick Actions, Studio Condition/Radio, Map Regions (30) ---- */
+.vc-cons-hint {
+  display: inline-block;
+  margin-left: 0.42rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: #8eeeff;
+  background: rgba(38, 230, 216, 0.12);
+  border: 1px solid rgba(38, 230, 216, 0.28);
+  vertical-align: middle;
+}
+.vc-cons-ctl {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  justify-self: end;
+}
+.vc-cons-qty {
+  width: 3.6rem;
+  min-height: 2rem;
+  padding: 0.2rem 0.42rem;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(8, 12, 24, 0.92);
+  color: #f3f7ff;
+  font-size: 0.86rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.vc-cons-qty:focus-visible {
+  outline: none;
+  border-color: #26e6d8;
+  box-shadow: 0 0 0 2px rgba(38, 230, 216, 0.24);
+}
+.vc-cons-of {
+  font-size: 0.78rem;
+  color: #96a7ca;
+  font-variant-numeric: tabular-nums;
+  min-width: 2.1rem;
+}
+.vc-cons-exp {
+  margin-top: 0.85rem;
+  padding-top: 0.7rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.vc-cons-exp > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  cursor: pointer;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #c8d6f5;
+  list-style: none;
+}
+.vc-cons-exp > summary::-webkit-details-marker { display: none; }
+.vc-cons-exp > summary .i { width: 15px; height: 15px; transition: transform 0.16s ease; }
+.vc-cons-exp[open] > summary .i { transform: rotate(180deg); }
+.vc-cons-exp-note {
+  margin: 0.45rem 0 0.65rem;
+  font-size: 0.78rem;
+}
+
+/* Garage Fleet Quick Actions & Car Radio deck */
+.vc-fleet-deck {
+  margin: 0.9rem 0 1.05rem;
+  border-radius: 16px;
+  border: 1px solid rgba(114, 175, 255, 0.22);
+  background: linear-gradient(165deg, rgba(18, 26, 48, 0.88), rgba(10, 14, 26, 0.94));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 14px 30px -20px rgba(0, 0, 0, 0.8);
+  overflow: hidden;
+}
+.vc-fleet-deck.has-active {
+  border-color: rgba(38, 230, 216, 0.55);
+}
+.vc-fleet-sum {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1.05rem;
+  cursor: pointer;
+  list-style: none;
+  flex-wrap: wrap;
+}
+.vc-fleet-sum::-webkit-details-marker { display: none; }
+.vc-fleet-sum-l {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.52rem;
+  font-size: 0.94rem;
+  color: #f3f7ff;
+}
+.vc-fleet-sum-l .i { width: 17px; height: 17px; color: #26e6d8; }
+.vc-fleet-sum-r {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.8rem;
+  color: #95a7cc;
+}
+.vc-fleet-sum-r .i { width: 15px; height: 15px; transition: transform 0.16s ease; }
+.vc-fleet-deck[open] .vc-fleet-sum-r .i { transform: rotate(180deg); }
+.vc-fleet-body {
+  padding: 0.15rem 1.05rem 1.05rem;
+  display: grid;
+  gap: 1rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+.vc-fleet-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 0.75rem;
+  padding-top: 0.85rem;
+}
+.vc-fleet-radio {
+  display: grid;
+  gap: 0.65rem;
+  padding: 0.85rem 0.95rem;
+  border-radius: 13px;
+  background: rgba(8, 12, 24, 0.64);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.vc-fleet-radio-h {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.vc-fleet-radio-h h5 {
+  margin: 0 0 0.2rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  font-size: 0.9rem;
+  color: #f2f6ff;
+}
+.vc-fleet-radio-h h5 .i { width: 16px; height: 16px; color: #ff4fa3; }
+.vc-radio-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 0.45rem;
+}
+.vc-radio-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  padding: 0.48rem 0.68rem;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(16, 23, 42, 0.85);
+  color: #dbe6ff;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease, transform 0.12s ease;
+}
+.vc-radio-chip:hover {
+  border-color: rgba(38, 230, 216, 0.45);
+  background: rgba(24, 34, 62, 0.92);
+}
+.vc-radio-chip.is-on {
+  border-color: #26e6d8;
+  background: linear-gradient(135deg, rgba(38, 230, 216, 0.22), rgba(255, 42, 133, 0.16));
+  color: #ffffff;
+  box-shadow: 0 0 16px -6px rgba(38, 230, 216, 0.6);
+}
+.vc-radio-nm {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vc-radio-badge {
+  flex-shrink: 0;
+  font-size: 0.64rem;
+  font-weight: 700;
+  padding: 0.1rem 0.36rem;
+  border-radius: 999px;
+}
+.vc-radio-badge.is-tested {
+  color: #5ef2b6;
+  background: rgba(46, 224, 152, 0.14);
+}
+.vc-radio-badge.is-beta {
+  color: #ffc86b;
+  background: rgba(255, 180, 67, 0.14);
+}
+.vc-radio-more {
+  margin-top: 0.2rem;
+}
+.vc-radio-more > summary {
+  font-size: 0.78rem;
+  color: #93a7ce;
+  cursor: pointer;
+  margin-bottom: 0.45rem;
+}
+.ga-mod-chip.is-radio {
+  color: #f3c8ff;
+  background: rgba(186, 85, 255, 0.14);
+  border-color: rgba(186, 85, 255, 0.3);
+}
+.ga-mod-chip.is-radio .i { width: 12px; height: 12px; }
+
+/* Garage Studio More tab: Condition & Car Radio cards */
+.vc-cond-card,
+.vc-radio-card {
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.78rem 0.85rem;
+  border-radius: 13px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(12, 18, 34, 0.78);
+  margin-bottom: 0.75rem;
+}
+.vc-cond-card.is-dirty,
+.vc-radio-card.is-dirty {
+  border-color: rgba(38, 230, 216, 0.55);
+  box-shadow: 0 0 18px -10px rgba(38, 230, 216, 0.55);
+}
+.vc-cond-card.is-ro {
+  opacity: 0.82;
+}
+.vc-cond-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.vc-cond-status {
+  font-size: 0.74rem;
+  color: #9bb0d9;
+  text-align: right;
+}
+.vc-cond-btns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+.vc-cond-btn {
+  justify-content: center;
+  font-size: 0.76rem !important;
+  padding: 0.36rem 0.45rem !important;
+}
+.vc-cond-btn.is-on {
+  border-color: #26e6d8 !important;
+  background: rgba(38, 230, 216, 0.2) !important;
+  color: #ffffff !important;
+}
+.vc-radio-sel {
+  width: 100%;
+  min-height: 2.3rem;
+  padding: 0.35rem 0.65rem;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(8, 12, 24, 0.95);
+  color: #f3f7ff;
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+.vc-radio-sel:focus-visible {
+  outline: none;
+  border-color: #26e6d8;
+}
+
+/* World -> Map: Regions (30) section */
+.vc-map-regions {
+  display: grid;
+  gap: 0.8rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.vc-map-reg-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}

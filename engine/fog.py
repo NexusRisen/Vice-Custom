@@ -115,6 +115,41 @@ PLACE = {
     'wildhogpoint': 'Wild Hog Point', 'zephyrislands': 'Zephyr Islands',
 }
 REGION_ID = {n[len('region_'):]: fl.joaat(n) for n in fogdata.NAMED}
+# The 30 main Leonida map regions featured in the Map: Regions picker (alphabetical by display name)
+FEATURED_REGIONS = (
+    ('abismokey', 'Abismo Key'),
+    ('ambrosia', 'Ambrosia'),
+    ('belville', 'Belville'),
+    ('bobcatkey', 'Bobcat Key'),
+    ('buckskinswamp', 'Buckskin Swamp'),
+    ('capri', 'Capri'),
+    ('corsairkey', 'Corsair Key'),
+    ('draperisland', 'Draper Island'),
+    ('emeraldsprings', 'Emerald Springs'),
+    ('frogswater', 'Frogswater'),
+    ('gellhorn', 'Gellhorn'),
+    ('hamlet', 'Hamlet'),
+    ('kalaga', 'Kalaga'),
+    ('manifestcanyon', 'Manifest Canyon'),
+    ('moreau', 'Moreau'),
+    ('northkellycounty', 'North Kelly County'),
+    ('northleonardcounty', 'North Leonard County'),
+    ('northmarianacounty', 'North Mariana County'),
+    ('permitkeys', 'Permit Keys'),
+    ('portgellhorn', 'Port Gellhorn'),
+    ('riquezaskeys', 'Riquezas Keys'),
+    ('southvicedalecounty', 'South Vice-Dale County'),
+    ('southwestlummoxcounty', 'South West Lummox County'),
+    ('southwind', 'Southwind'),
+    ('vice_beach', 'Vice Beach'),
+    ('vicecity', 'Vice City'),
+    ('vcia', 'Vice City International Airport'),
+    ('waningsands', 'Waning Sands'),
+    ('watsonbay', 'Watson Bay'),
+    ('westvicedalecounty', 'West Vice-Dale County'),
+)
+FEATURED_LABEL = dict(FEATURED_REGIONS)
+FEATURED_KEYS = frozenset(FEATURED_LABEL)
 # among the regions that keep the fewest cells covered, the default to leave: Saint Attaway Islands (where .88888.'s
 # PS5 popped the trophy), then small keys the highway runs past, then towns the game's text gives a 24/7 store (so a
 # road leads in)
@@ -138,6 +173,30 @@ def _clear():
 
 
 CLEAR = _clear()
+
+
+def _region_cells():
+    """{region name: frozenset of type-1 cells} from fogleave.SNAPSHOTS deltas: the cells first uncovered alongside
+    each named region during playthrough exploration (edges can differ slightly at cluster boundaries)."""
+    out = {}
+    prev_n, prev_c = set(), set()
+    for _, nb, cb in fogleave.SNAPSHOTS:
+        nb, cb = int(nb, 16), int(cb, 16)
+        ns = {n[len('region_'):] for k, n in enumerate(fogdata.NAMED) if nb >> k & 1}
+        cs = {c for k, c in enumerate(fogdata.CELLS) if cb >> k & 1}
+        dn, dc = ns - prev_n, frozenset(cs - prev_c)
+        for n in dn:
+            out[n] = dc
+        prev_n |= ns
+        prev_c |= cs
+    rem_c = frozenset(set(fogdata.CELLS) - prev_c)
+    for n in REGION_ID:
+        if n not in out:
+            out[n] = rem_c
+    return out
+
+
+REGION_CELLS = _region_cells()
 
 
 def _uint(tok):
@@ -224,6 +283,10 @@ def read(b):
     _, visited = _visited(s)
     named = [{'key': n, 'name': PLACE[n], 'revealed': REGION_ID[n] in ids, 'visited': visited.get(n),
               'keptCovered': None if problem else _kept(n, ids)} for n in sorted(PLACE, key=PLACE.get)]
+    featured = [{'key': k, 'name': label, 'revealed': REGION_ID[k] in ids, 'visited': visited.get(k),
+                 'cells': len(REGION_CELLS[k]),
+                 'done': (REGION_ID[k] in ids) and (visited.get(k) is not False) and (REGION_CELLS[k] <= ids)}
+                for k, label in FEATURED_REGIONS]
     sw_rev = REGION_ID['southwind'] in ids
     sw_vis = visited.get('southwind')
     southwind = {
@@ -240,39 +303,91 @@ def read(b):
             'missing': 0 if problem else sum(1 for i in ORDER if i not in ids),
             'visited': sum(1 for v in visited.values() if v) if visited else None,
             'visitedMissing': sum(1 for v in visited.values() if not v), 'namedRegions': named,
+            'featuredRegions': featured,
             'leaveDefault': None if problem else _leave_default(visited, ids),
             'southwind': southwind, 'problem': problem, 'risk': 'tested'}
 
 
 def _choice(choice):
-    """'known' -> (None, False); 'except_southwind' -> ('southwind', True);
-    {'leave': '<region name>'} -> (name, False);
-    {'leave': '<region name>', 'clearFog': bool} -> (name, clearFog);
+    """'known' -> ('all', None, False); 'except_southwind' -> ('leave', 'southwind', True);
+    {'leave': '<region name>', 'clearFog'?: bool} -> ('leave', name, clearFog);
+    {'regions': ['<region name>', ...]} -> ('regions', tuple(sorted_unique_names), False);
     anything else is bad_request."""
     if choice == 'known':
-        return None, False
+        return 'all', None, False
     if choice == 'except_southwind':
-        return 'southwind', True
+        return 'leave', 'southwind', True
     if isinstance(choice, dict):
         keys = set(choice)
         leave = choice.get('leave')
         if keys == {'leave'} and isinstance(leave, str) and leave in PLACE:
-            return leave, False
+            return 'leave', leave, False
         if keys == {'leave', 'clearFog'} and isinstance(leave, str) and leave in PLACE and isinstance(choice.get('clearFog'), bool):
-            return leave, choice['clearFog']
+            return 'leave', leave, choice['clearFog']
+        regs = choice.get('regions')
+        if keys == {'regions'} and isinstance(regs, list) and regs and all(isinstance(r, str) and r in PLACE for r in regs):
+            seen, uniq = set(), []
+            for r in regs:
+                if r not in seen:
+                    seen.add(r)
+                    uniq.append(r)
+            return 'regions', tuple(uniq), False
     raise fl.FeatureError('bad_request')
 
 
 def apply(b, choice):
-    """choice: 'known' (every region Vice Custom knows), 'except_southwind' (clears the whole map's fog and marks
-    every area visited except Southwind), or {'leave': '<region name>', 'clearFog'?: bool} -> (new bytes, log).
-    A second run finds nothing to add."""
-    leave, clear_fog = _choice(choice)
+    """choice: 'known', 'except_southwind', {'leave': '<name>', 'clearFog'?: bool}, or {'regions': ['<name>', ...]}
+    -> (new bytes, log). Append-only and idempotent."""
+    mode, target, clear_fog = _choice(choice)
     s = fl.Save(b)
     t = s.text(SEC)
     (_, le), have = _regions(t)
     st, visited = _visited(s)
     ids = {i for i, _ in have}
+    if mode == 'regions':
+        picks = target
+        want_ids = {REGION_ID[n] for n in picks}
+        if len(picks) == len(PLACE):
+            want_ids |= set(fogdata.CELLS)
+        else:
+            for n in picks:
+                want_ids |= REGION_CELLS[n]
+        add = [i for i in ORDER if i in want_ids and i not in ids]
+        flags = [n for n in picks if visited.get(n) is False]
+        if not add and not flags:
+            return b, []
+        log = []
+        if add:
+            new = b','.join(b'{"%s":%d,"%s":%d}' % (K_ID.encode(), i, K_TYPE.encode(), KNOWN[i]) for i in add)
+            t2 = t[:le - 1] + (b',' if have else b'') + new + t[le - 1:]
+            _, after = _regions(t2)
+            if after != have + [(i, KNOWN[i]) for i in add]:
+                raise fl.FeatureError('verify_failed')
+            s.set_text(SEC, t2)
+            log.append({'what': 'world', 'label': 'Map regions revealed', 'from': len(have), 'to': len(after),
+                        'regions': list(picks)})
+        if flags:
+            for n in flags:
+                st.set(VISITED, REGION_ID[n], True, 'Region visited (%s)' % FEATURED_LABEL.get(n, PLACE[n]), owner=fl.STORY)
+            txt, _ = st.apply()
+            s.set_text(fl.STATS, txt)
+            now = sum(1 for v in visited.values() if v)
+            log.append({'what': 'world', 'label': 'Map regions visited', 'from': now, 'to': now + len(flags),
+                        'regions': flags})
+        out = s.build()
+        s2 = fl.Save(out)
+        _, after_all = _regions(s2.text(SEC))
+        after_ids = {i for i, _ in after_all}
+        _, vis2 = _visited(s2)
+        if not (want_ids <= after_ids):
+            raise fl.FeatureError('verify_failed')
+        for n, v in vis2.items():
+            want_v = True if n in picks else visited.get(n)
+            if v != want_v:
+                raise fl.FeatureError('verify_failed')
+        return out, log
+
+    leave = target if mode == 'leave' else None
     if leave is not None and visited.get(leave) is not False:
         raise fl.FeatureError('fog_leave_visited')
     skip = REGION_ID[leave] if leave else None

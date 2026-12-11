@@ -872,6 +872,7 @@ import money
 import savedit
 import standout
 import vehiclenames as vn
+import vehstats as vst
 
 FEATURE = 'garage'
 J = money.joaat
@@ -903,6 +904,43 @@ VEHICLE_STORAGE_PERSONAL, VEHICLE_STORAGE_POOL = J('vehicle_storage_personal'), 
 OWNER_JASON, OWNER_LUCIA = J('player_jason'), J('player_lucia')
 OWNER_MAP = {'jason': OWNER_JASON, 'lucia': OWNER_LUCIA}
 OWNER_LABEL = {0: 'Shared', OWNER_JASON: 'Jason', OWNER_LUCIA: 'Lucia'}
+
+# Car radio stations written to LastRadioStations (V_RADIO, $0x6a775761, signed 32-bit joaat of radio_* key, or 0 for Off).
+# Verified against gta6-hash-database-1.0.0/data/radio/stations.tsv and real PS5 saves.
+CAR_RADIO_STATIONS = (
+    ('radio_emotion', 'Emotion 98.3', True, True),
+    ('radio_back_country', 'Back Country Radio', True, False),
+    ('radio_the_chamber', 'The Chamber 106.6', True, True),
+    ('radio_dirty_south_classics', 'Dirty South Classics', True, True),
+    ('radio_flash_fm', 'Flash FM', True, True),
+    ('radio_honey_fm', 'Honey FM', True, False),
+    ('radio_kaleidoscope_fm', 'Kaleidoscope FM', True, False),
+    ('radio_leonida_jazz_radio', 'Leonida Jazz Radio', True, False),
+    ('radio_la_ola', 'Radio La Ola', True, False),
+    ('radio_stockyard_fm', 'Stockyard FM', True, False),
+    ('radio_symphony_fm', 'Symphony FM', True, False),
+    ('radio_the_wipe', 'The Wipe', True, False),
+    ('radio_vcrr', 'VCRR', True, True),
+    ('radio_vice_city_fm', 'Vice City FM', True, True),
+    ('radio_v_rock', 'V-Rock', True, True),
+    ('radio_wktt', 'WKTT', True, False),
+    ('radio_wwfm', 'Worldwide FM', True, False),
+    ('radio_the_vault', 'The Vault Radio', True, False),
+    ('radio_media_player', 'Media Player', True, True),
+    ('radio_circoloco', 'CircoLoco Records Radio', False, True),
+    ('radio_gloriana_blues_radio', 'Gloriana Blues Radio', False, True),
+    ('radio_cocoteo_fm', 'Cocoteo FM', False, True),
+    ('radio_afrobank_fm', 'AfroBank FM', False, False),
+    ('radio_mud_club', 'Mud Club', False, False),
+    ('radio_on_u', 'Radio On-U', False, False),
+)
+CAR_RADIO_CATALOG = (
+    [{'id': fl.hexid(J(k)), 'key': k, 'label': lbl, 'featured': feat, 'tested': tst}
+     for k, lbl, feat, tst in CAR_RADIO_STATIONS]
+    + [{'id': '00000000', 'key': 'radio_off', 'label': 'Radio Off', 'featured': False, 'tested': True}]
+)
+CAR_RADIO_BY_HASH = {J(k): lbl for k, lbl, _, _ in CAR_RADIO_STATIONS}
+CAR_RADIO_BY_HASH[0] = 'Radio Off'
 # ScriptVehicleTracking (39f9d084): $0x45a134ec wraps five lists that name a vehicle by its SerialNumber ($0xfc9de891).
 # How the game itself empties each one (167 decrypted saves read, 3 Dec 2026; pull request #86): DROP lists lose the
 # entry (0e889caa, the personal vehicles, holds 1 or 2 and never a 0 serial; e2508dec, the world positions, 1 to 5),
@@ -994,8 +1032,7 @@ def _trunk_items():
         out.append({'id': b['id'], 'label': b['label'], 'group': 'Stash Bags', 'maxQty': 1, 'experimental': False})
     for c in TRUNK_COMMODITIES:
         out.append({'id': c['id'], 'label': c['label'], 'group': 'Commodities', 'maxQty': TRUNK_QTY_MAX, 'experimental': True})
-    for key, raw_name, max_q in _cons.CONSUMABLES:
-        h = _cons.J(raw_name)
+    for key, h, max_q in _cons.ALL_CONSUMABLES:
         lbl = _cons.LABEL.get(h, key.replace('_', ' ').title())
         out.append({'id': '%08x' % (h & 0xffffffff), 'label': lbl, 'group': 'Consumables', 'maxQty': max_q, 'experimental': True})
     weps = {}
@@ -3016,10 +3053,11 @@ def _apply_specs(b, req):
     return out, log
 
 
-def _write_record_edits(t, recs, plates, upgrades, drops=(), sets=(), specs=(), fuels=()):
+def _write_record_edits(t, recs, plates, upgrades, drops=(), sets=(), specs=(), fuels=(), raws=()):
     """Apply plate changes, upgrade word appends, tracker word removals (drops: {'index', 'words'}, REMOVE TRACKER),
-    whole word lists (sets: {'index', 'words'}, MODS), fuel level floats (fuels: {'index', 'offset', 'val'}) and/or
-    the record's spec (specs: {'index', 'old', 'new'}, POLICE SPEC) in place to existing records in the Vehicles section."""
+    whole word lists (sets: {'index', 'words'}, MODS), fuel level floats (fuels: {'index', 'offset', 'val'}),
+    whole pre-built records (raws: {'index', 'raw'}, CONDITION) and/or the record's spec (specs: {'index', 'old', 'new'},
+    POLICE SPEC) in place to existing records in the Vehicles section."""
     a, _ = fl.walk(t, fl.CODE, fl.key(SEC_VEH), K_RECORDS)
     els = fl.elements(t, a)
     if len(els) != len(recs):
@@ -3038,43 +3076,50 @@ def _write_record_edits(t, recs, plates, upgrades, drops=(), sets=(), specs=(), 
         by_idx.setdefault(d['index'], {})['spec'] = d
     for d in fuels:
         by_idx.setdefault(d['index'], {})['fuel'] = d
+    for d in raws:
+        by_idx.setdefault(d['index'], {})['raw'] = d
     edits, results = [], {}
     for idx, todo in by_idx.items():
         ea, _ = els[idx]
         mem = {k: (s, e) for k, s, e in fl.members(t, ea)}
         old = recs[idx]
-        raw = bytearray(old[K_REC_BYTES]['$data'])
-        sp = todo.get('spec')
-        if sp is not None:
-            if len(raw) < 24 or struct.unpack_from('<I', raw, 16)[0] != sp['old']:
-                raise fl.FeatureError('verify_failed')
-            struct.pack_into('<I', raw, 16, sp['new'])
-        fu = todo.get('fuel')
-        if fu is not None:
-            foff = fu['offset']
-            if foff < 0 or foff + 4 > len(raw):
-                raise fl.FeatureError('verify_failed')
-            struct.pack_into('<f', raw, foff, fu['val'])
-        p = todo.get('plate')
-        if p is not None:
-            if bytes(raw[p['offset']:p['offset'] + PLATE_LEN]) != p['old']:
-                raise fl.FeatureError('verify_failed')
-            raw[p['offset']:p['offset'] + PLATE_LEN] = p['new']
-        raw_bytes = bytes(raw)
-        if p is not None:
-            p['word'] = _plate_word(raw_bytes)
-            raw_bytes, _ = _drop_plate_words(raw_bytes)         # PLATE WORD: the word would override the new plate
-        u = todo.get('upgrade')
-        if u is not None:
-            raw_bytes, crc = record_add_words(raw_bytes, u['words'])
-        else:
+        p = u = None
+        if 'raw' in todo:
+            raw_bytes = bytes(todo['raw']['raw'])
             crc = zlib.crc32(raw_bytes) & M32
-        dr = todo.get('drop')
-        if dr is not None:
-            raw_bytes, crc = record_drop_words(raw_bytes, set(dr['words']))
-        se = todo.get('set')
-        if se is not None:
-            raw_bytes, crc = record_set_words(raw_bytes, se['words'])
+        else:
+            raw = bytearray(old[K_REC_BYTES]['$data'])
+            sp = todo.get('spec')
+            if sp is not None:
+                if len(raw) < 24 or struct.unpack_from('<I', raw, 16)[0] != sp['old']:
+                    raise fl.FeatureError('verify_failed')
+                struct.pack_into('<I', raw, 16, sp['new'])
+            fu = todo.get('fuel')
+            if fu is not None:
+                foff = fu['offset']
+                if foff < 0 or foff + 4 > len(raw):
+                    raise fl.FeatureError('verify_failed')
+                struct.pack_into('<f', raw, foff, fu['val'])
+            p = todo.get('plate')
+            if p is not None:
+                if bytes(raw[p['offset']:p['offset'] + PLATE_LEN]) != p['old']:
+                    raise fl.FeatureError('verify_failed')
+                raw[p['offset']:p['offset'] + PLATE_LEN] = p['new']
+            raw_bytes = bytes(raw)
+            if p is not None:
+                p['word'] = _plate_word(raw_bytes)
+                raw_bytes, _ = _drop_plate_words(raw_bytes)         # PLATE WORD: the word would override the new plate
+            u = todo.get('upgrade')
+            if u is not None:
+                raw_bytes, crc = record_add_words(raw_bytes, u['words'])
+            else:
+                crc = zlib.crc32(raw_bytes) & M32
+            dr = todo.get('drop')
+            if dr is not None:
+                raw_bytes, crc = record_drop_words(raw_bytes, set(dr['words']))
+            se = todo.get('set')
+            if se is not None:
+                raw_bytes, crc = record_set_words(raw_bytes, se['words'])
         span, toks = fl.typed_values(t, mem[K_REC_BYTES][0])
         if span is None or [int(x) for x in toks] != list(old[K_REC_BYTES]['$data']):
             raise fl.FeatureError('verify_failed')
@@ -3195,7 +3240,8 @@ def _choice(choice):
     if set(choice) & UPGRADE_KEYS_TOP:
         raise fl.FeatureError('not_supported_yet')
     if set(choice) - {'add', 'properties', 'plates', 'upgrades', 'remove', 'replace', 'untag', 'untrack', 'tracker', 'experimental',
-                      'autosave', 'mods', 'partSwaps', 'sirens', 'owners', 'shared', 'moves', 'specs', 'trunks', 'stance', 'fuel'}:
+                      'autosave', 'mods', 'partSwaps', 'sirens', 'owners', 'shared', 'moves', 'specs', 'trunks', 'stance', 'fuel',
+                      'condition', 'radios', 'fleet'}:
         raise fl.FeatureError('bad_request')
     # untrack: the record ids of parked cars whose tracker to take out (REMOVE TRACKER, _plan_untrack)
     untrack_raw = choice.get('untrack')
@@ -3689,10 +3735,73 @@ def _choice(choice):
             raise fl.FeatureError('bad_request')
         fuel_seen.add(kh)
         fuel.append({'key': kh, 'pct': int(round(pct))})
+    # condition: per-car repair, refuel, and/or clean on street-form vehicle records (vehstats.py)
+    cond_raw = choice.get('condition')
+    cond_raw = [] if cond_raw is None else cond_raw
+    if not isinstance(cond_raw, list):
+        raise fl.FeatureError('bad_request')
+    condition = []
+    for x in cond_raw:
+        if not isinstance(x, dict) or 'key' not in x or set(x) - {'key', 'repair', 'refuel', 'clean'}:
+            raise fl.FeatureError('bad_request')
+        kh = _hexid(x['key'], 'bad_request')
+        if not kh or any(c['key'] == kh for c in condition):
+            raise fl.FeatureError('bad_request')
+        want = {k: bool(x.get(k, False)) for k in ('repair', 'refuel', 'clean')}
+        if any(not isinstance(x.get(k, False), bool) for k in ('repair', 'refuel', 'clean')) or not any(want.values()):
+            raise fl.FeatureError('bad_request')
+        condition.append(dict(want, key=kh))
+    # radios: per-car LastRadioStations (V_RADIO) edits: [{'guid': hex16, 'station': hex8}]
+    radios_raw = choice.get('radios')
+    radios_raw = [] if radios_raw is None else radios_raw
+    if not isinstance(radios_raw, list):
+        raise fl.FeatureError('bad_request')
+    radios, radio_seen = [], set()
+    for x in radios_raw:
+        if not isinstance(x, dict) or set(x) != {'guid', 'station'}:
+            raise fl.FeatureError('bad_request')
+        raw_g = x['guid']
+        if isinstance(raw_g, str) and raw_g.startswith('guid:'):
+            raw_g = raw_g[5:]
+        if not isinstance(raw_g, str) or not re.fullmatch(r'[0-9a-fA-F]{16}', raw_g):
+            raise fl.FeatureError('bad_request')
+        vg = int(raw_g, 16)
+        if vg in radio_seen:
+            raise fl.FeatureError('bad_request')
+        st_raw = x['station']
+        if st_raw in (0, '0', '00000000', '0x00000000', ''):
+            sh = 0
+        else:
+            sh = _hexid(st_raw, 'bad_request')
+        if sh not in CAR_RADIO_BY_HASH:
+            raise fl.FeatureError('bad_request')
+        radio_seen.add(vg)
+        radios.append({'guid': vg, 'station': sh})
+    # fleet: whole-garage quick actions (repairAll, refuelAll, cleanAll, biggerTrunkAll, radioAll)
+    fleet_raw = choice.get('fleet')
+    fleet = {}
+    if fleet_raw is not None:
+        if not isinstance(fleet_raw, dict) or set(fleet_raw) - {'repairAll', 'refuelAll', 'cleanAll', 'biggerTrunkAll', 'radioAll'}:
+            raise fl.FeatureError('bad_request')
+        for bk in ('repairAll', 'refuelAll', 'cleanAll', 'biggerTrunkAll'):
+            if bk in fleet_raw:
+                if not isinstance(fleet_raw[bk], bool):
+                    raise fl.FeatureError('bad_request')
+                if fleet_raw[bk]:
+                    fleet[bk] = True
+        if 'radioAll' in fleet_raw and fleet_raw['radioAll'] is not None:
+            ra = fleet_raw['radioAll']
+            if ra in (0, '0', '00000000', '0x00000000', ''):
+                sh = 0
+            else:
+                sh = _hexid(ra, 'bad_request')
+            if sh not in CAR_RADIO_BY_HASH:
+                raise fl.FeatureError('bad_request')
+            fleet['radioAll'] = sh
     return {'add': out, 'give': gives, 'ledger': ledger, 'experimental': exp, 'autosave': autosave, 'plates': edits,
             'upgrades': upgrades, 'remove': remove, 'replace': replace, 'untag': untag, 'untrack': untrack, 'tracker': tracker,
             'mods': mods, 'sirens': sirens, 'owners': owners, 'moves': moves, 'specs': specs, 'trunks': trunks,
-            'stance': stance, 'fuel': fuel}
+            'stance': stance, 'fuel': fuel, 'condition': condition, 'radios': radios, 'fleet': fleet}
 
 
 def _variant_of(a, mh, police, exp):
@@ -5690,21 +5799,258 @@ def _apply_fuel(b, req):
     return s.build(), log
 
 
+def _write_veh_col(t, v, col, plan):
+    """Set one vehicle column (V_REPAIR or V_RADIO) in place for [(row, old, new)], checking every other cell is untouched."""
+    k = b'"%s":' % K_VEH.encode()
+    for r, old, new in plan:
+        vs = t.index(k, money._main(t, 0)) + len(k)
+        cols = {kk: a for kk, a, _z in fl.members(t, vs)}
+        if tuple(cols) != VEH_COLUMNS:
+            raise fl.FeatureError('garage_layout')
+        t = fl.typed_set(t, cols[col], r['pos'], _tok(old), _tok(new))
+    v2 = _view(t)
+    want = {r['guid']: new for r, _old, new in plan}
+    if len(v2['rows']) != len(v['rows']):
+        raise fl.FeatureError('verify_failed')
+    for a, b in zip(v['rows'], v2['rows']):
+        if a['list'] != b['list'] or a['guid'] != b['guid'] or a['parent_guid'] != b['parent_guid'] or a['item'] != b['item'] \
+                or a['slot'] != b['slot']:
+            raise fl.FeatureError('verify_failed')
+        if a['list'] == 2:
+            exp = dict(a['cols'], **({col: want[a['guid']]} if a['guid'] in want else {}))
+            if b['cols'] != exp:
+                raise fl.FeatureError('verify_failed')
+        elif (a['qty'], a['eq']) != (b['qty'], b['eq']):
+            raise fl.FeatureError('verify_failed')
+    if v2['items'] != v['items'] or v2['parents'] != v['parents']:
+        raise fl.FeatureError('verify_failed')
+    return t, v2
+
+
+def _apply_condition(b, conds, repair_all_costs=False):
+    """Apply per-car or fleet repair, refuel, and/or clean edits on street-form vehicle records (vehstats.py),
+    and zero V_REPAIR (RepairCosts) where it holds a dollar price."""
+    s = fl.Save(b)
+    t = s.text(SEC_INV)
+    v = _view(t)
+    try:
+        vt = s.text(SEC_VEH)
+        whole = fl.payload(vt, SEC_VEH)
+        old = whole[K_RECORDS]
+        if not isinstance(old, list):
+            raise ValueError
+    except (KeyError, ValueError, TypeError, money.SaveError):
+        raise fl.FeatureError('garage_layout')
+    raws, costs, log, want_cond, cost_guids = [], [], [], {}, set()
+    for c in conds:
+        rows = [r for r in v['vehicles'] if r['cols'][V_KEY] & M32 == c['key']]
+        if not rows:
+            log.append({'what': 'garage', 'step': 'condition', 'key': fl.hexid(c['key']), 'skipped': 'removed',
+                        'label': 'Repair, refuel and clean skipped: the car is taken out in this edit'})
+            continue
+        if len(rows) > 1:
+            raise fl.FeatureError('record_shared')
+        idx = [i for i, rec in enumerate(old) if isinstance(rec, dict) and isinstance(rec.get(K_REC_ID), int)
+               and rec[K_REC_ID] & M32 == c['key']]
+        if not idx:
+            raise fl.FeatureError('stale_item')
+        if len(idx) > 1:
+            raise fl.FeatureError('record_shared')
+        raw = _record_raw(old[idx[0]])
+        tl = record_tlvs(raw) if raw is not None else None
+        new = vst.restore(raw, tl, c['repair'], c['refuel'], c['clean']) if tl else None
+        if new is None:
+            raise fl.FeatureError('read_only')
+        r = rows[0]
+        cost = vst.repair_cost(r['cols'][V_REPAIR]) if c['repair'] else None
+        if new == raw and cost is None:
+            continue
+        if new != raw:
+            raws.append({'index': idx[0], 'raw': new})
+            want_cond[idx[0]] = vst.condition(new, record_tlvs(new))
+        if cost is not None:
+            costs.append((r, r['cols'][V_REPAIR], 0))
+            cost_guids.add(r['guid'])
+        mh = _record_model(raw)
+        label = model_label(mh) if mh in MODELS else fl.hexid(r['item'])
+        done = [w for w, on in (('repaired', c['repair']), ('refuelled', c['refuel']), ('cleaned', c['clean'])) if on]
+        log.append({'what': 'garage', 'step': 'condition', 'key': fl.hexid(c['key']), 'model': fl.hexid(mh) if mh in MODELS else None,
+                    'label': 'Car %s: %s' % (', '.join(done), label), 'from': vst.condition(raw, tl),
+                    'to': vst.condition(new, record_tlvs(new)), 'repairCost': cost})
+    if repair_all_costs:
+        for r in v['vehicles']:
+            if r['guid'] in cost_guids:
+                continue
+            cost = vst.repair_cost(r['cols'][V_REPAIR])
+            if cost is not None:
+                costs.append((r, r['cols'][V_REPAIR], 0))
+                cost_guids.add(r['guid'])
+                mh_inv = next((m['hash'] for m in MODELS.values() if m['item'] == r['item']), None)
+                lbl = model_label(mh_inv) if mh_inv in MODELS else fl.hexid(r['item'])
+                log.append({'what': 'garage', 'step': 'condition', 'guid': '%016x' % (r['guid'] & M64),
+                            'label': 'Repair cost cleared: %s ($%d -> $0)' % (lbl, cost), 'repairCost': cost})
+    if not raws and not costs:
+        return b, log
+    if raws:
+        vt2, edited = _write_record_edits(vt, old, (), (), raws=raws)
+        whole2 = fl.payload(vt2, SEC_VEH)
+        expect = list(old)
+        for idx, (raw_bytes, crc) in edited.items():
+            expect[idx] = dict(old[idx], **{K_REC_CRC: _s32(crc) if old[idx][K_REC_CRC] < 0 else crc,
+                                            K_REC_BYTES: {'$content': 'char_array', '$data': list(raw_bytes)}})
+        if whole2[K_RECORDS] != expect or set(edited) != {d['index'] for d in raws} or \
+                {k: x for k, x in whole2.items() if k != K_RECORDS} != {k: x for k, x in whole.items() if k != K_RECORDS}:
+            raise fl.FeatureError('verify_failed')
+        s.set_text(SEC_VEH, vt2)
+    if costs:
+        t2, _v2 = _write_veh_col(t, v, V_REPAIR, costs)
+        s.set_text(SEC_INV, t2)
+    out = s.build()
+    s2 = fl.Save(out)
+    recs2 = fl.payload(s2.text(SEC_VEH), SEC_VEH)[K_RECORDS]
+    for idx, want in want_cond.items():
+        raw2 = _record_raw(recs2[idx])
+        if raw2 is None or vst.condition(raw2, record_tlvs(raw2)) != want or zlib.crc32(raw2) & M32 != recs2[idx][K_REC_CRC] & M32:
+            raise fl.FeatureError('verify_failed')
+    v3 = _view(s2.text(SEC_INV))
+    for r, _old, new in costs:
+        if v3['by_guid'][r['guid']]['cols'][V_REPAIR] != new:
+            raise fl.FeatureError('verify_failed')
+    return out, log
+
+
+def _apply_radios(b, radios, radio_all=None):
+    """Set LastRadioStations (V_RADIO, $0x6a775761) in place on named vehicle GUIDs and/or every vehicle in the save."""
+    s = fl.Save(b)
+    t = s.text(SEC_INV)
+    v = _view(t)
+    by_guid = {r['guid'] & M64: r for r in v['vehicles']}
+    want_by_guid = {}
+    if radio_all is not None:
+        for g in by_guid:
+            want_by_guid[g] = radio_all
+    for item in radios:
+        if item['guid'] in by_guid:
+            want_by_guid[item['guid']] = item['station']
+    plan, log = [], []
+    for r in v['vehicles']:
+        g64 = r['guid'] & M64
+        if g64 not in want_by_guid:
+            continue
+        old_val = r['cols'][V_RADIO]
+        new_hash = want_by_guid[g64]
+        new_val = 0 if new_hash == 0 else _s32(new_hash)
+        if old_val == new_val:
+            continue
+        plan.append((r, old_val, new_val))
+        old_h = old_val & M32
+        mh_inv = next((m['hash'] for m in MODELS.values() if m['item'] == r['item']), None)
+        lbl = model_label(mh_inv) if mh_inv in MODELS else fl.hexid(r['item'])
+        log.append({'what': 'garage', 'step': 'radio', 'guid': '%016x' % g64,
+                    'from': CAR_RADIO_BY_HASH.get(old_h, fl.hexid(old_h)),
+                    'to': CAR_RADIO_BY_HASH.get(new_hash, fl.hexid(new_hash)),
+                    'label': 'Car radio (%s): %s' % (lbl, CAR_RADIO_BY_HASH.get(new_hash, fl.hexid(new_hash)))})
+    if not plan:
+        return b, log
+    t2, _ = _write_veh_col(t, v, V_RADIO, plan)
+    s.set_text(SEC_INV, t2)
+    out = s.build()
+    v3 = _view(fl.Save(out).text(SEC_INV))
+    for r, _old, new_val in plan:
+        if v3['by_guid'][r['guid']]['cols'][V_RADIO] != new_val:
+            raise fl.FeatureError('verify_failed')
+    return out, log
+
+
+def _fleet_condition_list(b, fleet, explicit_conds):
+    """Merge fleet repairAll/refuelAll/cleanAll across every unshared street-form record with explicit per-car edits."""
+    by_key = {c['key']: dict(c) for c in explicit_conds}
+    rep, ref, cln = bool(fleet.get('repairAll')), bool(fleet.get('refuelAll')), bool(fleet.get('cleanAll'))
+    if not (rep or ref or cln):
+        return list(by_key.values())
+    s = fl.Save(b)
+    v = _view(s.text(SEC_INV))
+    try:
+        recs = fl.payload(s.text(SEC_VEH), SEC_VEH)[K_RECORDS]
+    except (KeyError, ValueError, TypeError, money.SaveError):
+        return list(by_key.values())
+    if not isinstance(recs, list):
+        return list(by_key.values())
+    rec_by_id = {}
+    for i, rec in enumerate(recs):
+        if isinstance(rec, dict) and isinstance(rec.get(K_REC_ID), int):
+            rec_by_id.setdefault(rec[K_REC_ID] & M32, []).append(i)
+    key_uses = Counter(r['cols'][V_KEY] & M32 for r in v['vehicles'] if r['cols'][V_KEY])
+    for r in v['vehicles']:
+        kh = r['cols'][V_KEY] & M32
+        if not kh or key_uses.get(kh, 0) != 1 or len(rec_by_id.get(kh, ())) != 1:
+            continue
+        raw = _record_raw(recs[rec_by_id[kh][0]])
+        tl = record_tlvs(raw) if raw is not None else None
+        if not tl or vst.condition(raw, tl) is None:
+            continue
+        cur = by_key.setdefault(kh, {'key': kh, 'repair': False, 'refuel': False, 'clean': False})
+        cur['repair'] = cur['repair'] or rep
+        cur['refuel'] = cur['refuel'] or ref
+        cur['clean'] = cur['clean'] or cln
+    return list(by_key.values())
+
+
+def _fleet_trunk_edits(b, existing_edits):
+    """Build size-10 trunk upgrades for every eligible car with a native trunk (safe: skips exclusive and 0-trunk models)."""
+    s = fl.Save(b)
+    v = _view(s.text(SEC_INV))
+    seen = {e['guid'] for e in existing_edits}
+    out = []
+    for r in v['vehicles']:
+        g64 = r['guid'] & M64
+        if g64 in seen:
+            continue
+        par = v['by_guid'].get(r['parent_guid'])
+        if par is v['exclusive']:
+            continue
+        mh_inv = next((m['hash'] for m in MODELS.values() if m['item'] == r['item']), None)
+        if mh_inv not in MODELS or not MODELS[mh_inv].get('trunk'):
+            continue
+        tv = _trunk_view(v, r)
+        if tv['size'] >= 10:
+            continue
+        out.append({'guid': g64, 'size': 10, 'slots': None})
+        seen.add(g64)
+    return out
+
+
 def _apply(b, req):
-    """apply() less the tracker removal: _apply_main, then trunk edits last so added cars can be packed in the
-    same save and unknown GUIDs fail fast with stale_item."""
+    """apply() less the tracker removal: _apply_main, then trunks (including fleet biggerTrunkAll),
+    then condition (repair/refuel/clean + fleet), then radios (per-car + fleet radioAll)."""
     req = dict(req, _added_trunks=[])
     edits = list(req.get('trunks') or ())
-    before = {r['guid'] & M64 for r in _view(fl.Save(b).text(SEC_INV))['vehicles']} if edits else set()
-    if any(e['guid'] not in before for e in edits):
-        raise fl.FeatureError('stale_item')
+    conds = list(req.get('condition') or ())
+    radios = list(req.get('radios') or ())
+    fleet = dict(req.get('fleet') or {})
+    if edits or conds or radios:
+        v0 = _view(fl.Save(b).text(SEC_INV))
+        before_guids = {r['guid'] & M64 for r in v0['vehicles']}
+        before_keys = {r['cols'][V_KEY] & M32 for r in v0['vehicles'] if r['cols'][V_KEY]}
+        if any(e['guid'] not in before_guids for e in edits) or any(e['guid'] not in before_guids for e in radios) \
+                or any(c['key'] not in before_keys for c in conds):
+            raise fl.FeatureError('stale_item')
     b, log = _apply_main(b, req)
     edits += req['_added_trunks']
+    if fleet.get('biggerTrunkAll'):
+        edits += _fleet_trunk_edits(b, edits)
     if edits:
         b, tlog = _apply_trunks(b, dict(req, trunks=edits))
         log += tlog
-        if req['autosave'] and len(b) > AUTOSAVE_MAX:
-            raise fl.FeatureError('autosave_too_big')
+    merged_conds = _fleet_condition_list(b, fleet, conds)
+    if merged_conds or fleet.get('repairAll'):
+        b, clog = _apply_condition(b, merged_conds, repair_all_costs=bool(fleet.get('repairAll')))
+        log += clog
+    if radios or 'radioAll' in fleet:
+        b, rlog = _apply_radios(b, radios, radio_all=fleet.get('radioAll'))
+        log += rlog
+    if req['autosave'] and len(b) > AUTOSAVE_MAX:
+        raise fl.FeatureError('autosave_too_big')
     return b, log
 
 
@@ -6092,6 +6438,8 @@ def read(b):
                         'experimental': True, 'tested': True, 'why': UPGRADES_NOTE},
            'trunks': {'supported': '2, 4, 6, or 10 slots + stash bags / items (experimental)', 'why': 'Trunk size & slot contents editor.'},
            'trunkCatalog': dict(TRUNK_CATALOG, items=_trunk_items()),
+           'radioStations': list(CAR_RADIO_CATALOG),
+           'perfWords': vst.perf_words(),
            'plates': {'length': PLATE_LEN, 'half': PLATE_HALF, 'gap': PLATE_GAP, 'chars': PLATE_CHARS, 'donor': plate_text(DONOR_BYTES)},
            # the phone app's name words (vehiclenames.py), in the game's order: the app name of a shared car is picked here
            'appNames': [{'hash': fl.hexid(h), 'text': en, 'list': 'first' if label.startswith('VEH_NAME_') else 'last'}
@@ -6197,6 +6545,15 @@ def read(b):
             rraw = _record_raw(recs_list[rec_by_id[rk][0]]) if rk and rk in rec_by_id and len(rec_by_id[rk]) == 1 else None
             unshared_raw = rraw if rraw is not None and key_uses.get(rk, 0) == 1 else None
             rfuel = _read_fuel(unshared_raw) if unshared_raw is not None else {'pct': 100, 'editable': False}
+            rtlvs = record_tlvs(rraw) if rraw is not None else None
+            rcond = vst.condition(rraw, rtlvs) if rtlvs is not None else None
+            cond_why = None if (unshared_raw is not None and rcond is not None) else \
+                'no_record' if not rk or rraw is None else 'shared' if key_uses.get(rk, 0) > 1 else \
+                'parked' if rtlvs is not None else 'layout'
+            rwords = record_words(rraw) if rraw is not None else None
+            rad_h = r['cols'][V_RADIO] & M32
+            tv = _trunk_view(v, r)
+            rcost = vst.repair_cost(r['cols'][V_REPAIR])
             vehicles.append({'model': fl.hexid(mh) if mh is not None else None, 'item': fl.hexid(r['item']),
                              'label': label, 'where': where,
                              'storage': storage, 'guid': '%016x' % (r['guid'] & M64), 'tracked': tracked,
@@ -6260,7 +6617,7 @@ def read(b):
                              # the phone app's name (NameOptions1/2, vehiclenames.py): the text and the two words
                              'appName': vn.text(r['cols'][V_B3], r['cols'][V_A5]),
                              'nameWords': [fl.hexid(r['cols'][V_B3] & M32), fl.hexid(r['cols'][V_A5] & M32)],
-                             'trunk': _trunk_view(v, r),
+                             'trunk': tv,
                              'nativeTrunk': MODELS[mh_inv]['trunk'] if mh_inv in MODELS else None,
                              'trunkFrom': TRUNK_FROM.get(mh_inv),
                              'vehicleClass': MODELS[mh_inv]['class'] if mh_inv in MODELS else None,
@@ -6268,10 +6625,25 @@ def read(b):
                              'stanceEdit': unshared_raw is not None and _read_stance(unshared_raw) is not None,
                              'fuel': rfuel['pct'],
                              'fuelEdit': rfuel['editable'],
+                             'condition': rcond,
+                             'conditionEdit': cond_why is None,
+                             'conditionWhy': cond_why,
+                             'repairCost': rcost,
+                             'perf': vst.perf(rwords) if rwords is not None else None,
+                             'radio': fl.hexid(rad_h) if rad_h else '00000000',
+                             'radioLabel': CAR_RADIO_BY_HASH.get(rad_h, 'Station 0x%08X' % rad_h if rad_h else 'Radio Off'),
                              'shareable': share_why is None, 'shareWhy': share_why})
             if mh is not None:
                 mod_models.add(mh)
         out['vehicles'] = vehicles
+        out['fleet'] = {
+            'total': len(vehicles),
+            'streetCount': sum(1 for x in vehicles if x['conditionEdit']),
+            'damagedCount': sum(1 for x in vehicles if (x['conditionEdit'] and x['condition'] and x['condition']['damaged']) or x['repairCost']),
+            'lowFuelCount': sum(1 for x in vehicles if x['conditionEdit'] and x['condition'] and x['condition']['fuel'] is not None and x['condition']['fuel'] < 0.995),
+            'dirtyCount': sum(1 for x in vehicles if x['conditionEdit'] and x['condition'] and x['condition']['dirt'] is not None and x['condition']['dirt'] > 0.005),
+            'biggerTrunkCount': sum(1 for x in vehicles if x['where'] != 'exclusive' and x['nativeTrunk'] and (x['trunk'] or {}).get('size', 0) < 10),
+        }
         out['untag'] = {'count': sum(1 for x in tags.values() if x is None), 'experimental': True, 'tested': False}
         spots = []
         for g in _garages(v):

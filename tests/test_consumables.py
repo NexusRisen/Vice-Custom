@@ -1,12 +1,9 @@
-"""consumables (issue #44): Adrenaline, Zombix, Cigarettes and the Macizo Cigar to the most a character carries, on a
-small synthetic save shaped as the game writes the two characters' inventories (nothing here comes from a real save):
-a row raised in place, a row added where a character has none, nothing else touched, the same edit again changing
-nothing, and the refusals."""
+"""consumables: official GTA VI pocket consumables (Zombix, Adrenaline, Cigarettes, Macizo Cigar, Driip Vape,
+Coke Baggie, Joint, Vitality Manifestick, Pure Manifestick + 5 experimental items), maxing and custom 0..max edits."""
 import pathlib
 import sys
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))  # synth.py, when run on its own
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
-import json
 import unittest
 
 import synth
@@ -17,10 +14,16 @@ import money as M
 import savedit
 
 J = M.joaat
-ADRENALINE, ZOMBIX, CIGARETTES, CIGAR = (J(n) for n in ('consumable_pocket_bullshark_001', 'consumable_pocket_pills_001',
-                                                         'consumable_pocket_cigarettes_001', 'consumable_pocket_cigars_001'))
-CARD = 0x86c4f67d                                                 # a pocket item that isn't a consumable (not offered)
-HIGH = 0x5eed0001                                                  # the console's high 32 bits
+ZOMBIX = J('consumable_pocket_pills_001')
+ADRENALINE = J('consumable_pocket_bullshark_001')
+CIGARETTES = J('consumable_pocket_cigarettes_001')
+CIGAR = J('consumable_pocket_cigars_001')
+VAPE = J('consumable_pocket_vape_001')
+COKE = 0x86c4f67d
+JOINT = J('consumable_pocket_weed_420')
+TRAUMA = J('consumable_pocket_trauma_kit_001')
+CARD = 0x137c39e6                                                  # Wyman Tow Service Card (non-consumable pocket item)
+HIGH = 0x5eed0001
 SP = (HIGH << 32) | 1
 
 
@@ -29,8 +32,6 @@ def col(kind, vals):
 
 
 def inventory(who, pocket, extra=()):
-    """One character's inventory: sp_player, the character's row (list 5), its weapon container, ammo, and pocket rows
-    {item: quantity} under the character; extra: more (item, slot, quantity, parent 'root' | 'sp') main-list rows."""
     n = 0 if who == 'lucia' else 1
     root = (HIGH << 32) | (10 + n)
     base = 100 + 50 * n
@@ -77,16 +78,21 @@ def main_rows(b, n):
 
 
 class Read(unittest.TestCase):
-    def test_states(self):
-        b = save({ZOMBIX: 2, CIGARETTES: 40, CIGAR: 9}, {ADRENALINE: 3})
-        new = {'vape': (0, 'add'), 'joint': (0, 'add'), 'manifestick': (0, 'add'), 'manifestick_pure': (0, 'add')}
-        self.assertEqual(state(b), {'lucia': {'adrenaline': (0, 'add'), 'zombix': (2, 'raise'), 'cigarettes': (40, 'full'), 'cigar': (9, 'over'), **new},
-                                    'jason': {'adrenaline': (3, 'full'), 'zombix': (0, 'add'), 'cigarettes': (0, 'add'), 'cigar': (0, 'add'), **new}})
+    def test_states_and_ingame_names(self):
+        b = save({ZOMBIX: 2, CIGARETTES: 40, CIGAR: 9, COKE: 1}, {ADRENALINE: 3})
         r = C.read(b)
-        self.assertEqual([x['max'] for x in r['characters'][0]['consumables']], [3, 5, 40, 3, 2, 1, 5, 5])
+        self.assertEqual([x['max'] for x in r['characters'][0]['consumables']], [5, 3, 40, 3, 3, 5, 3, 5, 5])
         self.assertEqual([x['label'] for x in r['characters'][0]['consumables']],
-                         ['Adrenaline', 'Zombix', 'Cigarettes', 'Macizo Cigar', 'Driip Vape', 'Joint', 'Vitality Manifestick', 'Pure Manifestick'])
-        self.assertEqual(r['characters'][0]['items'], 7)                # 6 main rows and the character's row
+                         ['Zombix', 'Adrenaline', 'Cigarettes', 'Macizo Cigar', 'Driip Vape', 'Coke Baggie',
+                          'Joint', 'Vitality Manifestick', 'Pure Manifestick'])
+        self.assertEqual([x['label'] for x in r['characters'][0]['experimental']],
+                         ['Trauma Kit', 'First Aid Kit', 'Energy Bar', 'Veterinary Pills', 'Pet Snacks x10'])
+        st = state(b)
+        self.assertEqual(st['lucia']['zombix'], (2, 'raise'))
+        self.assertEqual(st['lucia']['coke'], (1, 'raise'))
+        self.assertEqual(st['lucia']['cigar'], (9, 'over'))
+        self.assertEqual(st['jason']['adrenaline'], (3, 'full'))
+        self.assertEqual(r['characters'][0]['items'], 8)
         self.assertEqual(r['itemMax'], 5328)
 
 
@@ -94,43 +100,53 @@ class Apply(unittest.TestCase):
     def setUp(self):
         self.b = save({ZOMBIX: 2, CARD: 1}, {ADRENALINE: 1, CIGARETTES: 40})
 
-    def test_all(self):
+    def test_all_proven_only(self):
         out, log = savedit.apply(self.b, {'consumables': {'lucia': 'all', 'jason': 'all'}})
         most = {key: m for key, _, m in C.CONSUMABLES}
         self.assertEqual(state(out), {w: {k: (m, 'full') for k, m in most.items()} for w in ('lucia', 'jason')})
-        self.assertEqual([(x['label'], x['from'], x['to'], x['added']) for x in log],
-                         [('Adrenaline (Lucia)', 0, 3, True), ('Zombix (Lucia)', 2, 5, False), ('Cigarettes (Lucia)', 0, 40, True),
-                          ('Macizo Cigar (Lucia)', 0, 3, True), ('Driip Vape (Lucia)', 0, 2, True), ('Joint (Lucia)', 0, 1, True),
-                          ('Vitality Manifestick (Lucia)', 0, 5, True), ('Pure Manifestick (Lucia)', 0, 5, True),
-                          ('Adrenaline (Jason)', 1, 3, False), ('Zombix (Jason)', 0, 5, True), ('Macizo Cigar (Jason)', 0, 3, True),
-                          ('Driip Vape (Jason)', 0, 2, True), ('Joint (Jason)', 0, 1, True), ('Vitality Manifestick (Jason)', 0, 5, True),
-                          ('Pure Manifestick (Jason)', 0, 5, True)])
+        # Experimental items are never included in 'all'
+        r = C.read(out)
+        for ch in r['characters']:
+            self.assertTrue(all(x['value'] == 0 for x in ch['experimental']))
         again, log2 = savedit.apply(out, {'consumables': {'lucia': 'all', 'jason': 'all'}})
-        self.assertEqual((again, log2), (out, []))                    # the same edit again changes nothing
+        self.assertEqual((again, log2), (out, []))
         self.assertEqual(savedit.apply(self.b, {'consumables': {'lucia': 'all', 'jason': 'all'}})[0], out)
+
+    def test_custom_quantities_including_zero_drop_and_experimental(self):
+        out, log = C.apply(self.b, {'lucia': {fl.hexid(ZOMBIX): 0, fl.hexid(COKE): 4, fl.hexid(TRAUMA): 7},
+                                    'jason': {fl.hexid(CIGARETTES): 12, fl.hexid(JOINT): 2}})
+        st = state(out)
+        self.assertEqual(st['lucia']['zombix'], (0, 'add'))
+        self.assertEqual(st['lucia']['coke'], (4, 'raise'))
+        self.assertEqual(st['jason']['cigarettes'], (12, 'raise'))
+        self.assertEqual(st['jason']['joint'], (2, 'raise'))
+        exp_lucia = {x['key']: x['value'] for x in C.read(out)['characters'][0]['experimental']}
+        self.assertEqual(exp_lucia['trauma_kit'], 7)
+        # Re-applying the same custom map is a no-op
+        self.assertEqual(C.apply(out, {'lucia': {fl.hexid(ZOMBIX): 0, fl.hexid(COKE): 4, fl.hexid(TRAUMA): 7}}), (out, []))
 
     def test_rows(self):
         out, _ = C.apply(self.b, {'lucia': [fl.hexid(ZOMBIX), fl.hexid(CIGARETTES)]})
         old, oinv = main_rows(self.b, 0)
         new, ninv = main_rows(out, 0)
         self.assertEqual(len(new), len(old) + 1)
-        for o, n in zip(old, new):                                    # every old row as it was, but Zombix's quantity
+        for o, n in zip(old, new):
             self.assertEqual(n, o[:4] + (5,) + o[5:] if o[2] == ZOMBIX else o)
-        g, p, item, slot, qty, eq = new[-1]                            # the new row: under the character, at the pocket
+        g, p, item, slot, qty, eq = new[-1]
         parents = ninv[M.K_PARENTS]['$data']
         self.assertEqual((item, slot, qty, eq), (CIGARETTES, J('slotid_pocket'), 40, False))
         self.assertEqual(parents[p] & ((1 << 64) - 1), (HIGH << 32) | 10)
-        self.assertEqual((g & ((1 << 64) - 1)) >> 32, HIGH)          # a GUID of the console's
+        self.assertEqual((g & ((1 << 64) - 1)) >> 32, HIGH)
         self.assertEqual(ninv[M.K_ITEMS]['$data'], oinv[M.K_ITEMS]['$data'] + [(len(old) << 4) | 1])
         self.assertEqual(ninv[M.K_PARENTS], oinv[M.K_PARENTS])
-        self.assertEqual(main_rows(out, 1), main_rows(self.b, 1))     # Jason's inventory as it was
+        self.assertEqual(main_rows(out, 1), main_rows(self.b, 1))
         s0, s1 = synth.sections(self.b), synth.sections(out)
-        self.assertEqual(s0[M.SEC_STAT], s1[M.SEC_STAT])              # no stat changes
-        self.assertEqual(state(out)['lucia']['adrenaline'], (0, 'add'))   # not chosen: left alone
+        self.assertEqual(s0[M.SEC_STAT], s1[M.SEC_STAT])
+        self.assertEqual(state(out)['lucia']['adrenaline'], (0, 'add'))
 
     def test_nothing_to_do(self):
         b = save({ADRENALINE: 3, ZOMBIX: 7}, {})
-        self.assertEqual(C.apply(b, {'lucia': [fl.hexid(ADRENALINE), fl.hexid(ZOMBIX)]}), (b, []))   # at the most, and above it
+        self.assertEqual(C.apply(b, {'lucia': [fl.hexid(ADRENALINE), fl.hexid(ZOMBIX)]}), (b, []))
         self.assertEqual(C.apply(b, {'lucia': [], 'jason': []}), (b, []))
 
     def test_refusals(self):
@@ -140,28 +156,30 @@ class Apply(unittest.TestCase):
             return str(e.exception)
         b = self.b
         self.assertEqual(code(lambda: C.apply(b, {'lucia': [fl.hexid(CARD)]})), 'not_offered')
-        for bad in ({'lucia': 'some'}, {'lucia': ['xyz']}, {'franklin': 'all'}, ['lucia'], {'lucia': [11]}):
+        self.assertEqual(code(lambda: C.apply(b, {'lucia': {fl.hexid(CARD): 1}})), 'not_offered')
+        for bad in ({'lucia': 'some'}, {'lucia': ['xyz']}, {'franklin': 'all'}, ['lucia'], {'lucia': [11]},
+                    {'lucia': {fl.hexid(ZOMBIX): -1}}, {'lucia': {fl.hexid(ZOMBIX): 6}}, {'lucia': {fl.hexid(ZOMBIX): True}}):
             self.assertEqual(code(lambda: C.apply(b, bad)), 'bad_request', bad)
         two = save({ZOMBIX: 2}, {}, lucia_extra=[(ZOMBIX, J('slotid_pocket'), 1, 'root')])
-        self.assertEqual(code(lambda: C.apply(two, {'lucia': 'all'})), 'consumables_layout')    # two rows of one consumable
+        self.assertEqual(code(lambda: C.apply(two, {'lucia': 'all'})), 'consumables_layout')
         self.assertEqual(C.read(two)['characters'][0]['problem'], 'consumables_layout')
         other = save({}, {}, lucia_extra=[(ZOMBIX, J('slotid_pocket'), 1, 'sp')])
-        self.assertEqual(code(lambda: C.apply(other, {'lucia': 'all'})), 'consumables_layout')  # under another parent
+        self.assertEqual(code(lambda: C.apply(other, {'lucia': 'all'})), 'consumables_layout')
         zero = save({ZOMBIX: 0}, {})
-        self.assertEqual(code(lambda: C.apply(zero, {'lucia': 'all'})), 'consumables_layout')   # a row holding 0
-        kept = save({}, {}, lucia_extra=[(ZOMBIX, J('slotid_safehouse_storage'), 4, 'sp')])   # kept elsewhere: not the pocket's
+        self.assertEqual(code(lambda: C.apply(zero, {'lucia': 'all'})), 'consumables_layout')
+        kept = save({}, {}, lucia_extra=[(ZOMBIX, J('slotid_safehouse_storage'), 4, 'sp')])
         self.assertEqual(state(kept)['lucia']['zombix'], (0, 'add'))
         saved = C.ITEM_MAX
         try:
-            C.ITEM_MAX = C.read(b)['characters'][0]['items']         # Lucia's inventory full: room for no new row
+            C.ITEM_MAX = C.read(b)['characters'][0]['items']
             self.assertEqual(code(lambda: C.apply(b, {'lucia': [fl.hexid(ADRENALINE)]})), 'item_limit')
-            self.assertEqual(C.apply(b, {'lucia': [fl.hexid(ZOMBIX)]})[1][0]['to'], 5)  # raising a row takes no entry
+            self.assertEqual(C.apply(b, {'lucia': [fl.hexid(ZOMBIX)]})[1][0]['to'], 5)
         finally:
             C.ITEM_MAX = saved
         s = fl.Save(b)
         t = s.text(M.SEC_INV)
-        i = t.index(b'"$data":[1,', t.index(b'"%s":' % M.K_ITEMS.encode()))      # Lucia's first Items entry, row 0 of the main list
-        s.set_text(M.SEC_INV, t[:i] + b'"$data":[513,' + t[i + len(b'"$data":[1,'):])  # now a row that doesn't exist
+        i = t.index(b'"$data":[1,', t.index(b'"%s":' % M.K_ITEMS.encode()))
+        s.set_text(M.SEC_INV, t[:i] + b'"$data":[513,' + t[i + len(b'"$data":[1,'):])
         self.assertEqual(code(lambda: C.apply(s.build(), {'lucia': 'all'})), 'inventory_damaged')
         with self.assertRaises(savedit.SaveError):
             savedit.apply(b, {'consumables': {'lucia': [fl.hexid(CARD)]}})
