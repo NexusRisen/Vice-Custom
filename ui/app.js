@@ -11285,7 +11285,7 @@
     if (/(black|uvc|dark|stealth|shadow|night|noir|vice_black)/.test(n)) return 'black';
     if (/(gloriana|peach|sunset_orange|autumn|amber)/.test(n)) return 'gloriana';
     if (/(classic|white|orange|bass|manatee|gator|shark|dolphin|coral|turtle|palm|everglade|panther)/.test(n)) return 'white';
-    if (/(blue|ocean|sea|keys|bay|marlin|sailfish|navy)/.test(n)) return 'ocean';
+    if (/(blue|ocean|sea|keys|bay|marlin|sailfish|navy|diving|marine|aqua|reef|harbor|yacht)/.test(n)) return 'ocean';
     if (/(gold|yellow|sun|citrus|taxi|retro)/.test(n)) return 'gold';
     return 'flamingo';
   }
@@ -11304,9 +11304,9 @@
     const state = /gloriana/i.test(designName || '') ? 'GLORIANA' : 'LEONIDA';
     const liveAttr = liveKey ? ` data-vc-plate-live="${esc(liveKey)}"` : '';
     const numHtml = mid
-      ? `<span class="vc-pl-block">${esc(p8.trim())}</span>`
+      ? `<span class="vc-pl-seal vc-pl-seal--behind" aria-hidden="true"></span><span class="vc-pl-block">${esc(p8.trim())}</span>`
       : `<span class="vc-pl-l">${esc(left || '   ')}</span><span class="vc-pl-seal" aria-hidden="true"></span><span class="vc-pl-r">${esc(right || '   ')}</span>`;
-    return `<span class="vc-plate vc-plate--${theme} vc-plate--${size}${edited ? ' is-edited' : ''}"${liveAttr} data-no-i18n dir="ltr" title="${esc(designName ? `${raw} · ${designName}` : raw)}"><span class="vc-pl-top"><span class="vc-pl-st">${state}</span><span class="vc-pl-tag" aria-hidden="true"></span></span><span class="vc-pl-num">${numHtml}</span></span>`;
+    return `<span class="vc-plate vc-plate--${theme} vc-plate--${size}${edited ? ' is-edited' : ''}"${liveAttr} data-no-i18n dir="ltr" title="${esc(designName ? `${raw} · ${designName}` : raw)}"><span class="vc-pl-top"><span class="vc-pl-st">${state}</span><span class="vc-pl-tag" aria-hidden="true"></span></span><span class="vc-pl-num${mid ? ' is-block' : ''}">${numHtml}</span></span>`;
   }
 
   // Parked-car customization summary strip: visual Leonida plate + installed/pending upgrade chips at a glance
