@@ -2985,10 +2985,10 @@ def _apply_specs(b, req):
     return out, log
 
 
-def _write_record_edits(t, recs, plates, upgrades, drops=(), sets=(), specs=()):
+def _write_record_edits(t, recs, plates, upgrades, drops=(), sets=(), specs=(), fuels=()):
     """Apply plate changes, upgrade word appends, tracker word removals (drops: {'index', 'words'}, REMOVE TRACKER),
-    whole word lists (sets: {'index', 'words'}, MODS) and/or the record's spec (specs: {'index', 'old', 'new'}, POLICE
-    SPEC) in place to existing records in the Vehicles section."""
+    whole word lists (sets: {'index', 'words'}, MODS), fuel level floats (fuels: {'index', 'offset', 'val'}) and/or
+    the record's spec (specs: {'index', 'old', 'new'}, POLICE SPEC) in place to existing records in the Vehicles section."""
     a, _ = fl.walk(t, fl.CODE, fl.key(SEC_VEH), K_RECORDS)
     els = fl.elements(t, a)
     if len(els) != len(recs):
@@ -3005,6 +3005,8 @@ def _write_record_edits(t, recs, plates, upgrades, drops=(), sets=(), specs=()):
         by_idx.setdefault(d['index'], {})['set'] = d
     for d in specs:
         by_idx.setdefault(d['index'], {})['spec'] = d
+    for d in fuels:
+        by_idx.setdefault(d['index'], {})['fuel'] = d
     edits, results = [], {}
     for idx, todo in by_idx.items():
         ea, _ = els[idx]
@@ -3016,6 +3018,12 @@ def _write_record_edits(t, recs, plates, upgrades, drops=(), sets=(), specs=()):
             if len(raw) < 24 or struct.unpack_from('<I', raw, 16)[0] != sp['old']:
                 raise fl.FeatureError('verify_failed')
             struct.pack_into('<I', raw, 16, sp['new'])
+        fu = todo.get('fuel')
+        if fu is not None:
+            foff = fu['offset']
+            if foff < 0 or foff + 4 > len(raw):
+                raise fl.FeatureError('verify_failed')
+            struct.pack_into('<f', raw, foff, fu['val'])
         p = todo.get('plate')
         if p is not None:
             if bytes(raw[p['offset']:p['offset'] + PLATE_LEN]) != p['old']:
@@ -3103,7 +3111,7 @@ def _choice(choice):
     if set(choice) & UPGRADE_KEYS_TOP:
         raise fl.FeatureError('not_supported_yet')
     if set(choice) - {'add', 'properties', 'plates', 'upgrades', 'remove', 'replace', 'untag', 'untrack', 'tracker', 'experimental',
-                      'autosave', 'mods', 'partSwaps', 'sirens', 'owners', 'shared', 'moves', 'specs', 'trunks'}:
+                      'autosave', 'mods', 'partSwaps', 'sirens', 'owners', 'shared', 'moves', 'specs', 'trunks', 'stance', 'fuel'}:
         raise fl.FeatureError('bad_request')
     # untrack: the record ids of parked cars whose tracker to take out (REMOVE TRACKER, _plan_untrack)
     untrack_raw = choice.get('untrack')
@@ -3577,9 +3585,47 @@ def _choice(choice):
         if tsize is None and tslots is None:
             continue
         trunks.append({'guid': vg, 'size': tsize, 'slots': tslots})
+    # stance: wheel spacing, wheel width, wheel camber, wheel size, and suspension height (cmn_statmod_* Tag-1 words)
+    stance_raw = choice.get('stance')
+    stance_raw = [] if stance_raw is None else stance_raw
+    if not isinstance(stance_raw, list):
+        raise fl.FeatureError('bad_request')
+    stance, stance_seen = [], set()
+    for x in stance_raw:
+        if not isinstance(x, dict) or set(x) != {'key', 'set'} or not isinstance(x['set'], dict) or not x['set']:
+            raise fl.FeatureError('bad_request')
+        kh = _hexid(x['key'], 'bad_request')
+        if not kh or kh in stance_seen:
+            raise fl.FeatureError('bad_request')
+        stance_seen.add(kh)
+        pairs = {}
+        for ax, val in x['set'].items():
+            spec = STANCE_BY_KEY.get(ax)
+            if spec is None or not isinstance(val, int) or isinstance(val, bool) or val < spec['min'] or val > spec['max']:
+                raise fl.FeatureError('bad_request')
+            pairs[ax] = val
+        stance.append({'key': kh, 'set': pairs})
+    if stance and not exp:
+        raise fl.FeatureError('experimental_only')
+    # fuel: Tag-5 normalized float32 fuel percentage (0-100) on street records
+    fuel_raw = choice.get('fuel')
+    fuel_raw = [] if fuel_raw is None else fuel_raw
+    if not isinstance(fuel_raw, list):
+        raise fl.FeatureError('bad_request')
+    fuel, fuel_seen = [], set()
+    for x in fuel_raw:
+        if not isinstance(x, dict) or set(x) != {'key', 'pct'}:
+            raise fl.FeatureError('bad_request')
+        kh = _hexid(x['key'], 'bad_request')
+        pct = x['pct']
+        if not kh or kh in fuel_seen or not isinstance(pct, (int, float)) or isinstance(pct, bool) or pct < 0 or pct > 100:
+            raise fl.FeatureError('bad_request')
+        fuel_seen.add(kh)
+        fuel.append({'key': kh, 'pct': int(round(pct))})
     return {'add': out, 'give': gives, 'ledger': ledger, 'experimental': exp, 'autosave': autosave, 'plates': edits,
             'upgrades': upgrades, 'remove': remove, 'replace': replace, 'untag': untag, 'untrack': untrack, 'tracker': tracker,
-            'mods': mods, 'sirens': sirens, 'owners': owners, 'moves': moves, 'specs': specs, 'trunks': trunks}
+            'mods': mods, 'sirens': sirens, 'owners': owners, 'moves': moves, 'specs': specs, 'trunks': trunks,
+            'stance': stance, 'fuel': fuel}
 
 
 def _variant_of(a, mh, police, exp):
@@ -5336,6 +5382,204 @@ def _apply_trunks(b, req):
     return s.build(), log
 
 
+# ---------------------------------------------------------------- wheel spacing, stance, suspension & fuel (EXPERIMENTAL)
+# Every word is a cmn_statmod_* 32-bit hash verified directly against real PS5 GTA VI saves and game vehicle configs:
+#   wheel_spacing: all (-2..+10 seen), front (-4..+4 seen), rear (-5..+12 seen) -> overall -5..+12
+#   wheel_width:   all (-1..+3 seen), front (-3..+2 seen), rear (0..+3 seen)
+#   wheel_camber:  all (-2..+3 seen), front (-1..+5 seen), rear (-3..+2 seen)
+#   wheel_size:    all (-3..+7 seen), front (-2..+1 seen), rear (-3..+5 seen)
+#   suspension:    all (-10..+20 seen), front (-10..+14 seen), rear (-6..+14 seen)
+FUEL_TAG = 5
+STANCE_SPECS = (
+    {'key': 'spacing_all',      'label': 'Wheel spacing (all 4)',     'group': 'wheels',     'prefix': 'cmn_statmod_wheel_spacing_',       'neg': 'decrease', 'pos': 'increase', 'min': -5,  'max': 12, 'seenMin': -2,  'seenMax': 10},
+    {'key': 'spacing_front',    'label': 'Front wheel spacing',       'group': 'wheels',     'prefix': 'cmn_statmod_wheel_spacing_front_', 'neg': 'decrease', 'pos': 'increase', 'min': -5,  'max': 12, 'seenMin': -4,  'seenMax': 4},
+    {'key': 'spacing_rear',     'label': 'Rear wheel spacing',        'group': 'wheels',     'prefix': 'cmn_statmod_wheel_spacing_rear_',  'neg': 'decrease', 'pos': 'increase', 'min': -5,  'max': 12, 'seenMin': -5,  'seenMax': 12},
+    {'key': 'width_all',        'label': 'Wheel width (all 4)',       'group': 'wheels',     'prefix': 'cmn_statmod_wheel_width_',         'neg': 'decrease', 'pos': 'increase', 'min': -3,  'max': 5,  'seenMin': -1,  'seenMax': 3},
+    {'key': 'width_front',      'label': 'Front wheel width',         'group': 'wheels',     'prefix': 'cmn_statmod_wheel_width_front_',   'neg': 'decrease', 'pos': 'increase', 'min': -3,  'max': 5,  'seenMin': -3,  'seenMax': 2},
+    {'key': 'width_rear',       'label': 'Rear wheel width',          'group': 'wheels',     'prefix': 'cmn_statmod_wheel_width_rear_',    'neg': 'decrease', 'pos': 'increase', 'min': -3,  'max': 5,  'seenMin': 0,   'seenMax': 3},
+    {'key': 'camber_all',       'label': 'Wheel camber (all 4)',      'group': 'wheels',     'prefix': 'cmn_statmod_wheel_camber_',        'neg': 'decrease', 'pos': 'increase', 'min': -5,  'max': 5,  'seenMin': -2,  'seenMax': 3},
+    {'key': 'camber_front',     'label': 'Front camber',              'group': 'wheels',     'prefix': 'cmn_statmod_wheel_camber_front_',  'neg': 'decrease', 'pos': 'increase', 'min': -5,  'max': 5,  'seenMin': -1,  'seenMax': 5},
+    {'key': 'camber_rear',      'label': 'Rear camber',               'group': 'wheels',     'prefix': 'cmn_statmod_wheel_camber_rear_',   'neg': 'decrease', 'pos': 'increase', 'min': -5,  'max': 5,  'seenMin': -3,  'seenMax': 2},
+    {'key': 'wheel_size_all',   'label': 'Tire & wheel size (all 4)', 'group': 'wheels',     'prefix': 'cmn_statmod_wheel_size_',          'neg': 'decrease', 'pos': 'increase', 'min': -5,  'max': 10, 'seenMin': -3,  'seenMax': 7},
+    {'key': 'wheel_size_front', 'label': 'Front tire & wheel size',   'group': 'wheels',     'prefix': 'cmn_statmod_wheel_size_front_',    'neg': 'decrease', 'pos': 'increase', 'min': -5,  'max': 10, 'seenMin': -2,  'seenMax': 1},
+    {'key': 'wheel_size_rear',  'label': 'Rear tire & wheel size',    'group': 'wheels',     'prefix': 'cmn_statmod_wheel_size_rear_',     'neg': 'decrease', 'pos': 'increase', 'min': -5,  'max': 10, 'seenMin': -3,  'seenMax': 5},
+    {'key': 'suspension_all',   'label': 'Suspension height (all 4)', 'group': 'suspension', 'prefix': 'cmn_statmod_suspension_',          'neg': 'lower',    'pos': 'raise',    'min': -10, 'max': 20, 'seenMin': -10, 'seenMax': 20},
+    {'key': 'suspension_front', 'label': 'Front suspension height',   'group': 'suspension', 'prefix': 'cmn_statmod_suspension_front_',    'neg': 'lower',    'pos': 'raise',    'min': -10, 'max': 20, 'seenMin': -10, 'seenMax': 14},
+    {'key': 'suspension_rear',  'label': 'Rear suspension height',    'group': 'suspension', 'prefix': 'cmn_statmod_suspension_rear_',     'neg': 'lower',    'pos': 'raise',    'min': -10, 'max': 20, 'seenMin': -6,  'seenMax': 14},
+)
+STANCE_BY_KEY = {s['key']: s for s in STANCE_SPECS}
+
+
+def stance_word_name(key, val):
+    """Game statmod name for one stance axis value (None when 0 / stock)."""
+    if not val:
+        return None
+    sp = STANCE_BY_KEY[key]
+    return '%s%s_%02d' % (sp['prefix'], sp['neg'] if val < 0 else sp['pos'], abs(val))
+
+
+def stance_word(key, val):
+    nm = stance_word_name(key, val)
+    return J(nm) if nm else None
+
+
+def _build_stance_lookup():
+    by_word = {}
+    axis_words = {}
+    for sp in STANCE_SPECS:
+        k = sp['key']
+        ws = set()
+        for v in range(sp['min'], sp['max'] + 1):
+            if v == 0:
+                for z in (sp['neg'], sp['pos']):
+                    zh = J('%s%s_00' % (sp['prefix'], z))
+                    by_word[zh] = (k, 0)
+                    ws.add(zh)
+            else:
+                wh = stance_word(k, v)
+                by_word[wh] = (k, v)
+                ws.add(wh)
+        axis_words[k] = frozenset(ws)
+    return by_word, axis_words
+
+
+_STANCE_BY_WORD, _STANCE_AXIS_WORDS = _build_stance_lookup()
+
+
+def _read_stance(raw):
+    """Current {axis: int} from a vehicle record's Tag-1 word list, or None if the record cannot be parsed."""
+    ws = record_words(raw)
+    if ws is None:
+        return None
+    out = {sp['key']: 0 for sp in STANCE_SPECS}
+    for w in ws:
+        hit = _STANCE_BY_WORD.get(w & M32)
+        if hit is not None:
+            out[hit[0]] = hit[1]
+    return out
+
+
+def _read_fuel(raw):
+    """{'pct': 0..100, 'editable': bool, 'offset': int | None} from a vehicle record's Tag-5 TLV."""
+    tlvs = record_tlvs(raw)
+    if tlvs is not None:
+        for tag, off, n, _flag in tlvs:
+            if tag == FUEL_TAG and n >= 4:
+                val = struct.unpack_from('<f', raw, off)[0]
+                if 0.0 <= val <= 1.05:
+                    return {'pct': int(round(max(0.0, min(1.0, val)) * 100)), 'editable': True, 'offset': off}
+    return {'pct': 100, 'editable': False, 'offset': None}
+
+
+def _apply_stance(b, req):
+    """Apply wheel spacing, width, camber, wheel size, and suspension height statmod words to vehicle records."""
+    s = fl.Save(b)
+    v = _view(s.text(SEC_INV))
+    vt = s.text(SEC_VEH)
+    recs = fl.payload(vt, SEC_VEH)[K_RECORDS]
+    if not isinstance(recs, list):
+        raise fl.FeatureError('garage_layout')
+    rec_by_id = {}
+    for i, rec in enumerate(recs):
+        if isinstance(rec, dict) and isinstance(rec.get(K_REC_ID), int):
+            rec_by_id.setdefault(rec[K_REC_ID] & M32, []).append(i)
+    key_uses = Counter(r['cols'][V_KEY] & M32 for r in v['vehicles'] if r['cols'][V_KEY])
+    sets, log = [], []
+    for item in req['stance']:
+        kh = item['key']
+        idxs = rec_by_id.get(kh, ())
+        if len(idxs) != 1:
+            raise fl.FeatureError('stale_item')
+        if key_uses.get(kh, 0) > 1:
+            raise fl.FeatureError('record_shared')
+        idx = idxs[0]
+        raw = _record_raw(recs[idx])
+        if raw is None:
+            raise fl.FeatureError('garage_layout')
+        old_words = list(record_words(raw) or ())
+        if not old_words and record_words(raw) is None:
+            raise fl.FeatureError('garage_layout')
+        cur = _read_stance(raw)
+        new_words = list(old_words)
+        changed_axes = []
+        for ax, val in item['set'].items():
+            if cur.get(ax, 0) == val:
+                continue
+            aw = _STANCE_AXIS_WORDS[ax]
+            want_w = stance_word(ax, val)
+            pos = next((i for i, w in enumerate(new_words) if (w & M32) in aw), None)
+            new_words = [w for i, w in enumerate(new_words) if (w & M32) not in aw or i == pos]
+            if want_w is None:
+                if pos is not None:
+                    new_words = [w for w in new_words if (w & M32) not in aw]
+            elif pos is not None:
+                new_words[pos] = want_w
+            else:
+                new_words.append(want_w)
+            changed_axes.append((ax, cur.get(ax, 0), val))
+        if not changed_axes:
+            continue
+        mh = _record_model(raw)
+        sets.append({'index': idx, 'words': new_words})
+        desc = ', '.join('%s %+d' % (STANCE_BY_KEY[a]['label'], nv) if nv else '%s Stock' % STANCE_BY_KEY[a]['label'] for a, _, nv in changed_axes)
+        log.append({'what': 'garage', 'step': 'stance', 'key': fl.hexid(kh),
+                    'label': 'Wheel & suspension stance (%s): %s' % (model_label(mh) if mh else fl.hexid(kh), desc)})
+    if not sets:
+        return b, log
+    vt2, results = _write_record_edits(vt, recs, (), (), sets=sets)
+    for se in sets:
+        raw2, _ = results[se['index']]
+        if list(record_words(raw2) or ()) != [w & M32 for w in se['words']]:
+            raise fl.FeatureError('verify_failed')
+    s.set_text(SEC_VEH, vt2)
+    return s.build(), log
+
+
+def _apply_fuel(b, req):
+    """Apply Tag-5 fuel percentage edits to street vehicle records."""
+    s = fl.Save(b)
+    v = _view(s.text(SEC_INV))
+    vt = s.text(SEC_VEH)
+    recs = fl.payload(vt, SEC_VEH)[K_RECORDS]
+    if not isinstance(recs, list):
+        raise fl.FeatureError('garage_layout')
+    rec_by_id = {}
+    for i, rec in enumerate(recs):
+        if isinstance(rec, dict) and isinstance(rec.get(K_REC_ID), int):
+            rec_by_id.setdefault(rec[K_REC_ID] & M32, []).append(i)
+    key_uses = Counter(r['cols'][V_KEY] & M32 for r in v['vehicles'] if r['cols'][V_KEY])
+    fuels, log = [], []
+    for item in req['fuel']:
+        kh, pct = item['key'], item['pct']
+        idxs = rec_by_id.get(kh, ())
+        if len(idxs) != 1:
+            raise fl.FeatureError('stale_item')
+        if key_uses.get(kh, 0) > 1:
+            raise fl.FeatureError('record_shared')
+        idx = idxs[0]
+        raw = _record_raw(recs[idx])
+        if raw is None:
+            raise fl.FeatureError('garage_layout')
+        info = _read_fuel(raw)
+        if not info['editable'] or info['offset'] is None:
+            raise fl.FeatureError('read_only')
+        if info['pct'] == pct:
+            continue
+        mh = _record_model(raw)
+        fuels.append({'index': idx, 'offset': info['offset'], 'val': pct / 100.0})
+        log.append({'what': 'garage', 'step': 'fuel', 'key': fl.hexid(kh), 'from': info['pct'], 'to': pct,
+                    'label': 'Vehicle fuel (%s): %d%% -> %d%%' % (model_label(mh) if mh else fl.hexid(kh), info['pct'], pct)})
+    if not fuels:
+        return b, log
+    vt2, results = _write_record_edits(vt, recs, (), (), fuels=fuels)
+    for fu in fuels:
+        raw2, _ = results[fu['index']]
+        if abs(struct.unpack_from('<f', raw2, fu['offset'])[0] - fu['val']) > 1e-4:
+            raise fl.FeatureError('verify_failed')
+    s.set_text(SEC_VEH, vt2)
+    return s.build(), log
+
+
 def _apply(b, req):
     """apply() less the tracker removal, on the checked request."""
     log = []
@@ -5356,6 +5600,12 @@ def _apply(b, req):
     if req['mods']:                                     # the mods of parked cars (MODS; EXPERIMENTAL), in place
         b, mlog = _apply_mods(b, req)
         log += mlog
+    if req.get('stance'):                               # wheel spacing, width, camber, size & suspension height
+        b, stlog = _apply_stance(b, req)
+        log += stlog
+    if req.get('fuel'):                                 # Tag-5 fuel percentage on street records
+        b, flog = _apply_fuel(b, req)
+        log += flog
     if req['sirens']:                                   # the roof light bar of parked police cars (EXPERIMENTAL)
         b, slog = _apply_sirens(b, req)
         log += slog
@@ -5770,6 +6020,7 @@ def read(b):
         for i, rec in enumerate(recs_list):
             if isinstance(rec, dict) and isinstance(rec.get(K_REC_ID), int):
                 rec_by_id.setdefault(rec[K_REC_ID] & M32, []).append(i)
+        key_uses = Counter(r['cols'][V_KEY] & M32 for r in v['vehicles'] if r['cols'][V_KEY])
         tags = _untag_state(v, _record_numbers(s))
         for r in v['vehicles']:
             par = v['by_guid'].get(r['parent_guid'])
@@ -5814,6 +6065,10 @@ def read(b):
                 'read_only' if ':ambient' in spot_id or modded else 'vehicle_active' if tracked else \
                 'share_no_record' if not (cars.get(r['guid']) or {}).get('key') else \
                 'model_held_back' if mh_inv in HELD_BACK else 'share_edition_car' if mh_inv in EDITIONS else None
+            rk = r['cols'][V_KEY] & M32
+            rraw = _record_raw(recs_list[rec_by_id[rk][0]]) if rk and rk in rec_by_id and len(rec_by_id[rk]) == 1 else None
+            unshared_raw = rraw if rraw is not None and key_uses.get(rk, 0) == 1 else None
+            rfuel = _read_fuel(unshared_raw) if unshared_raw is not None else {'pct': 100, 'editable': False}
             vehicles.append({'model': fl.hexid(mh) if mh is not None else None, 'item': fl.hexid(r['item']),
                              'label': label, 'where': where,
                              'storage': storage, 'guid': '%016x' % (r['guid'] & M64), 'tracked': tracked,
@@ -5878,6 +6133,10 @@ def read(b):
                              'appName': vn.text(r['cols'][V_B3], r['cols'][V_A5]),
                              'nameWords': [fl.hexid(r['cols'][V_B3] & M32), fl.hexid(r['cols'][V_A5] & M32)],
                              'trunk': _trunk_view(v, r),
+                             'stance': _read_stance(rraw) if rraw is not None else None,
+                             'stanceEdit': unshared_raw is not None and _read_stance(unshared_raw) is not None,
+                             'fuel': rfuel['pct'],
+                             'fuelEdit': rfuel['editable'],
                              'shareable': share_why is None, 'shareWhy': share_why})
             if mh is not None:
                 mod_models.add(mh)
@@ -5960,6 +6219,9 @@ def read(b):
     # this payload small)
     out['mods'] = dict(mod_catalogue(sorted(mod_models)),
                        addModels=[c['model'] for c in cat if not c['noRecord'] and not c['edition'] and gmods.slots(int(c['model'], 16))])
+    out['stanceSpec'] = [{'key': s['key'], 'label': s['label'], 'group': s['group'],
+                          'min': s['min'], 'max': s['max'], 'seenMin': s['seenMin'], 'seenMax': s['seenMax']}
+                         for s in STANCE_SPECS]
     out['sirens'] = {'experimental': True, 'tested': False,
                      'options': [{'hash': fl.hexid(h), 'name': name} for h, name in gp.ROOF_BARS],
                      # LIGHTS AND SIREN (1.54.0): per police model the game's liveries (by department), light pattern

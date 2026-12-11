@@ -483,5 +483,5 @@ def count(edits):
     n += len(ga.get('add') or []) + len((ga.get('properties') or {}).get('give') or []) + len(ga.get('plates') or []) + (ga.get('tracker') is True)
     n += sum(len(u.get('add') or []) for u in (ga.get('upgrades') or []) if isinstance(u, dict))
     n += sum(len(m.get('set') or {}) for m in (ga.get('mods') or []) if isinstance(m, dict))
-    n += len(ga.get('sirens') or []) + len(ga.get('owners') or []) + len(ga.get('moves') or []) + len(ga.get('specs') or [])
+    n += len(ga.get('sirens') or []) + len(ga.get('owners') or []) + len(ga.get('moves') or []) + len(ga.get('specs') or []) + len(ga.get('stance') or []) + len(ga.get('fuel') or []) + len(ga.get('trunks') or [])
     return n
