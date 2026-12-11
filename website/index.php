@@ -760,12 +760,12 @@ vc_render_head([
             <tr>
               <td><strong>How it runs</strong></td>
               <td class="col-vc"><span class="vc-badge-yes">&#10003; Real Windows .EXE app + animated startup</span></td>
-              <td class="vc-badge-no">.bat script opening a browser tab</td>
+              <td class="vc-badge-yes">&#10003; Desktop app in its own window (Windows, macOS), or a zip that opens in your browser</td>
             </tr>
             <tr>
               <td><strong>Installation</strong></td>
               <td class="col-vc"><span class="vc-badge-yes">&#10003; Windows Setup.exe + Portable ZIP</span></td>
-              <td class="vc-badge-no">Unzip manually</td>
+              <td class="vc-badge-yes">&#10003; Windows installer, macOS .dmg notarised by Apple, or a zip</td>
             </tr>
             <tr>
               <td><strong>PS5 / Xbox Switcher</strong></td>
@@ -775,7 +775,7 @@ vc_render_head([
             <tr>
               <td><strong>macOS &amp; Linux (openSUSE)</strong></td>
               <td class="col-vc"><span class="vc-badge-yes">&#10003; macOS Universal ZIP + Apple Silicon DMG, Linux glibc 2.31+ tar.gz</span></td>
-              <td class="vc-badge-no">Manual setup on newer builds</td>
+              <td class="vc-badge-yes">&#10003; macOS desktop app (.dmg) or zip, Linux x64 tar.gz</td>
             </tr>
             <tr>
               <td><strong>WAiNK Magazine Styles</strong></td>
@@ -815,7 +815,7 @@ vc_render_head([
             <tr>
               <td><strong>Where to get help</strong></td>
               <td class="col-vc"><span class="vc-badge-yes">&#10003; Discord community (discord.gg/vicecustom)</span></td>
-              <td class="vc-badge-no">GitHub / upstream links</td>
+              <td class="vc-badge-yes">&#10003; Discord (discord.gg/savegarage)</td>
             </tr>
           </tbody>
         </table>
