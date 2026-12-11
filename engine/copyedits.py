@@ -55,6 +55,8 @@ def _label(ch, fallback):
 
 
 def _money(src, dst, changes, skipped):
+    if not changes:
+        return []
     s_items, d_items = money.scan(src)['items'], money.scan(dst)['items']
     out = []
     for ch in changes or []:
@@ -85,6 +87,8 @@ def _money(src, dst, changes, skipped):
 
 
 def _ammo(src, dst, changes, skipped):
+    if not changes:
+        return []
     s_rows = savedit.ammo(savedit.section(src, money.SEC_INV))
     d_rows = savedit.ammo(savedit.section(dst, money.SEC_INV))
     out = []
@@ -436,6 +440,8 @@ def translate(src, dst, edits, limit=None):
     for part, k in pieces:
         if part in ('money', 'ammo'):
             one = {part: [out[part][k]]}
+        elif part == 'world' and k == 'relationship' and out['world'].get('relationshipRaiseCap'):
+            one = {'world': {'relationship': out['world']['relationship'], 'relationshipRaiseCap': True}}
         elif part in ('world', 'completion'):
             one = {part: {k: out[part][k]}}
         else:
@@ -449,6 +455,8 @@ def translate(src, dst, edits, limit=None):
             skipped.append({'part': part, 'label': _label(ch, part.capitalize()), 'why': why})
         elif part in ('world', 'completion'):
             out[part].pop(k, None)
+            if part == 'world' and k == 'relationship':
+                out[part].pop('relationshipRaiseCap', None)
             skipped.append({'part': part, 'label': k, 'why': why})
         else:
             out.pop(part, None) if part in ('guns', 'items', 'consumables', 'missingAmmo', 'outfits', 'garage') else out.__setitem__(part, [])
@@ -465,8 +473,13 @@ def count(edits):
     """How many changes an edits dict holds, counted the way the page counts them."""
     n = len(edits.get('money') or []) + len(edits.get('ammo') or []) + len(edits.get('stats') or [])
     for k, v in (edits.get('world') or {}).items():
-        n += sum(len(c or {}) for c in v.values()) if k in ('levels', 'growth') and isinstance(v, dict) else \
-            len(v or {}) if k in ('lucia', 'jason') and isinstance(v, dict) else 1
+        if k == 'relationshipRaiseCap':
+            continue
+        elif k == 'charstate' and isinstance(v, dict):
+            n += sum(len(sub) if isinstance(sub, dict) else 1 for sub in v.values() if sub)
+        else:
+            n += sum(len(c or {}) for c in v.values()) if k in ('levels', 'growth') and isinstance(v, dict) else \
+                len(v or {}) if k in ('lucia', 'jason') and isinstance(v, dict) else 1
     n += len(edits.get('completion') or {})
     g = edits.get('guns') or {}
     n += sum(len(g.get(w) or []) for w in ('lucia', 'jason') if isinstance(g.get(w), list))

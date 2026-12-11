@@ -528,7 +528,7 @@ def apply(b, edits):
             b, clog = checklist.apply(b, {'overall': 'recompute'})     # the 100% figure, as the game works it out
             log += [dict(x, what='completion', step=x.get('what'), label='100% completion') for x in clog]
     if edits.get('world'):
-        import world, player, levels, growth, fog, teleport, radio, phonecontacts
+        import world, player, levels, growth, fog, teleport, radio, phonecontacts, charstate
         w = edits['world']
         if w.get('teleport') is not None and not TELEPORT:     # see TELEPORT
             raise named(SaveError(BAD), 'world.teleport')
@@ -545,6 +545,7 @@ def apply(b, edits):
         for part, mod, choice in (('world.' + '/'.join(pk), player, {k: w[k] for k in pk}), ('world.levels', levels, w.get('levels')),
                                   ('world.growth', growth, w.get('growth')), ('world.fog', fog, w.get('fog')),
                                   ('world.radio', radio, w.get('radio')), ('world.contacts', phonecontacts, w.get('contacts')),
+                                  ('world.charstate', charstate, w.get('charstate')),
                                   ('world.teleport', teleport, TELEPORT and w.get('teleport'))):
             if choice:
                 b, plog = _step(part, mod.apply, b, choice)

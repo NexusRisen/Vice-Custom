@@ -3516,11 +3516,13 @@
   const compCount = (c, file) => partCount(c) + meCount(c) + sfCount(c) + hwCount(c) + hpCount(c) + (c?.awards ? 1 : 0) + cheatPick(c?.cheats, S.comp[file]?.cheats).filter(Boolean).length;
   // what the checklist preview works with: the cheats, the missed events and the story fixes change no 100% line, so they're left out of it
   const checklistPicks = c => Object.fromEntries(Object.entries(c || {}).filter(([k]) => k !== 'cheats' && k !== 'missedEvents' && k !== 'storyFixes' && k !== 'hideoutWatches' && k !== 'heistPrep' && k !== 'awards'));
-  // World edits: each key is one change, except a character's object ({meter, skills, profile, vest}), where each counts,
-  // and the levels and capacities ({lucia: {muscle, cardio, focus}, jason: {...}}), where each value counts
-  // (1.55.0: phone contacts count one per contact put back or added)
-  const worldCount = w => Object.entries(w || {}).reduce((n, [k, v]) => n + (k === 'lucia' || k === 'jason' ? Object.keys(v || {}).length
+  // World edits: each key is one change, except a character's object ({meter, skills, profile, vest, armour}), where each counts,
+  // levels/growth ({lucia: {...}, jason: {...}}), and charstate ({clearDirt, ..., lucia: {...}, jason: {...}}), where each counts
+  // (1.55.0: phone contacts count one per contact put back or added; relationshipRaiseCap accompanies relationship)
+  const worldCount = w => Object.entries(w || {}).reduce((n, [k, v]) => n + (k === 'relationshipRaiseCap' ? 0
+    : k === 'lucia' || k === 'jason' ? Object.keys(v || {}).length
     : k === 'levels' || k === 'growth' ? Object.values(v || {}).reduce((m, c) => m + Object.keys(c || {}).length, 0)
+    : k === 'charstate' ? Object.entries(v || {}).reduce((m, [ck, cv]) => m + (ck === 'lucia' || ck === 'jason' ? Object.keys(cv || {}).length : cv ? 1 : 0), 0)
     : k === 'contacts' ? (v?.restore || []).length + (v?.add || []).length
     : k === 'fog' && Array.isArray(v?.regions) ? v.regions.length : 1), 0);
   // guns to add, copy or remove: {lucia?: [ids], jason?: [ids], experimental?: {...}, copy?: {...}, remove?: {...}}
@@ -15964,6 +15966,7 @@
       ${characterGroups(s)}
       <section class="group pp3-group vc-world-sec" aria-labelledby="pp3-hp-h"><div class="vc-world-sec-h"><h3 id="pp3-hp-h">${ic('health')}Health &amp; Armour</h3><span class="vc-sec-sub">Shared vitality &amp; vest protection</span></div><div class="pp3-cards">${health}${armour}</div></section>
       ${relationshipGroup(w.player, d)}
+      ${charStateGroup(s)}
       ${mapGroup(s, time)}
       ${radioPhoneGroup(s)}</div>`;
   }
@@ -16920,7 +16923,7 @@
     return `${sw}<div class="pp3-duo" data-show="${esc(who || '')}">${P.characters.map(c => characterGroup(P, c, d[c.key] || {}, L, d.levels?.[c.key] || {}, G, d.growth?.[c.key] || {})).join('')}</div>`;
   }
   // one character's World edits waiting, for the Edits waiting tag on the switch and the column (renderCounts)
-  const worldWho = (w, who) => Object.keys(w?.[who] || {}).length + Object.keys(w?.levels?.[who] || {}).length + Object.keys(w?.growth?.[who] || {}).length;
+  const worldWho = (w, who) => Object.keys(w?.[who] || {}).length + Object.keys(w?.levels?.[who] || {}).length + Object.keys(w?.growth?.[who] || {}).length + Object.keys(w?.charstate?.[who] || {}).length;
 
   // strength, cardio and focus: the save counts levels from 0, the page from 1 as the game shows them
   const LEVELS = ['muscle', 'cardio', 'focus'];
@@ -17045,6 +17048,45 @@
       || 'The armour in this save doesn’t look the way Vice Custom expects, so it is left alone.';
     rows += worldField('Vest', 'tested', vhelp, V.state !== 'can_add' ? '' : dc.vest ? pending('vest', 'Will be added.')
       : `<button class="btn small" data-act="world-fill" data-what="vest" data-who="${c.key}">Add a vest</button>`);
+    if (V.armour != null && V.state !== 'unknown' && !dc.removeVest) {
+      const armMax = P.vestArmour ?? 150, armNow = Math.round(V.armour), armVal = dc.armour ?? armNow;
+      const armHelp = `Set ${c.name}’s torso body armour bar directly from 0 to ${nf.format(armMax)} (now ${nf2.format(V.armour)}). Raises the stored vest max if needed. The game displays the armour bar only while the vest is worn.`;
+      rows += worldField('Body armour bar', P.risk?.armour || 'experimental', armHelp,
+        worldCell({what: 'armour', who: c.key, label: 'Armour', min: 0, max: armMax, step: 1, value: armVal, init: armNow, was: nf2.format(V.armour), changed: dc.armour != null,
+          bar: barPct(armVal, armMax), extra: `<button class="btn small" data-act="pp3-max" data-for="w-armour-${c.key}">Max</button>`}),
+        `Now ${nf2.format(V.armour)} of ${nf.format(armMax)}.`);
+    }
+    const CS = S.slot ? S.world[S.slot]?.charstate : null;
+    const dcs = S.slot ? (draftOf(S.slot).world?.charstate || {}) : {};
+    const hc = CS?.hasRpg ? (CS.characters || []).find(x => x.key === c.key) : null;
+    if (hc && (hc.dirtiness != null || hc.dirtinessSkin != null || hc.sweatScale != null)) {
+      const dcCs = dcs[c.key] || {};
+      const dirtMax = CS.dirtMax ?? 3000, sweatMax = CS.sweatMax ?? 100;
+      const hygHelp = `Adjust ${c.name}’s saved mud and grime (0 to ${nf.format(dirtMax)}), direct skin mud and blood grime (0 to ${nf.format(dirtMax)}), and tropical sweat scale (0% to ${nf.format(sweatMax)}%).`;
+      let hygCtl;
+      if (dcs.clearDirt) {
+        hygCtl = pp3Waiting('Will be set to 0 by Clear character dirt & sweat.', 'data-act="world-undo" data-what="cs-clearDirt"');
+      } else {
+        const hCells = [];
+        if (hc.dirtiness != null) {
+          const val = dcCs.dirtiness ?? hc.dirtiness;
+          hCells.push(worldCell({what: 'cs_dirtiness', who: c.key, label: 'Mud & grime', min: 0, max: dirtMax, step: 1, value: val, init: hc.dirtiness, was: nf2.format(hc.dirtiness), changed: dcCs.dirtiness != null, bar: barPct(val, dirtMax)}));
+        }
+        if (hc.dirtinessSkin != null) {
+          const val = dcCs.dirtinessSkin ?? hc.dirtinessSkin;
+          hCells.push(worldCell({what: 'cs_dirtinessSkin', who: c.key, label: 'Skin grime', min: 0, max: dirtMax, step: 1, value: val, init: hc.dirtinessSkin, was: nf2.format(hc.dirtinessSkin), changed: dcCs.dirtinessSkin != null, bar: barPct(val, dirtMax)}));
+        }
+        if (hc.sweatScale != null) {
+          const val = dcCs.sweatScale ?? hc.sweatScale;
+          hCells.push(worldCell({what: 'cs_sweatScale', who: c.key, label: 'Sweat (%)', min: 0, max: sweatMax, step: 1, value: val, init: hc.sweatScale, was: `${nf2.format(hc.sweatScale)}%`, changed: dcCs.sweatScale != null, bar: barPct(val, sweatMax)}));
+        }
+        const cleanNow = (hc.dirtiness || 0) === 0 && (hc.dirtinessSkin || 0) === 0 && (hc.sweatScale || 0) === 0;
+        const hasStage = Object.keys(dcCs).length > 0;
+        hygCtl = `<div class="caps-bars">${hCells.join('')}</div><div class="world-acts"><button type="button" class="btn small" data-act="world-fill" data-what="cs-clean-who" data-who="${c.key}" ${cleanNow && !hasStage ? 'disabled' : ''}>${cleanNow && !hasStage ? 'Already spotless' : 'Set all to 0'}</button>${hasStage ? ` <button type="button" class="btn small quiet" data-act="world-undo" data-what="cs-clean-who" data-who="${c.key}">Undo</button>` : ''}</div>`;
+      }
+      rows += worldField('Dirt, grime & sweat', CS.risk?.hygiene || 'experimental', hygHelp, hygCtl,
+        `Mud ${nf2.format(hc.dirtiness ?? 0)}, skin ${nf2.format(hc.dirtinessSkin ?? 0)}, sweat ${nf2.format(hc.sweatScale ?? 0)}%.`);
+    }
     // put the vest on in the save: writes the two marks a worn vest has (EquippedFlags and the vest in the outfit worn now)
     // so the armour shows without a wardrobe visit. Experimental, and offered only when the vest is off and has a wardrobe
     // row to equip (player.canWear); equipping in the save rather than at a wardrobe is the part the owner must PS5-test.
@@ -17087,6 +17129,7 @@
     if (!P) return '';
     const R = P.relationship || {};
     const lvl = P.relationshipForceLevel ?? 4;
+    const raiseOn = !!(S.relRaiseCap?.[S.slot] || d.relationshipRaiseCap);
     // when the story has locked or switched the relationship off, the value can't be set, but the override can max it out
     const canForce = (R.problem === 'relationship_locked' || R.problem === 'relationship_disabled') && R.value != null;
     let help, ctl = '';
@@ -17100,12 +17143,88 @@
             : `<button class="btn small" data-act="world-fill" data-what="relationshipForce">Max it out (${lvl}/${lvl})</button>`);
       }
     } else {
-      help = `Now ${R.value}. At this point in the story the game keeps it from ${R.lowerCap} to ${R.cap}, so that is the range here. The relationship level the game shows is stored on its own and isn’t changed.`;
-      ctl = worldCell({what: 'relationship', label: 'Score', min: R.lowerCap, max: R.cap, step: 1, value: d.relationship ?? R.value, init: R.value, was: String(R.value), changed: d.relationship != null,
-        bar: barPct(d.relationship ?? R.value, R.cap), extra: `<button class="btn small" data-act="pp3-max" data-for="w-relationship-both">Max</button>`});
+      const scoreLo = raiseOn ? (P.relationshipScoreMin ?? 0) : R.lowerCap;
+      const scoreHi = raiseOn ? (P.relationshipScoreMax ?? 100) : R.cap;
+      help = `Now ${R.value}. At this point in the story the game keeps it from ${R.lowerCap} to ${R.cap}. Turn on "Raise story cap if needed" to set any score from 0 to 100 (raising the save’s script cap if required). The relationship level tier below is stored separately.`;
+      const capBox = (R.lowerCap > (P.relationshipScoreMin ?? 0) || R.cap < (P.relationshipScoreMax ?? 100))
+        ? `<div class="world-acts"><label class="opt-row"><input type="checkbox" data-world-rel-cap ${raiseOn ? 'checked' : ''}><span class="opt-text"><span>Raise story cap if needed (0 to 100)</span><small>Story cap right now: ${R.lowerCap} to ${R.cap}.</small></span></label></div>` : '';
+      ctl = worldCell({what: 'relationship', label: 'Score', min: scoreLo, max: scoreHi, step: 1, value: d.relationship ?? R.value, init: R.value, was: String(R.value), changed: d.relationship != null,
+        bar: barPct(d.relationship ?? R.value, scoreHi), extra: `<button class="btn small" data-act="pp3-max" data-for="w-relationship-both">Max</button>`}) + capBox;
     }
-    return `<section class="group pp3-group vc-world-sec" aria-labelledby="pp3-rel-h"><div class="vc-world-sec-h"><h3 id="pp3-rel-h">${ic('heart')}Jason &amp; Lucia Relationship</h3><span class="vc-sec-sub">Story bond score &amp; override</span></div><div class="pp3-cards">${worldField('Relationship', 'tested', help, ctl,
-      `How close Jason and Lucia are. A higher score is closer.${R.value != null ? ` Now ${R.value}.` : ''}`)}</div></section>`;
+    let lvlCard = '';
+    if (R.level != null && !d.relationshipForce) {
+      const lMin = P.relationshipLevelMin ?? 1, lMax = P.relationshipLevelMax ?? 4;
+      const curLv = d.relationshipLevel ?? R.level;
+      const lvBtns = Array.from({length: lMax - lMin + 1}, (_, i) => {
+        const v = lMin + i;
+        return `<button type="button" class="btn small${curLv === v ? ' primary' : ''}" data-act="world-fill" data-what="relationshipLevel" data-to="${v}" aria-pressed="${curLv === v}">${v}</button>`;
+      }).join(' ');
+      const lvNote = d.relationshipLevel != null ? ` <span class="note">Will be set to level ${d.relationshipLevel}. Save edits to apply it.</span> <button type="button" class="btn small quiet" data-act="world-undo" data-what="relationshipLevel">Undo</button>` : '';
+      lvlCard = worldField('Relationship level', P.risk?.relationshipLevel || 'experimental',
+        `Now level ${R.level} of ${lMax}. Sets the saved relationship level tier directly (${lMin} to ${lMax}).`,
+        `<div class="world-acts">${lvBtns}${lvNote}</div>`,
+        `Saved tier between Jason and Lucia (${lMin} to ${lMax}). Now level ${R.level}.`);
+    }
+    return `<section class="group pp3-group vc-world-sec" aria-labelledby="pp3-rel-h"><div class="vc-world-sec-h"><h3 id="pp3-rel-h">${ic('heart')}Jason &amp; Lucia Relationship</h3><span class="vc-sec-sub">Story bond score, tier &amp; override</span></div><div class="pp3-cards">${worldField('Relationship', 'tested', help, ctl,
+      `How close Jason and Lucia are. A higher score is closer.${R.value != null ? ` Now ${R.value}.` : ''}`)}${lvlCard}</div></section>`;
+  }
+
+  // Character clean-up, scars/death records, cheat-taint scrub, death/arrest stat wipe (charstate.py) and quick both-Professional profile preset
+  function charStateGroup(s) {
+    const W = S.world[s.file] || {}, CS = W.charstate, P = W.player, d = draftOf(s.file).world, dcs = d.charstate || {};
+    const cards = [];
+    if (CS && !CS.problem) {
+      if (CS.hasRpg) {
+        cards.push(worldField('Clear character dirt & sweat', CS.risk?.hygiene || 'experimental',
+          'Sets mud and grime, skin grime, and sweat to zero for both Jason and Lucia at once. To pick a nonzero value instead, leave this off and use each character’s Dirt, grime & sweat card above.',
+          dcs.clearDirt ? pp3Waiting('Dirt, skin grime & sweat will be cleared to 0.', 'data-act="world-undo" data-what="cs-clearDirt"')
+            : `<button type="button" class="btn small" data-act="world-fill" data-what="cs-clearDirt" ${CS.dirtyAny ? '' : 'disabled'}>${CS.dirtyAny ? 'Clear dirt & sweat' : 'Already spotless'}</button>`,
+          CS.dirtyAny ? 'Dirt or sweat buildup found on Jason or Lucia.' : 'Both characters are already spotless.'));
+        cards.push(worldField('Dry soaked clothes & neaten messy hair', CS.risk?.wetness || 'experimental',
+          'Zeroes saved rain wetness, clothes wetness, hair wetness, and hair messiness values across both Jason and Lucia.',
+          dcs.dryAndNeaten ? pp3Waiting('Clothes wetness & messy hair will be cleared to 0.', 'data-act="world-undo" data-what="cs-dryAndNeaten"')
+            : `<button type="button" class="btn small" data-act="world-fill" data-what="cs-dryAndNeaten" ${CS.wetAny ? '' : 'disabled'}>${CS.wetAny ? 'Dry & neaten' : 'Already dry & neat'}</button>`,
+          CS.wetAny ? 'Wetness or hair messiness found on Jason or Lucia.' : 'Both characters are already dry and neat.'));
+      }
+      if (CS.hasLooks || CS.hasPers) {
+        const sc = CS.scars || {};
+        const scDetail = `Projectile decals: ${nf.format(sc.projDecals || 0)}, packed blood decals: ${nf.format(sc.persDecals || 0)}, death records: ${nf.format(sc.deaths || 0)}, revive records: ${nf.format(sc.revives || 0)}.`;
+        cards.push(worldField('Heal bullet scars, blood decals & death records', CS.risk?.scars || 'experimental',
+          `Clears saved persistent projectile wound decals, packed blood decals, revive records, and death records on Jason and Lucia only (story NPCs are untouched). ${scDetail}`,
+          dcs.healScars ? pp3Waiting('Bullet scars, blood decals & death/revive records will be cleared.', 'data-act="world-undo" data-what="cs-healScars"')
+            : `<button type="button" class="btn small" data-act="world-fill" data-what="cs-healScars" ${sc.total ? '' : 'disabled'}>${sc.total ? `Heal & clear (${nf.format(sc.total)})` : 'No scars or records'}</button>`,
+          sc.total ? `${nf.format(sc.total)} saved scar, decal or death/revive entries found.` : 'No saved bullet scars, blood decals or death/revive entries.'));
+      }
+      const ch = CS.cheats || {};
+      cards.push(worldField('Scrub cheat-taint flags & counters', CS.risk?.cheats || 'experimental',
+        `Zeroes saved cheat-usage stat counters (timescheated: ${nf.format(ch.timesCheated || 0)}, ${nf.format(ch.statRows || 0)} stat rows) and clears moneyCheated flags (${nf.format(ch.moneyCheatedFlags || 0)} set) if this save slot was previously flagged.`,
+        dcs.scrubCheats ? pp3Waiting('Cheat-taint flags & counters will be scrubbed.', 'data-act="world-undo" data-what="cs-scrubCheats"')
+          : `<button type="button" class="btn small" data-act="world-fill" data-what="cs-scrubCheats" ${ch.tainted ? '' : 'disabled'}>${ch.tainted ? 'Scrub cheat taint' : 'No cheat taint found'}</button>`,
+        ch.tainted ? `Cheat taint found: times cheated ${nf.format(ch.timesCheated || 0)}, flagged counters ${nf.format((ch.statRows || 0) + (ch.moneyCheatedFlags || 0))}.` : 'This save has no cheat-taint flags or cheat-usage counts.'));
+      const rec = CS.records || {};
+      if (rec.hasStats) {
+        const recLine = `Deaths: ${nf.format(rec.deaths || 0)}, Suicides: ${nf.format(rec.suicides || 0)}, Busted: ${nf.format(rec.busted || 0)}, Mission deaths: ${nf.format(rec.diedinmission || 0)}.`;
+        cards.push(worldField('Wipe deaths, suicides & busted arrest stats', CS.risk?.records || 'tested',
+          `Zeroes every saved death, suicide, busted arrest, and mission death counter in Stats across all qualifiers and characters (${nf.format(rec.nonzeroRows || 0)} non-zero stat rows). ${recLine}`,
+          dcs.wipeRecords ? pp3Waiting('Deaths, suicides & busted arrest stats will be wiped to 0.', 'data-act="world-undo" data-what="cs-wipeRecords"')
+            : `<button type="button" class="btn small" data-act="world-fill" data-what="cs-wipeRecords" ${rec.nonzeroRows ? '' : 'disabled'}>${rec.nonzeroRows ? `Wipe stats (${nf.format(rec.nonzeroRows)} rows)` : 'Already 0'}</button>`,
+          recLine));
+      }
+    }
+    if (P?.characters?.length) {
+      const withProf = P.characters.filter(c => c.profile != null);
+      if (withProf.length) {
+        const allAlready = withProf.every(c => Math.fround(c.profile) === Math.fround(4));
+        const allStaged = !allAlready && withProf.every(c => Math.fround(d[c.key]?.profile ?? c.profile) === Math.fround(4)) && withProf.some(c => d[c.key]?.profile != null);
+        cards.push(worldField('Professional criminal profile (+4 for both)', 'experimental',
+          'Sets both Jason’s and Lucia’s saved Criminal Profile scores to +4 (the Professional preset value).',
+          allStaged ? pp3Waiting('Both characters’ Criminal Profile scores will be set to +4.', 'data-act="world-undo" data-what="profileBothPro"')
+            : `<button type="button" class="btn small" data-act="world-fill" data-what="profileBothPro" ${allAlready ? 'disabled' : ''}>${allAlready ? 'Already +4 for both' : 'Set both to Professional (+4)'}</button>`,
+          allAlready ? 'Both Jason and Lucia are already at +4 (Professional).' : 'One click to set both protagonists to +4 (Professional).'));
+      }
+    }
+    if (!cards.length) return '';
+    return `<section class="group pp3-group vc-world-sec" aria-labelledby="pp3-cs-h"><div class="vc-world-sec-h"><h3 id="pp3-cs-h">${ic('sparkles')}Character Clean-Up &amp; Records</h3><span class="vc-sec-sub">Hygiene, wetness, scars, cheat taint &amp; arrest stats</span></div><div class="pp3-cards">${cards.join('')}</div></section>`;
   }
 
   // the criminal profile (player.py): all 6 profile presets (Professional and Hardened PS5-tested; Violent, Psycho,
@@ -17219,18 +17338,41 @@
       el.setAttribute('aria-invalid', ok ? 'false' : 'true');
       if (!ok || v === w.health) delete d.health; else d.health = v;
       mark(el.closest('.cell'), d.health != null, el);
-    } else if ((what === 'skills' || what === 'profile' || what === 'relationship') && w.player) {
+    } else if ((what === 'skills' || what === 'profile' || what === 'relationship' || what === 'armour') && w.player) {
       const who = el.dataset.who, c = w.player.characters.find(x => x.key === who);
-      const ok = el.value.trim() !== '' && Number.isFinite(v) && (what === 'profile' || Number.isInteger(v)) && v >= Number(el.min) && v <= Number(el.max);
+      const ok = el.value.trim() !== '' && Number.isFinite(v) && (what === 'profile' || what === 'armour' || Number.isInteger(v)) && v >= Number(el.min) && v <= Number(el.max);
       el.setAttribute('aria-invalid', ok ? 'false' : 'true');
-      // skills are only ever raised, so a value at or below the lowest one changes nothing; the profile is a float32 in the save
-      const same = what === 'skills' ? v <= Math.min(...c.skills) : what === 'profile' ? Math.fround(v) === Math.fround(c.profile) : v === w.player.relationship.value;
-      if (what === 'relationship') { if (!ok || same) delete d.relationship; else d.relationship = v; }
-      else {
+      // skills are only ever raised, so a value at or below the lowest one changes nothing; profile and armour are float32 in the save
+      const same = what === 'skills' ? v <= Math.min(...c.skills)
+        : what === 'profile' ? Math.fround(v) === Math.fround(c.profile)
+        : what === 'armour' ? Math.fround(v) === Math.fround(c.vest?.armour ?? 0)
+        : v === w.player.relationship.value;
+      if (what === 'relationship') {
+        const R = w.player.relationship;
+        if (!ok || same) { delete d.relationship; delete d.relationshipRaiseCap; }
+        else {
+          d.relationship = v;
+          if (v > R.cap || v < R.lowerCap || S.relRaiseCap?.[s.file]) d.relationshipRaiseCap = true;
+          else delete d.relationshipRaiseCap;
+          delete d.relationshipForce;
+        }
+      } else {
         const ch = d[who] || {};
-        if (!ok || same) delete ch[what]; else ch[what] = v;
+        if (!ok || same) delete ch[what]; else { ch[what] = v; if (what === 'armour') delete ch.removeVest; }
         if (Object.keys(ch).length) d[who] = ch; else delete d[who];
       }
+      mark(el.closest('.cell'), ok && !same, el);
+    } else if ((what === 'cs_dirtiness' || what === 'cs_dirtinessSkin' || what === 'cs_sweatScale') && w.charstate?.characters) {
+      const who = el.dataset.who, field = what.slice(3), hc = w.charstate.characters.find(x => x.key === who);
+      if (!hc || hc[field] == null) return;
+      const ok = el.value.trim() !== '' && Number.isFinite(v) && v >= Number(el.min) && v <= Number(el.max);
+      el.setAttribute('aria-invalid', ok ? 'false' : 'true');
+      const same = Math.abs(v - hc[field]) < 1e-4;
+      const cs = d.charstate || {}, ch = cs[who] || {};
+      if (!ok || same) delete ch[field];
+      else { delete cs.clearDirt; ch[field] = v; }
+      if (Object.keys(ch).length) cs[who] = ch; else delete cs[who];
+      if (Object.keys(cs).length) d.charstate = cs; else delete d.charstate;
       mark(el.closest('.cell'), ok && !same, el);
     } else if (LEVELS.includes(what) && w.levels?.characters) {
       // the page shows levels from 1, the save and the drafts hold them from 0
@@ -18284,8 +18426,9 @@
     ['Phone contacts', [W_EDIT, W_WORLD], 'phone contacts call cellphone restore add wyman', {tab: 'world', find: 'Phone contacts'}],
     ['Weight', [W_EDIT, W_WORLD], 'body weight fat thin muscle bodybuilder shape', {tab: 'world', find: 'Weight'}],
     ['Criminal profile', [W_EDIT, W_WORLD], 'criminal profile professional hardened violent psycho breaking point irredeemable temperament', {tab: 'world', find: 'Criminal profile'}],
-    ['Relationship', [W_EDIT, W_WORLD], 'relationship holding hands jason lucia couple', {tab: 'world', find: 'Relationship'}],
-    ['Remove body armour', [W_EDIT, W_WORLD], 'armour armor vest body armour', {tab: 'world', find: 'Remove body armour'}],
+    ['Relationship', [W_EDIT, W_WORLD], 'relationship holding hands jason lucia couple level score cap', {tab: 'world', find: 'Relationship'}],
+    ['Character clean-up & records', [W_EDIT, W_WORLD], 'dirt mud grime sweat wet clothes messy hair bullet scars blood decals death revive records cheat taint scrub wipe deaths suicides busted arrest stats professional profile', {tab: 'world', find: 'Character Clean-Up'}],
+    ['Remove body armour', [W_EDIT, W_WORLD], 'armour armor vest body armour bar', {tab: 'world', find: 'Remove body armour'}],
     ['Lucia', [W_EDIT, W_WORLD], 'strength cardio focus skills levels health stamina special meter', {tab: 'world', find: 'Lucia'}],
     ['Jason', [W_EDIT, W_WORLD], 'strength cardio focus skills levels health stamina special meter', {tab: 'world', find: 'Jason'}],
     ['Teleport', [W_EDIT], 'teleport position location move spawn', {tab: 'teleport'}],
@@ -19259,6 +19402,18 @@
         const cur = d.world[k] || {};
         for (const [who, c] of Object.entries(v)) cur[who] = {...(cur[who] || {}), ...c};
         d.world[k] = cur;
+      } else if (k === 'charstate' && v && typeof v === 'object') {
+        const cur = {...(d.world.charstate || {})};
+        for (const [ck, cv] of Object.entries(v)) {
+          if ((ck === 'lucia' || ck === 'jason') && cv && typeof cv === 'object') {
+            delete cur.clearDirt;
+            cur[ck] = {...(cur[ck] || {}), ...cv};
+          } else {
+            if (ck === 'clearDirt' && cv) { delete cur.lucia; delete cur.jason; }
+            cur[ck] = cv;
+          }
+        }
+        d.world.charstate = cur;
       } else if ((k === 'lucia' || k === 'jason') && v && typeof v === 'object') d.world[k] = {...(d.world[k] || {}), ...v};
       else d.world[k] = v;
     }
@@ -19401,6 +19556,7 @@
           e.profileForce && {label: `Criminal profile level (${name})`, value: c?.profileLevel ?? '', newValue: P?.profileForceLevel ?? 0},
           e.profileForce && e.profile == null && {label: `Criminal profile (${name})`, value: c?.profile ?? '', newValue: 4},
           e.vest && {label: `Vest (${name})`, value: c?.vest?.armour ?? '', newValue: P?.vestArmour ?? 150},
+          e.armour != null && {label: `Body armour (${name})`, value: c?.vest?.armour != null ? nf2.format(c.vest.armour) : '', newValue: e.armour},
           e.wearVest && {label: `Wear the vest (${name})`, value: '', newValue: 'on'},
           e.removeVest && {label: `Remove body armour (${name})`, value: c?.vest?.vests ?? '', newValue: 'removed'}];
       }),
@@ -19413,7 +19569,21 @@
         const c = now?.growth?.characters?.find(x => x.key === k), name = c?.name || (k === 'lucia' ? 'Lucia' : 'Jason');
         return Object.entries(ch || {}).map(([q, v]) => ({label: `${CAPACITY_REVIEW[q] || q} (${name})`, value: c?.capacities?.[q]?.value ?? '', newValue: v}));
       }),
-      w.relationship != null && {label: 'Relationship', value: P?.relationship?.value ?? '', newValue: w.relationship}].filter(Boolean);
+      w.relationship != null && {label: w.relationshipRaiseCap ? 'Relationship (cap raised)' : 'Relationship', value: P?.relationship?.value ?? '', newValue: w.relationship},
+      w.relationshipLevel != null && {label: 'Relationship level', value: P?.relationship?.level ?? '', newValue: w.relationshipLevel},
+      w.charstate?.clearDirt && {label: 'Character dirt & sweat', value: 'present', newValue: '0 (cleared)'},
+      w.charstate?.dryAndNeaten && {label: 'Wet clothes & messy hair', value: 'wet/messy', newValue: '0 (dry & neat)'},
+      w.charstate?.healScars && {label: 'Bullet scars, blood decals & death records', value: now?.charstate?.scars?.total ?? '', newValue: '0 (cleared)'},
+      w.charstate?.scrubCheats && {label: 'Cheat-taint flags & counters', value: 'flagged', newValue: '0 (scrubbed)'},
+      w.charstate?.wipeRecords && {label: 'Deaths, suicides & busted stats', value: now?.charstate?.records?.nonzeroRows ?? '', newValue: '0 (wiped)'},
+      ...['lucia', 'jason'].flatMap(k => {
+        const ce = w.charstate?.[k];
+        if (!ce) return [];
+        const hc = now?.charstate?.characters?.find(x => x.key === k), name = hc?.name || (k === 'lucia' ? 'Lucia' : 'Jason');
+        return [ce.dirtiness != null && {label: `Mud & grime (${name})`, value: hc?.dirtiness ?? '', newValue: ce.dirtiness},
+          ce.dirtinessSkin != null && {label: `Skin grime (${name})`, value: hc?.dirtinessSkin ?? '', newValue: ce.dirtinessSkin},
+          ce.sweatScale != null && {label: `Sweat & wetness (${name})`, value: hc?.sweatScale != null ? `${hc.sweatScale}%` : '', newValue: `${ce.sweatScale}%`}];
+      })].filter(Boolean);
     const cp = d.completion || {};
     const compList = [cp.compendium && {label: 'Compendium: ' + cp.compendium.groups.join(' and '), value: '', newValue: 'discovered'},
       cp.discovery && {label: cp.discovery.categories === 'all'
@@ -20673,6 +20843,16 @@
         if (a === 'world-fill') for (const q of CAPACITIES) { const x = c?.capacities?.[q]; if (x && (x.value !== x.max || x.consistent === false)) ch[q] = x.max; }
         if (Object.keys(ch).length) all[who] = ch; else delete all[who];
         if (Object.keys(all).length) d.growth = all; else delete d.growth;
+      } else if (what === 'cs-clean-who') {       // set one character's dirt, skin grime & sweat to 0 (charstate.py)
+        const cs = d.charstate || {};
+        if (a === 'world-undo') delete cs[who];
+        else {
+          const hc = w.charstate?.characters?.find(x => x.key === who), ch = {};
+          for (const f of ['dirtiness', 'dirtinessSkin', 'sweatScale']) if (hc && hc[f] != null && hc[f] > 0) ch[f] = 0;
+          delete cs.clearDirt;
+          if (Object.keys(ch).length) cs[who] = ch; else delete cs[who];
+        }
+        if (Object.keys(cs).length) d.charstate = cs; else delete d.charstate;
       } else if (who) {                           // one character's special meter, skills or vest
         const ch = d[who] || {}, c = w.player.characters.find(x => x.key === who);
         if (a === 'world-undo') {
@@ -20684,7 +20864,7 @@
           ch[what] = what === 'meter' ? 'full' : true;
           if (what === 'profileForce') delete ch.profileLevel;
           if (what === 'wearVest') delete ch.vest; else if (what === 'vest') delete ch.wearVest;   // wear includes the armour the plain vest edit adds, so the two are one choice
-          if (what === 'removeVest') { delete ch.vest; delete ch.wearVest; }                     // removing the vest and adding or wearing it contradict
+          if (what === 'removeVest') { delete ch.vest; delete ch.wearVest; delete ch.armour; }     // removing the vest and adding, wearing or setting armour contradict
           else if (what === 'vest' || what === 'wearVest') delete ch.removeVest;
         }
         if (Object.keys(ch).length) d[who] = ch; else delete d[who];
@@ -20693,8 +20873,31 @@
       else if (what === 'radio') { if (a === 'world-fill' && ['music', 'all'].includes(b.dataset.mode)) d.radio = {unlock: b.dataset.mode}; else delete d.radio; }   // radio.py
       else if (what === 'fogLeave') { const r = $('#w-fog-leave')?.value; if (r) d.fog = {leave: r}; }   // fog.py's leave-one choice
       else if (what === 'teleport') { delete d.teleport; const st = tpx(s.file); st.m = st.res = st.problem = st.mode = st.raw = null; }
-      else if (what === 'relationshipForce') { if (a === 'world-fill') d.relationshipForce = true; else delete d.relationshipForce; }
-      else if (what === 'health') d.health = w.healthMax;
+      else if (what === 'relationshipForce') { if (a === 'world-fill') { d.relationshipForce = true; delete d.relationship; delete d.relationshipLevel; delete d.relationshipRaiseCap; } else delete d.relationshipForce; }
+      else if (what === 'relationshipLevel') {
+        const to = Number(b.dataset.to), R = w.player?.relationship;
+        const lo = w.player?.relationshipLevelMin ?? 1, hi = w.player?.relationshipLevelMax ?? 4;
+        if (a === 'world-undo' || !R || !Number.isInteger(to) || to < lo || to > hi || to === R.level) delete d.relationshipLevel;
+        else { d.relationshipLevel = to; delete d.relationshipForce; }
+      } else if (what === 'profileBothPro') {
+        for (const k of ['lucia', 'jason']) {
+          const c = w.player?.characters?.find(x => x.key === k);
+          if (!c || c.profile == null) continue;
+          const ch = d[k] || {};
+          if (a === 'world-undo') { if (ch.profile != null && Math.fround(ch.profile) === Math.fround(4)) delete ch.profile; }
+          else if (Math.fround(c.profile) === Math.fround(4)) delete ch.profile;
+          else ch.profile = 4.0;
+          if (Object.keys(ch).length) d[k] = ch; else delete d[k];
+        }
+      } else if (['cs-clearDirt', 'cs-dryAndNeaten', 'cs-healScars', 'cs-scrubCheats', 'cs-wipeRecords'].includes(what)) {
+        const flag = what.slice(3), cs = d.charstate || {};
+        if (a === 'world-undo') delete cs[flag];
+        else {
+          cs[flag] = true;
+          if (flag === 'clearDirt') { delete cs.lucia; delete cs.jason; }
+        }
+        if (Object.keys(cs).length) d.charstate = cs; else delete d.charstate;
+      } else if (what === 'health') d.health = w.healthMax;
       else if (a === 'world-fill') d.armour = 'full';
       else delete d.armour;
       if (what === 'everything') {                // also fill the four bars and the special meter for that character
@@ -21270,6 +21473,20 @@
     if (el.id === 'ga-standout-spot') { S.ga.standoutSpot = el.value; return; }
     if (el.dataset.worldProfile !== undefined) { onProfilePick(el); return; }   // World: the criminal profile pick
     if (el.dataset.worldProfileLevel !== undefined) { onProfileLevelPick(el); return; }   // World: the criminal profile breaking-point level
+    if (el.dataset.worldRelCap !== undefined) {
+      const s = slotOf(S.slot), P = s && S.world[s.file]?.player, R = P?.relationship;
+      if (!s || !R) return;
+      (S.relRaiseCap ||= {})[s.file] = !!el.checked;
+      const d = draftOf(s.file).world;
+      if (el.checked) { if (d.relationship != null) d.relationshipRaiseCap = true; }
+      else {
+        delete d.relationshipRaiseCap;
+        if (d.relationship != null && (d.relationship < R.lowerCap || d.relationship > R.cap)) delete d.relationship;
+      }
+      S.mainKey = ''; renderMain(); renderPending(); renderCounts();
+      $('[data-world-rel-cap]')?.focus();
+      return;
+    }
     if (el.dataset.world === 'profile') {
       const who = el.dataset.who, focused = document.activeElement === el;
       S.mainKey = ''; renderMain(); renderPending(); renderCounts();

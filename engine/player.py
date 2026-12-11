@@ -173,9 +173,11 @@ PROFILES = (('professional', 'Professional', 4.0, 0, (4.0, PROFILE_MAX), True),
             ('psycho_breaking', 'Psycho (Breaking Point)', -100.0, 2, None, False),
             ('irredeemable', 'Irredeemable', -100.0, 3, None, False))
 REL_FORCE_LEVEL = 4            # the top relationship level the game shows (4 of 4); the override maxes the value to the cap
+REL_LEVEL_MIN, REL_LEVEL_MAX = 1, 4
+REL_SCORE_MIN, REL_SCORE_MAX = 0, 100
 N_PARTS, VEST_PART, VEST_ARMOUR = 6, 1, 150.0
-KEYS = ('lucia', 'jason', 'relationship', 'relationshipForce')  # the World tab's edits handled here
-CHAR_KEYS = ('meter', 'skills', 'profile', 'profileLevel', 'profileForce', 'vest', 'wearVest', 'removeVest')
+KEYS = ('lucia', 'jason', 'relationship', 'relationshipForce', 'relationshipLevel', 'relationshipRaiseCap')  # the World tab's edits handled here
+CHAR_KEYS = ('meter', 'skills', 'profile', 'profileLevel', 'profileForce', 'vest', 'wearVest', 'removeVest', 'armour')
 # why the Save data browser keeps the relationship's own fields read-only (see raw_rules)
 STORY_LIMIT = 'set by the story to limit the relationship'
 PROFILE_LEVEL_UNKNOWN = 'the criminal profile\'s breaking points (3: Irredeemable): use the World tab\'s override'
@@ -684,8 +686,11 @@ def read(b):
                          for k, n, v, lv, r, tested in PROFILES],
             'profileLevelMin': PROFILE_LEVEL_MIN, 'profileLevelMax': PROFILE_LEVEL_MAX,
             'relationshipForceLevel': REL_FORCE_LEVEL, 'profileForceLevel': PROFILE_FORCE_LEVEL,
+            'relationshipLevelMin': REL_LEVEL_MIN, 'relationshipLevelMax': REL_LEVEL_MAX,
+            'relationshipScoreMin': REL_SCORE_MIN, 'relationshipScoreMax': REL_SCORE_MAX,
             'risk': {'profileForce': 'experimental', 'profileLevel': 'experimental', 'meter': 'caution', 'skills': 'experimental',
                      'profile': {'jason': 'tested', 'lucia': 'experimental'}, 'relationship': 'tested',
+                     'relationshipLevel': 'experimental', 'armour': 'experimental',
                      'vest': 'tested', 'wearVest': 'experimental', 'removeVest': 'tested'}}
 
 
@@ -742,19 +747,32 @@ def _checked(edit):
             if c['wearVest'] is not True:
                 raise fl.FeatureError('bad_request')
             cc['wearVest'] = True
+        if c.get('armour') is not None:
+            cc['armour'] = _number(c['armour'], False)
+            if not 0.0 <= cc['armour'] <= VEST_ARMOUR:
+                raise fl.FeatureError('out_of_range')
         if c.get('removeVest') is not None:
-            if c['removeVest'] is not True or cc.get('vest') or cc.get('wearVest'):
+            if c['removeVest'] is not True or cc.get('vest') or cc.get('wearVest') or cc.get('armour') is not None:
                 raise fl.FeatureError('bad_request')        # removing the vest and giving it armour or putting it on contradict
             cc['removeVest'] = True
         out[who] = cc
-    if edit.get('relationship') is not None and edit.get('relationshipForce') is not None:
+    if edit.get('relationshipForce') is not None and any(
+            edit.get(k) is not None for k in ('relationship', 'relationshipLevel', 'relationshipRaiseCap')):
         raise fl.FeatureError('bad_request')             # setting a value and the override are two different edits
     if edit.get('relationshipForce') is not None:
         if edit['relationshipForce'] is not True:
             raise fl.FeatureError('bad_request')
         out['relationshipForce'] = True
+    if edit.get('relationshipRaiseCap') is not None:
+        if edit['relationshipRaiseCap'] is not True:
+            raise fl.FeatureError('bad_request')
+        out['relationshipRaiseCap'] = True
     if edit.get('relationship') is not None:
         out['relationship'] = _number(edit['relationship'], True)
+    if edit.get('relationshipLevel') is not None:
+        out['relationshipLevel'] = _number(edit['relationshipLevel'], True)
+        if not REL_LEVEL_MIN <= out['relationshipLevel'] <= REL_LEVEL_MAX:
+            raise fl.FeatureError('out_of_range')
     return out
 
 
@@ -844,18 +862,49 @@ def apply(b, edit):
             t = t[:ks] + new + t[ke:]
         if spans:
             log.append({'what': 'world', 'label': 'Relationship', 'from': rel['value'], 'to': value, 'forced': True})
-    elif edit.get('relationship') is not None:
-        rel, (vs, ve) = _relationship(t, _root(t))
-        if _rel_problem(rel):
-            raise fl.FeatureError(_rel_problem(rel))
-        v = edit['relationship']
-        if not rel['lowerCap'] <= v <= rel['cap']:
-            raise fl.FeatureError('out_of_range')
-        if v != rel['value']:
-            if t[vs:ve] != b'%d' % rel['value']:
-                raise fl.FeatureError('verify_failed')
-            t = t[:vs] + b'%d' % v + t[ve:]
-            log.append({'what': 'world', 'label': 'Relationship', 'from': rel['value'], 'to': v})
+    elif edit.get('relationship') is not None or edit.get('relationshipLevel') is not None:
+        root = _root(t)
+        rel, _ = _relationship(t, root)
+        if edit.get('relationship') is not None:
+            if _rel_problem(rel):
+                raise fl.FeatureError(_rel_problem(rel))
+            v = edit['relationship']
+            raise_cap = bool(edit.get('relationshipRaiseCap'))
+            lo = REL_SCORE_MIN if raise_cap else rel['lowerCap']
+            hi = REL_SCORE_MAX if raise_cap else rel['cap']
+            if not lo <= v <= hi:
+                raise fl.FeatureError('out_of_range')
+            spans = []
+            if raise_cap and v > rel['cap']:
+                ks, ke = root[K_REL_CAP]
+                if t[ks:ke] != b'%d' % rel['cap']:
+                    raise fl.FeatureError('verify_failed')
+                spans.append((ks, ke, b'%d' % v))
+            if raise_cap and v < rel['lowerCap']:
+                ks, ke = root[K_REL_LOW]
+                if t[ks:ke] != b'%d' % rel['lowerCap']:
+                    raise fl.FeatureError('verify_failed')
+                spans.append((ks, ke, b'%d' % v))
+            if v != rel['value']:
+                vs, ve = root[K_REL]
+                if t[vs:ve] != b'%d' % rel['value']:
+                    raise fl.FeatureError('verify_failed')
+                spans.append((vs, ve, b'%d' % v))
+            for ks, ke, new in sorted(spans, key=lambda x: -x[0]):
+                t = t[:ks] + new + t[ke:]
+            if spans:
+                log.append({'what': 'world', 'label': 'Relationship', 'from': rel['value'], 'to': v,
+                            **({'capRaised': True} if raise_cap and (v > rel['cap'] or v < rel['lowerCap']) else {})})
+        if edit.get('relationshipLevel') is not None:
+            root = _root(t)
+            rel, _ = _relationship(t, root)
+            lv = edit['relationshipLevel']
+            if lv != rel['level']:
+                ks, ke = root[K_REL_LEVEL]
+                if t[ks:ke] != b'%d' % rel['level']:
+                    raise fl.FeatureError('verify_failed')
+                t = t[:ks] + b'%d' % lv + t[ke:]
+                log.append({'what': 'world', 'label': 'Relationship level', 'from': rel['level'], 'to': lv})
     if t != s.text(CHAR):
         s.set_text(CHAR, t)
     vest_want = {who for who, _ in CHARACTERS if (edit.get(who) or {}).get('vest')}
@@ -902,6 +951,44 @@ def apply(b, edit):
             inv_txt = je.put(inv_txt, path, b'true')
         if flags:
             s.set_text(money.SEC_INV, inv_txt)
+    armour_want = {who: (edit.get(who) or {})['armour'] for who, _ in CHARACTERS if (edit.get(who) or {}).get('armour') is not None}
+    if armour_want:
+        lt = s.text(LOOKS)
+        outfits = _outfits(lt)
+        swaps = []
+        for who, val in armour_want.items():
+            o = outfits.get(who)
+            if not o or len(o['parts']) != N_PARTS:
+                raise fl.FeatureError('armour_layout')
+            part = o['parts'][VEST_PART]
+            old_a_tok, old_m_tok = lt[slice(*part[K_ARMOUR])], lt[slice(*part[K_MAX])]
+            if not (_FLOAT.fullmatch(old_a_tok) and _FLOAT.fullmatch(old_m_tok)):
+                raise fl.FeatureError('armour_layout')
+            old_a, old_m = float(old_a_tok), float(old_m_tok)
+            new_a = fl.f32(val)
+            new_a_tok = b'%.6f' % (new_a if new_a else 0.0)
+            changed_who = False
+            if new_a_tok != old_a_tok:
+                swaps.append((part[K_ARMOUR], old_a_tok, new_a_tok))
+                changed_who = True
+            if val > old_m:
+                new_m = max(VEST_ARMOUR, val)
+                new_m_tok = b'%.6f' % fl.f32(new_m)
+                if new_m_tok != old_m_tok:
+                    swaps.append((part[K_MAX], old_m_tok, new_m_tok))
+                    changed_who = True
+            cached_tok = lt[slice(*o['cached'])]
+            if val > 0.0 and cached_tok == b'false':
+                swaps.append((o['cached'], cached_tok, b'true'))
+                changed_who = True
+            if changed_who:
+                log.append({'what': 'world', 'label': 'Body armour (%s)' % NAME[who], 'from': old_a, 'to': float(new_a_tok)})
+        for (vs, ve), old, new in sorted(swaps, key=lambda x: -x[0][0]):
+            if lt[vs:ve] != old:
+                raise fl.FeatureError('verify_failed')
+            lt = lt[:vs] + new + lt[ve:]
+        if swaps:
+            s.set_text(LOOKS, lt)
     remove_want = [who for who, _ in CHARACTERS if (edit.get(who) or {}).get('removeVest')]
     if remove_want:                                  # remove body armour (issue #95): inventory rows, armour, the outfit worn now
         _remove_vests(s, remove_want, log)

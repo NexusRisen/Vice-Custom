@@ -144,6 +144,7 @@ KEY_NAMES = {
     0x1f408c3a: 'Seed',
     0x1f53b786: 'ReplaceAll',
     0x1f85d07f: 'ScriptItemEffect',
+    0x1fb56dd2: 'HairMessiness',
     0x20418cad: 'tangentZ',
     0x20c37cf5: 'ScriptAppearanceDirector',
     0x2118c848: 'LastSavePosition',
