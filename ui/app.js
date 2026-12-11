@@ -19701,7 +19701,15 @@
     const auto = s.file === AUTOSAVE && !st.localEdit && !big ? autosaveWarn('save') : '';     // 1.52.0: edits to it are easy to lose
     const localLine = localErrLine(gate, s) + (isDirty ? saveAskLine(S.saveAsk, s) + saveWaitLine(st) : '');
     const trunk = oeDraftMask(s.file) ? `<div class="job-line pb-trunk">${ic('car')}<span>${esc(MASK_TIP)}</span></div>` : '';   // 1.55.0: an edited outfit holds a mask
-    const full = html + localLine + jobLine + big + auto + trunk + (S.copyOpen ? copyPanel(st, s) : '') + review;
+    const urgent = !!(gate || S.saveAsk || (job.kind === 'patch' && job.status === 'error'));
+    if (urgent && S.pendingCollapsed) S.pendingCollapsed = false;
+    const collapsed = !!S.pendingCollapsed;
+    const pillLabel = isDirty ? (n === 1 ? '1 unsaved change' : `${nf.format(n)} unsaved changes`)
+      : (st.localEdit ? 'Edits saved' : 'Edits ready to send');
+    const barTab = `<div class="vc-bar-tab"><button type="button" class="vc-bar-toggle" data-act="pending-toggle" aria-expanded="${!collapsed}" aria-label="${collapsed ? 'Bring save bar back up' : 'Drop save bar down'}">${collapsed
+      ? `<span class="vc-bar-dot${isDirty ? ' is-dirty' : ''}" aria-hidden="true"></span><span class="vc-bar-txt">${esc(pillLabel)}</span><span class="vc-bar-act">Show ${ic('chevron-down')}</span>`
+      : `${ic('chevron-down')}<span>Drop down</span>`}</button></div>`;
+    const full = barTab + html + localLine + jobLine + big + auto + trunk + (S.copyOpen ? copyPanel(st, s) : '') + review;
     if (pendingEl.dataset.html !== full) {
       const had = pendingEl.querySelector('.sv3-msg')?.outerHTML || '';
       pendingEl.innerHTML = full; pendingEl.dataset.html = full;
@@ -19710,25 +19718,27 @@
       const msg = pendingEl.querySelector('.sv3-msg');
       if (msg && msg.outerHTML !== had && matchMedia('(max-width: 600px)').matches) pendingEl.scrollTop = 0;
     }
-    const rising = pendingEl.hidden || pendingEl.classList.contains('is-leaving');
+    const wasCollapsed = pendingEl.classList.contains('is-collapsed');
+    pendingEl.classList.toggle('is-collapsed', collapsed);
+    const rising = pendingEl.hidden || pendingEl.classList.contains('is-leaving') || (wasCollapsed && !collapsed);
     pendingEl.classList.remove('is-leaving');
     pendingEl.hidden = false;
-    if (rising && motionOK()) { pendingEl.classList.remove('is-rising'); void pendingEl.offsetWidth; pendingEl.classList.add('is-rising'); }   // the bar rises with the first change
+    if (rising && motionOK()) { pendingEl.classList.remove('is-rising'); void pendingEl.offsetWidth; pendingEl.classList.add('is-rising'); }   // the bar rises with the first change or when expanded back up
     barHeight();
   }
 
   // the bar leaves when everything is saved or discarded (animated), or at once when the Edit step is left
   function hideBar(animate) {
     if (pendingEl.hidden) return;
-    if (!animate || !motionOK()) { pendingEl.hidden = true; pendingEl.classList.remove('is-leaving'); barHeight(); return; }
+    if (!animate || !motionOK()) { S.pendingCollapsed = false; pendingEl.hidden = true; pendingEl.classList.remove('is-leaving', 'is-collapsed'); barHeight(); return; }
     if (pendingEl.classList.contains('is-leaving')) return;
     pendingEl.classList.add('is-leaving');
-    const done = () => { if (!pendingEl.classList.contains('is-leaving')) return; pendingEl.hidden = true; pendingEl.classList.remove('is-leaving'); barHeight(); };
+    const done = () => { if (!pendingEl.classList.contains('is-leaving')) return; S.pendingCollapsed = false; pendingEl.hidden = true; pendingEl.classList.remove('is-leaving', 'is-collapsed'); barHeight(); };
     pendingEl.addEventListener('animationend', done, {once: true});
     setTimeout(done, 400);
   }
   // the page keeps room for the bar, and toasts sit above it
-  const barHeight = () => document.documentElement.style.setProperty('--bar-h', pendingEl.hidden ? '0px' : pendingEl.offsetHeight + 'px');
+  const barHeight = () => document.documentElement.style.setProperty('--bar-h', pendingEl.hidden ? '0px' : (pendingEl.classList.contains('is-collapsed') ? pendingEl.offsetHeight + 14 : pendingEl.offsetHeight) + 'px');
   new ResizeObserver(barHeight).observe(pendingEl);
 
   // ------------------------------------------------------------ input handling
@@ -21021,6 +21031,13 @@
       if (S.catalog?.failed) S.catalog = null; if (S.garments?.failed) { S.garments = null; GMX = null; } S.outfitArt = null; S.mainKey = ''; renderMain(); return; }
     if (a === 'more') { S.find.limit += 300; $('#allrows').innerHTML = allRows(slotOf(S.slot)); return; }
     if (a === 'review') { S.reviewOpen = !S.reviewOpen; renderPending(); return; }
+    if (a === 'pending-toggle') {
+      S.pendingCollapsed = !S.pendingCollapsed;
+      if (S.pendingCollapsed) { S.reviewOpen = false; S.copyOpen = false; }
+      renderPending();
+      pendingEl.querySelector('.vc-bar-toggle')?.focus({preventScroll: true});
+      return;
+    }
     if (a === 'discard') {
       const s = slotOf(S.slot);
       delete S.drafts[s.file]; delete S.stuntSel[s.file]; delete S.stuntKeys[s.file]; seedDraft(s); S.localError = null; S.saveAsk = null; S.mainKey = ''; renderMain(); renderPending(); return;

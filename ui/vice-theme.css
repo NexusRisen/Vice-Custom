@@ -4797,8 +4797,9 @@ p, li, h1, h2, h3, h4, .task, .task-d, .task-t, .vc-boost-d, .wd3-view, .mg3-car
   border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
 }
 .pp3-world .pp3-face {
-  border: 2px solid color-mix(in oklab, var(--tube, #ff4f9a) 70%, transparent) !important;
-  box-shadow: 0 0 16px -4px color-mix(in oklab, var(--tube, #ff4f9a) 55%, transparent);
+  outline: none !important;
+  border: 2px solid color-mix(in oklab, var(--tube, #ff4f9a) 78%, transparent) !important;
+  box-shadow: 0 0 18px -4px color-mix(in oklab, var(--tube, #ff4f9a) 62%, transparent);
 }
 .pp3-world .pp3-char .pp3-field {
   padding: 0.95rem 1.05rem !important;
@@ -8392,4 +8393,191 @@ p, li, h1, h2, h3, h4, .task, .task-d, .task-t, .vc-boost-d, .wd3-view, .mg3-car
   align-items: center;
   gap: 0.45rem;
   flex-wrap: wrap;
+}
+
+/* World -> Lucia & Jason level steppers: single sleek capsule (no nested input box) */
+@media (min-width: 601px) {
+  .pp3-world .levels {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.85rem 0.65rem;
+    align-items: start;
+    justify-items: center;
+    width: 100%;
+  }
+  .pp3-world .levels .cell.lvl {
+    width: 100%;
+    justify-items: center;
+  }
+}
+.pp3-world .stepper {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.1rem;
+  padding: 3px 4px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(5, 8, 17, 0.90);
+  box-shadow: inset 0 2px 7px rgba(0, 0, 0, 0.55);
+  transition: border-color 0.16s ease, box-shadow 0.18s ease;
+}
+.pp3-world .stepper button {
+  width: 2rem;
+  height: 2rem;
+}
+.pp3-world .stepper input[type="number"],
+.pp3-world .stepper input[type="number"]:hover,
+.pp3-world .stepper input[type="number"]:focus,
+.pp3-world .stepper input[type="number"]:focus-visible,
+.pp3-world .levels .cell.changed .stepper input[type="number"],
+.pp3-world .stepper input[aria-invalid="true"] {
+  width: 1.45rem !important;
+  min-width: 0 !important;
+  min-height: 2rem !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+  text-align: right;
+  font-size: 1.25rem;
+  line-height: 1;
+  color: #f4f7ff;
+  caret-color: var(--tube, #26e6d8);
+}
+.pp3-world .stepper .of {
+  margin-inline: 0.12rem 0.45rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: rgba(186, 200, 232, 0.62);
+  user-select: none;
+}
+.pp3-world .stepper:focus-within {
+  border-color: color-mix(in oklab, var(--tube, #26e6d8) 76%, transparent);
+  box-shadow:
+    inset 0 2px 7px rgba(0, 0, 0, 0.55),
+    0 0 0 3px color-mix(in oklab, var(--tube, #26e6d8) 24%, transparent),
+    0 0 16px -4px color-mix(in oklab, var(--tube, #26e6d8) 42%, transparent);
+}
+.pp3-world .levels .cell.changed .stepper {
+  border-color: color-mix(in oklab, var(--tube, #26e6d8) 65%, transparent);
+  background: rgba(5, 8, 17, 0.94);
+  box-shadow:
+    inset 0 2px 7px rgba(0, 0, 0, 0.55),
+    0 0 14px -4px color-mix(in oklab, var(--tube, #26e6d8) 45%, transparent);
+}
+.pp3-world .stepper:has(input[aria-invalid="true"]) {
+  border-color: var(--sg-input-border-invalid);
+  box-shadow: inset 0 2px 7px rgba(0, 0, 0, 0.55), 0 0 0 2px rgba(255, 86, 102, 0.28);
+}
+
+/* Collapsible bottom Save Command Dock (.pending) */
+.vc-bar-tab {
+  flex: 1 1 100%;
+  display: flex;
+  justify-content: center;
+  margin: -0.55rem 0 -0.2rem;
+}
+.vc-bar-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.38rem;
+  min-height: 1.6rem;
+  padding: 0.16rem 0.85rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(214, 226, 250, 0.84);
+  font: 700 0.74rem/1 var(--sg-font-text);
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
+}
+.vc-bar-toggle .icon {
+  width: 0.92rem;
+  height: 0.92rem;
+  transition: transform 0.18s ease;
+}
+.vc-bar-toggle:hover {
+  background: rgba(255, 255, 255, 0.10);
+  border-color: rgba(38, 230, 216, 0.48);
+  color: #ffffff;
+}
+.vc-bar-toggle:focus-visible {
+  outline: 2px solid #26e6d8;
+  outline-offset: 2px;
+}
+.pending.is-collapsed {
+  left: 50% !important;
+  right: auto !important;
+  bottom: 0.7rem !important;
+  transform: translateX(-50%) !important;
+  width: max-content !important;
+  max-width: calc(100vw - 1.5rem) !important;
+  padding: 0.24rem !important;
+  gap: 0 !important;
+  border-radius: 999px !important;
+  border: 1px solid rgba(255, 79, 154, 0.52) !important;
+  background: linear-gradient(135deg, rgba(14, 20, 40, 0.96), rgba(9, 13, 25, 0.98)) !important;
+  background-image: linear-gradient(135deg, rgba(14, 20, 40, 0.96), rgba(9, 13, 25, 0.98)) !important;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.72), 0 0 22px -6px rgba(255, 42, 133, 0.48) !important;
+  overflow: visible !important;
+  animation: vc-pill-pop 0.18s cubic-bezier(.2,.8,.2,1);
+}
+.pending.is-collapsed::before {
+  display: none !important;
+}
+.pending.is-collapsed > :not(.vc-bar-tab) {
+  display: none !important;
+}
+.pending.is-collapsed .vc-bar-tab {
+  margin: 0;
+}
+.pending.is-collapsed .vc-bar-toggle {
+  min-height: 2.1rem;
+  padding: 0.36rem 0.95rem;
+  gap: 0.55rem;
+  border: 0;
+  background: transparent;
+  font-size: 0.84rem;
+  color: #f4f7ff;
+}
+.pending.is-collapsed .vc-bar-toggle:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+.pending.is-collapsed .vc-bar-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #26e6d8;
+  box-shadow: 0 0 10px rgba(38, 230, 216, 0.85);
+  flex: none;
+}
+.pending.is-collapsed .vc-bar-dot.is-dirty {
+  background: #ff4f9a;
+  box-shadow: 0 0 10px rgba(255, 79, 154, 0.9);
+}
+.pending.is-collapsed .vc-bar-txt {
+  font-weight: 700;
+  white-space: nowrap;
+}
+.pending.is-collapsed .vc-bar-act {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.22rem;
+  padding-inline-start: 0.45rem;
+  border-inline-start: 1px solid rgba(255, 255, 255, 0.14);
+  color: #26e6d8;
+  font-weight: 700;
+}
+.pending.is-collapsed .vc-bar-toggle .icon {
+  transform: rotate(180deg);
+}
+@keyframes vc-pill-pop {
+  from { opacity: 0; transform: translateX(-50%) translateY(10px); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0); }
 }
