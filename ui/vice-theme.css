@@ -3560,6 +3560,50 @@ textarea.in,
 .gtr-empty-h { margin: 0 0 0.35rem; }
 .gtr-empty-note { margin: 0; font-size: 0.8rem; }
 .gtr-rail-empty { margin: 0.4rem; text-align: center; }
+.gtr-sz-tag {
+  margin-left: 0.35rem;
+  padding: 0.08rem 0.38rem;
+  border-radius: 999px;
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: rgba(38, 230, 216, 0.18);
+  color: #6df9ee;
+  border: 1px solid rgba(38, 230, 216, 0.4);
+}
+.gtr-sz.is-native:not(.is-on) {
+  border-color: rgba(38, 230, 216, 0.38);
+}
+.gtr-warn-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: 12px;
+  font-size: 0.82rem;
+  line-height: 1.42;
+}
+.gtr-warn-banner.is-warn {
+  background: rgba(255, 180, 67, 0.12);
+  border: 1px solid rgba(255, 180, 67, 0.42);
+  color: #ffe3b0;
+}
+.gtr-warn-banner.is-info {
+  background: rgba(56, 189, 248, 0.1);
+  border: 1px solid rgba(56, 189, 248, 0.34);
+  color: #cdeeff;
+}
+.gtr-fence-note {
+  margin: 0.5rem 0 0;
+  font-size: 0.77rem;
+  line-height: 1.4;
+  color: #93a7ce;
+}
+.gtr-qty:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
 
 /* ================================================================ Organized Money & Bank Dashboard (.vc-money-*) */
 .vc-money-kpis {

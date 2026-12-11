@@ -106,7 +106,10 @@ class ConfigLooks(unittest.TestCase):
                 car, = view['vehicles']
                 self.assertEqual(car['item'], recipe['item'])
                 self.assertEqual(car['cols'][g.V_PRESET] & g.M32, 0)
-                self.assertEqual(view['kids'].get(car['guid'], ()), ())
+                self.assertEqual(
+                    [(k['item'], k['slot'], k['eq']) for k in view['kids'].get(car['guid'], ())],
+                    [(g.TRUNK_ITEM[g.MODELS[COMET]['trunk']], g.S_TRUNK, False)],
+                )
                 record, = fl.payload(save.text(g.SEC_VEH), g.SEC_VEH)[g.K_RECORDS]
                 raw = g._record_raw(record)
                 self.assertEqual(struct.unpack_from('<II', raw, 16), (recipe['spec'], COMET))
