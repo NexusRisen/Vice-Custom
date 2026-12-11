@@ -77,8 +77,8 @@ vc_render_head([
         <div class="vc-card-icon cyan">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
         </div>
-        <h3>Firewall &amp; queue fixes</h3>
-        <p>Live GarlicSaves queue &amp; worker count right in the top bar, up to 5 minutes of smart waiting while monitoring your PS5 socket, and 1-click Firewall setup that works without admin errors.</p>
+        <h3>Priority relay &amp; queue fixes</h3>
+        <p>Built-in Vice Custom Priority Relay (20 concurrent save slots + unlimited PPR key derivation) that steps in when GarlicSaves is busy, live queue &amp; worker count right in the top bar, and 1-click Firewall setup.</p>
       </div>
       <div class="vc-card">
         <div class="vc-card-icon discord">
@@ -108,7 +108,7 @@ vc_render_head([
           <tr><td><strong>GarlicSaves Queue Tracker</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Live worker count + queue status</span></td><td class="vc-badge-no">No live queue panel</td></tr>
           <tr><td><strong>Windows Firewall Check</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Non-admin fallback + Setup checkbox</span></td><td class="vc-badge-no">PowerShell check only</td></tr>
           <tr><td><strong>Save &amp; Send back</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Direct button in the editor bar</span></td><td class="vc-badge-no">Separate multi-step screen</td></tr>
-          <tr><td><strong>PS5 Decrypt &amp; Transfer</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Uses GarlicSaves or your own LAN jailbroken PS5</span></td><td class="vc-badge-yes">&#10003; Uses GarlicSaves or your own LAN jailbroken PS5</td></tr>
+          <tr><td><strong>PS5 Decrypt &amp; Transfer</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Vice Custom Priority Relay (20 concurrent slots + unlimited PPR), GarlicSaves, or LAN jailbroken PS5</span></td><td class="vc-badge-yes">&#10003; Uses GarlicSaves or your own LAN jailbroken PS5</td></tr>
           <tr><td><strong>Support</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Discord (discord.gg/vicecustom)</span></td><td class="vc-badge-no">GitHub / upstream links</td></tr>
           <tr><td><strong>Price &amp; License</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Free &middot; GNU GPL v3</span></td><td class="vc-badge-yes">&#10003; Free &middot; GNU GPL v3</td></tr>
         </tbody>

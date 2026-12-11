@@ -1,0 +1,772 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * Vice Custom Priority Relay API (vicecustom.net/relay/status, /relay/keys, /relay/crypt)
+ *
+ * Server-side HMAC-authenticated relay backed by the server-only GarlicSaves Service/API key
+ * in website/includes/garlic_secret.php (gitignored, blocked by .htaccess).
+ *
+ * Security invariants:
+ *   - VC_GARLIC_SERVICE_KEY NEVER leaves this server, is NEVER returned to clients, and is NEVER logged.
+ *   - Official Vice Custom builds authenticate with a separate rotatable 64-hex HMAC token (VC_RELAY_TOKENS).
+ *   - Every request requires a fresh timestamp (X-SG-Time within +/- 90s) and valid HMAC-SHA256 signature.
+ *   - Uploaded saves and result archives live only in transient temp files deleted immediately on exit/abort.
+ */
+
+require_once __DIR__ . '/../includes/config.php';
+require_once __DIR__ . '/../includes/community.php';
+
+$secretFile = __DIR__ . '/../includes/garlic_secret.php';
+if (is_file($secretFile)) {
+    require_once $secretFile;
+}
+
+const VC_RELAY_GARLIC_BASE = 'https://garlicsaves.com';
+const VC_RELAY_TIME_WINDOW = 90;
+const VC_RELAY_MAX_UPLOAD  = 64 * 1024 * 1024; // 64 MiB hard cap
+const VC_RELAY_LOCK_DIR    = VC_CACHE_DIR . DIRECTORY_SEPARATOR . 'relay_locks';
+const VC_RELAY_RL_DIR      = VC_CACHE_DIR . DIRECTORY_SEPARATOR . 'relay_rl';
+const VC_RELAY_TMP_DIR     = VC_CACHE_DIR . DIRECTORY_SEPARATOR . 'relay_tmp';
+
+header('Cache-Control: no-store, no-cache, must-revalidate');
+header('X-LiteSpeed-Cache-Control: no-cache');
+header('X-Robots-Tag: noindex, nofollow');
+
+// ------------------------------------------------------------------ helpers
+
+function vc_relay_text(int $status, string $code, array $extraHeaders = []): never
+{
+    http_response_code($status);
+    header('Date: ' . gmdate('D, d M Y H:i:s') . ' GMT');
+    header('Content-Type: text/plain; charset=ascii');
+    foreach ($extraHeaders as $k => $v) {
+        header($k . ': ' . $v);
+    }
+    echo $code;
+    exit;
+}
+
+function vc_relay_json(int $status, array $payload): never
+{
+    http_response_code($status);
+    header('Date: ' . gmdate('D, d M Y H:i:s') . ' GMT');
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode($payload, JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+function vc_relay_header(string $name): string
+{
+    $serverKey = 'HTTP_' . strtoupper(str_replace('-', '_', $name));
+    if (isset($_SERVER[$serverKey])) {
+        return trim((string)$_SERVER[$serverKey]);
+    }
+    if (function_exists('getallheaders')) {
+        $lower = strtolower($name);
+        foreach (getallheaders() as $k => $v) {
+            if (strtolower((string)$k) === $lower) {
+                return trim((string)$v);
+            }
+        }
+    }
+    return '';
+}
+
+function vc_relay_config(): array
+{
+    $enabled = defined('VC_RELAY_ENABLED') ? (bool)VC_RELAY_ENABLED : false;
+    $key = defined('VC_GARLIC_SERVICE_KEY')
+        ? trim((string)VC_GARLIC_SERVICE_KEY)
+        : trim((string)(getenv('VC_GARLIC_SERVICE_KEY') ?: ''));
+    $installId = defined('VC_GARLIC_INSTALLATION_ID')
+        ? trim((string)VC_GARLIC_INSTALLATION_ID)
+        : trim((string)(getenv('VC_GARLIC_INSTALLATION_ID') ?: ''));
+    $rawTokens = defined('VC_RELAY_TOKENS') && is_array(VC_RELAY_TOKENS) ? VC_RELAY_TOKENS : [];
+    $tokens = [];
+    foreach ($rawTokens as $t) {
+        $t = strtolower(trim((string)$t));
+        if (preg_match('/^[0-9a-f]{64}$/', $t)) {
+            $tokens[] = $t;
+        }
+    }
+    $maxConc = defined('VC_RELAY_MAX_CONCURRENT') ? max(1, min(20, (int)VC_RELAY_MAX_CONCURRENT)) : 18;
+    return [
+        'enabled' => ($enabled && $key !== '' && $installId !== '' && count($tokens) > 0 && function_exists('curl_init')),
+        'key' => $key,
+        'install_id' => $installId,
+        'tokens' => $tokens,
+        'max_concurrent' => $maxConc,
+    ];
+}
+
+function vc_relay_verify_hmac(string $authHex, string $message, array $tokens): bool
+{
+    $authHex = strtolower(trim($authHex));
+    if (!preg_match('/^[0-9a-f]{64}$/', $authHex)) {
+        return false;
+    }
+    foreach ($tokens as $tokHex) {
+        $bin = @hex2bin($tokHex);
+        if ($bin === false) {
+            continue;
+        }
+        $expected = hash_hmac('sha256', $message, $bin);
+        if (hash_equals($expected, $authHex)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function vc_relay_client_ip(): string
+{
+    $cf = trim((string)($_SERVER['HTTP_CF_CONNECTING_IP'] ?? ''));
+    if ($cf !== '' && filter_var($cf, FILTER_VALIDATE_IP)) {
+        return $cf;
+    }
+    $remote = trim((string)($_SERVER['REMOTE_ADDR'] ?? ''));
+    return $remote !== '' ? $remote : '0.0.0.0';
+}
+
+function vc_relay_rate_limit(string $bucket, int $limit, int $windowSec): array
+{
+    if (!is_dir(VC_RELAY_RL_DIR)) {
+        @mkdir(VC_RELAY_RL_DIR, 0755, true);
+    }
+    $ip = vc_relay_client_ip();
+    $file = VC_RELAY_RL_DIR . DIRECTORY_SEPARATOR . hash('sha256', $bucket . '|' . $ip) . '.json';
+    $fp = @fopen($file, 'c+');
+    if (!$fp) {
+        return ['ok' => true, 'retry_after' => 0];
+    }
+    $ok = true;
+    $retryAfter = 0;
+    if (@flock($fp, LOCK_EX)) {
+        $raw = stream_get_contents($fp);
+        $now = time();
+        $cutoff = $now - $windowSec;
+        $hits = [];
+        if (is_string($raw) && $raw !== '') {
+            $decoded = json_decode($raw, true);
+            if (is_array($decoded)) {
+                foreach ($decoded as $ts) {
+                    $t = (int)$ts;
+                    if ($t > $cutoff && $t <= $now + 5) {
+                        $hits[] = $t;
+                    }
+                }
+            }
+        }
+        if (count($hits) >= $limit) {
+            $ok = false;
+            $oldest = (int)min($hits);
+            $retryAfter = max(1, ($oldest + $windowSec) - $now);
+        } else {
+            $hits[] = $now;
+            ftruncate($fp, 0);
+            rewind($fp);
+            fwrite($fp, json_encode($hits));
+        }
+        @flock($fp, LOCK_UN);
+    }
+    @fclose($fp);
+    return ['ok' => $ok, 'retry_after' => $retryAfter];
+}
+
+function vc_relay_active_slots(int $maxConc): int
+{
+    if (!is_dir(VC_RELAY_LOCK_DIR)) {
+        return 0;
+    }
+    $active = 0;
+    for ($i = 0; $i < $maxConc; $i++) {
+        $path = VC_RELAY_LOCK_DIR . DIRECTORY_SEPARATOR . sprintf('slot_%02d.lock', $i);
+        if (!is_file($path)) {
+            continue;
+        }
+        $fp = @fopen($path, 'c+');
+        if (!$fp) {
+            continue;
+        }
+        if (@flock($fp, LOCK_EX | LOCK_NB)) {
+            @flock($fp, LOCK_UN);
+            @fclose($fp);
+        } else {
+            $active++;
+            @fclose($fp);
+        }
+    }
+    return $active;
+}
+
+function vc_relay_acquire_slot(int $maxConc)
+{
+    if (!is_dir(VC_RELAY_LOCK_DIR)) {
+        @mkdir(VC_RELAY_LOCK_DIR, 0755, true);
+    }
+    for ($i = 0; $i < $maxConc; $i++) {
+        $path = VC_RELAY_LOCK_DIR . DIRECTORY_SEPARATOR . sprintf('slot_%02d.lock', $i);
+        $fp = @fopen($path, 'c+');
+        if (!$fp) {
+            continue;
+        }
+        if (@flock($fp, LOCK_EX | LOCK_NB)) {
+            @ftruncate($fp, 0);
+            @fwrite($fp, (string)time());
+            @fflush($fp);
+            return $fp;
+        }
+        @fclose($fp);
+    }
+    return null;
+}
+
+function vc_relay_release_slot($fp): void
+{
+    if (is_resource($fp)) {
+        @flock($fp, LOCK_UN);
+        @fclose($fp);
+    }
+}
+
+function vc_garlic_request(string $method, string $path, string $serviceKey, string $installId, ?array $postFields = null, int $timeout = 30, ?string $outFile = null): array
+{
+    $url = VC_RELAY_GARLIC_BASE . $path;
+    $last = ['ok' => false, 'code' => 0, 'headers' => [], 'body' => '', 'error' => 'not_run'];
+    $maxTries = ($outFile === null) ? 2 : 1;
+    for ($attempt = 1; $attempt <= $maxTries; $attempt++) {
+        $ch = curl_init($url);
+        $respHeaders = [];
+        $headers = [
+            'X-Worker-Key: ' . $serviceKey,
+            'X-Installation-Id: ' . $installId,
+            'User-Agent: ViceCustomRelay/1.0 (+https://vicecustom.net)',
+        ];
+        if ($outFile === null) {
+            $headers[] = 'Accept: application/json';
+        }
+        $opts = [
+            CURLOPT_CUSTOMREQUEST => $method,
+            CURLOPT_HTTPHEADER => $headers,
+            CURLOPT_CONNECTTIMEOUT => min(10, $timeout),
+            CURLOPT_TIMEOUT => $timeout,
+            CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_HEADERFUNCTION => static function ($chObj, string $line) use (&$respHeaders): int {
+                $len = strlen($line);
+                $parts = explode(':', $line, 2);
+                if (count($parts) === 2) {
+                    $respHeaders[strtolower(trim($parts[0]))] = trim($parts[1]);
+                }
+                return $len;
+            },
+        ];
+        if ($postFields !== null) {
+            $opts[CURLOPT_POST] = true;
+            $opts[CURLOPT_POSTFIELDS] = $postFields;
+        }
+        $outFp = null;
+        if ($outFile !== null) {
+            $outFp = @fopen($outFile, 'wb');
+            if (!$outFp) {
+                curl_close($ch);
+                return ['ok' => false, 'code' => 0, 'headers' => [], 'body' => '', 'error' => 'tmp_open_failed'];
+            }
+            $opts[CURLOPT_FILE] = $outFp;
+            $opts[CURLOPT_RETURNTRANSFER] = false;
+        } else {
+            $opts[CURLOPT_RETURNTRANSFER] = true;
+        }
+
+        curl_setopt_array($ch, $opts);
+        $res = curl_exec($ch);
+        $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $errNo = curl_errno($ch);
+        curl_close($ch);
+        if (is_resource($outFp)) {
+            @fclose($outFp);
+        }
+        if ($res === false || $errNo !== 0) {
+            $last = ['ok' => false, 'code' => $code, 'headers' => $respHeaders, 'body' => '', 'error' => 'curl_' . $errNo];
+        } else {
+            $last = [
+                'ok' => ($code >= 200 && $code < 300),
+                'code' => $code,
+                'headers' => $respHeaders,
+                'body' => $outFile === null ? (string)$res : '',
+                'error' => '',
+            ];
+            if ($last['ok'] || !in_array($code, [502, 503, 504], true)) {
+                return $last;
+            }
+        }
+        if ($attempt < $maxTries) {
+            usleep(400000);
+        }
+    }
+    return $last;
+}
+
+function vc_garlic_retry_after(array $headers, int $default = 5): int
+{
+    $raw = trim((string)($headers['retry-after'] ?? ''));
+    if ($raw !== '' && ctype_digit($raw)) {
+        return max(1, min(60, (int)$raw));
+    }
+    return $default;
+}
+
+// ------------------------------------------------------------------ routing
+
+$cfg = vc_relay_config();
+$endpoint = strtolower(trim((string)($_GET['endpoint'] ?? '')));
+if ($endpoint === '') {
+    $uriPath = (string)parse_url((string)($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH);
+    if (preg_match('#/relay/(status|keys|crypt)/?$#i', $uriPath, $m)) {
+        $endpoint = strtolower($m[1]);
+    }
+}
+$method = strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+
+// ---- 1. GET /relay/status
+if ($endpoint === 'status') {
+    if ($method !== 'GET' && $method !== 'HEAD') {
+        vc_relay_text(405, 'method_not_allowed');
+    }
+    $max = $cfg['max_concurrent'];
+    if (!$cfg['enabled']) {
+        vc_relay_json(200, ['crypt' => 'off', 'active' => 0, 'capacity' => $max, 'service' => 'Vice Custom relay']);
+    }
+    $active = vc_relay_active_slots($max);
+    if ($active >= $max) {
+        $state = 'busy';
+    } elseif ($active >= max(1, $max - 3)) {
+        $state = 'queued';
+    } else {
+        $gs = vc_garlic_stats();
+        $state = (!empty($gs['ok']) && isset($gs['workers_online']) && (int)$gs['workers_online'] <= 0) ? 'down' : 'idle';
+    }
+    vc_relay_json(200, [
+        'crypt' => $state,
+        'active' => $active,
+        'capacity' => $max,
+        'service' => 'Vice Custom relay',
+    ]);
+}
+
+// ---- 2. POST /relay/keys (PPR transfer-key derivation: 32 raw bytes -> 40 raw bytes)
+if ($endpoint === 'keys') {
+    if ($method !== 'POST') {
+        vc_relay_text(405, 'method_not_allowed');
+    }
+    if (!$cfg['enabled']) {
+        vc_relay_text(503, 'off');
+    }
+
+    $when = vc_relay_header('X-SG-Time');
+    $auth = vc_relay_header('X-SG-Auth');
+    if ($when === '' || !ctype_digit($when) || abs(time() - (int)$when) > VC_RELAY_TIME_WINDOW) {
+        vc_relay_text(401, 'unauthorized');
+    }
+
+    $body = (string)file_get_contents('php://input', false, null, 0, 64);
+    if (strlen($body) !== 32) {
+        vc_relay_text(400, 'bad_request');
+    }
+    if (!vc_relay_verify_hmac($auth, $body . $when, $cfg['tokens'])) {
+        vc_relay_text(403, 'forbidden');
+    }
+
+    $rl = vc_relay_rate_limit('keys', 60, 60);
+    if (!$rl['ok']) {
+        vc_relay_text(429, 'rate_limited', ['Retry-After' => (string)$rl['retry_after']]);
+    }
+
+    @set_time_limit(45);
+    $clientHex = bin2hex(substr($body, 0, 16));
+    $serverHex = bin2hex(substr($body, 16, 16));
+
+    $sub = vc_garlic_request('POST', '/api/v1/jobs', $cfg['key'], $cfg['install_id'], [
+        'operation' => 'ppr_derive',
+        'client_value' => $clientHex,
+        'server_value' => $serverHex,
+    ], 15);
+
+    if ($sub['code'] === 429) {
+        vc_relay_text(429, 'rate_limited', ['Retry-After' => (string)vc_garlic_retry_after($sub['headers'], 5)]);
+    }
+    if (!$sub['ok']) {
+        vc_relay_text(503, 'unavailable');
+    }
+    $subJson = json_decode($sub['body'], true);
+    $jobId = is_array($subJson) ? trim((string)($subJson['job_id'] ?? '')) : '';
+    if ($jobId === '' || !preg_match('/^[A-Za-z0-9_-]{4,128}$/', $jobId)) {
+        vc_relay_text(502, 'bad_upstream');
+    }
+
+    $deadline = microtime(true) + 22.0;
+    $stepUs = 350000; // 0.35s initial poll
+    $subSt = is_array($subJson) ? strtolower((string)($subJson['status'] ?? '')) : '';
+    $done = ($subSt === 'done');
+    if ($subSt === 'failed') {
+        vc_relay_text(502, 'job_failed');
+    }
+    while (!$done && microtime(true) < $deadline) {
+        if (connection_aborted()) {
+            exit;
+        }
+        usleep($stepUs);
+        $stepUs = min(1200000, (int)($stepUs * 1.35));
+
+        $poll = vc_garlic_request('GET', '/api/v1/jobs/' . rawurlencode($jobId), $cfg['key'], $cfg['install_id'], null, 10);
+        if ($poll['code'] === 429) {
+            vc_relay_text(429, 'rate_limited', ['Retry-After' => (string)vc_garlic_retry_after($poll['headers'], 5)]);
+        }
+        if (!$poll['ok']) {
+            continue;
+        }
+        $info = json_decode($poll['body'], true);
+        $st = is_array($info) ? strtolower((string)($info['status'] ?? '')) : '';
+        if ($st === 'done') {
+            $done = true;
+            break;
+        }
+        if ($st === 'failed') {
+            vc_relay_text(502, 'job_failed');
+        }
+    }
+    if (!$done) {
+        vc_relay_text(504, 'timeout');
+    }
+
+    $res = vc_garlic_request('GET', '/api/v1/jobs/' . rawurlencode($jobId) . '/result', $cfg['key'], $cfg['install_id'], null, 10);
+    if (!$res['ok']) {
+        vc_relay_text(502, 'bad_result');
+    }
+    $r = json_decode($res['body'], true);
+    if (!is_array($r) || !isset($r['key1'], $r['key2'], $r['nonce1'], $r['nonce2'])) {
+        vc_relay_text(502, 'bad_result');
+    }
+    $hex = (string)$r['key1'] . (string)$r['key2'] . (string)$r['nonce1'] . (string)$r['nonce2'];
+    if (!preg_match('/^[0-9a-fA-F]{80}$/', $hex)) {
+        vc_relay_text(502, 'bad_result');
+    }
+    $rawKey = hex2bin($hex);
+    if ($rawKey === false || strlen($rawKey) !== 40) {
+        vc_relay_text(502, 'bad_result');
+    }
+
+    http_response_code(200);
+    header('Date: ' . gmdate('D, d M Y H:i:s') . ' GMT');
+    header('Content-Type: application/octet-stream');
+    header('Content-Length: 40');
+    echo $rawKey;
+    exit;
+}
+
+// ---- 3. POST /relay/crypt (decrypt / encrypt / resign save images)
+if ($endpoint === 'crypt') {
+    if ($method !== 'POST') {
+        vc_relay_text(405, 'method_not_allowed');
+    }
+    if (!$cfg['enabled']) {
+        vc_relay_text(503, 'off');
+    }
+    if (!class_exists('CURLFile') || !class_exists('ZipArchive')) {
+        vc_relay_text(503, 'unavailable');
+    }
+
+    @set_time_limit(295);
+    @ini_set('max_execution_time', '295');
+
+    $op = strtolower(vc_relay_header('X-SG-Op'));
+    $name = vc_relay_header('X-SG-Name');
+    $account = vc_relay_header('X-SG-Account');
+    $when = vc_relay_header('X-SG-Time');
+    $auth = vc_relay_header('X-SG-Auth');
+
+    if ($when === '' || !ctype_digit($when) || abs(time() - (int)$when) > VC_RELAY_TIME_WINDOW) {
+        vc_relay_text(401, 'unauthorized');
+    }
+    if (!in_array($op, ['decrypt', 'encrypt', 'resign'], true)) {
+        vc_relay_text(400, 'bad_op');
+    }
+    if ($op === 'decrypt') {
+        if (!preg_match('/^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$/', $name) || $account !== '') {
+            vc_relay_text(400, 'bad_request');
+        }
+    } elseif ($op === 'encrypt') {
+        if ($name !== '' || !preg_match('/^[0-9A-Fa-f]{16}$/', $account)) {
+            vc_relay_text(400, 'bad_request');
+        }
+    } else { // resign
+        if (!preg_match('/^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$/', $name) || !preg_match('/^[0-9A-Fa-f]{16}$/', $account)) {
+            vc_relay_text(400, 'bad_request');
+        }
+    }
+
+    if (!is_dir(VC_RELAY_TMP_DIR)) {
+        @mkdir(VC_RELAY_TMP_DIR, 0755, true);
+    }
+
+    $tmpFiles = [];
+    $slotFp = null;
+    register_shutdown_function(static function () use (&$tmpFiles, &$slotFp): void {
+        foreach ($tmpFiles as $f) {
+            if (is_string($f) && $f !== '' && is_file($f)) {
+                @unlink($f);
+            }
+        }
+        vc_relay_release_slot($slotFp);
+    });
+
+    $reqId = bin2hex(random_bytes(10));
+    $inPath = VC_RELAY_TMP_DIR . DIRECTORY_SEPARATOR . 'in_' . $reqId . '.bin';
+    $tmpFiles[] = $inPath;
+
+    $inSrc = @fopen('php://input', 'rb');
+    $inDst = @fopen($inPath, 'wb');
+    if (!$inSrc || !$inDst) {
+        if (is_resource($inSrc)) {
+            @fclose($inSrc);
+        }
+        if (is_resource($inDst)) {
+            @fclose($inDst);
+        }
+        vc_relay_text(500, 'io_error');
+    }
+
+    $ctx = hash_init('sha256');
+    $totalBytes = 0;
+    while (!feof($inSrc)) {
+        $chunk = fread($inSrc, 262144);
+        if ($chunk === false) {
+            break;
+        }
+        $len = strlen($chunk);
+        if ($len === 0) {
+            continue;
+        }
+        $totalBytes += $len;
+        if ($totalBytes > VC_RELAY_MAX_UPLOAD) {
+            @fclose($inSrc);
+            @fclose($inDst);
+            vc_relay_text(413, 'too_large');
+        }
+        hash_update($ctx, $chunk);
+        if (fwrite($inDst, $chunk) !== $len) {
+            @fclose($inSrc);
+            @fclose($inDst);
+            vc_relay_text(500, 'io_error');
+        }
+    }
+    @fclose($inSrc);
+    @fclose($inDst);
+
+    if ($totalBytes <= 0) {
+        vc_relay_text(400, 'empty_body');
+    }
+
+    $digest = hash_final($ctx);
+    $sigMsg = "sg-crypt-v1\n{$op}\n{$name}\n{$account}\n{$when}\n{$digest}";
+    if (!vc_relay_verify_hmac($auth, $sigMsg, $cfg['tokens'])) {
+        vc_relay_text(403, 'forbidden');
+    }
+
+    $rl = vc_relay_rate_limit('crypt', 20, 300);
+    if (!$rl['ok']) {
+        vc_relay_text(429, 'rate_limited', ['Retry-After' => (string)min(60, max(5, $rl['retry_after']))]);
+    }
+
+    $slotFp = vc_relay_acquire_slot($cfg['max_concurrent']);
+    if ($slotFp === null) {
+        vc_relay_text(503, 'busy', ['Retry-After' => '5']);
+    }
+
+    if ($op === 'decrypt') {
+        $fields = [
+            'operation' => 'decrypt',
+            'include_sce_sys' => 'true',
+            'platform' => 'ps5',
+            'files' => new CURLFile($inPath, 'application/octet-stream', $name),
+        ];
+    } elseif ($op === 'encrypt') {
+        $fields = [
+            'operation' => 'encrypt',
+            'account_id' => $account,
+            'platform' => 'ps5',
+            'files' => new CURLFile($inPath, 'application/zip', 'workspace.zip'),
+        ];
+    } else {
+        $fields = [
+            'operation' => 'resign',
+            'account_id' => $account,
+            'platform' => 'ps5',
+            'files' => new CURLFile($inPath, 'application/octet-stream', $name),
+        ];
+    }
+
+    $sub = vc_garlic_request('POST', '/api/v1/jobs', $cfg['key'], $cfg['install_id'], $fields, 90);
+    @unlink($inPath); // input uploaded; remove immediately
+
+    if ($sub['code'] === 429) {
+        vc_relay_text(503, 'busy', ['Retry-After' => (string)vc_garlic_retry_after($sub['headers'], 10)]);
+    }
+    if ($sub['code'] === 400 || $sub['code'] === 422) {
+        vc_relay_text(422, 'bad_save');
+    }
+    if (!$sub['ok']) {
+        vc_relay_text(502, 'upstream_failed');
+    }
+
+    $subJson = json_decode($sub['body'], true);
+    $jobId = is_array($subJson) ? trim((string)($subJson['job_id'] ?? '')) : '';
+    if ($jobId === '' || !preg_match('/^[A-Za-z0-9_-]{4,128}$/', $jobId)) {
+        vc_relay_text(502, 'bad_upstream');
+    }
+
+    $deadline = microtime(true) + 240.0;
+    $waited = 0.0;
+    $subSt = is_array($subJson) ? strtolower((string)($subJson['status'] ?? '')) : '';
+    $done = ($subSt === 'done');
+    if ($subSt === 'failed') {
+        vc_relay_text(422, 'job_failed');
+    }
+    while (!$done && microtime(true) < $deadline) {
+        if (connection_aborted()) {
+            exit;
+        }
+        $sleepSec = ($waited < 10.0) ? 1.0 : (($waited < 45.0) ? 2.0 : 3.0);
+        usleep((int)($sleepSec * 1000000));
+        $waited += $sleepSec;
+
+        $poll = vc_garlic_request('GET', '/api/v1/jobs/' . rawurlencode($jobId), $cfg['key'], $cfg['install_id'], null, 15);
+        if ($poll['code'] === 429) {
+            vc_relay_text(503, 'busy', ['Retry-After' => (string)vc_garlic_retry_after($poll['headers'], 10)]);
+        }
+        if (!$poll['ok']) {
+            continue;
+        }
+        $info = json_decode($poll['body'], true);
+        $st = is_array($info) ? strtolower((string)($info['status'] ?? '')) : '';
+        if ($st === 'done') {
+            $done = true;
+            break;
+        }
+        if ($st === 'failed') {
+            vc_relay_text(422, 'job_failed');
+        }
+    }
+    if (!$done) {
+        vc_relay_text(504, 'timeout');
+    }
+
+    $resZipPath = VC_RELAY_TMP_DIR . DIRECTORY_SEPARATOR . 'res_' . $reqId . '.zip';
+    $tmpFiles[] = $resZipPath;
+
+    $dl = vc_garlic_request('GET', '/api/v1/jobs/' . rawurlencode($jobId) . '/result', $cfg['key'], $cfg['install_id'], null, 90, $resZipPath);
+    if (!$dl['ok'] || !is_file($resZipPath) || filesize($resZipPath) < 22) {
+        vc_relay_text(502, 'bad_result');
+    }
+
+    if ($op === 'decrypt') {
+        $fh = @fopen($resZipPath, 'rb');
+        $magic = $fh ? fread($fh, 2) : '';
+        if ($fh) {
+            @fclose($fh);
+        }
+        if ($magic !== 'PK') {
+            vc_relay_text(502, 'bad_result');
+        }
+        $size = filesize($resZipPath);
+        http_response_code(200);
+        header('Date: ' . gmdate('D, d M Y H:i:s') . ' GMT');
+        header('Content-Type: application/zip');
+        header('Content-Length: ' . $size);
+        readfile($resZipPath);
+        exit;
+    }
+
+    // encrypt / resign: GarlicSaves returns a ZIP wrapping a single save image; RelayCrypto expects the raw image bytes
+    $zip = new ZipArchive();
+    if ($zip->open($resZipPath) !== true) {
+        vc_relay_text(502, 'bad_result');
+    }
+    $entryIndex = null;
+    $fileCount = 0;
+    for ($i = 0; $i < $zip->numFiles; $i++) {
+        $stInfo = $zip->statIndex($i);
+        if (!is_array($stInfo)) {
+            continue;
+        }
+        $en = (string)($stInfo['name'] ?? '');
+        if ($en === '' || str_ends_with($en, '/')) {
+            continue;
+        }
+        $fileCount++;
+        $entryIndex = $i;
+    }
+    if ($fileCount !== 1 || $entryIndex === null) {
+        $zip->close();
+        vc_relay_text(502, 'bad_result');
+    }
+
+    $outBinPath = VC_RELAY_TMP_DIR . DIRECTORY_SEPARATOR . 'out_' . $reqId . '.bin';
+    $tmpFiles[] = $outBinPath;
+    $zStream = $zip->getStream($zip->getNameIndex($entryIndex));
+    $outDst = @fopen($outBinPath, 'wb');
+    if (!$zStream || !$outDst) {
+        if (is_resource($zStream)) {
+            @fclose($zStream);
+        }
+        if (is_resource($outDst)) {
+            @fclose($outDst);
+        }
+        $zip->close();
+        vc_relay_text(502, 'bad_result');
+    }
+    $outBytes = 0;
+    while (!feof($zStream)) {
+        $chunk = fread($zStream, 262144);
+        if ($chunk === false) {
+            break;
+        }
+        $len = strlen($chunk);
+        if ($len > 0) {
+            $outBytes += $len;
+            if ($outBytes > VC_RELAY_MAX_UPLOAD) {
+                @fclose($zStream);
+                @fclose($outDst);
+                $zip->close();
+                vc_relay_text(502, 'bad_result');
+            }
+            fwrite($outDst, $chunk);
+        }
+    }
+    @fclose($zStream);
+    @fclose($outDst);
+    $zip->close();
+    @unlink($resZipPath);
+
+    if ($outBytes < 0x1000) {
+        vc_relay_text(502, 'bad_result');
+    }
+    $fh = @fopen($outBinPath, 'rb');
+    $head = $fh ? fread($fh, 2) : '';
+    if ($fh) {
+        @fclose($fh);
+    }
+    if ($head === 'PK') {
+        vc_relay_text(502, 'bad_result');
+    }
+
+    http_response_code(200);
+    header('Date: ' . gmdate('D, d M Y H:i:s') . ' GMT');
+    header('Content-Type: application/octet-stream');
+    header('Content-Length: ' . $outBytes);
+    readfile($outBinPath);
+    exit;
+}
+
+vc_relay_text(404, 'not_found');

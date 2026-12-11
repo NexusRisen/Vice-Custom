@@ -789,6 +789,11 @@ vc_render_head([
               <td class="vc-badge-no">30s timeout with no queue count</td>
             </tr>
             <tr>
+              <td><strong>PS5 Priority Relay</strong></td>
+              <td class="col-vc"><span class="vc-badge-yes">&#10003; Vice Custom Priority Relay (20 concurrent slots + unlimited PPR)</span></td>
+              <td class="vc-badge-yes">&#10003; Upstream backup relay</td>
+            </tr>
+            <tr>
               <td><strong>Windows Firewall Setup</strong></td>
               <td class="col-vc"><span class="vc-badge-yes">&#10003; Works on standard accounts + 1-click fix</span></td>
               <td class="vc-badge-no">PowerShell check (often misses non-admin rules)</td>

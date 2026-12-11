@@ -2559,14 +2559,14 @@
         : 'These accounts each have a GTA VI save on this PS5.'}</div></div>`;
   }
 
-  // Save Garage's backup service (state.backupService): official builds only. When GarlicSaves can't decrypt, encrypt
-  // or re-sign a save, or is slow to start the job (1.51.0: 15 s queued while the relay is free), savegarage.dev's relay
-  // does it too on the maintainer's console, and the first good result is used. On by default; saved in config.json.
+  // Vice Custom's priority relay (state.backupService): official builds only. When GarlicSaves can't decrypt, encrypt
+  // or re-sign a save, or is slow to start the job (15 s queued while the relay is free), vicecustom.net's priority
+  // relay does it too using our backend Service tier, and the first good result is used. On by default; saved in config.json.
   function backupToggle(st) {
     const b = st.backupService;
     if (!b?.available) return '';
-    return `<div class="opt"><label class="toggle small"><input type="checkbox" role="switch" data-act="backup-service" aria-describedby="backup-service-help" ${b.on ? 'checked' : ''}><span class="track" aria-hidden="true"></span> Use Save Garage’s backup service if GarlicSaves is down or slow</label>
-        <p class="note" id="backup-service-help">When GarlicSaves can’t decrypt, encrypt or re-sign a save, or is slow to start it, Save Garage’s own service at savegarage.dev does it too, and the first good result is used. The save and its PSN account ID go there over HTTPS, are processed in memory and aren’t stored. When GarlicSaves’ key service can’t be reached or is slow, it also gives the transfer keys for pairing, downloading and sending back, which sends no save.</p></div>`;
+    return `<div class="opt"><label class="toggle small"><input type="checkbox" role="switch" data-act="backup-service" aria-describedby="backup-service-help" ${b.on ? 'checked' : ''}><span class="track" aria-hidden="true"></span> Use Vice Custom’s priority relay if GarlicSaves is down or slow</label>
+        <p class="note" id="backup-service-help">When GarlicSaves’ free queue is slow, busy or down, Vice Custom’s priority relay at vicecustom.net steps in automatically and uses the first good result. The save and its PSN account ID travel over HTTPS, are processed transiently and are deleted immediately. For pairing, downloading and sending back, it also provides priority transfer-key derivation without sending any save.</p></div>`;
   }
 
   // an experimental part of a tab, folded like More guns: open while something in it is picked, or when it was left open

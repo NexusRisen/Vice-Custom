@@ -115,7 +115,7 @@ class RelayCryptoClient(Base):
         self.assertEqual(sorted(p.name for p in out.iterdir()), [NAME])        # nothing else left behind
         self.assertEqual(FakeCrypt.seen[0], {'op': 'decrypt', 'name': NAME, 'account': '', 'size': len(IMAGE),
                                              'ctype': 'application/octet-stream'})
-        self.assertIn("done by Save Garage's backup service", steps)
+        self.assertIn("done by Vice Custom's priority relay", steps)
 
     def test_encrypt_and_resign_write_the_image(self):
         c = self.crypto()
@@ -189,7 +189,7 @@ class RelayCryptoClient(Base):
             self.crypto().resign(str(self.image), ACCOUNT, str(self.dir / 'res'))
         self.assertIsInstance(e.exception, garlic.Unavailable)
         self.assertEqual(len(FakeCrypt.seen), relayworker.RelayCrypto.BUSY_TRIES)
-        self.assertIn("backup service is busy", str(e.exception))
+        self.assertIn("priority relay is busy", str(e.exception))
         self.assertFalse((self.dir / 'res').exists())
 
     def test_a_failed_job_is_about_this_file(self):
@@ -482,7 +482,7 @@ class AppSetting(unittest.TestCase):
             self.assertIn("GarlicSaves couldn't decrypt this save (it is down or overloaded (HTTP 503)), so Save "
                           "Garage's backup service is doing it", text)
             self.assertIn("Save Garage's backup service: decrypt finished", text)
-            self.assertIn("Save Garage's backup service couldn't encrypt it either: Save Garage's backup service is busy "
+            self.assertIn("Save Garage's backup service couldn't encrypt it either: Vice Custom's priority relay is busy "
                           "(HTTP 503)", text)
             self.assertTrue(app.public_state()['backupService'] == app.backup_state())
 

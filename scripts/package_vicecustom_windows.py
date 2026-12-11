@@ -253,11 +253,19 @@ def build_release(out_dir: Path, sign: bool = True, fresh_runtime: bool = False)
     app_dir = top_dir / 'app'
     app_dir.mkdir(parents=True, exist_ok=True)
 
-    # 1. Copy clean app files (no __pycache__, no relay.token, no data/)
+    # 1. Copy clean app files (no __pycache__, no local relay.token, no data/)
     for name in APP_FILES:
         copy_clean_tree(ROOT / name, app_dir / name)
     assert not (app_dir / 'relay.token').exists()
     assert not (app_dir / 'data').exists()
+
+    # Optional official-release Vice Custom relay HMAC signing token (from CI secret VC_RELAY_TOKEN; NEVER the GarlicSaves key)
+    relay_tok = os.environ.get('VC_RELAY_TOKEN', '').strip().lower()
+    bundled_files = list(APP_FILES)
+    if re.fullmatch(r'[0-9a-f]{64}', relay_tok):
+        (app_dir / 'relay.token').write_text(relay_tok + '\n', encoding='ascii', newline='\n')
+        bundled_files.append('relay.token')
+        print('Bundled Vice Custom relay HMAC token (relay.token)')
 
     # 2. Bundle signed Microsoft WebView2 runtime DLLs cleanly into app/webview2/
     wv2_core, wv2_winf, wv2_loader = find_webview2_dlls()
@@ -299,7 +307,7 @@ def build_release(out_dir: Path, sign: bool = True, fresh_runtime: bool = False)
         'flavour': 'windows',
         'version': version,
         'runtime': rt_hash,
-        'files': list(APP_FILES),
+        'files': bundled_files,
         'top': ['ViceCustom.exe', 'README.txt'],
     }
     (app_dir / 'build.json').write_text(json.dumps(build_meta, indent=1) + '\n', encoding='utf-8', newline='\n')

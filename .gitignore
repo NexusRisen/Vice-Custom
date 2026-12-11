@@ -22,7 +22,11 @@ FTP/
 MySQL/
 website/includes/webhook_secret.php
 website/includes/db_secret.php
+website/includes/garlic_secret.php
 # website runtime cache & temp saves
 website/cache/*.json
 website/cache/*.lock
 website/cache/tmp_saves/
+website/cache/relay_locks/
+website/cache/relay_rl/
+website/cache/relay_tmp/

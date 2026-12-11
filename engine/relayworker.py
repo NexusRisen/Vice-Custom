@@ -14,28 +14,39 @@ import hashlib
 import hmac
 import os
 import subprocess
+import sys
 import time
 import uuid
 from pathlib import Path
 
 import garlic
 
-# The official relay endpoint and the per-release token. The URL may be overridden for testing; the token is read from
-# a file ship.sh places in the release (RELAY_TOKEN_ENV for tests), never committed. With no token the relay is off.
-RELAY_URL = os.environ.get('SAVEGARAGE_RELAY_URL') or 'https://savegarage.dev/relay/keys'
+# The official Vice Custom priority relay endpoint and per-release HMAC signing token (never the GarlicSaves Service key).
+# The URL may be overridden for testing; the token is written into official release packages during CI (or set via env
+# for tests), never committed to git. With no token the relay stays cleanly off.
+RELAY_URL = os.environ.get('SAVEGARAGE_RELAY_URL') or 'https://vicecustom.net/relay/keys'
 RELAY_TOKEN_ENV = 'SAVEGARAGE_RELAY_TOKEN'
+VC_RELAY_TOKEN_ENV = 'VC_RELAY_TOKEN'
 TOKEN_RE = __import__('re').compile(r'[0-9a-f]{64}\Z')          # a token is 32 bytes as 64 hex chars
 TIME_WINDOW = 90                                               # seconds a signed request stays valid, server-side
 NOWIN = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 
 
 def load_token(path=None):
-    """The per-release relay token (64 hex chars), from RELAY_TOKEN_ENV or the file ship.sh writes into the release
-    (app/relay.token next to the engine), or None. Nothing in the file is run; it is read as text."""
-    env = os.environ.get(RELAY_TOKEN_ENV)
-    if env and TOKEN_RE.match(env.strip()):
-        return env.strip()
-    for p in ([Path(path)] if path else [Path(__file__).resolve().parent.parent / 'relay.token']):
+    """The per-release relay token (64 hex chars), from RELAY_TOKEN_ENV / VC_RELAY_TOKEN_ENV or the file written into an
+    official release (app/relay.token or PyInstaller _MEIPASS/relay.token), or None. Nothing in the file is run; it is
+    read as text."""
+    for env_name in (RELAY_TOKEN_ENV, VC_RELAY_TOKEN_ENV):
+        env = os.environ.get(env_name)
+        if env and TOKEN_RE.match(env.strip()):
+            return env.strip()
+    candidates = [Path(path)] if path else []
+    if not candidates:
+        meipass = getattr(sys, '_MEIPASS', None)
+        if meipass:
+            candidates.append(Path(meipass) / 'relay.token')
+        candidates.append(Path(__file__).resolve().parent.parent / 'relay.token')
+    for p in candidates:
         try:
             t = p.read_text('ascii').strip()
             if TOKEN_RE.match(t):
@@ -54,7 +65,7 @@ class RelayWorker:
     """Derives transfer keys through the official relay. Its interface is the subset of Garlic that OracleRelay uses for
     failover: derive(client_hex, server_hex, ...) -> 40 bytes, plus check(). Needs a token (official build), else every
     call raises garlic.NotSignedIn and nothing is sent."""
-    SERVICE = 'the Save Garage relay'
+    SERVICE = 'the Vice Custom relay'
     CONNECT_TIMEOUT = 8
     KEY_TIMEOUT = 20
 
@@ -134,7 +145,7 @@ class RelayWorker:
 # The relay keeps them in memory for the length of the request only. The user can switch it off (config.json
 # "backupService": false); engine/app.py only uses it with a GarlicSaves sign-in, through garlic.FailoverGarlic, never on
 # its own.
-CRYPT_URL = os.environ.get('SAVEGARAGE_RELAY_CRYPT_URL') or 'https://savegarage.dev/relay/crypt'
+CRYPT_URL = os.environ.get('SAVEGARAGE_RELAY_CRYPT_URL') or 'https://vicecustom.net/relay/crypt'
 # Whether the backup service is free (1.51.0): GET /relay/status, answered without a token and without anything of a
 # save: {"crypt": "idle" | "queued" | "busy" | "down" | "off"}. garlic.FailoverGarlic asks it, at most every 10 s and
 # only once a hedge is due, so a backup try goes out only while the service's one console is free.
@@ -222,7 +233,7 @@ class BackupUnavailable(BackupError, garlic.Unavailable):
     """The backup service is busy (its queue is full, or this computer has asked too often) or its worker is down."""
 
     def __init__(self, status, why='unavailable'):
-        garlic.GarlicError.__init__(self, "Save Garage's backup service is %s (HTTP %d)" % (why, status))
+        garlic.GarlicError.__init__(self, "Vice Custom's priority relay is %s (HTTP %d)" % (why, status))
         self.status = status
 
 
@@ -231,11 +242,11 @@ class BackupNetworkError(BackupError, garlic.NetworkError):
 
 
 class RelayCrypto:
-    """decrypt, encrypt and resign through savegarage.dev's backup service, with the signatures and answers of
+    """decrypt, encrypt and resign through vicecustom.net's priority relay, with the signatures and answers of
     localworker.LocalWorker and garlic.Garlic, so garlic.FailoverGarlic can use it as its fallback. Needs the official
     build's relay token; without it every call raises garlic.NotSignedIn and nothing is sent. Uses curl, as garlic.py
     does; the headers (the account ID among them) go to curl on its standard input, never on its command line."""
-    SERVICE = "Save Garage's backup service"
+    SERVICE = "Vice Custom's priority relay"
     STOPPABLE = True                # its jobs take stop= (a threading.Event): set, the request is cut at once
     STATUS_TIMEOUT = 5
     CONNECT_TIMEOUT = 10
@@ -357,13 +368,13 @@ class RelayCrypto:
         digest = h.hexdigest()
         for attempt in range(1, tries + 1):
             if on_status:
-                on_status("sent to Save Garage's backup service")
+                on_status("sent to Vice Custom's priority relay")
             if stop is not None and stop.is_set():
                 raise garlic.Cancelled()
             status, headers, body = self._post(op, src, ctype, name, account, digest, dest, stop)
             if status == 200:
                 if on_status:
-                    on_status("done by Save Garage's backup service")
+                    on_status("done by Vice Custom's priority relay")
                 return
             try:
                 os.remove(dest)
@@ -374,7 +385,7 @@ class RelayCrypto:
             if status in (429, 503) and code in (b'busy', b'rate_limited') and wait is not None \
                     and wait <= self.BUSY_WAIT and attempt < tries:
                 if on_status:
-                    on_status("Save Garage's backup service is busy, trying again in %d s" % wait)
+                    on_status("Vice Custom's priority relay is busy, trying again in %d s" % wait)
                 if stop is None or self.sleep is not time.sleep:
                     self.sleep(wait)
                 elif stop.wait(wait):
@@ -397,7 +408,7 @@ class RelayCrypto:
         if status == 401:                       # the request's time was outside the relay's window: this computer's clock
             return clock_error(date)
         if status == 403:                       # the token: a build from source, or a release older than the previous one
-            return BackupRefused("backup service: it doesn't take requests from this copy of Save Garage, which isn't an "
+            return BackupRefused("backup service: it doesn't take requests from this copy of Vice Custom, which isn't an "
                                  'official release or is too old (HTTP 403)')
         return BackupError('backup service: refused the request (HTTP %d%s)' % (status, ', ' + code if code else ''))
 

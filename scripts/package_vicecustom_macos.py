@@ -12,6 +12,7 @@ Matches engine/updater.py's exact macOS flavour contract:
 from pathlib import Path
 import hashlib
 import json
+import os
 import re
 import shutil
 import stat
@@ -116,6 +117,14 @@ def build_macos_zip(out_dir: Path) -> Path:
     assert not (app_dir / 'relay.token').exists()
     assert not (app_dir / 'data').exists()
 
+    # Optional official-release Vice Custom relay HMAC signing token (from CI secret VC_RELAY_TOKEN; NEVER the GarlicSaves key)
+    relay_tok = os.environ.get('VC_RELAY_TOKEN', '').strip().lower()
+    bundled_files = list(APP_FILES)
+    if re.fullmatch(r'[0-9a-f]{64}', relay_tok):
+        (app_dir / 'relay.token').write_bytes((relay_tok + '\n').encode('ascii'))
+        bundled_files.append('relay.token')
+        print('Bundled Vice Custom relay HMAC token (relay.token)')
+
     launcher = top_dir / 'Start Vice Custom.command'
     launcher.write_bytes(MAC_COMMAND.replace('\r\n', '\n').encode('utf-8'))
 
@@ -144,7 +153,7 @@ def build_macos_zip(out_dir: Path) -> Path:
         'flavour': 'macos',
         'version': version,
         'runtime': req_hash,
-        'files': list(APP_FILES),
+        'files': bundled_files,
         'top': ['Start Vice Custom.command', 'README.txt'],
     }
     (app_dir / 'build.json').write_bytes((json.dumps(build_meta, indent=1) + '\n').encode('utf-8'))

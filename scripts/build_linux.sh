@@ -45,6 +45,15 @@ for m in sorted(mods):
 PY
 )
 
+RELAY_ARGS=()
+RELAY_TMP=""
+if [ -n "${VC_RELAY_TOKEN:-}" ] && printf '%s' "$VC_RELAY_TOKEN" | grep -Eq '^[0-9a-fA-F]{64}$'; then
+  RELAY_TMP="$WORK/relay.token"
+  printf '%s\n' "$(printf '%s' "$VC_RELAY_TOKEN" | tr 'A-F' 'a-f')" > "$RELAY_TMP"
+  RELAY_ARGS=(--add-data "$RELAY_TMP:.")
+  echo "Bundling Vice Custom relay HMAC token (relay.token)"
+fi
+
 "$VENV/bin/python" -m PyInstaller "$ROOT/engine/main.py" \
   --name ViceCustom --onedir --noconfirm --clean \
   --distpath "$DIST_PARENT" --workpath "$WORK" --specpath "$WORK" \
@@ -57,8 +66,11 @@ PY
   --add-data "$ROOT/NOTICE:." \
   --add-data "$ROOT/CREDITS.md:." \
   --add-data "$ROOT/README.md:." \
+  "${RELAY_ARGS[@]}" \
   "${HIDDEN_ARGS[@]}" \
   --collect-all cryptography --collect-all psutil
+
+[ -n "$RELAY_TMP" ] && rm -f "$RELAY_TMP" || true
 
 DIST="$DIST_PARENT/ViceCustom"
 cp "$ROOT/assets/icon-512.png" "$DIST/vicecustom.png"

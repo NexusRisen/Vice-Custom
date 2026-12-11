@@ -39,6 +39,8 @@ jobs:
 
       - name: Build Windows Setup.exe and Portable ZIP
         shell: pwsh
+        env:
+          VC_RELAY_TOKEN: ${{ secrets.VC_RELAY_TOKEN }}
         run: |
           python scripts/package_vicecustom_windows.py "$env:GITHUB_WORKSPACE\build_out\release" --no-sign --fresh-runtime
 
@@ -116,6 +118,8 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Build universal Linux x64 tar.gz in python:3.12-bullseye (glibc 2.31)
+        env:
+          VC_RELAY_TOKEN: ${{ secrets.VC_RELAY_TOKEN }}
         run: |
           chmod +x scripts/build_linux.sh
           mkdir -p "$GITHUB_WORKSPACE/build_out/release"
@@ -127,6 +131,7 @@ jobs:
             -e WORK=/tmp/vc-work \
             -e DIST_PARENT=/tmp/vc-dist \
             -e OUT=/src/build_out/release \
+            -e VC_RELAY_TOKEN \
             python:3.12-bullseye \
             bash -c './scripts/build_linux.sh'
 
@@ -204,10 +209,14 @@ jobs:
           python-version: '3.12'
 
       - name: Build macOS Universal ZIP (Apple Silicon & Intel)
+        env:
+          VC_RELAY_TOKEN: ${{ secrets.VC_RELAY_TOKEN }}
         run: |
           python3 scripts/package_vicecustom_macos.py "$GITHUB_WORKSPACE/build_out/release"
 
       - name: Build macOS Native App DMG
+        env:
+          VC_RELAY_TOKEN: ${{ secrets.VC_RELAY_TOKEN }}
         run: |
           chmod +x scripts/build_macos.sh
           OUT="$GITHUB_WORKSPACE/build_out/release" ./scripts/build_macos.sh

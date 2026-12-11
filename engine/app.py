@@ -65,7 +65,7 @@ elif os.name == 'nt':
     GT_DIR = Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
 else:
     GT_DIR = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'garlic-transfer'
-VERSION = '1.1.32'
+VERSION = '1.1.33'
 PORT = int(os.environ.get('SAVEGARAGE_PORT', '7283'))          # 7283 spells SAVE on a phone keypad
 # The UI listens on this computer only unless SAVEGARAGE_HOST says otherwise. SAVEGARAGE_ALLOW lists the client
 # networks that may use the UI and API (default: this computer). The Host and Origin checks below also accept
@@ -445,9 +445,9 @@ def log_traceback(e):
 
 
 def key_backup_allowed():
-    """Whether the key relay may ask its fallback (1.52.0): a worker on the user's own console always; Save Garage's
-    relay at savegarage.dev (the backup key service) only while the user lets the backup service step in (backup_on)."""
-    return getattr(LOCAL_WORKER, 'SERVICE', '') != 'the Save Garage relay' or backup_on()
+    """Whether the key relay may ask its fallback (1.52.0): a worker on the user's own console always; Vice Custom's
+    priority relay at vicecustom.net only while the user lets the backup service step in (backup_on)."""
+    return getattr(LOCAL_WORKER, 'SERVICE', '') not in ('the Vice Custom relay', 'the Save Garage relay') or backup_on()
 
 
 def key_progress(info):
@@ -960,7 +960,7 @@ def failover_state():
     if LOCAL_WORKER is None:
         return None
     r = RELAY['r']
-    kind = 'relay' if getattr(LOCAL_WORKER, 'SERVICE', '') == 'the Save Garage relay' else 'worker'
+    kind = 'relay' if getattr(LOCAL_WORKER, 'SERVICE', '') in ('the Vice Custom relay', 'the Save Garage relay') else 'worker'
     out = {'worker': True, 'kind': kind, 'localKeys': getattr(r, 'local_keys', 0) if r else 0,
            'garlic': garlic_health(), 'host': (CFG.get('worker') or {}).get('host') if kind == 'worker' else None}
     if isinstance(W, garlic.FailoverGarlic):            # decrypt/encrypt/resign the worker did because GarlicSaves couldn't

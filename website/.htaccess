@@ -45,6 +45,9 @@ Options -Indexes
     # Map /sitemap.xml cleanly to dynamic sitemap.php
     RewriteRule ^sitemap\.xml$ sitemap.php [L,NC]
 
+    # Vice Custom Priority Relay endpoints (/relay/status, /relay/keys, /relay/crypt)
+    RewriteRule ^relay/(status|keys|crypt)/?$ api/relay.php?endpoint=$1 [L,QSA,NC]
+
     # Block direct browsing of internal PHP libraries & cache
     RewriteRule ^(includes|cache)/ - [F,L]
 </IfModule>
