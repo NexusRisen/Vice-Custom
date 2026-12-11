@@ -401,7 +401,7 @@ class RelayCrypto:
             return BackupUnavailable(status, 'busy (too many requests from this computer)')
         if status == 503:
             return BackupUnavailable(status, 'busy' if code == 'busy' else 'switched off' if code == 'off' else 'unavailable')
-        if status in (502, 504):
+        if status in (502, 504, 524):
             return BackupUnavailable(status, "unavailable (its worker didn't finish the job)")
         if status == 422:
             return BackupJobFailed('backup service: the job failed (%s)' % (code or 'HTTP 422'))

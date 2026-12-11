@@ -504,6 +504,82 @@ class AppSetting(unittest.TestCase):
             self.assertIn("Save Garage's backup service: resign finished", text)
             self.assertEqual(app.JOB['backup'], ['resign'])
 
+    def test_relay_primary_default_needs_no_garlicsaves_signin(self):
+        app = self.app
+        fake_backup = SimpleNamespace(status=lambda: 'idle', SERVICE="Vice Custom's priority relay")
+        fake_g = SimpleNamespace(key=None, reachable=lambda: False)
+        with patch.object(app, 'BACKUP', fake_backup), patch.object(app, 'G', fake_g), \
+                patch.object(app, '_CRYPTO_FALLBACK', None):
+            self.assertTrue(app.relay_active())
+            self.assertTrue(app.enc_crypto_ready())
+            self.assertTrue(app.backend_reachable())
+            self.assertEqual(app.backup_state(), {'available': True, 'on': True, 'primary': True})
+            # Turning off the priority relay falls back to requiring GarlicSaves sign-in
+            status, body = post(app, '/api/backup/settings', {'on': False})
+            self.assertEqual((status, body['on']), (200, False))
+            self.assertFalse(app.relay_active())
+            self.assertFalse(app.enc_crypto_ready())
+            self.assertEqual(app.backup_state(), {'available': True, 'on': False, 'primary': False})
+
+
+class RelayFirstDefault(Base):
+    """FailoverGarlic(prefer_fallback=True) and OracleRelay(prefer_local=True) run on the priority relay first with
+    zero GarlicSaves sign-in, and fall back to GarlicSaves only if a personal key is signed in."""
+
+    def test_decrypt_encrypt_resign_go_to_relay_first_without_garlic_key(self):
+        g = garlic.Garlic('https://x', None, '')           # not signed in to GarlicSaves!
+        g.decrypt = Mock(side_effect=AssertionError('GarlicSaves should not be called'))
+        g.encrypt = Mock(side_effect=AssertionError('GarlicSaves should not be called'))
+        g.resign = Mock(side_effect=AssertionError('GarlicSaves should not be called'))
+        events = []
+        w = garlic.FailoverGarlic(g, self.crypto(), notify=lambda op, ph, err: events.append((op, ph)),
+                                  prefer_fallback=True)
+        out_dir = self.dir / 'dec_first'
+        top = w.decrypt(str(self.image), str(out_dir))
+        self.assertEqual(Path(top), out_dir / NAME)
+        self.assertTrue((out_dir / NAME / 'SARC0000').read_bytes().startswith(b'JSAV'))
+
+        enc_out = self.dir / 'enc.bin'
+        w.encrypt(str(self.ws), ACCOUNT, str(enc_out))
+        self.assertEqual(enc_out.read_bytes(), RESULT_IMAGE)
+
+        res_out = self.dir / 'res.bin'
+        w.resign(str(self.image), ACCOUNT, str(res_out))
+        self.assertEqual(res_out.read_bytes(), RESULT_IMAGE)
+        self.assertEqual(w.failovers, {'decrypt': 1, 'encrypt': 1, 'resign': 1})
+        self.assertIn(('decrypt', 'primary_start'), events)
+        self.assertIn(('decrypt', 'done'), events)
+
+    def test_relay_failure_falls_back_to_signed_in_garlic(self):
+        FakeCrypt.script = [(503, b'off', {})]
+        g = garlic.Garlic('https://x', 'k' * 32, '')
+        fallback_out = self.dir / 'garlic_enc.bin'
+
+        def fake_garlic_encrypt(ws, acct, out_path, **kw):
+            Path(out_path).write_bytes(b'G' * 0x2000)
+            return out_path
+
+        g.encrypt = Mock(side_effect=fake_garlic_encrypt)
+        w = garlic.FailoverGarlic(g, self.crypto(), prefer_fallback=True)
+        w.encrypt(str(self.ws), ACCOUNT, str(fallback_out))
+        self.assertEqual(fallback_out.read_bytes(), b'G' * 0x2000)
+        g.encrypt.assert_called_once()
+
+    def test_oracle_relay_prefer_local_without_garlic_key(self):
+        import socket
+        g = garlic.Garlic('https://x', None, '')
+        g.derive = Mock(side_effect=AssertionError('GarlicSaves derive should not be called'))
+        local = SimpleNamespace(SERVICE='the Vice Custom relay',
+                                derive=Mock(return_value=b'P' * 40))
+        r = garlic.OracleRelay(g, local=local, prefer_local=True)
+        s = socket.create_connection(('127.0.0.1', r.port), timeout=5)
+        s.sendall(b'\x00' * 16 + b'\x11' * 16)
+        got = s.recv(64)
+        s.close()
+        self.assertEqual(got, b'P' * 40)
+        self.assertEqual(r.local_keys, 1)
+        local.derive.assert_called_once()
+
 
 if __name__ == '__main__':
     unittest.main()

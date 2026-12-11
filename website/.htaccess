@@ -46,7 +46,7 @@ Options -Indexes
     RewriteRule ^sitemap\.xml$ sitemap.php [L,NC]
 
     # Vice Custom Priority Relay endpoints (/relay/status, /relay/keys, /relay/crypt)
-    RewriteRule ^relay/(status|keys|crypt)/?$ api/relay.php?endpoint=$1 [L,QSA,NC]
+    RewriteRule ^relay/(status|keys|crypt)/?$ api/relay.php?endpoint=$1 [L,QSA,NC,E=noabort:1,E=noconntimeout:1]
 
     # Block direct browsing of internal PHP libraries & cache
     RewriteRule ^(includes|cache)/ - [F,L]

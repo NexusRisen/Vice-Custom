@@ -333,6 +333,8 @@ class Derivation:
         n = count(self.requests)
         secs = self.seconds if self.seconds is not None else time.monotonic() - self.started
         if self.by_local and self.answered:
+            if self.local_name == 'the Vice Custom relay':
+                return "Key service: Vice Custom's priority relay answered in %.1f s" % secs
             if self.local_name == 'the Save Garage relay':
                 return 'Key service: Save Garage\'s backup key service answered in %.1f s (GarlicSaves was busy or unreachable)' % secs
             return 'Key service: your PS5 answered in %.1f s (GarlicSaves was busy)' % secs
@@ -1215,11 +1217,13 @@ class OracleRelay:
     KEY_HEDGE_AFTER = 4
     TICK = 0.05
 
-    def __init__(self, garlic, log=lambda m: None, wait=None, local=None, local_allowed=None, on_key_progress=None):
+    def __init__(self, garlic, log=lambda m: None, wait=None, local=None, local_allowed=None, on_key_progress=None,
+                 prefer_local=False):
         self.g = garlic; self.log = log; self.wait = wait
         self.local = local                      # a localworker.LocalWorker or relayworker.RelayWorker for key failover, or None
         self.local_allowed = local_allowed      # asked before each use of it (the user's backup setting), None: always
         self.on_key_progress = on_key_progress  # optional live ppr_derive queue/status callback for UI progress
+        self.prefer_local = bool(prefer_local)  # True: try local/priority relay FIRST, fall back to GarlicSaves if signed in
         self.derivations = Derivations()
         self._lock = threading.Lock(); self._busy = 0; self._paused_until = 0.0
         self.local_keys = 0                     # key requests the local worker served (for the usage view)
@@ -1320,14 +1324,25 @@ class OracleRelay:
 
     def _keys(self, c, d, rec):
         """Transfer keys for one request. Without a local worker: GarlicSaves, holding while it is paused (1.37.2). With
-        one: the local worker when GarlicSaves is degraded (rate limited, busy, or the pause is on) or when a GarlicSaves
-        try gives no keys and the asker still waits; otherwise GarlicSaves, as normal."""
+        one: if prefer_local is enabled (or no personal GarlicSaves key is signed in), the relay goes first and falls
+        back to GarlicSaves only when a personal key is signed in; otherwise GarlicSaves goes first with hedge/failover."""
         if not self._local_ok():
             if not self._hold(c, rec):
                 raise GarlicError('held while GarlicSaves was busy')
             kw = {'on_progress': self.on_key_progress} if self.on_key_progress else {}
             return self.g.derive(d[:16].hex(), d[16:].hex(), on_request=rec.sent, on_status=rec.saw,
                                  wanted=lambda: still_waiting(c), **kw)
+        has_garlic_key = bool(getattr(self.g, 'key', None))
+        if self.prefer_local or not has_garlic_key:
+            try:
+                return self._derive_local(c, d, rec)
+            except Exception as e:
+                self._local_failed(e)
+                if not has_garlic_key or not still_waiting(c):
+                    raise
+                kw = {'on_progress': self.on_key_progress} if self.on_key_progress else {}
+                return self.g.derive(d[:16].hex(), d[16:].hex(), on_request=rec.sent, on_status=rec.saw,
+                                     wanted=lambda: still_waiting(c), **kw)
         if self.paused() or self._degraded():
             try:
                 return self._derive_local(c, d, rec)
@@ -1506,13 +1521,14 @@ class FailoverGarlic:
     BACKUP_TRIES = 2        # tries of the backup per job at most: a hedge, then one after GarlicSaves failed
     NOT_FREE = ('busy', 'queued', 'down', 'off')
 
-    def __init__(self, primary, fallback, allowed=None, notify=None):
+    def __init__(self, primary, fallback, allowed=None, notify=None, prefer_fallback=False):
         self.primary, self.fallback = primary, fallback
         self.allowed, self.notify = allowed, notify
+        self.prefer_fallback = bool(prefer_fallback)    # True: use priority relay FIRST, fall back to primary if signed in
         self.failovers = {'decrypt': 0, 'encrypt': 0, 'resign': 0}
         self.early_hold_until = 0.0
         self._lock = threading.Lock()
-        self._gate = threading.Semaphore(1)     # one backup request at a time from this installation
+        self._gate = threading.Semaphore(4 if prefer_fallback else 1)
         self._status = {'value': None, 'at': None, 'busy': False}
 
     def _tell(self, op, phase, error):
@@ -1605,6 +1621,83 @@ class FailoverGarlic:
         self._tell(op, 'done', None)
         return out
 
+    def _run_fallback_first(self, op, args, kw, check, progress):
+        """Priority-relay-first path: run on the relay immediately (up to 4 concurrent slots per client), validate via
+        check(), and only fall back to primary (GarlicSaves) if the relay fails AND the user signed in to GarlicSaves."""
+        at = 1 if op == 'decrypt' else 2
+        name = 'out_dir' if op == 'decrypt' else 'out_path'
+        args = list(args)
+        if len(args) <= at:
+            args += [None] * (at + 1 - len(args))
+            args[at] = kw.pop(name)
+        final = str(args[at])
+        tag = uuid.uuid4().hex[:12]
+        if op == 'decrypt':
+            priv = os.path.join(final, '.sg-relay-' + tag)
+        else:
+            folder, base = os.path.split(final)
+            priv = os.path.join(folder, '.%s.sg-relay-%s' % (base, tag))
+        user_stop = getattr(self.primary, 'stop', None)
+        backup_kw = {k: v for k, v in kw.items() if k == 'on_status'}
+        if getattr(self.fallback, 'STOPPABLE', False) and user_stop is not None:
+            backup_kw['stop'] = user_stop
+        while not self._gate.acquire(timeout=self.TICK):
+            if user_stop is not None and user_stop.is_set():
+                raise Cancelled()
+        t0 = time.monotonic()
+        try:
+            with self._lock:
+                self.failovers[op] += 1
+            self._tell(op, 'primary_start', None)
+            if progress is not None:
+                self._report(progress, 'backup', {'status': 'running', 'waited': 0.0}, backup=True)
+            a = list(args); a[at] = priv
+            val = getattr(self.fallback, op)(*a, **backup_kw)
+            if check is not None:
+                try:
+                    check(val)
+                except Cancelled:
+                    raise
+                except BaseException as e:
+                    raise ResultRefused('backup', e) from None
+            try:
+                if op == 'decrypt':
+                    top = os.path.basename(os.path.normpath(val))
+                    dest = os.path.join(final, top)
+                    if os.path.isdir(dest):
+                        shutil.copytree(val, dest, dirs_exist_ok=True)
+                    else:
+                        os.replace(val, dest)
+                    val = dest
+                else:
+                    os.replace(val, final)
+                    val = final
+            finally:
+                _discard(priv)
+            if progress is not None:
+                self._report(progress, 'backup', {'status': 'done', 'waited': round(time.monotonic() - t0, 1)}, backup=True)
+            self._tell(op, 'done', None)
+            return val
+        except Cancelled:
+            _discard(priv)
+            raise
+        except BaseException as e:
+            _discard(priv)
+            self._tell(op, 'failed', e)
+            has_primary = bool(getattr(self.primary, 'key', None))
+            if not has_primary or isinstance(e, JobFailed):
+                raise (e.error if isinstance(e, ResultRefused) else e) from None
+            self._tell(op, 'resume', None)
+            pkw = dict(kw)
+            if progress is not None:
+                pkw['on_progress'] = lambda info: self._report(progress, 'garlic', info)
+            out = getattr(self.primary, op)(*args, **pkw)
+            if check is not None:
+                check(out)
+            return out
+        finally:
+            self._gate.release()
+
     def _run(self, op, args, kw):
         kw = dict(kw)
         check = kw.pop('check', None)
@@ -1618,6 +1711,8 @@ class FailoverGarlic:
             if check is not None:
                 check(out)
             return out
+        if self.prefer_fallback or not getattr(self.primary, 'key', None):
+            return self._run_fallback_first(op, args, kw, check, progress)
         return self._race(op, list(args), kw, check, progress)
 
     @staticmethod

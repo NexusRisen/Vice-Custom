@@ -17,6 +17,9 @@ declare(strict_types=1);
 require_once __DIR__ . '/../includes/config.php';
 require_once __DIR__ . '/../includes/community.php';
 
+@ini_set('display_errors', '0');
+@ini_set('html_errors', '0');
+
 $secretFile = __DIR__ . '/../includes/garlic_secret.php';
 if (is_file($secretFile)) {
     require_once $secretFile;
@@ -28,6 +31,7 @@ const VC_RELAY_MAX_UPLOAD  = 64 * 1024 * 1024; // 64 MiB hard cap
 const VC_RELAY_LOCK_DIR    = VC_CACHE_DIR . DIRECTORY_SEPARATOR . 'relay_locks';
 const VC_RELAY_RL_DIR      = VC_CACHE_DIR . DIRECTORY_SEPARATOR . 'relay_rl';
 const VC_RELAY_TMP_DIR     = VC_CACHE_DIR . DIRECTORY_SEPARATOR . 'relay_tmp';
+const VC_RELAY_ERR_LOG     = VC_CACHE_DIR . DIRECTORY_SEPARATOR . 'relay_errors.log';
 
 header('Cache-Control: no-store, no-cache, must-revalidate');
 header('X-LiteSpeed-Cache-Control: no-cache');
@@ -35,13 +39,42 @@ header('X-Robots-Tag: noindex, nofollow');
 
 // ------------------------------------------------------------------ helpers
 
+function vc_relay_log_err(string $tag, array $ctx = []): void
+{
+    if (!is_dir(VC_CACHE_DIR)) {
+        @mkdir(VC_CACHE_DIR, 0755, true);
+    }
+    if (is_file(VC_RELAY_ERR_LOG) && @filesize(VC_RELAY_ERR_LOG) > 524288) {
+        @rename(VC_RELAY_ERR_LOG, VC_RELAY_ERR_LOG . '.old');
+    }
+    $safe = [];
+    foreach ($ctx as $k => $v) {
+        $s = is_scalar($v) ? (string)$v : json_encode($v);
+        $s = preg_replace('/gsp_[A-Za-z0-9_-]+/', '[REDACTED]', (string)$s);
+        $s = preg_replace('/[0-9a-fA-F]{40,}/', '[HEX]', (string)$s);
+        $safe[$k] = substr((string)$s, 0, 180);
+    }
+    $line = gmdate('Y-m-d\TH:i:s\Z') . ' ' . $tag . ' ' . json_encode($safe, JSON_UNESCAPED_SLASHES) . "\n";
+    @file_put_contents(VC_RELAY_ERR_LOG, $line, FILE_APPEND | LOCK_EX);
+}
+
+function vc_relay_clear_buffers(): void
+{
+    while (ob_get_level() > 0) {
+        @ob_end_clean();
+    }
+}
+
 function vc_relay_text(int $status, string $code, array $extraHeaders = []): never
 {
-    http_response_code($status);
-    header('Date: ' . gmdate('D, d M Y H:i:s') . ' GMT');
-    header('Content-Type: text/plain; charset=ascii');
-    foreach ($extraHeaders as $k => $v) {
-        header($k . ': ' . $v);
+    vc_relay_clear_buffers();
+    if (!headers_sent()) {
+        http_response_code($status);
+        header('Date: ' . gmdate('D, d M Y H:i:s') . ' GMT');
+        header('Content-Type: text/plain; charset=ascii');
+        foreach ($extraHeaders as $k => $v) {
+            header($k . ': ' . $v);
+        }
     }
     echo $code;
     exit;
@@ -49,9 +82,12 @@ function vc_relay_text(int $status, string $code, array $extraHeaders = []): nev
 
 function vc_relay_json(int $status, array $payload): never
 {
-    http_response_code($status);
-    header('Date: ' . gmdate('D, d M Y H:i:s') . ' GMT');
-    header('Content-Type: application/json; charset=utf-8');
+    vc_relay_clear_buffers();
+    if (!headers_sent()) {
+        http_response_code($status);
+        header('Date: ' . gmdate('D, d M Y H:i:s') . ' GMT');
+        header('Content-Type: application/json; charset=utf-8');
+    }
     echo json_encode($payload, JSON_UNESCAPED_SLASHES);
     exit;
 }
@@ -234,7 +270,7 @@ function vc_garlic_request(string $method, string $path, string $serviceKey, str
 {
     $url = VC_RELAY_GARLIC_BASE . $path;
     $last = ['ok' => false, 'code' => 0, 'headers' => [], 'body' => '', 'error' => 'not_run'];
-    $maxTries = ($outFile === null) ? 2 : 1;
+    $maxTries = 2;
     for ($attempt = 1; $attempt <= $maxTries; $attempt++) {
         $ch = curl_init($url);
         $respHeaders = [];
@@ -246,8 +282,10 @@ function vc_garlic_request(string $method, string $path, string $serviceKey, str
         if ($outFile === null) {
             $headers[] = 'Accept: application/json';
         }
+        if ($postFields !== null) {
+            $headers[] = 'Expect:';
+        }
         $opts = [
-            CURLOPT_CUSTOMREQUEST => $method,
             CURLOPT_HTTPHEADER => $headers,
             CURLOPT_CONNECTTIMEOUT => min(10, $timeout),
             CURLOPT_TIMEOUT => $timeout,
@@ -265,6 +303,8 @@ function vc_garlic_request(string $method, string $path, string $serviceKey, str
         if ($postFields !== null) {
             $opts[CURLOPT_POST] = true;
             $opts[CURLOPT_POSTFIELDS] = $postFields;
+        } elseif ($method !== 'GET') {
+            $opts[CURLOPT_CUSTOMREQUEST] = $method;
         }
         $outFp = null;
         if ($outFile !== null) {
@@ -273,8 +313,9 @@ function vc_garlic_request(string $method, string $path, string $serviceKey, str
                 curl_close($ch);
                 return ['ok' => false, 'code' => 0, 'headers' => [], 'body' => '', 'error' => 'tmp_open_failed'];
             }
+            // IMPORTANT (PHP 8.4 libcurl): NEVER set CURLOPT_RETURNTRANSFER => false after CURLOPT_FILE,
+            // because PHP's curl extension resets CURLOPT_FILE back to stdout when RETURNTRANSFER is set to false.
             $opts[CURLOPT_FILE] = $outFp;
-            $opts[CURLOPT_RETURNTRANSFER] = false;
         } else {
             $opts[CURLOPT_RETURNTRANSFER] = true;
         }
@@ -285,7 +326,11 @@ function vc_garlic_request(string $method, string $path, string $serviceKey, str
         $errNo = curl_errno($ch);
         curl_close($ch);
         if (is_resource($outFp)) {
+            @fflush($outFp);
             @fclose($outFp);
+        }
+        if ($outFile !== null) {
+            clearstatcache(true, $outFile);
         }
         if ($res === false || $errNo !== 0) {
             $last = ['ok' => false, 'code' => $code, 'headers' => $respHeaders, 'body' => '', 'error' => 'curl_' . $errNo];
@@ -457,6 +502,7 @@ if ($endpoint === 'keys') {
         vc_relay_text(502, 'bad_result');
     }
 
+    vc_relay_clear_buffers();
     http_response_code(200);
     header('Date: ' . gmdate('D, d M Y H:i:s') . ' GMT');
     header('Content-Type: application/octet-stream');
@@ -607,7 +653,7 @@ if ($endpoint === 'crypt') {
         ];
     }
 
-    $sub = vc_garlic_request('POST', '/api/v1/jobs', $cfg['key'], $cfg['install_id'], $fields, 90);
+    $sub = vc_garlic_request('POST', '/api/v1/jobs', $cfg['key'], $cfg['install_id'], $fields, 60);
     @unlink($inPath); // input uploaded; remove immediately
 
     if ($sub['code'] === 429) {
@@ -617,16 +663,19 @@ if ($endpoint === 'crypt') {
         vc_relay_text(422, 'bad_save');
     }
     if (!$sub['ok']) {
+        vc_relay_log_err('crypt_submit_failed', ['op' => $op, 'code' => $sub['code'], 'err' => $sub['error'], 'bytes' => $totalBytes]);
         vc_relay_text(502, 'upstream_failed');
     }
 
     $subJson = json_decode($sub['body'], true);
     $jobId = is_array($subJson) ? trim((string)($subJson['job_id'] ?? '')) : '';
     if ($jobId === '' || !preg_match('/^[A-Za-z0-9_-]{4,128}$/', $jobId)) {
+        vc_relay_log_err('crypt_bad_jobid', ['op' => $op, 'code' => $sub['code']]);
         vc_relay_text(502, 'bad_upstream');
     }
 
-    $deadline = microtime(true) + 240.0;
+    // Stay comfortably under Cloudflare's 100s origin read timeout (HTTP 524) so clients get a clean 504 timeout.
+    $deadline = microtime(true) + 82.0;
     $waited = 0.0;
     $subSt = is_array($subJson) ? strtolower((string)($subJson['status'] ?? '')) : '';
     $done = ($subSt === 'done');
@@ -659,14 +708,18 @@ if ($endpoint === 'crypt') {
         }
     }
     if (!$done) {
+        vc_relay_log_err('crypt_timeout', ['op' => $op, 'waited' => round($waited, 1)]);
         vc_relay_text(504, 'timeout');
     }
 
     $resZipPath = VC_RELAY_TMP_DIR . DIRECTORY_SEPARATOR . 'res_' . $reqId . '.zip';
     $tmpFiles[] = $resZipPath;
 
-    $dl = vc_garlic_request('GET', '/api/v1/jobs/' . rawurlencode($jobId) . '/result', $cfg['key'], $cfg['install_id'], null, 90, $resZipPath);
-    if (!$dl['ok'] || !is_file($resZipPath) || filesize($resZipPath) < 22) {
+    $dl = vc_garlic_request('GET', '/api/v1/jobs/' . rawurlencode($jobId) . '/result', $cfg['key'], $cfg['install_id'], null, 60, $resZipPath);
+    clearstatcache(true, $resZipPath);
+    $dlSize = is_file($resZipPath) ? (int)filesize($resZipPath) : 0;
+    if (!$dl['ok'] || $dlSize < 22) {
+        vc_relay_log_err('crypt_result_failed', ['op' => $op, 'code' => $dl['code'], 'err' => $dl['error'], 'size' => $dlSize]);
         vc_relay_text(502, 'bad_result');
     }
 
@@ -677,13 +730,14 @@ if ($endpoint === 'crypt') {
             @fclose($fh);
         }
         if ($magic !== 'PK') {
+            vc_relay_log_err('crypt_result_not_zip', ['op' => $op, 'size' => $dlSize]);
             vc_relay_text(502, 'bad_result');
         }
-        $size = filesize($resZipPath);
+        vc_relay_clear_buffers();
         http_response_code(200);
         header('Date: ' . gmdate('D, d M Y H:i:s') . ' GMT');
         header('Content-Type: application/zip');
-        header('Content-Length: ' . $size);
+        header('Content-Length: ' . $dlSize);
         readfile($resZipPath);
         exit;
     }
@@ -761,6 +815,7 @@ if ($endpoint === 'crypt') {
         vc_relay_text(502, 'bad_result');
     }
 
+    vc_relay_clear_buffers();
     http_response_code(200);
     header('Date: ' . gmdate('D, d M Y H:i:s') . ' GMT');
     header('Content-Type: application/octet-stream');

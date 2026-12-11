@@ -914,8 +914,9 @@
   const missionName = s => String(s.subtitle || s.file).replace(/^\(Autosave\)\s*/, '');
   // a slot left out of the download because it couldn't be read (state.skipped): its title, else its file's number
   const skippedName = s => s.subtitle ? missionName(s) : s.file.replace(/^sdimg_(SAVEDATA)?/, '');
-  // the steps: a Save Garage from before 1.30.0 has no GarlicSaves sign-in (no state.garlic), so no Sign in step either
-  const stepsOf = st => xboxUI() ? window.SGXboxFlow.steps : st?.garlic ? STEPS : STEPS.filter(([id]) => id !== 'signin');
+  // the steps: when Vice Custom's Priority Relay is active (default on official builds), no GarlicSaves sign-in step is needed
+  const relayPrimary = st => !!(st?.backupService?.available && st?.backupService?.on && st?.backupService?.primary);
+  const stepsOf = st => xboxUI() ? window.SGXboxFlow.steps : (st?.garlic && !relayPrimary(st)) ? STEPS : STEPS.filter(([id]) => id !== 'signin');
   // a step's chip: where you are, out of how many, and what comes next (the steps on the masthead show only numbers on a phone)
   // 1.53.0 (st3): "You are here: Step 2 of 6", Next, and a row of dots, one a step, the done ones lit
   function stepChip(id, st) {
@@ -938,8 +939,8 @@
   const st3Pick = (name, icon = 'pair') => `<ul class="st3-pick" role="list"><li>${ic(icon)}<span data-no-i18n>${name}</span><span class="st3-pick-tag">${ic('check')}<span>Pick this</span></span></li></ul>`;
   const st3Trap = (text, kind = 'caution') => `<p class="st3-trap">${sign(kind)}<span>${text}</span></p>`;
   const st3Time = text => `<p class="st3-time">${ic('time')}<span>${text}</span></p>`;
-  // pairing, downloads, saving edits and sending go through GarlicSaves: without a sign-in the page asks for one first
-  const mustSignIn = st => !!(!st?.localEdit && st?.garlic && !st.garlic.signedIn);
+  // pairing, downloads, saving edits and sending use Vice Custom's Priority Relay by default; only ask for GarlicSaves sign-in when relay is off/unavailable
+  const mustSignIn = st => !!(!st?.localEdit && !relayPrimary(st) && st?.garlic && !st.garlic.signedIn);
 
   // views outside the steps, opened from the masthead, the footer or a Help link; the steps stay as they are under them
   const SIDE = ['credits', 'help', 'usage'];
@@ -1297,7 +1298,11 @@
     const c = st.console;
     const net = st.network;
     const g = st.garlic;
-    const sign = !g ? null : !g.signedIn ? ['wait', 'Not signed in to GarlicSaves'] : g.refused ? ['bad', 'GarlicSaves sign-in refused'] : ['ok', 'Signed in to GarlicSaves'];
+    const sign = !g ? null
+      : relayPrimary(st) && !g.signedIn ? ['ok', 'Priority Relay ready']
+      : !g.signedIn ? ['wait', 'Not signed in to GarlicSaves']
+      : g.refused ? ['bad', 'GarlicSaves sign-in refused']
+      : ['ok', 'Signed in to GarlicSaves'];
     const html = st.localEdit ? [S.offline && !S.restarting ? '<span class="pill"><span class="dot bad"></span><b>Editor service not answering</b></span>' : '',
       '<span class="pill"><span class="dot ok"></span>Editing a file on this computer</span>'].join('') : [
       S.offline && !S.restarting ? '<span class="pill"><span class="dot bad"></span><b>Editor service not answering</b></span>' : '',
@@ -1654,7 +1659,7 @@
   const signinKey = st => {
     const g = st.garlic || {}, s = g.signin || {};
     return [g.signedIn, g.username, g.stored, g.devKey, g.refused, s.status, s.code, s.link, s.error, s.http, S.signinFor, st.console?.host, st.paired, st.hasSession,
-      st.backupService?.available, st.backupService?.on].join(',');
+      st.backupService?.available, st.backupService?.on, st.backupService?.primary].join(',');
   };
 
   const jobBox = kinds => `<div data-job="${kinds}"></div>`;
@@ -2559,14 +2564,13 @@
         : 'These accounts each have a GTA VI save on this PS5.'}</div></div>`;
   }
 
-  // Vice Custom's priority relay (state.backupService): official builds only. When GarlicSaves can't decrypt, encrypt
-  // or re-sign a save, or is slow to start the job (15 s queued while the relay is free), vicecustom.net's priority
-  // relay does it too using our backend Service tier, and the first good result is used. On by default; saved in config.json.
+  // Vice Custom's Priority Relay (state.backupService): official builds use vicecustom.net's priority relay (20 concurrent
+  // save slots + unlimited PPR) FIRST by default with no GarlicSaves sign-in required. On by default; saved in config.json.
   function backupToggle(st) {
     const b = st.backupService;
     if (!b?.available) return '';
-    return `<div class="opt"><label class="toggle small"><input type="checkbox" role="switch" data-act="backup-service" aria-describedby="backup-service-help" ${b.on ? 'checked' : ''}><span class="track" aria-hidden="true"></span> Use Vice Custom’s priority relay if GarlicSaves is down or slow</label>
-        <p class="note" id="backup-service-help">When GarlicSaves’ free queue is slow, busy or down, Vice Custom’s priority relay at vicecustom.net steps in automatically and uses the first good result. The save and its PSN account ID travel over HTTPS, are processed transiently and are deleted immediately. For pairing, downloading and sending back, it also provides priority transfer-key derivation without sending any save.</p></div>`;
+    return `<div class="opt"><label class="toggle small"><input type="checkbox" role="switch" data-act="backup-service" aria-describedby="backup-service-help" ${b.on ? 'checked' : ''}><span class="track" aria-hidden="true"></span> Use Vice Custom’s Priority Relay as default (no GarlicSaves sign-in needed)</label>
+        <p class="note" id="backup-service-help">Uses Vice Custom’s priority relay at vicecustom.net (20 concurrent save slots + unlimited transfer keys) first for pairing, downloading, saving edits and sending back. No GarlicSaves sign-in required; if you also sign in to GarlicSaves, your personal account stays ready as a fallback. Saves travel over HTTPS, are processed transiently and are deleted immediately. Switch off to use your own GarlicSaves account directly.</p></div>`;
   }
 
   // an experimental part of a tab, folded like More guns: open while something in it is picked, or when it was left open
@@ -2626,6 +2630,7 @@
         ${st3Trap('Keep this page open while you sign in.')}
         <div class="row st3-go"><button class="btn primary" data-act="signin">${ic('sign-in', 1)}Sign in to GarlicSaves</button></div>`}
         ${jobBox('signin')}
+        ${st.backupService?.available ? advanced('signinAdvanced', false, backupToggle(st)) : ''}
         <details class="other-save adv st3-fold" data-keep="signinKey" ${S.keep.signinKey ? 'open' : ''}><summary>${ic('chevron-down')}Where your sign-in is kept</summary>
           <div class="adv-body"><p class="note">GarlicSaves gives Vice Custom on this computer a key of its own. Vice Custom keeps it in its data folder, readable only by you, and sends it only to GarlicSaves. It never appears on this page.</p></div></details>
       </div>`;
@@ -2943,7 +2948,7 @@
         <div data-garlic-queue></div>
         <div data-fw-check></div>
         ${advanced('dlAdvanced', S.reuse, `<div class="opt"><label class="toggle small"><input type="checkbox" role="switch" data-reuse-download aria-describedby="reuse-help" ${S.reuse ? 'checked' : ''} ${running() ? 'disabled' : ''}><span class="track" aria-hidden="true"></span> Use an earlier download again if the saves on the PS5 look unchanged</label>
-          <p class="help" id="reuse-help">This skips copying the saves from the PS5. It goes only by the dates and sizes the PS5 reports, so it can’t see saves sent to the PS5 from another computer, another data folder or an older Vice Custom. If you sent saves that way, leave this off: it would give you the older copy.</p></div>`)}
+          <p class="help" id="reuse-help">This skips copying the saves from the PS5. It goes only by the dates and sizes the PS5 reports, so it can’t see saves sent to the PS5 from another computer, another data folder or an older Vice Custom. If you sent saves that way, leave this off: it would give you the older copy.</p></div>${backupToggle(S.state)}`)}
         ${onThisComputer() ? `<div class="st3-other"><p class="st3-other-h">A save from somewhere else, or an earlier download?</p><p class="note olp-d" id="olp-d">A VIctory, Xbox or Whiplash save, a decrypted file, or an earlier download.</p>${localFold()}</div>` : ''}
       </div>`;
   }
@@ -19877,7 +19882,7 @@
     if (a === 'backup-service') {               // saved in data/config.json as backupService (false only)
       const on = b.checked;
       api('/api/backup/settings', {on}).then(v => { if (S.state) S.state.backupService = v; })
-        .catch(e => { b.checked = !on; problemToast(e, {title: PB_SETTING}); }).finally(() => { S.mainKey = ''; renderMain(); });
+        .catch(e => { b.checked = !on; problemToast(e, {title: PB_SETTING}); }).finally(() => { renderStatus(); renderRoute(); S.mainKey = ''; renderMain(); });
       return;
     }
     if (a === 'update-auto') {                  // saved in data/config.json as autoUpdate

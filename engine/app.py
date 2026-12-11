@@ -65,7 +65,7 @@ elif os.name == 'nt':
     GT_DIR = Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
 else:
     GT_DIR = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'garlic-transfer'
-VERSION = '1.1.33'
+VERSION = '1.1.34'
 PORT = int(os.environ.get('SAVEGARAGE_PORT', '7283'))          # 7283 spells SAVE on a phone keypad
 # The UI listens on this computer only unless SAVEGARAGE_HOST says otherwise. SAVEGARAGE_ALLOW lists the client
 # networks that may use the UI and API (default: this computer). The Host and Origin checks below also accept
@@ -238,10 +238,13 @@ def backup_on():
 
 def crypto_failover(op, phase, error):
     """FailoverGarlic's notify: a line in the job log each time the fallback steps in for GarlicSaves, and, when it is
-    Save Garage's backup service, the step marked in state.job.backup so the page can say so. No save content: the
+    Vice Custom's priority relay, the step marked in state.job.backup so the page can say so. No save content: the
     operation, the reason GarlicSaves gave (its type and HTTP status) and the fallback's error text, scrubbed by log."""
     service = getattr(W.fallback, 'SERVICE', 'the worker')
     refused = error.error if isinstance(error, garlic.ResultRefused) else None
+    if phase == 'primary_start':
+        log('Using %s for %s' % (service, op))
+        return
     if phase == 'start' and isinstance(refused, DamagedCopy):
         log('GarlicSaves sent back a damaged copy (%s), so %s is decrypting it' % (refused, service))
     elif phase == 'start' and refused is not None:
@@ -283,20 +286,28 @@ def crypto_failover(op, phase, error):
 
 BACKUP = _backup_service() if _CRYPTO_FALLBACK is None else None
 _FALLBACK = _CRYPTO_FALLBACK or BACKUP
-W = (garlic.FailoverGarlic(G, _FALLBACK, allowed=backup_on if _FALLBACK is BACKUP else None, notify=crypto_failover)
+W = (garlic.FailoverGarlic(G, _FALLBACK, allowed=backup_on if _FALLBACK is BACKUP else None, notify=crypto_failover,
+                           prefer_fallback=(_FALLBACK is BACKUP))
      if _FALLBACK is not None else G)
 
 
+def relay_active():
+    """Whether Vice Custom's priority relay at vicecustom.net is available and enabled (default primary backend; no
+    GarlicSaves sign-in required)."""
+    return BACKUP is not None and backup_on()
+
+
 def backup_state():
-    """state.backupService for the page (docs/API.md): whether this build has Save Garage's backup service (an official
-    build without a worker of the user's own) and whether the user lets it step in."""
-    return {'available': BACKUP is not None, 'on': backup_on()}
+    """state.backupService for the page (docs/API.md): whether this build has Vice Custom's priority relay, whether the
+    user has it turned on, and whether it is acting as the primary default (no GarlicSaves sign-in needed)."""
+    return {'available': BACKUP is not None, 'on': backup_on(), 'primary': relay_active()}
 
 
 def backend_reachable():
-    """Whether a download or a decrypt can go ahead: GarlicSaves is reachable, or a worker on the user's own console
-    can do the whole flow (its transfer keys and its crypto) in its place. Without a crypto-capable worker this is just
-    G.reachable(), so a GarlicSaves outage blocks exactly as before."""
+    """Whether a download or a decrypt can go ahead: Vice Custom's priority relay (when active), GarlicSaves, or a
+    worker on the user's own console."""
+    if relay_active() and BACKUP.status() not in ('down', 'off', 'unknown'):
+        return True
     return G.reachable() or (_CRYPTO_FALLBACK is not None and _CRYPTO_FALLBACK.reachable())
 
 
@@ -461,8 +472,10 @@ def key_progress(info):
 
 def relay():
     if RELAY['r'] is None:
+        prefer = getattr(LOCAL_WORKER, 'SERVICE', '') == 'the Vice Custom relay'
         RELAY['r'] = garlic.OracleRelay(G, key_line, wait=KEY_WAIT, local=LOCAL_WORKER,
-                                        local_allowed=key_backup_allowed, on_key_progress=key_progress)
+                                        local_allowed=key_backup_allowed, on_key_progress=key_progress,
+                                        prefer_local=prefer)
     return RELAY['r']
 
 
@@ -4917,15 +4930,15 @@ def enc_root():
 
 
 def enc_crypto_ready():
-    """Whether an encrypted save can be decrypted and encrypted now: a GarlicSaves sign-in, or a local worker that does
-    the save crypto (an official build with the codec keys). state.encryptedCrypto for the page."""
-    return bool(G.key) or _CRYPTO_FALLBACK is not None
+    """Whether an encrypted save can be decrypted and encrypted now: Vice Custom's priority relay, a GarlicSaves
+    sign-in, or a local worker that does the save crypto. state.encryptedCrypto for the page."""
+    return relay_active() or bool(G.key) or _CRYPTO_FALLBACK is not None
 
 
 def enc_backend():
-    """What decrypts and encrypts an encrypted save: W with a sign-in (GarlicSaves, with the local worker stepping in when
-    GarlicSaves is busy or down), else the local worker on its own, else Fail('not_signed_in')."""
-    if G.key:
+    """What decrypts and encrypts an encrypted save: W when the priority relay is active or the user signed in to
+    GarlicSaves, else the local worker on its own, else Fail('not_signed_in')."""
+    if relay_active() or G.key:
         return W
     if _CRYPTO_FALLBACK is not None:
         return _CRYPTO_FALLBACK
@@ -5757,7 +5770,7 @@ class H(BaseHTTPRequestHandler):
             if urlsplit(self.path).path == '/api/recover-slot':
                 if STATE.get('localEdit'):
                     raise Fail('selection_changed')
-                if not G.key:
+                if not G.key and not relay_active():
                     raise Fail('not_signed_in')
                 if self.headers.get_content_type() != 'application/octet-stream' or not 0 < n <= MAX_RECOVERY:
                     raise Fail('invalid_recovery_file')
@@ -5966,7 +5979,7 @@ class H(BaseHTTPRequestHandler):
                 _select_console(c)
                 return self._send(200, {'found': True, 'state': public_state()})
             if path == '/api/network':
-                ok = G.reachable()
+                ok = (relay_active() and BACKUP.status() not in ('down', 'off', 'unknown')) or G.reachable()
                 with LOCK:
                     STATE['network'] = {'ok': ok, 'proxy': bool(G.proxy)}
                 return self._send(200, STATE['network'])
@@ -6043,7 +6056,7 @@ class H(BaseHTTPRequestHandler):
             if path == '/api/pair/forget':
                 forget_pairing()
                 return self._send(200, public_state())
-            if not STATE.get('localEdit') and path in NEEDS_SIGNIN and not G.key:
+            if not STATE.get('localEdit') and path in NEEDS_SIGNIN and not G.key and not relay_active():
                 raise Fail('not_signed_in')
             if path == '/api/pair':
                 return self._send(200, {'job': start_job('pair', job_pair)})
