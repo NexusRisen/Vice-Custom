@@ -203,6 +203,8 @@
     save_teleport_water: 'That point is water, with no walkable ground, so the position is left alone.',
     save_teleport_no_ground: 'There is no walkable ground at that point, so the position is left alone.',
     save_teleport_below_ground: 'The height asked for is under the walkable ground there, so the position is left alone.',
+    save_npcswap_no_player: 'This save has a zeroed PlayerPed record (no active player spawned yet), so NPC Swap is unavailable for this slot.',
+    save_bad_model: 'That ped model name or 8-hex hash isn’t valid for NPC Swap.',
     save_attributes_layout: 'This character’s attributes don’t have the 37 values Vice Custom expects, so they are left alone.',
     save_relationship_locked: 'The game has locked the relationship at this point in the story, so it can’t be changed.',
     save_relationship_disabled: 'The game has switched the relationship off at this point in the story, so it can’t be changed.',
@@ -5249,6 +5251,13 @@
         stockStem: stem && Array.isArray(six.stock) && six.stock.includes(stem) ? stem : '',
       } : null;
     }
+    if (kind === 'ped') {
+      const sx = six?.peds?.[key];
+      return sx ? {
+        from: 'six',
+        src: {url: `/api/models3d/file?f=${encodeURIComponent(sx[0])}`, size: sx[1] || 0, meshopt: /^(?:peds|street_peds)\//.test(sx[0])},
+      } : null;
+    }
     return null;
   }
   // a garment's name and slot, the text alternative of its model
@@ -5302,7 +5311,7 @@
     d.setAttribute('aria-describedby', 'm3d-sub m3d-keys');
     const veh = (r.from === 'assets' || r.from === 'six') && kind === 'vehicle';
     const wearable = kind === 'garment' && (r.from === 'assets' || r.from === 'six') && r.item && !!w3dChar(r.who);
-    let turning = kind === 'garment' && motionOK(), wear = wearable && info.wear === '1';
+    let turning = (kind === 'garment' || kind === 'ped') && motionOK(), wear = wearable && info.wear === '1';
     const gv = veh ? r.garage : null;
     const configs = gv ? Object.keys(gv.configs) : veh ? Object.keys(r.configs || {}) : [];
     // a game configuration look opens on its own configuration (info.config, data-config on its 3D button)
@@ -5326,7 +5335,7 @@
         <button type="button" class="btn small quiet" data-m3d="in" disabled>${ic('plus')}Zoom in</button>
         <button type="button" class="btn small quiet" data-m3d="out" disabled>${ic('minus')}Zoom out</button>
         <button type="button" class="btn small quiet" data-m3d="reset" disabled>${ic('refresh')}Reset view</button>
-        ${kind === 'garment' ? `<button type="button" class="btn small quiet" data-m3d="spin" aria-pressed="false" disabled>Turntable</button>` : ''}
+        ${kind === 'garment' || kind === 'ped' ? `<button type="button" class="btn small quiet" data-m3d="spin" aria-pressed="false" disabled>Turntable</button>` : ''}
       </div>
       ${wearable ? `<div class="m3d-opts"><label class="toggle small"><input type="checkbox" role="switch" data-m3d-wear disabled${wear ? ' checked' : ''}><span class="track" aria-hidden="true"></span> ${esc(T(`On ${whoName(r.who)}`))}</label></div>` : ''}
       ${veh && (r.paint?.length || gv || r.from === 'six') ? `<div class="m3d-opts"><label class="m3d-opt">Paint colour <input type="color" value="${esc(gv?.configs[gvFirst]?.paint || '#b01818')}" data-m3d-paint disabled></label>` : veh && configs.length ? '<div class="m3d-opts">' : ''}${veh && configs.length ? `<label class="m3d-opt">Configuration <select data-m3d-config disabled>${gv ? '' : '<option value="">Standard</option>'}${configs.map(c => `<option value="${esc(c)}" data-no-i18n${c === gvFirst ? ' selected' : ''}>${esc(c)}${gv?.configs[c].emergency ? ' · ' + esc(T('Police or emergency')) : ''}</option>`).join('')}</select></label>` : ''}${veh && (r.paint?.length || gv || r.from === 'six' || configs.length) ? '</div>' : ''}
@@ -6994,6 +7003,7 @@
       ['outfits', 'Saved outfits', 'hanger', 'Ready-made and story outfits', outfitAvail ? `${nf.format(outfitAvail)} outfits` : '', outfitStaged],
       ['editor', 'Outfit editor', 'sliders', 'Build and share custom 3D outfits', edCount ? `${edCount} slots` : '', edStaged],
       ['barber', 'Barber & Hair', 'scissors', 'Hairstyles, beards and magazine styles', '', bbStaged(s.file, who) + msStaged(s.file, who)],
+      ['npcswap', 'NPC Swap', 'user', 'Swap Lucia or Jason to any GTA VI NPC or wildlife', window.VCNpcSwap?.state?.catalog?.count ? `${nf.format(window.VCNpcSwap.state.catalog.count)} peds` : '2,500+ peds', d.world?.npcswap ? 1 : 0],
       ['tools', 'Tools & fixes', 'wrench', 'Story hair, item codes and shop fixes', tools.avail ? `${nf.format(tools.avail)} tools` : '', tools.staged],
     ];
     return `<nav class="ga-tabs wd-tabs wd3-tabs vc-wd-tabs" role="tablist" aria-label="Wardrobe sections">${tabs.map(([id, label, icon, line, count, staged]) => `
@@ -7099,18 +7109,25 @@
   // outfit slots, size) come last, under "Space in this save"; the counts' own warnings (too big for the Autosave, too
   // many slots) show at the top while they apply. 1.53.1: the Experimental options switch is a bar at the top, under the
   // title, as in the Garage and Guns (it was at the end of the section before)
+  function wdNpcSwapStage(s) {
+    const d = draftOf(s.file);
+    const can3d = !!(S.models3d?.six?.on);
+    if (!window.VCNpcSwap) return '<div class="group"><p class="note">NPC Swap module didn’t load. Reload the page and try again.</p></div>';
+    return wd3Intro('user', 'Swap the active player model (Lucia or Jason) to any of 2,500+ verified GTA VI story NPCs, street peds, creatures, wildlife, or a custom hash.')
+      + window.VCNpcSwap.render({slot: s, world: S.world[s.file], draftEdit: d.world?.npcswap, can3d, ic});
+  }
   function panelWardrobe(s) {
     const X = wdIndex(), R = S.items[s.file], W = S.wd;
     if (!X || !R) return loading('Reading this save…');
     const who = W.who, c = wdChar(s.file, who);
-    const sub = ['clothing', 'weapons', 'outfits', 'editor', 'barber', 'tools'].includes(W.sub) ? W.sub : 'clothing';
+    const sub = ['clothing', 'weapons', 'outfits', 'editor', 'barber', 'npcswap', 'tools'].includes(W.sub) ? W.sub : 'clothing';
     const head = `<header class="vc-studio-banner vc-wd-banner">
         <div class="vc-sb-main">
           <div class="vc-sb-title"><h2>Wardrobe &amp; Gear</h2>${riskTag('caution')}</div>
           <p class="vc-sb-lead">Unlock clothes, outfits, hairstyles, tattoos and gun gear for Lucia and Jason. Everything stays in your draft until you save.</p>
           ${wd3Fold('wd3-about', 'How wardrobe unlocks work', `<p>Adds clothing in every colour, piercings, phone mods, weapons, editions and weapon parts to Lucia’s or Jason’s inventory. It leaves out hair, makeup and tattoos, because the game’s own shops (barber, salon, tattoo parlour) manage those, and filling them in breaks the shops. Add those one at a time from their lists if you want them. Everything listed was seen in a save, most of it only in saves another tool had edited, so the game may drop some items. Nothing a character has already is added again, and nothing is worn or fitted: do that in the game. Tested on a PS5 for clothing: it shows in the wardrobe once the save loads. Not checked yet: the other items, and whether everything stays after the game saves and loads again.</p>`, 'wd3-about')}
         </div>
-        ${sub === 'editor' && c && !c.problem ? '' : `<div class="vc-sb-right">${wd3Who(s, who, true)}</div>`}
+        ${(sub === 'editor' || sub === 'npcswap') && c && !c.problem ? '' : `<div class="vc-sb-right">${wd3Who(s, who, true)}</div>`}
       </header>`;
     if (!c || c.problem) return head + `<div class="callout danger">${esc(ERR['save_' + (c?.problem || 'items_layout')] || ERR.save_items_layout)}</div>` + wdFixInventory(s, who);
     const gunsHere = [...wdGuns(s.file, who)].filter(g => (X.fits[g] || []).length).sort((a, b) => (X.byId.get(a)?.name || a).localeCompare(X.byId.get(b)?.name || b));
@@ -7120,6 +7137,7 @@
       : sub === 'editor' ? `<div class="group wd-stage-card">${oeMain(s, who)}</div>`
       : sub === 'tools' ? wdToolsStage(s, who)
       : sub === 'barber' ? `<div class="wd-barber">${wdBarberStage(s, who)}</div>`
+      : sub === 'npcswap' ? wdNpcSwapStage(s)
       : wdClothingStage(s, gunsHere);
     return head + wdSubTabs(s, gunsHere, sub) + wdExpPanel()
       + `<div class="wd3-sum-warn" id="wd3-sum-warn" aria-live="polite">${wdSummary(s, true)}</div>`
@@ -8180,7 +8198,7 @@
       const tabsEl = $('.wd-tabs');
       if (tabsEl && WDX) {
         const who = S.wd.who, gunsHere = [...wdGuns(s.file, who)].filter(g => (WDX.fits[g] || []).length);
-        const sub = ['clothing', 'weapons', 'outfits', 'editor', 'barber', 'tools'].includes(S.wd.sub) ? S.wd.sub : 'clothing';
+        const sub = ['clothing', 'weapons', 'outfits', 'editor', 'barber', 'npcswap', 'tools'].includes(S.wd.sub) ? S.wd.sub : 'clothing';
         tabsEl.outerHTML = wdSubTabs(s, gunsHere, sub);
       }
     }
@@ -18158,6 +18176,27 @@
     return `${banner}${kpis}${hero}${risk}${setBlock}${awardsBlock}${notBlock}`;
   }
 
+  function ensureNpcSwapData(file) {
+    if (!file) return;
+    if (window.VCNpcSwap) {
+      window.VCNpcSwap.loadCatalog(api, () => {
+        if (S.slot === file && S.tab === 'wardrobe' && S.wd.sub === 'npcswap') wdRender(true);
+      });
+    }
+    if (!S.world[file] && !S.worldBusy?.[file]) {
+      (S.worldBusy ??= {})[file] = true;
+      api('/api/world?file=' + encodeURIComponent(file))
+        .then(r => { S.world[file] = r; })
+        .catch(e => { S.world[file] = {failed: e.code || 'request_failed'}; })
+        .finally(() => {
+          delete S.worldBusy[file];
+          if (S.slot === file && viewFor(S.state) === 'edit') {
+            if (S.tab === 'world' || S.tab === 'teleport' || (S.tab === 'wardrobe' && S.wd.sub === 'npcswap')) { S.mainKey = ''; renderMain(); }
+          }
+        });
+    }
+  }
+
   // ---- after the edit view renders: load what it needs
   async function afterEdit() {
     const s = slotOf(S.slot);
@@ -18170,7 +18209,7 @@
         delete S.worldBusy[file];
         const panelEl = $('#panel');
         if (S.slot === file && viewFor(S.state) === 'edit') {
-          if (S.tab === 'world' || S.tab === 'teleport') { S.mainKey = ''; renderMain(); }
+          if (S.tab === 'world' || S.tab === 'teleport' || (S.tab === 'wardrobe' && S.wd.sub === 'npcswap')) { S.mainKey = ''; renderMain(); }
           else if (panelEl && S.tab === 'overview') panelEl.innerHTML = panelOverview(slotOf(file));   // only the cards: the page keeps its focus
         }
       }
@@ -18186,6 +18225,7 @@
       gmLoad();
       oaLoad();
       m3dLoad();
+      if (S.wd.sub === 'npcswap') ensureNpcSwapData(file);
       if (!S.catalog || !S.items[file]) {      // the catalogue once, then what this save has
         if (!S.catalog) { try { S.catalog = await api('/api/items/catalog'); } catch (e) { S.catalog = {failed: e.code || 'request_failed'}; } }
         if (!S.items[file]) { try { S.items[file] = await api('/api/items?file=' + encodeURIComponent(file)); } catch (e) { S.items[file] = {failed: e.code || 'request_failed'}; }
@@ -18243,8 +18283,8 @@
     const n = {money: Object.keys(d.money).length, ammo: Object.keys(d.ammo).length + gunCount(d.guns) + consCount(d.missingAmmo) + consCount(d.consumables), consumables: consCount(d.consumables), stats: 0, all: 0};
     const feat = new Set((S.detail[S.slot]?.featured || []).flatMap(f => f.entries.map(e => `${e.group}:${e.row}`)));
     const stunt = S.stuntKeys[S.slot] || new Set();
-    n.completion = compCount(d.completion, S.slot); n.world = worldCount(d.world) - (d.world?.teleport ? 1 : 0); n.teleport = d.world?.teleport ? 1 : 0; n.data = Object.keys(d.raw || {}).length; n.wardrobe = wdCount(d.items) + rmCount(d.removeItems) + rcCount(d.removeClothes) + ofCount(d.outfits) + eqCount(d.equip) + oeCount(d.outfitEditor) + (d.fixVariants ? 1 : 0) + fiCount(d.fixInventory); n.garage = gaCount(d.garage);
-    n.wardrobe += shCount(d.storyHair) + ttCount(d.tattoos) + bbCount(d.barber) + msCount(d.magazineStyles);   // storyhair, tattoos, barber, and magazine styles
+    n.completion = compCount(d.completion, S.slot); n.world = worldCount(d.world) - (d.world?.teleport ? 1 : 0) - (d.world?.npcswap ? 1 : 0); n.teleport = d.world?.teleport ? 1 : 0; n.data = Object.keys(d.raw || {}).length; n.wardrobe = wdCount(d.items) + rmCount(d.removeItems) + rcCount(d.removeClothes) + ofCount(d.outfits) + eqCount(d.equip) + oeCount(d.outfitEditor) + (d.fixVariants ? 1 : 0) + fiCount(d.fixInventory); n.garage = gaCount(d.garage);
+    n.wardrobe += shCount(d.storyHair) + ttCount(d.tattoos) + bbCount(d.barber) + msCount(d.magazineStyles) + (d.world?.npcswap ? 1 : 0);   // storyhair, tattoos, barber, magazine styles, and NPC swap
     n['world-lucia'] = worldWho(d.world, 'lucia'); n['world-jason'] = worldWho(d.world, 'jason');   // the Lucia and Jason columns (1.53.0)
     for (const k of Object.keys(d.stats)) n[stunt.has(k) ? 'completion' : feat.has(k) ? 'stats' : 'all']++;
     for (const el of $$('[data-count]')) el.textContent = n[el.dataset.count] || '';
@@ -18738,7 +18778,7 @@
     fixInventory: 'Wardrobe and gear', storyHair: 'Wardrobe and gear', tattoos: 'Wardrobe and gear', barber: 'Barber', magazineStyles: 'Magazine styles', fixVariants: 'Weapon variants', consumables: 'Consumables',
     missingAmmo: 'Ammo', ammo: 'Ammo', money: 'Money', stats: 'Stats', raw: 'Save data', outfits: 'Saved outfits',
     outfitEditor: 'Outfit editor', equip: 'Equip item by hash', 'completion.missedEvents': 'Missed events',
-    'completion.storyFixes': 'Story fixes', 'completion.hideoutWatches': 'Hideout watch repair', 'completion.heistPrep': 'Heist prep', 'world.radio': 'Radio tracks & stations', 'world.contacts': 'Phone contacts', 'world.phone': 'Phone customization', 'world.worldstate': 'World resets & unlocks', 'completion.cheats': 'Cheats', 'completion.sidemissions': 'Record optional tasks', 'world.teleport': 'Teleport', 'world.fog': 'Map',
+    'completion.storyFixes': 'Story fixes', 'completion.hideoutWatches': 'Hideout watch repair', 'completion.heistPrep': 'Heist prep', 'world.radio': 'Radio tracks & stations', 'world.contacts': 'Phone contacts', 'world.phone': 'Phone customization', 'world.worldstate': 'World resets & unlocks', 'world.npcswap': 'NPC Swap', 'completion.cheats': 'Cheats', 'completion.sidemissions': 'Record optional tasks', 'world.teleport': 'Teleport', 'world.fog': 'Map',
     'world.levels': 'Strength, cardio and focus', 'world.growth': 'Health, stamina, melee and focus bars'};
   function badRequestMessage(part, field) {
     const p = String(part);
@@ -18829,6 +18869,7 @@
     ['Tattoos', [W_EDIT, W_WD, 'Clothing & style'], 'tattoo tattoos tattoo parlour ink wreath significant other owned worn', {tab: 'wardrobe', wd: 'clothing', cat: 'tattoos'}],
     ['Tools & hair', [W_EDIT, W_WD], 'tools hair salon', {tab: 'wardrobe', wd: 'tools'}],
     ['Barber', [W_EDIT, W_WD], 'barber hair hairstyle haircut colour color dye beard stubble goatee brows lashes wig tourist trap buzz cut mullet faux hawk', {tab: 'wardrobe', wd: 'barber'}],
+    ['NPC Swap (Play as any NPC or animal)', [W_EDIT, W_WD], 'npc swap character swap ped model alligator animal wildlife story cast mandy vicki cal raul boobie brian alien demon player_lucia player_jason hash', {tab: 'wardrobe', wd: 'npcswap'}],
     ['Magazine beards & hairstyles (WAiNK unlocks)', [W_EDIT, W_WD, 'Barber'], 'magazine waink scan beard beards mutton chops lumberjack van dyke goatee hipster cowboy horseshoe mustache hairstyles makeup unlock', {tab: 'wardrobe', wd: 'barber', find: 'Magazine beards'}],
     ['Story hairstyles', [W_EDIT, W_WD, 'Tools & hair'], 'hair hairstyle chapter 2 braid ponytail lucia', {tab: 'wardrobe', wd: 'tools', find: 'Story hairstyles'}],
     ['Fix Lucia’s look after a story hairstyle', [W_EDIT, W_WD, 'Tools & hair'], 'piercings look fix', {tab: 'wardrobe', wd: 'tools', find: 'Fix Lucia’s look after a story hairstyle'}],
@@ -20044,6 +20085,12 @@
           : w.teleport.custom ? xyz({x: w.teleport.custom.x, y: w.teleport.custom.y, z: w.teleport.custom.z + (now?.teleport?.lift ?? 1)})
           : w.teleport.marker ? (r => r ? xyz(r) : `${nf2.format(w.teleport.marker.x)}, ${nf2.format(w.teleport.marker.y)}`)(S.tpx?.[s.file]?.mode === 'marker' && S.tpx[s.file].res)
           : (x => x ? tpFull(x) : w.teleport.spot)(now?.teleport?.spots?.find(x => x.id === w.teleport.spot))},
+      w.npcswap && (() => {
+        const info = window.VCNpcSwap?.describeEdit(w.npcswap);
+        const cur = now?.npcswap?.pedInfo?.label || (now?.npcswap?.pedHash ? '0x' + now.npcswap.pedHash.toUpperCase() : '');
+        const mode = info && !info.restore && !info.syncSpawn ? ` (PlayerPed only, keep ${info.keepCharacter === 'jason' ? 'Jason' : 'Lucia'})` : '';
+        return {label: 'NPC Swap (Player model)', value: cur, newValue: (info ? info.label : String(w.npcswap.restore || w.npcswap.model || '')) + mode};
+      })(),
       ...['lucia', 'jason'].flatMap(k => {
         const e = w[k], c = who(k), name = c?.name || (k === 'lucia' ? 'Lucia' : 'Jason');
         return !e ? [] : [e.meter && {label: `Special meter (${name})`, value: c?.meter ?? '', newValue: P?.meterFull ?? 100},
@@ -21042,8 +21089,10 @@
       if (a === 'wd-who') { W.who = b.dataset.who; W.limit = WD_PAGE; W.q = ''; W.partKind = ''; wdRender(true); return; }
       if (a === 'wd-sub') {
         const sub = b.dataset.sub;
-        if (['clothing', 'weapons', 'outfits', 'editor', 'barber', 'tools'].includes(sub)) {
-          W.sub = sub; W.limit = WD_PAGE; wdRender(true); $(`#wd-tab-${sub}`)?.focus({preventScroll: true});
+        if (['clothing', 'weapons', 'outfits', 'editor', 'barber', 'npcswap', 'tools'].includes(sub)) {
+          W.sub = sub; W.limit = WD_PAGE;
+          if (sub === 'npcswap') ensureNpcSwapData(s.file);
+          wdRender(true); $(`#wd-tab-${sub}`)?.focus({preventScroll: true});
         }
         return;
       }
@@ -21108,6 +21157,46 @@
       }
       if (a === 'wd-clear-all') { drop(x => x.owner === b.dataset.who); if (d.outfits) delete d.outfits[b.dataset.who]; }
       wdRender(true);
+      return;
+    }
+    if (a.startsWith('npc-') && window.VCNpcSwap) {
+      const s = slotOf(S.slot), NS = window.VCNpcSwap;
+      if (!s) return;
+      const d = draftOf(s.file), ns = S.world[s.file]?.npcswap;
+      const stageModel = (rawModel) => {
+        const res = NS.resolveLocal(rawModel);
+        if (!res || res.error) return;
+        const isVan = res.id === 'd058819f' || res.id === '072b3ff4';
+        const sync = isVan ? true : NS.state.syncSpawn;
+        const keep = sync ? '' : (NS.state.keepCharacter || ns?.protagonist || 'lucia');
+        if (ns && !ns.problem && ns.pedHash === res.id && (sync ? ns.synced : (!ns.hasSpawn || ns.spawnHash === (keep === 'jason' ? '072b3ff4' : 'd058819f')))) {
+          delete d.world.npcswap;
+        } else if (isVan) {
+          d.world.npcswap = {restore: res.id === '072b3ff4' ? 'jason' : 'lucia'};
+        } else {
+          d.world.npcswap = sync ? {model: res.name || res.id, syncSpawn: true} : {model: res.name || res.id, syncSpawn: false, keepCharacter: keep};
+        }
+        wdRender(true);
+      };
+      if (a === 'npc-pick') { stageModel(b.dataset.model); return; }
+      if (a === 'npc-restore') {
+        const who = b.dataset.who === 'jason' ? 'jason' : 'lucia';
+        const hx = who === 'jason' ? '072b3ff4' : 'd058819f';
+        if (ns && !ns.problem && ns.pedHash === hx && ns.synced) delete d.world.npcswap;
+        else d.world.npcswap = {restore: who};
+        wdRender(true);
+        return;
+      }
+      if (a === 'npc-clear') { delete d.world.npcswap; wdRender(true); return; }
+      if (a === 'npc-apply-custom') { stageModel(NS.state.custom); return; }
+      if (a === 'npc-cat') {
+        NS.state.cat = b.dataset.cat || 'featured';
+        NS.state.limit = NS.PAGE_STEP;
+        wdRender(true);
+        $(`[data-act="npc-cat"][data-cat="${CSS.escape(NS.state.cat)}"]`)?.focus({preventScroll: true});
+        return;
+      }
+      if (a === 'npc-more') { NS.state.limit += NS.PAGE_STEP; wdRender(true); return; }
       return;
     }
     if (a.startsWith('ge-')) { geAct(b); return; }   // the Garage's 3D editor
@@ -21826,6 +21915,18 @@
   document.addEventListener('input', e => {
     if (e.target?.matches?.('[data-vc-tip-input]')) { vcTipState.amt = e.target.value; vcSyncTipStudio(e.target.closest('.vc-tip-studio')); return; }
     const el = e.target;
+    if (el.hasAttribute?.('data-npc-custom')) { window.VCNpcSwap?.updateCustomInput(el); return; }
+    if (el.hasAttribute?.('data-npc-search') && window.VCNpcSwap) {
+      clearTimeout(oeTimer);
+      oeTimer = setTimeout(() => {
+        const NS = window.VCNpcSwap;
+        NS.state.q = el.value; NS.state.limit = NS.PAGE_STEP;
+        const pos = el.selectionStart;
+        wdRender(true);
+        const n = $('[data-npc-search]'); if (n) { n.focus({preventScroll: true}); try { n.setSelectionRange(pos, pos); } catch {} }
+      }, 180);
+      return;
+    }
     if (el.dataset?.eqQ !== undefined) {
       clearTimeout(oeTimer);
       oeTimer = setTimeout(() => { EQ.q = el.value; const pos = el.selectionStart; wdRender(true);
@@ -21857,6 +21958,22 @@
   });
   document.addEventListener('change', e => {
     const el = e.target;
+    if ((el.hasAttribute('data-npc-sync') || el.hasAttribute('data-npc-keep')) && window.VCNpcSwap) {
+      const NS = window.VCNpcSwap, s = slotOf(S.slot);
+      if (el.hasAttribute('data-npc-sync')) NS.state.syncSpawn = el.value === '1';
+      else NS.state.keepCharacter = el.value === 'jason' ? 'jason' : 'lucia';
+      if (s) {
+        const d = draftOf(s.file), cur = d.world?.npcswap, ns = S.world[s.file]?.npcswap;
+        if (cur && !cur.restore) {
+          const keep = NS.state.keepCharacter || ns?.protagonist || 'lucia';
+          d.world.npcswap = NS.state.syncSpawn
+            ? {model: cur.model, syncSpawn: true}
+            : {model: cur.model, syncSpawn: false, keepCharacter: keep};
+        }
+        wdRender(true);
+      }
+      return;
+    }
     if (el.hasAttribute('data-ge-radio')) {
       const s = slotOf(S.slot), G = s && S.garage[s.file], guid = el.dataset.geRadio, st = el.value;
       if (s && G && guid && /^[0-9a-f]{8}$/.test(st)) {

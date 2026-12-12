@@ -8864,3 +8864,293 @@ p, li, h1, h2, h3, h4, .task, .task-d, .task-t, .vc-boost-d, .wd3-view, .mg3-car
   from { opacity: 0; transform: translateX(-50%) translateY(10px); }
   to { opacity: 1; transform: translateX(-50%) translateY(0); }
 }
+
+/* ==========================================================================
+   NPC / Player Model Swap (Wardrobe & outfits -> NPC Swap)
+   ========================================================================== */
+.vc-npc-wrap {
+  display: grid;
+  gap: 16px;
+}
+.vc-npc-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 20px;
+  border-radius: 18px;
+  background:
+    radial-gradient(420px 180px at 0% 0%, rgba(255, 79, 154, 0.14), transparent 72%),
+    radial-gradient(360px 160px at 100% 100%, rgba(38, 230, 216, 0.12), transparent 72%),
+    linear-gradient(158deg, rgba(20, 28, 52, 0.92), rgba(10, 14, 28, 0.96));
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 18px 40px -20px rgba(0, 0, 0, 0.85);
+}
+.vc-npc-hero-main {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  flex: 1 1 320px;
+}
+.vc-npc-hero-info {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+}
+.vc-npc-hero-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.vc-npc-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: #dbe7ff;
+}
+.vc-npc-pill.is-vanilla, .vc-npc-pill.is-ok {
+  background: rgba(62, 232, 139, 0.14);
+  border-color: rgba(62, 232, 139, 0.42);
+  color: #8bf7be;
+}
+.vc-npc-pill.is-swapped {
+  background: rgba(255, 79, 154, 0.18);
+  border-color: rgba(255, 79, 154, 0.50);
+  color: #ffb8d8;
+}
+.vc-npc-pill.is-warn {
+  background: rgba(255, 180, 67, 0.16);
+  border-color: rgba(255, 180, 67, 0.46);
+  color: #ffd996;
+}
+.vc-npc-pill.is-pending {
+  background: rgba(38, 230, 216, 0.18);
+  border-color: rgba(38, 230, 216, 0.55);
+  color: #84faf2;
+}
+.vc-npc-hero-title {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #fff;
+  line-height: 1.25;
+}
+.vc-npc-meta {
+  display: grid;
+  gap: 3px;
+  font-size: 0.80rem;
+  color: #a9bbd8;
+}
+.vc-npc-meta code {
+  font-size: 0.78rem;
+  color: #d9e7ff;
+}
+.vc-npc-hero-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.vc-npc-av {
+  position: relative;
+  width: 60px;
+  height: 60px;
+  border-radius: 14px;
+  overflow: hidden;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(155deg, rgba(32, 44, 78, 0.9), rgba(12, 17, 32, 0.96));
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.vc-npc-av img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.vc-npc-av-fb {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: #8fb4e8;
+  letter-spacing: 0.04em;
+}
+.vc-npc-mode,
+.vc-npc-custom {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 15px;
+  background: rgba(11, 16, 30, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+}
+.vc-npc-mode-row {
+  display: grid;
+  gap: 8px;
+}
+.vc-npc-mode-lbl {
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #8fb4e8;
+}
+.vc-npc-radio {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 0.86rem;
+  color: #dbe7ff;
+  cursor: pointer;
+}
+.vc-npc-keep {
+  margin-inline-start: 6px;
+  padding: 3px 8px;
+  font-size: 0.82rem;
+}
+.vc-npc-custom-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.vc-npc-input {
+  flex: 1 1 280px;
+  min-width: 0;
+  padding: 9px 12px;
+  font-size: 0.88rem;
+  color: #fff;
+}
+.vc-npc-custom-hint {
+  font-size: 0.80rem;
+  color: #9cb2d4;
+}
+.vc-npc-custom-hint.is-ok { color: #84faf2; }
+.vc-npc-custom-hint.is-err { color: #ff8fb8; }
+.vc-npc-catalog {
+  display: grid;
+  gap: 14px;
+}
+.vc-npc-toolbar {
+  display: grid;
+  gap: 10px;
+}
+.vc-npc-cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.vc-npc-cats .chip-btn.is-on {
+  border-color: rgba(38, 230, 216, 0.75) !important;
+  background: linear-gradient(135deg, rgba(38, 230, 216, 0.22), rgba(255, 79, 154, 0.18)) !important;
+  color: #fff !important;
+}
+.vc-npc-cnt {
+  opacity: 0.72;
+  font-size: 0.75rem;
+  margin-inline-start: 4px;
+}
+.vc-npc-search-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.vc-npc-search {
+  flex: 1 1 260px;
+  padding: 9px 12px;
+  font-size: 0.88rem;
+  color: #fff;
+}
+.vc-npc-showing {
+  font-size: 0.80rem;
+  color: #9cb2d4;
+  white-space: nowrap;
+}
+.vc-npc-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+  gap: 12px;
+}
+.vc-npc-card {
+  display: grid;
+  gap: 11px;
+  padding: 13px;
+  border-radius: 15px;
+  background: linear-gradient(160deg, rgba(19, 26, 48, 0.86), rgba(9, 13, 25, 0.95));
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  transition: border-color 0.16s ease, transform 0.14s ease, box-shadow 0.16s ease;
+}
+.vc-npc-card:hover {
+  border-color: rgba(38, 230, 216, 0.36);
+  transform: translateY(-1px);
+}
+.vc-npc-card.is-staged {
+  border-color: rgba(38, 230, 216, 0.82);
+  box-shadow: 0 0 0 1px rgba(38, 230, 216, 0.28), 0 14px 30px -16px rgba(38, 230, 216, 0.55);
+}
+.vc-npc-card.is-cur {
+  border-color: rgba(255, 79, 154, 0.55);
+}
+.vc-npc-card-top {
+  display: flex;
+  gap: 11px;
+  align-items: center;
+  min-width: 0;
+}
+.vc-npc-card-txt {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+.vc-npc-card-name {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vc-npc-card-code {
+  font-size: 0.74rem;
+  color: #9bb2d4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vc-npc-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 2px;
+}
+.vc-npc-tag {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #c8daf8;
+}
+.vc-npc-tag.is-soft {
+  background: rgba(38, 230, 216, 0.12);
+  color: #84faf2;
+}
+.vc-npc-card-acts {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.vc-npc-more {
+  display: flex;
+  justify-content: center;
+  padding-top: 4px;
+}

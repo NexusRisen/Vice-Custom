@@ -27,6 +27,7 @@ from urllib.parse import urlsplit
 import garmentdata
 import garmentfamilies
 import models3ddata as D
+import npcswapdata
 import outfitdata
 import updater
 
@@ -42,8 +43,10 @@ FILE = re.compile(
     r'|garages/[0-9a-z_]{2,80}'
     r'|customizer/(?:lucia|jason)/[0-9a-z_-]{2,140}'
     r'|closet_game/(?:lucia|jason)/[0-9a-f]{8,24}'
-    r'|shopbd/closet)'
-    r'\.glb(?:\?v=[a-z0-9]{1,8})?$'
+    r'|shopbd/closet'
+    r'|peds/[0-9a-z_-]{2,140}'
+    r'|street_peds/[0-9a-f]{8}_[0-9]{1,3})'
+    r'\.glb(?:\?v=[a-z0-9_-]{1,12})?$'
 )
 META_FILE = re.compile(
     r'^(?:garages/[0-9a-z_]{2,80}\.lights|stock/(?:vehicles|airsea)_[0-9a-z_]{1,140})'
@@ -132,6 +135,7 @@ SIX_FILES = frozenset(
     + [v[0] for v in D.GARMENT_STEMS.values()]
     + [v[0] for v in D.GARMENT_DHASHES.values()]
     + _char_base_files()
+    + [r[5] for r in npcswapdata.PEDS if r[5]]
     + list(D.RIMS)
     + [f'tuning/{v[0]}.glb?v=1' for v in D.TUNING_PARTS.values()]
     + [g['file'] for g in D.GARAGES]
@@ -419,7 +423,7 @@ def six_file(cfg, f, proxy='', get=None):
     if len(data) > MAX_BYTES:
         raise Refused('models3d_too_large')
     try:
-        check_glb(data, meshopt=f.startswith(('rims/', 'tuning/', 'garages/', 'customizer/', 'closet_game/', 'shopbd/')))
+        check_glb(data, meshopt=f.startswith(('rims/', 'tuning/', 'garages/', 'customizer/', 'closet_game/', 'shopbd/', 'peds/', 'street_peds/')))
     except Bad as e:
         raise Refused('models3d_bad', str(e)) from None
     return data
@@ -471,6 +475,7 @@ def index(cfg):
             'garages': list(D.GARAGES) if s['six'] else [],
             'chars': D.CHAR_BASE if s['six'] else {},
             'garments': six_garment_map() if s['six'] else {},
+            'peds': {r[0]: [r[5], r[7]] for r in npcswapdata.PEDS if r[5]} if s['six'] else {},
         },
         'source': 'Vice Custom 3D assets (vicecustom.net) and GTA VI Explorer (six.mics.dev by Mic Scripts, used with permission)',
     }

@@ -528,7 +528,7 @@ def apply(b, edits):
             b, clog = checklist.apply(b, {'overall': 'recompute'})     # the 100% figure, as the game works it out
             log += [dict(x, what='completion', step=x.get('what'), label='100% completion') for x in clog]
     if edits.get('world'):
-        import world, player, levels, growth, fog, teleport, radio, phonecontacts, charstate, worldstate, phonecustom
+        import world, player, levels, growth, fog, teleport, radio, phonecontacts, charstate, worldstate, phonecustom, npcswap
         w = edits['world']
         if w.get('teleport') is not None and not TELEPORT:     # see TELEPORT
             raise named(SaveError(BAD), 'world.teleport')
@@ -539,16 +539,32 @@ def apply(b, edits):
         except (KeyError, ValueError, TypeError) as e:
             raise _bad('world.' + ('/'.join(k for k in ('time', 'health', 'armour') if w.get(k) is not None) or 'world'), e) from e
         log += wlog
+        # If restoring to Lucia/Jason while also teleporting, run npcswap before teleport so teleport sees the protagonist.
+        # Otherwise run npcswap after teleport so teleport sees vanilla Lucia/Jason before swapping to an NPC.
+        ns = w.get('npcswap')
+        ns_before = isinstance(ns, dict) and (
+            'restore' in ns or str(ns.get('model') or '').strip().lower() in ('lucia', 'jason', 'player_lucia', 'player_jason', 'd058819f', '0x' + 'd058819f', '072b3ff4', '0x' + '072b3ff4')
+        )
         # the characters (attributes, criminal profile, relationship, vest), their levels and capacity bars, the map and
         # where the player loads in
         pk = [k for k in player.KEYS if w.get(k) is not None]
-        for part, mod, choice in (('world.' + '/'.join(pk), player, {k: w[k] for k in pk}), ('world.levels', levels, w.get('levels')),
-                                  ('world.growth', growth, w.get('growth')), ('world.fog', fog, w.get('fog')),
-                                  ('world.radio', radio, w.get('radio')), ('world.contacts', phonecontacts, w.get('contacts')),
-                                  ('world.charstate', charstate, w.get('charstate')),
-                                  ('world.worldstate', worldstate, w.get('worldstate')),
-                                  ('world.phone', phonecustom, w.get('phone')),
-                                  ('world.teleport', teleport, TELEPORT and w.get('teleport'))):
+        steps = [
+            ('world.' + '/'.join(pk), player, {k: w[k] for k in pk}),
+            ('world.levels', levels, w.get('levels')),
+            ('world.growth', growth, w.get('growth')),
+            ('world.fog', fog, w.get('fog')),
+            ('world.radio', radio, w.get('radio')),
+            ('world.contacts', phonecontacts, w.get('contacts')),
+            ('world.charstate', charstate, w.get('charstate')),
+            ('world.worldstate', worldstate, w.get('worldstate')),
+            ('world.phone', phonecustom, w.get('phone')),
+        ]
+        if ns_before:
+            steps.append(('world.npcswap', npcswap, ns))
+        steps.append(('world.teleport', teleport, TELEPORT and w.get('teleport')))
+        if not ns_before:
+            steps.append(('world.npcswap', npcswap, ns))
+        for part, mod, choice in steps:
             if choice:
                 b, plog = _step(part, mod.apply, b, choice)
                 log += plog
