@@ -5195,7 +5195,13 @@
       if (gv) return {from: 'assets', garage: gv};
       if (a) return {from: 'assets', src: a.src, paint: a.paint, configs: a.configs};
       const sx = six?.vehicles?.[key];
-      return sx ? {from: 'six', src: {url: `/api/models3d/file?f=${encodeURIComponent(sx[0])}`, size: sx[1] || 0, meshopt: false}} : null;
+      const stem = sx ? String(sx[0] || '').split('?')[0].split('/').pop().replace(/\.glb$/i, '') : '';
+      return sx ? {
+        from: 'six',
+        src: {url: `/api/models3d/file?f=${encodeURIComponent(sx[0])}`, size: sx[1] || 0, meshopt: false},
+        wheels: six.wheels?.[key] || null,
+        stockStem: stem && Array.isArray(six.stock) && six.stock.includes(stem) ? stem : '',
+      } : null;
     }
     return null;
   }
@@ -5248,7 +5254,7 @@
     d.className = 'dialog lightbox m3d';
     d.setAttribute('aria-labelledby', 'm3d-title');
     d.setAttribute('aria-describedby', 'm3d-sub m3d-keys');
-    const veh = r.from === 'assets' && kind === 'vehicle';
+    const veh = (r.from === 'assets' || r.from === 'six') && kind === 'vehicle';
     const wearable = kind === 'garment' && r.from === 'assets' && r.item && !!w3dChar(r.who);
     let turning = kind === 'garment' && motionOK(), wear = wearable && info.wear === '1';
     const gv = veh ? r.garage : null;
@@ -5277,7 +5283,7 @@
         ${kind === 'garment' ? `<button type="button" class="btn small quiet" data-m3d="spin" aria-pressed="false" disabled>Turntable</button>` : ''}
       </div>
       ${wearable ? `<div class="m3d-opts"><label class="toggle small"><input type="checkbox" role="switch" data-m3d-wear disabled${wear ? ' checked' : ''}><span class="track" aria-hidden="true"></span> ${esc(T(`On ${whoName(r.who)}`))}</label></div>` : ''}
-      ${veh && (r.paint?.length || gv) ? `<div class="m3d-opts"><label class="m3d-opt">Paint colour <input type="color" value="${esc(gv?.configs[gvFirst]?.paint || '#b01818')}" data-m3d-paint disabled></label>` : veh && configs.length ? '<div class="m3d-opts">' : ''}${veh && configs.length ? `<label class="m3d-opt">Configuration <select data-m3d-config disabled>${gv ? '' : '<option value="">Standard</option>'}${configs.map(c => `<option value="${esc(c)}" data-no-i18n${c === gvFirst ? ' selected' : ''}>${esc(c)}${gv?.configs[c].emergency ? ' · ' + esc(T('Police or emergency')) : ''}</option>`).join('')}</select></label>` : ''}${veh && (r.paint?.length || gv || configs.length) ? '</div>' : ''}
+      ${veh && (r.paint?.length || gv || r.from === 'six') ? `<div class="m3d-opts"><label class="m3d-opt">Paint colour <input type="color" value="${esc(gv?.configs[gvFirst]?.paint || '#b01818')}" data-m3d-paint disabled></label>` : veh && configs.length ? '<div class="m3d-opts">' : ''}${veh && configs.length ? `<label class="m3d-opt">Configuration <select data-m3d-config disabled>${gv ? '' : '<option value="">Standard</option>'}${configs.map(c => `<option value="${esc(c)}" data-no-i18n${c === gvFirst ? ' selected' : ''}>${esc(c)}${gv?.configs[c].emergency ? ' · ' + esc(T('Police or emergency')) : ''}</option>`).join('')}</select></label>` : ''}${veh && (r.paint?.length || gv || r.from === 'six' || configs.length) ? '</div>' : ''}
       ${r.from === 'assets' ? `<div class="m3d-opts">${m3dQualitySel('m3d-opt', 'data-m3d-q')}</div>${m3dWhyNote()}` : ''}
       ${r.from === 'assets' ? `<p class="note m3d-src">${esc(T('Model from Vice Custom 3D assets'))} <span data-no-i18n>(${esc(host)})</span>.</p>` : r.from === 'six' ? `<p class="note m3d-src" data-no-i18n>Model from GTA VI Explorer (${outLink('https://six.mics.dev', 'six.mics.dev')} by Mic Scripts, used with permission).</p>` : ''}
       <div class="m3d-foot"></div>
@@ -5350,7 +5356,7 @@
           await viewer.setSlot('piece', m3dTier(g.src), {layer: g.layer, hides: g.hides, tint: g.tint, defer: true, ...opts});
           viewer.cull(); viewer.frame(); viewer.highlight(null);
         } else if (gv) await viewer.loadAssembly((await g3dModule()).assemble(gv, gvFirst, viewer.quality), opts);
-        else if (veh) await viewer.loadVehicle(r.src, {paint: r.paint, ...opts});
+        else if (veh) await viewer.loadVehicle(r.src, {paint: r.paint, wheels: r.wheels, isSix: r.from === 'six', ...opts});
         else if (r.from === 'assets' && r.tint) { viewer.clear(); await viewer.setSlot('piece', r.src, {tint: r.tint, ...opts}); }
         else await viewer.show(r.src, opts);
         if (sig.aborted || viewer !== v0) { done(); return; }
@@ -12754,7 +12760,7 @@
         : Object.keys(gv.configs).find(k => gv.configs[k].emergency) ?? Object.keys(gv.configs)[0];
       return {gv, cfg, exactCfg: String(look.config) === cfg};
     }
-    if (r?.src) return {one: r.src, from: r.from};
+    if (r?.src) return {one: r.src, from: r.from, wheels: r.wheels || null};
     return {none: true};
   }
   // the 3D light bar's pattern and siren sound (pull request #132 by NexusRisen; ui/viewer3d.js): no flashing until the
@@ -12863,7 +12869,7 @@
       const progress = (got, total) => { GP.msg = total ? `Loading the 3D model: ${M3D_MB(got)} of ${M3D_MB(total)} MB` : `Loading the 3D model: ${M3D_MB(got)} MB`; const m = main.querySelector('.gp-msg'); if (m) m.textContent = GP.msg; };
       const liv = S.ga.pol.livery?.[look.id], tier = q === 'hd' ? 'hd' : 'web';
       if (src.gv) await GP.viewer.loadAssembly(G3D_MOD_SYNC.assemble(src.gv, src.cfg, tier, {mods: liv ? {[LIVERY_SLOT]: liv} : {}}), {signal: ctl.signal, onProgress: progress, keepView: GP.key.startsWith(look.id + '|')});
-      else await GP.viewer.loadVehicle(src.one, {signal: ctl.signal});
+      else await GP.viewer.loadVehicle(src.one, {wheels: src.wheels, isSix: src.from === 'six', garage: src.from === 'six' ? sixGarageSpec() : undefined, signal: ctl.signal, onProgress: progress});
       if (ctl.signal.aborted) return;
       const paint = S.ga.pol.paint[look.id];
       if (paint) GP.viewer.setPaint(paint);
@@ -13287,7 +13293,7 @@
         : words?.length && G3D_MOD_SYNC ? G3D_MOD_SYNC.closestConfig(gv, words) : Object.keys(gv.configs).find(k => !gv.configs[k].emergency) ?? Object.keys(gv.configs)[0];
       return {gv, cfg};
     }
-    if (r?.src) return {one: r.src, from: r.from};                     // plain 3D model of the car
+    if (r?.src) return {one: r.src, from: r.from, wheels: r.wheels || null, stockStem: r.stockStem || ''};                     // plain 3D model of the car
     return {none: true};
   }
   // Showroom Studio: 8-category left rail, Paint palette groups, Stance & Suspension presets, Fuel slider, License Plate customizer
@@ -13415,6 +13421,56 @@
         }).join('')}</div></div>`;
     }
     return out || '<p class="note">No colours match your search.</p>';
+  }
+
+  const SIX_GAR_KEY = 'vc.sixGarage';
+  function sixGarageId() {
+    try {
+      const saved = localStorage.getItem(SIX_GAR_KEY);
+      if (saved !== null) return saved;
+    } catch { /* private mode */ }
+    return (typeof navigator !== 'undefined' && navigator.connection?.saveData) ? 'none' : 'race';
+  }
+  function sixGarageSpec() {
+    const id = sixGarageId(), list = S.models3d?.six?.garages;
+    if (!id || id === 'none' || !Array.isArray(list)) return null;
+    return list.find(g => g.id === id) || null;
+  }
+  function sixGarageSel(busy) {
+    const list = S.models3d?.six?.garages;
+    if (!Array.isArray(list) || !list.length) return '';
+    const cur = sixGarageId();
+    return `<label class="m3d-opt">Garage <select data-ge-sel="garage" ${busy ? 'disabled' : ''}>
+      ${list.map(g => `<option value="${esc(g.id)}"${cur === g.id ? ' selected' : ''} data-no-i18n>${esc(g.label)}</option>`).join('')}
+      <option value="none"${cur === 'none' ? ' selected' : ''}>Plain studio</option>
+    </select></label>`;
+  }
+  function sixResolveMods(view) {
+    const six = S.models3d?.six;
+    if (!six?.on || !view) return {rimOverride: '', tuningParts: []};
+    const rimSlot = joaat('rims');
+    let rimOverride = '';
+    const tuningParts = [], seen = new Set();
+    for (const [slHash, partHex] of Object.entries(view)) {
+      if (!partHex) continue;
+      const hx = String(partHex).toLowerCase();
+      if (slHash === rimSlot && six.rims?.[hx]) { rimOverride = six.rims[hx]; continue; }
+      const tp = six.parts?.[hx];
+      if (Array.isArray(tp) && tp[0] && !seen.has(tp[0])) {
+        seen.add(tp[0]);
+        tuningParts.push({name: tp[0], at: tp[1] || null});
+      }
+    }
+    return {rimOverride, tuningParts};
+  }
+  function geCurrentStance(file, car) {
+    if (!file || car?.kind !== 'car' || !car.v?.key) return null;
+    const out = {};
+    for (const spec of geStanceSpecs(file)) {
+      const v = geStanceVal(file, car.v, spec.key);
+      if (v) out[spec.key] = v;
+    }
+    return Object.keys(out).length ? out : null;
   }
 
   function geEditor(s, plan) {
@@ -13885,6 +13941,7 @@
             <p class="m3d-msg ge-msg${GE.err ? ' is-err' : ''}" role="status" aria-live="polite">${esc(GE.msg)}</p>
             <div class="m3d-opts gp-opts">
               ${m3dQualitySel()}
+              ${!src.gv && src.from === 'six' ? sixGarageSel(GE.busy) : ''}
               ${cfgs.length > 1 ? `<label class="m3d-opt">Look <select data-ge-sel="cfg" ${GE.busy ? 'disabled' : ''}>${cfgs.map(c => `<option value="${esc(c)}"${c === src.cfg ? ' selected' : ''}>${esc(T(`Game configuration ${c}`))}${src.gv.configs[c].emergency ? ' · ' + esc(T('Police or emergency')) : ''}</option>`).join('')}</select></label>` : ''}
               ${gpSirenOpts(vw, 'ge', GE.busy)}
             </div>
@@ -13945,7 +14002,17 @@
       if (ctl.signal.aborted) return;
       const progress = (got, total) => { GE.msg = total ? `Loading the 3D model: ${M3D_MB(got)} of ${M3D_MB(total)} MB` : `Loading the 3D model: ${M3D_MB(got)} MB`; const m = main.querySelector('.ge-msg'); if (m) m.textContent = GE.msg; };
       if (src.gv) await GE.viewer.loadAssembly(geAsm(src, view, foreign, q === 'hd' ? 'hd' : 'web'), {signal: ctl.signal, onProgress: progress, keepView: same});
-      else await GE.viewer.loadVehicle(src.one, {signal: ctl.signal});
+      else {
+        const s0 = slotOf(S.slot);
+        const {rimOverride, tuningParts} = src.from === 'six' ? sixResolveMods(view) : {rimOverride: '', tuningParts: []};
+        await GE.viewer.loadVehicle(src.one, {
+          wheels: src.wheels, rimOverride, tuningParts, stockStem: src.stockStem || '',
+          isSix: src.from === 'six', keepView: same,
+          stance: s0 ? geCurrentStance(s0.file, car) : null,
+          garage: src.from === 'six' ? sixGarageSpec() : undefined,
+          signal: ctl.signal, onProgress: progress,
+        });
+      }
       if (ctl.signal.aborted) return;
       const paint = S.ga.ge.paint[car.id];
       if (paint) GE.viewer.setPaint(paint);
@@ -14016,7 +14083,7 @@
       if (!car?.v?.key || !car.v.stanceEdit || !Number.isInteger(val)) return;
       if (!gaExpOn(s.file)) gaExpSet(true);
       (g.stance[car.v.key] ||= {})[ax] = val;
-      gaTidy(s.file); gaRender(); return;
+      gaTidy(s.file); GE.viewer?.setStance?.(geCurrentStance(s.file, car)); gaRender(); return;
     }
     if (a === 'ge-stance-preset') {
       const car = geCar(), g = s && gaDraft(s.file);
@@ -14025,7 +14092,7 @@
       try {
         const map = JSON.parse(b.dataset.preset || '{}');
         g.stance[car.v.key] = {...(g.stance[car.v.key] || {}), ...map};
-        gaTidy(s.file); gaRender();
+        gaTidy(s.file); GE.viewer?.setStance?.(geCurrentStance(s.file, car)); gaRender();
       } catch { /* ignore */ }
       return;
     }
@@ -14058,7 +14125,7 @@
       const car = geCar(), g = s && gaDraft(s.file);
       if (car?.kind === 'car') { delete g.mods[car.v.key]; delete g.swaps[car.v.key]; delete g.stance[car.v.key]; delete g.fuel[car.v.key]; delete g.condition[car.v.key]; if (car.v.guid) delete g.radios[car.v.guid]; } else if (car?.kind === 'add') delete car.a.mods; else if (car) delete E.look[car.id];
       if (car && E.psLook) delete E.psLook[car.id];
-      gaTidy(s.file); gaRender(); return;
+      gaTidy(s.file); GE.viewer?.setStance?.(car ? geCurrentStance(s.file, car) : null); gaRender(); return;
     }
     if (a === 'ge-ps-open') { (E.ps ||= {})[E.sel] = true; geRefresh(); $('#ge-ps-donor')?.focus({preventScroll: true}); return; }
     if (a === 'ge-ps-fit' || a === 'ge-ps-off') {         // a part from another car on (or off) the car (PARTS FROM OTHER CARS)
@@ -14189,6 +14256,7 @@
     const g = gaDraft(s.file);
     (g.stance[car.v.key] ||= {})[ax] = val;
     gaTidy(s.file);
+    GE.viewer?.setStance?.(geCurrentStance(s.file, car));
     renderPending(); renderCounts();
     if (commit) geRefresh();
   }
@@ -14235,6 +14303,12 @@
     if (d.geSel === 'ps-donor') { (E.psDonor ||= {})[E.sel] = /^[0-9a-f]{8}$/.test(el.value) ? el.value : ''; geRefresh(); $('#ge-ps-donor')?.focus({preventScroll: true}); return; }
     if (d.geSel === 'wt') { (E.wt ||= {})[E.sel + ':' + (d.geWtSlot || '')] = el.value; gaRender(); return; }   // the wheel type a rim list shows (1.55.0)
     if (d.geSel === 'cfg') { E.cfg[E.sel] = el.value; delete E.paint[E.sel]; }
+    else if (d.geSel === 'garage') {
+      try { localStorage.setItem(SIX_GAR_KEY, el.value); } catch { /* private mode */ }
+      GE.viewer?.setSixGarage?.(sixGarageSpec());
+      geRefresh();
+      return;
+    }
     else if (d.geSel === 'pattern' && GE.viewer) { GE.viewer.setSirenPattern(el.value); geRefresh(); return; }
     else if (d.geSel === 'audio' && GE.viewer) { GE.viewer.setSirenAudio(el.value); geRefresh(); return; }
     else if (d.geSirenBar !== undefined || d.geSirenLivery !== undefined || d.geSirenLights !== undefined || d.geSirenSound !== undefined) {

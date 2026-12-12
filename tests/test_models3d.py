@@ -161,20 +161,38 @@ class Endpoints(unittest.TestCase):
         self.assertTrue(j['six']['on'])
         self.assertEqual(j['six']['origin'], 'https://six.mics.dev')
         self.assertGreaterEqual(len(j['six']['vehicles']), 320)
+        self.assertGreaterEqual(len(j['six']['wheels']), 250)
+        self.assertGreaterEqual(len(j['six']['rims']), 450)
+        self.assertGreaterEqual(len(j['six']['parts']), 3000)
+        self.assertGreaterEqual(len(j['six']['stock']), 180)
+        self.assertEqual(len(j['six']['garages']), 5)
         self.assertGreaterEqual(len(j['six']['garments']), 4500)
         app.CFG['models3d'] = {'assetsBase': 'http://127.0.0.1:8907/', 'six': False}
         j2 = json.loads(request('GET', '/api/models3d')[2])
         self.assertEqual(j2['assets']['base'], 'http://127.0.0.1:8907/')
         self.assertFalse(j2['six']['on'])
         self.assertEqual(j2['six']['vehicles'], {})
+        self.assertEqual(j2['six']['wheels'], {})
+        self.assertEqual(j2['six']['rims'], {})
+        self.assertEqual(j2['six']['parts'], {})
+        self.assertEqual(j2['six']['stock'], [])
+        self.assertEqual(j2['six']['garages'], [])
         self.assertEqual(j2['six']['garments'], {})
 
     def test_six_proxy_allowlist_and_validation(self):
         from unittest.mock import patch
         sample_file = next(iter(M.D.VEHICLES.values()))[0]
+        sample_rim = M.D.RIMS[0]
+        sample_part = f'tuning/{next(iter(M.D.TUNING_PARTS.values()))[0]}.glb?v=1'
+        sample_garage = M.D.GARAGES[0]['file']
+        sample_lights = M.D.GARAGES[0]['lights']
+        sample_stock = f'stock/{M.D.STOCK_STEMS[0]}.json?v=2'
         # Reject unknown, traversal, or arbitrary paths
-        for bad in ('', '../secret.glb', 'glb/not_in_allowlist.glb', 'https://evil.com/a.glb'):
+        for bad in ('', '../secret.glb', 'glb/not_in_allowlist.glb', 'rims/not_in_allowlist.glb?v=1',
+                    'tuning/not_in_allowlist.glb?v=1', 'garages/not_in_allowlist.glb?v=1', 'https://evil.com/a.glb'):
             self.assertEqual(request('GET', '/api/models3d/file?f=' + bad)[0], 404, bad)
+        for bad_m in ('', '../secret.json', 'stock/evil.json?v=2', 'garages/evil.lights.json?v=1'):
+            self.assertEqual(request('GET', '/api/models3d/meta?f=' + bad_m)[0], 404, bad_m)
         # Serve allowlisted valid GLB with private cache headers
         with patch.object(M, '_curl_get', return_value=GOOD):
             st, hdrs, body = request('GET', '/api/models3d/file?f=' + sample_file)
@@ -182,6 +200,22 @@ class Endpoints(unittest.TestCase):
             self.assertEqual(hdrs.get('Content-Type'), 'model/gltf-binary')
             self.assertIn('private', hdrs.get('Cache-Control', ''))
             self.assertEqual(body, GOOD)
+        # Rim, tuning part, and garage GLBs accept EXT_meshopt_compression while glb/ refuses it
+        mo = glb({'asset': {'version': '2.0'}, 'extensionsUsed': ['EXT_meshopt_compression'], 'extensionsRequired': ['EXT_meshopt_compression']})
+        with patch.object(M, '_curl_get', return_value=mo):
+            self.assertEqual(request('GET', '/api/models3d/file?f=' + sample_file)[0], 422)
+            for allowed_mo in (sample_rim, sample_part, sample_garage):
+                self.assertEqual(request('GET', '/api/models3d/file?f=' + allowed_mo)[0], 200, allowed_mo)
+        # Serve allowlisted JSON metadata (garage lights & stock masks) and refuse invalid JSON
+        meta_ok = b'{"lights":[]}'
+        with patch.object(M, '_curl_get', return_value=meta_ok):
+            for allowed_m in (sample_lights, sample_stock):
+                st, hdrs, body = request('GET', '/api/models3d/meta?f=' + allowed_m)
+                self.assertEqual(st, 200, allowed_m)
+                self.assertEqual(hdrs.get('Content-Type'), 'application/json')
+                self.assertEqual(body, meta_ok)
+        with patch.object(M, '_curl_get', return_value=b'not json'):
+            self.assertEqual(request('GET', '/api/models3d/meta?f=' + sample_lights)[0], 422)
         # Refuse bad/Draco GLB from upstream
         bad_glb = glb({'asset': {'version': '2.0'}, 'extensionsUsed': ['KHR_draco_mesh_compression']})
         with patch.object(M, '_curl_get', return_value=bad_glb):
@@ -193,6 +227,7 @@ class Endpoints(unittest.TestCase):
         st, _, body = request('GET', '/api/models3d/file?f=' + sample_file)
         self.assertEqual(st, 403)
         self.assertEqual(json.loads(body)['error'], 'models3d_off')
+        self.assertEqual(request('GET', '/api/models3d/meta?f=' + sample_lights)[0], 403)
 
     def test_page_policy(self):
         status, headers, body = request('GET', '/')

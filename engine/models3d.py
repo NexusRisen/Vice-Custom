@@ -35,15 +35,34 @@ SETTING = 'models3d'                            # its entry in config.json: {"as
 DEFAULT_ASSETS = 'https://vicecustom.net/assets3d/'
 SIX_ORIGIN = 'https://six.mics.dev'
 SIX_BASE = SIX_ORIGIN + '/explorer/assets/'
-FILE = re.compile(r'^glb/(?:clothing|characters|vehicles|airsea)_[0-9a-z_]{1,140}\.glb(?:\?v=[a-z0-9]{1,8})?$')
+FILE = re.compile(
+    r'^(?:glb/(?:clothing|characters|vehicles|airsea)_[0-9a-z_]{1,140}'
+    r'|rims/rim_[0-9a-z_]{1,80}'
+    r'|tuning/[0-9a-z_]{2,140}'
+    r'|garages/[0-9a-z_]{2,80})'
+    r'\.glb(?:\?v=[a-z0-9]{1,8})?$'
+)
+META_FILE = re.compile(
+    r'^(?:garages/[0-9a-z_]{2,80}\.lights|stock/(?:vehicles|airsea)_[0-9a-z_]{1,140})'
+    r'\.json(?:\?v=[a-z0-9]{1,8})?$'
+)
 STEM_RE = re.compile(r'^([a-z0-9]+_[fm]r1_\d{3})')
 SIX_FILES = frozenset(
-    [v[0] for v in D.VEHICLES.values()] + [v[0] for v in D.GARMENT_STEMS.values()]
+    [v[0] for v in D.VEHICLES.values()]
+    + [v[0] for v in D.GARMENT_STEMS.values()]
+    + list(D.RIMS)
+    + [f'tuning/{v[0]}.glb?v=1' for v in D.TUNING_PARTS.values()]
+    + [g['file'] for g in D.GARAGES]
+)
+SIX_META_FILES = frozenset(
+    [g['lights'] for g in D.GARAGES]
+    + [f'stock/{s}.json?v=2' for s in D.STOCK_STEMS]
 )
 MAX_BYTES = 48 << 20
+MAX_META_BYTES = 2 << 20
 TIMEOUT = 90
 USER_AGENT = 'ViceCustom (+https://github.com/NexusRisen/Vice-Custom)'
-_INFLIGHT = threading.BoundedSemaphore(2)
+_INFLIGHT = threading.BoundedSemaphore(6)
 _GARMENT_MAP = None
 ASSETS_BASE = re.compile(r'^(?:https://[a-z0-9.-]{1,253}(?::[0-9]{1,5})?|http://(?:127\.0\.0\.1|localhost):[0-9]{2,5})'
                          r'/(?:[A-Za-z0-9._~-]+/){0,8}$')
@@ -176,7 +195,9 @@ def _curl_get(url, proxy=''):
 
 
 def six_file(cfg, f, proxy='', get=None):
-    """Fetch one allowlisted GTA VI Explorer .glb on demand, validate with check_glb(meshopt=False), and return bytes."""
+    """Fetch one allowlisted GTA VI Explorer .glb on demand, validate with check_glb, and return bytes.
+    Rim, tuning-part, and garage meshes use EXT_meshopt_compression (decoded by the bundled plain-JS
+    MeshoptDecoder); base vehicle/garment GLBs under glb/ require uncompressed glTF (meshopt=False)."""
     if not settings(cfg)['six']:
         raise Refused('models3d_off')
     url = six_url(f)
@@ -189,9 +210,38 @@ def six_file(cfg, f, proxy='', get=None):
     if len(data) > MAX_BYTES:
         raise Refused('models3d_too_large')
     try:
-        check_glb(data, meshopt=False)
+        check_glb(data, meshopt=f.startswith(('rims/', 'tuning/', 'garages/')))
     except Bad as e:
         raise Refused('models3d_bad', str(e)) from None
+    return data
+
+
+def six_meta_url(f):
+    """Return the exact HTTPS URL for an allowlisted GTA VI Explorer JSON metadata file (lights/stock)."""
+    if not isinstance(f, str) or f not in SIX_META_FILES or not META_FILE.match(f):
+        raise Refused('models3d_unknown')
+    return SIX_BASE + f
+
+
+def six_meta(cfg, f, proxy='', get=None):
+    """Fetch one allowlisted GTA VI Explorer JSON metadata file on demand, validate JSON, and return bytes."""
+    if not settings(cfg)['six']:
+        raise Refused('models3d_off')
+    url = six_meta_url(f)
+    if not _INFLIGHT.acquire(timeout=60):
+        raise Refused('models3d_offline', 'busy')
+    try:
+        data = (get or _curl_get)(url, proxy)
+    finally:
+        _INFLIGHT.release()
+    if len(data) > MAX_META_BYTES:
+        raise Refused('models3d_too_large')
+    try:
+        parsed = json.loads(data.decode('utf-8'))
+    except (UnicodeDecodeError, ValueError):
+        raise Refused('models3d_bad', 'invalid json') from None
+    if not isinstance(parsed, dict):
+        raise Refused('models3d_bad', 'expected json object')
     return data
 
 
@@ -205,6 +255,11 @@ def index(cfg):
             'on': s['six'],
             'origin': SIX_ORIGIN,
             'vehicles': D.VEHICLES if s['six'] else {},
+            'wheels': D.WHEELS if s['six'] else {},
+            'rims': D.RIM_HASHES if s['six'] else {},
+            'parts': D.TUNING_PARTS if s['six'] else {},
+            'stock': list(D.STOCK_STEMS) if s['six'] else [],
+            'garages': list(D.GARAGES) if s['six'] else [],
             'garments': six_garment_map() if s['six'] else {},
         },
         'source': 'Vice Custom 3D assets (vicecustom.net) and GTA VI Explorer (six.mics.dev by Mic Scripts, used with permission)',

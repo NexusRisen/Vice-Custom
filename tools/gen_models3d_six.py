@@ -8,9 +8,12 @@ Usage:
 Without --from-dir, fetches:
     https://six.mics.dev/explorer/data/vehicles.json
     https://six.mics.dev/explorer/data/clothes.json
+    https://six.mics.dev/explorer/data/wheels.json
+    https://six.mics.dev/explorer/data/tuning.json
+    https://six.mics.dev/explorer/data/stock.json
 
-Only allowlisted .glb paths under https://six.mics.dev/explorer/assets/ and their byte sizes are written
-to engine/models3ddata.py — no model files or textures are bundled in git.
+Only allowlisted .glb/.json paths under https://six.mics.dev/explorer/assets/, placement metadata,
+and byte sizes are written to engine/models3ddata.py — no model files or textures are bundled in git.
 """
 import argparse
 import json
@@ -22,16 +25,50 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'engine'))
 import garagedata  # noqa: E402
+import garagemods  # noqa: E402
 import money  # noqa: E402
 
 OUT = ROOT / 'engine' / 'models3ddata.py'
 USER_AGENT = 'ViceCustom (+https://github.com/NexusRisen/Vice-Custom)'
 VEHICLES_URL = 'https://six.mics.dev/explorer/data/vehicles.json'
 CLOTHES_URL = 'https://six.mics.dev/explorer/data/clothes.json'
+WHEELS_URL = 'https://six.mics.dev/explorer/data/wheels.json'
+TUNING_URL = 'https://six.mics.dev/explorer/data/tuning.json'
+STOCK_URL = 'https://six.mics.dev/explorer/data/stock.json'
 
 FILE_RE = re.compile(r'^glb/(?:clothing|characters|vehicles|airsea)_[0-9a-z_]{1,140}\.glb(?:\?v=[a-z0-9]{1,8})?$')
+RIM_RE = re.compile(r'^rim_[0-9a-z_]{1,80}$')
+PART_RE = re.compile(r'^[0-9a-z_]{2,140}$')
+STOCK_RE = re.compile(r'^(?:vehicles|airsea)_[0-9a-z_]{1,140}$')
+RIM_VERSION = '1'
+TUNE_VERSION = '1'
+STOCK_VERSION = '2'
 STEM_RE = re.compile(r'^([a-z0-9]+_[fm]r1_\d{3})')
 MAX_SIZE = 48 << 20
+
+# GTA VI 3D garage interiors hosted on six.mics.dev/explorer/assets/garages/ (used with permission from Mic Scripts)
+GARAGES = (
+    {
+        'id': 'race', 'label': 'Race Garage', 'file': 'garages/tw4_racegarage.glb?v=1',
+        'lights': 'garages/tw4_racegarage.lights.json?v=1', 'size': 28249000, 'at': [0.99, 0.0, 0.05], 'rot': 3.141593,
+    },
+    {
+        'id': 'euroform', 'label': 'Euroform Showroom', 'file': 'garages/ss25_euroform.glb?v=1',
+        'lights': 'garages/ss25_euroform.lights.json?v=1', 'size': 17156540, 'at': [4.8, 0.0, 12.8], 'rot': 0.0,
+    },
+    {
+        'id': 'sky', 'label': 'Sky Garage', 'file': 'garages/bk04_skygarage.glb?v=1',
+        'lights': 'garages/bk04_skygarage.lights.json?v=1', 'size': 21716000, 'at': [3.56, 0.0, 13.68], 'rot': 3.141593,
+    },
+    {
+        'id': 'paint', 'label': 'Paint Shop', 'file': 'garages/ky24_paintshop.glb?v=1',
+        'lights': 'garages/ky24_paintshop.lights.json?v=1', 'size': 31467000, 'at': [-1.0, 0.0, 5.6], 'rot': 3.141593,
+    },
+    {
+        'id': 'hangar', 'label': 'Mod Hangar', 'file': 'garages/mod2b_hangar.glb?v=1',
+        'lights': 'garages/mod2b_hangar.lights.json?v=1', 'size': 39909000, 'at': [0.5, 0.0, 3.0], 'rot': 3.141593,
+    },
+)
 
 
 def _fetch_json(url):
@@ -53,9 +90,10 @@ def _clean_size(m):
     return s if isinstance(s, int) and 0 < s <= MAX_SIZE else 0
 
 
-def build(veh_models, clo_models):
+def build(veh_models, clo_models, wheels_data=None, tuning_data=None, stock_data=None):
     vehicles = {}
     by_name = {}
+    id_to_hex = {}
     for m in veh_models:
         if not isinstance(m, dict):
             continue
@@ -68,16 +106,28 @@ def build(veh_models, clo_models):
         except (KeyError, TypeError, ValueError):
             continue
         vehicles[hx] = [f, s]
+        mid = (m.get('id') or '').strip()
+        if mid:
+            id_to_hex[mid] = hx
         nm = (m.get('name') or '').strip().lower()
         if nm:
             by_name[nm] = [f, s]
 
     # Also ensure any garagedata.MODELS entry matching by internal name gets mapped under its model hash
+    name_to_hex = {}
+    for m in veh_models:
+        if isinstance(m, dict) and m.get('id') in id_to_hex:
+            nm = (m.get('name') or '').strip().lower()
+            if nm:
+                name_to_hex[nm] = id_to_hex[m['id']]
+    extra_hex_alias = {}
     for row in garagedata.MODELS:
         nm, h = (row[0] or '').strip().lower(), row[1]
         hx = '%08x' % h
         if hx not in vehicles and nm and nm in by_name:
             vehicles[hx] = by_name[nm]
+            if nm in name_to_hex:
+                extra_hex_alias[hx] = name_to_hex[nm]
 
     # Garment stems: prefer *_full over *_cull_* when a stem has multiple drawables
     garment_stems = {}
@@ -98,28 +148,158 @@ def build(veh_models, clo_models):
             garment_stems[stem] = [f, _clean_size(m)]
             stem_full[stem] = is_full
 
-    return vehicles, garment_stems
+    # Wheel hub placement + allowlisted rim GLBs (assets/rims/<rim>.glb?v=1)
+    wheels = {}
+    rim_names = set()
+    wdict = wheels_data if isinstance(wheels_data, dict) else {}
+    for fam in wdict.get('fams') or ():
+        if isinstance(fam, (list, tuple)) and len(fam) >= 2 and isinstance(fam[1], list):
+            for r in fam[1]:
+                if isinstance(r, str) and RIM_RE.match(r):
+                    rim_names.add(r)
+                    if re.search(r'_f_\d', r):
+                        rr = r.replace('_f_', '_r_')
+                        if RIM_RE.match(rr):
+                            rim_names.add(rr)
+    for vid, entry in (wdict.get('cars') or {}).items():
+        hx = id_to_hex.get(vid)
+        if not hx or hx not in vehicles or not isinstance(entry, dict):
+            continue
+        pts = entry.get('p')
+        rim = entry.get('rim', '')
+        s = entry.get('s')
+        sr = entry.get('sr', s)
+        if not (isinstance(pts, list) and pts and isinstance(rim, str) and RIM_RE.match(rim)):
+            continue
+        if not (isinstance(s, (int, float)) and s > 0 and isinstance(sr, (int, float)) and sr > 0):
+            continue
+        clean_pts = []
+        for p in pts[:12]:
+            if isinstance(p, list) and len(p) >= 4 and all(isinstance(v, (int, float)) for v in p[:4]):
+                clean_pts.append([round(float(p[0]), 4), round(float(p[1]), 4), round(float(p[2]), 4), 1 if p[3] else 0])
+        if not clean_pts:
+            continue
+        row = {'p': clean_pts, 's': round(float(s), 4), 'sr': round(float(sr), 4), 'rim': rim}
+        wx = entry.get('wx')
+        tk = entry.get('tk')
+        if isinstance(wx, (int, float)) and 0.1 <= wx <= 3.0 and wx != 1:
+            row['wx'] = round(float(wx), 4)
+        if isinstance(tk, (int, float)) and 1.01 <= tk <= 2.5 and tk != 1.25:
+            row['tk'] = round(float(tk), 4)
+        wheels[hx] = row
+        rim_names.add(rim)
+        if re.search(r'_f_\d', rim):
+            rr = rim.replace('_f_', '_r_')
+            if RIM_RE.match(rr):
+                rim_names.add(rr)
+    for alias_hx, src_hx in extra_hex_alias.items():
+        if src_hx in wheels and alias_hx not in wheels:
+            wheels[alias_hx] = wheels[src_hx]
+
+    rims = sorted(f'rims/{r}.glb?v={RIM_VERSION}' for r in rim_names)
+
+    # Exact joaat(rim_name) -> rim_name map for all Vice Custom save-editor rims
+    gm_rim_words = set(garagemods.words('|rims:car')) | set(garagemods.words('|rims:bike'))
+    rim_hashes = {}
+    for r in sorted(rim_names):
+        h = money.joaat(r)
+        if h in gm_rim_words:
+            rim_hashes['%08x' % h] = r
+
+    # Exact part_hash_8hex -> [part_name] or [part_name, [x,y,z,qx,qy,qz,qw]] for all garagemods-matched tuning parts
+    gm_all_words = set()
+    for slots_map in garagemods.MODS.values():
+        for opts, stw, _ in slots_map.values():
+            for w in garagemods.words(opts):
+                gm_all_words.add(w)
+            for w in garagemods.words(stw):
+                gm_all_words.add(w)
+
+    tuning_parts = {}
+    tdict = tuning_data if isinstance(tuning_data, dict) else {}
+    for vid, entry in tdict.items():
+        if not isinstance(entry, dict):
+            continue
+        at_map = entry.get('at') if isinstance(entry.get('at'), dict) else {}
+        for sl in entry.get('slots') or ():
+            if not isinstance(sl, dict):
+                continue
+            for p in sl.get('parts') or ():
+                if not (isinstance(p, list) and p and isinstance(p[0], str)):
+                    continue
+                pn = p[0].strip().lower()
+                if not PART_RE.match(pn):
+                    continue
+                stem = re.sub(r'_hi$', '', pn)
+                h = money.joaat(stem)
+                if h not in gm_all_words:
+                    h2 = money.joaat(pn)
+                    if h2 in gm_all_words:
+                        h = h2
+                    else:
+                        continue
+                hx = '%08x' % h
+                if hx in tuning_parts:
+                    continue
+                a = at_map.get(p[0]) or at_map.get(pn)
+                if isinstance(a, list) and len(a) >= 7 and all(isinstance(v, (int, float)) for v in a[:7]):
+                    tuning_parts[hx] = [pn, [round(float(v), 4) for v in a[:7]]]
+                else:
+                    tuning_parts[hx] = [pn]
+
+    # Stock-triangle hiding stems for allowlisted cars (stock/<stem>.json?v=2)
+    veh_stems = {
+        v[0].split('?', 1)[0].rsplit('/', 1)[-1][:-4]
+        for v in vehicles.values()
+        if v[0].split('?', 1)[0].endswith('.glb')
+    }
+    sdict = stock_data if isinstance(stock_data, dict) else {}
+    stock_stems = sorted(
+        k for k in sdict
+        if isinstance(k, str) and STOCK_RE.match(k) and k in veh_stems
+    )
+
+    return vehicles, garment_stems, wheels, rims, rim_hashes, tuning_parts, stock_stems
 
 
-def render(vehicles, garment_stems):
+def render(vehicles, garment_stems, wheels, rims, rim_hashes, tuning_parts, stock_stems):
     v_items = ',\n    '.join(f'{json.dumps(k)}: {json.dumps(v)}' for k, v in sorted(vehicles.items()))
     g_items = ',\n    '.join(f'{json.dumps(k)}: {json.dumps(v)}' for k, v in sorted(garment_stems.items()))
+    w_items = ',\n    '.join(f'{json.dumps(k)}: {json.dumps(v, separators=(",", ":"))}' for k, v in sorted(wheels.items()))
+    r_items = ',\n    '.join(json.dumps(r) for r in rims)
+    rh_items = ',\n    '.join(f'{json.dumps(k)}: {json.dumps(v)}' for k, v in sorted(rim_hashes.items()))
+    tp_items = ',\n    '.join(f'{json.dumps(k)}: {json.dumps(v, separators=(",", ":"))}' for k, v in sorted(tuning_parts.items()))
+    st_items = ',\n    '.join(json.dumps(s) for s in stock_stems)
+    gar_items = ',\n    '.join(json.dumps(g, separators=(',', ':')) for g in GARAGES)
     return (
         '# Vice Custom - Copyright (C) 2026 NexusRisen - GNU GPL v3 with the additional terms in NOTICE; see LICENSE.\n'
         '"""Allowlisted GTA VI Explorer (https://six.mics.dev, by Mic Scripts — used with permission) 3D model\n'
-        'paths and sizes for on-demand View in 3D (engine/models3d.py). Generated by tools/gen_models3d_six.py.\n\n'
+        'paths, wheel hub placements, tuning parts, garages, and sizes for on-demand View in 3D (engine/models3d.py).\n'
+        'Generated by tools/gen_models3d_six.py.\n\n'
         'VEHICLES: model_hash_8hex -> [path under https://six.mics.dev/explorer/assets/, byte_size]\n'
         'GARMENT_STEMS: garment_stem (e.g. "tshirtcrewneck_mr1_022") -> [path, byte_size]\n'
-        'Only allowlisted filenames and byte sizes are stored here; no model files are bundled in git.\n'
+        'WHEELS: model_hash_8hex -> {"p": [[x,y,z,front], ...], "s": radius, "sr": rear_radius, "rim": rim_name, ...}\n'
+        'RIMS: allowlisted rim GLB paths under https://six.mics.dev/explorer/assets/rims/\n'
+        'RIM_HASHES: part_hash_8hex -> rim_name (exact joaat match to Vice Custom mod-shop rim options)\n'
+        'TUNING_PARTS: part_hash_8hex -> [part_name] or [part_name, [x,y,z,qx,qy,qz,qw]] (tuning/<part>.glb?v=1)\n'
+        'STOCK_STEMS: vehicle GLB stems with allowlisted stock-part hiding masks (stock/<stem>.json?v=2)\n'
+        'GARAGES: allowlisted 3D GTA VI garage interiors (garages/<f>.glb?v=1 + .lights.json?v=1)\n'
+        'Only allowlisted filenames, placement metadata, and byte sizes are stored here; no model files are bundled in git.\n'
         '"""\n\n'
         f'VEHICLES = {{\n    {v_items},\n}}\n\n'
-        f'GARMENT_STEMS = {{\n    {g_items},\n}}\n'
+        f'GARMENT_STEMS = {{\n    {g_items},\n}}\n\n'
+        f'WHEELS = {{\n    {w_items},\n}}\n\n'
+        f'RIMS = (\n    {r_items},\n)\n\n'
+        f'RIM_HASHES = {{\n    {rh_items},\n}}\n\n'
+        f'TUNING_PARTS = {{\n    {tp_items},\n}}\n\n'
+        f'STOCK_STEMS = (\n    {st_items},\n)\n\n'
+        f'GARAGES = (\n    {gar_items},\n)\n'
     )
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description='Generate engine/models3ddata.py from six.mics.dev catalog JSONs.')
-    ap.add_argument('--from-dir', help='Read vehicles.json and clothes.json from a local folder instead of HTTPS')
+    ap.add_argument('--from-dir', help='Read catalog JSONs from a local folder instead of HTTPS')
     ap.add_argument('--check', action='store_true', help='Compare generated output with engine/models3ddata.py and exit 1 if different')
     args = ap.parse_args(argv)
 
@@ -127,22 +307,28 @@ def main(argv=None):
         d = Path(args.from_dir)
         veh = json.loads((d / 'vehicles.json').read_text('utf-8'))['models']
         clo = json.loads((d / 'clothes.json').read_text('utf-8'))['models']
+        whl = json.loads((d / 'wheels.json').read_text('utf-8')) if (d / 'wheels.json').is_file() else {}
+        tun = json.loads((d / 'tuning.json').read_text('utf-8')) if (d / 'tuning.json').is_file() else {}
+        stk = json.loads((d / 'stock.json').read_text('utf-8')) if (d / 'stock.json').is_file() else {}
     else:
         veh = _fetch_json(VEHICLES_URL)['models']
         clo = _fetch_json(CLOTHES_URL)['models']
+        whl = _fetch_json(WHEELS_URL)
+        tun = _fetch_json(TUNING_URL)
+        stk = _fetch_json(STOCK_URL)
 
-    vehicles, garment_stems = build(veh, clo)
-    text = render(vehicles, garment_stems)
+    vehicles, garment_stems, wheels, rims, rim_hashes, tuning_parts, stock_stems = build(veh, clo, whl, tun, stk)
+    text = render(vehicles, garment_stems, wheels, rims, rim_hashes, tuning_parts, stock_stems)
     if args.check:
         cur = OUT.read_text('utf-8') if OUT.is_file() else ''
         if cur != text:
             print('engine/models3ddata.py is out of date; re-run tools/gen_models3d_six.py', file=sys.stderr)
             return 1
-        print(f'OK: {len(vehicles)} vehicles, {len(garment_stems)} garment stems match.')
+        print(f'OK: {len(vehicles)} vehicles, {len(garment_stems)} garments, {len(wheels)} wheels, {len(rims)} rims ({len(rim_hashes)} mapped), {len(tuning_parts)} tuning parts, {len(stock_stems)} stock masks, {len(GARAGES)} garages.')
         return 0
 
     OUT.write_text(text, 'utf-8')
-    print(f'Wrote {OUT} ({len(text):,} bytes): {len(vehicles)} vehicles, {len(garment_stems)} garment stems.')
+    print(f'Wrote {OUT} ({len(text):,} bytes): {len(vehicles)} vehicles, {len(garment_stems)} garments, {len(wheels)} wheels, {len(rims)} rims ({len(rim_hashes)} mapped), {len(tuning_parts)} tuning parts, {len(stock_stems)} stock masks, {len(GARAGES)} garages.')
     return 0
 
 

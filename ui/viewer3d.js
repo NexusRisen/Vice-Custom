@@ -696,6 +696,7 @@ export class Viewer {
     this.key.intensity = studio ? 2.2 : 0.9;
     this.scene.environmentIntensity = studio ? 0.7 : 1.15;
     if (this.bd?.on) this.bdLook(true, true);
+    if (this.sixGar?.on) this.sixGarageLook(true, this.sixGar.cache.get(this.sixGar.activeId)?.env || null);
     if (draw) this.render();
   }
   // a slow turn, for a piece on its own; stops for good with dispose()
@@ -1057,9 +1058,91 @@ export class Viewer {
 //   black door panels of a patrol car) keep the colour the export gave them.
 const REDUCED = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const GLASS = /glass|window|windscreen|screen_[fr]/i;
+const SIX_VPART = /^six_vpart_/i;
+const SIX_GLASS = /^six_glass/i;
+const SIX_STOCK_RULES = [
+  [/_(bumf|bumper_f)_([a-z]+_)?\d+[a-z]?(_hi)?$/, 'bumper_f'],
+  [/_(bumr|bumper_r)_([a-z]+_)?\d+[a-z]?(_hi)?$/, 'bumper_r'],
+  [/_bonnet_(mu_)?\d+[a-z]?(_hi)?$/, 'bonnet'],
+  [/_exhausts?_([a-z]+_)?\d+[a-z]?(_hi)?$/, 'exhaust'],
+  [/_(induction|intakes)_/, 'bonnet'],
+];
+const sixMetaCache = new Map();
+async function fetchSixMeta(relPath, signal) {
+  if (!relPath) return null;
+  if (sixMetaCache.has(relPath)) return sixMetaCache.get(relPath);
+  try {
+    const r = await fetch(`/api/models3d/meta?f=${encodeURIComponent(relPath)}`, {
+      credentials: 'same-origin', referrerPolicy: 'no-referrer', signal,
+    });
+    if (!r.ok) return null;
+    const j = await r.json();
+    if (j && typeof j === 'object') { sixMetaCache.set(relPath, j); return j; }
+  } catch { /* optional metadata: ignore offline/abort */ }
+  return null;
+}
+
+// Hide factory stock triangles (bumper, hood, exhaust) on a six.mics.dev chassis when an aftermarket part replaces them.
+function applySixStock(bodyObj, stockData, partNames) {
+  if (!bodyObj || !stockData?.groups || !stockData?.prims || !partNames?.length) return;
+  const want = new Set();
+  for (const pn of partNames) for (const [rx, grp] of SIX_STOCK_RULES) if (rx.test(pn)) want.add(grp);
+  if (!want.size) return;
+  const hide = stockData.groups.map(g => want.has(g));
+  if (!hide.some(Boolean)) return;
+  const lab = new Map();
+  for (const [k, vc, rle] of stockData.prims) {
+    const a = new Uint8Array(vc);
+    let v = 0;
+    for (let i = 0; i < rle.length; i += 2) {
+      if (rle[i] && hide[rle[i] - 1]) a.fill(1, v, v + rle[i + 1]);
+      v += rle[i + 1];
+    }
+    lab.set(k, a);
+  }
+  bodyObj.traverse(n => {
+    if (!n.isMesh || n.userData.sxPrim === undefined || !n.geometry?.index) return;
+    const a = lab.get(n.userData.sxPrim);
+    if (!a || n.geometry.attributes.position.count !== a.length) return;
+    const src = n.geometry.index.array, keep = [];
+    for (let t = 0; t < src.length; t += 3) {
+      if (a[src[t]] + a[src[t + 1]] + a[src[t + 2]] < 2) keep.push(src[t], src[t + 1], src[t + 2]);
+    }
+    if (keep.length === src.length) return;
+    const idxArr = new src.constructor(keep);
+    n.geometry.setIndex(new THREE.BufferAttribute(idxArr, 1));
+  });
+}
+
 const SIREN = /siren|lightbar|light_bar|beacon|#siren|#light|emissive/i;
 const LAMP = /#lamp|#siren/;
 const shaderOf = n => (/shader\d+_([0-9a-f]{8})/.exec(n) || [])[1] || '';
+
+// Rounded rubber tyre ring around the X axis for GTA VI Explorer chassis models (outer radius tk * rim radius).
+function sixTyreGeometry(s, wx = 1, tk = 1.25) {
+  const ro = s * tk, ri = s * 0.97, w = s * 1.05 * wx;
+  const pts = [new THREE.Vector2(ri, -w / 2)];
+  for (let i = 0; i <= 16; i++) {
+    const a = -Math.PI / 2 + Math.PI * i / 16;
+    pts.push(new THREE.Vector2(ro - (1 - Math.cos(a)) * 0.35 * (ro - ri), w / 2 * Math.sin(a)));
+  }
+  pts.push(new THREE.Vector2(ri, w / 2));
+  const g = new THREE.LatheGeometry(pts, 48);
+  g.rotateZ(Math.PI / 2);
+  return g;
+}
+
+function hasSixMaterials(root) {
+  let found = false;
+  root?.traverse(o => {
+    if (found || !o.isMesh) return;
+    for (const m of [].concat(o.material || [])) {
+      const n = matName(m);
+      if (SIX_VPART.test(n) || SIX_GLASS.test(n)) { found = true; break; }
+    }
+  });
+  return found;
+}
 
 // a soft round shadow, and the floor's fade at its edge, each drawn once on a canvas
 function radial(stops) {
@@ -1136,7 +1219,7 @@ export function fitForeign(car) {
 export class Showroom extends Viewer {
   constructor(host, {quality = 'web', spin, ...o} = {}) {
     // the Viewer's own floor stays off: the showroom has its own (stage()); quality is set below, by setQuality
-    super(host, {view: [-0.62, 0.28, -1], backdrop: 'garage', ...o, quality, floor: false});
+    super(host, {view: [-0.68, 0.20, -1], backdrop: 'garage', ...o, quality, floor: false});
     const r = this.renderer;
     r.toneMapping = THREE.ACESFilmicToneMapping;
     r.toneMappingExposure = 1.0;
@@ -1153,6 +1236,7 @@ export class Showroom extends Viewer {
     this.quality = this.quality === 'hd' && quality === 'hd' ? 'hd' : this.quality === 'simple' ? 'simple' : 'web';
     this.spin = !REDUCED();
     this.sirens = {on: false, pattern: 'patrol', audio: 'off', ac: null, osc: null, lfo: null, gain: null, meshes: [], lights: [], t0: 0};
+    this.sixGar = {on: false, activeId: '', spec: null, cache: new Map(), job: 0, saved: null};
     this.mirror = null;
     this.raf = 0;
     this.controls.autoRotateSpeed = 1.2;
@@ -1164,7 +1248,7 @@ export class Showroom extends Viewer {
     };
     document.addEventListener('visibilitychange', this.vis);
     // the dark studio disc gives way to the garage's own floor while the backdrop shows (the contact shadow stays)
-    this.onBackdrop = on => { for (const c of this.floor.children) if (c.userData.sgDisc) c.visible = !on; };
+    this.onBackdrop = on => { for (const c of this.floor.children) if (c.userData.sgDisc) c.visible = !(on || this.sixGar?.on); };
     this.setQuality(this.quality);
   }
 
@@ -1183,6 +1267,10 @@ export class Showroom extends Viewer {
     }
     this.renderer.shadowMap.needsUpdate = true;
     if (this.vehicle) this.filter(this.vehicle.root);
+    if (this.sixGar) {
+      if (this.quality === 'simple' && this.sixGar.on) this.setSixGarage(null);
+      else if (this.quality !== 'simple' && this.sixGar.spec && !this.sixGar.on) this.setSixGarage(this.sixGar.spec);
+    }
     this.stage();
     this.resize();
     if (this.vehicle) this.bdSync();        // Simple: the game room goes; Normal and High: it comes back
@@ -1245,8 +1333,10 @@ export class Showroom extends Viewer {
     const box = new THREE.Box3().setFromObject(this.root, true);
     if (box.isEmpty()) return;
     const size = box.getSize(new THREE.Vector3()), fov = THREE.MathUtils.degToRad(this.camera.fov);
-    const need = Math.max(size.y * 0.5 / Math.tan(fov / 2), Math.max(size.x, size.z) * 0.5 / Math.tan(Math.atan(Math.tan(fov / 2) * this.camera.aspect))) * 1.12;
-    const off = this.camera.position.clone().sub(this.controls.target).setLength(Math.max(need, size.length() * 0.5));
+    const need = Math.max(size.y * 0.5 / Math.tan(fov / 2), Math.max(size.x, size.z) * 0.5 / Math.tan(Math.atan(Math.tan(fov / 2) * this.camera.aspect))) * 1.28;
+    const off = this.camera.position.clone().sub(this.controls.target).setLength(Math.max(need, size.length() * 0.62));
+    // Slightly lower target so the full car sits comfortably above the bottom garage dock
+    this.controls.target.y -= size.y * 0.08;
     this.camera.position.copy(this.controls.target).add(off);
     this.controls.update();
     this.home = {target: this.controls.target.clone(), position: this.camera.position.clone()};
@@ -1254,11 +1344,332 @@ export class Showroom extends Viewer {
   }
   // a single-file vehicle (GTA VI Explorer's) gets the same treatment; show() is for vehicles here
   async show(src, o) { return this.loadVehicle(src, o); }
-  async loadVehicle(src, o) { const r = await super.loadVehicle(src, o); this.dress(this.vehicle.root); this.filter(this.vehicle.root); this.stage(); this.findSirens(); this.tick(); return r; }
+  async loadVehicle(src, {paint = [], wheels = null, rimOverride = '', tuningParts = [], stockStem = '', isSix = false, keepView = false, stance = null, garage = undefined, ...o} = {}) {
+    const activeRim = rimOverride || (wheels?.rim ? String(wheels.rim) : '');
+    const fr = wheels?.p?.length && activeRim ? activeRim : '';
+    const rr = fr && /_f_\d/.test(fr) ? fr.replace('_f_', '_r_') : fr;
+    const rimSrc = r => ({url: `/api/models3d/file?f=${encodeURIComponent(`rims/${r}.glb?v=1`)}`, meshopt: true});
+    const partList = Array.isArray(tuningParts) ? tuningParts.filter(tp => tp && typeof tp.name === 'string' && tp.name) : [];
+    const subOpts = {signal: o.signal};
+    const needStock = stockStem && partList.some(tp => SIX_STOCK_RULES.some(([rx]) => rx.test(tp.name)));
+    const [obj, rimF, rimR, stockData, partObjs] = await Promise.all([
+      this.open(src, o),
+      fr ? this.open(rimSrc(fr), subOpts).catch(() => null) : Promise.resolve(null),
+      rr && rr !== fr ? this.open(rimSrc(rr), subOpts).catch(() => null) : Promise.resolve(null),
+      needStock ? fetchSixMeta(`stock/${stockStem}.json?v=2`, o.signal) : Promise.resolve(null),
+      partList.length
+        ? Promise.all(partList.map(tp => this.open({url: `/api/models3d/file?f=${encodeURIComponent(`tuning/${tp.name}.glb?v=1`)}`, meshopt: true}, subOpts).catch(() => null)))
+        : Promise.resolve([]),
+    ]);
+    if (o.signal?.aborted) {
+      disposeTree(obj); if (rimF) disposeTree(rimF); if (rimR) disposeTree(rimR);
+      for (const po of partObjs) if (po) disposeTree(po);
+      throw new DOMException('aborted', 'AbortError');
+    }
+    // Tag chassis primitives in glTF order before stock-part triangle hiding
+    let primIdx = 0;
+    obj.traverse(n => { if (n.isMesh) n.userData.sxPrim = primIdx++; });
+    const fittedNames = [];
+    partObjs.forEach((po, idx) => { if (po) fittedNames.push(partList[idx].name); });
+    if (stockData && fittedNames.length) applySixStock(obj, stockData, fittedNames);
+
+    const car = new THREE.Group();
+    car.name = 'vehicle';
+    const bodyWrap = new THREE.Group();
+    bodyWrap.name = 'six_body_wrap';
+    bodyWrap.userData.sgRole = 'body';
+    obj.userData.sgRole = 'body';
+    bodyWrap.add(obj);
+    partObjs.forEach((po, idx) => {
+      if (!po) return;
+      const a = partList[idx].at;
+      if (Array.isArray(a) && a.length >= 7) {
+        po.position.set(a[0], a[1], a[2]);
+        po.quaternion.set(a[3], a[4], a[5], a[6]);
+      }
+      po.userData.sgRole = 'part';
+      bodyWrap.add(po);
+    });
+    car.add(bodyWrap);
+
+    if (wheels?.p?.length && rimF) {
+      const wg = new THREE.Group();
+      wg.name = 'six_wheels';
+      wg.userData.sgRole = 'wheel';
+      wg.userData.sixWheels = true;
+      const wx = Number.isFinite(wheels.wx) && wheels.wx > 0 ? wheels.wx : 1;
+      const tk = Number.isFinite(wheels.tk) && wheels.tk > 1 ? wheels.tk : 1.25;
+      const rimMat = new THREE.MeshStandardMaterial({color: 0xd0d6df, metalness: 0.86, roughness: 0.22, side: THREE.DoubleSide, envMapIntensity: 1.15});
+      const tyreMat = new THREE.MeshStandardMaterial({color: 0x1a1b1e, metalness: 0.04, roughness: 0.90, side: THREE.DoubleSide, envMapIntensity: 0.45});
+      const rotorMat = new THREE.MeshStandardMaterial({color: 0x343840, metalness: 0.78, roughness: 0.42, side: THREE.DoubleSide, envMapIntensity: 0.8});
+      for (const p of wheels.p) {
+        if (!Array.isArray(p) || p.length < 4) continue;
+        const s = p[3] ? wheels.s : (wheels.sr || wheels.s);
+        if (!Number.isFinite(s) || s <= 0) continue;
+        const wNode = new THREE.Group();
+        wNode.position.set(p[0], p[1], p[2]);
+        wNode.userData.sixW = {x: p[0], y: p[1], z: p[2], front: !!p[3], s, wx, tk};
+        const baseRim = (p[3] || !rimR) ? rimF : rimR;
+        const rMesh = baseRim.clone(true);
+        rMesh.traverse(n => {
+          if (!n.isMesh) return;
+          n.material = rimMat.clone();
+          n.userData.sixWheelPart = true;
+          n.castShadow = true; n.receiveShadow = false;
+        });
+        rMesh.scale.multiplyScalar(s * 2);
+        rMesh.scale.x *= wx;
+        if (p[0] > 0) rMesh.rotation.y = Math.PI;
+        const tyre = new THREE.Mesh(sixTyreGeometry(s, wx, tk), tyreMat.clone());
+        tyre.userData.sixWheelPart = true;
+        tyre.castShadow = true; tyre.receiveShadow = false;
+        wNode.add(rMesh, tyre);
+        // Inner brake disc backing behind open alloy spokes on 4-wheeled vehicles
+        if (wx >= 0.75) {
+          const rGeo = new THREE.CylinderGeometry(s * 0.72, s * 0.72, Math.max(0.02, s * 0.08), 28);
+          rGeo.rotateZ(Math.PI / 2);
+          const rotor = new THREE.Mesh(rGeo, rotorMat.clone());
+          rotor.position.set(p[0] > 0 ? -s * 0.14 : s * 0.14, 0, 0);
+          rotor.userData.sixWheelPart = true;
+          rotor.castShadow = false; rotor.receiveShadow = false;
+          wNode.add(rotor);
+        }
+        wg.add(wNode);
+      }
+      rimMat.dispose(); tyreMat.dispose(); rotorMat.dispose();
+      disposeTree(rimF);
+      if (rimR) disposeTree(rimR);
+      car.add(wg);
+    } else {
+      if (rimF) disposeTree(rimF);
+      if (rimR) disposeTree(rimR);
+    }
+    const sixMode = !!(isSix || hasSixMaterials(obj));
+    const view = keepView && this.vehicle ? {t: this.controls.target.clone(), p: this.camera.position.clone(), home: this.home} : null;
+    this.setSirens(false);
+    this.clear();
+    this.root.add(car);
+    this.vehicle = {root: car, bodyWrap, paint: paint.filter(p => typeof p === 'string' && p), colour: null, isSix: sixMode};
+    this.dress(car, {isSix: sixMode});
+    if (stance) this.setStance(stance, false);
+    this.filter(car);
+    if (view) {
+      this.controls.target.copy(view.t); this.camera.position.copy(view.p); this.home = view.home; this.controls.update();
+    } else this.frame();
+    this.stage();
+    if (garage !== undefined) this.setSixGarage(garage);
+    this.findSirens();
+    this.tick();
+    return car;
+  }
+
+  // Live wheel spacing, camber, wheel size, and suspension ride-height preview on six.mics.dev vehicles.
+  setStance(st = null, draw = true) {
+    const car = this.vehicle?.root;
+    if (!car) return;
+    const s = st && typeof st === 'object' ? st : {};
+    const num = k => Number.isFinite(Number(s[k])) ? Number(s[k]) : 0;
+    const body = this.vehicle.bodyWrap;
+    if (body) {
+      const suspAll = num('suspension_all'), suspF = num('suspension_front'), suspR = num('suspension_rear');
+      const lift = THREE.MathUtils.clamp((suspAll + (suspF + suspR) * 0.5) * 0.012, -0.14, 0.28);
+      const rake = THREE.MathUtils.clamp((suspF - suspR) * 0.0045, -0.08, 0.08);
+      body.position.y = lift;
+      body.rotation.x = rake;
+    }
+    const wg = car.getObjectByName('six_wheels');
+    if (wg) {
+      for (const wn of wg.children) {
+        const w = wn.userData?.sixW;
+        if (!w) continue;
+        const side = w.x >= 0 ? 1 : -1;
+        const sp = num('spacing_all') + (w.front ? num('spacing_front') : num('spacing_rear'));
+        const cb = num('camber_all') + (w.front ? num('camber_front') : num('camber_rear'));
+        const sz = num('size_all') + (w.front ? num('size_front') : num('size_rear'));
+        const wid = num('width_all') + (w.front ? num('width_front') : num('width_rear'));
+        const sc = THREE.MathUtils.clamp(1 + sz * 0.018, 0.84, 1.24);
+        const wSc = THREE.MathUtils.clamp(1 + wid * 0.04, 0.82, 1.28);
+        wn.scale.set(sc * wSc, sc, sc);
+        wn.position.set(w.x + side * sp * 0.014, w.y + w.s * w.tk * (sc - 1), w.z);
+        wn.rotation.z = -side * cb * 0.022;
+      }
+    }
+    if (draw) { this.stage(); this.render(); }
+  }
+
+  // Real GTA VI 3D garage interior backdrops from six.mics.dev (Euroform, Sky Garage, Paint Shop, Race Garage, Hangar).
+  setSixGarage(spec) {
+    const G = this.sixGar;
+    if (!G || !this.renderer) return;
+    const want = spec && typeof spec === 'object' && spec.id && spec.file && this.quality !== 'simple' ? spec : null;
+    G.spec = want;
+    const job = ++G.job;
+    for (const entry of G.cache.values()) if (entry.grp) entry.grp.visible = false;
+    if (!want) {
+      G.on = false;
+      G.activeId = '';
+      this.sixGarageLook(false);
+      this.onBackdrop?.(false);
+      this.render();
+      return;
+    }
+    const hit = G.cache.get(want.id);
+    if (hit) {
+      G.activeId = want.id;
+      G.on = true;
+      hit.grp.visible = true;
+      this.sixGaragePlace();
+      this.sixGarageLook(true, hit.env);
+      this.onBackdrop?.(true);
+      this.render();
+      return;
+    }
+    G.activeId = want.id;
+    Promise.all([
+      this.open({url: `/api/models3d/file?f=${encodeURIComponent(want.file)}`, meshopt: true}),
+      want.lights ? fetchSixMeta(want.lights) : Promise.resolve(null),
+    ]).then(([room, lightsJson]) => {
+      if (job !== G.job || !this.renderer || this.disposing) { disposeTree(room); return; }
+      const at = Array.isArray(want.at) && want.at.length >= 3 ? want.at : [0, 0, 0];
+      room.updateMatrixWorld(true);
+      // Light up ceiling lamp meshes matched to the room's game light positions
+      const lights = Array.isArray(lightsJson?.lights) ? lightsJson.lights : [];
+      if (lights.length) {
+        const rc = new THREE.Raycaster(), lit = new Map(), bx = new THREE.Box3(), v3 = new THREE.Vector3(), up = new THREE.Vector3();
+        rc.far = 0.5;
+        for (const l of lights) {
+          if (!Array.isArray(l) || l.length < 6 || l[1] < 2) continue;
+          let best = null;
+          for (const dy of [1, -1]) {
+            rc.set(v3.set(l[0], l[1] - 0.02 * dy, l[2]), up.set(0, dy, 0));
+            const h = rc.intersectObject(room, true)[0];
+            if (h && (!best || h.distance < best.distance)) best = h;
+          }
+          if (!best || lit.has(best.object) || Array.isArray(best.object.material)) continue;
+          const sz = bx.setFromObject(best.object).getSize(v3).toArray().sort((a, b) => a - b);
+          if (sz[2] > 3.5 || sz[1] > 0.6) continue;
+          lit.set(best.object, l);
+        }
+        const emis = new Map();
+        for (const [n, l] of lit) {
+          const m0 = n.material;
+          if (!m0 || !m0.isMeshStandardMaterial) continue;
+          if (!emis.has(m0)) {
+            const m = m0.clone();
+            m.emissive = new THREE.Color(l[3] / 255, l[4] / 255, l[5] / 255);
+            if (m0.map) m.emissiveMap = m0.map;
+            m.emissiveIntensity = 4.5;
+            emis.set(m0, m);
+          }
+          n.material = emis.get(m0);
+        }
+      }
+      room.position.set(-at[0], -at[1], -at[2]);
+      const roomTone = new THREE.Color(0.76, 0.76, 0.78);
+      const tonedMats = new Set();
+      room.traverse(n => {
+        if (!n.isMesh) return;
+        n.castShadow = false; n.receiveShadow = false;
+        for (const m of [].concat(n.material || [])) {
+          if (!m) continue;
+          if (!tonedMats.has(m)) {
+            tonedMats.add(m);
+            if (m.color && (!m.emissive || m.emissive.getHex() === 0)) m.color.multiply(roomTone);
+            if ('envMapIntensity' in m) m.envMapIntensity = 0.5;
+          }
+          if (/~dcl$/.test(m.name || '')) {
+            m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -4; n.renderOrder = 1;
+          }
+        }
+      });
+      const lamps = new THREE.Group();
+      const near = lights
+        .filter(l => Array.isArray(l) && l.length >= 6 && l[1] > 2.5)
+        .map(l => ({l, d: Math.hypot(l[0] - at[0], l[2] - at[2])}))
+        .filter(o => o.d < 11)
+        .sort((a, b) => a.d - b.d)
+        .slice(0, 6);
+      for (const {l} of near) {
+        const p = new THREE.PointLight(new THREE.Color(l[3] / 255, l[4] / 255, l[5] / 255), 5.5, 16, 2);
+        p.position.set(l[0] - at[0], l[1] - at[1], l[2] - at[2]);
+        lamps.add(p);
+      }
+      const pivot = new THREE.Group();
+      pivot.rotation.y = Number.isFinite(want.rot) ? want.rot : 0;
+      pivot.add(room, lamps);
+      // Bake reflections directly from the garage interior so clearcoat paint reflects the room
+      let env = null;
+      try {
+        const pm = new THREE.PMREMGenerator(this.renderer), tmp = new THREE.Scene(), hold = new THREE.Group();
+        hold.position.y = -0.8;
+        hold.add(pivot);
+        tmp.add(hold, new THREE.HemisphereLight(0xf0f4ff, 0x3a3c42, 1.45));
+        tmp.background = new THREE.Color(0x0b0b0d);
+        env = pm.fromScene(tmp, 0.02, 0.05, 80).texture;
+        pm.dispose();
+      } catch { env = null; }
+      const grp = new THREE.Group();
+      grp.name = `six_garage_${want.id}`;
+      grp.add(pivot);
+      this.scene.add(grp);
+      G.cache.set(want.id, {grp, env, lamps});
+      G.on = true;
+      this.sixGaragePlace();
+      this.sixGarageLook(true, env);
+      this.onBackdrop?.(true);
+      this.render();
+    }).catch(() => {
+      if (job === G.job) { G.on = false; this.sixGarageLook(false); this.onBackdrop?.(false); this.render(); }
+    });
+  }
+
+  sixGaragePlace() {
+    const G = this.sixGar;
+    if (!G?.on || !G.activeId) return;
+    const hit = G.cache.get(G.activeId);
+    const car = this.vehicle?.root;
+    if (!hit?.grp || !car) return;
+    car.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(car, true);
+    if (box.isEmpty()) return;
+    const c = box.getCenter(new THREE.Vector3());
+    hit.grp.position.set(c.x, box.min.y, c.z);
+    hit.grp.updateMatrixWorld(true);
+  }
+
+  sixGarageLook(on, env = null) {
+    const G = this.sixGar, c = this.controls;
+    if (!G) return;
+    if (on) {
+      if (!G.saved) G.saved = {
+        bg: this.scene.background, env: this.scene.environment, envI: this.scene.environmentIntensity,
+        key: this.key.intensity, fill: this.fill.intensity, rim: this.rim.intensity,
+        polar: c.maxPolarAngle, far: c.maxDistance,
+      };
+      this.scene.background = new THREE.Color(0x0b0b0d);
+      this.scene.environment = env || this.envMap;
+      const night = this.lightMode === 'room';
+      this.scene.environmentIntensity = night ? 0.55 : 0.85;
+      this.key.intensity = night ? 0.7 : 1.05;
+      this.fill.intensity = night ? 0.2 : 0.3;
+      this.rim.intensity = night ? 0.4 : 0.65;
+      c.maxPolarAngle = Math.min(G.saved.polar, Math.PI / 2 - 0.04);
+      if (this.home) c.maxDistance = Math.min(G.saved.far, 7.2);
+    } else if (G.saved) {
+      const S = G.saved;
+      this.scene.background = S.bg;
+      this.scene.environment = S.env || this.envMap;
+      this.scene.environmentIntensity = S.envI;
+      this.key.intensity = S.key; this.fill.intensity = S.fill; this.rim.intensity = S.rim;
+      c.maxPolarAngle = S.polar; c.maxDistance = S.far;
+      G.saved = null;
+    }
+  }
 
   // the showroom materials (see WHAT THE EXPORT'S FILES NEED above): every mesh its own materials; clear-coated paint
   // on the body's primary paint shader, see-through glass, polished chrome, matte tyres, decals drawn over the paint
-  dress(root) {
+  dress(root, {isSix = false} = {}) {
+    const sixMode = !!(isSix || hasSixMaterials(root));
     const count = {};
     root.traverse(o => {
       if (!o.isMesh) return;
@@ -1267,12 +1678,38 @@ export class Showroom extends Viewer {
     });
     const top = Math.max(0, ...Object.values(count)), primary = new Set(Object.keys(count).filter(k => count[k] === top));
     for (const o of meshesOf(root)) {
+      if (o.userData.sixWheelPart) { o.castShadow = true; o.receiveShadow = false; continue; }
       let role = ''; for (let p = o; p && !role; p = p.parent) role = p.userData.sgRole || '';
       rgbOnly(o.geometry);
       const glassy = GLASS.test(o.name);
       const swap = m => {
         if (!m || !m.isMeshStandardMaterial) return m;
         const n = matName(m), cut = m.alphaTest > 0 && !m.transparent;
+        if (SIX_VPART.test(n)) {
+          const p = new THREE.MeshPhysicalMaterial();
+          THREE.MeshStandardMaterial.prototype.copy.call(p, m);
+          Object.assign(p, {
+            vertexColors: !!o.geometry?.attributes?.color,
+            metalness: 0.32,
+            roughness: 0.36,
+            clearcoat: 1,
+            clearcoatRoughness: 0.05,
+            envMapIntensity: 1.05,
+            side: m.side,
+          });
+          // Neutral dark grey (17, 17, 18) in COLOR_0 marks interior/trim on six_vpart meshes: keep it matte
+          p.onBeforeCompile = sh => {
+            sh.fragmentShader = sh.fragmentShader
+              .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n#if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA )\nfloat vcSixTrim = 1.0 - step( 0.015, distance( vColor.rgb, vec3( 17.0, 17.0, 18.0 ) / 255.0 ) );\nroughnessFactor = mix( roughnessFactor, 0.78, vcSixTrim );\n#endif')
+              .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n#if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA )\nmetalnessFactor = mix( metalnessFactor, 0.05, vcSixTrim );\n#endif')
+              .replace('material.clearcoat = clearcoat;', 'material.clearcoat = clearcoat;\n#if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA )\nmaterial.clearcoat *= ( 1.0 - vcSixTrim );\n#endif');
+          };
+          p.customProgramCacheKey = () => 'vc-six-vpart-v1';
+          p.userData.sixPaint = true;
+          p.userData.sgPaint = true;
+          m.dispose();
+          return p;
+        }
         if (n.endsWith('#paint') && role !== 'decal' && (!primary.size || primary.has(shaderOf(n)) || !shaderOf(n))) {
           const p = new THREE.MeshPhysicalMaterial();
           THREE.MeshStandardMaterial.prototype.copy.call(p, m);
@@ -1287,10 +1724,17 @@ export class Showroom extends Viewer {
           return p;
         }
         const c = m.clone();
-        c.side = cut ? THREE.DoubleSide : THREE.FrontSide;
+        c.side = sixMode ? m.side : (cut ? THREE.DoubleSide : THREE.FrontSide);
         if (role === 'decal') {
           Object.assign(c, {transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, side: THREE.FrontSide});
           if (c.isMeshPhysicalMaterial || 'clearcoat' in c) Object.assign(c, {clearcoat: 1, clearcoatRoughness: 0.03});
+        } else if (sixMode && SIX_GLASS.test(n)) {
+          Object.assign(c, {transparent: true, opacity: Math.min(c.opacity, 0.35), roughness: 0.03, metalness: 0.05, envMapIntensity: 1.25, depthWrite: false, side: THREE.DoubleSide});
+          if (!c.map) c.color.set(0x1a2026);
+          c.userData.sgGlass = {opacity: c.opacity, colour: c.color.clone()};
+        } else if (sixMode && m.transparent && c.map) {
+          // Textured alpha-blend decals, badges, and headlight lenses on six.mics.dev GLBs keep their full alpha texture
+          Object.assign(c, {transparent: true, depthWrite: false, envMapIntensity: 0.95});
         } else if ((m.transparent && !LAMP.test(n)) || glassy) {
           // glass: see-through and glossy, tinted a little where the file gives it no picture
           Object.assign(c, {transparent: true, opacity: Math.min(c.opacity, 0.35), roughness: 0.02, metalness: 0, envMapIntensity: 1.2, depthWrite: false});
@@ -1343,7 +1787,7 @@ export class Showroom extends Viewer {
       const floor = new THREE.Mesh(new THREE.CircleGeometry(r, 64), new THREE.MeshBasicMaterial({color: 0x101116, transparent: true,
         opacity: 0.9, alphaMap: this.fadeTex, depthWrite: false}));
       floor.rotation.x = -Math.PI / 2; floor.position.set(c.x, y, c.z);
-      floor.userData.sgDisc = true; floor.visible = !this.bd?.on;
+      floor.userData.sgDisc = true; floor.visible = !(this.bd?.on || this.sixGar?.on);
       this.floor.add(floor);
       const shade = new THREE.Mesh(new THREE.CircleGeometry(r, 64), new THREE.ShadowMaterial({opacity: 0.45, depthWrite: false}));
       shade.rotation.x = -Math.PI / 2; shade.position.set(c.x, y + 0.002, c.z); shade.receiveShadow = true; shade.renderOrder = 1;
@@ -1354,6 +1798,7 @@ export class Showroom extends Viewer {
         s.updateProjectionMatrix();
       }
     }
+    this.sixGaragePlace();
     this.bdSchedule();
     this.render();
   }
@@ -1490,14 +1935,42 @@ export class Showroom extends Viewer {
     });
     if (draw) this.render();
   }
-  // the body paint: the materials dress() marked as the primary paint ('#rrggbb' sRGB, null for the file's own)
+  // the body paint: the materials dress() marked as the primary paint ('#rrggbb' sRGB, null for the file's own).
+  // On GTA VI Explorer six_vpart meshes, paint lives in COLOR_0 while neutral grey (17, 17, 18) marks matte trim/interior.
   setPaint(rgb, draw = true) {
     if (!this.vehicle) return false;
     const c = colourOf(rgb);
     let n = 0;
+    const paintedGeos = new Set();
     this.vehicle.root.traverse(o => {
       if (!o.isMesh) return;
-      for (const m of [].concat(o.material)) if (m.userData.sgPaint) { m.color.copy(c || m.userData.sgBase || new THREE.Color(1, 1, 1)); n++; }
+      for (const m of [].concat(o.material)) {
+        if (m.userData.sixPaint) {
+          const at = o.geometry?.attributes?.color;
+          if (at && !paintedGeos.has(o.geometry)) {
+            paintedGeos.add(o.geometry);
+            const arr = at.array, k = at.itemSize;
+            if (!o.geometry.userData.sixOrigColor) o.geometry.userData.sixOrigColor = arr.slice();
+            const orig = o.geometry.userData.sixOrigColor;
+            const sc = arr instanceof Float32Array ? 1 : 255;
+            const g0 = (17 / 255) * sc, g2 = (18 / 255) * sc, eps = (1.2 / 255) * sc;
+            for (let i = 0; i < at.count; i++) {
+              const j = i * k;
+              const isTrim = Math.abs(orig[j] - g0) <= eps && Math.abs(orig[j + 1] - g0) <= eps && Math.abs(orig[j + 2] - g2) <= eps;
+              if (!c || isTrim) {
+                arr[j] = orig[j]; arr[j + 1] = orig[j + 1]; arr[j + 2] = orig[j + 2];
+              } else {
+                arr[j] = c.r * sc; arr[j + 1] = c.g * sc; arr[j + 2] = c.b * sc;
+              }
+            }
+            at.needsUpdate = true;
+          }
+          n++;
+        } else if (m.userData.sgPaint) {
+          m.color.copy(c || m.userData.sgBase || new THREE.Color(1, 1, 1));
+          n++;
+        }
+      }
     });
     this.vehicle.colour = rgb ?? null;
     if (draw) this.render();
@@ -1517,6 +1990,15 @@ export class Showroom extends Viewer {
     this.raf = 0;
     document.removeEventListener('visibilitychange', this.vis);
     this.clear();
+    if (this.sixGar) {
+      this.sixGar.job++;
+      for (const entry of this.sixGar.cache.values()) {
+        if (entry.grp) { this.scene.remove(entry.grp); disposeTree(entry.grp); }
+        entry.lamps?.traverse?.(l => l.dispose?.());
+        entry.env?.dispose?.();
+      }
+      this.sixGar.cache.clear();
+    }
     for (const c of [...this.floor.children]) { this.floor.remove(c); c.geometry?.dispose(); c.material?.dispose(); }
     this.shadowTex?.dispose(); this.fadeTex?.dispose();
     super.dispose();
