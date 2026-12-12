@@ -63,9 +63,15 @@ Options -Indexes
     </If>
 </IfModule>
 
+<IfModule mod_mime.c>
+    AddType model/gltf-binary .glb
+    AddType image/webp .webp
+</IfModule>
+
 <IfModule mod_expires.c>
     ExpiresActive On
     ExpiresByType font/woff2 "access plus 1 year"
+    ExpiresByType model/gltf-binary "access plus 30 days"
     ExpiresByType image/webp "access plus 30 days"
     ExpiresByType image/png "access plus 30 days"
     ExpiresByType image/svg+xml "access plus 30 days"
