@@ -66,7 +66,10 @@ def _full_cheat_jsav(cash=120, rel=(52, 22, 69, 2, False, False)):
     inv_doc = json.loads(cs_map[M.SEC_INV])
     cash_inv_doc = json.loads(cash_secs[0])
     for idx in (0, 1):
-        # Keep the cash main inventory list from cash_save and wardrobe vest list from charstate
+        # Keep the cash main inventory list from cash_save and wardrobe vest list + InventoryId from charstate
+        cash_inv_doc['$0x7a47cb05']['$0xd3f59a5e']['$0x789bdd41'][idx][P.K_INVENTORY_ID] = (
+            inv_doc['$0x7a47cb05']['$0xd3f59a5e']['$0x789bdd41'][idx][P.K_INVENTORY_ID]
+        )
         cash_inv_doc['$0x7a47cb05']['$0xd3f59a5e']['$0x789bdd41'][idx][P.K_WARDROBE] = (
             inv_doc['$0x7a47cb05']['$0xd3f59a5e']['$0x789bdd41'][idx][P.K_WARDROBE]
         )

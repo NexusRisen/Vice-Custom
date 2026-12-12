@@ -748,9 +748,12 @@ def _checked(edit):
                 raise fl.FeatureError('bad_request')
             cc['wearVest'] = True
         if c.get('armour') is not None:
-            cc['armour'] = _number(c['armour'], False)
-            if not 0.0 <= cc['armour'] <= VEST_ARMOUR:
-                raise fl.FeatureError('out_of_range')
+            if c['armour'] == 'full':
+                cc['armour'] = VEST_ARMOUR
+            else:
+                cc['armour'] = _number(c['armour'], False)
+                if not 0.0 <= cc['armour'] <= VEST_ARMOUR:
+                    raise fl.FeatureError('out_of_range')
         if c.get('removeVest') is not None:
             if c['removeVest'] is not True or cc.get('vest') or cc.get('wearVest') or cc.get('armour') is not None:
                 raise fl.FeatureError('bad_request')        # removing the vest and giving it armour or putting it on contradict
@@ -955,6 +958,10 @@ def apply(b, edit):
     if armour_want:
         lt = s.text(LOOKS)
         outfits = _outfits(lt)
+        try:
+            vests_arm = _vests(s.text(money.SEC_INV))
+        except (money.SaveError, KeyError, ValueError, TypeError, IndexError):
+            vests_arm = None
         swaps = []
         for who, val in armour_want.items():
             o = outfits.get(who)
@@ -965,6 +972,8 @@ def apply(b, edit):
             if not (_FLOAT.fullmatch(old_a_tok) and _FLOAT.fullmatch(old_m_tok)):
                 raise fl.FeatureError('armour_layout')
             old_a, old_m = float(old_a_tok), float(old_m_tok)
+            if val > 0.0 and old_m == 0.0 and vests_arm is not None and not vests_arm.get(who, (False, False))[0]:
+                raise fl.FeatureError('no_vest')
             new_a = fl.f32(val)
             new_a_tok = b'%.6f' % (new_a if new_a else 0.0)
             changed_who = False

@@ -102,7 +102,7 @@ GTA_TITLES = list(gtatitles.KNOWN)      # GTA VI title IDs (regions); PPSA29660:
 # radio tracks turned on) and phonecontacts.py (phone contacts put back or added), both experimental
 WORLD_KEYS = ('time', 'health', 'armour', 'lucia', 'jason', 'relationship', 'relationshipForce',
               'relationshipLevel', 'relationshipRaiseCap', 'levels', 'growth',
-              'fog', 'radio', 'contacts', 'charstate') + (('teleport',) if savedit.TELEPORT else ())
+              'fog', 'radio', 'contacts', 'charstate', 'worldstate', 'phone') + (('teleport',) if savedit.TELEPORT else ())
 NOWIN = 0x08000000 if os.name == 'nt' else 0
 PY = sys.executable
 LAST_SEEN = {'t': time.time()}
@@ -5507,14 +5507,14 @@ class H(BaseHTTPRequestHandler):
             if not slot:
                 return self._send(404, {'error': 'no_slot'})
             try:
-                import world, player, levels, growth, fog, discovery, teleport, radio, phonecontacts, charstate
+                import world, player, levels, growth, fog, discovery, teleport, radio, phonecontacts, charstate, worldstate, phonecustom
                 b = slot_bytes(slot)
                 out = world.read(b)
             except Exception as e:
                 return self._send(500, {'error': 'internal', 'detail': repr(e)[:300]})
             out['errors'] = {}
             mods = (('player', player), ('levels', levels), ('growth', growth), ('fog', fog), ('discovery', discovery),
-                    ('radio', radio), ('contacts', phonecontacts), ('charstate', charstate)) \
+                    ('radio', radio), ('contacts', phonecontacts), ('charstate', charstate), ('worldstate', worldstate), ('phone', phonecustom)) \
                 + ((('teleport', teleport),) if savedit.TELEPORT else ())
             for key, mod in mods:   # each on its own: one that can't be read leaves the rest working
                 try:

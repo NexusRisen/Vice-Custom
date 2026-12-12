@@ -300,9 +300,11 @@ def read(b):
         rs = [r for r in recs if r['set'] == sid]
         other.append({'id': fl.hexid(sid), 'key': k, 'label': label, 'done': sum(1 for r in rs if r['done']), 'of': len(rs),
                       'editable': sid == CHEAT_SET})
+    stateless_ids = [fl.hexid(r['id']) for r in recs if r['set'] in CATEGORY_OF and not r['done'] and not _scores(t, *r['param'])]
     return {'feature': FEATURE, 'categories': cats,
             'done': sum(c['done'] for c in cats), 'of': TOTAL,
             'possible': [i['id'] for c in cats for i in c['challenges'] if not i['done']],
+            'stateless': {'count': len(stateless_ids), 'ids': stateless_ids},
             'counter': {'value': total, 'consistent': total == sum(c['counter'] or 0 for c in cats)},
             'checklist': {'label': 'CHALLENGES COMPLETED', 'value': total, 'of': FOR_100},
             'percent': st.value('totalprogressmade', 'challengescompleted'),
@@ -313,13 +315,15 @@ def read(b):
 
 
 def apply(b, choice):
-    """choice: {'challenges': [hex ids]} or {'categories': ['combat', ...] | 'all'} -> (new bytes, log)."""
+    """choice: {'challenges': [hex ids]}, {'categories': ['combat', ...] | 'all'}, or {'stateless': True} -> (new bytes, log)."""
     choice = choice or {}
     s = fl.Save(b)
     t = s.text(SEC)
     recs = _records(t)
     menu = [r for r in recs if r['set'] in CATEGORY_OF]
-    if 'challenges' in choice:
+    if choice.get('stateless') is True:
+        targets = [r for r in menu if not r['done'] and not _scores(t, *r['param'])]
+    elif 'challenges' in choice:
         want = {fl.h(x if isinstance(x, int) else ('0x' + x if not x.startswith('0x') else x)) for x in choice['challenges']}
         known_ids = {r['id'] for r in recs}
         if want - known_ids:

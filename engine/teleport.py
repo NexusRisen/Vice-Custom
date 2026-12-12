@@ -85,10 +85,12 @@ import jsonedit as je
 import teleportdata
 
 FEATURE = 'teleport'
-PED, SPAWN = 0xe528fe31, 0xec2a7ce9
+PED, SPAWN, MINIMAP = 0xe528fe31, 0xec2a7ce9, 0x7dae2735
 SCRIPT = '$0x24d043f2'
 K_MODEL, K_POS = '$0x4e97df33', '$0x0c928991'
 K_SPAWN_DATA, K_LAST_POS, K_LAST_CHAR = '$0xdee94c27', '$0x2118c848', '$0x72f469e2'
+K_MARKERS = '$0x908e0d6f'      # MiniMap -> PlayerMarkerList (likely, gta6-hash-database)
+K_PLAYER_POS = '$0x3379a8a7'   # PlayerPosition
 AXES = ('$x', '$y', '$z')
 CHARACTERS = {fl.joaat('player_lucia'): 'lucia', fl.joaat('player_jason'): 'jason'}
 GRID_FILE = Path(getattr(sys, '_MEIPASS', None) or Path(__file__).resolve().parent.parent) / 'ui' / 'map' / 'ground.bin.gz'
@@ -98,6 +100,8 @@ SHORE_Z = 1.0                  # walkable ground at most this high near a water 
 SHORE_CELLS = 2                # ... within this many cells (16 m)
 BELOW_M = 3.0                  # a custom z may be at most this far under the cell's lowest walkable surface
 Z_RANGE = (-100.0, 1000.0)     # a custom z
+SKYFALL_DELTA = 1000.0         # Skyfall: launch 1,000 m straight up above current coordinates
+HALO_CEILING = 2500.0          # Stratosphere HALO Jump: 2,500 m altitude ceiling
 LEVELS = ('street', 'lowest', 'upper')
 NONE, WATER = 0, 1             # grid codes; any other code v is z = (v - 4000) / 10
 ROAD_BIT = 0x8000              # in the grid's UP: a motorway or a main road runs through the cell (a road deck above?)
@@ -260,21 +264,85 @@ def _near_water(g, c, r):
     return False
 
 
+def _extract_xy(node):
+    """Find (x, y, z_or_None) inside a MiniMap PlayerMarkerList entry."""
+    if not isinstance(node, dict):
+        return None
+    if _number(node.get('$x')) and _number(node.get('$y')):
+        z = float(node['$z']) if _number(node.get('$z')) else None
+        return float(node['$x']), float(node['$y']), z
+    if _number(node.get('x')) and _number(node.get('y')):
+        z = float(node['z']) if _number(node.get('z')) else None
+        return float(node['x']), float(node['y']), z
+    for key in (K_POS, K_PLAYER_POS, '$0xabbeac66', '$0xf4a5b041'):
+        if key in node:
+            got = _extract_xy(node[key])
+            if got is not None:
+                return got
+    for v in node.values():
+        if isinstance(v, dict):
+            got = _extract_xy(v)
+            if got is not None:
+                return got
+    return None
+
+
+def _waypoint(s):
+    """First placed custom map waypoint from MiniMap (0x7dae2735) -> PlayerMarkerList ($0x908e0d6f), or None."""
+    if not any(e[0] == MINIMAP for e in s.ents):
+        return None
+    try:
+        root = fl.payload(s.text(MINIMAP), MINIMAP)
+    except (fl.FeatureError, KeyError, ValueError, TypeError):
+        return None
+    markers = root.get(K_MARKERS)
+    if isinstance(markers, dict):
+        markers = markers.get('$data')
+    if not isinstance(markers, list) or not markers:
+        return None
+    xy = None
+    for entry in markers:
+        xy = _extract_xy(entry)
+        if xy is not None and (xy[0] != 0.0 or xy[1] != 0.0):
+            break
+    if xy is None:
+        return None
+    x, y, raw_z = xy
+    conf, surface, z = 'waypoint', None, None
+    for lvl in ('street', 'upper'):
+        try:
+            g = ground(x, y, lvl)
+            surface, z, conf = g['surface'], g['z'], g['confidence']
+            break
+        except fl.FeatureError:
+            continue
+    if z is None:
+        if raw_z is not None and Z_RANGE[0] <= raw_z <= HALO_CEILING:
+            surface, z = round(raw_z, 2), round(raw_z + LIFT, 2)
+        else:
+            return None
+    return {'x': round(x, 2), 'y': round(y, 2), 'z': z, 'surface': surface,
+            'confidence': conf, 'area': teleportdata.area_of(x, y), 'count': len(markers)}
+
+
 def read(b):
     out = {'feature': FEATURE, 'risk': 'experimental', 'spots': [_spot_dict(x) for x in teleportdata.SPOTS],
            'areas': list(teleportdata.AREA_ORDER), 'bounds': bounds(), 'lift': LIFT, 'belowM': BELOW_M, 'shoreZ': SHORE_Z,
-           'cell': grid()['cell'], 'problem': None}
+           'cell': grid()['cell'], 'skyfallDelta': SKYFALL_DELTA, 'haloCeiling': HALO_CEILING, 'waypoint': None, 'problem': None}
+    s = fl.Save(b)
     try:
-        st = _state(fl.Save(b))
+        st = _state(s)
     except fl.FeatureError as e:
         out['problem'] = str(e)
         return out
     x, y, z = st['spawn']
     spot, dist = nearest(x, y)
+    wp = _waypoint(s)
     out.update(character=st['character'], position={'x': x, 'y': y, 'z': z},
                ped={'x': st['ped'][0], 'y': st['ped'][1], 'z': st['ped'][2]},
                apart=round(math.dist(st['ped'], st['spawn']), 2), area=teleportdata.area_of(x, y),
-               nearest=dict(_spot_dict(spot), distance=round(dist, 1)))
+               nearest=dict(_spot_dict(spot), distance=round(dist, 1)),
+               skyfallZ=round(min(z + SKYFALL_DELTA, HALO_CEILING), 1), haloZ=HALO_CEILING, waypoint=wp)
     return out
 
 
@@ -283,10 +351,27 @@ MARKER_LABEL = {'ground': 'Map marker at street level', 'shore': "Map marker at 
                 'deck': 'Map marker on a road deck (bridge or overpass)'}
 
 
-def _target(choice):
+def _target(choice, s=None, st=None):
     """((x, y, z), label) for a choice; raises FeatureError."""
     if not isinstance(choice, dict) or len(choice) != 1:
         raise fl.FeatureError('bad_request')
+    if 'skyfall' in choice:
+        if choice['skyfall'] is not True:
+            raise fl.FeatureError('bad_request')
+        x, y, z = st['spawn']
+        return (x, y, min(z + SKYFALL_DELTA, HALO_CEILING)), 'Skyfall (+1,000m drop)'
+    if 'halo' in choice:
+        if choice['halo'] is not True:
+            raise fl.FeatureError('bad_request')
+        x, y, _ = st['spawn']
+        return (x, y, HALO_CEILING), 'Stratosphere HALO Jump (2,500m)'
+    if 'waypoint' in choice:
+        if choice['waypoint'] is not True:
+            raise fl.FeatureError('bad_request')
+        wp = _waypoint(s)
+        if wp is None:
+            raise fl.FeatureError('teleport_no_waypoint')
+        return (wp['x'], wp['y'], wp['z']), 'Map waypoint (%s)' % (wp['area'] or 'Leonida')
     if 'marker' in choice:
         c = choice['marker']
         if not isinstance(c, dict) or not {'x', 'y'} <= set(c) <= {'x', 'y', 'level'}:
@@ -314,12 +399,18 @@ def _target(choice):
 
 
 def apply(b, choice):
-    """choice: {'marker': {'x', 'y'[, 'upper']}} (a point on the map, its height from ground()), {'spot': id} (one of
-    teleportdata.SPOTS) or {'custom': {'x', 'y', 'z'}} -> (new bytes, log). See WHAT IT CHANGES and REFUSED above.
-    A second run finds both positions there already and changes nothing."""
-    target, label = _target(choice)
+    """choice: {'marker': {'x', 'y'[, 'level']}}, {'spot': id}, {'custom': {'x', 'y', 'z'}},
+    {'skyfall': True}, {'halo': True}, or {'waypoint': True} -> (new bytes, log).
+    See WHAT IT CHANGES and REFUSED above. A second run finds both positions there already and changes nothing."""
+    if not isinstance(choice, dict) or len(choice) != 1:
+        raise fl.FeatureError('bad_request')
+    needs_state = any(k in choice for k in ('skyfall', 'halo', 'waypoint'))
+    if not needs_state:
+        target, label = _target(choice)
     s = fl.Save(b)
     st = _state(s)
+    if needs_state:
+        target, label = _target(choice, s, st)
     toks = tuple(je.fmt_float(v + 0.0) for v in target)
     if st['tokens'] == (toks, toks):
         return b, []

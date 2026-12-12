@@ -243,13 +243,44 @@ def read(b):
     checklist = [{'label': 'ANIMALS', 'value': counters['animals']['studied'], 'of': 100},
                  {'label': 'BASE MODEL VEHICLES', 'value': counters['vehicles']['base'], 'of': 200},
                  {'label': 'STANDARD ISSUE WEAPONS', 'value': min(counters['weapons']['standard'] or 0, 50), 'of': 50}]
+    master_animals = sum(1 for _, f in lists.get(T_ANIMALS, []) if (f & 3) == 1)
+    master_vehicles = sum(1 for _, f in lists.get(T_VEHICLES, []) if (f & 3) == 1)
     return {'feature': FEATURE, 'types': types, 'counters': counters, 'checklist': checklist,
+            'masterable': {'animals': master_animals, 'vehicles': master_vehicles, 'total': master_animals + master_vehicles},
             'people': len(lists.get(T_PEOPLE, [])), 'equipment': [{'id': fl.hexid(hh), 'label': _labels(hh), 'flag': f} for hh, f in lists.get(T_EQUIPMENT, [])],
             'flagMeaning': {'1': 'discovered', '3': 'discovered and examined up close (likely)'},
             'risk': 'medium',
             'notes': ['Animals: adds every discoverable animal (245); the game shows 232 on its tabs, so a few may stay hidden.',
                       'Weapons: adds weapons and variants seen in real saves; others need unverified_ok.',
                       "Vehicles: experimental; the per-page counters ('COUPES 13 / 18' and so on) can't be kept in step."]}
+
+
+def _upgrade_flags(t, typ):
+    """Upgrade already-discovered entries of typ whose flag has bit 0 set and bit 1 clear (1 -> 3) in place.
+    Returns (new_text, count_upgraded)."""
+    s, _ = fl.walk(t, fl.CODE, fl.key(SEC), K_LIST)
+    for a, _ in fl.elements(t, s):
+        mem = {k: (x, y) for k, x, y in fl.members(t, a)}
+        if int(t[mem[K_TYPE][0]:mem[K_TYPE][1]]) != typ:
+            continue
+        names = fl.typed_values(t, mem[K_NAMES][0])[1]
+        span, flags = fl.typed_values(t, mem[K_FLAGS][0])
+        if len(names) != len(flags):
+            raise fl.FeatureError('layout_changed')
+        if span is None or not flags:
+            return t, 0
+        out, changed = [], 0
+        for tok in flags:
+            v = int(tok)
+            if (v & 3) == 1:
+                out.append(b'%d' % (v | 2))
+                changed += 1
+            else:
+                out.append(tok)
+        if not changed:
+            return t, 0
+        return t[:span[0]] + b','.join(out) + t[span[1]:], changed
+    return t, 0
 
 
 def _append(t, typ, hashes, flag):
@@ -271,10 +302,24 @@ def _append(t, typ, hashes, flag):
 
 def apply(b, choice):
     """choice: {'groups': ['animals', 'weapons', 'vehicles'], 'ids': [hex ids] (optional filter), 'flag': 1 | 3,
-    'unverified_ok': False} -> (new bytes, log). 'flag' applies to animals and vehicles; weapons always get 1.
+    'unverified_ok': False, 'master': True | ['animals', 'vehicles']} -> (new bytes, log).
+    'flag' applies to animals and vehicles; weapons always get 1.
+    'master' upgrades already-discovered wildlife and vehicle entries from flag 1 to 3 (examined/mastered) in place,
+    without adding entries or touching counters.
     Without unverified_ok: animals (all 245) and weapons seen in real saves. Vehicles and never-seen weapons need it."""
     choice = choice or {}
-    groups = choice.get('groups', ['animals', 'weapons'])
+    master = choice.get('master')
+    if master is True:
+        master_groups = ['animals', 'vehicles']
+    elif isinstance(master, list):
+        if set(master) - {'animals', 'vehicles'}:
+            raise fl.FeatureError('unknown_group')
+        master_groups = list(master)
+    elif master in (None, False):
+        master_groups = []
+    else:
+        raise fl.FeatureError('bad_request')
+    groups = choice.get('groups', [] if master_groups and 'groups' not in choice else ['animals', 'weapons'])
     if set(groups) - set(GROUPS):
         raise fl.FeatureError('unknown_group')
     unverified = bool(choice.get('unverified_ok'))
@@ -289,7 +334,7 @@ def apply(b, choice):
     s = fl.Save(b)
     t = s.text(SEC)
     lists = _lists(t)
-    st = fl.Stats(s.text(fl.STATS))
+    st = fl.Stats(s.text(fl.STATS)) if groups else None
     log = []
     for gname in groups:
         typ = GROUPS[gname]
@@ -327,9 +372,24 @@ def apply(b, choice):
             st.set('totalprogressmade', 'vehiclesdiscovered', fl.pct32(cur + n['base'], 200), 'Vehicles, part of 100% completion')
             log.append({'what': 'category_counters_not_updated', 'group': 'vehicles', 'added': len(add),
                         'note': 'per-page studied.<category> counters no longer sum to studied.vehicles'})
-    if not any(x['what'] == 'compendium' for x in log):
+    for gname in master_groups:
+        typ = GROUPS[gname]
+        t, upgraded = _upgrade_flags(t, typ)
+        if upgraded:
+            log.append({'what': 'compendium_master', 'group': gname, 'upgraded': upgraded,
+                        'label': 'Mastered discovered %s compendium entries' % ('wildlife' if gname == 'animals' else 'vehicle'),
+                        'from': upgraded, 'to': 'mastered'})
+    if not any(x['what'] in ('compendium', 'compendium_master') for x in log):
         return b, log
     s.set_text(SEC, t)
-    txt, slog = st.apply()
-    s.set_text(fl.STATS, txt)
-    return s.build(), log + slog
+    slog = []
+    if st is not None and st.changes:
+        txt, slog = st.apply()
+        s.set_text(fl.STATS, txt)
+    out = s.build()
+    if master_groups:
+        after = _lists(fl.Save(out).text(SEC))
+        for gname in master_groups:
+            if any((f & 3) == 1 for _, f in after.get(GROUPS[gname], [])):
+                raise fl.FeatureError('verify_failed')
+    return out, log + slog

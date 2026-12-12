@@ -528,7 +528,7 @@ def apply(b, edits):
             b, clog = checklist.apply(b, {'overall': 'recompute'})     # the 100% figure, as the game works it out
             log += [dict(x, what='completion', step=x.get('what'), label='100% completion') for x in clog]
     if edits.get('world'):
-        import world, player, levels, growth, fog, teleport, radio, phonecontacts, charstate
+        import world, player, levels, growth, fog, teleport, radio, phonecontacts, charstate, worldstate, phonecustom
         w = edits['world']
         if w.get('teleport') is not None and not TELEPORT:     # see TELEPORT
             raise named(SaveError(BAD), 'world.teleport')
@@ -546,6 +546,8 @@ def apply(b, edits):
                                   ('world.growth', growth, w.get('growth')), ('world.fog', fog, w.get('fog')),
                                   ('world.radio', radio, w.get('radio')), ('world.contacts', phonecontacts, w.get('contacts')),
                                   ('world.charstate', charstate, w.get('charstate')),
+                                  ('world.worldstate', worldstate, w.get('worldstate')),
+                                  ('world.phone', phonecustom, w.get('phone')),
                                   ('world.teleport', teleport, TELEPORT and w.get('teleport'))):
             if choice:
                 b, plog = _step(part, mod.apply, b, choice)
@@ -661,6 +663,8 @@ FEATURED = [
     Spec('fenced_packages', 'records', 'Packages fenced', 'Items sold to fences.', 'caution', 'count', 'fenced', 'packages', LUCIA_JASON),
     Spec('fenced_doubloons', 'records', 'Doubloons fenced', 'Items sold to fences.', 'caution', 'count', 'fenced', 'doubloons', LUCIA_JASON),
     Spec('fenced_meteorites', 'records', 'Meteorites fenced', 'Items sold to fences.', 'caution', 'count', 'fenced', 'meteorites', LUCIA_JASON),
+    Spec('puzzles_completed', 'records', 'Hidden Leonida puzzles solved', 'Career counter of hidden Leonida mystery puzzles solved (0 to 99).', 'caution', 'count', 'puzzlescompleted', 0, (0,)),
+    Spec('secrets_completed', 'records', 'Hidden Leonida secrets completed', 'Career counter of hidden Leonida Easter-egg secrets completed (0 to 99).', 'caution', 'count', 'secretscompleted', 0, (0,)),
     Spec('stunts_total', 'trophies', 'Stunt completions, repeats included', 'Counts a stunt again each time you redo it. The game shows unique stunts, from the completion percentage.', 'danger', 'count', 'stuntscompleted', 'totalstunts', (0,)),
     Spec('stunt_jumps', 'trophies', 'Stunt jumps', 'Stunt jumps completed.', 'danger', 'count', 'stuntscompleted', 'stuntjumps', (0,)),
     Spec('base_jumps', 'trophies', 'Base jumps', 'Base jumps completed.', 'danger', 'count', 'stuntscompleted', 'basejumps', (0,)),
@@ -768,6 +772,7 @@ SPEC_MAX = {
     'carjackings': (9999, ''), 'holdups': (9999, ''), 'fish': (9999, ''), 'photo_animal': (9999, ''), 'rentals': (9999, ''),
     'taxis': (9999, ''), 'masks': (9999, ''), 'armor': (9999, ''),
     'fenced_packages': (999, ''), 'fenced_doubloons': (999, ''), 'fenced_meteorites': (999, ''),
+    'puzzles_completed': (99, ''), 'secrets_completed': (99, ''),
     'stunts_total': (397, 'the number of stunts in the game'),
     'stunt_jumps': (130, 'the number of stunt jumps in the game'),
     'base_jumps': (25, 'the number of base jumps in the game'),

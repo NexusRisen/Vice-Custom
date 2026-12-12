@@ -2304,6 +2304,7 @@ button.w3e-wpic { cursor: pointer; }
 .tpm-key.k-gpark { border-radius: 2px; background: #68ad85; }
 .tpm-key.k-gwater { border-radius: 2px; width: 1rem; background: linear-gradient(90deg, #5fc0d5, #3fa2bd 50%, #2a7b9c); }
 .tp-side { display: grid; gap: var(--sg-space-4); min-width: 0; }
+.tp-quick { display: flex; flex-wrap: wrap; gap: var(--sg-space-2); }
 .tp-read, .tp-spots { padding: var(--sg-space-3) var(--sg-space-4); border-radius: var(--sg-radius-md); background: var(--sg-surface-1); border: 1px solid var(--sg-line-1); min-width: 0; }
 .tp-read h3, .tp-spots h3 { margin: 0 0 .4rem; }
 .tp-read p { margin: .3rem 0; }
@@ -4934,6 +4935,18 @@ button.gg3-sw.gg3-hit, li.gg3-sw.gg3-hit .gg3-chip { outline: 2px dotted var(--s
 .hp-step b { margin-left: auto; font-weight: 600; }
 .hp-step.is-done b { color: var(--sg-text-accent); }
 .ct-list { display: grid; gap: .35rem; justify-items: start; }
+.ph-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: .75rem; width: 100%; }
+.ph-card { display: grid; gap: .5rem; padding: .75rem .85rem; border-radius: .65rem; border: 1px solid var(--sg-border, rgba(255,255,255,.1)); background: var(--sg-surface-1, rgba(255,255,255,.03)); }
+.ph-card-h { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .15rem; }
+.ph-row { display: grid; gap: .25rem; font-size: var(--sg-text-small, .85rem); }
+.ph-row > span { color: var(--sg-text-2); font-weight: 500; }
+.ph-row > select { width: 100%; min-height: 2.1rem; }
+.ph-row.is-changed > span { color: var(--sg-text-accent); }
+.ph-unlocks { display: grid; gap: .5rem; width: 100%; margin-top: .75rem; }
+.ph-unlock-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; padding: .6rem .75rem; border-radius: .6rem; border: 1px solid var(--sg-border, rgba(255,255,255,.08)); background: var(--sg-surface-1, rgba(255,255,255,.02)); }
+.ph-unlock-info { display: grid; gap: .15rem; flex: 1 1 16rem; }
+.ph-unlock-info small { color: var(--sg-text-2); font-size: var(--sg-text-small, .82rem); }
+.ph-unlock-ctl { flex: none; }
 /* ==== tb3 (1.53.1): a light studio backdrop behind every garment picture. The pictures are transparent renders; on the
    dark tiles black gloves and chains disappeared. A neutral light-grey sweep (lighter in the middle) sits behind them,
    and a thin soft edge on the picture keeps white pieces apart from it. The pictures are also zoomed to what they show

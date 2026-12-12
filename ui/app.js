@@ -198,6 +198,7 @@
     save_fog_leave_visited: 'The region to leave is visited already in this save, so it can’t be left for the game. Pick another one.',
     save_fog_leave_revealed: 'The region to leave is already revealed on this save’s map, and a revealed region can’t be covered again. Pick one that isn’t revealed yet.',
     save_teleport_no_player: 'This save has no player position yet, so where the player loads in can’t be changed.',
+    save_teleport_no_waypoint: 'No custom map waypoint is placed in this save. Place a waypoint on your pause-menu map first.',
     save_teleport_character: 'The player in this save isn’t the character the save was made as, so the position is left alone.',
     save_teleport_water: 'That point is water, with no walkable ground, so the position is left alone.',
     save_teleport_no_ground: 'There is no walkable ground at that point, so the position is left alone.',
@@ -3233,7 +3234,7 @@
         const lc = w.levels?.characters?.find(x => x.key === who);
         if (lc) {
           const ch = dw.levels?.[who] || {};
-          for (const a of LEVELS) { const x = lc.levels?.[a]; if (x && (x.value !== x.max || x.stuck)) ch[a] = x.max; }
+          for (const a of LEVELS) { const x = lc.levels?.[a]; if (x && x.value < x.max) ch[a] = x.max; }
           if (Object.keys(ch).length) (dw.levels ||= {})[who] = ch;
         }
         const gc = w.growth?.characters?.find(x => x.key === who);
@@ -3577,6 +3578,9 @@
     : k === 'lucia' || k === 'jason' ? Object.keys(v || {}).length
     : k === 'levels' || k === 'growth' ? Object.values(v || {}).reduce((m, c) => m + Object.keys(c || {}).length, 0)
     : k === 'charstate' ? Object.entries(v || {}).reduce((m, [ck, cv]) => m + (ck === 'lucia' || ck === 'jason' ? Object.keys(cv || {}).length : cv ? 1 : 0), 0)
+    : k === 'worldstate' ? Object.values(v || {}).filter(Boolean).length
+    : k === 'phone' ? ['jason', 'lucia'].reduce((m, c) => m + Object.keys(v?.[c] || {}).length, 0) + ['unlockApps', 'unlockGallery', 'unlockMods'].filter(bk => v?.[bk]).length
+    : k === 'radio' ? (v?.unlock ? 1 : 0) + (v?.stations ? 1 : 0)
     : k === 'contacts' ? (v?.restore || []).length + (v?.add || []).length
     : k === 'fog' && Array.isArray(v?.regions) ? v.regions.length : 1), 0);
   // guns to add, copy or remove: {lucia?: [ids], jason?: [ids], experimental?: {...}, copy?: {...}, remove?: {...}}
@@ -15713,17 +15717,23 @@
     // compendium: animals and weapons (vehicles aren't offered: the game's vehicle pages don't match the save's list)
     const types = (C.compendium?.types || []).filter(t => t.group === 'animals' || t.group === 'weapons');
     const cg = new Set(d.compendium?.groups || []);
+    const cmast = C.compendium?.masterable;
+    const masterRow = cmast ? `<div class="field"><div class="name">Master discovered wildlife &amp; vehicles<span class="help">Upgrades already-discovered animals (${nf.format(cmast.animals)}) and vehicles (${nf.format(cmast.vehicles)}) to studied/mastered status (flag 1 to 3) without adding entries or changing counters.</span></div>
+      <div class="inputs">${d.compendium?.master ? pending('compendium:master', 'Discovered wildlife & vehicles will be mastered.') : `<button class="btn small" data-act="comp-add" data-feature="compendium" data-value="master" ${cmast.total ? '' : 'disabled'}>${cmast.total ? `Master all (${nf.format(cmast.total)})` : 'All already mastered'}</button>`}</div></div>` : '';
     const comp = !C.compendium ? '' : `<div class="group"><div class="section-head"><h3>Compendium</h3><p>Marks animals and weapons as discovered in the game’s compendium, with the counters and the 100% checklist rows that go with them. Vehicles aren’t offered: the game’s vehicle pages don’t match the list in the save.</p></div>
       <div class="fields">${types.map(t => `<div class="field"><div class="name">${t.group === 'animals' ? 'Animals' : 'Weapons'}<span class="help">${nf.format(t.discovered)} of ${nf.format(t.candidates)} discovered in this save.</span></div>
-        <div class="inputs">${cg.has(t.group) ? pending('compendium:' + t.group, 'Will be marked discovered.') : `<button class="btn small" data-act="comp-add" data-feature="compendium" data-value="${t.group}" ${t.discovered >= t.candidates ? 'disabled' : ''}>${t.discovered >= t.candidates ? 'All discovered' : 'Mark all discovered'}</button>`}</div></div>`).join('')}</div></div>`;
+        <div class="inputs">${cg.has(t.group) ? pending('compendium:' + t.group, 'Will be marked discovered.') : `<button class="btn small" data-act="comp-add" data-feature="compendium" data-value="${t.group}" ${t.discovered >= t.candidates ? 'disabled' : ''}>${t.discovered >= t.candidates ? 'All discovered' : 'Mark all discovered'}</button>`}</div></div>`).join('')}${masterRow}</div></div>`;
     // map discoveries: all 44 shop and place categories (reuses the World map discovery studio)
     const disc = !C.discovery ? '' : `<div class="group">${mapPlacesPanel(s, C.discovery, true)}</div>`;
     // challenges by category
     const cats = C.challenges?.categories || [];
-    const chosen = d.challenges ? (d.challenges.categories === 'all' ? new Set(cats.map(x => x.key)) : new Set(d.challenges.categories)) : new Set();
+    const chosen = d.challenges && !d.challenges.stateless ? (d.challenges.categories === 'all' ? new Set(cats.map(x => x.key)) : new Set(d.challenges.categories || [])) : new Set();
+    const slCount = C.challenges?.stateless?.count ?? 0;
+    const slRow = C.challenges?.stateless ? `<div class="field"><div class="name">Stateless challenges only<span class="help">Completes ${nf.format(slCount)} incomplete stateless challenges while leaving counter-tracked challenges untouched.</span></div>
+      <div class="inputs">${d.challenges?.stateless ? pending('challenges:stateless', 'Stateless challenges will be completed.') : `<button class="btn small" data-act="comp-add" data-feature="challenges" data-value="stateless" ${slCount ? '' : 'disabled'}>${slCount ? `Complete stateless (${nf.format(slCount)})` : 'All stateless done'}</button>`}</div></div>` : '';
     const chal = !C.challenges ? '' : `<div class="group"><div class="section-head"><h3>Challenges</h3>${cats.some(x => x.done < x.of && !chosen.has(x.key)) ? '<button class="btn small" data-act="comp-add" data-feature="challenges" data-value="all">Complete every challenge</button>' : ''}
         <p>The 100% checklist needs 70 of the game’s 80 challenges. Completed in this save: ${nf.format(C.challenges?.done ?? 0)}. Completing one sets it done and moves its counters; rewards the game hands out itself, such as vehicles, may not unlock.</p></div>
-      <div class="fields">${cats.map(x => `<div class="field"><div class="name">${esc(x.label)}<span class="help">${x.done} of ${x.of} completed.</span></div>
+      <div class="fields">${slRow}${cats.map(x => `<div class="field"><div class="name">${esc(x.label)}<span class="help">${x.done} of ${x.of} completed.</span></div>
         <div class="inputs">${chosen.has(x.key) ? pending('challenges:' + x.key, 'Will be completed.') : `<button class="btn small" data-act="comp-add" data-feature="challenges" data-value="${x.key}" ${x.done >= x.of ? 'disabled' : ''}>${x.done >= x.of ? 'All done' : 'Complete'}</button>`}</div></div>`).join('')}</div></div>`;
     // gym memberships
     const gyms = C.gyms?.gyms || [];
@@ -15984,7 +15994,9 @@
   // full text under Show details. Health, armour, the relationship, the time of day and the map follow.
   function panelWorld(s) {
     const w = S.world[s.file], d = draftOf(s.file).world, c = w.clock;
-    const t = d.time || {hour: c.hour, minute: c.minute};
+    const t = {hour: d.time?.hour ?? c.hour, minute: d.time?.minute ?? c.minute, second: d.time?.second ?? c.second ?? 0,
+      month: d.time?.month ?? c.month, day: d.time?.day ?? c.day};
+    const maxDay = new Date(Date.UTC(c.year, t.month, 0)).getUTCDate() || 31;
     const hp = d.health ?? w.health;
     const arm = d.armour === 'full' ? w.armourMax : w.armour;
     const F = w.fog, R = w.radio, CT = w.contacts;
@@ -15992,10 +16004,13 @@
       const on = Number(t.hour) === h && Number(t.minute) === m;
       return `<button type="button" class="btn small vc-tp-btn${on ? ' is-on' : ''}" data-act="vc-time-preset" data-h="${h}" data-m="${m}" aria-pressed="${on}">${lbl} <span>${two(h)}:${two(m)}</span></button>`;
     }).join('');
-    const time = worldField('Time of day', 'tested', `Now ${two(c.hour)}:${two(c.minute)} on ${c.day} ${monthName(c.month)} ${c.year} in the game. The date stays the same.`,
+    const time = worldField('Time of day & calendar', 'tested', `Now ${two(c.hour)}:${two(c.minute)}:${two(c.second ?? 0)} on ${c.day} ${monthName(c.month)} ${c.year} in the game. Changing the calendar date also updates LastTimeOfDay and may shift time-based cooldowns.`,
       `<div class="vc-time-presets" role="group" aria-label="Quick time presets" data-no-i18n>${timePresets}</div>
         <div class="cell narrow ${d.time ? 'changed' : ''}"><label for="w-hour">Hour</label><span class="with-unit"><input id="w-hour" type="number" min="0" max="23" step="1" value="${t.hour}" data-world="hour"></span><span class="pp3-range-note">0 to 23</span></div>
-        <div class="cell narrow ${d.time ? 'changed' : ''}"><label for="w-min">Minute</label><span class="with-unit"><input id="w-min" type="number" min="0" max="59" step="1" value="${two(t.minute)}" data-world="minute"></span><span class="pp3-range-note">0 to 59</span></div>`);
+        <div class="cell narrow ${d.time ? 'changed' : ''}"><label for="w-min">Minute</label><span class="with-unit"><input id="w-min" type="number" min="0" max="59" step="1" value="${two(t.minute)}" data-world="minute"></span><span class="pp3-range-note">0 to 59</span></div>
+        <div class="cell narrow ${d.time ? 'changed' : ''}"><label for="w-sec">Second</label><span class="with-unit"><input id="w-sec" type="number" min="0" max="59" step="1" value="${two(t.second)}" data-world="second"></span><span class="pp3-range-note">0 to 59</span></div>
+        <div class="cell narrow ${d.time ? 'changed' : ''}"><label for="w-month">Month</label><span class="with-unit"><input id="w-month" type="number" min="1" max="12" step="1" value="${t.month}" data-world="month"></span><span class="pp3-range-note">1 to 12</span></div>
+        <div class="cell narrow ${d.time ? 'changed' : ''}"><label for="w-day">Day</label><span class="with-unit"><input id="w-day" type="number" min="1" max="${maxDay}" step="1" value="${t.day}" data-world="day"></span><span class="pp3-range-note">1 to ${maxDay}</span></div>`);
     const health = worldField('Health', 'tested', `Now ${nf2.format(w.health)}. Up to ${nf.format(w.healthMax)}; above 100 is overpowered health.`,
       `<div class="cell pp3-slide ${d.health != null ? 'changed' : ''}"><label for="w-hp">Health</label><span class="with-unit"><input id="w-hp" type="number" min="1" max="${w.healthMax}" step="any" value="${hp}" data-world="health" data-was="${esc(nf2.format(w.health))}">
           <button class="btn small" data-act="world-fill" data-what="health">Max</button></span>
@@ -16005,7 +16020,7 @@
         : `<button class="btn small" data-act="world-fill" data-what="armour" ${w.armour >= w.armourMax ? 'disabled' : ''}>${w.armour >= w.armourMax ? 'Already full' : 'Fill armour'}</button>`);
     const mapPct = F && !F.problem && F.mapTotal ? Math.min(100, Math.round(((d.fog === 'known' ? F.known : F.regions) / F.mapTotal) * 100)) : null;
     const kpis = `<div class="vc-world-kpis" data-no-i18n>
-        <div class="vc-mkpi is-net"><span>In-Game Clock</span><b class="fig">${two(t.hour)}:${two(t.minute)}</b><small>${c.day} ${esc(monthName(c.month))} ${c.year}</small></div>
+        <div class="vc-mkpi is-net"><span>In-Game Clock</span><b class="fig">${two(t.hour)}:${two(t.minute)}:${two(t.second)}</b><small>${t.day} ${esc(monthName(t.month))} ${c.year}</small></div>
         <div class="vc-mkpi is-cash"><span>Health &amp; Armour</span><b class="fig">${nf2.format(hp)} HP</b><small>Armour ${nf2.format(arm)} / ${nf2.format(w.armourMax)}</small></div>
         <div class="vc-mkpi is-bank"><span>Leonida Map</span><b class="fig">${mapPct != null ? `${mapPct}%` : '–'}</b><small>${F && !F.problem ? `${nf.format(d.fog === 'known' ? F.known : F.regions)} / ${nf.format(F.mapTotal)} regions` : 'Map unavailable'}</small></div>
         <div class="vc-mkpi is-pend"><span>Radio &amp; Phone</span><b class="fig">${R && !R.problem ? (R.lockedMusic ? `${nf.format(R.lockedMusic)} locked` : 'All music') : '–'}</b><small>${CT && !CT.problem ? `${nf.format(CT.onPhones)} phone contacts` : 'Radio & contacts'}</small></div>
@@ -16013,7 +16028,7 @@
     const banner = `<header class="vc-studio-banner vc-world-banner">
         <div class="vc-sb-main">
           <div class="vc-sb-title"><h2>Lucia &amp; Jason · World</h2></div>
-          <p class="vc-sb-lead">Tune character skills, capacity bars, body and criminal profile, relationship score, Leonida clock, map fog and radio tracks.</p>
+          <p class="vc-sb-lead">Tune character skills, capacity bars, body and criminal profile, relationship score, Leonida clock and calendar, world resets, map fog and radio unlocks.</p>
         </div>
       </header>`;
     return `<div class="pp3 pp3-world">${banner}${kpis}
@@ -16022,6 +16037,7 @@
       ${relationshipGroup(w.player, d)}
       ${charStateGroup(s)}
       ${mapGroup(s, time)}
+      ${worldStateGroup(s)}
       ${radioPhoneGroup(s)}</div>`;
   }
 
@@ -16447,10 +16463,19 @@
     const W = S.world[s.file], R = W.radio, P = W.contacts, d = draftOf(s.file).world;
     let rctl, rhelp = 'Story-gated radio tracks unlock as the story goes on. This turns on the ones this save lists as locked, the way the game turns one on. Ordinary songs have nothing to unlock in the save. VCRR’s talk episodes are locked again by the game after they air, so they are only unlocked if you ask. Experimental: not tested on a PS5, so keep a backup of your save.';
     if (!R || R.problem) rctl = `<span class="note">${esc(R?.problem ? ERR['save_' + R.problem] || ERR.save_layout_changed : 'This part of the save can’t be read yet.')}</span>`;
-    else if (d.radio) rctl = pp3Waiting(esc(`Tracks to unlock: ${d.radio.unlock === 'all' ? R.lockedMusic + R.lockedTalk : R.lockedMusic}.`), 'data-act="world-undo" data-what="radio"');
+    else if (d.radio?.unlock) rctl = pp3Waiting(esc(`Tracks to unlock: ${d.radio.unlock === 'all' ? R.lockedMusic + R.lockedTalk : R.lockedMusic}.`), 'data-act="world-undo" data-what="radio"');
     else rctl = `<button class="btn small" data-act="world-fill" data-what="radio" data-mode="music" ${R.lockedMusic ? '' : 'disabled'}>${esc(R.lockedMusic ? `Unlock locked music tracks (${R.lockedMusic})` : 'No music tracks locked')}</button>`
       + (R.lockedTalk ? ` <button class="btn small quiet" data-act="world-fill" data-what="radio" data-mode="all">${esc(`Also unlock VCRR talk episodes (${R.lockedTalk})`)}</button>` : '');
     const radio = worldField('Radio tracks', 'experimental', rhelp, rctl, R && !R.problem ? `<span>${esc(`Music tracks locked: ${R.lockedMusic}.`)}</span> <span>${esc(`VCRR talk episodes locked: ${R.lockedTalk}.`)}</span>` : '');
+    let stCtl = '';
+    if (R && !R.problem && R.hasStationList) {
+      const needSt = (R.lockedStations || 0) > 0;
+      stCtl = d.radio?.stations ? pp3Waiting('Hidden & endgame radio stations (The Vault Radio) will be unlocked.', 'data-act="world-undo" data-what="radioStations"')
+        : `<button type="button" class="btn small" data-act="world-fill" data-what="radioStations" ${needSt ? '' : 'disabled'}>${needSt ? 'Unlock hidden & endgame stations' : 'Already unlocked'}</button>`;
+    }
+    const radioStations = R && !R.problem && R.hasStationList ? worldField('Hidden & endgame radio stations', 'experimental',
+      'Unlocks The Vault Radio (0x914c61b6) and any locked station entries in ScriptRadioFlow UnlockedRadioStationSaveData (0x9628c93b). Works on both PlayStation and Xbox saves.',
+      stCtl, R.vaultUnlocked && !(R.lockedStations > 0) ? 'The Vault Radio and all listed stations are unlocked.' : 'Unlocks The Vault Radio and hidden broadcasts.') : '';
     let pctl;
     const phoneName = p => p === 'jason' ? 'Jason' : p === 'lucia' ? 'Lucia' : 'Nate';
     const picked = k => new Set(d.contacts?.[k] || []);
@@ -16464,7 +16489,62 @@
     }
     const phelp = 'Puts a contact the story took off the phones back on them, or adds a contact this save doesn’t have yet, on the phones the game gives that contact. Only contacts Vice Custom has seen in saves the game wrote. Experimental: not tested on a PS5. The game may take a contact off again, and a contact the story took away may be gone for a reason, so keep a backup of your save.';
     const phone = worldField('Phone contacts', 'experimental', phelp, `<div class="ct-list">${pctl}</div>`, P && !P.problem ? esc(`Contacts on the phones in this save: ${P.onPhones}.`) : '');
-    return `<section class="group pp3-group vc-world-sec" aria-labelledby="pp3-radio-h"><div class="vc-world-sec-h"><h3 id="pp3-radio-h">${ic('phone')}Radio &amp; Phone</h3><span class="vc-sec-sub">Music unlocks &amp; story contacts</span></div><div class="pp3-cards">${radio}${phone}</div></section>`;
+    const PH = W.phone, dp = d.phone || {};
+    let phoneCustomHtml = '';
+    if (PH && !PH.problem) {
+      const optList = (opts, curVal, curLabel) => {
+        const list = [...(opts || [])];
+        if (curVal != null && curVal !== '' && !list.some(o => String(o.id) === String(curVal))) {
+          list.unshift({id: curVal, name: curLabel || `Current (${curVal})`, label: curLabel || `Current (${curVal})`});
+        }
+        return list;
+      };
+      const charCard = who => {
+        const ch = PH.characters?.[who], dch = dp[who] || {};
+        if (!ch) return '';
+        const name = ch.name || (who === 'jason' ? 'Jason' : 'Lucia');
+        const selRow = (field, label, opts, curVal, curLabel, isInt) => {
+          const eff = dch[field] != null ? dch[field] : curVal;
+          const items = optList(opts, curVal, curLabel);
+          const changed = dch[field] != null && String(dch[field]) !== String(curVal);
+          const disabled = curVal == null && !(PH.mods?.available || field === 'theme' || field === 'simRingtone');
+          return `<label class="ph-row${changed ? ' is-changed' : ''}"><span>${esc(label)}</span><select data-phone-pick="${field}" data-who="${who}"${isInt ? ' data-int="1"' : ''}${disabled ? ' disabled' : ''}>`
+            + (eff == null ? `<option value="" selected>Not set</option>` : '')
+            + items.map(o => `<option value="${esc(String(o.id))}" ${String(o.id) === String(eff) ? 'selected' : ''}>${esc(o.name || o.label)}</option>`).join('')
+            + `</select></label>`;
+        };
+        const mopts = PH.options?.mods?.[who] || {};
+        const hasPending = Object.keys(dch).length > 0;
+        return `<div class="ph-card"><div class="ph-card-h"><strong>${person(who, name)}</strong>${hasPending ? `<button type="button" class="btn small quiet" data-act="world-undo" data-what="ph-reset-${who}">Undo</button>` : ''}</div>`
+          + selRow('simRingtone', 'Active SIM ringtone', PH.options?.simRingtones, ch.simRingtone, ch.simRingtoneName, false)
+          + selRow('theme', 'Smartphone OS theme', PH.options?.themes, ch.theme, ch.theme != null ? `Style ${ch.theme}` : null, true)
+          + selRow('case', 'Phone case', mopts.case, ch.mods?.case?.current, ch.mods?.case?.currentName, false)
+          + selRow('ringtone', 'Phone ringtone', mopts.ringtone, ch.mods?.ringtone?.current, ch.mods?.ringtone?.currentName, false)
+          + selRow('tint', 'Phone tint', mopts.tint, ch.mods?.tint?.current, ch.mods?.tint?.currentName, false)
+          + selRow('wallpaper', 'Phone wallpaper', mopts.wallpaper, ch.mods?.wallpaper?.current, ch.mods?.wallpaper?.currentName, false)
+          + `</div>`;
+      };
+      const apps = PH.apps || {}, gal = PH.gallery || {}, mods = PH.mods || {};
+      const needApps = apps.available && !apps.unlocked;
+      const needGal = gal.available && ((gal.missingAlbums || 0) > 0 || (gal.missingPhotos || 0) > 0);
+      const needMods = mods.available && (mods.missingCount || 0) > 0;
+      const unlockRow = (key, title, desc, need, doneTxt) => {
+        const on = !!dp[key];
+        const ctl = on ? pp3Waiting(`${title} will be applied.`, `data-act="world-undo" data-what="ph-${key}"`)
+          : `<button type="button" class="btn small" data-act="world-fill" data-what="ph-${key}" ${need ? '' : 'disabled'}>${esc(need ? title : doneTxt)}</button>`;
+        return `<div class="ph-unlock-row"><div class="ph-unlock-info"><strong>${esc(title)}</strong><small>${esc(desc)}</small></div><div class="ph-unlock-ctl">${ctl}</div></div>`;
+      };
+      const unlocksHtml = `<div class="ph-unlocks">`
+        + (apps.available ? unlockRow('unlockApps', 'Unlock all 9 hidden & progression apps', `Jason: ${apps.jasonCount}/${apps.total}, Lucia: ${apps.luciaCount}/${apps.total} apps unlocked in ScriptCellphoneSim.`, needApps, 'All 9 apps unlocked') : '')
+        + (gal.available ? unlockRow('unlockGallery', 'Unlock smartphone photo gallery albums', `${gal.unlockedPhotos}/${gal.totalKnownPhotos} photos unlocked across ${gal.albums?.length || 0} albums (4 verified albums + any extra album in this save).`, needGal, 'All known gallery photos unlocked') : '')
+        + (mods.available ? unlockRow('unlockMods', 'Unlock all verified phone styles', `${mods.missingCount} verified cases, ringtones, tints and wallpapers missing from Jason’s and Lucia’s phones.`, needMods, 'All verified styles owned') : '')
+        + `</div>`;
+      phoneCustomHtml = worldField('Phone customization & smartphone unlocks', 'experimental',
+        'Switch Jason’s and Lucia’s active SIM ringtone, OS theme (17 styles), phone case, menu ringtone (all 10 verified), phone tint, and wallpaper (all 7 verified), or unlock all 9 progression/endgame apps and verified gallery albums. Works on both PlayStation and Xbox saves.',
+        `<div class="ph-grid">${charCard('jason')}${charCard('lucia')}</div>${unlocksHtml}`,
+        'Edits ScriptCellphoneSim, ScriptCellphoneGallery, and Inventory phone_mod_container in place.');
+    }
+    return `<section class="group pp3-group vc-world-sec" aria-labelledby="pp3-radio-h"><div class="vc-world-sec-h"><h3 id="pp3-radio-h">${ic('phone')}Radio &amp; Phone</h3><span class="vc-sec-sub">Music unlocks, endgame stations, phone customization &amp; story contacts</span></div><div class="pp3-cards">${radio}${radioStations}${phoneCustomHtml}${phone}</div></section>`;
   }
 
   // ---- Teleport (teleport.py, experimental; its own tab since 1.50.0): where the player loads in. A 3D map of the
@@ -16478,8 +16558,8 @@
   const xyz = p => `${nf2.format(p.x)}, ${nf2.format(p.y)}, ${nf2.format(p.z)}`;
   const tpName = x => { const b = x.kind === 'save' ? T('Save spot') + (x.what ? ': ' + x.what : '') : T(x.what); return x.n ? `${b} ${x.n}` : b; };
   const tpFull = x => `${x.area}, ${tpName(x)}`;
-  const TP_CONF = {ground: 'At street level', shore: 'At the water’s edge', lower: 'Lowest level', upper: 'Upper floor or roof', deck: 'Probably a road deck', named: 'A named spot', custom: 'Your own height'};
-  const TP_RISK = {ground: 'tested', shore: 'caution', lower: 'caution', upper: 'caution', deck: 'danger', named: 'caution', custom: 'danger'};
+  const TP_CONF = {ground: 'At street level', shore: 'At the water’s edge', lower: 'Lowest level', upper: 'Upper floor or roof', deck: 'Probably a road deck', named: 'A named spot', custom: 'Your own height', skyfall: 'Skyfall (+1,000 m drop)', halo: 'Stratosphere HALO Jump (2,500 m)', waypoint: 'Custom map waypoint'};
+  const TP_RISK = {ground: 'tested', shore: 'caution', lower: 'caution', upper: 'caution', deck: 'danger', named: 'caution', custom: 'danger', skyfall: 'caution', halo: 'caution', waypoint: 'caution'};
   const TP_LEVELS = [['street', 'Street level'], ['lowest', 'Lowest level'], ['upper', 'Upper floor or roof']];
   const tpLevel = st => TP_LEVELS.some(([k]) => k === st.level) ? st.level : 'street';
   const r1 = v => Math.round(v * 10) / 10;
@@ -16577,6 +16657,11 @@
         <div class="tp-side">
           <div class="mp3-card" id="mp3-card" ${mp().sel ? '' : 'hidden'}>${mpCard(s)}</div>
           <div class="tp-read" id="tp-read">${tpReadout(s, P, st, t)}</div>
+          <div class="tp-quick" role="group" aria-label="Quick teleport jumps">
+            <button type="button" class="btn small${t?.skyfall ? ' primary' : ''}" data-act="tp-special" data-mode="skyfall">Skyfall (+1,000 m, Z ${nf.format(P.skyfallZ ?? 1000)} m)</button>
+            <button type="button" class="btn small${t?.halo ? ' primary' : ''}" data-act="tp-special" data-mode="halo">HALO Jump (2,500 m ceiling)</button>
+            <button type="button" class="btn small${t?.waypoint ? ' primary' : ''}" data-act="tp-special" data-mode="waypoint" ${P.waypoint ? '' : 'disabled'}>${P.waypoint ? `Map waypoint (${esc(P.waypoint.area || 'Leonida')})` : 'Map waypoint (none placed)'}</button>
+          </div>
           <fieldset class="tp-level st3-level vc-tp-level"><legend>Which floor</legend>${TP_LEVELS.map(([k, label]) => `<label><input type="radio" name="tp-level" value="${k}" data-tp-level ${tpLevel(st) === k ? 'checked' : ''}><span>${label}</span></label>`).join('')}</fieldset>
           ${mpPanel(s)}
           <div class="tp-spots"><h3 id="tp-spots-h">Named spots</h3>
@@ -16600,6 +16685,9 @@
     if (st.mode === 'marker' && st.m && !st.res && !st.problem && tpGround()) st.res = tpWork(st);   // the grid came after the draft
     if (t.spot && !(st.mode === 'spot' && st.res?.spot?.id === t.spot)) { const x = P.spots.find(q => q.id === t.spot); if (x) tpSpotState(st, x, P); }
     if (t.custom && st.mode !== 'custom') { st.mode = 'custom'; st.m = {x: t.custom.x, y: t.custom.y}; st.res = {confidence: 'custom', x: t.custom.x, y: t.custom.y, z: t.custom.z + P.lift}; st.problem = null; }
+    if (t.skyfall && st.mode !== 'skyfall') { st.mode = 'skyfall'; st.m = {x: P.position.x, y: P.position.y}; st.res = {confidence: 'skyfall', x: P.position.x, y: P.position.y, z: P.skyfallZ ?? Math.min(P.position.z + 1000, 2500)}; st.problem = null; }
+    if (t.halo && st.mode !== 'halo') { st.mode = 'halo'; st.m = {x: P.position.x, y: P.position.y}; st.res = {confidence: 'halo', x: P.position.x, y: P.position.y, z: P.haloZ ?? 2500}; st.problem = null; }
+    if (t.waypoint && P.waypoint && st.mode !== 'waypoint') { st.mode = 'waypoint'; st.m = {x: P.waypoint.x, y: P.waypoint.y}; st.res = {confidence: 'waypoint', x: P.waypoint.x, y: P.waypoint.y, z: P.waypoint.z}; st.problem = null; }
   }
   function tpSpotState(st, x, P) {
     st.mode = 'spot'; st.m = {x: x.x, y: x.y}; st.problem = null;
@@ -16639,6 +16727,9 @@
     if (c === 'shore') lines.push('At sea level next to water: this may be the beach or shallow water.');
     if (c === 'named') lines.push(r.spot.kind === 'save' ? 'Where the game itself loaded a player in.' : 'A place the game recorded a crime at.', r.spot.high ? 'High up, maybe indoors.' : '');
     if (c === 'custom') lines.push('Your own height: only checked against the lowest walkable ground here.');
+    if (c === 'skyfall') lines.push('Launches the active protagonist 1,000 m straight up above their current position for a classic Skyfall drop.');
+    if (c === 'halo') lines.push('Teleports the active protagonist to the 2,500 m stratosphere ceiling directly above their current coordinates.');
+    if (c === 'waypoint') lines.push('Moves the active protagonist to the first custom waypoint placed on your pause-menu map.');
     const h = v => esc(nf2.format(v) + ' m');
     const dl = `<dl class="tp-dl">${at}${area}${c === 'named' ? row('Named spot', esc(tpFull(r.spot))) : ''}${row('Loads in at', esc(xyz(r)))}`
       + (r.street != null ? row('Street level here', h(r.street)) : '') + (r.low != null ? row('Lowest level here', h(r.low)) : '')
@@ -16993,7 +17084,7 @@
     const c = L.characters.find(x => x.key === key);
     if (!c || !c.levels.muscle) return '';
     // the level the game shows is the one outside the stats (levels.py); the stats copy follows it when a level is set
-    const atMax = LEVELS.every(a => c.levels[a].value === c.levels[a].max && !c.levels[a].stuck && dl[a] == null);
+    const atMax = LEVELS.every(a => c.levels[a].value >= c.levels[a].max && dl[a] == null);
     const cells = LEVELS.map(a => {
       const x = c.levels[a], now = x.value + 1, max = x.max + 1, v = dl[a] != null ? dl[a] + 1 : now, id = `w-${a}-${key}`;
       const btn = (by, icon, text, off) => `<button type="button" id="${id}-${by > 0 ? 'up' : 'down'}" data-act="lvl-step" data-for="${id}" data-by="${by}" aria-labelledby="${id}-${by > 0 ? 'up' : 'down'} ${id}-l" ${off ? 'disabled' : ''}>${ic(icon)}<span class="vh">${text}</span></button>`;
@@ -17046,13 +17137,14 @@
     const pick = dl.body;
     if (!B.needsRepair && pick == null) return worldField(name, 'experimental', 'Nothing to repair: the body values agree, as in a save the game wrote.', '');
     const opts = Array.from({length: c.levels.muscle.max + 1}, (_, v) => `<button type="button" class="btn small${pick === v ? ' primary' : ''}" data-act="world-fill" data-what="body" data-who="${key}" data-to="${v}" aria-pressed="${pick === v}">${v + 1}</button>`).join(' ');
+    const matchBtn = pick === B.pick ? '' : `<button type="button" class="btn small primary" data-act="world-fill" data-what="body" data-who="${key}" data-to="${B.pick}">Match body to Strength (LVL ${B.pick + 1})</button>`;
     const lookOnly = B.problems?.length === 1 && B.problems[0] === 'look';   // only the fat and muscle slots differ (THE LOOK)
     const help = (lookOnly ? 'The body fat and muscle values don’t match the strength and weight levels, most likely after an earlier edit, so the body can look low whatever the levels say.'
       : 'The body value doesn’t match the strength and weight levels, most likely after an earlier edit. The game only changes the body when a level moves, so it stays stuck.')
       + ' The repair writes them back as the game does, at the strength level you pick, and keeps the weight.'
       + ' A strength at the top can’t go higher in the game, so pick a lower level if the gym should still raise it. Not tested on a PS5 yet.';
     const note = pick != null ? ` <span class="note">Will be repaired at strength level ${pick + 1}. Save edits to apply it.</span> <button class="btn small" data-act="world-undo" data-what="body" data-who="${key}">Undo</button>` : '';
-    return worldField(name, 'experimental', help, `<div class="world-acts"><span class="note">Strength</span> ${opts}${note}</div>`);
+    return worldField(name, 'experimental', help, `<div class="world-acts">${matchBtn} <span class="note">Strength</span> ${opts}${note}</div>`);
   }
 
   // the length of the four bars: two copies in the attribute set and the points and rank in the stats, all written
@@ -17066,9 +17158,10 @@
     const full = x => x && x.value === G.max && x.consistent !== false;
     const atMax = CAPACITIES.every(q => !c.capacities[q] || (full(c.capacities[q]) && dg[q] == null));
     const cells = CAPACITIES.filter(q => c.capacities[q]).map(q => {
-      const x = c.capacities[q], now = x?.value;
+      const x = c.capacities[q], now = x?.value, isFull = full(x) && dg[q] == null;
       return worldCell({what: q, who: key, label: CAPACITY_LABEL[q], min: 0, max: G.max, step: 1, value: dg[q] ?? now,
-        init: now, was: String(now), changed: dg[q] != null, bar: barPct(dg[q] ?? now, G.max)});
+        init: now, was: String(now), changed: dg[q] != null, bar: barPct(dg[q] ?? now, G.max),
+        extra: `<button type="button" class="btn small" data-act="world-fill" data-what="cap-one" data-cap="${q}" data-who="${key}" ${isFull ? 'disabled' : ''}>${isFull ? 'Maxed' : 'Max'}</button>`});
     }).join('');
     return worldField(name, 'tested', `The game keeps a capacity in four places, and all four are set together. ${G.max} is the highest value the game writes; the bars are separate from the levels above and from the special meter.`,
       `<div class="caps-bars">${cells}</div><div class="world-acts"><button class="btn small" data-act="world-fill" data-what="capacities" data-who="${key}" ${atMax ? 'disabled' : ''}>Max all</button></div>`,
@@ -17086,10 +17179,10 @@
       rows += worldField('Special meter', 'untested', `Now ${c.meter}. Attribute slot ${P.meterSlot}, which other editors call the special ability meter; the game’s own name for it isn’t known. Filling it sets ${P.meterFull}, a value the game writes there itself.`,
         dc.meter ? pending('meter', 'Will be filled.') : `<button class="btn small" data-act="world-fill" data-what="meter" data-who="${c.key}" ${full ? 'disabled' : ''}>${full ? 'Already full' : `Fill to ${P.meterFull}`}</button>`,
         `Now ${c.meter}.`);
-      rows += worldField('Skills', 'experimental', `Now ${now}. Attribute slots ${P.skillSlots.slice(0, -1).join(', ')} and ${P.skillSlots.at(-1)}, which other editors call skills. Each is raised to the value you pick and never lowered. In the game’s own saves none is above ${P.skillChoices[0]}; GarlicSaves writes ${P.skillChoices[1]} and says it was tested in the game.`,
+      rows += worldField('Skills', 'experimental', `Now ${now}. Attribute slots ${P.skillSlots.slice(0, -1).join(', ')} and ${P.skillSlots.at(-1)} (7 hidden skill slots; BodyWeight slot 14 is left untouched). Each is raised to the value you pick and never lowered. In the game’s own saves none is above ${P.skillChoices[0]}; other save editors write ${P.skillChoices[1]}.`,
         worldCell({what: 'skills', who: c.key, label: 'Raise to', min: P.skillMin, max: P.skillMax, step: 1, value: dc.skills ?? lo, init: lo, was: now, changed: dc.skills != null,
-          extra: P.skillChoices.map(v => `<button class="btn small" data-act="world-fill" data-what="skills" data-who="${c.key}" data-to="${v}">${v}</button>`).join('')}),
-        `Now ${now}. Each is raised to the value you pick and never lowered.`);
+          extra: P.skillChoices.map(v => `<button type="button" class="btn small" data-act="world-fill" data-what="skills" data-who="${c.key}" data-to="${v}" ${v <= lo && dc.skills == null ? 'disabled' : ''}>${v <= lo && dc.skills == null ? `${v} (done)` : v}</button>`).join('')}),
+        `Now ${now}. Raises the 7 hidden skill slots without touching BodyWeight.`);
     }
     if (c.profile != null) rows += profileField(P, c, dc);
     // the game shows a vest's armour only while the vest is worn, and keeps it while the vest is off (stored); the vest
@@ -17103,12 +17196,20 @@
     rows += worldField('Vest', 'tested', vhelp, V.state !== 'can_add' ? '' : dc.vest ? pending('vest', 'Will be added.')
       : `<button class="btn small" data-act="world-fill" data-what="vest" data-who="${c.key}">Add a vest</button>`);
     if (V.armour != null && V.state !== 'unknown' && !dc.removeVest) {
-      const armMax = P.vestArmour ?? 150, armNow = Math.round(V.armour), armVal = dc.armour ?? armNow;
-      const armHelp = `Set ${c.name}’s torso body armour bar directly from 0 to ${nf.format(armMax)} (now ${nf2.format(V.armour)}). Raises the stored vest max if needed. The game displays the armour bar only while the vest is worn.`;
-      rows += worldField('Body armour bar', P.risk?.armour || 'experimental', armHelp,
-        worldCell({what: 'armour', who: c.key, label: 'Armour', min: 0, max: armMax, step: 1, value: armVal, init: armNow, was: nf2.format(V.armour), changed: dc.armour != null,
-          bar: barPct(armVal, armMax), extra: `<button class="btn small" data-act="pp3-max" data-for="w-armour-${c.key}">Max</button>`}),
-        `Now ${nf2.format(V.armour)} of ${nf.format(armMax)}.`);
+      const armMax = P.vestArmour ?? 150, armNow = Math.round(V.armour), armVal = dc.armour === 'full' ? armMax : (dc.armour ?? armNow);
+      if (V.state === 'no_vest') {
+        rows += worldField('Body armour bar', P.risk?.armour || 'experimental',
+          `Repairs ${c.name}’s body armour to full (${nf.format(armMax)}). Needs a vest in this save.`,
+          `<span class="note">Needs a vest in this save.</span>`,
+          'No vest owned in this save.');
+      } else {
+        const armFull = V.armour >= (V.max || armMax) && (V.max || 0) > 0 && dc.armour == null;
+        const armHelp = `Set ${c.name}’s torso body armour bar directly from 0 to ${nf.format(armMax)} (now ${nf2.format(V.armour)}). Raises the stored vest max if needed. The game displays the armour bar only while the vest is worn.`;
+        rows += worldField('Body armour bar', P.risk?.armour || 'experimental', armHelp,
+          worldCell({what: 'armour', who: c.key, label: 'Armour', min: 0, max: armMax, step: 1, value: armVal, init: armNow, was: nf2.format(V.armour), changed: dc.armour != null,
+            bar: barPct(armVal, armMax), extra: `<button type="button" class="btn small" data-act="pp3-max" data-for="w-armour-${c.key}" ${armFull ? 'disabled' : ''}>${armFull ? 'Full' : 'Max (150)'}</button>`}),
+          `Now ${nf2.format(V.armour)} of ${nf.format(armMax)}.`);
+      }
     }
     const CS = S.slot ? S.world[S.slot]?.charstate : null;
     const dcs = S.slot ? (draftOf(S.slot).world?.charstate || {}) : {};
@@ -17281,6 +17382,38 @@
     return `<section class="group pp3-group vc-world-sec" aria-labelledby="pp3-cs-h"><div class="vc-world-sec-h"><h3 id="pp3-cs-h">${ic('sparkles')}Character Clean-Up &amp; Records</h3><span class="vc-sec-sub">Hygiene, wetness, scars, cheat taint &amp; arrest stats</span></div><div class="pp3-cards">${cards.join('')}</div></section>`;
   }
 
+  // World state resets, heat scrubs, cooldown resets, retro arcade unlocks & in-save podcast unlocks (worldstate.py)
+  const WS_META = [
+    ['clearNewBadges', 'Clear "New!" unlock badges', 'Dismisses pending "New!" unlock notification badges (section 0x148e710f UnlocksMarkedNew).', 'Clear badges', 'No pending badges'],
+    ['clearGangEscalation', 'Clear rival gang retaliation & escalation heat', 'Resets active rival gang retaliation targets, sources, and escalation timers across all 15 Leonida gangs (Enterprises GangsData & Factions).', 'Clear gang heat', 'No gang heat'],
+    ['clearRobberyHeat', 'Clear store robbery heat & alarm history', 'Wipes saved store robbery location records, alarm trigger data, robbers, and entity heat (Robbery section) without touching 100% completion flags or key codes.', 'Clear robbery heat', 'No robbery heat'],
+    ['resetKeyCodes', 'Reset rotated safe & keypad code revisions', 'Zeroes rotated safe and door-keypad code revision counters inside Robbery KeyCodes.', 'Reset key revisions', 'Already reset'],
+    ['scrubPoliceHeat', 'Scrub police precinct BOLO & jurisdiction heat', 'Wipes active law-enforcement precinct BOLO and heat request records in ScriptLaw.', 'Scrub police BOLO', 'No BOLO heat'],
+    ['resetFenceCooldowns', 'Reset black-market fence & chop-shop cooldowns', 'Clears chop-shop vehicle bay lockouts, sold vehicle entries, and cooldown timers in ScriptFence while keeping unlocked fence contacts intact.', 'Reset fence cooldowns', 'No cooldowns'],
+    ['resetEnterpriseSafes', 'Reset Criminal Enterprise looted safes', 'Zeroes LootedMask and resets SafeData across Criminal Enterprises so safes can be cracked and looted again, keeping progression intact.', 'Reset looted safes', 'No looted safes'],
+    ['resetEnterpriseTimers', 'Reset Criminal Enterprise timers & raid cooldowns', 'Zeroes attacked, robbed, cooldown, recovery, and restock timestamps across Criminal Enterprises.', 'Reset enterprise timers', 'No active timers'],
+    ['resetMediaClips', 'Reset exhausted TV, social media & broadcast clips', 'Clears exhausted in-game TV/video clips, media displays, ambient social media clips (story posts untouched), and DJ speech history.', 'Reset media clips', 'No exhausted clips'],
+    ['resetWorldEventCooldowns', 'Reset random world event cooldowns', 'Clears active CooldownGroups, FamilyCooldowns, InstanceCooldowns, and SceneCooldownData so ambient encounters can spawn again immediately.', 'Reset event cooldowns', 'No cooldowns'],
+    ['reviveAmbientEvents', 'Revive exhausted ambient world events', 'Zeroes FamilyEngagement exhaust, attract, and engage counts in place and clears exhausted ambient interactions for free-roam.', 'Revive ambient events', 'None exhausted'],
+    ['unlockArcadeCabinets', 'Unlock retro arcade cabinets, stages & high scores', 'Unlocks all 4 retro arcade games in the unlock lists, unlocks cabinet levels in ScriptArcadeGames with champion 99,999 high scores, and marks arcade stages completed.', 'Unlock arcade & scores', 'Already unlocked'],
+    ['unlockPodcasts', 'Unlock locked podcast episodes in save', 'Unlocks any locked episode rows currently listed in ScriptPodcastEpisode PodcastEpisodeSaveData.', 'Unlock listed episodes', 'No locked episodes'],
+  ];
+  function worldStateGroup(s) {
+    const W = S.world[s.file] || {}, WS = W.worldstate, d = draftOf(s.file).world, dws = d.worldstate || {};
+    if (!WS || WS.problem || !WS.actions) return '';
+    const cards = [];
+    for (const [key, title, help, btnText, cleanText] of WS_META) {
+      const info = WS.actions[key];
+      if (!info || !info.available) continue;
+      const n = info.pending || 0;
+      const ctl = dws[key] ? pp3Waiting(`${title} queued.`, `data-act="world-undo" data-what="ws-${key}"`)
+        : `<button type="button" class="btn small" data-act="world-fill" data-what="ws-${key}" ${n ? '' : 'disabled'}>${n ? `${btnText} (${nf.format(n)})` : cleanText}</button>`;
+      cards.push(worldField(title, 'experimental', help, ctl, n ? `${nf.format(n)} active item${n === 1 ? '' : 's'} ready to update.` : `${cleanText}.`));
+    }
+    if (!cards.length) return '';
+    return `<section class="group pp3-group vc-world-sec" aria-labelledby="pp3-ws-h"><div class="vc-world-sec-h"><h3 id="pp3-ws-h">${ic('world')}World Resets, Heat &amp; Unlocks</h3><span class="vc-sec-sub">Gang &amp; police heat, enterprise cooldowns, ambient events &amp; arcade</span></div><div class="pp3-cards">${cards.join('')}</div></section>`;
+  }
+
   // the criminal profile (player.py): all 6 profile presets (Professional and Hardened PS5-tested; Violent, Psycho,
   // Psycho (Breaking Point) and Irredeemable experimental for PS5 and Xbox testing) plus a custom score and
   // breaking-point level tester. Tagged per character (P.risk.profile): on the owner's PS5 (5 Dec 2026) Jason set to
@@ -17378,15 +17511,29 @@
     if (!s || !S.world[s.file]) return;
     const w = S.world[s.file], d = draftOf(s.file).world, c = w.clock;
     const what = el.dataset.world, v = Number(el.value);
-    if (what === 'hour' || what === 'minute') {
-      const t = {hour: d.time?.hour ?? c.hour, minute: d.time?.minute ?? c.minute};
+    if (what === 'hour' || what === 'minute' || what === 'second' || what === 'month' || what === 'day') {
+      const t = {hour: d.time?.hour ?? c.hour, minute: d.time?.minute ?? c.minute, second: d.time?.second ?? c.second ?? 0,
+        month: d.time?.month ?? c.month, day: d.time?.day ?? c.day};
       t[what] = v;
-      const ok = el.value !== '' && Number.isInteger(v) && v >= 0 && v <= (what === 'hour' ? 23 : 59);
+      const maxDay = Number.isInteger(t.month) && t.month >= 1 && t.month <= 12 ? (new Date(Date.UTC(c.year, t.month, 0)).getUTCDate() || 31) : 31;
+      const dayEl = $('#w-day');
+      if (dayEl) {
+        dayEl.max = String(maxDay);
+        if (what === 'month' && Number.isInteger(t.day) && t.day > maxDay) { t.day = maxDay; dayEl.value = String(maxDay); }
+      }
+      const lo = (what === 'month' || what === 'day') ? 1 : 0;
+      const hi = what === 'hour' ? 23 : what === 'month' ? 12 : what === 'day' ? maxDay : 59;
+      const ok = el.value !== '' && Number.isInteger(v) && v >= lo && v <= hi;
       el.setAttribute('aria-invalid', ok ? 'false' : 'true');
-      if (!ok) { delete d.time; }
-      else if (t.hour === c.hour && t.minute === c.minute) delete d.time;
+      const allValid = Number.isInteger(t.hour) && t.hour >= 0 && t.hour <= 23
+        && Number.isInteger(t.minute) && t.minute >= 0 && t.minute <= 59
+        && Number.isInteger(t.second) && t.second >= 0 && t.second <= 59
+        && Number.isInteger(t.month) && t.month >= 1 && t.month <= 12
+        && Number.isInteger(t.day) && t.day >= 1 && t.day <= maxDay;
+      if (!ok || !allValid) { delete d.time; }
+      else if (t.hour === c.hour && t.minute === c.minute && t.second === (c.second ?? 0) && t.month === c.month && t.day === c.day) delete d.time;
       else d.time = t;
-      for (const x of $$('#w-hour, #w-min')) x.closest('.cell')?.classList.toggle('changed', !!d.time);   // the time picked shows as a change
+      for (const x of $$('#w-hour, #w-min, #w-sec, #w-month, #w-day')) x.closest('.cell')?.classList.toggle('changed', !!d.time);
     } else if (what === 'health') {
       const ok = el.value !== '' && v >= 1 && v <= w.healthMax;
       el.setAttribute('aria-invalid', ok ? 'false' : 'true');
@@ -18334,7 +18481,7 @@
     fixInventory: 'Wardrobe and gear', storyHair: 'Wardrobe and gear', tattoos: 'Wardrobe and gear', barber: 'Barber', magazineStyles: 'Magazine styles', fixVariants: 'Weapon variants', consumables: 'Consumables',
     missingAmmo: 'Ammo', ammo: 'Ammo', money: 'Money', stats: 'Stats', raw: 'Save data', outfits: 'Saved outfits',
     outfitEditor: 'Outfit editor', equip: 'Equip item by hash', 'completion.missedEvents': 'Missed events',
-    'completion.storyFixes': 'Story fixes', 'completion.hideoutWatches': 'Hideout watch repair', 'completion.heistPrep': 'Heist prep', 'world.radio': 'Radio tracks', 'world.contacts': 'Phone contacts', 'completion.cheats': 'Cheats', 'completion.sidemissions': 'Record optional tasks', 'world.teleport': 'Teleport', 'world.fog': 'Map',
+    'completion.storyFixes': 'Story fixes', 'completion.hideoutWatches': 'Hideout watch repair', 'completion.heistPrep': 'Heist prep', 'world.radio': 'Radio tracks & stations', 'world.contacts': 'Phone contacts', 'world.phone': 'Phone customization', 'world.worldstate': 'World resets & unlocks', 'completion.cheats': 'Cheats', 'completion.sidemissions': 'Record optional tasks', 'world.teleport': 'Teleport', 'world.fog': 'Map',
     'world.levels': 'Strength, cardio and focus', 'world.growth': 'Health, stamina, melee and focus bars'};
   function badRequestMessage(part, field) {
     const p = String(part);
@@ -18473,10 +18620,11 @@
     ['Experimental', [W_EDIT, W_COMP], 'experimental switch experiments include untested bret decks book swaps magazine styles cocaine flamingos optional tasks gang operations', {tab: 'completion', find: 'Experimental'}],
     ['World', [W_EDIT], 'world lucia jason characters people', {tab: 'world'}],
     ['Health and armour', [W_EDIT, W_WORLD], 'health armour armor overpowered vest fill', {tab: 'world', find: 'Health and armour'}],
-    ['Time of day', [W_EDIT, W_WORLD], 'time clock hour', {tab: 'world', find: 'Time of day'}],
+    ['Time of day & calendar', [W_EDIT, W_WORLD], 'time clock hour minute second calendar day month date', {tab: 'world', find: 'Time of day'}],
     ['Map (Unlock all map & except Southwind)', [W_EDIT, W_WORLD], 'fog of war reveal map regions unlock all southwind goodtime state trophy', {tab: 'world', find: 'Unlock all map'}],
     ['Shops & places on the map (44 kinds)', [W_EDIT, W_WORLD], 'map discovery shops stores clothing shoe sportswear thrift formal bargain tattoo barber salon ammu-nation hunting gun pawn shooting range bank atm loan deli ice-cream kiosk food truck fast-food liquor convenience bar nightclub car wash jewelry electronics souvenir gym juice gas station payandspray', {tab: 'world', find: 'Every shop and place type'}],
-    ['Radio tracks', [W_EDIT, W_WORLD], 'radio songs tracks stations unlock vcrr music', {tab: 'world', find: 'Radio tracks'}],
+    ['World resets, heat & unlocks', [W_EDIT, W_WORLD], 'new badges gang escalation robbery heat alarm keycodes keypad safe police bolo fence chop shop cooldown enterprise raid media tv clips ambient world events revive arcade cabinets high scores podcast episodes', {tab: 'world', find: 'World Resets'}],
+    ['Radio tracks & hidden stations', [W_EDIT, W_WORLD], 'radio songs tracks stations unlock vcrr music vault radio endgame', {tab: 'world', find: 'Radio tracks'}],
     ['Phone contacts', [W_EDIT, W_WORLD], 'phone contacts call cellphone restore add wyman', {tab: 'world', find: 'Phone contacts'}],
     ['Weight', [W_EDIT, W_WORLD], 'body weight fat thin muscle bodybuilder shape', {tab: 'world', find: 'Weight'}],
     ['Criminal profile', [W_EDIT, W_WORLD], 'criminal profile professional hardened violent psycho breaking point irredeemable temperament', {tab: 'world', find: 'Criminal profile'}],
@@ -18485,7 +18633,7 @@
     ['Remove body armour', [W_EDIT, W_WORLD], 'armour armor vest body armour bar', {tab: 'world', find: 'Remove body armour'}],
     ['Lucia', [W_EDIT, W_WORLD], 'strength cardio focus skills levels health stamina special meter', {tab: 'world', find: 'Lucia'}],
     ['Jason', [W_EDIT, W_WORLD], 'strength cardio focus skills levels health stamina special meter', {tab: 'world', find: 'Jason'}],
-    ['Teleport', [W_EDIT], 'teleport position location move spawn', {tab: 'teleport'}],
+    ['Teleport', [W_EDIT], 'teleport position location move spawn skyfall halo jump waypoint', {tab: 'teleport'}],
     ['What can go wrong with Teleport', [W_EDIT, 'Teleport'], 'teleport risk bridge overpass rooftop building mission backup', {tab: 'teleport', open: 'tpRisk', find: 'What can go wrong with Teleport'}],
     ['More map controls and how to use the map', [W_EDIT, 'Teleport'], 'teleport map view 2d 3d detailed top-down legend keyboard heights', {tab: 'teleport', open: 'tpMore', find: 'More map controls and how to use the map'}],
     ['All stats', [W_EDIT], 'every stat raw stats search', {tab: 'all'}],
@@ -19468,6 +19616,17 @@
           }
         }
         d.world.charstate = cur;
+      } else if (k === 'worldstate' && v && typeof v === 'object') {
+        d.world.worldstate = {...(d.world.worldstate || {}), ...v};
+      } else if (k === 'phone' && v && typeof v === 'object') {
+        const cur = {...(d.world.phone || {})};
+        for (const [pk, pv] of Object.entries(v)) {
+          if ((pk === 'jason' || pk === 'lucia') && pv && typeof pv === 'object') cur[pk] = {...(cur[pk] || {}), ...pv};
+          else cur[pk] = pv;
+        }
+        d.world.phone = cur;
+      } else if (k === 'radio' && v && typeof v === 'object') {
+        d.world.radio = {...(d.world.radio || {}), ...v};
       } else if ((k === 'lucia' || k === 'jason') && v && typeof v === 'object') d.world[k] = {...(d.world[k] || {}), ...v};
       else d.world[k] = v;
     }
@@ -19607,10 +19766,13 @@
     if (!n && !s.modified) { hideBar(true); return; }
     const w = d.world || {}, now = S.world[s.file], P = now?.player, F = now?.fog;
     const who = k => P?.characters?.find(x => x.key === k);
-    const worldList = [w.time && {label: 'Time of day', value: now ? `${two(now.clock.hour)}:${two(now.clock.minute)}` : '', newValue: `${two(w.time.hour)}:${two(w.time.minute)}`},
+    const worldList = [w.time && {label: (w.time.month != null && w.time.month !== now?.clock?.month) || (w.time.day != null && w.time.day !== now?.clock?.day) ? 'Date & time' : 'Time of day',
+        value: now ? `${two(now.clock.hour)}:${two(now.clock.minute)}:${two(now.clock.second ?? 0)} (${now.clock.day} ${monthName(now.clock.month)})` : '',
+        newValue: `${two(w.time.hour ?? now?.clock?.hour ?? 0)}:${two(w.time.minute ?? now?.clock?.minute ?? 0)}:${two(w.time.second ?? 0)}${w.time.month != null || w.time.day != null ? ` (${w.time.day ?? now?.clock?.day ?? 1} ${monthName(w.time.month ?? now?.clock?.month ?? 1)})` : ''}`},
       w.health != null && {label: 'Health', value: now ? now.health : '', newValue: w.health},
       w.armour && {label: 'Armour', value: now ? now.armour : '', newValue: 'full'},
-      w.radio && {label: 'Locked radio tracks', value: now?.radio ? now.radio.lockedMusic + now.radio.lockedTalk : '', newValue: now?.radio ? (w.radio.unlock === 'all' ? 0 : now.radio.lockedTalk) : 0},
+      w.radio?.unlock && {label: 'Locked radio tracks', value: now?.radio ? now.radio.lockedMusic + now.radio.lockedTalk : '', newValue: now?.radio ? (w.radio.unlock === 'all' ? 0 : now.radio.lockedTalk) : 0},
+      w.radio?.stations && {label: 'Hidden & endgame radio stations', value: now?.radio?.vaultUnlocked ? 'unlocked' : 'locked', newValue: 'The Vault Radio unlocked'},
       ...[...(w.contacts?.restore || []), ...(w.contacts?.add || [])].map(id => ({label: 'Phone contact: ' + ([...(now?.contacts?.restore || []), ...(now?.contacts?.add || [])].find(x => x.id === id)?.name || id),
         value: (w.contacts.restore || []).includes(id) ? 'no phone' : 'not in this save', newValue: 'on the phone'})),
       w.fog && !Array.isArray(w.fog?.regions) && {label: 'Map regions uncovered', value: F ? F.regions : '', newValue: F ? (w.fog === 'except_southwind' ? F.regions + F.missing - (F.southwind?.revealed ? 0 : 1) : F.regions + F.missing - (w.fog.leave && !F.namedRegions?.find(r => r.key === w.fog.leave)?.revealed ? 1 + (F.namedRegions.find(r => r.key === w.fog.leave).keptCovered || 0) : 0)) : 'all known'},
@@ -19619,7 +19781,10 @@
       w.fog === 'except_southwind' && {label: 'Region left for the game', value: '', newValue: 'Southwind (Beta)'},
       w.fog?.leave && {label: 'Region left for the game', value: '', newValue: F?.namedRegions?.find(r => r.key === w.fog.leave)?.name || w.fog.leave},
       w.teleport && {label: 'Load-in position', value: now?.teleport?.position ? xyz(now.teleport.position) : '',
-        newValue: w.teleport.custom ? xyz({x: w.teleport.custom.x, y: w.teleport.custom.y, z: w.teleport.custom.z + (now?.teleport?.lift ?? 1)})
+        newValue: w.teleport.skyfall ? `Skyfall (+1,000 m, Z ${nf.format(now?.teleport?.skyfallZ ?? 1000)} m)`
+          : w.teleport.halo ? 'Stratosphere HALO Jump (2,500 m)'
+          : w.teleport.waypoint ? (now?.teleport?.waypoint ? `Map waypoint (${xyz(now.teleport.waypoint)})` : 'Map waypoint')
+          : w.teleport.custom ? xyz({x: w.teleport.custom.x, y: w.teleport.custom.y, z: w.teleport.custom.z + (now?.teleport?.lift ?? 1)})
           : w.teleport.marker ? (r => r ? xyz(r) : `${nf2.format(w.teleport.marker.x)}, ${nf2.format(w.teleport.marker.y)}`)(S.tpx?.[s.file]?.mode === 'marker' && S.tpx[s.file].res)
           : (x => x ? tpFull(x) : w.teleport.spot)(now?.teleport?.spots?.find(x => x.id === w.teleport.spot))},
       ...['lucia', 'jason'].flatMap(k => {
@@ -19631,7 +19796,7 @@
           e.profileForce && {label: `Criminal profile level (${name})`, value: c?.profileLevel ?? '', newValue: P?.profileForceLevel ?? 0},
           e.profileForce && e.profile == null && {label: `Criminal profile (${name})`, value: c?.profile ?? '', newValue: 4},
           e.vest && {label: `Vest (${name})`, value: c?.vest?.armour ?? '', newValue: P?.vestArmour ?? 150},
-          e.armour != null && {label: `Body armour (${name})`, value: c?.vest?.armour != null ? nf2.format(c.vest.armour) : '', newValue: e.armour},
+          e.armour != null && {label: `Body armour (${name})`, value: c?.vest?.armour != null ? nf2.format(c.vest.armour) : '', newValue: e.armour === 'full' ? (P?.vestArmour ?? 150) : e.armour},
           e.wearVest && {label: `Wear the vest (${name})`, value: '', newValue: 'on'},
           e.removeVest && {label: `Remove body armour (${name})`, value: c?.vest?.vests ?? '', newValue: 'removed'}];
       }),
@@ -19658,15 +19823,35 @@
         return [ce.dirtiness != null && {label: `Mud & grime (${name})`, value: hc?.dirtiness ?? '', newValue: ce.dirtiness},
           ce.dirtinessSkin != null && {label: `Skin grime (${name})`, value: hc?.dirtinessSkin ?? '', newValue: ce.dirtinessSkin},
           ce.sweatScale != null && {label: `Sweat & wetness (${name})`, value: hc?.sweatScale != null ? `${hc.sweatScale}%` : '', newValue: `${ce.sweatScale}%`}];
+      }),
+      ...Object.entries(w.worldstate || {}).filter(([, v]) => v).map(([k]) => {
+        const meta = WS_META.find(x => x[0] === k);
+        const info = now?.worldstate?.actions?.[k];
+        return {label: meta ? meta[1] : k, value: info?.pending != null ? nf.format(info.pending) : '', newValue: 'applied'};
+      }),
+      ...(w.phone?.unlockApps ? [{label: 'Smartphone apps (Jason & Lucia)', value: now?.phone?.apps ? `${now.phone.apps.jasonCount}/${now.phone.apps.total}, ${now.phone.apps.luciaCount}/${now.phone.apps.total}` : '', newValue: 'all 9 unlocked'}] : []),
+      ...(w.phone?.unlockGallery ? [{label: 'Smartphone photo gallery albums', value: now?.phone?.gallery ? `${now.phone.gallery.unlockedPhotos}/${now.phone.gallery.totalKnownPhotos}` : '', newValue: 'unlocked'}] : []),
+      ...(w.phone?.unlockMods ? [{label: 'Verified phone customization styles', value: now?.phone?.mods?.missingCount ?? '', newValue: 'all owned'}] : []),
+      ...['jason', 'lucia'].flatMap(who => {
+        const sub = w.phone?.[who];
+        if (!sub || typeof sub !== 'object') return [];
+        const ch = now?.phone?.characters?.[who], opts = now?.phone?.options, nm = who === 'jason' ? 'Jason' : 'Lucia';
+        const lbls = {simRingtone: 'Active SIM ringtone', theme: 'Smartphone OS theme', case: 'Phone case', ringtone: 'Phone ringtone', tint: 'Phone tint', wallpaper: 'Phone wallpaper'};
+        return Object.entries(sub).map(([f, v]) => {
+          const optArr = f === 'simRingtone' ? opts?.simRingtones : f === 'theme' ? opts?.themes : opts?.mods?.[who]?.[f];
+          const found = (optArr || []).find(o => String(o.id) === String(v));
+          const curVal = f === 'simRingtone' ? ch?.simRingtoneName : f === 'theme' ? (ch?.theme != null ? `Style ${ch.theme}` : '') : ch?.mods?.[f]?.currentName;
+          return {label: `${nm}: ${lbls[f] || f}`, value: curVal || '', newValue: found ? (found.name || found.label) : String(v)};
+        });
       })].filter(Boolean);
     const cp = d.completion || {};
-    const compList = [cp.compendium && {label: 'Compendium: ' + cp.compendium.groups.join(' and '), value: '', newValue: 'discovered'},
+    const compList = [cp.compendium && {label: 'Compendium: ' + [...(cp.compendium.groups || []), ...(cp.compendium.master ? ['master discovered'] : [])].join(' and '), value: '', newValue: cp.compendium.master && !(cp.compendium.groups || []).length ? 'mastered' : 'updated'},
       cp.discovery && {label: cp.discovery.categories === 'all'
         ? ('Map: every shop and place type' + (cp.discovery.include_not_started === false ? ' (started kinds)' : ''))
         : ('Map places: ' + (Array.isArray(cp.discovery.categories)
           ? (cp.discovery.categories.length <= 3 ? cp.discovery.categories.map(id => mapDiscLabel(s.file, id)).join(', ') : `${cp.discovery.categories.length} shop & place kinds`)
           : 'selected')), value: '', newValue: 'discovered'},
-      cp.challenges && {label: 'Challenges: ' + (cp.challenges.categories === 'all' ? 'every category' : cp.challenges.categories.join(', ')), value: '', newValue: 'completed'},
+      cp.challenges && {label: 'Challenges: ' + (cp.challenges.stateless ? 'stateless only' : cp.challenges.categories === 'all' ? 'every category' : (cp.challenges.categories || []).join(', ')), value: '', newValue: 'completed'},
       cp.gyms && {label: 'Gym memberships: ' + (cp.gyms.gyms === 'all' ? 'all' : cp.gyms.gyms.length), value: '', newValue: 'owned'},
       cp.activities && {label: 'Meditation spots: all, as ' + (cp.activities.character === 'jason' ? 'Jason' : 'Lucia'), value: '', newValue: 'completed'},
       cp.robberies && {label: 'Robberies: ' + cp.robberies.lines.join(', '), value: '', newValue: 'fully hit'},
@@ -19989,8 +20174,10 @@
     if (a === 'vc-time-preset') {
       const s = slotOf(S.slot), w = S.world[s?.file];
       if (!s || !w) return;
-      const h = Number(b.dataset.h), m = Number(b.dataset.m), dw = draftOf(s.file).world;
-      if (h === w.clock.hour && m === w.clock.minute) delete dw.time; else dw.time = {hour: h, minute: m};
+      const h = Number(b.dataset.h), m = Number(b.dataset.m), dw = draftOf(s.file).world, c = w.clock;
+      const t = {hour: h, minute: m, second: 0, month: dw.time?.month ?? c.month, day: dw.time?.day ?? c.day};
+      if (t.hour === c.hour && t.minute === c.minute && t.second === (c.second ?? 0) && t.month === c.month && t.day === c.day) delete dw.time;
+      else dw.time = t;
       S.mainKey = ''; renderMain(); renderPending(); renderCounts();
       return;
     }
@@ -20382,7 +20569,10 @@
       const [feat, sub] = (a === 'comp-add' ? b.dataset.feature : b.dataset.feature).split(':');
       const v = b.dataset.value;
       if (a === 'comp-add') {
-        if (feat === 'compendium') { const g = new Set(d.compendium?.groups || []); g.add(v); d.compendium = {groups: [...g]}; }
+        if (feat === 'compendium') {
+          if (v === 'master') d.compendium = {...(d.compendium || {}), master: true};
+          else { const g = new Set(d.compendium?.groups || []); g.add(v); d.compendium = {...(d.compendium || {}), groups: [...g]}; }
+        }
         if (feat === 'discovery') d.discovery = {categories: 'all'};
         if (feat === 'gyms') d.gyms = {gyms: 'all'};
         if (feat === 'activities') d.activities = {spots: 'all', character: 'lucia'};
@@ -20390,15 +20580,28 @@
         if (feat === 'vehicles') d.vehicles = {count: v === 'all' ? 'all' : 'min'};
         if (feat === 'challenges') {
           if (v === 'all') d.challenges = {categories: 'all'};
-          else { const cur = d.challenges ? (d.challenges.categories === 'all' ? C.challenges.categories.map(x => x.key) : d.challenges.categories) : [];
+          else if (v === 'stateless') d.challenges = {stateless: true};
+          else { const cur = d.challenges && !d.challenges.stateless ? (d.challenges.categories === 'all' ? C.challenges.categories.map(x => x.key) : (d.challenges.categories || [])) : [];
                  d.challenges = {categories: [...new Set([...cur, v])]}; }
         }
       } else {
-        if (feat === 'compendium') { const g = (d.compendium?.groups || []).filter(x => x !== sub); if (g.length) d.compendium = {groups: g}; else delete d.compendium; }
-        else if (feat === 'challenges') {
-          const cur = d.challenges ? (d.challenges.categories === 'all' ? C.challenges.categories.map(x => x.key) : d.challenges.categories) : [];
-          const left = cur.filter(x => x !== sub);
-          if (left.length) d.challenges = {categories: left}; else delete d.challenges;
+        if (feat === 'compendium') {
+          if (sub === 'master') {
+            const nxt = {...(d.compendium || {})}; delete nxt.master;
+            if ((nxt.groups || []).length) d.compendium = nxt; else delete d.compendium;
+          } else {
+            const g = (d.compendium?.groups || []).filter(x => x !== sub);
+            const nxt = {...(d.compendium || {})};
+            if (g.length) nxt.groups = g; else delete nxt.groups;
+            if (nxt.groups || nxt.master) d.compendium = nxt; else delete d.compendium;
+          }
+        } else if (feat === 'challenges') {
+          if (sub === 'stateless' || d.challenges?.stateless) delete d.challenges;
+          else {
+            const cur = d.challenges ? (d.challenges.categories === 'all' ? C.challenges.categories.map(x => x.key) : (d.challenges.categories || [])) : [];
+            const left = cur.filter(x => x !== sub);
+            if (left.length) d.challenges = {categories: left}; else delete d.challenges;
+          }
         } else delete d[feat];
       }
       S.mainKey = ''; renderMain(); renderPending(); renderCounts();
@@ -20866,6 +21069,21 @@
       return;
     }
     if (a === 'tp-spot') { tpPickSpot(b.dataset.id); return; }   // Teleport: a named spot, the marker moves there
+    if (a === 'tp-special') {
+      const s = slotOf(S.slot), P = s && tpTeleport(s), mode = b.dataset.mode;
+      if (!s || !P || P.problem || !['skyfall', 'halo', 'waypoint'].includes(mode)) return;
+      if (mode === 'waypoint' && !P.waypoint) return;
+      const dw = draftOf(s.file).world, st = tpx(s.file);
+      if (dw.teleport?.[mode]) {
+        delete dw.teleport; st.m = st.res = st.problem = st.mode = st.raw = null;
+      } else {
+        dw.teleport = {[mode]: true};
+        st.mode = null;
+        tpFromDraft(s, st, dw.teleport);
+      }
+      S.mainKey = ''; renderMain(); renderPending(); renderCounts();
+      return;
+    }
     if (a === 'mp3-pick') { mpPick(b.dataset.c, +b.dataset.i, true); return; }   // Teleport: a place from the search
     if (a === 'mp3-go') { mpGo(); return; }         // Teleport here: the marker on the place picked
     if (a === 'mp3-close') { const M = mp(); M.sel = null; M.moved = null; S.tpPlaces?.setSelected(null); mpPanelRedraw(); return; }
@@ -20896,9 +21114,9 @@
     }
     if (a === 'world-fill' || a === 'world-undo') {
       const s = slotOf(S.slot), w = S.world[s.file], d = draftOf(s.file).world, what = b.dataset.what, who = b.dataset.who;
-      if (what === 'levels' || what === 'everything') {   // one character's strength, cardio and focus, to the highest
+      if (what === 'levels' || what === 'everything') {   // one character's strength, cardio and focus, raised to the highest (a save with Jason at LVL 5 already keeps it)
         const c = w.levels?.characters?.find(x => x.key === who), all = d.levels || {}, ch = {};
-        for (const a of LEVELS) { const x = c?.levels?.[a]; if (x && (x.value !== x.max || x.stuck)) ch[a] = x.max; }
+        for (const a of LEVELS) { const x = c?.levels?.[a]; if (x && x.value < x.max) ch[a] = x.max; }
         if (all[who]?.body != null && ch.muscle == null) ch.body = all[who].body;   // a body repair stays unless strength moves
         if (all[who]?.weight != null) ch.weight = all[who].weight;
         if (Object.keys(ch).length) all[who] = ch; else delete all[who];
@@ -20928,6 +21146,13 @@
         if (a === 'world-fill') for (const q of CAPACITIES) { const x = c?.capacities?.[q]; if (x && (x.value !== x.max || x.consistent === false)) ch[q] = x.max; }
         if (Object.keys(ch).length) all[who] = ch; else delete all[who];
         if (Object.keys(all).length) d.growth = all; else delete d.growth;
+      } else if (what === 'cap-one') {            // one single capacity bar to max in all four copies (growth.py)
+        const q = b.dataset.cap, c = w.growth?.characters?.find(x => x.key === who), x = c?.capacities?.[q];
+        const all = {...(d.growth || {})}, ch = {...(all[who] || {})};
+        if (a === 'world-fill' && x && (x.value !== x.max || x.consistent === false)) ch[q] = x.max;
+        else delete ch[q];
+        if (Object.keys(ch).length) all[who] = ch; else delete all[who];
+        if (Object.keys(all).length) d.growth = all; else delete d.growth;
       } else if (what === 'cs-clean-who') {       // set one character's dirt, skin grime & sweat to 0 (charstate.py)
         const cs = d.charstate || {};
         if (a === 'world-undo') delete cs[who];
@@ -20955,7 +21180,28 @@
         if (Object.keys(ch).length) d[who] = ch; else delete d[who];
       } else if (what === 'fog') { if (a === 'world-fill') d.fog = 'known'; else delete d.fog; }
       else if (what === 'fogSouthwind') { if (a === 'world-fill') d.fog = 'except_southwind'; else delete d.fog; }
-      else if (what === 'radio') { if (a === 'world-fill' && ['music', 'all'].includes(b.dataset.mode)) d.radio = {unlock: b.dataset.mode}; else delete d.radio; }   // radio.py
+      else if (what === 'radio') {
+        const cur = {...(d.radio || {})};
+        if (a === 'world-fill' && ['music', 'all'].includes(b.dataset.mode)) cur.unlock = b.dataset.mode; else delete cur.unlock;
+        if (Object.keys(cur).length) d.radio = cur; else delete d.radio;
+      } else if (what === 'radioStations') {
+        const cur = {...(d.radio || {})};
+        if (a === 'world-fill') cur.stations = true; else delete cur.stations;
+        if (Object.keys(cur).length) d.radio = cur; else delete d.radio;
+      } else if (what.startsWith('ws-')) {
+        const key = what.slice(3), ws = {...(d.worldstate || {})};
+        if (a === 'world-undo') delete ws[key]; else ws[key] = true;
+        if (Object.keys(ws).length) d.worldstate = ws; else delete d.worldstate;
+      } else if (what.startsWith('ph-')) {
+        const ph = {...(d.phone || {})};
+        if (what === 'ph-reset-jason' || what === 'ph-reset-lucia') {
+          delete ph[what.slice(9)];
+        } else {
+          const key = what.slice(3);
+          if (a === 'world-undo') delete ph[key]; else ph[key] = true;
+        }
+        if (Object.keys(ph).length) d.phone = ph; else delete d.phone;
+      }
       else if (what === 'fogLeave') { const r = $('#w-fog-leave')?.value; if (r) d.fog = {leave: r}; }   // fog.py's leave-one choice
       else if (what === 'teleport') { delete d.teleport; const st = tpx(s.file); st.m = st.res = st.problem = st.mode = st.raw = null; }
       else if (what === 'relationshipForce') { if (a === 'world-fill') { d.relationshipForce = true; delete d.relationship; delete d.relationshipLevel; delete d.relationshipRaiseCap; } else delete d.relationshipForce; }
@@ -21565,6 +21811,22 @@
     if (el.id === 'ga-standout-spot') { S.ga.standoutSpot = el.value; return; }
     if (el.dataset.worldProfile !== undefined) { onProfilePick(el); return; }   // World: the criminal profile pick
     if (el.dataset.worldProfileLevel !== undefined) { onProfileLevelPick(el); return; }   // World: the criminal profile breaking-point level
+    if (el.dataset.phonePick !== undefined) {
+      const s = slotOf(S.slot), PH = s && S.world[s.file]?.phone;
+      const who = el.dataset.who, field = el.dataset.phonePick;
+      if (!s || !PH || !who || !field) return;
+      const d = draftOf(s.file).world, ph = {...(d.phone || {})}, sub = {...(ph[who] || {})};
+      const ch = PH.characters?.[who];
+      const curVal = field === 'simRingtone' ? ch?.simRingtone : field === 'theme' ? ch?.theme : ch?.mods?.[field]?.current;
+      const val = el.dataset.int ? Number(el.value) : el.value;
+      if (el.value === '' || String(val) === String(curVal)) delete sub[field];
+      else sub[field] = val;
+      if (Object.keys(sub).length) ph[who] = sub; else delete ph[who];
+      if (Object.keys(ph).length) d.phone = ph; else delete d.phone;
+      S.mainKey = ''; renderMain(); renderPending(); renderCounts();
+      $(`[data-phone-pick="${field}"][data-who="${who}"]`)?.focus();
+      return;
+    }
     if (el.dataset.worldRelCap !== undefined) {
       const s = slotOf(S.slot), P = s && S.world[s.file]?.player, R = P?.relationship;
       if (!s || !R) return;

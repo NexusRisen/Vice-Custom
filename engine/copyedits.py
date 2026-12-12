@@ -587,6 +587,13 @@ def count(edits):
             continue
         elif k == 'charstate' and isinstance(v, dict):
             n += sum(len(sub) if isinstance(sub, dict) else 1 for sub in v.values() if sub)
+        elif k == 'worldstate' and isinstance(v, dict):
+            n += sum(1 for val in v.values() if val)
+        elif k == 'phone' and isinstance(v, dict):
+            n += sum(len(sub) for sub in (v.get('jason'), v.get('lucia')) if isinstance(sub, dict))
+            n += sum(1 for bk in ('unlockApps', 'unlockGallery', 'unlockMods') if v.get(bk))
+        elif k == 'radio' and isinstance(v, dict):
+            n += (1 if v.get('unlock') else 0) + (1 if v.get('stations') else 0)
         else:
             n += sum(len(c or {}) for c in v.values()) if k in ('levels', 'growth') and isinstance(v, dict) else \
                 len(v or {}) if k in ('lucia', 'jason') and isinstance(v, dict) else 1
