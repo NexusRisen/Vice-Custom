@@ -275,26 +275,37 @@ class RelayCrypto:
         base = self.url[:-len('/crypt')] if self.url.endswith('/crypt') else self.url.rsplit('/', 1)[0]
         return base + '/status'
 
-    def status(self):
-        """The service's state now: 'idle' (a job would start at once), 'queued' (a job is running, one would wait),
-        'busy' (its queue is full), 'down' (its worker isn't answering), 'off', or 'unknown' when it can't be told (no
-        token, no answer, an older relay without the endpoint, too many asks). Sends no token and nothing of a save."""
+    def status_info(self):
+        """Live relay status JSON ({'crypt', 'active', 'capacity'}) or None when unavailable. Sends no token or save."""
         if not self.token:
-            return 'unknown'
+            return None
         cmd = [self.curl, '-q', '-sS', '-m', str(self.STATUS_TIMEOUT), '--connect-timeout', str(self.STATUS_TIMEOUT),
                '-H', 'Accept: application/json', '-o', '-', '-w', r'\n%{http_code}', self.status_url()]
         try:
             r = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, timeout=self.STATUS_TIMEOUT + 5, creationflags=NOWIN)
         except (subprocess.SubprocessError, OSError):
-            return 'unknown'
+            return None
         out, _, code = r.stdout.rpartition(b'\n')
         if r.returncode != 0 or code.strip() != b'200':
-            return 'unknown'
+            return None
         try:
-            v = __import__('json').loads(out[:4096]).get('crypt')
-        except (ValueError, AttributeError):
-            return 'unknown'
-        return v if v in STATES else 'unknown'
+            d = __import__('json').loads(out[:4096])
+        except (ValueError, TypeError):
+            return None
+        if not isinstance(d, dict) or d.get('crypt') not in STATES:
+            return None
+        return {
+            'state': d['crypt'],
+            'active': max(0, int(d.get('active', 0))) if isinstance(d.get('active'), int) else 0,
+            'capacity': max(1, int(d.get('capacity', 18))) if isinstance(d.get('capacity'), int) else 18,
+        }
+
+    def status(self):
+        """The service's state now: 'idle' (a job would start at once), 'queued' (a job is running, one would wait),
+        'busy' (its queue is full), 'down' (its worker isn't answering), 'off', or 'unknown' when it can't be told (no
+        token, no answer, an older relay without the endpoint, too many asks). Sends no token and nothing of a save."""
+        info = self.status_info()
+        return info['state'] if info else 'unknown'
 
     # ---- the three jobs
     # busy_tries: tries in all while the service says it is busy, BUSY_TRIES unless given. garlic.FailoverGarlic gives 1

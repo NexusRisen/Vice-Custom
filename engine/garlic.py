@@ -584,15 +584,15 @@ class Garlic:
             ppr_active = max(0, ppr_total - ppr_done - ppr_fail) if ppr_total else free_q
             ppr_rate = str(ppr_op.get('rate') or '')
             est_wait = 0 if free_q == 0 else (round(free_q / (spm / 60.0)) if spm > 0 else None)
-            if workers <= 0:
+            prio_est_wait = 0 if prio_q == 0 else round(prio_q / max(spm / 60.0, 1.0 / 20.0))
+            active_workers = workers if workers > 0 else (free_run + prio_run)
+            if active_workers <= 0 and spm <= 0:
                 level = 'offline'
-            elif free_q <= 5:
-                level = 'ready'
-            elif free_q <= 25:
-                level = 'busy'
+                prio_level = 'offline'
             else:
-                level = 'overloaded'
-            can_key = workers > 0 and (free_q <= 5 or (est_wait is not None and est_wait < 25))
+                level = 'ready' if free_q <= 5 else 'busy' if free_q <= 25 else 'overloaded'
+                prio_level = 'ready' if prio_q <= 5 else 'busy' if prio_q <= 15 else 'overloaded'
+            can_key = (active_workers > 0 or spm > 0) and (free_q <= 5 or (est_wait is not None and est_wait < 25))
             data = {
                 'ok': True,
                 'queued': queued,
@@ -608,7 +608,9 @@ class Garlic:
                 'pprRate': ppr_rate,
                 'spm': spm,
                 'estWaitSec': est_wait,
+                'priorityEstWaitSec': prio_est_wait,
                 'level': level,
+                'priorityLevel': prio_level,
                 'canKeyInTime': can_key,
                 'fetchedAt': int(time.time()),
                 'ageSec': 0,

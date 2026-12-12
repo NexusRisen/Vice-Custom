@@ -65,7 +65,7 @@ elif os.name == 'nt':
     GT_DIR = Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
 else:
     GT_DIR = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'garlic-transfer'
-VERSION = '1.1.34'
+VERSION = '1.1.35'
 PORT = int(os.environ.get('SAVEGARAGE_PORT', '7283'))          # 7283 spells SAVE on a phone keypad
 # The UI listens on this computer only unless SAVEGARAGE_HOST says otherwise. SAVEGARAGE_ALLOW lists the client
 # networks that may use the UI and API (default: this computer). The Host and Origin checks below also accept
@@ -295,6 +295,25 @@ def relay_active():
     """Whether Vice Custom's priority relay at vicecustom.net is available and enabled (default primary backend; no
     GarlicSaves sign-in required)."""
     return BACKUP is not None and backup_on()
+
+
+RELAY_STATUS_CACHE = {'at': 0.0, 'info': None}
+
+
+def relay_status_cached(force=False):
+    """Cached live Priority Relay slot telemetry ({state, active, capacity}) for /api/garlic-queue."""
+    if not relay_active() or not hasattr(BACKUP, 'status_info'):
+        return None
+    now = time.monotonic()
+    ttl = 4.0 if force else 15.0
+    if RELAY_STATUS_CACHE['info'] is not None and now - RELAY_STATUS_CACHE['at'] < ttl:
+        return dict(RELAY_STATUS_CACHE['info'])
+    info = BACKUP.status_info()
+    if info is not None:
+        RELAY_STATUS_CACHE['at'] = now
+        RELAY_STATUS_CACHE['info'] = info
+        return dict(info)
+    return dict(RELAY_STATUS_CACHE['info']) if RELAY_STATUS_CACHE['info'] is not None else None
 
 
 def backup_state():
@@ -5458,9 +5477,13 @@ class H(BaseHTTPRequestHandler):
             return self._send(200, {'pending': pending_decrypt_public()})
         if path == '/api/firewall':                    # Windows only: the inbound rules pairing needs, the network profile, third-party firewalls (read only)
             return self._send(200, winfirewall.status(PY))
-        if path == '/api/garlic-queue':                # public GarlicSaves ppr_derive queue & worker telemetry (cached 15s)
+        if path == '/api/garlic-queue':                # public GarlicSaves queue & Priority Relay telemetry (cached 15s)
             force = parse_qs(url.query).get('force') == ['1']
-            return self._send(200, G.queue_stats(force=force))
+            out = G.queue_stats(force=force)
+            if relay_active():
+                rinfo = relay_status_cached(force=force)
+                out['relay'] = dict(rinfo, primary=True) if rinfo else {'primary': True, 'state': 'idle', 'active': 0, 'capacity': 18}
+            return self._send(200, out)
         if path == '/api/update/notes':                # the latest release's notes, as plain text, for the update prompt
             return self._send(200, UPDATER.notes())
         if path == '/api/state':

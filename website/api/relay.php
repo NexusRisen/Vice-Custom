@@ -32,6 +32,9 @@ const VC_RELAY_LOCK_DIR    = VC_CACHE_DIR . DIRECTORY_SEPARATOR . 'relay_locks';
 const VC_RELAY_RL_DIR      = VC_CACHE_DIR . DIRECTORY_SEPARATOR . 'relay_rl';
 const VC_RELAY_TMP_DIR     = VC_CACHE_DIR . DIRECTORY_SEPARATOR . 'relay_tmp';
 const VC_RELAY_ERR_LOG     = VC_CACHE_DIR . DIRECTORY_SEPARATOR . 'relay_errors.log';
+const VC_RELAY_STATS_FILE  = VC_CACHE_DIR . DIRECTORY_SEPARATOR . 'relay_stats.json';
+
+$VC_RELAY_METRIC = ['op' => null, 'start' => microtime(true), 'bytes' => 0, 'ver' => '', 'done' => false];
 
 header('Cache-Control: no-store, no-cache, must-revalidate');
 header('X-LiteSpeed-Cache-Control: no-cache');
@@ -65,8 +68,64 @@ function vc_relay_clear_buffers(): void
     }
 }
 
+function vc_relay_record_metric(int $status, string $code = ''): void
+{
+    global $VC_RELAY_METRIC;
+    $op = $VC_RELAY_METRIC['op'] ?? null;
+    if (!is_string($op) || $op === '' || !empty($VC_RELAY_METRIC['done'])) {
+        return;
+    }
+    $VC_RELAY_METRIC['done'] = true;
+    if (!is_dir(VC_CACHE_DIR)) {
+        @mkdir(VC_CACHE_DIR, 0755, true);
+    }
+    $ok = ($status >= 200 && $status < 300);
+    $ms = (int)max(0, round((microtime(true) - (float)$VC_RELAY_METRIC['start']) * 1000.0));
+    $entry = [
+        'ts' => time(),
+        'op' => $op,
+        'ok' => $ok,
+        'status' => $status,
+        'code' => $ok ? 'ok' : substr(preg_replace('/[^a-z0-9_]/i', '', $code), 0, 32),
+        'ms' => $ms,
+        'bytes' => (int)($VC_RELAY_METRIC['bytes'] ?? 0),
+        'ver' => substr(preg_replace('/[^0-9A-Za-z._-]/', '', (string)($VC_RELAY_METRIC['ver'] ?? '')), 0, 16),
+    ];
+    $fp = @fopen(VC_RELAY_STATS_FILE, 'c+');
+    if (!$fp) {
+        return;
+    }
+    if (@flock($fp, LOCK_EX)) {
+        $raw = stream_get_contents($fp);
+        $data = is_string($raw) && $raw !== '' ? json_decode($raw, true) : null;
+        if (!is_array($data)) {
+            $data = ['counts' => [], 'recent' => []];
+        }
+        if (!isset($data['counts']) || !is_array($data['counts'])) {
+            $data['counts'] = [];
+        }
+        if (!isset($data['recent']) || !is_array($data['recent'])) {
+            $data['recent'] = [];
+        }
+        $ck = $op . '_' . ($ok ? 'ok' : 'err');
+        $data['counts'][$ck] = (int)($data['counts'][$ck] ?? 0) + 1;
+        $data['counts']['total'] = (int)($data['counts']['total'] ?? 0) + 1;
+        array_unshift($data['recent'], $entry);
+        if (count($data['recent']) > 100) {
+            $data['recent'] = array_slice($data['recent'], 0, 100);
+        }
+        $data['updated_at'] = time();
+        ftruncate($fp, 0);
+        rewind($fp);
+        fwrite($fp, json_encode($data, JSON_UNESCAPED_SLASHES));
+        @flock($fp, LOCK_UN);
+    }
+    @fclose($fp);
+}
+
 function vc_relay_text(int $status, string $code, array $extraHeaders = []): never
 {
+    vc_relay_record_metric($status, $code);
     vc_relay_clear_buffers();
     if (!headers_sent()) {
         http_response_code($status);
@@ -334,6 +393,11 @@ function vc_garlic_request(string $method, string $path, string $serviceKey, str
         }
         if ($res === false || $errNo !== 0) {
             $last = ['ok' => false, 'code' => $code, 'headers' => $respHeaders, 'body' => '', 'error' => 'curl_' . $errNo];
+            // Never retry a POST after a full operation timeout (CURLE_OPERATION_TIMEDOUT = 28):
+            // that would duplicate the upstream job and double total wait time.
+            if ($postFields !== null && $errNo === 28) {
+                return $last;
+            }
         } else {
             $last = [
                 'ok' => ($code >= 200 && $code < 300),
@@ -389,8 +453,7 @@ if ($endpoint === 'status') {
     } elseif ($active >= max(1, $max - 3)) {
         $state = 'queued';
     } else {
-        $gs = vc_garlic_stats();
-        $state = (!empty($gs['ok']) && isset($gs['workers_online']) && (int)$gs['workers_online'] <= 0) ? 'down' : 'idle';
+        $state = 'idle';
     }
     vc_relay_json(200, [
         'crypt' => $state,
@@ -423,25 +486,32 @@ if ($endpoint === 'keys') {
         vc_relay_text(403, 'forbidden');
     }
 
+    $VC_RELAY_METRIC['op'] = 'keys';
+    $VC_RELAY_METRIC['bytes'] = 32;
+    $VC_RELAY_METRIC['ver'] = vc_relay_header('X-SG-Ver');
+
     $rl = vc_relay_rate_limit('keys', 60, 60);
     if (!$rl['ok']) {
         vc_relay_text(429, 'rate_limited', ['Retry-After' => (string)$rl['retry_after']]);
     }
 
-    @set_time_limit(45);
+    @set_time_limit(55);
     $clientHex = bin2hex(substr($body, 0, 16));
     $serverHex = bin2hex(substr($body, 16, 16));
 
+    // GarlicSaves frequently executes ppr_derive synchronously inside POST /api/v1/jobs (returning 201 status=done),
+    // which can take 1-25s under load. Give the single POST up to 30s so 16-25s keys succeed on attempt 1.
     $sub = vc_garlic_request('POST', '/api/v1/jobs', $cfg['key'], $cfg['install_id'], [
         'operation' => 'ppr_derive',
         'client_value' => $clientHex,
         'server_value' => $serverHex,
-    ], 15);
+    ], 30);
 
     if ($sub['code'] === 429) {
         vc_relay_text(429, 'rate_limited', ['Retry-After' => (string)vc_garlic_retry_after($sub['headers'], 5)]);
     }
     if (!$sub['ok']) {
+        vc_relay_log_err('keys_submit_failed', ['code' => $sub['code'], 'err' => $sub['error']]);
         vc_relay_text(503, 'unavailable');
     }
     $subJson = json_decode($sub['body'], true);
@@ -482,6 +552,7 @@ if ($endpoint === 'keys') {
         }
     }
     if (!$done) {
+        vc_relay_log_err('keys_timeout', ['code' => 504]);
         vc_relay_text(504, 'timeout');
     }
 
@@ -502,6 +573,7 @@ if ($endpoint === 'keys') {
         vc_relay_text(502, 'bad_result');
     }
 
+    vc_relay_record_metric(200, 'ok');
     vc_relay_clear_buffers();
     http_response_code(200);
     header('Date: ' . gmdate('D, d M Y H:i:s') . ' GMT');
@@ -620,6 +692,10 @@ if ($endpoint === 'crypt') {
         vc_relay_text(403, 'forbidden');
     }
 
+    $VC_RELAY_METRIC['op'] = $op;
+    $VC_RELAY_METRIC['bytes'] = $totalBytes;
+    $VC_RELAY_METRIC['ver'] = vc_relay_header('X-SG-Ver');
+
     $rl = vc_relay_rate_limit('crypt', 20, 300);
     if (!$rl['ok']) {
         vc_relay_text(429, 'rate_limited', ['Retry-After' => (string)min(60, max(5, $rl['retry_after']))]);
@@ -733,6 +809,7 @@ if ($endpoint === 'crypt') {
             vc_relay_log_err('crypt_result_not_zip', ['op' => $op, 'size' => $dlSize]);
             vc_relay_text(502, 'bad_result');
         }
+        vc_relay_record_metric(200, 'ok');
         vc_relay_clear_buffers();
         http_response_code(200);
         header('Date: ' . gmdate('D, d M Y H:i:s') . ' GMT');
@@ -815,6 +892,7 @@ if ($endpoint === 'crypt') {
         vc_relay_text(502, 'bad_result');
     }
 
+    vc_relay_record_metric(200, 'ok');
     vc_relay_clear_buffers();
     http_response_code(200);
     header('Date: ' . gmdate('D, d M Y H:i:s') . ' GMT');

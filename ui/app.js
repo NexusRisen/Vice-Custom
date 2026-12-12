@@ -2811,6 +2811,15 @@
   function gqPillHTML() {
     const q = GQ.data;
     if (!q?.ok) return '';
+    const prio = relayPrimary(S.state) || !!q.relay?.primary;
+    if (prio) {
+      const lvl = q.priorityLevel || (q.workersOnline <= 0 ? 'offline' : q.priorityQueued <= 5 ? 'ready' : 'busy');
+      const dot = lvl === 'ready' ? 'ok' : lvl === 'busy' ? 'wait' : 'bad';
+      const label = lvl === 'offline' ? `Priority Relay · 0 workers`
+        : q.priorityQueued === 0 ? `Priority Queue: Clear · ${nf.format(q.workersOnline)} workers`
+        : `Priority Queue: ${nf.format(q.priorityQueued)} · ${nf.format(q.workersOnline)} workers`;
+      return `<button type="button" class="pill vc-gq-pill vc-gq--${esc(lvl)}" data-act="gq-refresh" title="Live Vice Custom Priority Relay queue (bypassing ${nf.format(q.freeQueued)} in free queue — click to refresh)"><span class="dot ${dot}"></span><span data-no-i18n>${esc(label)}</span></button>`;
+    }
     const dot = q.level === 'ready' ? 'ok' : q.level === 'busy' ? 'wait' : 'bad';
     const label = q.level === 'ready' ? `ppr_derive Ready · ${nf.format(q.freeQueued)} queued`
       : q.level === 'offline' ? `ppr_derive Offline · 0 workers`
@@ -2819,11 +2828,41 @@
   }
   function garlicQueueHTML() {
     const q = GQ.data;
+    const prio = relayPrimary(S.state) || !!q?.relay?.primary;
     if (!q) {
-      return `<div class="vc-gq-card vc-gq--loading"><div class="vc-gq-head"><div class="vc-gq-title"><span class="dot wait"></span><strong>Live GarlicSaves <code>ppr_derive</code> Queue</strong></div><span class="vc-gq-sub">Checking live workers &amp; queue…</span></div></div>`;
+      return `<div class="vc-gq-card vc-gq--loading"><div class="vc-gq-head"><div class="vc-gq-title"><span class="dot wait"></span><strong>${prio ? 'Live Vice Custom Priority Relay' : 'Live GarlicSaves <code>ppr_derive</code> Queue'}</strong></div><span class="vc-gq-sub">Checking live workers &amp; queue…</span></div></div>`;
     }
     if (!q.ok) {
-      return `<div class="vc-gq-card vc-gq--offline"><div class="vc-gq-head"><div class="vc-gq-title"><span class="dot bad"></span><strong>GarlicSaves <code>ppr_derive</code> Queue</strong></div><button type="button" class="btn small" data-act="gq-refresh" ${GQ.busy ? 'disabled' : ''}>${ic('refresh')}Retry</button></div><p class="vc-gq-verdict">Couldn’t read live queue stats from garlicsaves.com right now.</p></div>`;
+      return `<div class="vc-gq-card vc-gq--offline"><div class="vc-gq-head"><div class="vc-gq-title"><span class="dot bad"></span><strong>${prio ? 'Vice Custom Priority Relay' : 'GarlicSaves <code>ppr_derive</code> Queue'}</strong></div><button type="button" class="btn small" data-act="gq-refresh" ${GQ.busy ? 'disabled' : ''}>${ic('refresh')}Retry</button></div><p class="vc-gq-verdict">Couldn’t read live queue stats right now.</p></div>`;
+    }
+    if (prio) {
+      const lvl = q.priorityLevel || (q.workersOnline <= 0 ? 'offline' : q.priorityQueued <= 5 ? 'ready' : 'busy');
+      const dot = lvl === 'ready' ? 'ok' : lvl === 'busy' ? 'wait' : 'bad';
+      const badge = lvl === 'ready' ? 'Priority Ready' : lvl === 'busy' ? 'Priority Active' : lvl === 'offline' ? 'No Workers Online' : 'Priority Busy';
+      const r = q.relay;
+      const pWait = q.priorityEstWaitSec != null ? q.priorityEstWaitSec : (q.priorityQueued === 0 ? 0 : q.priorityQueued * 15);
+      const verdict = lvl === 'offline'
+        ? `No GarlicSaves workers are online right now. Wait for workers to return before starting a PS5 transfer.`
+        : lvl === 'ready'
+        ? `Vice Custom’s Priority Relay is active — bypassing GarlicSaves’ ${nf.format(q.freeQueued)}-job free queue (${gqFmtWait(q.estWaitSec)} free wait). Priority queue has ${nf.format(q.priorityQueued)} waiting across ${nf.format(q.workersOnline)} workers.`
+        : `Vice Custom’s Priority Relay is active (bypassing ${nf.format(q.freeQueued)} free-queue jobs). ${nf.format(q.priorityQueued)} priority jobs are waiting across ${nf.format(q.workersOnline)} workers.`;
+      return `<section class="vc-gq-card vc-gq--${esc(lvl)}" aria-label="Live Vice Custom Priority Relay queue">
+      <div class="vc-gq-head">
+        <div class="vc-gq-title">
+          <span class="dot ${dot}"></span>
+          <strong>Vice Custom Priority Relay</strong>
+          <span class="vc-gq-badge vc-gq-badge--${esc(lvl)}">${esc(badge)}</span>
+        </div>
+        <button type="button" class="btn small vc-gq-btn" data-act="gq-refresh" ${GQ.busy ? 'disabled' : ''}>${ic(GQ.busy ? 'spinner' : 'refresh')}Refresh</button>
+      </div>
+      <div class="vc-gq-grid">
+        <div class="vc-gq-stat"><span class="vc-gq-k">Priority Queue</span><strong class="vc-gq-v" data-no-i18n>${nf.format(q.priorityQueued)}</strong><span class="vc-gq-m" data-no-i18n>${nf.format(q.priorityRunning)} running · skipping ${nf.format(q.freeQueued)} free</span></div>
+        <div class="vc-gq-stat"><span class="vc-gq-k">${r ? 'Relay Slots' : 'Workers Online'}</span><strong class="vc-gq-v" data-no-i18n>${r ? `${nf.format(r.active)} / ${nf.format(r.capacity)}` : nf.format(q.workersOnline)}</strong><span class="vc-gq-m" data-no-i18n>${nf.format(q.workersOnline)} workers · 20-slot tier</span></div>
+        <div class="vc-gq-stat"><span class="vc-gq-k">Transfer Keys (PPR)</span><strong class="vc-gq-v" data-no-i18n>Unlimited</strong><span class="vc-gq-m" data-no-i18n>${esc(q.pprRate || '99%')} success · ${esc(String(q.pprPerMin))}/min</span></div>
+        <div class="vc-gq-stat"><span class="vc-gq-k">Priority Wait</span><strong class="vc-gq-v" data-no-i18n>${esc(gqFmtWait(pWait))}</strong><span class="vc-gq-m" data-no-i18n>Free queue: ${esc(gqFmtWait(q.estWaitSec))} (bypassed)</span></div>
+      </div>
+      <p class="vc-gq-verdict">${esc(verdict)}</p>
+    </section>`;
     }
     const dot = q.level === 'ready' ? 'ok' : q.level === 'busy' ? 'wait' : 'bad';
     const badge = q.level === 'ready' ? 'Ready for PS5' : q.level === 'busy' ? 'Moderate Wait' : q.level === 'offline' ? 'No Workers Online' : 'Queue Backed Up';
@@ -2896,7 +2935,12 @@
       : 'Waiting in GarlicSaves ppr_derive queue';
     const parts = [];
     if (kq.position != null) parts.push(`#${nf.format(kq.position)} in queue`);
-    else if (GQ.data?.ok) parts.push(`${nf.format(GQ.data.freeQueued)} in global queue · ${nf.format(GQ.data.workersOnline)} workers`);
+    else if (GQ.data?.ok) {
+      const prio = relayPrimary(S.state) || !!GQ.data.relay?.primary;
+      parts.push(prio
+        ? `${nf.format(GQ.data.priorityQueued)} in priority queue · ${nf.format(GQ.data.workersOnline)} workers`
+        : `${nf.format(GQ.data.freeQueued)} in global queue · ${nf.format(GQ.data.workersOnline)} workers`);
+    }
     if (kq.eta != null) parts.push(`ETA ${ago(kq.eta)}`);
     const limit = Math.max(30, Math.round(kq.limit || 300));
     const waited = Math.max(0, Math.round(kq.waited || 0));
@@ -19882,7 +19926,7 @@
     if (a === 'backup-service') {               // saved in data/config.json as backupService (false only)
       const on = b.checked;
       api('/api/backup/settings', {on}).then(v => { if (S.state) S.state.backupService = v; })
-        .catch(e => { b.checked = !on; problemToast(e, {title: PB_SETTING}); }).finally(() => { renderStatus(); renderRoute(); S.mainKey = ''; renderMain(); });
+        .catch(e => { b.checked = !on; problemToast(e, {title: PB_SETTING}); }).finally(() => { renderStatus(); renderRoute(); paintGarlicQueue(); fetchGarlicQueue(true); S.mainKey = ''; renderMain(); });
       return;
     }
     if (a === 'update-auto') {                  // saved in data/config.json as autoUpdate
