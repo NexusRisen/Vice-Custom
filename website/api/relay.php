@@ -16,6 +16,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../includes/config.php';
 require_once __DIR__ . '/../includes/community.php';
+require_once __DIR__ . '/../includes/relay_live.php';
 
 @ini_set('display_errors', '0');
 @ini_set('html_errors', '0');
@@ -28,11 +29,8 @@ if (is_file($secretFile)) {
 const VC_RELAY_GARLIC_BASE = 'https://garlicsaves.com';
 const VC_RELAY_TIME_WINDOW = 90;
 const VC_RELAY_MAX_UPLOAD  = 64 * 1024 * 1024; // 64 MiB hard cap
-const VC_RELAY_LOCK_DIR    = VC_CACHE_DIR . DIRECTORY_SEPARATOR . 'relay_locks';
 const VC_RELAY_RL_DIR      = VC_CACHE_DIR . DIRECTORY_SEPARATOR . 'relay_rl';
 const VC_RELAY_TMP_DIR     = VC_CACHE_DIR . DIRECTORY_SEPARATOR . 'relay_tmp';
-const VC_RELAY_ERR_LOG     = VC_CACHE_DIR . DIRECTORY_SEPARATOR . 'relay_errors.log';
-const VC_RELAY_STATS_FILE  = VC_CACHE_DIR . DIRECTORY_SEPARATOR . 'relay_stats.json';
 
 $VC_RELAY_METRIC = ['op' => null, 'start' => microtime(true), 'bytes' => 0, 'ver' => '', 'done' => false];
 
@@ -185,7 +183,7 @@ function vc_relay_config(): array
             $tokens[] = $t;
         }
     }
-    $maxConc = defined('VC_RELAY_MAX_CONCURRENT') ? max(1, min(20, (int)VC_RELAY_MAX_CONCURRENT)) : 18;
+    $maxConc = defined('VC_RELAY_MAX_CONCURRENT') ? max(1, min(20, (int)VC_RELAY_MAX_CONCURRENT)) : 20;
     return [
         'enabled' => ($enabled && $key !== '' && $installId !== '' && count($tokens) > 0 && function_exists('curl_init')),
         'key' => $key,
@@ -269,33 +267,7 @@ function vc_relay_rate_limit(string $bucket, int $limit, int $windowSec): array
     return ['ok' => $ok, 'retry_after' => $retryAfter];
 }
 
-function vc_relay_active_slots(int $maxConc): int
-{
-    if (!is_dir(VC_RELAY_LOCK_DIR)) {
-        return 0;
-    }
-    $active = 0;
-    for ($i = 0; $i < $maxConc; $i++) {
-        $path = VC_RELAY_LOCK_DIR . DIRECTORY_SEPARATOR . sprintf('slot_%02d.lock', $i);
-        if (!is_file($path)) {
-            continue;
-        }
-        $fp = @fopen($path, 'c+');
-        if (!$fp) {
-            continue;
-        }
-        if (@flock($fp, LOCK_EX | LOCK_NB)) {
-            @flock($fp, LOCK_UN);
-            @fclose($fp);
-        } else {
-            $active++;
-            @fclose($fp);
-        }
-    }
-    return $active;
-}
-
-function vc_relay_acquire_slot(int $maxConc)
+function vc_relay_acquire_slot(int $maxConc): ?array
 {
     if (!is_dir(VC_RELAY_LOCK_DIR)) {
         @mkdir(VC_RELAY_LOCK_DIR, 0755, true);
@@ -310,18 +282,84 @@ function vc_relay_acquire_slot(int $maxConc)
             @ftruncate($fp, 0);
             @fwrite($fp, (string)time());
             @fflush($fp);
-            return $fp;
+            return ['fp' => $fp, 'slot' => $i];
         }
         @fclose($fp);
     }
     return null;
 }
 
-function vc_relay_release_slot($fp): void
+function vc_relay_release_slot($slot): void
 {
+    $fp = is_array($slot) ? ($slot['fp'] ?? null) : $slot;
     if (is_resource($fp)) {
         @flock($fp, LOCK_UN);
         @fclose($fp);
+    }
+}
+
+function vc_relay_inflight_start(string $id, string $kind, string $op, string $stage, int $bytes, string $ver, ?int $slot = null): ?array
+{
+    if (!is_dir(VC_RELAY_INFLIGHT_DIR)) {
+        @mkdir(VC_RELAY_INFLIGHT_DIR, 0755, true);
+    }
+    $path = VC_RELAY_INFLIGHT_DIR . DIRECTORY_SEPARATOR . preg_replace('/[^a-zA-Z0-9_-]/', '', $id) . '.json';
+    $fp = @fopen($path, 'c+');
+    if (!$fp || !@flock($fp, LOCK_EX | LOCK_NB)) {
+        if (is_resource($fp)) {
+            @fclose($fp);
+        }
+        return null;
+    }
+    $meta = [
+        'id' => substr($id, 0, 12),
+        'kind' => $kind,
+        'op' => $op,
+        'slot' => $slot,
+        'stage' => $stage,
+        'started' => microtime(true),
+        'bytes' => $bytes,
+        'ver' => substr(preg_replace('/[^0-9A-Za-z._-]/', '', $ver), 0, 16),
+    ];
+    @ftruncate($fp, 0);
+    @rewind($fp);
+    @fwrite($fp, json_encode($meta, JSON_UNESCAPED_SLASHES));
+    @fflush($fp);
+    return ['fp' => $fp, 'path' => $path, 'meta' => $meta];
+}
+
+function vc_relay_inflight_stage(?array &$handle, string $stage, ?int $slot = null, ?int $bytes = null): void
+{
+    if (!$handle || !is_resource($handle['fp'] ?? null)) {
+        return;
+    }
+    $handle['meta']['stage'] = $stage;
+    if ($slot !== null) {
+        $handle['meta']['slot'] = $slot;
+    }
+    if ($bytes !== null) {
+        $handle['meta']['bytes'] = $bytes;
+    }
+    @ftruncate($handle['fp'], 0);
+    @rewind($handle['fp']);
+    @fwrite($handle['fp'], json_encode($handle['meta'], JSON_UNESCAPED_SLASHES));
+    @fflush($handle['fp']);
+}
+
+function vc_relay_inflight_end(?array &$handle): void
+{
+    if (!$handle) {
+        return;
+    }
+    $path = $handle['path'] ?? '';
+    $fp = $handle['fp'] ?? null;
+    $handle = null;
+    if (is_resource($fp)) {
+        @flock($fp, LOCK_UN);
+        @fclose($fp);
+    }
+    if (is_string($path) && $path !== '' && is_file($path)) {
+        @unlink($path);
     }
 }
 
@@ -443,23 +481,18 @@ if ($endpoint === 'status') {
     if ($method !== 'GET' && $method !== 'HEAD') {
         vc_relay_text(405, 'method_not_allowed');
     }
-    $max = $cfg['max_concurrent'];
     if (!$cfg['enabled']) {
-        vc_relay_json(200, ['crypt' => 'off', 'active' => 0, 'capacity' => $max, 'service' => 'Vice Custom relay']);
+        vc_relay_json(200, ['crypt' => 'off', 'active' => 0, 'active_saves' => 0, 'active_keys' => 0, 'capacity' => $cfg['max_concurrent'], 'service' => 'Vice Custom relay', 'ts' => time()]);
     }
-    $active = vc_relay_active_slots($max);
-    if ($active >= $max) {
-        $state = 'busy';
-    } elseif ($active >= max(1, $max - 3)) {
-        $state = 'queued';
-    } else {
-        $state = 'idle';
-    }
+    $live = vc_relay_live_snapshot();
     vc_relay_json(200, [
-        'crypt' => $state,
-        'active' => $active,
-        'capacity' => $max,
+        'crypt' => $live['state'],
+        'active' => $live['active'],
+        'active_saves' => $live['active_saves'],
+        'active_keys' => $live['active_keys'],
+        'capacity' => $live['capacity'],
         'service' => 'Vice Custom relay',
+        'ts' => $live['ts'],
     ]);
 }
 
@@ -496,6 +529,10 @@ if ($endpoint === 'keys') {
     }
 
     @set_time_limit(55);
+    $inflight = vc_relay_inflight_start('k_' . bin2hex(random_bytes(5)), 'keys', 'keys', 'deriving', 32, $VC_RELAY_METRIC['ver'], null);
+    register_shutdown_function(static function () use (&$inflight): void {
+        vc_relay_inflight_end($inflight);
+    });
     $clientHex = bin2hex(substr($body, 0, 16));
     $serverHex = bin2hex(substr($body, 16, 16));
 
@@ -527,6 +564,9 @@ if ($endpoint === 'keys') {
     if ($subSt === 'failed') {
         vc_relay_text(502, 'job_failed');
     }
+    if (!$done) {
+        vc_relay_inflight_stage($inflight, 'polling');
+    }
     while (!$done && microtime(true) < $deadline) {
         if (connection_aborted()) {
             exit;
@@ -556,6 +596,7 @@ if ($endpoint === 'keys') {
         vc_relay_text(504, 'timeout');
     }
 
+    vc_relay_inflight_stage($inflight, 'fetching');
     $res = vc_garlic_request('GET', '/api/v1/jobs/' . rawurlencode($jobId) . '/result', $cfg['key'], $cfg['install_id'], null, 10);
     if (!$res['ok']) {
         vc_relay_text(502, 'bad_result');
@@ -630,12 +671,14 @@ if ($endpoint === 'crypt') {
 
     $tmpFiles = [];
     $slotFp = null;
-    register_shutdown_function(static function () use (&$tmpFiles, &$slotFp): void {
+    $inflight = null;
+    register_shutdown_function(static function () use (&$tmpFiles, &$slotFp, &$inflight): void {
         foreach ($tmpFiles as $f) {
             if (is_string($f) && $f !== '' && is_file($f)) {
                 @unlink($f);
             }
         }
+        vc_relay_inflight_end($inflight);
         vc_relay_release_slot($slotFp);
     });
 
@@ -705,6 +748,7 @@ if ($endpoint === 'crypt') {
     if ($slotFp === null) {
         vc_relay_text(503, 'busy', ['Retry-After' => '5']);
     }
+    $inflight = vc_relay_inflight_start('s_' . $reqId, 'save', $op, 'submitting', $totalBytes, $VC_RELAY_METRIC['ver'], (int)$slotFp['slot']);
 
     if ($op === 'decrypt') {
         $fields = [
@@ -751,12 +795,16 @@ if ($endpoint === 'crypt') {
     }
 
     // Stay comfortably under Cloudflare's 100s origin read timeout (HTTP 524) so clients get a clean 504 timeout.
+    vc_relay_inflight_stage($inflight, 'polling');
     $deadline = microtime(true) + 82.0;
     $waited = 0.0;
     $subSt = is_array($subJson) ? strtolower((string)($subJson['status'] ?? '')) : '';
     $done = ($subSt === 'done');
     if ($subSt === 'failed') {
         vc_relay_text(422, 'job_failed');
+    }
+    if (!$done) {
+        vc_relay_inflight_stage($inflight, 'polling');
     }
     while (!$done && microtime(true) < $deadline) {
         if (connection_aborted()) {
@@ -788,6 +836,7 @@ if ($endpoint === 'crypt') {
         vc_relay_text(504, 'timeout');
     }
 
+    vc_relay_inflight_stage($inflight, 'downloading');
     $resZipPath = VC_RELAY_TMP_DIR . DIRECTORY_SEPARATOR . 'res_' . $reqId . '.zip';
     $tmpFiles[] = $resZipPath;
 

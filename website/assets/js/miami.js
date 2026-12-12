@@ -444,23 +444,45 @@
     }
   })();
 
-  // ---- Live GarlicSaves & Discord Background Refresh ----
+  // ---- Real-Time Priority Relay, Queue & Discord Live Polling (every 3s while visible) ----
   const liveGarlicEl = document.getElementById('vc-live-garlic');
+  const liveGarlicSubEl = document.getElementById('vc-live-garlic-sub');
   const liveDiscordEl = document.getElementById('vc-live-discord-online');
   if (liveGarlicEl || liveDiscordEl) {
-    fetch('/api/status.php', { cache: 'no-store' })
-      .then((r) => r.ok ? r.json() : null)
-      .then((d) => {
-        if (!d) return;
-        if (liveDiscordEl && d.discord && typeof d.discord.online === 'number') {
-          liveDiscordEl.textContent = d.discord.online + ' online';
-        }
-        if (liveGarlicEl && d.garlic && d.garlic.ok) {
-          const q = d.garlic.free_queued ?? d.garlic.queued ?? 0;
-          const w = d.garlic.workers_online ?? 0;
-          liveGarlicEl.textContent = q + ' queued / ' + w + ' workers';
-        }
-      })
-      .catch(() => {});
+    let statusBusy = false;
+    const refreshSiteStatus = () => {
+      if (statusBusy || document.hidden) return;
+      statusBusy = true;
+      fetch('/api/status.php', { cache: 'no-store' })
+        .then((r) => r.ok ? r.json() : null)
+        .then((d) => {
+          if (!d) return;
+          if (liveDiscordEl && d.discord && typeof d.discord.online === 'number') {
+            liveDiscordEl.textContent = d.discord.online + ' online right now';
+          }
+          if (liveGarlicEl && d.relay) {
+            const act = Number(d.relay.active ?? 0);
+            const cap = Number(d.relay.capacity ?? 20);
+            const keys = Number(d.relay.active_keys ?? 0);
+            const st = String(d.relay.state || 'idle');
+            const tail = keys > 0
+              ? (keys + (keys === 1 ? ' key live' : ' keys live'))
+              : (st === 'idle' ? 'Ready' : st.charAt(0).toUpperCase() + st.slice(1));
+            liveGarlicEl.textContent = act + ' / ' + cap + ' active · ' + tail;
+          }
+          if (liveGarlicSubEl && d.garlic && d.garlic.ok) {
+            const pq = Number(d.garlic.priority_queued ?? 0);
+            const fq = Number(d.garlic.free_queued ?? d.garlic.queued ?? 0);
+            liveGarlicSubEl.textContent = 'Priority Q: ' + pq + ' · Free Q: ' + fq + ' bypassed';
+          }
+        })
+        .catch(() => {})
+        .finally(() => { statusBusy = false; });
+    };
+    refreshSiteStatus();
+    setInterval(refreshSiteStatus, 3000);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) refreshSiteStatus();
+    });
   }
 })();

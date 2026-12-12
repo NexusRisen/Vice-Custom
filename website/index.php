@@ -3,10 +3,17 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/includes/layout.php';
 require_once __DIR__ . '/includes/showcase_lib.php';
+require_once __DIR__ . '/includes/relay_live.php';
+
+$secretFile = __DIR__ . '/includes/garlic_secret.php';
+if (is_file($secretFile)) {
+    require_once $secretFile;
+}
 
 $gh = vc_github_releases();
 $discord = vc_discord_stats();
 $garlic = vc_garlic_stats();
+$relayLive = vc_relay_live_snapshot();
 $scStats = vc_showcase_stats();
 
 $latest = $gh['latest'];
@@ -299,18 +306,20 @@ vc_render_head([
         <div class="vc-stat-tile">
           <div class="vc-stat-k">Discord Server</div>
           <div class="vc-stat-v" style="color:#a7b2ff;"><?= (int)($discord['members'] ?? 0) ?> Members</div>
-          <div class="vc-stat-sub"><span class="vc-dot" style="display:inline-block;margin-right:6px;vertical-align:middle;"></span><?= (int)($discord['online'] ?? 0) ?> online right now</div>
+          <div class="vc-stat-sub"><span class="vc-dot" style="display:inline-block;margin-right:6px;vertical-align:middle;"></span><span id="vc-live-discord-online"><?= (int)($discord['online'] ?? 0) ?> online right now</span></div>
         </div>
         <div class="vc-stat-tile">
-          <div class="vc-stat-k">GarlicSaves Queue</div>
+          <div class="vc-stat-k">Priority Relay · Live</div>
           <div class="vc-stat-v" style="font-size:1.18rem;padding-top:4px;" id="vc-live-garlic">
+            <?= (int)$relayLive['active'] ?> / <?= (int)$relayLive['capacity'] ?> active<?php if ((int)$relayLive['active_keys'] > 0): ?> &middot; <?= (int)$relayLive['active_keys'] ?> key<?= (int)$relayLive['active_keys'] === 1 ? '' : 's' ?><?php else: ?> &middot; <?= $relayLive['state'] === 'idle' ? 'Ready' : ucfirst((string)$relayLive['state']) ?><?php endif; ?>
+          </div>
+          <div class="vc-stat-sub" id="vc-live-garlic-sub">
             <?php if (!empty($garlic['ok'])): ?>
-              <?= (int)$garlic['free_queued'] ?> queued / <?= (int)$garlic['workers_online'] ?> workers
+              Priority Q: <?= (int)$garlic['priority_queued'] ?> &middot; Free Q: <?= (int)$garlic['free_queued'] ?> bypassed
             <?php else: ?>
-              Checked live in-app
+              20 concurrent slots &middot; Unlimited PPR
             <?php endif; ?>
           </div>
-          <div class="vc-stat-sub">Live PS5 key queue status</div>
         </div>
         <div class="vc-stat-tile">
           <div class="vc-stat-k">Signed Builds</div>
