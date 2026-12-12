@@ -389,7 +389,7 @@ vc_render_head([
           <div>
             <span class="vc-pill gold">Why Switch</span>
             <h3>Vice Custom vs Save Garage</h3>
-            <p>See what Vice Custom adds: Windows .EXE installer, macOS &amp; Linux builds, Streamer Mode, 28 WAiNK styles, and dated Recent Saves.</p>
+            <p>Compare Vice Custom and Save Garage side by side: UI layout, Streamer Mode, dated Recent Saves, Priority Relay routing, and platform builds.</p>
           </div>
           <span class="vc-guide-link">Compare side-by-side &rarr;</span>
         </a>
@@ -744,7 +744,7 @@ vc_render_head([
       <div class="vc-sec-head center vc-reveal">
         <div class="vc-kicker gold">Side-by-side</div>
         <h2>Vice Custom vs Save Garage</h2>
-        <p>Vice Custom started from NotHGM's open-source Save Garage, then turned it into a standalone cross-platform GTA 6 desktop app with native Windows, macOS &amp; Linux builds and Discord support.</p>
+        <p>Vice Custom started from NotHGM's open-source Save Garage under GNU GPL v3, and changes some of its layout and workflow. Save Garage itself already ships desktop apps for Windows and macOS, a Linux build, and has its own Discord.</p>
       </div>
 
       <div class="vc-compare-wrap vc-reveal">
@@ -799,8 +799,8 @@ vc_render_head([
             </tr>
             <tr>
               <td><strong>PS5 Priority Relay</strong></td>
-              <td class="col-vc"><span class="vc-badge-yes">&#10003; Vice Custom Priority Relay (40 concurrent slots + unlimited PPR)</span></td>
-              <td class="vc-badge-yes">&#10003; Upstream backup relay</td>
+              <td class="col-vc"><span class="vc-badge-yes">&#10003; Vice Custom Priority Relay (routes saves &amp; PSN IDs via Vice Custom's paid GarlicSaves Service API pool: 40 slots + unlimited PPR; never stored)</span></td>
+              <td class="vc-badge-yes">&#10003; Save Garage backup service &amp; community PS5 pool</td>
             </tr>
             <tr>
               <td><strong>Windows Firewall Setup</strong></td>
@@ -1091,6 +1091,10 @@ vc_render_head([
         <details>
           <summary>Does Vice Custom run on macOS (Mac) and Linux / Steam Deck?</summary>
           <p>Yes! Download the <strong>macOS Universal ZIP</strong> (Apple Silicon M1-M4 &amp; Intel, with signed auto-updates) or Apple Silicon <code>.dmg</code>, or the self-contained <strong>Linux x64 / Steam Deck</strong> <code>.tar.gz</code> bundle from <a href="/releases.php">Downloads &amp; Releases</a>. PS5 Wi-Fi transfers and local Xbox/VIctory/Whiplash/JSAV editing work across Windows, macOS, and Linux (Xbox Cloud sync requires Windows' Xbox app).</p>
+        </details>
+        <details>
+          <summary>How does Vice Custom's Priority Relay work, and where do my saves go?</summary>
+          <p><code>vicecustom.net/relay</code> is a lightweight PHP relay that forwards PS5 save decrypt/encrypt/resign and PPR transfer-key requests (including your save file and PSN Account ID) over HTTPS to <strong>GarlicSaves' paid Service API</strong> using Vice Custom's pooled Service API keys (40 concurrent save slots + unlimited PPR), so you don't need your own GarlicSaves sign-in. Save files are forwarded transiently and are never stored on <code>vicecustom.net</code>. You can turn the Priority Relay off anytime under <strong>Sign in &rarr; Advanced options</strong> in the app to talk directly to GarlicSaves with your own account or use your own LAN jailbroken PS5.</p>
         </details>
         <details>
           <summary>Is Vice Custom open source and safe to use?</summary>

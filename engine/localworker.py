@@ -415,7 +415,7 @@ def _open_result(path):
         if len(infos) > MAX_ENTRIES or sum(i.file_size for i in infos) > MAX_UNPACKED:
             raise LocalWorkerError('local worker: the result archive is too big')
         if any(i.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED) or i.flag_bits & 1 for i in infos):
-            raise LocalWorkerError('local worker: the result archive is packed in a way Save Garage does not read')
+            raise LocalWorkerError('local worker: the result archive is packed in a way Vice Custom does not read')
         if not all(_safe_name(i.filename) for i in infos):
             raise LocalWorkerError('local worker: unsafe archive')
     except BaseException:

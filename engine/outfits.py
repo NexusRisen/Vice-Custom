@@ -383,7 +383,7 @@ def _layout(t):
                 # an outfit slot holding garments without a name, or an empty record with a flag, is the game's record
                 # shape with values no game-written save shows: that slot alone is left alone (UNKNOWN SLOTS, 1.53.0)
                 if slot not in OUTFIT_SLOTS and named:
-                    raise _bad('%s: game slot %08x is named (this save uses a slot Save Garage treats as the game\'s own)' % (who, slot))
+                    raise _bad('%s: game slot %08x is named (this save uses a slot Vice Custom treats as the game\'s own)' % (who, slot))
                 if slot not in OUTFIT_SLOTS and not kits and not named and m.group(4) != b'0':
                     raise _bad('%s: game slot %08x is empty but its flag is set' % (who, slot))
                 spans[slot] = (ra, rz)

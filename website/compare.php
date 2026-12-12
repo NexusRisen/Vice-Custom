@@ -78,7 +78,7 @@ vc_render_head([
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
         </div>
         <h3>Priority relay &amp; queue fixes</h3>
-        <p>Built-in Vice Custom Priority Relay (40 concurrent save slots + unlimited PPR key derivation) that runs first by default with no GarlicSaves sign-in needed, live Priority queue &amp; worker count right in the top bar, and 1-click Firewall setup.</p>
+        <p>Built-in Vice Custom Priority Relay at <code>vicecustom.net/relay</code> forwards PS5 decrypt/encrypt/resign and PPR transfer-key requests (including your save payload and PSN Account ID) over HTTPS to GarlicSaves' paid Service API using Vice Custom's pooled Service API keys (40 concurrent save slots + unlimited PPR) with no per-user GarlicSaves sign-in needed. Saves are forwarded transiently and never stored on vicecustom.net; switch it off anytime to connect directly to GarlicSaves or your own LAN jailbroken PS5.</p>
       </div>
       <div class="vc-card">
         <div class="vc-card-icon discord">
@@ -108,7 +108,7 @@ vc_render_head([
           <tr><td><strong>GarlicSaves Queue Tracker</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Live worker count + queue status</span></td><td class="vc-badge-yes">&#10003; Live GarlicSaves worker count and queue status, waits in the queue as long as you choose</td></tr>
           <tr><td><strong>Windows Firewall Check</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Non-admin fallback + Setup checkbox</span></td><td class="vc-badge-yes">&#10003; Reads the rules, names blocking rules and other firewalls, adds the rules in one click</td></tr>
           <tr><td><strong>Save &amp; Send back</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Direct button in the editor bar</span></td><td class="vc-badge-yes">&#10003; Save edits, then a guided Send step</td></tr>
-          <tr><td><strong>PS5 Decrypt &amp; Transfer</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Vice Custom Priority Relay (40 concurrent slots + unlimited PPR), GarlicSaves, or LAN jailbroken PS5</span></td><td class="vc-badge-yes">&#10003; Uses GarlicSaves or your own LAN jailbroken PS5, plus Save Garage's own backup service and a community PS5 pool if GarlicSaves is down or slow</td></tr>
+          <tr><td><strong>PS5 Decrypt &amp; Transfer</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Vice Custom Priority Relay (forwards saves &amp; PSN Account IDs to GarlicSaves' paid Service API pool: 40 concurrent slots + unlimited PPR; never stored on vicecustom.net), direct GarlicSaves, or LAN jailbroken PS5</span></td><td class="vc-badge-yes">&#10003; Uses GarlicSaves or your own LAN jailbroken PS5, plus Save Garage's own backup service and a community PS5 pool if GarlicSaves is down or slow</td></tr>
           <tr><td><strong>Support</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Discord (discord.gg/vicecustom)</span></td><td class="vc-badge-yes">&#10003; Discord (discord.gg/savegarage)</td></tr>
           <tr><td><strong>Price &amp; License</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Free &middot; GNU GPL v3</span></td><td class="vc-badge-yes">&#10003; Free &middot; GNU GPL v3</td></tr>
         </tbody>

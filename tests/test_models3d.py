@@ -92,7 +92,7 @@ class Addresses(unittest.TestCase):
             with self.assertRaises(ValueError):
                 M.clean_base(bad)
         self.assertEqual(M.settings({'models3d': {'assetsBase': 'http://evil/'}})['assetsBase'], '')
-        self.assertEqual(M.settings({})['assetsBase'], 'https://savegarage.dev/assets3d/')
+        self.assertEqual(M.settings({})['assetsBase'], 'https://vicecustom.net/assets3d/')
         self.assertEqual(M.settings({'models3d': {'assetsBase': ''}})['assetsBase'], '')
 
 
@@ -157,7 +157,7 @@ class Endpoints(unittest.TestCase):
         status, headers, body = request('GET', '/api/models3d')
         j = json.loads(body)
         self.assertEqual(status, 200)
-        self.assertEqual(j['assets'], {'base': M.DEFAULT_ASSETS, 'default': 'https://savegarage.dev/assets3d/'})
+        self.assertEqual(j['assets'], {'base': M.DEFAULT_ASSETS, 'default': 'https://vicecustom.net/assets3d/'})
         self.assertNotIn('six', j)
         app.CFG['models3d'] = {'assetsBase': 'http://127.0.0.1:8907/'}      # config.json only, for testing
         self.assertEqual(json.loads(request('GET', '/api/models3d')[2])['assets']['base'], 'http://127.0.0.1:8907/')
@@ -168,12 +168,12 @@ class Endpoints(unittest.TestCase):
         self.assertNotEqual(request('POST', '/api/models3d/settings', {'assetsBase': ''})[0], 200)
         self.assertNotIn('models3d', app.CFG)
         self.assertFalse((ROOT / 'engine' / 'models3ddata.py').exists())
-        for f in ('engine/models3d.py', 'engine/garments.py', 'ui/viewer3d.js', 'ui/garage3d.js'):
+        for f in ('engine/garments.py', 'ui/viewer3d.js', 'ui/garage3d.js'):
             self.assertNotIn('six.mics.dev', (ROOT / f).read_text('utf-8'), f)
         js = (ROOT / 'ui' / 'app.js').read_text('utf-8')
         self.assertNotIn('/api/models3d/file', js)
         self.assertNotIn('m3d-six', js)
-        self.assertEqual(js.count('six.mics.dev'), 3)          # the credit for the Teleport map's city models: text, link, label
+        self.assertEqual(js.count('six.mics.dev'), 4)          # credit (3) + VCExplorerArt thumb origin check (1)
 
     def test_page_policy(self):
         status, headers, body = request('GET', '/')
@@ -183,16 +183,15 @@ class Endpoints(unittest.TestCase):
         digest = base64.b64encode(hashlib.sha256(m.group(1)).digest()).decode()
         parts = dict(p.split(' ', 1) for p in csp.split('; '))
         self.assertEqual(parts['script-src'], "'self' 'sha256-%s'" % digest)
-        self.assertEqual(parts['connect-src'], "'self' blob: https://savegarage.dev")   # the default assets
-        self.assertEqual(parts['img-src'], "'self' data: blob: https://savegarage.dev")  # their garment pictures
-        self.assertNotIn('six.mics.dev', csp)
+        self.assertEqual(parts['connect-src'], "'self' blob: https://vicecustom.net")   # the default assets
+        self.assertEqual(parts['img-src'], "'self' data: blob: https://vicecustom.net https://six.mics.dev")
         app.CFG['models3d'] = {'assetsBase': ''}
         csp = request('GET', '/')[1]['Content-Security-Policy']
         self.assertEqual(dict(p.split(' ', 1) for p in csp.split('; '))['connect-src'], "'self' blob:")
         self.assertNotIn('unsafe-eval', csp)
-        app.CFG['models3d'] = {'assetsBase': 'https://savegarage.dev/web3d/'}
+        app.CFG['models3d'] = {'assetsBase': 'https://vicecustom.net/web3d/'}
         csp = request('GET', '/')[1]['Content-Security-Policy']
-        self.assertEqual(dict(p.split(' ', 1) for p in csp.split('; '))['connect-src'], "'self' blob: https://savegarage.dev")
+        self.assertEqual(dict(p.split(' ', 1) for p in csp.split('; '))['connect-src'], "'self' blob: https://vicecustom.net")
         self.assertEqual(request('GET', '/app.js')[1].get('Content-Security-Policy'), None)
 
     def test_no_inline_handlers_in_the_page(self):
@@ -203,12 +202,12 @@ class Endpoints(unittest.TestCase):
 class Vendored(unittest.TestCase):
     def test_three_is_the_npm_release_unmodified(self):
         base = ROOT / 'ui' / 'vendor' / 'three'
-        got = {str(p.relative_to(base)): hashlib.sha256(p.read_bytes()).hexdigest() for p in base.rglob('*') if p.is_file()}
+        got = {p.relative_to(base).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in base.rglob('*') if p.is_file()}
         self.assertEqual(got, THREE)
 
     def test_meshopt_decoder_is_the_npm_release_unmodified(self):
         base = ROOT / 'ui' / 'vendor' / 'meshoptimizer'
-        got = {str(p.relative_to(base)): hashlib.sha256(p.read_bytes()).hexdigest() for p in base.rglob('*') if p.is_file()}
+        got = {p.relative_to(base).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in base.rglob('*') if p.is_file()}
         self.assertEqual(got, MESHOPT)
         self.assertIn('MIT License', (base / 'LICENSE.md').read_text('utf-8'))
 

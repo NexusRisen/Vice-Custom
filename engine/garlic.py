@@ -335,8 +335,6 @@ class Derivation:
         if self.by_local and self.answered:
             if self.local_name == 'the Vice Custom relay':
                 return "Key service: Vice Custom's priority relay answered in %.1f s" % secs
-            if self.local_name == 'the Save Garage relay':
-                return 'Key service: Save Garage\'s backup key service answered in %.1f s (GarlicSaves was busy or unreachable)' % secs
             return 'Key service: your PS5 answered in %.1f s (GarlicSaves was busy)' % secs
         why = self._reason(wait)
         if self.answered:
@@ -358,7 +356,7 @@ class Derivation:
         if why == 'network':
             return 'Key service: could not reach GarlicSaves (no keys after %d s, %s)' % (round(secs), n)
         if why == 'held':
-            return ('Key service: not asked, GarlicSaves was too busy for the last tries (Save Garage pauses its key '
+            return ('Key service: not asked, GarlicSaves was too busy for the last tries (Vice Custom pauses its key '
                     'requests for %d s)' % (self.held_for or 0))
         return 'Key service: no answer after %d s (%s)' % (round(secs), n)
 

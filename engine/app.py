@@ -4888,7 +4888,7 @@ def platform_export(body):
             data, summary = platforms.slot_folder_zip(asav, dest, jsav, keys, profile, readme)
             name = 'Vice Custom - %s folder.zip' % dest
         elif target == 'victory':
-            keeps = ('It keeps your other saves and your VIctory profile as they were in the zip you gave Save Garage.'
+            keeps = ('It keeps your other saves and your VIctory profile as they were in the zip you gave Vice Custom.'
                      if mode == 'profile' else
                      'It holds only this save: VIctory replaces all your saves with it, and makes a new profile.')
             readme = PLATFORM_README['victory'].format(version=VERSION, what=what, keeps=keeps)
@@ -5214,7 +5214,7 @@ def content_disposition(name):
 
 
 class H(BaseHTTPRequestHandler):
-    server_version = "SaveGarage"
+    server_version = "ViceCustom"
 
     def log_message(self, *a):
         pass

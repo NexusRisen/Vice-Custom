@@ -180,7 +180,7 @@
     // GarlicSaves kept sending back a damaged copy of every story save in the download (issue #11)
     decrypt_bad: 'None of the saves in this download could be read, even after asking GarlicSaves to decrypt them again. The saves on your PS5 are fine. Wait a few minutes, then download again.',
     // GarlicSaves' copy and the backup service's were both damaged (1.52.0)
-    decrypt_bad_backup: 'None of the saves in this download could be read, even after asking GarlicSaves and Save Garage’s backup service to decrypt them. The saves on your PS5 are fine. In the game, make a manual save, close the game fully, then download again.',
+    decrypt_bad_backup: 'None of the saves in this download could be read, even after asking GarlicSaves and Vice Custom’s priority relay to decrypt them. The saves on your PS5 are fine. In the game, make a manual save, close the game fully, then download again.',
     // every story save in the download is a good copy of a slot the game hasn't saved in yet, such as a new Autosave (1.53.0, #157)
     story_slots_empty: 'The story saves in this download are empty: GTA VI hasn’t saved anything in them yet. Nothing is wrong with your PS5 or Vice Custom. In the game, make a manual save, close the game fully, then download again. If you play on another PS5 account, choose that account when you download.',
     decrypt_failed: 'GarlicSaves couldn’t decrypt any of the saves in this download. The saves on your PS5 are fine. Wait a few minutes, then download again.',
@@ -400,7 +400,7 @@
     enc_two_copies: 'That zip holds two copies of the same save. Zip only one save folder.',
     enc_no_upload: 'That file isn’t on this computer any more. Choose it again.',
     enc_decrypt_bad: 'GarlicSaves couldn’t give back a readable copy of this save, even after asking again. The save on your PS5 is fine. Wait a few minutes, then try again.',
-    enc_decrypt_bad_backup: 'No readable copy of this save came back, even after asking GarlicSaves and Save Garage’s backup service. The save on your PS5 is fine. Wait a few minutes, then try again.',
+    enc_decrypt_bad_backup: 'No readable copy of this save came back, even after asking GarlicSaves and Vice Custom’s priority relay. The save on your PS5 is fine. Wait a few minutes, then try again.',
     enc_decrypt_failed: 'GarlicSaves couldn’t decrypt this save. The save on your PS5 is fine. Wait a few minutes, then try again.',
     enc_save_empty: 'This save is empty: GTA VI hasn’t saved anything in it yet. Choose another save, or make a manual save in the game first.',
     enc_no_keystone: 'The decrypted copy has no keystone file. A PS5 deletes a save that comes back without it, so Vice Custom won’t use this copy. Try again later.',
@@ -538,8 +538,8 @@
     // computer's clock; 403 is the build's token (a build from source, or a release older than the previous one)
     backup_clock: {tone: 'warn', title: 'Check your computer’s date and time', why: 'Your computer’s date and time look wrong, so the backup service refused the request.',
       steps: [['Set the date and time to automatic.', 'Windows: Settings, Time and language. Mac: System Settings, General, Date and time.'], 'Try again.'], fix: {retry: true}},
-    backup_refused: {title: 'The backup service didn’t take this copy', why: 'Save Garage’s backup service only takes requests from the latest official releases, and this copy isn’t one.',
-      steps: ['Update Vice Custom to the latest release.', 'Or turn the backup service off (Sign in step, Advanced options), then try again.']},
+    backup_refused: {title: 'The priority relay didn’t take this copy', why: 'Vice Custom’s priority relay only takes requests from the latest official releases, and this copy isn’t one.',
+      steps: ['Update Vice Custom to the latest release.', 'Or turn the priority relay off (Sign in step, Advanced options), then try again.']},
     not_signed_in: {tone: 'warn', title: 'Sign in to GarlicSaves first', why: ERR.not_signed_in, steps: ['Sign in to GarlicSaves.', 'Come back here and try again.'],
       fix: {act: 'signin', label: 'Sign in to GarlicSaves', back: true}},
     signin_expired: {tone: 'warn', title: 'The sign-in code ran out of time', why: 'The code expired before it was approved on GarlicSaves.',
@@ -568,7 +568,7 @@
       steps: ['On the Pair step, choose Forget pairing, then pair again.', 'Download again.', PB_SUPPORT], fix: {go: {view: 'pair'}, label: 'Go to Pair'}},
     ps5_list_denied: {title: 'Your PS5 didn’t let Vice Custom see your saves', why: 'The PS5 refused to list its saves. It has been seen on system software 14.40, right after connecting.',
       steps: ['On the PS5, go to the home screen as the user who has the GTA VI save.', 'On the Pair step, choose Forget pairing, then pair again.',
-        ['Download again.', 'If Save Garage’s backup service is on (Sign in step, Advanced options), try once with it off.'], PB_SUPPORT], fix: {go: {view: 'pair'}, label: 'Go to Pair'}},
+        ['Download again.', 'If Vice Custom’s priority relay is on (Sign in step, Advanced options), try once with it off.'], PB_SUPPORT], fix: {go: {view: 'pair'}, label: 'Go to Pair'}},
     // downloading
     power_timeout: {title: 'The power button wait ran out', why: 'The PS5 waited for its power button to be pressed, and that didn’t happen in time.',
       steps: [PB_HOME, 'Download again.', 'When the page asks, press the PS5’s power button for about one second, then let go.'], fix: {retry: true}, help: ['download', 'power']},
@@ -2576,7 +2576,7 @@
     const b = st.backupService;
     if (!b?.available) return '';
     return `<div class="opt"><label class="toggle small"><input type="checkbox" role="switch" data-act="backup-service" aria-describedby="backup-service-help" ${b.on ? 'checked' : ''}><span class="track" aria-hidden="true"></span> Use Vice Custom’s Priority Relay as default (no GarlicSaves sign-in needed)</label>
-        <p class="note" id="backup-service-help">Uses Vice Custom’s priority relay at vicecustom.net (20 concurrent save slots + unlimited transfer keys) first for pairing, downloading, saving edits and sending back. No GarlicSaves sign-in required; if you also sign in to GarlicSaves, your personal account stays ready as a fallback. Saves travel over HTTPS, are processed transiently and are deleted immediately. Switch off to use your own GarlicSaves account directly.</p></div>`;
+        <p class="note" id="backup-service-help">Routes PS5 save decrypt, encrypt, resign and transfer-key requests (including your save file and PSN account ID) over HTTPS through vicecustom.net/relay to GarlicSaves’ paid Service API using Vice Custom’s pooled Service API keys (40 concurrent save slots + unlimited transfer keys). No personal GarlicSaves sign-in is required; saves are forwarded transiently and never stored on vicecustom.net. Switch off to connect directly to GarlicSaves with your own account or use a LAN jailbroken PS5.</p></div>`;
   }
 
   // an experimental part of a tab, folded like More guns: open while something in it is picked, or when it was left open
@@ -5276,7 +5276,7 @@
       ${wearable ? `<div class="m3d-opts"><label class="toggle small"><input type="checkbox" role="switch" data-m3d-wear disabled${wear ? ' checked' : ''}><span class="track" aria-hidden="true"></span> ${esc(T(`On ${whoName(r.who)}`))}</label></div>` : ''}
       ${veh && (r.paint?.length || gv) ? `<div class="m3d-opts"><label class="m3d-opt">Paint colour <input type="color" value="${esc(gv?.configs[gvFirst]?.paint || '#b01818')}" data-m3d-paint disabled></label>` : veh && configs.length ? '<div class="m3d-opts">' : ''}${veh && configs.length ? `<label class="m3d-opt">Configuration <select data-m3d-config disabled>${gv ? '' : '<option value="">Standard</option>'}${configs.map(c => `<option value="${esc(c)}" data-no-i18n${c === gvFirst ? ' selected' : ''}>${esc(c)}${gv?.configs[c].emergency ? ' · ' + esc(T('Police or emergency')) : ''}</option>`).join('')}</select></label>` : ''}${veh && (r.paint?.length || gv || configs.length) ? '</div>' : ''}
       ${r.from === 'assets' ? `<div class="m3d-opts">${m3dQualitySel('m3d-opt', 'data-m3d-q')}</div>${m3dWhyNote()}` : ''}
-      ${r.from === 'assets' ? `<p class="note m3d-src">${esc(T('Model from Save Garage 3D assets'))} <span data-no-i18n>(${esc(host)})</span>.</p>` : ''}
+      ${r.from === 'assets' ? `<p class="note m3d-src">${esc(T('Model from Vice Custom 3D assets'))} <span data-no-i18n>(${esc(host)})</span>.</p>` : ''}
       <div class="m3d-foot"></div>
     </div>`;
     const stage = d.querySelector('.m3d-stage'), msg = d.querySelector('.m3d-msg'), spin = d.querySelector('.m3d-status');
@@ -6095,7 +6095,7 @@
           : 'Lucia doesn’t own this piece yet. Saving adds it to her wardrobe too, so the outfit can use it. This is experimental and not tested on a PS5 yet.')]
       : st.k === 'allowed' ? ['is-allowed', 'sign-caution', 'Allowed (experimental)', esc('Vice Custom would normally refuse this piece. It’s saved anyway because you turned on an experimental option for this outfit under Advanced options. The game may hide the whole outfit, or drop the piece when the save loads.')]
       : st.k === 'untested' ? ['is-no', 'sign-caution', 'Not tested yet', esc('Vice Custom doesn’t know yet how the game wears this piece in an outfit, so saving is refused. Experimental options can let it through: turn them on, then “Allow pieces with an untested way of wearing” under Advanced options.')]
-      : st.k === 'guess' ? ['is-allowed', 'sign-caution', 'Untested: may not show in the game', esc('No outfit the game wrote shows how it wears this piece, so Save Garage uses the way other colours of it are worn, or the usual one. You allowed such pieces under Advanced options. The game may hide the whole outfit, or show the piece differently.')]
+      : st.k === 'guess' ? ['is-allowed', 'sign-caution', 'Untested: may not show in the game', esc('No outfit the game wrote shows how it wears this piece, so Vice Custom uses the way other colours of it are worn, or the usual one. You allowed such pieces under Advanced options. The game may hide the whole outfit, or show the piece differently.')]
       : st.why === 'hides' ? ['is-no', 'sign-caution', 'Won’t show in the game', esc('A PS5 showed this piece hiding a whole outfit, so it can’t be saved.')]
       : st.why === 'dropped' ? ['is-no', 'sign-caution', 'Won’t show in the game', esc('A PS5 dropped this piece from the wardrobe after loading a save, so it can’t be saved.')]
       : st.why === 'other' ? ['is-no', 'sign-caution', 'Won’t show in the game', esc('This piece is made for the other character, so it can’t be saved.')]
@@ -7234,7 +7234,7 @@
     return `<div class="${wrapCls}">${head}
         <p class="note">Gives Lucia a hairstyle from the story, which the barber doesn’t sell. It is swapped in each of her looks in this save; her inventory and saved outfits stay as they are.</p>
         <p class="sh-now"><img class="sh-av" src="art/lucia-avatar-256.webp" alt="" width="24" height="24"><span>Her hairstyle now:</span> <b>${esc(shName(c.style, R))}</b></p>
-        ${S.models3d?.manifest ? '' : '<p class="note">Set a Save Garage 3D assets address under Help to see each hairstyle in 3D.</p>'}
+        ${S.models3d?.manifest ? '' : '<p class="note">Set a Vice Custom 3D assets address under Help to see each hairstyle in 3D.</p>'}
         <ul class="sh-grid" aria-label="Story hairstyle">${opts.join('')}</ul>
         <fieldset class="sh-colour" aria-describedby="sh-colour-help"${cur ? '' : ' disabled'}><legend>Hair colour</legend><span class="sh-colour-opts">${colours}</span><p class="note sh-colour-help" id="sh-colour-help">${colourHelp}</p></fieldset>
         ${other ? `<p class="note">${esc(other === 1 ? 'One of her looks wears her hair a special way for a part of the story: it gets the new style worn the same way, and keeps its colour. Not tested on a PS5 yet.' : `${nf.format(other)} of her looks wear her hair a special way for a part of the story: they get the new style worn the same way, and keep their colour. Not tested on a PS5 yet.`)}</p>` : ''}
@@ -9658,7 +9658,7 @@
   const GA_LEGEND = {garage_seen: 'Its kind of vehicle is parked in garages the game wrote.', garage_unseen: 'Never seen in a garage the game wrote: it may not spawn.',
     edition: 'Edition, GTA+ or pack vehicle.', record: 'Comes with a complete stock or saved parts record so the car spawns with wheels, doors and bodywork.',
     norecord: 'No game save has a parts record for it yet, so it arrives without wheels. Only with Experimental on.',
-    police: 'Can be added with a patrol car’s markings and light bar, as Neon Tide adds it. Pick the car, then choose the police look. Tested on a PS5: both cars arrive with the police look and can be fuelled. Vice Custom adds them without a tracker, so a mod shop should customise them. Tested on a PS5: a mod shop took cars Save Garage added without a tracker, and cars it took the tracker out of (someasshole found what a tracker is).',
+    police: 'Can be added with a patrol car’s markings and light bar, as Neon Tide adds it. Pick the car, then choose the police look. Tested on a PS5: both cars arrive with the police look and can be fuelled. Vice Custom adds them without a tracker, so a mod shop should customise them. Tested on a PS5: a mod shop took cars Vice Custom added without a tracker, and cars it took the tracker out of (someasshole found what a tracker is).',
     variant: 'One of the game’s own police cars (its Law & Order set), from research by someasshole. Added the police look’s way, without the tracker the game gives it. Only with Experimental on.',
     config: 'One of the game’s own police or emergency car looks, read from the game’s vehicle data. Added the police look’s way, without a tracker. Only with Experimental on.',
     slicktop: 'A police car with no roof light bar.',
@@ -12778,8 +12778,8 @@
     const livs = src.gv && G3D_MOD_SYNC ? G3D_MOD_SYNC.slotOptions(src.gv, LIVERY_SLOT, src.cfg).filter(p => src.gv.decals[p]) : [];
     const liv = P.livery?.[look.id] || ownLiv;
     const host = (() => { try { return new URL(S.models3d?.assets?.base || '').host; } catch { return ''; } })();
-    const srcNote = src.gv ? `<span>${esc(T('Model from Save Garage 3D assets'))}</span> <span data-no-i18n>(${esc(host)})</span>.${src.exactCfg ? '' : ` <span>${esc(`This car’s game configuration isn’t in the 3D assets yet, so configuration ${src.cfg} is shown.`)}</span>`}`
-      : src.one ? `<span>${esc(T('Model from Save Garage 3D assets'))}</span> <span data-no-i18n>(${esc(host)})</span>.`
+    const srcNote = src.gv ? `<span>${esc(T('Model from Vice Custom 3D assets'))}</span> <span data-no-i18n>(${esc(host)})</span>.${src.exactCfg ? '' : ` <span>${esc(`This car’s game configuration isn’t in the 3D assets yet, so configuration ${src.cfg} is shown.`)}</span>`}`
+      : src.one ? `<span>${esc(T('Model from Vice Custom 3D assets'))}</span> <span data-no-i18n>(${esc(host)})</span>.`
       : src.wait ? '<span>Looking for a 3D model…</span>' : '<span>No 3D model yet.</span>';
     const dis = loaded && !GP.busy ? '' : 'disabled';
     const tool = (a, label, icon) => `<button type="button" class="btn small quiet" data-act="ga-pol-3d" data-do="${a}" ${dis}>${icon}${label}</button>`;
@@ -13450,7 +13450,7 @@
     const paintTert = E.paintTert?.[car.id] || '#a8adb5';
     const activePaint = paintMode === 'secondary' ? paintSec : paintMode === 'tertiary' ? paintTert : paintPrimary;
     const asm = src.gv && G3D_MOD_SYNC ? geAsm(src, view, slots ? geForeign(s.file, car) : {}, tier) : null;
-    const srcNote = src.gv || src.one ? `<span>${esc(T('Model from Save Garage 3D assets'))}</span> <span data-no-i18n>(${esc(host)})</span>.`
+    const srcNote = src.gv || src.one ? `<span>${esc(T('Model from Vice Custom 3D assets'))}</span> <span data-no-i18n>(${esc(host)})</span>.`
       : src.wait ? '<span>Looking for a 3D model…</span>' : '<span>No 3D model yet.</span>';
 
     const geOther = (sl, p) => swaps[sl.slot]?.part === p || (car.kind === 'car' && car.v.mods?.slots?.[sl.slot]?.part === p && !!car.v.mods.slots[sl.slot].other);
@@ -18218,13 +18218,13 @@
     ['Save Garage', 'https://github.com/NotHGM/save-garage', 'NotHGM',
       'Vice Custom is a modified version of Save Garage and builds on its save engine, transfer flow, 3D views and research.', 'GNU GPL v3 + NOTICE'],
     ['gta6-save-editor', 'https://github.com/CoreyLyu76/gta6-save-editor', 'CoreyLyu76',
-      'Save Garage started from it: the local service, the money editor and the GarlicSaves client.', 'GNU GPL v3'],
+      'The codebase started from it: the local service, the money editor and the GarlicSaves client.', 'GNU GPL v3'],
     ['GarlicTransfer', 'https://github.com/earthonion/GarlicTransfer', 'earthonion',
-      'Save Garage uses its PS5 Data Transfer code and signs in to GarlicSaves the way it does.', 'GNU GPL v3'],
+      'Vice Custom uses its PS5 Data Transfer code and signs in to GarlicSaves the way it does.', 'GNU GPL v3'],
     ['GTA-VI-61-CheatCodes-Unlocker', 'https://github.com/Eizovoid/GTA-VI-61-CheatCodes-Unlocker', 'EizoVoid',
-      'Save Garage unlocks the 61 story cheats with its list of where the save keeps each one.', 'GNU GPL v3'],
+      'Vice Custom unlocks the 61 story cheats with its list of where the save keeps each one.', 'GNU GPL v3'],
     ['gta6-ps5-to-victory', 'https://github.com/Noamb15/gta6-ps5-to-victory', 'Noamb15',
-      'Save Garage reads and writes the game’s save container with code ported from it, for saves from an Xbox, VIctory and Whiplash.', 'MIT'],
+      'Vice Custom reads and writes the game’s save container with code ported from it, for saves from an Xbox, VIctory and Whiplash.', 'MIT'],
     ['gta6-hash-database', 'https://github.com/NotHGM/gta6-hash-database', 'NotHGM',
       'The clothing data names garments by hashing over the game’s model file names it lists, and links each garment to its model.', 'MIT'],
     ['GTAVIMap', 'https://jeanropke.github.io/GTAVIMap/', 'jeanropke',
@@ -18272,7 +18272,7 @@
           <h3>Vehicles</h3>${pics('vehicles', ART.credits.vehicles)}
           <p>Standout vehicle photos: DKSus17’s own, taken on his PS5.</p></section>
         <section aria-labelledby="cr-3d"><h2 id="cr-3d">3D models</h2>
-          <p>The 3D views use Save Garage’s own 3D models, exported from the game’s files and hosted at savegarage.dev, not bundled with the app. The viewer uses three.js, MIT licence, and meshoptimizer by Arseny Kapoulkine, MIT licence. The Teleport map’s city models come from GTA VI Explorer (six.mics.dev) by Mic Scripts, a fan website about the game’s files.</p>
+          <p>The 3D views use Vice Custom’s 3D models, exported from the game’s files and hosted at vicecustom.net, not bundled with the app. The viewer uses three.js, MIT licence, and meshoptimizer by Arseny Kapoulkine, MIT licence. The Teleport map’s city models come from GTA VI Explorer (six.mics.dev) by Mic Scripts, a fan website about the game’s files.</p>
           <ul class="src-links" data-no-i18n><li>${outLink('https://six.mics.dev', 'six.mics.dev')}</li><li>${outLink('vendor/three/LICENSE', 'three.js LICENSE')}</li><li>${outLink('vendor/meshoptimizer/LICENSE.md', 'meshoptimizer LICENSE')}</li></ul></section>
         <section aria-labelledby="cr-type"><h2 id="cr-type">Fonts and icons</h2>
           <p>Archivo and Onest, SIL Open Font License 1.1. Icons from Lucide, ISC licence, and the GitHub mark from Simple Icons, CC0. The Vice Custom wordmark and app icon were drawn for Vice Custom; the gun and ammo icons were drawn for Save Garage.</p>
@@ -18391,7 +18391,7 @@
       ['nothing', 'The PS5 says there’s nothing to transfer, or stops before any file arrives',
         para('The PS5 still has a GTA VI save, so it has nothing to receive. Delete the save on the PS5, then open Data Transfer again.') + `<p class="path">${AFTER_DELETE}</p>`
         + para('If PS Plus auto-sync is on for GTA VI, it can put the save back from cloud storage after you delete it. Turn off auto-sync for GTA VI until you know the edited save works.',
-          'The Japan-only PS5 Digital Edition 日本語専用 can also refuse a send-back for another reason. It asks for a detail of your account, which Save Garage reads from the PS5 during a download. Download once, even if no GTA VI save is found, then send back again.')],
+          'The Japan-only PS5 Digital Edition 日本語専用 can also refuse a send-back for another reason. It asks for a detail of your account, which Vice Custom reads from the PS5 during a download. Download once, even if no GTA VI save is found, then send back again.')],
       ['no-power', 'The PS5 asks me to press the power button on the other PS5',
         para(NO_POWER + ' ' + NO_POWER_WHY,
           'When you send a save back, your PS5 receives it, and the other console is Vice Custom. Only a download needs your PS5’s power button, because then your PS5 is the one sending. This page tells you when.',
@@ -18412,8 +18412,11 @@
         para('Vice Custom keeps working on the version you have. It checks again when it starts and every 6 hours, or when you click Check for updates.')]]],
     // 1.37.0: tips, through the Support dialog (its links open the website; Help itself links out only to the guide)
     ['privacy', 'Privacy', 'lock', 0, [
+      ['relay', 'Priority Relay: where do my saves and PSN account ID go?',
+        () => para('When Vice Custom’s Priority Relay is turned on (default in official builds), PS5 save decrypt, encrypt, resign and transfer-key requests (including the save payload and PSN account ID) are sent over HTTPS to vicecustom.net/relay, which forwards them to GarlicSaves’ paid Service API using Vice Custom’s pooled Service API keys (40 concurrent slots + unlimited transfer keys).',
+          'Saves are forwarded transiently and are never stored on vicecustom.net. You can switch the Priority Relay off anytime under Sign in, Advanced options to talk directly to GarlicSaves with your own account or use your own LAN jailbroken PS5.')],
       ['models3d', '3D: where do the models come from?',
-        () => para('The 3D views (View in 3D, the Outfit editor and Saved outfits, the Garage’s 3D editor) use Save Garage’s own 3D models, exported from the game’s files and hosted at savegarage.dev/assets3d/. The page asks savegarage.dev for a model when you open one, with nothing about you or your save, and your browser may keep it in its cache. Nothing is asked of any other site.')
+        () => para('The 3D views (View in 3D, the Outfit editor and Saved outfits, the Garage’s 3D editor) use Vice Custom’s 3D models, exported from the game’s files and hosted at vicecustom.net/assets3d/. The page asks vicecustom.net for a model when you open one, with nothing about you or your save, and your browser may keep it in its cache. Nothing is asked of any other site.')
           + para('An item without a model is marked “No 3D model yet”. Without the models (no internet, or a browser without WebGL) an outfit shows as a list.')]]],
     ['support', 'Discord Support & Tips', 'heart', 0, [
       ['discord', 'Where do I get help or report a problem?',
@@ -18523,7 +18526,7 @@
     ['Type the PS5’s IP address instead', ['Connect'], 'ip address manual network connection status not found', {view: 'connect', open: 'ipFold'}],
     ['Open a save on this computer', ['Download'], 'victory whiplash xbox pc file folder zip decrypted memory.dat sarc import local offline earlier downloads backup', {view: 'download', open: 'localPick', find: 'Open a save on this computer'}],
     ['Sign in', ['Sign in'], 'garlicsaves login account code sign out', {view: 'signin'}],
-    ['Pair', ['Pair'], 'pairing save garage pairing data transfer ps5', {view: 'pair'}],
+    ['Pair', ['Pair'], 'pairing vice custom pairing data transfer ps5', {view: 'pair'}],
     ['Allow Vice Custom through Windows Firewall', ['Pair'], 'firewall windows ports 1004 1005 1006 ce-112025-1 private network blocked python avast', {view: 'pair', find: 'Windows Firewall'}],
     ['Download save', ['Download'], 'download get save from ps5 power button', {view: 'download'}],
     ['Use an earlier download again if the saves on the PS5 look unchanged', ['Download', 'Advanced options'], 'reuse earlier download skip copying', {view: 'download', open: 'dlAdvanced'}],
@@ -19536,7 +19539,7 @@
     if (!list.length) return '';
     const rows = list.map(([key, c]) => {
       const slot = list.length > 1 ? slotOf(key) : null;
-      const who = c.service === 'backup' ? 'Save Garage’s backup service is working on it'
+      const who = c.service === 'backup' ? 'Vice Custom’s priority relay is working on it'
         : c.status === 'sending' ? 'Sending it to GarlicSaves'
         : c.status === 'running' || c.status === 'done' ? 'GarlicSaves is working on it'
         : 'Waiting in GarlicSaves’ queue';
@@ -19557,7 +19560,7 @@
     return `${eta ? `<div class="detail eta">${eta}</div>` : ''}${cryptoLines(job)}<div class="detail">${stageList(job)}</div>`;
   };
   // a step Save Garage's backup service did because GarlicSaves couldn't (state.job.backup); Show details names it
-  const backupNote = job => (job.backup || []).length ? `<div class="callout backup-used"><div>GarlicSaves couldn’t do a step of this job in time, so Save Garage’s backup service at savegarage.dev did it. The save was processed in memory there and not stored.</div></div>` : '';
+  const backupNote = job => (job.backup || []).length ? `<div class="callout backup-used"><div>GarlicSaves couldn’t do a step of this job in time, so Vice Custom’s priority relay at vicecustom.net forwarded it through Vice Custom’s paid GarlicSaves Service API pool. The save was processed transiently and not stored on vicecustom.net.</div></div>` : '';
   // tabindex: a long log scrolls inside its box, so the keyboard can scroll it too
   // Show details: what a job wrote, behind a summary drawn as a small button (styles.css details.log), so it is found
   // under an error without hunting for it (Discord, 1.51.0)

@@ -1,10 +1,10 @@
 # Save Garage - Copyright (C) 2026 NotHGM - GNU GPL v3 with the additional terms in NOTICE; see LICENSE.
-"""3D models (Save Garage feature module; GET /api/models3d). READ ONLY as far as saves go: nothing here reads or writes
+"""3D models (Vice Custom feature module; GET /api/models3d). READ ONLY as far as saves go: nothing here reads or writes
 a save, and nothing here fetches anything.
 
-ONE SOURCE: Save Garage's own 3D models, exported from the game's files (the web3d export, manifest format
+ONE SOURCE: Vice Custom's 3D models, exported from the game's files (the web3d export, manifest format
 "save-garage-web3d/1": characters, garments, whole story looks, vehicles), hosted as static files with a manifest.json at
-https://savegarage.dev/assets3d/ (DEFAULT_ASSETS). The Wardrobe's 3D outfit editor, View in 3D and the Garage's 3D
+https://vicecustom.net/assets3d/ (DEFAULT_ASSETS). The Wardrobe's 3D outfit editor, View in 3D and the Garage's 3D
 editor all read them. The page reads those files itself (CORS *), so the page's Content-Security-Policy (page_csp) lets
 it connect to that one origin and no other. Nothing about the player or the save goes with a request.
 
@@ -14,7 +14,7 @@ There is no setting in the page. For testing, config.json "models3d" {"assetsBas
 check_glb is the rule the page's viewer (ui/viewer3d.js checkGlb) applies to every file before it parses it, kept here
 for the tests and tools: a glTF 2.0 binary whose buffers and images are all inside the file (no URI, so nothing else is
 loaded from anywhere), with no extension that needs a decoder (Draco, meshopt, Basis), except EXT_meshopt_compression,
-which the Save Garage assets use: the page bundles meshoptimizer's plain-JavaScript reference decoder
+which the web3d assets use: the page bundles meshoptimizer's plain-JavaScript reference decoder
 (ui/vendor/meshoptimizer, MIT; no WebAssembly, so the CSP needs no 'wasm-unsafe-eval').
 """
 import json
@@ -24,7 +24,7 @@ from urllib.parse import urlsplit
 
 FEATURE = 'models3d'
 SETTING = 'models3d'                            # its entry in config.json, for testing only: {"assetsBase": str}
-DEFAULT_ASSETS = 'https://savegarage.dev/assets3d/'
+DEFAULT_ASSETS = 'https://vicecustom.net/assets3d/'
 ASSETS_BASE = re.compile(r'^(?:https://[a-z0-9.-]{1,253}(?::[0-9]{1,5})?|http://(?:127\.0\.0\.1|localhost):[0-9]{2,5})'
                          r'/(?:[A-Za-z0-9._~-]+/){0,8}$')
 
@@ -41,7 +41,7 @@ DECODED = frozenset({'EXT_meshopt_compression'})   # the one decoder the page bu
 
 
 class Bad(ValueError):
-    """A model file Save Garage doesn't show."""
+    """A model file Vice Custom doesn't show."""
 
 
 def settings(cfg):
@@ -77,13 +77,13 @@ def origin_of(base):
 
 
 def index(cfg):
-    """GET /api/models3d: where the Save Garage 3D models are ('' when off)."""
+    """GET /api/models3d: where the Vice Custom 3D models are ('' when off)."""
     return {'feature': FEATURE, 'assets': {'base': settings(cfg)['assetsBase'], 'default': DEFAULT_ASSETS},
-            'source': 'Save Garage 3D models, exported from the game files, hosted at savegarage.dev'}
+            'source': 'Vice Custom 3D models, exported from the game files, hosted at vicecustom.net'}
 
 
 def check_glb(data, meshopt=True):
-    """Whether bytes are a self-contained glTF 2.0 binary the page may show (meshopt: a Save Garage assets file, whose
+    """Whether bytes are a self-contained glTF 2.0 binary the page may show (meshopt: a web3d assets file, whose
     EXT_meshopt_compression the page decodes); Bad if not."""
     def bad(why):
         raise Bad(why)
@@ -124,7 +124,7 @@ def page_csp(html, cfg):
     """The page's one Content-Security-Policy (app.py sends it with every .html; the 3D views and the Teleport tab's map
     all live under it). Scripts: the page's own files, three.js under ui/vendor/three and the meshopt decoder, and the
     page's import map by its hash; no other inline script, no eval, no WebAssembly. Connections: this server and blob:
-    (the viewer reads a model's own pictures as blobs), plus the Save Garage assets origin while 3D is on. Styles allow
+    (the viewer reads a model's own pictures as blobs), plus the Vice Custom assets origin while 3D is on. Styles allow
     inline style attributes (the page sets a few); pictures may be data: or blob: URLs, or the assets origin's (the 3D
     editor's garment pictures). No workers, plugins, frames or other base."""
     import base64

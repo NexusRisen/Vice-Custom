@@ -20,7 +20,7 @@ REMOTE = b'R' * 40
 
 class FakeRelayKeys:
     """Stands in for relayworker.RelayWorker (POST /relay/keys): answers after `delay` seconds, or raises."""
-    SERVICE = 'the Save Garage relay'
+    SERVICE = 'the Vice Custom relay'
 
     def __init__(self, delay=0.0, error=None):
         self.delay, self.error, self.calls, self.at = delay, error, 0, None
@@ -89,7 +89,7 @@ class KeyBackup(unittest.TestCase):
             self.assertLess(relay.at - t0, 0.4)          # on the first failure, not after KEY_HEDGE_AFTER
         self.assertEqual((relay.calls, r.local_keys), (1, 1))
         time.sleep(0.1)
-        self.assertTrue(any("backup key service answered" in l for l in self.lines), self.lines)
+        self.assertTrue(any("priority relay answered" in l for l in self.lines), self.lines)
         self.assertTrue(any('is asked too' in l for l in self.lines))
 
     def test_garlicsaves_gives_up_quickly_the_relay_still_answers(self):
