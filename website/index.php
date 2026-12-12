@@ -134,7 +134,7 @@ $schema = json_encode([
                     'name' => 'How is Vice Custom different from Save Garage?',
                     'acceptedAnswer' => [
                         '@type' => 'Answer',
-                        'text' => 'Vice Custom started from NotHGM\'s open-source Save Garage, then turned it into a standalone Windows desktop app (no .bat script or stray browser tabs) with a Setup installer, 1-click PS5/Xbox switching, Streamer Mode, 28 WAiNK Magazine styles, persistent Save & dated Recent Saves, live GarlicSaves queue tracking, native macOS and Linux/openSUSE builds, and Discord support at discord.gg/vicecustom.',
+                        'text' => 'Vice Custom started from NotHGM\'s open-source Save Garage, and changed some of its layout and workflow. Both have Windows, macOS and Linux builds, PS5 and Xbox support, magazine styles, a live GarlicSaves queue view and a Discord. Vice Custom adds a PS5/Xbox toggle on every screen, Streamer Mode and a dated Recent Saves list, with support at discord.gg/vicecustom.',
                     ],
                 ],
                 [
@@ -760,32 +760,32 @@ vc_render_head([
             <tr>
               <td><strong>How it runs</strong></td>
               <td class="col-vc"><span class="vc-badge-yes">&#10003; Real Windows .EXE app + animated startup</span></td>
-              <td class="vc-badge-no">.bat script opening a browser tab</td>
+              <td class="vc-badge-yes">&#10003; Desktop app in its own window (Windows, macOS), or a zip that opens in your browser</td>
             </tr>
             <tr>
               <td><strong>Installation</strong></td>
               <td class="col-vc"><span class="vc-badge-yes">&#10003; Windows Setup.exe + Portable ZIP</span></td>
-              <td class="vc-badge-no">Unzip manually</td>
+              <td class="vc-badge-yes">&#10003; Windows installer, macOS .dmg notarised by Apple, or a zip</td>
             </tr>
             <tr>
               <td><strong>PS5 / Xbox Switcher</strong></td>
               <td class="col-vc"><span class="vc-badge-yes">&#10003; 1-click PS5 | Xbox toggle in the top bar</span></td>
-              <td class="vc-badge-no">Separate navigation flow</td>
+              <td class="vc-badge-yes">&#10003; PS5 or Xbox Series X|S, chosen on the first step</td>
             </tr>
             <tr>
               <td><strong>macOS &amp; Linux (openSUSE)</strong></td>
               <td class="col-vc"><span class="vc-badge-yes">&#10003; macOS Universal ZIP + Apple Silicon DMG, Linux glibc 2.31+ tar.gz</span></td>
-              <td class="vc-badge-no">Manual setup on newer builds</td>
+              <td class="vc-badge-yes">&#10003; macOS desktop app (.dmg) or zip, Linux x64 tar.gz</td>
             </tr>
             <tr>
               <td><strong>WAiNK Magazine Styles</strong></td>
               <td class="col-vc"><span class="vc-badge-yes">&#10003; Unlock all 28 magazine beards, hair &amp; makeup</span></td>
-              <td class="vc-badge-no">Not included</td>
+              <td class="vc-badge-yes">&#10003; Magazine styles for Lucia and Jason in Completion</td>
             </tr>
             <tr>
               <td><strong>Save File &amp; Dated Archive</strong></td>
               <td class="col-vc"><span class="vc-badge-yes">&#10003; Persistent Save button + dated Recent Saves &amp; Downloads</span></td>
-              <td class="vc-badge-no">No dated Downloads archive</td>
+              <td class="vc-badge-yes">&#10003; A dated backup of every save before it is changed</td>
             </tr>
             <tr>
               <td><strong>Streamer Mode (Desktop App)</strong></td>
@@ -795,7 +795,7 @@ vc_render_head([
             <tr>
               <td><strong>GarlicSaves Queue Visibility</strong></td>
               <td class="col-vc"><span class="vc-badge-yes">&#10003; Live queue/worker count + up to 5 min wait</span></td>
-              <td class="vc-badge-no">30s timeout with no queue count</td>
+              <td class="vc-badge-yes">&#10003; Live GarlicSaves worker count and queue status, waits in the queue as long as you choose</td>
             </tr>
             <tr>
               <td><strong>PS5 Priority Relay</strong></td>
@@ -805,7 +805,7 @@ vc_render_head([
             <tr>
               <td><strong>Windows Firewall Setup</strong></td>
               <td class="col-vc"><span class="vc-badge-yes">&#10003; Works on standard accounts + 1-click fix</span></td>
-              <td class="vc-badge-no">PowerShell check (often misses non-admin rules)</td>
+              <td class="vc-badge-yes">&#10003; Reads the rules, names blocking rules and other firewalls, adds the rules in one click</td>
             </tr>
             <tr>
               <td><strong>Signed Auto-Updates</strong></td>
@@ -815,7 +815,7 @@ vc_render_head([
             <tr>
               <td><strong>Where to get help</strong></td>
               <td class="col-vc"><span class="vc-badge-yes">&#10003; Discord community (discord.gg/vicecustom)</span></td>
-              <td class="vc-badge-no">GitHub / upstream links</td>
+              <td class="vc-badge-yes">&#10003; Discord (discord.gg/savegarage)</td>
             </tr>
           </tbody>
         </table>
@@ -1078,7 +1078,7 @@ vc_render_head([
         </details>
         <details>
           <summary>Why use Vice Custom instead of Save Garage?</summary>
-          <p>Vice Custom builds on Save Garage's open-source GPL v3 code, but wraps it into a real Windows desktop app with a Setup installer instead of a .bat script, plus native macOS and Linux (openSUSE, Fedora, Ubuntu, Steam Deck) packages. It also adds a 1-click PS5/Xbox switcher, Streamer Mode, 28 WAiNK Magazine styles, persistent Save &amp; dated Recent Saves, live GarlicSaves queue tracking, fixed non-admin Windows Firewall setup, and Discord support at discord.gg/vicecustom.</p>
+          <p>Vice Custom builds on Save Garage's open-source GPL v3 code, and changes some of its layout and workflow. Save Garage already has a Windows installer, a macOS app notarised by Apple, a Linux build, magazine styles, a live GarlicSaves queue view, a one-click Windows Firewall fix and its own Discord. Vice Custom adds a PS5/Xbox toggle on every screen, Streamer Mode and a dated Recent Saves list, with support at discord.gg/vicecustom.</p>
         </details>
         <details>
           <summary>Will I lose my Save Garage PS5 pairing or backups if I switch?</summary>

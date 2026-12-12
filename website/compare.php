@@ -25,7 +25,7 @@ $schema = json_encode([
             'name' => 'What is the best Save Garage alternative for GTA 6 / GTA VI?',
             'acceptedAnswer' => [
                 '@type' => 'Answer',
-                'text' => 'Vice Custom is a free, open-source Save Garage alternative built on NotHGM\'s GPL v3 engine. It adds a standalone Windows .EXE and Setup installer, native macOS and Linux/openSUSE builds, a 1-click PS5 | Xbox console switcher, Streamer Mode, 28 WAiNK Magazine styles, persistent Save & dated Recent Saves, live GarlicSaves queue tracking, and Discord support.',
+                'text' => 'Vice Custom is a free, open-source Save Garage alternative built on NotHGM\'s GPL v3 engine. Both have Windows, macOS and Linux builds, PS5 and Xbox support, magazine styles, a live GarlicSaves queue view and a Discord. Vice Custom adds a PS5 | Xbox toggle on every screen, Streamer Mode and a dated Recent Saves list.',
             ],
         ],
         [
@@ -61,7 +61,7 @@ vc_render_head([
         <span class="vc-text-sunset">Vice Custom</span> vs Save Garage
       </h1>
       <p>
-        Vice Custom started from NotHGM's open-source Save Garage under GNU GPL v3, then focused on fixing everyday annoyances - turning it into a real cross-platform desktop app for Windows, macOS, and Linux with Discord support.
+        Vice Custom started from NotHGM's open-source Save Garage under GNU GPL v3, and changes some of its layout and workflow. Save Garage itself already ships desktop apps for Windows and macOS, a Linux build, and has its own Discord.
       </p>
     </div>
 
@@ -99,17 +99,17 @@ vc_render_head([
           </tr>
         </thead>
         <tbody>
-          <tr><td><strong>Desktop builds</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Windows .EXE + Setup.exe, macOS Universal ZIP &amp; Apple Silicon DMG, Linux x64 tar.gz</span></td><td class="vc-badge-no">.bat launcher + regular browser tab</td></tr>
-          <tr><td><strong>PS5 / Xbox Switcher</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; 1-click PS5 | Xbox toggle on every screen</span></td><td class="vc-badge-no">Separate navigation flow</td></tr>
-          <tr><td><strong>WAiNK Magazine Styles</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Unlock all 28 magazine beards, hair &amp; makeup</span></td><td class="vc-badge-no">Not included</td></tr>
-          <tr><td><strong>Dated Recent Saves &amp; Downloads</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Persistent Save button + dated archive on save &amp; PS5/Xbox send</span></td><td class="vc-badge-no">No dated Downloads archive</td></tr>
+          <tr><td><strong>Desktop builds</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Windows .EXE + Setup.exe, macOS Universal ZIP &amp; Apple Silicon DMG, Linux x64 tar.gz</span></td><td class="vc-badge-yes">&#10003; Windows installer (desktop app), macOS desktop app (.dmg, notarised by Apple), browser zips for Windows &amp; macOS, Linux x64 tar.gz</td></tr>
+          <tr><td><strong>PS5 / Xbox Switcher</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; 1-click PS5 | Xbox toggle on every screen</span></td><td class="vc-badge-yes">&#10003; PS5 or Xbox Series X|S, chosen on the first step</td></tr>
+          <tr><td><strong>WAiNK Magazine Styles</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Unlock all 28 magazine beards, hair &amp; makeup</span></td><td class="vc-badge-yes">&#10003; Magazine styles for Lucia and Jason in Completion</td></tr>
+          <tr><td><strong>Dated Recent Saves &amp; Downloads</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Persistent Save button + dated archive on save &amp; PS5/Xbox send</span></td><td class="vc-badge-yes">&#10003; A dated backup of every save before it is changed</td></tr>
           <tr><td><strong>Streamer Mode (Desktop App)</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Blurs undressed 3D models &amp; PSN/Xbox IPs in Windows app</span></td><td class="vc-badge-no">Not included</td></tr>
-          <tr><td><strong>Look &amp; layout</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Redesigned UI (desktop + phone friendly)</span></td><td class="vc-badge-no">Standard dark web layout</td></tr>
-          <tr><td><strong>GarlicSaves Queue Tracker</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Live worker count + queue status</span></td><td class="vc-badge-no">No live queue panel</td></tr>
-          <tr><td><strong>Windows Firewall Check</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Non-admin fallback + Setup checkbox</span></td><td class="vc-badge-no">PowerShell check only</td></tr>
-          <tr><td><strong>Save &amp; Send back</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Direct button in the editor bar</span></td><td class="vc-badge-no">Separate multi-step screen</td></tr>
-          <tr><td><strong>PS5 Decrypt &amp; Transfer</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Vice Custom Priority Relay (40 concurrent slots + unlimited PPR), GarlicSaves, or LAN jailbroken PS5</span></td><td class="vc-badge-yes">&#10003; Uses GarlicSaves or your own LAN jailbroken PS5</td></tr>
-          <tr><td><strong>Support</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Discord (discord.gg/vicecustom)</span></td><td class="vc-badge-no">GitHub / upstream links</td></tr>
+          <tr><td><strong>Look &amp; layout</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Redesigned UI (desktop + phone friendly)</span></td><td class="vc-badge-yes">&#10003; Desktop and phone friendly layout</td></tr>
+          <tr><td><strong>GarlicSaves Queue Tracker</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Live worker count + queue status</span></td><td class="vc-badge-yes">&#10003; Live GarlicSaves worker count and queue status, waits in the queue as long as you choose</td></tr>
+          <tr><td><strong>Windows Firewall Check</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Non-admin fallback + Setup checkbox</span></td><td class="vc-badge-yes">&#10003; Reads the rules, names blocking rules and other firewalls, adds the rules in one click</td></tr>
+          <tr><td><strong>Save &amp; Send back</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Direct button in the editor bar</span></td><td class="vc-badge-yes">&#10003; Save edits, then a guided Send step</td></tr>
+          <tr><td><strong>PS5 Decrypt &amp; Transfer</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Vice Custom Priority Relay (40 concurrent slots + unlimited PPR), GarlicSaves, or LAN jailbroken PS5</span></td><td class="vc-badge-yes">&#10003; Uses GarlicSaves or your own LAN jailbroken PS5, plus Save Garage's own backup service and a community PS5 pool if GarlicSaves is down or slow</td></tr>
+          <tr><td><strong>Support</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Discord (discord.gg/vicecustom)</span></td><td class="vc-badge-yes">&#10003; Discord (discord.gg/savegarage)</td></tr>
           <tr><td><strong>Price &amp; License</strong></td><td class="col-vc"><span class="vc-badge-yes">&#10003; Free &middot; GNU GPL v3</span></td><td class="vc-badge-yes">&#10003; Free &middot; GNU GPL v3</td></tr>
         </tbody>
       </table>

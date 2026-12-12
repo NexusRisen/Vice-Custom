@@ -18254,7 +18254,8 @@
     return `
       <section class="title-card"><h1>Credits</h1>
         <p><strong>Vice Custom</strong> is an independent modified version of Save Garage maintained at ${outLink('https://github.com/NexusRisen/Vice-Custom', 'github.com/NexusRisen/Vice-Custom')}. It is not made, checked or supported by NotHGM.</p>
-        <p class="note" data-no-i18n>Based on Save Garage by NotHGM (${outLink('https://github.com/NotHGM/save-garage', 'https://github.com/NotHGM/save-garage')}) · ${outLink('https://savegarage.dev/support', 'Support Save Garage')}</p></section>
+        <p class="note" data-no-i18n>Based on Save Garage by NotHGM (${outLink('https://github.com/NotHGM/save-garage', 'https://github.com/NotHGM/save-garage')}) · ${outLink('https://savegarage.dev/support', 'Support Save Garage')}</p>
+        <p class="note" data-no-i18n>Save Garage © 2026 NotHGM · Vice Custom © 2026 NexusRisen</p></section>
       <div class="credits">
         <section aria-labelledby="cr-code"><h2 id="cr-code">Built on</h2>
           <ul class="made">${made}</ul></section>
