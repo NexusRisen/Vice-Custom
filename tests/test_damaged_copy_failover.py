@@ -102,7 +102,7 @@ class DownloadDecrypt(Base):
         self.assertEqual(g.calls, [('decrypt', AUTO)])                      # not asked again: the backup at once
         self.assertEqual(b.calls, [('decrypt', AUTO)])
         self.assertEqual(self.job['backup'], ['decrypt'])                   # the page says the backup helped
-        self.assertIn("GarlicSaves sent back a damaged copy (its save file starts with b'ASAV', not JSAV), so Save "
+        self.assertIn("Primary backend sent back a damaged copy (its save file starts with b'ASAV', not JSAV), so Save "
                       "Garage's backup service is decrypting it", self.text())
         dec = Path(slots[0]['dir'])
         self.assertEqual((dec / 'memory.dat').read_bytes()[:4], b'JSAV')

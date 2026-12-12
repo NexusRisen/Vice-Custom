@@ -65,7 +65,7 @@ elif os.name == 'nt':
     GT_DIR = Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
 else:
     GT_DIR = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'garlic-transfer'
-VERSION = '1.1.41'
+VERSION = '1.1.42'
 PORT = int(os.environ.get('SAVEGARAGE_PORT', '7283'))          # 7283 spells SAVE on a phone keypad
 # The UI listens on this computer only unless SAVEGARAGE_HOST says otherwise. SAVEGARAGE_ALLOW lists the client
 # networks that may use the UI and API (default: this computer). The Host and Origin checks below also accept
@@ -353,7 +353,7 @@ def backup_state():
 
 def backend_reachable():
     """Whether at least one configured PS5 backend (GarlicSaves, Local PS5 Worker, or Secondary Provider) answers."""
-    if hasattr(W, 'reachable'):
+    if isinstance(W, backends.ChainCrypto):          # GarlicSaves, Local PS5 and Secondary in their failover order
         return W.reachable()
     return G.reachable() or (_CRYPTO_FALLBACK is not None and _CRYPTO_FALLBACK.reachable())
 

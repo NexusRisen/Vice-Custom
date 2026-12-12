@@ -611,7 +611,7 @@ def test_http_provider(url, api_key='', proxy='', timeout=8):
     curl = _curl_path()
     t0 = time.monotonic()
     last_code = 0
-    for suffix in ('/api/v1/health', '/'):
+    for suffix in ('/api/v1/health', '/api/v1/stats', '/'):
         cmd = [curl, '-q', '-sS', '-m', str(timeout), '--connect-timeout', '5',
                '-H', 'Accept: application/json', '-o', os.devnull, '-w', '%{http_code}']
         if api_key and garlic.valid_key(api_key):
@@ -635,7 +635,7 @@ def test_http_provider(url, api_key='', proxy='', timeout=8):
             return {'ok': True, 'status': code, 'detail': 'Reachable (HTTP %d, %d ms)' % (code, ms), 'latencyMs': ms}
         if code in (401, 403):
             return {'ok': False, 'status': code, 'detail': 'Server reached but refused API key (HTTP %d)' % code, 'latencyMs': ms}
-        if code == 404 and suffix == '/api/v1/health':
+        if code in (404, 405) and suffix != '/':
             continue
         return {'ok': False, 'status': code, 'detail': 'Server answered HTTP %d' % code, 'latencyMs': ms}
     return {'ok': False, 'status': last_code, 'detail': 'Server answered HTTP %d' % last_code,

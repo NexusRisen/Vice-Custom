@@ -625,11 +625,18 @@ class Garlic:
 
     def reachable(self):
         try:
+            # Probe the public API, not the website: garlicsaves.com's home page sits behind a Cloudflare browser
+            # challenge (HTTP 403) that a program can't pass, while /api/v1/stats answers 200 when the service is up
             cmd = [self.curl, '-sS', '-m', '10', '-o', os.devnull, '-w', '%{http_code}']
             if self.proxy:
                 cmd += ['-x', self.proxy]
-            r = subprocess.run(cmd + [self.server + '/'], stdin=subprocess.DEVNULL, capture_output=True, timeout=15, creationflags=NOWIN)
-            return r.stdout.strip() == b'200'
+            r = subprocess.run(cmd + [self.server + '/api/v1/stats'], stdin=subprocess.DEVNULL, capture_output=True, timeout=15, creationflags=NOWIN)
+            code = r.stdout.strip()
+            if code == b'200':
+                return True
+            if r.returncode == 0 and code.isdigit() and int(code) < 500 and code not in (b'403', b'429'):
+                return True         # a custom server without /stats: it answered (401, 404, 405...) so it is up
+            return False
         except Exception:
             return False
 
