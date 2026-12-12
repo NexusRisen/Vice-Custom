@@ -1456,6 +1456,41 @@
     put.anchor = () => { if (!mark.isConnected) return; const d = mark.getBoundingClientRect().top - at; if (Math.abs(d) >= 0.5) window.scrollBy(0, d); };
     return put;
   }
+  // Keep the 3D Garage Studio (.group.ge.vc-studio) in place across renderMain() redraws (just like keepEditor for
+  // .w3e): morph() patches only what changed without detaching the WebGL canvas, keeps dock & inspector scroll
+  // positions steady, and anchor() locks the Studio's viewport top so customizing a car never jumps the page up.
+  function keepStudio(newView) {
+    const old = !newView && main.querySelector('.group.ge.vc-studio');
+    if (!old) return null;
+    const dock = old.querySelector('#ge-dock-track'), dockX = dock?.scrollLeft || 0;
+    const insp = old.querySelector('.vc-insp-body'), inspY = insp?.scrollTop || 0;
+    const opts = old.querySelector('.vc-opt-list'), optsY = opts?.scrollTop || 0;
+    const rims = old.querySelector('.vc-rim-strip'), rimsY = rims?.scrollTop || 0;
+    const prevInsp = old.dataset.geInsp || '';
+    const f = old.contains(document.activeElement) ? document.activeElement : null;
+    const caret = f && 'selectionStart' in f ? [f.selectionStart, f.selectionEnd] : null;
+    const at = old.getBoundingClientRect().top;
+    const restoreScroll = () => {
+      if (!old.isConnected) return;
+      const sameInsp = !!prevInsp && prevInsp === (old.dataset.geInsp || '');
+      const d2 = old.querySelector('#ge-dock-track'); if (d2) d2.scrollLeft = dockX;
+      const i2 = old.querySelector('.vc-insp-body'); if (i2) i2.scrollTop = sameInsp ? inspY : 0;
+      const o2 = old.querySelector('.vc-opt-list'); if (o2) o2.scrollTop = sameInsp ? optsY : 0;
+      const r2 = old.querySelector('.vc-rim-strip'); if (r2) r2.scrollTop = sameInsp ? rimsY : 0;
+    };
+    const put = () => {
+      const now = main.querySelector('.group.ge.vc-studio');
+      if (!now) return false;
+      now.replaceWith(old);
+      morph(old, now);
+      restoreScroll();
+      if (f?.isConnected && f !== document.activeElement) { f.focus({preventScroll: true}); if (caret) try { f.setSelectionRange(...caret); } catch { /* not a text box */ } }
+      return true;
+    };
+    put.anchor = () => { if (!old.isConnected) return; const d = old.getBoundingClientRect().top - at; if (Math.abs(d) >= 0.5) window.scrollBy(0, d); };
+    put.restoreScroll = restoreScroll;
+    return put;
+  }
   // a picker drawn new (back from another tab, say) goes back to where its list was, when it is the same list
   function pickerBack() {
     const p = main.querySelector('.w3e-picker[data-keep]'), body = p?.querySelector('.w3e-picker-body');
@@ -1470,7 +1505,7 @@
   //   then the first one), and each other one folds into a line with its first sentence that opens it again. Errors
   //   (role="alert"), information callouts and callouts in job boxes are left alone.
   const CLAMP = '.title-card > p, .section-head > p, p.help, span.help, p.note, p.detail, .lp-head > p, .clamp';
-  const CLAMP_SKIP = '.w3e, .callout, .job, [data-job], [data-stall], .send-musts, .signin-code, .copy-panel, .help-groups, .credits, dialog, .caps dd, .review, .local-recent';
+  const CLAMP_SKIP = '.w3e, .vc-studio, .callout, .job, [data-job], [data-stall], .send-musts, .signin-code, .copy-panel, .help-groups, .credits, dialog, .caps dd, .review, .local-recent';
   const moreOpen = new Set(), foldOpen = new Set();
   const textKey = el => el.textContent.replace(/\s+/g, ' ').trim().slice(0, 80);
   function clampLong() {
@@ -1578,9 +1613,11 @@
     const had = main.contains(document.activeElement) && document.activeElement !== main ? focusKey(document.activeElement) : null;
     S.mainKey = key; S.shownView = view; S.shownTab = view === 'edit' ? S.tab : null;
     const scroll = window.scrollY, inner = keepScrolls(), editor = view === 'edit' ? keepEditor(newView || tabChanged) : null;
+    const studio = view === 'edit' ? keepStudio(newView || tabChanged) : null;
     main.innerHTML = (xboxUI() && view === 'edit' ? window.SGXboxFlow.editorNav() : '') + ({connect: viewConnect, signin: viewSignin, pair: viewPair, download: viewDownload, edit: viewEdit, send: viewSend, credits: viewCredits, help: viewHelp, usage: viewUsage})[view]();
     if (xboxUI() && view === 'edit') main.insertAdjacentHTML('beforeend', window.SGXboxFlow.editorSend());
     const kept = editor ? editor() : false;      // the wardrobe editor: the same elements, patched (keepEditor), before anything mounts in it
+    const keptStudio = studio ? studio() : false; // the 3D garage studio: patched in place (keepStudio) before geMount() runs
     const recent = main.querySelector('[data-local-recent]');
     if (recent && !recent.closest('details:not([open])')) showRecent(recent);
     const pendingDec = main.querySelector('[data-pending-decrypt]');
@@ -1605,14 +1642,16 @@
       } else {
         window.scrollTo(0, scroll);
         if (kept) editor.anchor();
+        if (keptStudio) studio.anchor();
       }
     } else if (newView && !S.scrollTo) {
       window.scrollTo(0, 0);
     }
     if (!newView && !tabChanged) inner();        // the panels that scroll on their own (the Wardrobe's clothes picker) stay where they were
+    if (keptStudio) studio.restoreScroll();
     if (!kept) pickerBack();
     if (S.refocus) { main.querySelector('.round[aria-selected="true"]')?.focus({preventScroll: true}); S.refocus = false; }   // keyboard: stay on the section buttons
-    else if (had && !newView && !tabChanged && !(kept && main.querySelector('.w3e')?.contains(document.activeElement))) { try { main.querySelector(had)?.focus({preventScroll: true}); } catch { /* not a selector */ } }
+    else if (had && !newView && !tabChanged && !(kept && main.querySelector('.w3e')?.contains(document.activeElement)) && !(keptStudio && main.querySelector('.vc-studio')?.contains(document.activeElement))) { try { main.querySelector(had)?.focus({preventScroll: true}); } catch { /* not a selector */ } }
     const to = S.scrollTo && document.getElementById(S.scrollTo);   // a character card's Edit: their part of World
     if (to) { S.scrollTo = null; to.scrollIntoView({block: 'start', behavior: motionOK() ? 'smooth' : 'auto'}); }
     if (!codeShown && main.querySelector('[data-signin-code]')) main.querySelector('[data-signin-open]')?.focus({preventScroll: true});   // the code came: next, open GarlicSaves
@@ -1656,7 +1695,9 @@
   // a selector that finds the same control again after a re-render: its id, or its action and the data it acts on
   function focusKey(el) {
     if (el.id && !/^f[a-z0-9]{7}$/.test(el.id)) return '#' + CSS.escape(el.id);
-    const keys = ['act', 'tab', 'view', 'what', 'who', 'file', 'key', 'world', 'edit', 'feature', 'value', 'line', 'group', 'gun', 'id', 'cat', 'wdItem', 'wdGun'];
+    const keys = ['act', 'tab', 'view', 'what', 'who', 'file', 'key', 'world', 'edit', 'feature', 'value', 'line', 'group', 'gun', 'id', 'cat', 'wdItem', 'wdGun',
+      'sub', 'spot', 'car', 'slot', 'part', 'rail', 'drill', 'mode', 'tint', 'rgb', 'axis', 'val', 'preset', 'do', 'dir', 'from', 'filter', 'guid',
+      'geSel', 'geSlot', 'geRadio', 'geStance', 'geFuel', 'gePaintQ', 'geOptQ', 'geWtSlot'];
     const attrs = keys.filter(k => el.dataset[k] != null).map(k => `[data-${k.replace(/[A-Z]/g, c => '-' + c.toLowerCase())}="${CSS.escape(el.dataset[k])}"]`);
     return attrs.length ? el.tagName.toLowerCase() + attrs.join('') : null;
   }
@@ -13877,7 +13918,7 @@
     const stagePlate = pv ? (g.plates[pv.key]?.to || pv.plate || '') : (car.a?.plate || '');
     const stageDesign = pv ? vcPlateDesignOf(s.file, pv) : '';
 
-    return `<div class="group ge vc-studio" data-no-i18n>
+    return `<div class="group ge vc-studio" data-ge-insp="${esc(`${rail}|${drill}|${paintMode}`)}" data-no-i18n>
       <div class="vc-studio-topbar">
         <div class="vc-studio-brand">
           <span class="vc-studio-ic">${ic('car')}</span>
@@ -13909,7 +13950,7 @@
           </div>
 
           <div class="gp-stage-wrap ge-view vc-stage-canvas-wrap${E.lightMode === 'room' ? ' is-night' : ''}">
-            <div class="gp-stage m3d-stage" data-ge3d-host data-no-i18n tabindex="0" role="img" aria-roledescription="${esc(T('3D model'))}" aria-label="${esc(`${T('3D model')}: ${car.label}`)}" aria-describedby="ge-keys"></div>
+            <div class="gp-stage m3d-stage" data-ge3d-host data-morph-own data-no-i18n tabindex="0" role="img" aria-roledescription="${esc(T('3D model'))}" aria-label="${esc(`${T('3D model')}: ${car.label}`)}" aria-describedby="ge-keys"></div>
             ${loaded || E.want ? '' : `<div class="gp-poster vc-studio-poster">
               <div class="vc-poster-art">${gaPicImg(car.kind === 'add' ? gaPickModel(mObj, car.a) : mObj, car.v)}</div>
               <div class="vc-poster-cta">${src.gv || src.one ? `<button type="button" class="btn primary" data-act="ge-load">${ic('eye')}Load 3D showroom</button>
@@ -14041,15 +14082,37 @@
     S.ga.ge.want = L.again;
     geRefresh();
   }
-  // the editor drawn again (the canvas stays), then whatever the new state needs loaded
+  // the editor drawn again in place (the canvas and scroll positions stay), then whatever the new state needs loaded
   function geRefresh() {
     const old = main.querySelector('.group.ge'), s = slotOf(S.slot);
     if (!old || !s) return;
+    const scroll = window.scrollY, at = old.getBoundingClientRect().top;
+    const dock = old.querySelector('#ge-dock-track'), dockX = dock?.scrollLeft || 0;
+    const insp = old.querySelector('.vc-insp-body'), inspY = insp?.scrollTop || 0;
+    const opts = old.querySelector('.vc-opt-list'), optsY = opts?.scrollTop || 0;
+    const rims = old.querySelector('.vc-rim-strip'), rimsY = rims?.scrollTop || 0;
+    const prevInsp = old.dataset.geInsp || '';
     const had = old.contains(document.activeElement) ? focusKey(document.activeElement) : null;
     const t = document.createElement('div'); t.innerHTML = geEditor(s, gaPlan(s.file));
-    const neu = t.firstElementChild, host = neu.querySelector('[data-ge3d-host]');
-    if (GE.el && host) host.append(GE.el);
-    old.replaceWith(neu);
+    const neu = t.firstElementChild;
+    if (old.classList.contains('vc-studio') && neu.classList.contains('vc-studio')) {
+      morph(old, neu);
+      const host = old.querySelector('[data-ge3d-host]');
+      if (GE.el && host && GE.el.parentNode !== host) host.append(GE.el);
+      const sameInsp = !!prevInsp && prevInsp === (old.dataset.geInsp || '');
+      const d2 = old.querySelector('#ge-dock-track'); if (d2) d2.scrollLeft = dockX;
+      const i2 = old.querySelector('.vc-insp-body'); if (i2) i2.scrollTop = sameInsp ? inspY : 0;
+      const o2 = old.querySelector('.vc-opt-list'); if (o2) o2.scrollTop = sameInsp ? optsY : 0;
+      const r2 = old.querySelector('.vc-rim-strip'); if (r2) r2.scrollTop = sameInsp ? rimsY : 0;
+      window.scrollTo(0, scroll);
+      const d = old.getBoundingClientRect().top - at;
+      if (Math.abs(d) >= 0.5) window.scrollBy(0, d);
+    } else {
+      const host = neu.querySelector('[data-ge3d-host]');
+      if (GE.el && host) host.append(GE.el);
+      old.replaceWith(neu);
+      window.scrollTo(0, scroll);
+    }
     if (had) { try { main.querySelector(had)?.focus({preventScroll: true}); } catch { /* not a selector */ } }
     geMount();
   }
@@ -14065,7 +14128,7 @@
   function geAct(b) {
     const E = S.ga.ge, a = b.dataset.act, v = GE.viewer, s = slotOf(S.slot);
     if (a === 'ge-load') { E.want = true; GE.fail = ''; geMount(); $('[data-ge3d-host]')?.focus({preventScroll: true}); return; }
-    if (a === 'ge-open') { if (b.dataset.car) E.sel = b.dataset.car; E.slot = ''; E.optQ = ''; E.want = true; S.ga.sub = 'studio'; gaRender(); $('#ga-tab-studio')?.scrollIntoView({block: 'start', behavior: motionOK() ? 'smooth' : 'auto'}); $('[data-ge3d-host]')?.focus({preventScroll: true}); return; }
+    if (a === 'ge-open') { if (b.dataset.car) E.sel = b.dataset.car; E.slot = ''; E.optQ = ''; E.want = true; S.ga.sub = 'studio'; gaRender(); ($('.vc-studio') || $('#ga-tab-studio'))?.scrollIntoView({block: 'start', behavior: motionOK() ? 'smooth' : 'auto'}); $('[data-ge3d-host]')?.focus({preventScroll: true}); return; }
     if (a === 'ge-car') { E.sel = b.dataset.car; E.slot = ''; E.optQ = ''; E.want = E.want || gpAuto(); gaRender(); $('[data-ge3d-host]')?.focus({preventScroll: true}); return; }
     if (a === 'ge-rail') { E.rail = b.dataset.rail || 'more'; E.slot = ''; E.optQ = ''; geRefresh(); return; }
     if (a === 'ge-drill') { E.slot = b.dataset.drill || ''; E.optQ = ''; geRefresh(); return; }
@@ -14413,9 +14476,20 @@
   function gaRender() {
     const s = slotOf(S.slot);
     if (!s) return;
-    const a = document.activeElement, key = a && main.contains(a) && a !== main ? focusKey(a) : null, y0 = key ? a.getBoundingClientRect().top : null;
+    const inStudio = !!main.querySelector('.group.ge.vc-studio');
+    const a = document.activeElement;
+    const key = !inStudio && a && main.contains(a) && a !== main && !a.closest('.vc-insp-body, .vc-opt-list, .vc-rim-strip, .vc-dock-track') ? focusKey(a) : null;
+    const uniq = key && (() => { try { return main.querySelectorAll(key).length === 1; } catch { return false; } })();
+    const y0 = uniq ? a.getBoundingClientRect().top : null;
     S.mainKey = ''; renderMain();
-    if (key) { let b = null; try { b = main.querySelector(key); } catch { /* not a selector */ } if (b && y0 != null) window.scrollBy(0, b.getBoundingClientRect().top - y0); }
+    if (uniq && y0 != null && !main.querySelector('.group.ge.vc-studio')) {
+      let b = null;
+      try { const all = main.querySelectorAll(key); if (all.length === 1) b = all[0]; } catch { /* not a selector */ }
+      if (b) {
+        const dy = b.getBoundingClientRect().top - y0;
+        if (Math.abs(dy) >= 0.5) window.scrollBy(0, dy);
+      }
+    }
     renderPending(); renderCounts();
     // the summary is drawn anew, so a live region that stays on the page says what changed
     const live = $('#ga-live') || $('footer.foot').appendChild(Object.assign(document.createElement('p'), {id: 'ga-live', className: 'vh'}));   // in a landmark
