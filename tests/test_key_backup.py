@@ -142,16 +142,16 @@ class KeyBackup(unittest.TestCase):
 
 
 class Setting(unittest.TestCase):
-    def test_the_backup_setting_gates_savegarage_relay_only(self):
+    def test_user_configured_local_and_secondary_key_fallback_is_allowed(self):
         import app
 
         class Own:
             SERVICE = 'the local worker'
-        with patch.object(app, 'LOCAL_WORKER', FakeRelayKeys()), patch.dict(app.CFG, {app.BACKUP_SETTING: False}):
+        with patch.object(app, 'LOCAL_WORKER', None):
             self.assertFalse(app.key_backup_allowed())
-        with patch.object(app, 'LOCAL_WORKER', FakeRelayKeys()), patch.dict(app.CFG, {app.BACKUP_SETTING: True}):
+        with patch.object(app, 'LOCAL_WORKER', Own()):
             self.assertTrue(app.key_backup_allowed())
-        with patch.object(app, 'LOCAL_WORKER', Own()), patch.dict(app.CFG, {app.BACKUP_SETTING: False}):
+        with patch.object(app, 'LOCAL_WORKER', FakeRelayKeys()):
             self.assertTrue(app.key_backup_allowed())
 
 

@@ -169,7 +169,7 @@
     garlic_key_disabled: 'GarlicSaves refused your sign-in for decrypting and encrypting saves. It may have been turned off, or it may have expired. Sign in again, then try once more.',
     // GarlicSaves (or Cloudflare in front of it) answered a decrypt, encrypt or re-sign with an HTTP 5xx
     garlic_unavailable: 'Wait a few minutes, then try again. GarlicSaves’ servers are down or overloaded right now. Nothing is wrong with your PS5 or Vice Custom.',
-    not_signed_in: 'Sign in to GarlicSaves first. Vice Custom needs your sign-in to pair, download, save edits and send saves back.',
+    not_signed_in: 'Sign in to GarlicSaves (or configure a Local PS5 or Secondary Backup backend) first. Vice Custom needs a save backend to pair, download, save edits and send saves back.',
     console_timeout: 'Go back to the PS5 home screen, make sure no other tool is using Data Transfer, and try again. The PS5 didn’t answer.',
     console_rejected: 'The PS5 refused the request. Sign in with the account you paired with, or pair again.',
     no_gta_save: 'No GTA VI save was found on the PS5. Save once in the game, then try again.',
@@ -180,7 +180,7 @@
     // GarlicSaves kept sending back a damaged copy of every story save in the download (issue #11)
     decrypt_bad: 'None of the saves in this download could be read, even after asking GarlicSaves to decrypt them again. The saves on your PS5 are fine. Wait a few minutes, then download again.',
     // GarlicSaves' copy and the backup service's were both damaged (1.52.0)
-    decrypt_bad_backup: 'None of the saves in this download could be read, even after asking GarlicSaves and Vice Custom’s priority relay to decrypt them. The saves on your PS5 are fine. In the game, make a manual save, close the game fully, then download again.',
+    decrypt_bad_backup: 'None of the saves in this download could be read, even after trying your configured backup backend. The saves on your PS5 are fine. In the game, make a manual save, close the game fully, then download again.',
     // every story save in the download is a good copy of a slot the game hasn't saved in yet, such as a new Autosave (1.53.0, #157)
     story_slots_empty: 'The story saves in this download are empty: GTA VI hasn’t saved anything in them yet. Nothing is wrong with your PS5 or Vice Custom. In the game, make a manual save, close the game fully, then download again. If you play on another PS5 account, choose that account when you download.',
     decrypt_failed: 'GarlicSaves couldn’t decrypt any of the saves in this download. The saves on your PS5 are fine. Wait a few minutes, then download again.',
@@ -402,7 +402,7 @@
     enc_two_copies: 'That zip holds two copies of the same save. Zip only one save folder.',
     enc_no_upload: 'That file isn’t on this computer any more. Choose it again.',
     enc_decrypt_bad: 'GarlicSaves couldn’t give back a readable copy of this save, even after asking again. The save on your PS5 is fine. Wait a few minutes, then try again.',
-    enc_decrypt_bad_backup: 'No readable copy of this save came back, even after asking GarlicSaves and Vice Custom’s priority relay. The save on your PS5 is fine. Wait a few minutes, then try again.',
+    enc_decrypt_bad_backup: 'No readable copy of this save came back, even after trying your configured backup backend. The save on your PS5 is fine. Wait a few minutes, then try again.',
     enc_decrypt_failed: 'GarlicSaves couldn’t decrypt this save. The save on your PS5 is fine. Wait a few minutes, then try again.',
     enc_save_empty: 'This save is empty: GTA VI hasn’t saved anything in it yet. Choose another save, or make a manual save in the game first.',
     enc_no_keystone: 'The decrypted copy has no keystone file. A PS5 deletes a save that comes back without it, so Vice Custom won’t use this copy. Try again later.',
@@ -529,21 +529,22 @@
       steps: ['Check that Vice Custom is still running.', 'If you closed it, start it again.', 'Then reload this page.']},
     busy: {tone: 'warn', title: 'Vice Custom is still busy', why: 'Another task is still running.', steps: ['Wait for it to finish.', 'Try again.']},
     // GarlicSaves and the sign-in
-    garlic_unreachable: {title: 'Can’t reach GarlicSaves', why: 'Vice Custom needs the internet to reach GarlicSaves, the service that unlocks your saves. It got no answer.',
-      steps: ['Check that this computer is online: open any website.', 'Turn off a VPN or proxy if you use one.', 'Try again.'], fix: {retry: true}},
-    garlic_unavailable: {title: 'GarlicSaves is down right now', why: 'GarlicSaves’ servers are down or too busy. Nothing is wrong with your PS5 or Vice Custom.', steps: PB_WAIT_TRY, fix: {retry: true}},
-    key_timeout: {title: 'GarlicSaves is too busy right now', why: 'GarlicSaves didn’t answer in time, because it is busy. Nothing is wrong with your PS5 or Vice Custom.', steps: ['Wait a minute.', 'Try again.'], fix: {retry: true}},
-    key_rate_limited: {tone: 'warn', title: 'Too many requests for now', why: RATE_LIMITED, steps: ['Wait a minute.', 'Try again.'], fix: {retry: true}},
-    key_disabled: {title: 'Your GarlicSaves sign-in stopped working', why: 'GarlicSaves turned down your sign-in. It may have expired, or it may have been turned off.',
-      steps: ['Sign in to GarlicSaves again.', 'Try once more.'], fix: {act: 'signin', label: 'Sign in again', back: true}},
-    // Save Garage's backup service (relayworker.RelayCrypto): 401 is the request's time, outside the relay's window, so this
-    // computer's clock; 403 is the build's token (a build from source, or a release older than the previous one)
-    backup_clock: {tone: 'warn', title: 'Check your computer’s date and time', why: 'Your computer’s date and time look wrong, so the backup service refused the request.',
+    garlic_unreachable: {title: 'Can’t reach GarlicSaves', why: 'Vice Custom needs the internet to reach GarlicSaves (or a configured Local PS5 / Secondary Backup backend). It got no answer.',
+      steps: ['Check that this computer is online: open any website.', 'Turn off a VPN or proxy if you use one.', 'Or configure a Local Exploited PS5 / Secondary Backup Provider on the Sign in step.', 'Try again.'], fix: {retry: true}},
+    garlic_unavailable: {title: 'GarlicSaves is down right now', why: 'GarlicSaves’ servers are down or overloaded. Nothing is wrong with your PS5 or Vice Custom.',
+      steps: ['Wait a few minutes and try again.', 'Or configure a Local Exploited PS5 (garlic-local-worker.elf) or Secondary Backup Provider on the Sign in step for automatic failback.'], fix: {retry: true}},
+    key_timeout: {title: 'GarlicSaves is too busy right now', why: 'GarlicSaves didn’t answer in time, because it is busy. Nothing is wrong with your PS5 or Vice Custom.',
+      steps: ['Wait a minute and try again.', 'Or use a $5 GarlicSaves Priority Donor key, Local Exploited PS5, or Secondary Backup Provider on the Sign in step.'], fix: {retry: true}},
+    key_rate_limited: {tone: 'warn', title: 'Too many requests for now', why: RATE_LIMITED,
+      steps: ['Wait a minute and try again.', 'Or use a $5 GarlicSaves Priority Donor key or a Local Exploited PS5 / Secondary Backup backend on the Sign in step.'], fix: {retry: true}},
+    key_disabled: {title: 'Your GarlicSaves sign-in stopped working', why: 'GarlicSaves turned down your sign-in or API key. It may have expired, or it may have been turned off.',
+      steps: ['Sign in to GarlicSaves again or update your Donor API key on the Sign in step.', 'Try once more.'], fix: {act: 'signin', label: 'Sign in again', back: true}},
+    backup_clock: {tone: 'warn', title: 'Check your computer’s date and time', why: 'Your computer’s date and time look wrong, so the backup backend refused the request.',
       steps: [['Set the date and time to automatic.', 'Windows: Settings, Time and language. Mac: System Settings, General, Date and time.'], 'Try again.'], fix: {retry: true}},
-    backup_refused: {title: 'The priority relay didn’t take this copy', why: 'Vice Custom’s priority relay only takes requests from the latest official releases, and this copy isn’t one.',
-      steps: ['Update Vice Custom to the latest release.', 'Or turn the priority relay off (Sign in step, Advanced options), then try again.']},
-    not_signed_in: {tone: 'warn', title: 'Sign in to GarlicSaves first', why: ERR.not_signed_in, steps: ['Sign in to GarlicSaves.', 'Come back here and try again.'],
-      fix: {act: 'signin', label: 'Sign in to GarlicSaves', back: true}},
+    backup_refused: {title: 'The backup backend refused this request', why: 'Your configured backup backend rejected the request or credentials.',
+      steps: ['Check your Secondary Backup Provider URL and API key on the Sign in step.', 'Test the connection or disable it to use GarlicSaves directly, then try again.'], fix: {go: {view: 'signin'}, label: 'Open Save Backend settings'}},
+    not_signed_in: {tone: 'warn', title: 'Sign in or configure a save backend', why: ERR.not_signed_in, steps: ['Sign in with your own GarlicSaves account (or paste a Priority Donor API key), or configure a Local Exploited PS5 / Secondary Backup Provider.', 'Come back here and try again.'],
+      fix: {go: {view: 'signin'}, label: 'Sign in & Save Backend'}},
     signin_expired: {tone: 'warn', title: 'The sign-in code ran out of time', why: 'The code expired before it was approved on GarlicSaves.',
       steps: ['Start the sign-in again for a new code.', 'Approve it on GarlicSaves within a few minutes.'], fix: {act: 'signin', label: 'Get a new code'}},
     signin_refused: {tone: 'warn', title: 'The sign-in was turned down', why: 'GarlicSaves says the sign-in was turned down.', steps: ['If you didn’t mean to, start the sign-in again.'], fix: {act: 'signin', label: 'Sign in again'}},
@@ -570,7 +571,7 @@
       steps: ['On the Pair step, choose Forget pairing, then pair again.', 'Download again.', PB_SUPPORT], fix: {go: {view: 'pair'}, label: 'Go to Pair'}},
     ps5_list_denied: {title: 'Your PS5 didn’t let Vice Custom see your saves', why: 'The PS5 refused to list its saves. It has been seen on system software 14.40, right after connecting.',
       steps: ['On the PS5, go to the home screen as the user who has the GTA VI save.', 'On the Pair step, choose Forget pairing, then pair again.',
-        ['Download again.', 'If Vice Custom’s priority relay is on (Sign in step, Advanced options), try once with it off.'], PB_SUPPORT], fix: {go: {view: 'pair'}, label: 'Go to Pair'}},
+        'Download again.', PB_SUPPORT], fix: {go: {view: 'pair'}, label: 'Go to Pair'}},
     // downloading
     power_timeout: {title: 'The power button wait ran out', why: 'The PS5 waited for its power button to be pressed, and that didn’t happen in time.',
       steps: [PB_HOME, 'Download again.', 'When the page asks, press the PS5’s power button for about one second, then let go.'], fix: {retry: true}, help: ['download', 'power']},
@@ -917,9 +918,11 @@
   const missionName = s => String(s.subtitle || s.file).replace(/^\(Autosave\)\s*/, '');
   // a slot left out of the download because it couldn't be read (state.skipped): its title, else its file's number
   const skippedName = s => s.subtitle ? missionName(s) : s.file.replace(/^sdimg_(SAVEDATA)?/, '');
-  // the steps: when Vice Custom's Priority Relay is active (default on official builds), no GarlicSaves sign-in step is needed
-  const relayPrimary = st => !!(st?.backupService?.available && st?.backupService?.on && st?.backupService?.primary);
-  const stepsOf = st => xboxUI() ? window.SGXboxFlow.steps : (st?.garlic && !relayPrimary(st)) ? STEPS : STEPS.filter(([id]) => id !== 'signin');
+  // shared central Priority Relay has been retired; users sign in with their own GarlicSaves account (free OAuth or $5 Priority Donor key)
+  // and/or configure a Local Exploited PS5 (garlic-local-worker.elf) or Secondary Backup Provider on the Sign in step
+  const relayPrimary = () => false;
+  const backendReady = st => !!(st?.garlic?.signedIn || st?.backends?.cryptoReady);
+  const stepsOf = st => xboxUI() ? window.SGXboxFlow.steps : st?.garlic ? STEPS : STEPS.filter(([id]) => id !== 'signin');
   // a step's chip: where you are, out of how many, and what comes next (the steps on the masthead show only numbers on a phone)
   // 1.53.0 (st3): "You are here: Step 2 of 6", Next, and a row of dots, one a step, the done ones lit
   function stepChip(id, st) {
@@ -942,8 +945,8 @@
   const st3Pick = (name, icon = 'pair') => `<ul class="st3-pick" role="list"><li>${ic(icon)}<span data-no-i18n>${name}</span><span class="st3-pick-tag">${ic('check')}<span>Pick this</span></span></li></ul>`;
   const st3Trap = (text, kind = 'caution') => `<p class="st3-trap">${sign(kind)}<span>${text}</span></p>`;
   const st3Time = text => `<p class="st3-time">${ic('time')}<span>${text}</span></p>`;
-  // pairing, downloads, saving edits and sending use Vice Custom's Priority Relay by default; only ask for GarlicSaves sign-in when relay is off/unavailable
-  const mustSignIn = st => !!(!st?.localEdit && !relayPrimary(st) && st?.garlic && !st.garlic.signedIn);
+  // pairing, downloads, saving edits and sending need either a GarlicSaves account OR an enabled Local PS5 / Secondary Backup backend
+  const mustSignIn = st => !!(!st?.localEdit && st?.garlic && !backendReady(st));
 
   // views outside the steps, opened from the masthead, the footer or a Help link; the steps stay as they are under them
   const SIDE = ['credits', 'help', 'usage'];
@@ -1301,17 +1304,22 @@
     const c = st.console;
     const net = st.network;
     const g = st.garlic;
+    const be = st.backends;
+    const altReady = (be?.chain || []).filter(x => x.ready && x.id !== 'garlic');
     const sign = !g ? null
-      : relayPrimary(st) && !g.signedIn ? ['ok', 'Priority Relay ready']
-      : !g.signedIn ? ['wait', 'Not signed in to GarlicSaves']
-      : g.refused ? ['bad', 'GarlicSaves sign-in refused']
-      : ['ok', 'Signed in to GarlicSaves'];
+      : g.signedIn && g.refused ? ['bad', 'GarlicSaves sign-in refused']
+      : g.signedIn ? ['ok', (g.authKind === 'apikey' ? 'GarlicSaves Donor Key' : 'Signed in to GarlicSaves') + (altReady.length ? ' + Failback' : '')]
+      : be?.cryptoReady ? ['ok', `${altReady[0]?.label || 'Backup backend'} ready`]
+      : ['wait', 'Sign in or set backend'];
+    const signPill = !sign ? '' : running()
+      ? `<span class="pill"><span class="dot ${sign[0]}"></span>${esc(sign[1])}</span>`
+      : `<button type="button" class="pill vc-be-status-btn" data-act="go" data-view="signin" title="Open Sign in &amp; Save Backend settings"><span class="dot ${sign[0]}"></span>${esc(sign[1])}</button>`;
     const html = st.localEdit ? [S.offline && !S.restarting ? '<span class="pill"><span class="dot bad"></span><b>Editor service not answering</b></span>' : '',
       '<span class="pill"><span class="dot ok"></span>Editing a file on this computer</span>'].join('') : [
       S.offline && !S.restarting ? '<span class="pill"><span class="dot bad"></span><b>Editor service not answering</b></span>' : '',
       c ? `<span class="pill"><span class="dot ${st.paired ? 'ok' : 'wait'}"></span><b class="vc-priv-id">${esc(c.name)}</b>${st.paired ? 'paired' : 'not paired'}</span>` : '<span class="pill"><span class="dot"></span>No PS5 selected</span>',
       net?.ok ? '' : `<span class="pill"><span class="dot ${net ? 'bad' : 'wait'}"></span>${net ? 'Decryption service offline' : 'Checking the decryption service'}</span>`,   // said only when it isn't online: a calmer top bar
-      sign ? `<span class="pill"><span class="dot ${sign[0]}"></span>${sign[1]}</span>` : '',
+      signPill,
       gqPillHTML()
     ].join('');
     if (statusEl.dataset.html !== html) { statusEl.innerHTML = html; statusEl.dataset.html = html; }   // a live region: only real changes
@@ -1328,7 +1336,7 @@
     const idx = steps.findIndex(x => x[0] === view);
     const html = steps.map(([id, name], i) => {
       const done = st.localEdit ? false            // a file open on its own went through none of the steps
-        : id === 'signin' ? !!(st.garlic?.signedIn && !st.garlic.refused)
+        : id === 'signin' ? !!(backendReady(st) && !st.garlic?.refused)
         : i < idx || (id === 'pair' && st.paired) || (id === 'connect' && st.console) || (id === 'download' && st.hasSession);
       return `<li><button class="step ${id === view ? 'current' : done ? 'done' : ''}" data-act="go" data-view="${id}" ${available(id, st) && !running() ? '' : 'disabled'} aria-current="${id === view ? 'step' : 'false'}"><span class="n">${i + 1}</span>${name}</button></li>`;
     }).join('');
@@ -1707,8 +1715,8 @@
   // what the sign-in step (and the callouts on Pair and Download) show; the countdown is renderSigninLeft's
   const signinKey = st => {
     const g = st.garlic || {}, s = g.signin || {};
-    return [g.signedIn, g.username, g.stored, g.devKey, g.refused, s.status, s.code, s.link, s.error, s.http, S.signinFor, st.console?.host, st.paired, st.hasSession,
-      st.backupService?.available, st.backupService?.on, st.backupService?.primary].join(',');
+    return [g.signedIn, g.username, g.stored, g.devKey, g.refused, g.authKind, g.keyHint, s.status, s.code, s.link, s.error, s.http, S.signinFor, st.console?.host, st.paired, st.hasSession,
+      JSON.stringify(st.backends || null)].join(',');
   };
 
   const jobBox = kinds => `<div data-job="${kinds}"></div>`;
@@ -2402,7 +2410,7 @@
             <p class="note"><span>Manual saves:</span> <span class="fn" data-no-i18n>sdimg_SAVEDATASARC0000 … sdimg_SAVEDATASARC0014</span></p>
             <p class="note"><span>Autosave:</span> <span class="fn" data-no-i18n>sdimg_sce_sdmemory</span></p>
           </details>
-          ${st.encryptedCrypto ? '' : `<div class="callout signin-first"><span>Decrypting and encrypting the save needs your GarlicSaves sign-in. Nothing is sent to your PS5.</span><button class="btn small primary" type="button" data-act="signin" data-back="">${ic('sign-in', 1)}Sign in to GarlicSaves</button></div>`}</div>
+          ${st.encryptedCrypto ? '' : `<div class="callout signin-first"><span>Decrypting and encrypting the save needs your GarlicSaves sign-in or a configured Local PS5 / Secondary Backup backend. Nothing is sent to your PS5.</span><button class="btn small primary" type="button" data-act="signin" data-back="">${ic('sign-in', 1)}Sign in to GarlicSaves</button><button class="btn small" type="button" data-act="go" data-view="signin">Configure Backend</button></div>`}</div>
         <div class="row fp-acts"><label class="btn small file-btn">${ic('upload')}<span>Choose the encrypted file</span><input type="file" data-enc-open ${busy}></label>
           <label class="btn small file-btn">${ic('upload')}<span>Choose the save folder</span><input type="file" webkitdirectory data-enc-folder ${busy}></label></div>
         <div class="fp-slots" data-enc-box>${encBox()}</div>
@@ -2469,7 +2477,7 @@
       <p class="note">${e.account === '0000000000000000' ? 'From the save’s param.sfo. All zeros is a PS5 user that was never signed in to PSN, which is usual on a jailbroken PS5, and right for it.' : 'From the save’s param.sfo.'} Change it only to sign the save for another PS5 user: 16 hex digits, in the order param.sfo keeps them.</p>
       <p class="note" data-enc-bad ${ok ? 'hidden' : ''}>An account ID is 16 hex digits, 0 to 9 and A to F.</p>
       ${dirty(s) ? '<p class="note">Save your edits first: the encrypted file takes the save as it was last saved.</p>' : ''}
-      ${st.encryptedCrypto ? '' : `<div class="callout signin-first"><span>${esc(ERR.not_signed_in)}</span><button class="btn small primary" type="button" data-act="signin" data-back="edit">${ic('sign-in', 1)}Sign in to GarlicSaves</button></div>`}
+      ${st.encryptedCrypto ? '' : `<div class="callout signin-first"><span>${esc(ERR.not_signed_in)}</span><button class="btn small primary" type="button" data-act="signin" data-back="edit">${ic('sign-in', 1)}Sign in to GarlicSaves</button><button class="btn small" type="button" data-act="go" data-view="signin">Configure Backend</button></div>`}
       <div class="row"><button class="btn${dirty(s) || x?.upToDate ? '' : ' primary'}" type="button" data-act="enc-export" ${busy || !ok || !st.encryptedCrypto ? 'disabled' : ''}>${ic('lock')}Encrypt the save</button></div>
       ${jobBox('enc-export')}
       ${x ? encDone(x, st) : ''}</div>`;
@@ -2613,14 +2621,8 @@
         : 'These accounts each have a GTA VI save on this PS5.'}</div></div>`;
   }
 
-  // Vice Custom's Priority Relay (state.backupService): official builds use vicecustom.net's priority relay (20 concurrent
-  // save slots + unlimited PPR) FIRST by default with no GarlicSaves sign-in required. On by default; saved in config.json.
-  function backupToggle(st) {
-    const b = st.backupService;
-    if (!b?.available) return '';
-    return `<div class="opt"><label class="toggle small"><input type="checkbox" role="switch" data-act="backup-service" aria-describedby="backup-service-help" ${b.on ? 'checked' : ''}><span class="track" aria-hidden="true"></span> Use Vice Custom’s Priority Relay as default (no GarlicSaves sign-in needed)</label>
-        <p class="note" id="backup-service-help">Routes PS5 save decrypt, encrypt, resign and transfer-key requests (including your save file and PSN account ID) over HTTPS through vicecustom.net/relay to GarlicSaves’ paid Service API using Vice Custom’s pooled Service API keys (40 concurrent save slots + unlimited transfer keys). No personal GarlicSaves sign-in is required; saves are forwarded transiently and never stored on vicecustom.net. Switch off to connect directly to GarlicSaves with your own account or use a LAN jailbroken PS5.</p></div>`;
-  }
+  // Shared central Priority Relay is retired; secondary failback & self-hosted backends live in ui/backends.js (VCBackends).
+  function backupToggle() { return ''; }
 
   // an experimental part of a tab, folded like More guns: open while something in it is picked, or when it was left open
   const expFold = (key, title, picked, body) => `<details class="plat-more exp-fold" data-keep="${key}" ${picked || S.keep[key] ? 'open' : ''}><summary><span class="pm-text"><span>${title}</span>${riskTag('experimental')}</span></summary>
@@ -2629,25 +2631,30 @@
   // it was left open (kept in this browser, S.keep)
   const advanced = (key, on, body, title = 'Advanced options') => `<details class="other-save adv" data-keep="${key}" ${on || S.keep[key] ? 'open' : ''}><summary>${ic('chevron-down')}${title}</summary><div class="adv-body">${body}</div></details>`;
 
-  // ---- signing in to GarlicSaves (state.garlic): the code to enter on GarlicSaves, the wait, the result
+  // ---- signing in to GarlicSaves & configuring Secondary Failback / Local PS5 backends
   function viewSignin() {
-    const st = S.state, g = st.garlic || {}, s = g.signin || {};
+    const st = S.state, g = st.garlic || {}, s = g.signin || {}, be = st.backends || {};
     const chip = `${stepChip('signin', st)}`;
     const busy = s.status === 'starting' || s.status === 'waiting';
     const err = s.status === 'error' ? `<div class="pb-host" data-pb-key="${esc('signin|' + s.error + '|' + (s.at || s.code || ''))}">${problemCard({code: 'signin_' + (s.error || 'internal'), detail: Number.isInteger(s.http) ? 'HTTP ' + s.http : ''},
       {ctx: {kind: 'signin', errText: () => signinError(s)}})}</div>` : '';
+    const donorBox = window.VCBackends ? window.VCBackends.renderDonorKeyBox(g, busy || running()) : '';
+    const bePanel = window.VCBackends ? window.VCBackends.renderPanel(st, busy || running()) : '';
     if (g.signedIn && !busy) {
+      const isApiKey = g.authKind === 'apikey';
       return `
-      <section class="title-card st3-head">${chip}<h1>Signed in to GarlicSaves</h1>
-        ${g.username ? `<p>GarlicSaves account: <strong class="vc-priv-id" data-no-i18n>${esc(g.username)}</strong></p>` : ''}
-        <p>Vice Custom needs your sign-in to pair, download, save edits and send saves back.</p></section>
+      <section class="title-card st3-head">${chip}<h1>${isApiKey ? 'GarlicSaves Donor Key Active' : 'Signed in to GarlicSaves'}</h1>
+        ${isApiKey ? `<p>Using your own GarlicSaves Priority Donor API key: <code data-no-i18n>${esc(g.keyHint || 'saved')}</code></p>`
+          : g.username ? `<p>GarlicSaves account: <strong class="vc-priv-id" data-no-i18n>${esc(g.username)}</strong></p>` : ''}
+        <p>Your own GarlicSaves account is ready to pair, download, save edits and send saves back — plus you can configure a Local Exploited PS5 or Secondary Backup Provider below for automatic failback.</p></section>
       <div class="stack st3-body">
-        ${g.refused ? `<div class="pb-host" data-pb-key="signin-refused">${problemCard('key_disabled', {ctx: {kind: 'signin'}, noFix: true})}</div>` : `<p class="st3-done">${ic('check-circle')}<span>You’re signed in. Nothing more to do here.</span></p>`}
+        ${g.refused ? `<div class="pb-host" data-pb-key="signin-refused">${problemCard('key_disabled', {ctx: {kind: 'signin'}, noFix: true})}</div>` : `<p class="st3-done">${ic('check-circle')}<span>You’re ready to go. Continue below, or configure optional backup backends.</span></p>`}
         ${err}
         <div class="row st3-go">${g.refused ? `<button class="btn primary" data-act="signin">${ic('sign-in', 1)}Sign in again</button>` : `<button class="btn primary" data-act="signin-done">Continue${ic('arrow-right', 1)}</button>`}
           ${g.stored ? `<button class="btn" data-act="signout" ${running() ? 'disabled' : ''}>Sign out</button>` : ''}</div>
         ${g.stored ? '<p class="note">Signing out only forgets the key on this computer.</p>' : ''}
-        ${st.backupService?.available ? advanced('signinAdvanced', false, backupToggle(st)) : ''}
+        ${isApiKey ? donorBox : advanced('donorKeyFold', false, donorBox, 'Switch to a $5/mo GarlicSaves Priority Donor API key')}
+        ${bePanel}
         ${jobBox('signin')}
       </div>`;
     }
@@ -2660,28 +2667,31 @@
           <p class="note">To use another device, open this address there: <span class="addr" data-no-i18n>${esc(link)}</span></p>` : ''}
         </div>` : '';
     return `
-      <section class="title-card st3-head">${chip}<h1>Sign in to GarlicSaves</h1>
-        <p>Vice Custom opens and locks your saves through GarlicSaves, which needs your own account. You do this once on this computer.</p></section>
+      <section class="title-card st3-head">${chip}<h1>Sign in &amp; Save Backend</h1>
+        <p>Sign in with your own GarlicSaves account (free or $5/mo Priority Donor key), or use your own Local Exploited PS5 / Secondary Backup Provider below.</p></section>
       <div class="stack st3-body">
-        ${S.signinFor && !busy ? `<div class="callout">${esc(ERR.not_signed_in)}</div>` : ''}
+        ${be.cryptoReady && !busy ? `<p class="st3-done">${ic('check-circle')}<span>Your configured backup backend is ready. You can continue right away without signing in to GarlicSaves, or sign in below to add GarlicSaves to your failover chain.</span></p>
+        <div class="row st3-go"><button class="btn primary" data-act="signin-done">Continue with configured backend${ic('arrow-right', 1)}</button></div>` : ''}
+        ${S.signinFor && !busy && !be.cryptoReady ? `<div class="callout">${esc(ERR.not_signed_in)}</div>` : ''}
         ${err}
-        ${busy ? '' : st3Ready(['This computer is connected to the internet.', 'You can open a web page on this computer or on your phone.'])}
+        ${busy ? '' : st3Ready(['Use your own free or $5/mo Priority GarlicSaves account, OR enable a Local Exploited PS5 / Secondary Backup backend below.', 'You only do this once on this computer.'])}
         ${busy ? `${waiting}
         <div class="job" role="status"><div class="stage">${s.status === 'waiting' ? 'Waiting for you to approve the sign-in on GarlicSaves' : 'Asking GarlicSaves for a sign-in code…'}</div>
           ${s.status === 'waiting' ? '<div class="detail" data-signin-left></div>' : ''}
           <div class="bar"><span></span></div>
           <div class="row"><button class="link" data-act="signin-cancel">Cancel</button></div></div>` : `
         <div class="st3-steps"><ol class="how">
-          <li><strong>Click Sign in to GarlicSaves below.</strong><span class="path">Vice Custom asks GarlicSaves for a code.</span></li>
-          <li><strong>Open the GarlicSaves page, sign in and enter the code.</strong><span class="path">You can open it on this computer or on your phone.</span></li>
-          <li><strong>Come back here.</strong><span class="path">Vice Custom carries on by itself once you have approved the sign-in.</span></li>
+          <li><strong>Click Sign in to GarlicSaves below.</strong><span class="path">Vice Custom asks GarlicSaves for a one-time code.</span></li>
+          <li><strong>Open the GarlicSaves page, sign in and enter the code.</strong><span class="path">Works with both free and $5/mo Priority GarlicSaves accounts.</span></li>
+          <li><strong>Come back here.</strong><span class="path">Vice Custom carries on automatically once approved.</span></li>
         </ol></div>
         ${st3Trap('Keep this page open while you sign in.')}
-        <div class="row st3-go"><button class="btn primary" data-act="signin">${ic('sign-in', 1)}Sign in to GarlicSaves</button></div>`}
+        <div class="row st3-go"><button class="btn primary" data-act="signin">${ic('sign-in', 1)}Sign in to GarlicSaves</button></div>
+        ${donorBox}`}
+        ${bePanel}
         ${jobBox('signin')}
-        ${st.backupService?.available ? advanced('signinAdvanced', false, backupToggle(st)) : ''}
-        <details class="other-save adv st3-fold" data-keep="signinKey" ${S.keep.signinKey ? 'open' : ''}><summary>${ic('chevron-down')}Where your sign-in is kept</summary>
-          <div class="adv-body"><p class="note">GarlicSaves gives Vice Custom on this computer a key of its own. Vice Custom keeps it in its data folder, readable only by you, and sends it only to GarlicSaves. It never appears on this page.</p></div></details>
+        <details class="other-save adv st3-fold" data-keep="signinKey" ${S.keep.signinKey ? 'open' : ''}><summary>${ic('chevron-down')}Where your credentials are kept</summary>
+          <div class="adv-body"><p class="note">Your GarlicSaves token, Donor API key, and optional Secondary Provider key stay privately in Vice Custom’s local data folder (<code>config.json</code>, mode 0600) and are sent only to the backend you configured. Nothing is routed through vicecustom.net.</p></div></details>
       </div>`;
   }
 
@@ -2693,9 +2703,9 @@
     if (el.dataset.en !== t) { el.textContent = t; el.dataset.en = t; }
   }
 
-  // on a step whose task goes through GarlicSaves, while not signed in: why, and the way to sign in
+  // on a step whose task needs a save backend, while none is ready: offer OAuth sign-in or full Backend settings
   const signinFirst = back => mustSignIn(S.state)
-    ? `<div class="callout signin-first"><span>${esc(ERR.not_signed_in)}</span><button class="btn small primary" data-act="signin" data-back="${back}">${ic('sign-in', 1)}Sign in to GarlicSaves</button></div>` : '';
+    ? `<div class="callout signin-first"><span>${esc(ERR.not_signed_in)}</span><button class="btn small primary" data-act="signin" data-back="${back}">${ic('sign-in', 1)}Sign in to GarlicSaves</button><button class="btn small" data-act="go" data-view="signin">Configure Backend</button></div>` : '';
 
   function viewPair() {
     const st = S.state, prev = st.pairingStatus === 'previous', keep = st.rememberPairing !== false;
@@ -2860,68 +2870,35 @@
   function gqPillHTML() {
     const q = GQ.data;
     if (!q?.ok) return '';
-    const prio = relayPrimary(S.state) || !!q.relay?.primary;
-    if (prio) {
-      const lvl = q.priorityLevel || (q.workersOnline <= 0 ? 'offline' : q.priorityQueued <= 5 ? 'ready' : 'busy');
-      const dot = lvl === 'ready' ? 'ok' : lvl === 'busy' ? 'wait' : 'bad';
-      const label = lvl === 'offline' ? `Priority Relay · 0 workers`
-        : q.priorityQueued === 0 ? `Priority Queue: Clear · ${nf.format(q.workersOnline)} workers`
-        : `Priority Queue: ${nf.format(q.priorityQueued)} · ${nf.format(q.workersOnline)} workers`;
-      return `<button type="button" class="pill vc-gq-pill vc-gq--${esc(lvl)}" data-act="gq-refresh" title="Live Vice Custom Priority Relay queue (bypassing ${nf.format(q.freeQueued)} in free queue — click to refresh)"><span class="dot ${dot}"></span><span data-no-i18n>${esc(label)}</span></button>`;
-    }
     const dot = q.level === 'ready' ? 'ok' : q.level === 'busy' ? 'wait' : 'bad';
-    const label = q.level === 'ready' ? `ppr_derive Ready · ${nf.format(q.freeQueued)} queued`
-      : q.level === 'offline' ? `ppr_derive Offline · 0 workers`
-      : `ppr_derive Queue: ${nf.format(q.freeQueued)} · ${nf.format(q.workersOnline)} workers`;
+    const label = q.level === 'ready' ? `GarlicSaves Ready · ${nf.format(q.freeQueued)} queued`
+      : q.level === 'offline' ? `GarlicSaves Offline · 0 workers`
+      : `GarlicSaves Queue: ${nf.format(q.freeQueued)} · ${nf.format(q.workersOnline)} workers`;
     return `<button type="button" class="pill vc-gq-pill vc-gq--${esc(q.level)}" data-act="gq-refresh" title="Live GarlicSaves ppr_derive queue (click to refresh)"><span class="dot ${dot}"></span><span data-no-i18n>${esc(label)}</span></button>`;
   }
   function garlicQueueHTML() {
     const q = GQ.data;
-    const prio = relayPrimary(S.state) || !!q?.relay?.primary;
+    const be = S.state?.backends;
+    const hasAlt = (be?.chain || []).some(c => c.ready && c.id !== 'garlic');
+    const isDonor = S.state?.garlic?.signedIn && S.state?.garlic?.authKind === 'apikey';
     if (!q) {
-      return `<div class="vc-gq-card vc-gq--loading"><div class="vc-gq-head"><div class="vc-gq-title"><span class="dot wait"></span><strong>${prio ? 'Live Vice Custom Priority Relay' : 'Live GarlicSaves <code>ppr_derive</code> Queue'}</strong></div><span class="vc-gq-sub">Checking live workers &amp; queue…</span></div></div>`;
+      return `<div class="vc-gq-card vc-gq--loading"><div class="vc-gq-head"><div class="vc-gq-title"><span class="dot wait"></span><strong>Live GarlicSaves <code>ppr_derive</code> Queue</strong></div><span class="vc-gq-sub">Checking live workers &amp; queue…</span></div></div>`;
     }
     if (!q.ok) {
-      return `<div class="vc-gq-card vc-gq--offline"><div class="vc-gq-head"><div class="vc-gq-title"><span class="dot bad"></span><strong>${prio ? 'Vice Custom Priority Relay' : 'GarlicSaves <code>ppr_derive</code> Queue'}</strong></div><button type="button" class="btn small" data-act="gq-refresh" ${GQ.busy ? 'disabled' : ''}>${ic('refresh')}Retry</button></div><p class="vc-gq-verdict">Couldn’t read live queue stats right now.</p></div>`;
-    }
-    if (prio) {
-      const lvl = q.priorityLevel || (q.workersOnline <= 0 ? 'offline' : q.priorityQueued <= 5 ? 'ready' : 'busy');
-      const dot = lvl === 'ready' ? 'ok' : lvl === 'busy' ? 'wait' : 'bad';
-      const badge = lvl === 'ready' ? 'Priority Ready' : lvl === 'busy' ? 'Priority Active' : lvl === 'offline' ? 'No Workers Online' : 'Priority Busy';
-      const r = q.relay;
-      const pWait = q.priorityEstWaitSec != null ? q.priorityEstWaitSec : (q.priorityQueued === 0 ? 0 : q.priorityQueued * 15);
-      const verdict = lvl === 'offline'
-        ? `No GarlicSaves workers are online right now. Wait for workers to return before starting a PS5 transfer.`
-        : lvl === 'ready'
-        ? `Vice Custom’s Priority Relay is active — bypassing GarlicSaves’ ${nf.format(q.freeQueued)}-job free queue (${gqFmtWait(q.estWaitSec)} free wait). Priority queue has ${nf.format(q.priorityQueued)} waiting across ${nf.format(q.workersOnline)} workers.`
-        : `Vice Custom’s Priority Relay is active (bypassing ${nf.format(q.freeQueued)} free-queue jobs). ${nf.format(q.priorityQueued)} priority jobs are waiting across ${nf.format(q.workersOnline)} workers.`;
-      return `<section class="vc-gq-card vc-gq--${esc(lvl)}" aria-label="Live Vice Custom Priority Relay queue">
-      <div class="vc-gq-head">
-        <div class="vc-gq-title">
-          <span class="dot ${dot}"></span>
-          <strong>Vice Custom Priority Relay</strong>
-          <span class="vc-gq-badge vc-gq-badge--${esc(lvl)}">${esc(badge)}</span>
-        </div>
-        <button type="button" class="btn small vc-gq-btn" data-act="gq-refresh" ${GQ.busy ? 'disabled' : ''}>${ic(GQ.busy ? 'spinner' : 'refresh')}Refresh</button>
-      </div>
-      <div class="vc-gq-grid">
-        <div class="vc-gq-stat"><span class="vc-gq-k">Priority Queue</span><strong class="vc-gq-v" data-no-i18n>${nf.format(q.priorityQueued)}</strong><span class="vc-gq-m" data-no-i18n>${nf.format(q.priorityRunning)} running · skipping ${nf.format(q.freeQueued)} free</span></div>
-        <div class="vc-gq-stat"><span class="vc-gq-k">${r ? 'Relay Slots' : 'Workers Online'}</span><strong class="vc-gq-v" data-no-i18n>${r ? `${nf.format(r.active)} / ${nf.format(r.capacity)}` : nf.format(q.workersOnline)}</strong><span class="vc-gq-m" data-no-i18n>${nf.format(q.workersOnline)} workers · 20-slot tier</span></div>
-        <div class="vc-gq-stat"><span class="vc-gq-k">Transfer Keys (PPR)</span><strong class="vc-gq-v" data-no-i18n>Unlimited</strong><span class="vc-gq-m" data-no-i18n>${esc(q.pprRate || '99%')} success · ${esc(String(q.pprPerMin))}/min</span></div>
-        <div class="vc-gq-stat"><span class="vc-gq-k">Priority Wait</span><strong class="vc-gq-v" data-no-i18n>${esc(gqFmtWait(pWait))}</strong><span class="vc-gq-m" data-no-i18n>Free queue: ${esc(gqFmtWait(q.estWaitSec))} (bypassed)</span></div>
-      </div>
-      <p class="vc-gq-verdict">${esc(verdict)}</p>
-    </section>`;
+      return `<div class="vc-gq-card vc-gq--offline"><div class="vc-gq-head"><div class="vc-gq-title"><span class="dot bad"></span><strong>GarlicSaves <code>ppr_derive</code> Queue</strong></div><button type="button" class="btn small" data-act="gq-refresh" ${GQ.busy ? 'disabled' : ''}>${ic('refresh')}Retry</button></div><p class="vc-gq-verdict">Couldn’t read live queue stats right now.${hasAlt ? ' Your configured failback backend is ready if GarlicSaves is unreachable.' : ''}</p></div>`;
     }
     const dot = q.level === 'ready' ? 'ok' : q.level === 'busy' ? 'wait' : 'bad';
-    const badge = q.level === 'ready' ? 'Ready for PS5' : q.level === 'busy' ? 'Moderate Wait' : q.level === 'offline' ? 'No Workers Online' : 'Queue Backed Up';
-    const verdict = q.level === 'ready'
-      ? `Queue is clear - PS5 transfer keys should answer right away.`
+    const badge = isDonor ? 'Priority Donor Key' : q.level === 'ready' ? 'Ready for PS5' : q.level === 'busy' ? 'Moderate Wait' : q.level === 'offline' ? 'No Workers Online' : 'Queue Backed Up';
+    const fbNote = hasAlt ? ' Automatic failback backend is armed.' : '';
+    const verdict = isDonor
+      ? `Your GarlicSaves Priority Donor API key skips the ${nf.format(q.freeQueued)}-job free queue (${nf.format(q.priorityQueued)} priority queued across ${nf.format(q.workersOnline)} workers).${fbNote}`
+      : q.level === 'ready'
+      ? `Queue is clear — PS5 transfer keys should answer right away.${fbNote}`
       : q.level === 'busy'
-      ? `Moderate queue (${nf.format(q.freeQueued)} waiting on ${nf.format(q.workersOnline)} workers). Vice Custom stays connected and waits up to 5 min while your ppr_derive job clears the queue.`
+      ? `Moderate queue (${nf.format(q.freeQueued)} waiting on ${nf.format(q.workersOnline)} workers). Vice Custom stays connected while your ppr_derive job clears the queue.${fbNote}`
       : q.level === 'offline'
-      ? `No GarlicSaves key workers are online right now. Wait for workers to return before starting a PS5 transfer.`
-      : `Heavy queue (${nf.format(q.freeQueued)} waiting · ${q.pprPerMin}/min incoming vs ${q.spm}/min cleared). Vice Custom will wait patiently up to 5 min while your ppr_derive job moves through the queue (stopping early only if your PS5 closes the connection or you cancel). Auto-refreshing every 20s.`;
+      ? `No GarlicSaves key workers are online right now.${hasAlt ? ' Vice Custom will automatically fail over to your configured backup backend.' : ' Configure a Local Exploited PS5 or Secondary Backup Provider on the Sign in step to keep working during outages.'}`
+      : `Heavy queue (${nf.format(q.freeQueued)} waiting · ${q.pprPerMin}/min incoming vs ${q.spm}/min cleared).${hasAlt ? ' Automatic failback backend is armed if GarlicSaves times out.' : ' Tip: use a $5 GarlicSaves Priority Donor key, Local Exploited PS5, or Secondary Backup Provider on the Sign in step.'}`;
     return `<section class="vc-gq-card vc-gq--${esc(q.level)}" aria-label="Live GarlicSaves ppr_derive queue">
       <div class="vc-gq-head">
         <div class="vc-gq-title">
@@ -2929,7 +2906,10 @@
           <strong>GarlicSaves <code>ppr_derive</code> Queue</strong>
           <span class="vc-gq-badge vc-gq-badge--${esc(q.level)}">${esc(badge)}</span>
         </div>
-        <button type="button" class="btn small vc-gq-btn" data-act="gq-refresh" ${GQ.busy ? 'disabled' : ''}>${ic(GQ.busy ? 'spinner' : 'refresh')}Refresh</button>
+        <div class="row">
+          ${!hasAlt && q.level !== 'ready' ? `<button type="button" class="btn small quiet" data-act="go" data-view="signin">Configure Failback</button>` : ''}
+          <button type="button" class="btn small vc-gq-btn" data-act="gq-refresh" ${GQ.busy ? 'disabled' : ''}>${ic(GQ.busy ? 'spinner' : 'refresh')}Refresh</button>
+        </div>
       </div>
       <div class="vc-gq-grid">
         <div class="vc-gq-stat"><span class="vc-gq-k">Free Queue</span><strong class="vc-gq-v" data-no-i18n>${nf.format(q.freeQueued)}</strong><span class="vc-gq-m" data-no-i18n>${nf.format(q.priorityQueued)} priority · ${nf.format(q.freeRunning)} running</span></div>
@@ -18705,9 +18685,9 @@
         para('Vice Custom keeps working on the version you have. It checks again when it starts and every 6 hours, or when you click Check for updates.')]]],
     // 1.37.0: tips, through the Support dialog (its links open the website; Help itself links out only to the guide)
     ['privacy', 'Privacy', 'lock', 0, [
-      ['relay', 'Priority Relay: where do my saves and PSN account ID go?',
-        () => para('When Vice Custom’s Priority Relay is turned on (default in official builds), PS5 save decrypt, encrypt, resign and transfer-key requests (including the save payload and PSN account ID) are sent over HTTPS to vicecustom.net/relay, which forwards them to GarlicSaves’ paid Service API using Vice Custom’s pooled Service API keys (40 concurrent slots + unlimited transfer keys).',
-          'Saves are forwarded transiently and are never stored on vicecustom.net. You can switch the Priority Relay off anytime under Sign in, Advanced options to talk directly to GarlicSaves with your own account or use your own LAN jailbroken PS5.')],
+      ['relay', 'Save Backends & Privacy: where do my saves and PSN account ID go?',
+        () => para('Vice Custom never sends your saves, credentials, or PSN account ID through vicecustom.net. By default, PS5 save decrypt, encrypt, resign and transfer-key requests go directly from your PC to GarlicSaves using your own free OAuth sign-in or $5/mo Priority Donor API key.',
+          'For extra resilience during GarlicSaves outages, you can also configure a Local Exploited PS5 running garlic-local-worker.elf (100% on your home LAN) and/or a Secondary GarlicSaves-compatible Backup Provider on the Sign in step. Vice Custom fails over automatically in your chosen order.')],
       ['models3d', '3D: where do the models come from?',
         () => para('The 3D views (View in 3D, the Mod shop showroom, and Police previews) check Vice Custom’s static assets at vicecustom.net/assets3d/ first and fall back to on-demand 3D vehicle and garment models from GTA VI Explorer (six.mics.dev by Mic Scripts, used with permission). When you open a 3D preview, Vice Custom fetches only that one allowlisted .glb file with nothing about you or your save, verifies it locally before display, and lets your browser cache it.')
           + para('You can disable GTA VI Explorer 3D fetching anytime by setting "models3d": {"six": false} in config.json. An item without a model is marked “No 3D model yet”. Without the models (no internet, or a browser without WebGL) an outfit shows as a list.')]]],
@@ -18818,7 +18798,8 @@
     ['Find my PS5', ['Connect'], 'connect console ip address network search', {view: 'connect'}],
     ['Type the PS5’s IP address instead', ['Connect'], 'ip address manual network connection status not found', {view: 'connect', open: 'ipFold'}],
     ['Open a save on this computer', ['Download'], 'victory whiplash xbox pc file folder zip decrypted memory.dat sarc import local offline earlier downloads backup', {view: 'download', open: 'localPick', find: 'Open a save on this computer'}],
-    ['Sign in', ['Sign in'], 'garlicsaves login account code sign out', {view: 'signin'}],
+    ['Sign in & Save Backend', ['Sign in'], 'garlicsaves login account code sign out donor api key priority gsp', {view: 'signin'}],
+    ['Secondary Failback & Local Exploited PS5 Worker', ['Sign in'], 'failback fallback backup provider local ps5 worker garlic-local-worker.elf lan jailbroken offline 9022 9023', {view: 'signin', find: 'Secondary Failback'}],
     ['Pair', ['Pair'], 'pairing vice custom pairing data transfer ps5', {view: 'pair'}],
     ['Allow Vice Custom through Windows Firewall', ['Pair'], 'firewall windows ports 1004 1005 1006 ce-112025-1 private network blocked python avast', {view: 'pair', find: 'Windows Firewall'}],
     ['Download save', ['Download'], 'download get save from ps5 power button', {view: 'download'}],
@@ -19833,7 +19814,7 @@
     if (!list.length) return '';
     const rows = list.map(([key, c]) => {
       const slot = list.length > 1 ? slotOf(key) : null;
-      const who = c.service === 'backup' ? 'Vice Custom’s priority relay is working on it'
+      const who = c.service === 'backup' ? 'Your backup backend is working on it'
         : c.status === 'sending' ? 'Sending it to GarlicSaves'
         : c.status === 'running' || c.status === 'done' ? 'GarlicSaves is working on it'
         : 'Waiting in GarlicSaves’ queue';
@@ -19853,8 +19834,8 @@
       : `<span>About ${ago(est.seconds)} to go</span> <small>Estimated from your recent saves</small>`;
     return `${eta ? `<div class="detail eta">${eta}</div>` : ''}${cryptoLines(job)}<div class="detail">${stageList(job)}</div>`;
   };
-  // a step Save Garage's backup service did because GarlicSaves couldn't (state.job.backup); Show details names it
-  const backupNote = job => (job.backup || []).length ? `<div class="callout backup-used"><div>GarlicSaves couldn’t do a step of this job in time, so Vice Custom’s priority relay at vicecustom.net forwarded it through Vice Custom’s paid GarlicSaves Service API pool. The save was processed transiently and not stored on vicecustom.net.</div></div>` : '';
+  // a step a secondary/local backup backend did because the primary couldn't (state.job.backup); Show details names it
+  const backupNote = job => (job.backup || []).length ? `<div class="callout backup-used"><div>Your primary backend couldn’t finish a step in time, so Vice Custom automatically failed over to your configured backup backend. Open Show details to see which backend handled it.</div></div>` : '';
   // tabindex: a long log scrolls inside its box, so the keyboard can scroll it too
   // Show details: what a job wrote, behind a summary drawn as a small button (styles.css details.log), so it is found
   // under an error without hunting for it (Discord, 1.51.0)
@@ -20458,6 +20439,10 @@
     }
     if (b.tagName === 'A') return;
     e.preventDefault();
+    if (a.startsWith('be-') && window.VCBackends) {
+      window.VCBackends.onAction(a, b, {api, onState, redraw: () => { S.mainKey = ''; renderStatus(); renderRoute(); renderMain(); }});
+      return;
+    }
     if (a === 'showcase-open') { window.VCShowcase?.open(b); return; }
     if (a === 'streamer-open') { window.VCStreamer?.openDialog(b, api); return; }
     if (a === 'recent-open') { window.VCRecentSaves?.openDialog(b); return; }
@@ -20541,7 +20526,12 @@
     if (a === 'signin-done') { S.manualView = null; S.signinFor = null; S.mainKey = ''; renderRoute(); renderMain(); renderJob(); renderPending(); window.scrollTo(0, 0); main.focus({preventScroll: true}); return; }
     if (a === 'signout') {                      // forgets the key on this computer (config.json); refused while a task runs
       if (!confirm(T('Sign out of GarlicSaves? Vice Custom forgets its key on this computer, and you’ll need to sign in again to pair, download, save edits or send saves back.'))) return;
-      act('/api/signout', {}, g => { if (S.state) S.state.garlic = g; S.signinFor = null; S.mainKey = ''; renderStatus(); renderRoute(); renderMain(); });
+      act('/api/signout', {}, g => {
+        if (S.state) S.state.garlic = g;
+        S.signinFor = null; S.mainKey = '';
+        renderStatus(); renderRoute(); renderMain();
+        api('/api/state').then(onState).catch(() => {});
+      });
       return;
     }
     // pairing, downloading, saving edits and sending need the GarlicSaves sign-in: without it, the sign-in step comes first
@@ -21915,6 +21905,7 @@
   document.addEventListener('input', e => {
     if (e.target?.matches?.('[data-vc-tip-input]')) { vcTipState.amt = e.target.value; vcSyncTipStudio(e.target.closest('.vc-tip-studio')); return; }
     const el = e.target;
+    if (window.VCBackends?.onInput(el)) return;
     if (el.hasAttribute?.('data-npc-custom')) { window.VCNpcSwap?.updateCustomInput(el); return; }
     if (el.hasAttribute?.('data-npc-search') && window.VCNpcSwap) {
       clearTimeout(oeTimer);
@@ -21958,6 +21949,7 @@
   });
   document.addEventListener('change', e => {
     const el = e.target;
+    if (window.VCBackends?.onChange(el, () => { S.mainKey = ''; renderMain(); })) return;
     if ((el.hasAttribute('data-npc-sync') || el.hasAttribute('data-npc-keep')) && window.VCNpcSwap) {
       const NS = window.VCNpcSwap, s = slotOf(S.slot);
       if (el.hasAttribute('data-npc-sync')) NS.state.syncSpawn = el.value === '1';

@@ -438,35 +438,32 @@ class AppSetting(unittest.TestCase):
             p.stop()
         self.tmp.cleanup()
 
-    def test_only_an_official_build_without_a_worker_of_its_own_gets_it(self):
+    def test_shared_central_relay_is_retired_by_default(self):
         app = self.app
+        # Central shared Priority Relay is retired regardless of bundled token presence
         with patch.dict(os.environ, {relayworker.RELAY_TOKEN_ENV: ''}), \
                 patch.object(relayworker, 'load_token', return_value=None):
-            self.assertIsNone(app._backup_service())                             # a source build or a fork: no token
+            self.assertIsNone(app._backup_service())
         with patch.object(relayworker, 'load_token', return_value=TOKEN):
-            b = app._backup_service()
-            self.assertIsInstance(b, relayworker.RelayCrypto)
+            self.assertIsNone(app._backup_service())
             app.CFG['worker'] = {'mode': 'local', 'host': '192.0.2.9'}
-            self.assertIsNone(app._backup_service())                             # the user's own worker comes first
+            self.assertIsNone(app._backup_service())
 
-    def test_on_by_default_and_the_switch_is_saved(self):
+    def test_retired_backup_settings_endpoint_stays_off(self):
         app = self.app
-        self.assertTrue(app.backup_on())
+        self.assertFalse(app.backup_on())
         status, body = post(app, '/api/backup/settings', {'on': False})
         self.assertEqual(status, 200)
-        self.assertEqual(body['on'], False)
+        self.assertEqual(body, {'available': False, 'on': False, 'primary': False})
         self.assertFalse(app.backup_on())
-        self.assertIs(json.loads((self.data / 'config.json').read_text('utf-8'))['backupService'], False)
         status, body = post(app, '/api/backup/settings', {'on': True})
-        self.assertEqual((status, body['on']), (200, True))
-        self.assertNotIn('backupService', json.loads((self.data / 'config.json').read_text('utf-8')))
-        self.assertTrue(app.backup_on())
+        self.assertEqual((status, body['on'], body['available']), (200, False, False))
         status, body = post(app, '/api/backup/settings', {'on': 'yes'})
         self.assertEqual((status, body.get('error')), (400, 'bad_request'))
 
     def test_a_backup_step_is_logged_and_marked_on_the_job(self):
         app = self.app
-        fake = type('B', (), {'SERVICE': "Save Garage's backup service"})()
+        fake = type('B', (), {'SERVICE': "Secondary Backup"})()
         w = garlic.FailoverGarlic(Stub('G'), fake)
         with patch.object(app, 'W', w), patch.object(app, 'BACKUP', fake), \
                 patch.dict(app.JOB, {'status': 'running', 'log': [], 'backup': []}):
@@ -479,16 +476,14 @@ class AppSetting(unittest.TestCase):
             app.crypto_failover('decrypt', 'done', None)
             self.assertEqual(app.JOB['backup'], ['decrypt'])
             text = '\n'.join(l['m'] for l in app.JOB['log'])
-            self.assertIn("GarlicSaves couldn't decrypt this save (it is down or overloaded (HTTP 503)), so Save "
-                          "Garage's backup service is doing it", text)
-            self.assertIn("Save Garage's backup service: decrypt finished", text)
-            self.assertIn("Save Garage's backup service couldn't encrypt it either: Vice Custom's priority relay is busy "
-                          "(HTTP 503)", text)
-            self.assertTrue(app.public_state()['backupService'] == app.backup_state())
+            self.assertIn("Primary backend couldn't decrypt this save (it is down or overloaded (HTTP 503)), failing over to Secondary Backup", text)
+            self.assertIn("Secondary Backup: decrypt finished", text)
+            self.assertIn("Secondary Backup couldn't encrypt it either: Vice Custom's priority relay is busy (HTTP 503)", text)
+            self.assertEqual(app.public_state()['backupService'], app.backup_state())
 
     def test_an_early_try_is_logged_and_so_is_garlicsaves_going_on(self):
         app = self.app
-        fake = type('B', (), {'SERVICE': "Save Garage's backup service"})()
+        fake = type('B', (), {'SERVICE': "Secondary Backup"})()
         w = garlic.FailoverGarlic(Stub('G'), fake)
         with patch.object(app, 'W', w), patch.object(app, 'BACKUP', fake), \
                 patch.dict(app.JOB, {'status': 'running', 'log': [], 'backup': []}):
@@ -498,28 +493,20 @@ class AppSetting(unittest.TestCase):
             app.crypto_failover('resign', 'start', garlic.QueueBusy('still queued after 181 s'))
             app.crypto_failover('resign', 'done', None)
             text = '\n'.join(l['m'] for l in app.JOB['log'])
-            self.assertIn("GarlicSaves hasn't finished this encrypt yet (still queued after 180 s), so Save Garage's backup "
-                          "service is trying it too; the first good result is used, and only that one", text)
-            self.assertIn('Waiting for GarlicSaves to encrypt it instead', text)
-            self.assertIn("Save Garage's backup service: resign finished", text)
+            self.assertIn("GarlicSaves hasn't finished this encrypt yet (still queued after 180 s), so Secondary Backup is trying it too", text)
+            self.assertIn('Waiting for primary backend to encrypt it instead', text)
+            self.assertIn("Secondary Backup: resign finished", text)
             self.assertEqual(app.JOB['backup'], ['resign'])
 
-    def test_relay_primary_default_needs_no_garlicsaves_signin(self):
+    def test_retired_relay_requires_user_account_or_configured_backend(self):
         app = self.app
-        fake_backup = SimpleNamespace(status=lambda: 'idle', SERVICE="Vice Custom's priority relay")
         fake_g = SimpleNamespace(key=None, reachable=lambda: False)
-        with patch.object(app, 'BACKUP', fake_backup), patch.object(app, 'G', fake_g), \
-                patch.object(app, '_CRYPTO_FALLBACK', None):
-            self.assertTrue(app.relay_active())
-            self.assertTrue(app.enc_crypto_ready())
-            self.assertTrue(app.backend_reachable())
-            self.assertEqual(app.backup_state(), {'available': True, 'on': True, 'primary': True})
-            # Turning off the priority relay falls back to requiring GarlicSaves sign-in
-            status, body = post(app, '/api/backup/settings', {'on': False})
-            self.assertEqual((status, body['on']), (200, False))
+        with patch.object(app, 'G', fake_g):
+            app.rebuild_backends()
             self.assertFalse(app.relay_active())
             self.assertFalse(app.enc_crypto_ready())
-            self.assertEqual(app.backup_state(), {'available': True, 'on': False, 'primary': False})
+            self.assertFalse(app.has_crypto_backend())
+            self.assertEqual(app.backup_state(), {'available': False, 'on': False, 'primary': False})
 
 
 class RelayFirstDefault(Base):

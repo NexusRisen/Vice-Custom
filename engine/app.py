@@ -8,7 +8,7 @@ from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import urlsplit, parse_qs, quote, unquote
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import money, garlic, savedit, updater, slotreuse, savetimes, gtatitles, drafts, recentsaves, showcase
+import money, garlic, savedit, updater, slotreuse, savetimes, gtatitles, drafts, recentsaves, showcase, backends
 import winfirewall
 import models3d
 
@@ -65,7 +65,7 @@ elif os.name == 'nt':
     GT_DIR = Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
 else:
     GT_DIR = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'garlic-transfer'
-VERSION = '1.1.40'
+VERSION = '1.1.41'
 PORT = int(os.environ.get('SAVEGARAGE_PORT', '7283'))          # 7283 spells SAVE on a phone keypad
 # The UI listens on this computer only unless SAVEGARAGE_HOST says otherwise. SAVEGARAGE_ALLOW lists the client
 # networks that may use the UI and API (default: this computer). The Host and Origin checks below also accept
@@ -132,13 +132,14 @@ DEV_KEY = os.environ.get(garlic.DEV_KEY_ENV) if garlic.valid_key(os.environ.get(
 
 
 def stored_signin(cfg):
-    """The sign-in config.json holds, checked: {'key', 'installation', 'username'}, or None."""
+    """The sign-in config.json holds, checked: {'key', 'installation', 'username', 'authKind'}, or None."""
     a = cfg.get(SIGNED_IN) if isinstance(cfg, dict) else None
     if not isinstance(a, dict) or not garlic.valid_key(a.get('workerKey')):
         return None
     inst = a.get('installationId')
+    kind = a.get('authKind') if a.get('authKind') in ('oauth', 'apikey') else 'oauth'
     return {'key': a['workerKey'], 'installation': inst if isinstance(inst, str) and garlic.INSTALL_RE.fullmatch(inst) else '',
-            'username': garlic.clean_username(a.get('username'))}
+            'username': garlic.clean_username(a.get('username')), 'authKind': kind}
 
 
 ACCOUNT = {'signin': stored_signin(CFG)}                     # the stored sign-in, or None
@@ -156,34 +157,15 @@ def _codec_keys():
 
 
 def _failover_backend():
-    """The backend that steps in when GarlicSaves is rate limited, busy or too slow. In order: a worker console on the
-    user's own network (config.json "worker": host/keyPort/jobPort), else Save Garage's own relay at savegarage.dev when
-    this is an official build (it carries a signing token; a source build or fork has none and gets None). GarlicSaves
-    stays primary; this only steps in. The relay is keys only, and nothing of a save ever goes to it. The local worker,
-    on the user's own console, also does the save crypto when this is an official build and the codec keys are present;
-    with no keys or token it still serves transfer keys, and the crypto stays with GarlicSaves."""
-    w = CFG.get('worker') if isinstance(CFG, dict) else None
-    if isinstance(w, dict) and w.get('host'):
-        try:
-            import localworker, relayworker
-            keys = _codec_keys() if relayworker.load_token() else None      # the codec only in official builds
-            return localworker.LocalWorker(w['host'], w.get('keyPort', localworker.KEY_PORT),
-                                           w.get('jobPort', localworker.JOB_PORT), keys=keys)
-        except Exception:
-            return None
-    try:
-        import relayworker
-        r = relayworker.RelayWorker(version=VERSION)
-        return r if r.available() else None
-    except Exception:
-        return None
+    """User-configured failover backend (Local PS5 Worker and/or Secondary Backup Provider).
+    Shared Vice Custom Priority Relay was retired after GarlicSaves discontinued the Service API tier;
+    users now use their own GarlicSaves account (free or $5 Priority) plus optional LAN PS5 / secondary failback."""
+    return None
 
 
-LOCAL_WORKER = _failover_backend()
-# A local worker that can run the codec (official build, codec keys and own console) can back up GarlicSaves for
-# decrypt, encrypt and resign.
-_CRYPTO_FALLBACK = LOCAL_WORKER if getattr(LOCAL_WORKER, 'keys', None) is not None else None
-BACKUP_SETTING = 'backupService'                            # its entry in config.json: false switches the backup off
+LOCAL_WORKER = None
+_CRYPTO_FALLBACK = None
+BACKUP_SETTING = 'backupService'                            # kept for legacy config compatibility (always off)
 STREAMER_SETTING = 'streamerMode'                           # config.json: {'on': bool, 'blurNude': bool, 'blurIp': bool}
 
 
@@ -216,42 +198,29 @@ def set_streamer_mode(body):
 
 
 def _backup_service():
-    """Save Garage's backup service for the save crypto (relayworker.RelayCrypto, savegarage.dev's relay running the job
-    on the maintainer's worker console): only in an official build (it carries the relay token), and only when the user
-    has no worker of their own in config.json. It needs a GarlicSaves sign-in and only runs while backup_on().
-    None otherwise."""
-    w = CFG.get('worker') if isinstance(CFG, dict) else None
-    if isinstance(w, dict) and w.get('host'):
-        return None
-    try:
-        import relayworker
-        b = relayworker.RelayCrypto(version=VERSION)
-        return b if b.available() else None
-    except Exception:
-        return None
+    """Retired: Vice Custom no longer ships a shared central Priority Relay."""
+    return None
 
 
 def backup_on():
-    """Whether the user lets the backup service step in (config.json "backupService", on unless set to false)."""
-    return CFG.get(BACKUP_SETTING, True) is not False
+    """Retired central relay flag (always False; users configure their own GarlicSaves / local PS5 / secondary failback)."""
+    return False
 
 
-def crypto_failover(op, phase, error):
-    """FailoverGarlic's notify: a line in the job log each time the fallback steps in for GarlicSaves, and, when it is
-    Vice Custom's priority relay, the step marked in state.job.backup so the page can say so. No save content: the
-    operation, the reason GarlicSaves gave (its type and HTTP status) and the fallback's error text, scrubbed by log."""
-    service = getattr(W.fallback, 'SERVICE', 'the worker')
+def crypto_failover(op, phase, error, label=''):
+    """Failover notify: a line in the job log each time a fallback backend steps in for the primary backend.
+    No save content or secrets: operation, backend label, and scrubbed error type/status only."""
+    service = label or getattr(getattr(W, 'fallback', None), 'SERVICE', 'the backup backend')
     refused = error.error if isinstance(error, garlic.ResultRefused) else None
     if phase == 'primary_start':
         log('Using %s for %s' % (service, op))
         return
     if phase == 'start' and isinstance(refused, DamagedCopy):
-        log('GarlicSaves sent back a damaged copy (%s), so %s is decrypting it' % (refused, service))
+        log('Primary backend sent back a damaged copy (%s), so %s is decrypting it' % (refused, service))
     elif phase == 'start' and refused is not None:
-        log("GarlicSaves sent back a result that failed Vice Custom's check, so %s is doing the %s" % (service, op))
+        log("Primary backend sent back a result that failed Vice Custom's check, so %s is doing the %s" % (service, op))
     elif phase == 'start' and isinstance(error, garlic.QueueBusy):
-        log("GarlicSaves hasn't finished this %s yet (%s), so %s is trying it too; the first good result is used, and "
-            "only that one" % (op, error, service))
+        log("GarlicSaves hasn't finished this %s yet (%s), so %s is trying it too" % (op, error, service))
     elif phase == 'start':
         if isinstance(error, garlic.JobTimedOut):
             why = str(error)
@@ -263,19 +232,23 @@ def crypto_failover(op, phase, error):
             why = 'it is limiting requests'
         elif isinstance(error, garlic.Unavailable):
             why = 'it is down or overloaded (HTTP %s)' % error.status
+        elif isinstance(error, garlic.NotSignedIn):
+            why = 'not signed in'
+        elif isinstance(error, garlic.KeyDisabled):
+            why = 'key refused (HTTP %s)' % error.status
         else:
             why = 'no answer from it'
-        log("GarlicSaves couldn't %s this save (%s), so %s is doing it" % (op, why, service))
+        log("Primary backend couldn't %s this save (%s), failing over to %s" % (op, why, service))
     elif phase == 'done':
         log('%s: %s finished' % (service, op))
-        if W.fallback is BACKUP:                # only a step it really did: the page says so (state.job.backup)
-            with LOCK:
-                if JOB.get('status') == 'running' and op not in JOB.setdefault('backup', []):
-                    JOB['backup'].append(op)
+        with LOCK:
+            if JOB.get('status') == 'running' and op not in JOB.setdefault('backup', []):
+                JOB['backup'].append(op)
+                JOB['backendUsed'] = service
     elif phase == 'resume':
-        log('Waiting for GarlicSaves to %s it instead' % op)
+        log('Waiting for primary backend to %s it instead' % op)
     elif phase == 'superseded':
-        log("GarlicSaves finished the %s first, so %s's try was stopped and not used" % (op, service))
+        log("Primary finished the %s first, so %s's try was stopped and not used" % (op, service))
     elif isinstance(refused, DamagedCopy):
         log('%s sent back a damaged copy too (%s)' % (service, refused))
     elif refused is not None:
@@ -284,50 +257,108 @@ def crypto_failover(op, phase, error):
         log("%s couldn't %s it either: %s" % (service, op, str(error)[:200]))
 
 
-BACKUP = _backup_service() if _CRYPTO_FALLBACK is None else None
-_FALLBACK = _CRYPTO_FALLBACK or BACKUP
-W = (garlic.FailoverGarlic(G, _FALLBACK, allowed=backup_on if _FALLBACK is BACKUP else None, notify=crypto_failover,
-                           prefer_fallback=(_FALLBACK is BACKUP))
-     if _FALLBACK is not None else G)
+BACKUP = None
+BACKENDS_RT = None
+W = G
+
+
+def rebuild_backends():
+    """Rebuild the live PS5 crypto + transfer-key backend chain from CFG and G (hot-reloaded, zero restart)."""
+    global BACKENDS_RT, LOCAL_WORKER, _CRYPTO_FALLBACK, W
+    rt = backends.build_runtime(CFG, G, codec_keys=_codec_keys(), proxy=CFG.get('proxy') or '', notify=crypto_failover)
+    BACKENDS_RT = rt
+    LOCAL_WORKER = rt['key_fallback']
+    _CRYPTO_FALLBACK = (rt['local_worker'] if rt['has_codec_keys'] and rt['local_worker'] is not None else None) or rt['secondary']
+    W = rt['crypto']
+    r = RELAY.get('r') if 'RELAY' in globals() else None
+    if r is not None:
+        r.local = rt['key_fallback']
+        r.prefer_local = rt['prefer_local']
+    return rt
+
+
+def _alt_crypto_ready():
+    """Whether a non-GarlicSaves crypto backend (Local PS5 with codec keys, or Secondary Backup Provider) is enabled."""
+    rt = BACKENDS_RT
+    if not rt:
+        return False
+    return bool((rt['local_worker'] is not None and rt['has_codec_keys']) or rt['secondary'] is not None)
+
+
+def has_crypto_backend():
+    """Whether at least one PS5 save decrypt/encrypt/resign backend is configured right now."""
+    return bool(G.key) or _alt_crypto_ready()
+
+
+def has_key_backend():
+    """Whether at least one PS5 transfer-key (ppr_derive) backend is configured right now."""
+    rt = BACKENDS_RT
+    return bool(G.key) or bool(rt and rt['key_fallback'] is not None)
+
+
+def backend_state():
+    """Sanitized multi-backend failover status for /api/state and /api/backend/settings (zero secrets)."""
+    rt = backends.build_runtime(CFG, G, codec_keys=_codec_keys(), proxy=CFG.get('proxy') or '', notify=crypto_failover)
+    return backends.public_state(rt, ACCOUNT.get('signin'))
+
+
+def set_backend_settings(body):
+    """Validate, persist, and hot-reload multi-backend failover settings in config.json."""
+    with LOCK:
+        if JOB['status'] == 'running':
+            raise Fail('busy')
+    cur = backends.read_config(CFG)
+    merged = backends.merge_settings(cur, body)
+    save_config(remove=('worker',), **{backends.SETTING: merged})
+    rebuild_backends()
+    return public_state()
+
+
+def set_garlic_api_key(raw_key, label=''):
+    """Store (or clear when '') a user's own GarlicSaves Donor/Worker API key (gsp_...) in config.json (mode 600)."""
+    if raw_key is None:
+        raise ValueError('key must be provided')
+    if not isinstance(raw_key, str):
+        raise ValueError('key must be text')
+    k = raw_key.strip()
+    if k == '':
+        sign_out()
+        return public_state()
+    if not garlic.valid_key(k):
+        raise ValueError('Invalid GarlicSaves API key format (expected e.g. gsp_... without spaces)')
+    with LOCK:
+        if JOB['status'] == 'running':
+            raise Fail('busy')
+        signin_cancel()
+        prev = ACCOUNT.get('signin') or {}
+        inst = prev.get('installation') or str(__import__('uuid').uuid4())
+        uname = garlic.clean_username(label) or 'Priority Donor Key'
+        save_config(**{SIGNED_IN: {'workerKey': k, 'installationId': inst, 'username': uname, 'authKind': 'apikey'}})
+        ACCOUNT['signin'] = {'key': k, 'installation': inst, 'username': uname, 'authKind': 'apikey'}
+        G.key = DEV_KEY or k
+        SIGNIN.update(status='idle', code=None, link=None, until=None, error=None, http=None)
+    rebuild_backends()
+    return public_state()
 
 
 def relay_active():
-    """Whether Vice Custom's priority relay at vicecustom.net is available and enabled (default primary backend; no
-    GarlicSaves sign-in required)."""
-    return BACKUP is not None and backup_on()
-
-
-RELAY_STATUS_CACHE = {'at': 0.0, 'info': None}
-
-
-def relay_status_cached(force=False):
-    """Cached live Priority Relay slot telemetry ({state, active, capacity}) for /api/garlic-queue."""
-    if not relay_active() or not hasattr(BACKUP, 'status_info'):
-        return None
-    now = time.monotonic()
-    ttl = 4.0 if force else 15.0
-    if RELAY_STATUS_CACHE['info'] is not None and now - RELAY_STATUS_CACHE['at'] < ttl:
-        return dict(RELAY_STATUS_CACHE['info'])
-    info = BACKUP.status_info()
-    if info is not None:
-        RELAY_STATUS_CACHE['at'] = now
-        RELAY_STATUS_CACHE['info'] = info
-        return dict(info)
-    return dict(RELAY_STATUS_CACHE['info']) if RELAY_STATUS_CACHE['info'] is not None else None
+    """Retired shared Priority Relay (always False; users use their own GarlicSaves account or local/secondary failback)."""
+    return False
 
 
 def backup_state():
-    """state.backupService for the page (docs/API.md): whether this build has Vice Custom's priority relay, whether the
-    user has it turned on, and whether it is acting as the primary default (no GarlicSaves sign-in needed)."""
-    return {'available': BACKUP is not None, 'on': backup_on(), 'primary': relay_active()}
+    """Legacy state.backupService (kept false for backwards compatibility; see state.backends for failover config)."""
+    return {'available': False, 'on': False, 'primary': False}
 
 
 def backend_reachable():
-    """Whether a download or a decrypt can go ahead: Vice Custom's priority relay (when active), GarlicSaves, or a
-    worker on the user's own console."""
-    if relay_active() and BACKUP.status() not in ('down', 'off', 'unknown'):
-        return True
+    """Whether at least one configured PS5 backend (GarlicSaves, Local PS5 Worker, or Secondary Provider) answers."""
+    if hasattr(W, 'reachable'):
+        return W.reachable()
     return G.reachable() or (_CRYPTO_FALLBACK is not None and _CRYPTO_FALLBACK.reachable())
+
+
+rebuild_backends()
 
 
 def write_private(path, text):
@@ -395,15 +426,19 @@ def load_signin():
     except (OSError, ValueError):
         cfg = {}
     a = stored_signin(cfg)
-    if a and os.name != 'nt':
+    bcfg = backends.read_config(cfg)
+    if (a or bcfg['secondary']['apiKey']) and os.name != 'nt':
         try:
             if path.stat().st_mode & 0o077:
                 os.chmod(str(path), 0o600)
         except OSError:
             pass
     with LOCK:
+        if isinstance(cfg, dict) and backends.SETTING in cfg:
+            CFG[backends.SETTING] = cfg[backends.SETTING]
         ACCOUNT['signin'] = a
         G.key = DEV_KEY or (a or {}).get('key')
+    rebuild_backends()
     return a
 
 
@@ -475,9 +510,8 @@ def log_traceback(e):
 
 
 def key_backup_allowed():
-    """Whether the key relay may ask its fallback (1.52.0): a worker on the user's own console always; Vice Custom's
-    priority relay at vicecustom.net only while the user lets the backup service step in (backup_on)."""
-    return getattr(LOCAL_WORKER, 'SERVICE', '') not in ('the Vice Custom relay', 'the Save Garage relay') or backup_on()
+    """Whether the user-configured Local PS5 Worker / Secondary Provider may serve transfer keys."""
+    return LOCAL_WORKER is not None
 
 
 def key_progress(info):
@@ -491,10 +525,10 @@ def key_progress(info):
 
 def relay():
     if RELAY['r'] is None:
-        prefer = getattr(LOCAL_WORKER, 'SERVICE', '') == 'the Vice Custom relay'
-        RELAY['r'] = garlic.OracleRelay(G, key_line, wait=KEY_WAIT, local=LOCAL_WORKER,
+        rt = BACKENDS_RT or rebuild_backends()
+        RELAY['r'] = garlic.OracleRelay(G, key_line, wait=KEY_WAIT, local=rt['key_fallback'],
                                         local_allowed=key_backup_allowed, on_key_progress=key_progress,
-                                        prefer_local=prefer)
+                                        prefer_local=rt['prefer_local'])
     return RELAY['r']
 
 
@@ -935,9 +969,11 @@ def keep_signin(got):
     """Store a new sign-in in config.json (mode 600) and use its key from now on."""
     with LOCK:
         save_config(**{SIGNED_IN: {'workerKey': got['worker_key'], 'installationId': got['installation_id'],
-                                   'username': got['username']}})
-        ACCOUNT['signin'] = {'key': got['worker_key'], 'installation': got['installation_id'], 'username': got['username']}
+                                   'username': got['username'], 'authKind': 'oauth'}})
+        ACCOUNT['signin'] = {'key': got['worker_key'], 'installation': got['installation_id'],
+                             'username': got['username'], 'authKind': 'oauth'}
         G.key = DEV_KEY or got['worker_key']
+    rebuild_backends()
 
 
 def signin_cancel():
@@ -958,15 +994,18 @@ def sign_out():
         ACCOUNT['signin'] = None
         G.key = DEV_KEY
         SIGNIN.update(status='idle', error=None, http=None)
+    rebuild_backends()
 
 
 def garlic_state():
-    """state.garlic for the page (docs/API.md): whether Save Garage is signed in to GarlicSaves, and how a sign-in is
-    going. Never the key."""
+    """state.garlic for the page (docs/API.md): whether Vice Custom is signed in to GarlicSaves, and how a sign-in is
+    going. Never the full key."""
     with LOCK:
         a, s = ACCOUNT['signin'], dict(SIGNIN)
     waiting = s['status'] == 'waiting'
     return {'signedIn': bool(G.key), 'username': (a['username'] or None) if a and not DEV_KEY else None, 'stored': bool(a),
+            'authKind': (a.get('authKind') or 'oauth') if a and not DEV_KEY else None,
+            'keyHint': backends.mask_key(a['key']) if a and not DEV_KEY else '',
             'devKey': bool(DEV_KEY), 'refused': G.refused(),
             'signin': {'status': s['status'], 'code': s['code'] if waiting else None, 'link': s['link'] if waiting else None,
                        'expiresIn': max(0, math.ceil(s['until'] - time.monotonic())) if waiting and s['until'] else None,
@@ -995,7 +1034,7 @@ def failover_state():
     kind = 'relay' if getattr(LOCAL_WORKER, 'SERVICE', '') in ('the Vice Custom relay', 'the Save Garage relay') else 'worker'
     out = {'worker': True, 'kind': kind, 'localKeys': getattr(r, 'local_keys', 0) if r else 0,
            'garlic': garlic_health(), 'host': (CFG.get('worker') or {}).get('host') if kind == 'worker' else None}
-    if isinstance(W, garlic.FailoverGarlic):            # decrypt/encrypt/resign the worker did because GarlicSaves couldn't
+    if isinstance(W, (garlic.FailoverGarlic, backends.ChainCrypto)):
         out['saveJobs'] = dict(W.failovers)
     return out
 
@@ -3366,7 +3405,7 @@ def crypto_kw(key, op, check=None):
                 'position': info.get('position'), 'eta': info.get('eta'), 'since': since}
     kw = {}
     fn = getattr(getattr(W, op, None), '__func__', None)     # only W's own job methods take these (not a stand-in)
-    if isinstance(W, garlic.FailoverGarlic) and fn is getattr(garlic.FailoverGarlic, op):
+    if isinstance(W, (garlic.FailoverGarlic, backends.ChainCrypto)) and fn is getattr(type(W), op):
         kw['on_progress'] = tell
         if check is not None:
             kw['check'] = check
@@ -4426,6 +4465,7 @@ def public_state(polling=False):
         s['garlicHealth'] = garlic_health()
         s['encryptedCrypto'] = enc_crypto_ready()      # an encrypted PS5 save can be opened and exported (sign-in or worker)
         s['backupService'] = backup_state()
+        s['backends'] = backend_state()
         s['streamerMode'] = streamer_state()
         s['recentSavesCount'] = len(recentsaves.list_entries(DATA))
         fo = failover_state()
@@ -4500,6 +4540,7 @@ def xbox_install_keys(data):
     keys = xboxsave.parse_keys(data)
     xbox_dir().mkdir(parents=True, exist_ok=True)
     write_private(xbox_dir() / 'keys.json', xboxsave.keys_json(keys))
+    rebuild_backends()
 
 
 def xbox_fetch_keys():
@@ -4943,18 +4984,15 @@ def enc_root():
 
 
 def enc_crypto_ready():
-    """Whether an encrypted save can be decrypted and encrypted now: Vice Custom's priority relay, a GarlicSaves
-    sign-in, or a local worker that does the save crypto. state.encryptedCrypto for the page."""
-    return relay_active() or bool(G.key) or _CRYPTO_FALLBACK is not None
+    """Whether an encrypted save can be decrypted and encrypted now: a GarlicSaves sign-in, a local PS5 worker with
+    GTA VI save keys, or a secondary backup provider."""
+    return has_crypto_backend()
 
 
 def enc_backend():
-    """What decrypts and encrypts an encrypted save: W when the priority relay is active or the user signed in to
-    GarlicSaves, else the local worker on its own, else Fail('not_signed_in')."""
-    if relay_active() or G.key:
+    """What decrypts and encrypts an encrypted save: W when any crypto backend is configured, else Fail('not_signed_in')."""
+    if has_crypto_backend():
         return W
-    if _CRYPTO_FALLBACK is not None:
-        return _CRYPTO_FALLBACK
     raise Fail('not_signed_in')
 
 
@@ -5303,6 +5341,7 @@ class H(BaseHTTPRequestHandler):
                         raise Fail('bad_request')
                     if body.get('forget') is True:
                         (xbox_dir() / 'keys.json').unlink(missing_ok=True)
+                        rebuild_backends()
                     elif body.get('fetch') is True:
                         xbox_fetch_keys()
                     else:
@@ -5471,13 +5510,12 @@ class H(BaseHTTPRequestHandler):
             return self._send(200, {'pending': pending_decrypt_public()})
         if path == '/api/firewall':                    # Windows only: the inbound rules pairing needs, the network profile, third-party firewalls (read only)
             return self._send(200, winfirewall.status(PY))
-        if path == '/api/garlic-queue':                # public GarlicSaves queue & Priority Relay telemetry (cached 15s)
+        if path == '/api/garlic-queue':                # public GarlicSaves queue telemetry (cached 15s)
             force = parse_qs(url.query).get('force') == ['1']
             out = G.queue_stats(force=force)
-            if relay_active():
-                rinfo = relay_status_cached(force=force)
-                out['relay'] = dict(rinfo, primary=True) if rinfo else {'primary': True, 'state': 'idle', 'active': 0, 'capacity': 18}
             return self._send(200, out)
+        if path == '/api/backend/settings':            # sanitized PS5 failover backend settings & chain (no secrets)
+            return self._send(200, backend_state())
         if path == '/api/update/notes':                # the latest release's notes, as plain text, for the update prompt
             return self._send(200, UPDATER.notes())
         if path == '/api/state':
@@ -5820,7 +5858,7 @@ class H(BaseHTTPRequestHandler):
             if urlsplit(self.path).path == '/api/recover-slot':
                 if STATE.get('localEdit'):
                     raise Fail('selection_changed')
-                if not G.key and not relay_active():
+                if not has_crypto_backend():
                     raise Fail('not_signed_in')
                 if self.headers.get_content_type() != 'application/octet-stream' or not 0 < n <= MAX_RECOVERY:
                     raise Fail('invalid_recovery_file')
@@ -6029,7 +6067,7 @@ class H(BaseHTTPRequestHandler):
                 _select_console(c)
                 return self._send(200, {'found': True, 'state': public_state()})
             if path == '/api/network':
-                ok = (relay_active() and BACKUP.status() not in ('down', 'off', 'unknown')) or G.reachable()
+                ok = backend_reachable()
                 with LOCK:
                     STATE['network'] = {'ok': ok, 'proxy': bool(G.proxy)}
                 return self._send(200, STATE['network'])
@@ -6045,15 +6083,16 @@ class H(BaseHTTPRequestHandler):
             if path == '/api/pair/settings':           # {"remember": false} keeps pairings for this session only
                 set_remember_pairing(body.get('remember'))
                 return self._send(200, public_state())
-            if path == '/api/backup/settings':         # {"on": false} keeps Save Garage's backup service from stepping in
-                on = body.get('on')
-                if not isinstance(on, bool):
-                    raise ValueError('on must be true or false')
-                if on:
-                    save_config(remove=(BACKUP_SETTING,))      # on is the default: nothing to keep
-                else:
-                    save_config(**{BACKUP_SETTING: False})
+            if path == '/api/backup/settings':         # legacy toggle kept as no-op (shared Priority Relay retired)
+                if not isinstance(body.get('on'), bool):
+                    return self._send(400, {'error': 'bad_request'})
                 return self._send(200, backup_state())
+            if path == '/api/backend/settings':        # configure primary & failback PS5 backends (hot-reloaded)
+                return self._send(200, set_backend_settings(body))
+            if path == '/api/backend/garlic-key':      # set or clear user's own GarlicSaves Donor/Worker API key
+                return self._send(200, set_garlic_api_key(body.get('key'), body.get('label') or ''))
+            if path == '/api/backend/test':            # live probe of GarlicSaves, Local PS5 Worker, or Secondary server
+                return self._send(200, backends.test_backend(body.get('kind'), body, CFG, G, codec_keys_ok=_codec_keys() is not None))
             if path == '/api/streamer/settings':       # {"on": bool, "blurNude": bool, "blurIp": bool}
                 return self._send(200, set_streamer_mode(body))
             if path == '/api/update/check':            # check GitHub for a new version now
@@ -6106,7 +6145,7 @@ class H(BaseHTTPRequestHandler):
             if path == '/api/pair/forget':
                 forget_pairing()
                 return self._send(200, public_state())
-            if not STATE.get('localEdit') and path in NEEDS_SIGNIN and not G.key and not relay_active():
+            if not STATE.get('localEdit') and path in NEEDS_SIGNIN and not (has_key_backend() if path == '/api/pair' else has_crypto_backend()):
                 raise Fail('not_signed_in')
             if path == '/api/pair':
                 return self._send(200, {'job': start_job('pair', job_pair)})

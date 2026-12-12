@@ -309,15 +309,19 @@ vc_render_head([
           <div class="vc-stat-sub"><span class="vc-dot" style="display:inline-block;margin-right:6px;vertical-align:middle;"></span><span id="vc-live-discord-online"><?= (int)($discord['online'] ?? 0) ?> online right now</span></div>
         </div>
         <div class="vc-stat-tile">
-          <div class="vc-stat-k">Priority Relay · Live</div>
+          <div class="vc-stat-k">GarlicSaves · Live</div>
           <div class="vc-stat-v" style="font-size:1.18rem;padding-top:4px;" id="vc-live-garlic">
-            <?= (int)$relayLive['active'] ?> / <?= (int)$relayLive['capacity'] ?> active<?php if ((int)$relayLive['active_keys'] > 0): ?> &middot; <?= (int)$relayLive['active_keys'] ?> key<?= (int)$relayLive['active_keys'] === 1 ? '' : 's' ?><?php else: ?> &middot; <?= $relayLive['state'] === 'idle' ? 'Ready' : ucfirst((string)$relayLive['state']) ?><?php endif; ?>
+            <?php if (!empty($garlic['ok'])): ?>
+              <?= (int)$garlic['workers_online'] ?> workers &middot; <?= (int)$garlic['queued'] ?> queued
+            <?php else: ?>
+              Own Account + Fallbacks
+            <?php endif; ?>
           </div>
           <div class="vc-stat-sub" id="vc-live-garlic-sub">
             <?php if (!empty($garlic['ok'])): ?>
-              Priority Q: <?= (int)$garlic['priority_queued'] ?> &middot; Free Q: <?= (int)$garlic['free_queued'] ?> bypassed
+              Free Q: <?= (int)$garlic['free_queued'] ?> &middot; Priority Q: <?= (int)$garlic['priority_queued'] ?> &middot; Local PS5 ready
             <?php else: ?>
-              40 concurrent slots &middot; Unlimited PPR
+              GarlicSaves &middot; Local PS5 &middot; Backup server
             <?php endif; ?>
           </div>
         </div>
@@ -1005,8 +1009,8 @@ vc_render_head([
           <p>Yes! Download the <strong>macOS Universal ZIP</strong> (Apple Silicon M1-M4 &amp; Intel, with signed auto-updates) or Apple Silicon <code>.dmg</code>, or the self-contained <strong>Linux x64 / Steam Deck</strong> <code>.tar.gz</code> bundle from <a href="/releases.php">Downloads &amp; Releases</a>. PS5 Wi-Fi transfers and local Xbox/VIctory/Whiplash/JSAV editing work across Windows, macOS, and Linux (Xbox Cloud sync requires Windows' Xbox app).</p>
         </details>
         <details>
-          <summary>How does Vice Custom's Priority Relay work, and where do my saves go?</summary>
-          <p><code>vicecustom.net/relay</code> is a lightweight PHP relay that forwards PS5 save decrypt/encrypt/resign and PPR transfer-key requests (including your save file and PSN Account ID) over HTTPS to <strong>GarlicSaves' paid Service API</strong> using Vice Custom's pooled Service API keys (40 concurrent save slots + unlimited PPR), so you don't need your own GarlicSaves sign-in. Save files are forwarded transiently and are never stored on <code>vicecustom.net</code>. You can turn the Priority Relay off anytime under <strong>Sign in &rarr; Advanced options</strong> in the app to talk directly to GarlicSaves with your own account or use your own LAN jailbroken PS5.</p>
+          <summary>How does PS5 save decrypting work, and what if GarlicSaves is busy or down?</summary>
+          <p>Vice Custom connects directly from your computer to <strong>your own GarlicSaves account</strong> (free OAuth sign-in or your $5/mo Priority Donor API key) — your saves never pass through <code>vicecustom.net</code>. Under <strong>Sign in &amp; Save Backend</strong>, you can also configure automatic failback to a <strong>Local Exploited PS5 Worker</strong> (<code>garlic-local-worker.elf</code> on your LAN, ports 9022/9023) or a <strong>Secondary Backup Provider</strong> (any GarlicSaves-compatible server URL), so Vice Custom stays usable even during GarlicSaves outages.</p>
         </details>
         <details>
           <summary>Is Vice Custom open source and safe to use?</summary>
