@@ -15,7 +15,6 @@ function vc_indexnow_urls(): array
         VC_BASE_URL . '/ps5-gta-6-save-editor',
         VC_BASE_URL . '/xbox-gta-6-save-editor',
         VC_BASE_URL . '/releases.php',
-        VC_BASE_URL . '/compare.php',
         VC_BASE_URL . '/support.php',
     ];
 }

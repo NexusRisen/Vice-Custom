@@ -75,14 +75,6 @@ $pages = [
         ],
     ],
     [
-        'loc' => VC_BASE_URL . '/compare.php',
-        'changefreq' => 'weekly',
-        'priority' => '0.88',
-        'images' => [
-            ['loc' => VC_BASE_URL . '/assets/screens/splash-loader.png', 'title' => 'Vice Custom Desktop App vs Save Garage Comparison'],
-        ],
-    ],
-    [
         'loc' => VC_BASE_URL . '/support.php',
         'changefreq' => 'weekly',
         'priority' => '0.80',

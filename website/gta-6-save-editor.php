@@ -261,7 +261,7 @@ vc_render_head([
         </details>
         <details>
           <summary>How is Vice Custom related to Save Garage?</summary>
-          <p>Vice Custom is an independent modified version of NotHGM's open-source Save Garage under GNU GPL v3. See the full <a href="/compare.php">Vice Custom vs Save Garage comparison</a> to see everything Vice Custom adds.</p>
+          <p>Vice Custom is an independent modified version of NotHGM's open-source Save Garage under GNU GPL v3. It is maintained by NexusRisen and is not made, checked, or supported by NotHGM.</p>
         </details>
       </div>
     </div>

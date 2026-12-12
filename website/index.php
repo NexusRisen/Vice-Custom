@@ -385,13 +385,13 @@ vc_render_head([
           <span class="vc-guide-link">Open Xbox &amp; PC guide &rarr;</span>
         </a>
 
-        <a class="vc-guide-card" href="/compare.php">
+        <a class="vc-guide-card" href="/showcase">
           <div>
-            <span class="vc-pill gold">Why Switch</span>
-            <h3>Vice Custom vs Save Garage</h3>
-            <p>Compare Vice Custom and Save Garage side by side: UI layout, Streamer Mode, dated Recent Saves, Priority Relay routing, and platform builds.</p>
+            <span class="vc-pill gold">Share Codes</span>
+            <h3>Community Showcase</h3>
+            <p>Browse and import Lucia &amp; Jason outfits (<code>VO-</code>), modded garage cars (<code>VV-</code>), and Creator profiles (<code>VC-</code>) straight into your save.</p>
           </div>
-          <span class="vc-guide-link">Compare side-by-side &rarr;</span>
+          <span class="vc-guide-link">Open Showcase &rarr;</span>
         </a>
       </div>
     </div>
@@ -739,96 +739,8 @@ vc_render_head([
       </div>
     </div>
   </section>
-  <section class="vc-section" id="compare">
-    <div class="vc-wrap">
-      <div class="vc-sec-head center vc-reveal">
-        <div class="vc-kicker gold">Side-by-side</div>
-        <h2>Vice Custom vs Save Garage</h2>
-        <p>Vice Custom started from NotHGM's open-source Save Garage under GNU GPL v3, and changes some of its layout and workflow. Save Garage itself already ships desktop apps for Windows and macOS, a Linux build, and has its own Discord.</p>
-      </div>
-
-      <div class="vc-compare-wrap vc-reveal">
-        <table class="vc-compare-table">
-          <thead>
-            <tr>
-              <th>Feature</th>
-              <th class="col-vc">Vice Custom v<?= vc_e($version) ?></th>
-              <th>Original Save Garage</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><strong>How it runs</strong></td>
-              <td class="col-vc"><span class="vc-badge-yes">&#10003; Real Windows .EXE app + animated startup</span></td>
-              <td class="vc-badge-yes">&#10003; Desktop app in its own window (Windows, macOS), or a zip that opens in your browser</td>
-            </tr>
-            <tr>
-              <td><strong>Installation</strong></td>
-              <td class="col-vc"><span class="vc-badge-yes">&#10003; Windows Setup.exe + Portable ZIP</span></td>
-              <td class="vc-badge-yes">&#10003; Windows installer, macOS .dmg notarised by Apple, or a zip</td>
-            </tr>
-            <tr>
-              <td><strong>PS5 / Xbox Switcher</strong></td>
-              <td class="col-vc"><span class="vc-badge-yes">&#10003; 1-click PS5 | Xbox toggle in the top bar</span></td>
-              <td class="vc-badge-yes">&#10003; PS5 or Xbox Series X|S, chosen on the first step</td>
-            </tr>
-            <tr>
-              <td><strong>macOS &amp; Linux (openSUSE)</strong></td>
-              <td class="col-vc"><span class="vc-badge-yes">&#10003; macOS Universal ZIP + Apple Silicon DMG, Linux glibc 2.31+ tar.gz</span></td>
-              <td class="vc-badge-yes">&#10003; macOS desktop app (.dmg) or zip, Linux x64 tar.gz</td>
-            </tr>
-            <tr>
-              <td><strong>WAiNK Magazine Styles</strong></td>
-              <td class="col-vc"><span class="vc-badge-yes">&#10003; Unlock all 28 magazine beards, hair &amp; makeup</span></td>
-              <td class="vc-badge-yes">&#10003; Magazine styles for Lucia and Jason in Completion</td>
-            </tr>
-            <tr>
-              <td><strong>Save File &amp; Dated Archive</strong></td>
-              <td class="col-vc"><span class="vc-badge-yes">&#10003; Persistent Save button + dated Recent Saves &amp; Downloads</span></td>
-              <td class="vc-badge-yes">&#10003; A dated backup of every save before it is changed</td>
-            </tr>
-            <tr>
-              <td><strong>Streamer Mode (Desktop App)</strong></td>
-              <td class="col-vc"><span class="vc-badge-yes">&#10003; Blurs undressed 3D models &amp; PSN/Xbox IPs in Windows app</span></td>
-              <td class="vc-badge-no">Not included</td>
-            </tr>
-            <tr>
-              <td><strong>GarlicSaves Queue Visibility</strong></td>
-              <td class="col-vc"><span class="vc-badge-yes">&#10003; Live queue/worker count + up to 5 min wait</span></td>
-              <td class="vc-badge-yes">&#10003; Live GarlicSaves worker count and queue status, waits in the queue as long as you choose</td>
-            </tr>
-            <tr>
-              <td><strong>PS5 Priority Relay</strong></td>
-              <td class="col-vc"><span class="vc-badge-yes">&#10003; Vice Custom Priority Relay (routes saves &amp; PSN IDs via Vice Custom's paid GarlicSaves Service API pool: 40 slots + unlimited PPR; never stored)</span></td>
-              <td class="vc-badge-yes">&#10003; Save Garage backup service &amp; community PS5 pool</td>
-            </tr>
-            <tr>
-              <td><strong>Windows Firewall Setup</strong></td>
-              <td class="col-vc"><span class="vc-badge-yes">&#10003; Works on standard accounts + 1-click fix</span></td>
-              <td class="vc-badge-yes">&#10003; Reads the rules, names blocking rules and other firewalls, adds the rules in one click</td>
-            </tr>
-            <tr>
-              <td><strong>Signed Auto-Updates</strong></td>
-              <td class="col-vc"><span class="vc-badge-yes">&#10003; Ed25519 signed in-app updater</span></td>
-              <td class="vc-badge-yes">&#10003; Signed updates</td>
-            </tr>
-            <tr>
-              <td><strong>Where to get help</strong></td>
-              <td class="col-vc"><span class="vc-badge-yes">&#10003; Discord community (discord.gg/vicecustom)</span></td>
-              <td class="vc-badge-yes">&#10003; Discord (discord.gg/savegarage)</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <div style="text-align:center;margin-top:26px;" class="vc-reveal">
-        <a class="vc-btn vc-btn-lagoon" href="/compare.php">See full comparison &amp; switching guide</a>
-      </div>
-    </div>
-  </section>
-
   <!-- ==================== LIVE GITHUB RELEASES & CHANGELOG ==================== -->
-  <section class="vc-section vc-section-alt" id="releases">
+  <section class="vc-section" id="releases">
     <div class="vc-wrap">
       <div class="vc-sec-head vc-reveal">
         <div class="vc-kicker">Straight from GitHub</div>

@@ -124,7 +124,6 @@ function vc_render_head(array $opts = []): void
         <a href="/showcase" class="<?= $active === 'showcase' ? 'active' : '' ?>">Showcase</a>
         <a href="/gta-6-save-editor" class="<?= $active === 'guides' ? 'active' : '' ?>">Guides</a>
         <a href="/releases.php" class="<?= $active === 'releases' ? 'active' : '' ?>">Releases</a>
-        <a href="/compare.php" class="<?= $active === 'compare' ? 'active' : '' ?>">vs Save Garage</a>
         <a href="/support.php" class="<?= $active === 'support' ? 'active' : '' ?>">Support</a>
         <div class="vc-drawer-extras">
           <a class="vc-btn vc-btn-sm vc-btn-glass" href="/ps5-gta-6-save-editor">PS5 Save Editor Guide</a>
@@ -204,7 +203,6 @@ function vc_render_footer(array $gh = [], string $active = ''): void
         $active = match ($script) {
             'showcase.php' => 'showcase',
             'releases.php' => 'releases',
-            'compare.php'  => 'compare',
             'support.php'  => 'support',
             'gta-6-save-editor.php', 'ps5-gta-6-save-editor.php', 'xbox-gta-6-save-editor.php' => 'guides',
             default        => 'home',
@@ -250,7 +248,6 @@ function vc_render_footer(array $gh = [], string $active = ''): void
           <ul>
             <li><a href="/ps5-gta-6-save-editor">PS5 GTA 6 Save Editor Guide</a></li>
             <li><a href="/xbox-gta-6-save-editor">Xbox Series &amp; PC Save Editor</a></li>
-            <li><a href="/compare.php">Vice Custom vs Save Garage</a></li>
             <li><a href="/support.php">PS5 Fixes &amp; Troubleshooting</a></li>
             <li><a href="/sitemap.xml">XML Sitemap</a></li>
           </ul>
