@@ -32,7 +32,7 @@ const VC_RELAY_MAX_UPLOAD  = 64 * 1024 * 1024; // 64 MiB hard cap
 const VC_RELAY_RL_DIR      = VC_CACHE_DIR . DIRECTORY_SEPARATOR . 'relay_rl';
 const VC_RELAY_TMP_DIR     = VC_CACHE_DIR . DIRECTORY_SEPARATOR . 'relay_tmp';
 
-$VC_RELAY_METRIC = ['op' => null, 'start' => microtime(true), 'bytes' => 0, 'ver' => '', 'done' => false];
+$VC_RELAY_METRIC = ['op' => null, 'pool' => '', 'start' => microtime(true), 'bytes' => 0, 'ver' => '', 'done' => false];
 
 header('Cache-Control: no-store, no-cache, must-revalidate');
 header('X-LiteSpeed-Cache-Control: no-cache');
@@ -82,6 +82,7 @@ function vc_relay_record_metric(int $status, string $code = ''): void
     $entry = [
         'ts' => time(),
         'op' => $op,
+        'pool' => substr(preg_replace('/[^0-9A-Za-z._-]/', '', (string)($VC_RELAY_METRIC['pool'] ?? '')), 0, 24),
         'ok' => $ok,
         'status' => $status,
         'code' => $ok ? 'ok' : substr(preg_replace('/[^a-z0-9_]/i', '', $code), 0, 32),
@@ -168,13 +169,8 @@ function vc_relay_header(string $name): string
 
 function vc_relay_config(): array
 {
-    $enabled = defined('VC_RELAY_ENABLED') ? (bool)VC_RELAY_ENABLED : false;
-    $key = defined('VC_GARLIC_SERVICE_KEY')
-        ? trim((string)VC_GARLIC_SERVICE_KEY)
-        : trim((string)(getenv('VC_GARLIC_SERVICE_KEY') ?: ''));
-    $installId = defined('VC_GARLIC_INSTALLATION_ID')
-        ? trim((string)VC_GARLIC_INSTALLATION_ID)
-        : trim((string)(getenv('VC_GARLIC_INSTALLATION_ID') ?: ''));
+    $enabled = vc_relay_live_enabled();
+    $pool = vc_relay_pool_backends();
     $rawTokens = defined('VC_RELAY_TOKENS') && is_array(VC_RELAY_TOKENS) ? VC_RELAY_TOKENS : [];
     $tokens = [];
     foreach ($rawTokens as $t) {
@@ -183,11 +179,10 @@ function vc_relay_config(): array
             $tokens[] = $t;
         }
     }
-    $maxConc = defined('VC_RELAY_MAX_CONCURRENT') ? max(1, min(20, (int)VC_RELAY_MAX_CONCURRENT)) : 20;
+    $maxConc = vc_relay_live_max_concurrent();
     return [
-        'enabled' => ($enabled && $key !== '' && $installId !== '' && count($tokens) > 0 && function_exists('curl_init')),
-        'key' => $key,
-        'install_id' => $installId,
+        'enabled' => ($enabled && count($pool) > 0 && count($tokens) > 0 && function_exists('curl_init')),
+        'pool' => $pool,
         'tokens' => $tokens,
         'max_concurrent' => $maxConc,
     ];
@@ -267,24 +262,44 @@ function vc_relay_rate_limit(string $bucket, int $limit, int $windowSec): array
     return ['ok' => $ok, 'retry_after' => $retryAfter];
 }
 
-function vc_relay_acquire_slot(int $maxConc): ?array
+/**
+ * Acquire a free save slot from the least-loaded backend in $pool (random tie-break for even 50/50 balancing).
+ * Returns ['fp' => resource, 'slot' => int, 'backend' => array] or null if all slots are full.
+ */
+function vc_relay_acquire_pool_slot(array $pool, array $excludeIds = []): ?array
 {
     if (!is_dir(VC_RELAY_LOCK_DIR)) {
         @mkdir(VC_RELAY_LOCK_DIR, 0755, true);
     }
-    for ($i = 0; $i < $maxConc; $i++) {
-        $path = VC_RELAY_LOCK_DIR . DIRECTORY_SEPARATOR . sprintf('slot_%02d.lock', $i);
-        $fp = @fopen($path, 'c+');
-        if (!$fp) {
+    $ranked = [];
+    foreach ($pool as $be) {
+        if (in_array($be['id'], $excludeIds, true)) {
             continue;
         }
-        if (@flock($fp, LOCK_EX | LOCK_NB)) {
-            @ftruncate($fp, 0);
-            @fwrite($fp, (string)time());
-            @fflush($fp);
-            return ['fp' => $fp, 'slot' => $i];
+        $busy = count(vc_relay_live_slot_locks((int)$be['capacity'], (int)$be['slot_start']));
+        $ratio = $busy / max(1, (int)$be['capacity']);
+        $ranked[] = ['be' => $be, 'ratio' => $ratio, 'tie' => random_int(0, 999999)];
+    }
+    usort($ranked, static fn(array $a, array $b): int => ($a['ratio'] <=> $b['ratio']) ?: ($a['tie'] <=> $b['tie']));
+
+    foreach ($ranked as $item) {
+        $be = $item['be'];
+        $start = (int)$be['slot_start'];
+        $end = $start + (int)$be['capacity'];
+        for ($i = $start; $i < $end; $i++) {
+            $path = VC_RELAY_LOCK_DIR . DIRECTORY_SEPARATOR . sprintf('slot_%02d.lock', $i);
+            $fp = @fopen($path, 'c+');
+            if (!$fp) {
+                continue;
+            }
+            if (@flock($fp, LOCK_EX | LOCK_NB)) {
+                @ftruncate($fp, 0);
+                @fwrite($fp, (string)time());
+                @fflush($fp);
+                return ['fp' => $fp, 'slot' => $i, 'backend' => $be];
+            }
+            @fclose($fp);
         }
-        @fclose($fp);
     }
     return null;
 }
@@ -298,7 +313,7 @@ function vc_relay_release_slot($slot): void
     }
 }
 
-function vc_relay_inflight_start(string $id, string $kind, string $op, string $stage, int $bytes, string $ver, ?int $slot = null): ?array
+function vc_relay_inflight_start(string $id, string $kind, string $op, string $stage, int $bytes, string $ver, ?int $slot = null, string $poolLabel = ''): ?array
 {
     if (!is_dir(VC_RELAY_INFLIGHT_DIR)) {
         @mkdir(VC_RELAY_INFLIGHT_DIR, 0755, true);
@@ -315,6 +330,7 @@ function vc_relay_inflight_start(string $id, string $kind, string $op, string $s
         'id' => substr($id, 0, 12),
         'kind' => $kind,
         'op' => $op,
+        'pool' => substr(preg_replace('/[^0-9A-Za-z._-]/', '', $poolLabel), 0, 24),
         'slot' => $slot,
         'stage' => $stage,
         'started' => microtime(true),
@@ -328,7 +344,7 @@ function vc_relay_inflight_start(string $id, string $kind, string $op, string $s
     return ['fp' => $fp, 'path' => $path, 'meta' => $meta];
 }
 
-function vc_relay_inflight_stage(?array &$handle, string $stage, ?int $slot = null, ?int $bytes = null): void
+function vc_relay_inflight_stage(?array &$handle, string $stage, ?int $slot = null, ?int $bytes = null, ?string $poolLabel = null): void
 {
     if (!$handle || !is_resource($handle['fp'] ?? null)) {
         return;
@@ -339,6 +355,9 @@ function vc_relay_inflight_stage(?array &$handle, string $stage, ?int $slot = nu
     }
     if ($bytes !== null) {
         $handle['meta']['bytes'] = $bytes;
+    }
+    if ($poolLabel !== null) {
+        $handle['meta']['pool'] = substr(preg_replace('/[^0-9A-Za-z._-]/', '', $poolLabel), 0, 24);
     }
     @ftruncate($handle['fp'], 0);
     @rewind($handle['fp']);
@@ -529,7 +548,14 @@ if ($endpoint === 'keys') {
     }
 
     @set_time_limit(55);
-    $inflight = vc_relay_inflight_start('k_' . bin2hex(random_bytes(5)), 'keys', 'keys', 'deriving', 32, $VC_RELAY_METRIC['ver'], null);
+    $poolOrder = $cfg['pool'];
+    if (count($poolOrder) > 1) {
+        $startIdx = random_int(0, count($poolOrder) - 1);
+        $poolOrder = array_merge(array_slice($poolOrder, $startIdx), array_slice($poolOrder, 0, $startIdx));
+    }
+    $be = $poolOrder[0];
+    $VC_RELAY_METRIC['pool'] = $be['label'];
+    $inflight = vc_relay_inflight_start('k_' . bin2hex(random_bytes(5)), 'keys', 'keys', 'deriving', 32, $VC_RELAY_METRIC['ver'], null, $be['label']);
     register_shutdown_function(static function () use (&$inflight): void {
         vc_relay_inflight_end($inflight);
     });
@@ -537,18 +563,33 @@ if ($endpoint === 'keys') {
     $serverHex = bin2hex(substr($body, 16, 16));
 
     // GarlicSaves frequently executes ppr_derive synchronously inside POST /api/v1/jobs (returning 201 status=done),
-    // which can take 1-25s under load. Give the single POST up to 30s so 16-25s keys succeed on attempt 1.
-    $sub = vc_garlic_request('POST', '/api/v1/jobs', $cfg['key'], $cfg['install_id'], [
-        'operation' => 'ppr_derive',
-        'client_value' => $clientHex,
-        'server_value' => $serverHex,
-    ], 30);
+    // which can take 1-25s under load. Give the single POST up to 30s; if another pooled key exists and the first
+    // fails fast (429/502/503, not curl_28 timeout), automatically fail over to the next key.
+    $sub = null;
+    foreach ($poolOrder as $tryIdx => $cand) {
+        $be = $cand;
+        $VC_RELAY_METRIC['pool'] = $be['label'];
+        if ($tryIdx > 0) {
+            vc_relay_inflight_stage($inflight, 'deriving', null, null, $be['label']);
+        }
+        $sub = vc_garlic_request('POST', '/api/v1/jobs', $be['key'], $be['install_id'], [
+            'operation' => 'ppr_derive',
+            'client_value' => $clientHex,
+            'server_value' => $serverHex,
+        ], 30);
+        if ($sub['ok']) {
+            break;
+        }
+        if ($sub['error'] === 'curl_28' || !in_array($sub['code'], [429, 502, 503], true)) {
+            break;
+        }
+    }
 
     if ($sub['code'] === 429) {
         vc_relay_text(429, 'rate_limited', ['Retry-After' => (string)vc_garlic_retry_after($sub['headers'], 5)]);
     }
     if (!$sub['ok']) {
-        vc_relay_log_err('keys_submit_failed', ['code' => $sub['code'], 'err' => $sub['error']]);
+        vc_relay_log_err('keys_submit_failed', ['pool' => $be['label'], 'code' => $sub['code'], 'err' => $sub['error']]);
         vc_relay_text(503, 'unavailable');
     }
     $subJson = json_decode($sub['body'], true);
@@ -574,7 +615,7 @@ if ($endpoint === 'keys') {
         usleep($stepUs);
         $stepUs = min(1200000, (int)($stepUs * 1.35));
 
-        $poll = vc_garlic_request('GET', '/api/v1/jobs/' . rawurlencode($jobId), $cfg['key'], $cfg['install_id'], null, 10);
+        $poll = vc_garlic_request('GET', '/api/v1/jobs/' . rawurlencode($jobId), $be['key'], $be['install_id'], null, 10);
         if ($poll['code'] === 429) {
             vc_relay_text(429, 'rate_limited', ['Retry-After' => (string)vc_garlic_retry_after($poll['headers'], 5)]);
         }
@@ -592,12 +633,12 @@ if ($endpoint === 'keys') {
         }
     }
     if (!$done) {
-        vc_relay_log_err('keys_timeout', ['code' => 504]);
+        vc_relay_log_err('keys_timeout', ['pool' => $be['label'], 'code' => 504]);
         vc_relay_text(504, 'timeout');
     }
 
     vc_relay_inflight_stage($inflight, 'fetching');
-    $res = vc_garlic_request('GET', '/api/v1/jobs/' . rawurlencode($jobId) . '/result', $cfg['key'], $cfg['install_id'], null, 10);
+    $res = vc_garlic_request('GET', '/api/v1/jobs/' . rawurlencode($jobId) . '/result', $be['key'], $be['install_id'], null, 10);
     if (!$res['ok']) {
         vc_relay_text(502, 'bad_result');
     }
@@ -744,11 +785,13 @@ if ($endpoint === 'crypt') {
         vc_relay_text(429, 'rate_limited', ['Retry-After' => (string)min(60, max(5, $rl['retry_after']))]);
     }
 
-    $slotFp = vc_relay_acquire_slot($cfg['max_concurrent']);
+    $slotFp = vc_relay_acquire_pool_slot($cfg['pool']);
     if ($slotFp === null) {
         vc_relay_text(503, 'busy', ['Retry-After' => '5']);
     }
-    $inflight = vc_relay_inflight_start('s_' . $reqId, 'save', $op, 'submitting', $totalBytes, $VC_RELAY_METRIC['ver'], (int)$slotFp['slot']);
+    $be = $slotFp['backend'];
+    $VC_RELAY_METRIC['pool'] = $be['label'];
+    $inflight = vc_relay_inflight_start('s_' . $reqId, 'save', $op, 'submitting', $totalBytes, $VC_RELAY_METRIC['ver'], (int)$slotFp['slot'], $be['label']);
 
     if ($op === 'decrypt') {
         $fields = [
@@ -773,7 +816,19 @@ if ($endpoint === 'crypt') {
         ];
     }
 
-    $sub = vc_garlic_request('POST', '/api/v1/jobs', $cfg['key'], $cfg['install_id'], $fields, 60);
+    $sub = vc_garlic_request('POST', '/api/v1/jobs', $be['key'], $be['install_id'], $fields, 60);
+    // Automatic cross-key failover if this key hit 429/502/503 and another pooled backend has free slots
+    if (!$sub['ok'] && in_array($sub['code'], [429, 502, 503], true) && count($cfg['pool']) > 1) {
+        $altSlot = vc_relay_acquire_pool_slot($cfg['pool'], [$be['id']]);
+        if ($altSlot !== null) {
+            vc_relay_release_slot($slotFp);
+            $slotFp = $altSlot;
+            $be = $slotFp['backend'];
+            $VC_RELAY_METRIC['pool'] = $be['label'];
+            vc_relay_inflight_stage($inflight, 'submitting', (int)$slotFp['slot'], null, $be['label']);
+            $sub = vc_garlic_request('POST', '/api/v1/jobs', $be['key'], $be['install_id'], $fields, 60);
+        }
+    }
     @unlink($inPath); // input uploaded; remove immediately
 
     if ($sub['code'] === 429) {
@@ -783,14 +838,14 @@ if ($endpoint === 'crypt') {
         vc_relay_text(422, 'bad_save');
     }
     if (!$sub['ok']) {
-        vc_relay_log_err('crypt_submit_failed', ['op' => $op, 'code' => $sub['code'], 'err' => $sub['error'], 'bytes' => $totalBytes]);
+        vc_relay_log_err('crypt_submit_failed', ['pool' => $be['label'], 'op' => $op, 'code' => $sub['code'], 'err' => $sub['error'], 'bytes' => $totalBytes]);
         vc_relay_text(502, 'upstream_failed');
     }
 
     $subJson = json_decode($sub['body'], true);
     $jobId = is_array($subJson) ? trim((string)($subJson['job_id'] ?? '')) : '';
     if ($jobId === '' || !preg_match('/^[A-Za-z0-9_-]{4,128}$/', $jobId)) {
-        vc_relay_log_err('crypt_bad_jobid', ['op' => $op, 'code' => $sub['code']]);
+        vc_relay_log_err('crypt_bad_jobid', ['pool' => $be['label'], 'op' => $op, 'code' => $sub['code']]);
         vc_relay_text(502, 'bad_upstream');
     }
 
@@ -803,9 +858,6 @@ if ($endpoint === 'crypt') {
     if ($subSt === 'failed') {
         vc_relay_text(422, 'job_failed');
     }
-    if (!$done) {
-        vc_relay_inflight_stage($inflight, 'polling');
-    }
     while (!$done && microtime(true) < $deadline) {
         if (connection_aborted()) {
             exit;
@@ -814,7 +866,7 @@ if ($endpoint === 'crypt') {
         usleep((int)($sleepSec * 1000000));
         $waited += $sleepSec;
 
-        $poll = vc_garlic_request('GET', '/api/v1/jobs/' . rawurlencode($jobId), $cfg['key'], $cfg['install_id'], null, 15);
+        $poll = vc_garlic_request('GET', '/api/v1/jobs/' . rawurlencode($jobId), $be['key'], $be['install_id'], null, 15);
         if ($poll['code'] === 429) {
             vc_relay_text(503, 'busy', ['Retry-After' => (string)vc_garlic_retry_after($poll['headers'], 10)]);
         }
@@ -832,7 +884,7 @@ if ($endpoint === 'crypt') {
         }
     }
     if (!$done) {
-        vc_relay_log_err('crypt_timeout', ['op' => $op, 'waited' => round($waited, 1)]);
+        vc_relay_log_err('crypt_timeout', ['pool' => $be['label'], 'op' => $op, 'waited' => round($waited, 1)]);
         vc_relay_text(504, 'timeout');
     }
 
@@ -840,11 +892,11 @@ if ($endpoint === 'crypt') {
     $resZipPath = VC_RELAY_TMP_DIR . DIRECTORY_SEPARATOR . 'res_' . $reqId . '.zip';
     $tmpFiles[] = $resZipPath;
 
-    $dl = vc_garlic_request('GET', '/api/v1/jobs/' . rawurlencode($jobId) . '/result', $cfg['key'], $cfg['install_id'], null, 60, $resZipPath);
+    $dl = vc_garlic_request('GET', '/api/v1/jobs/' . rawurlencode($jobId) . '/result', $be['key'], $be['install_id'], null, 60, $resZipPath);
     clearstatcache(true, $resZipPath);
     $dlSize = is_file($resZipPath) ? (int)filesize($resZipPath) : 0;
     if (!$dl['ok'] || $dlSize < 22) {
-        vc_relay_log_err('crypt_result_failed', ['op' => $op, 'code' => $dl['code'], 'err' => $dl['error'], 'size' => $dlSize]);
+        vc_relay_log_err('crypt_result_failed', ['pool' => $be['label'], 'op' => $op, 'code' => $dl['code'], 'err' => $dl['error'], 'size' => $dlSize]);
         vc_relay_text(502, 'bad_result');
     }
 

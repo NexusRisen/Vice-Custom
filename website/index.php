@@ -317,7 +317,7 @@ vc_render_head([
             <?php if (!empty($garlic['ok'])): ?>
               Priority Q: <?= (int)$garlic['priority_queued'] ?> &middot; Free Q: <?= (int)$garlic['free_queued'] ?> bypassed
             <?php else: ?>
-              20 concurrent slots &middot; Unlimited PPR
+              40 concurrent slots &middot; Unlimited PPR
             <?php endif; ?>
           </div>
         </div>
@@ -799,7 +799,7 @@ vc_render_head([
             </tr>
             <tr>
               <td><strong>PS5 Priority Relay</strong></td>
-              <td class="col-vc"><span class="vc-badge-yes">&#10003; Vice Custom Priority Relay (20 concurrent slots + unlimited PPR)</span></td>
+              <td class="col-vc"><span class="vc-badge-yes">&#10003; Vice Custom Priority Relay (40 concurrent slots + unlimited PPR)</span></td>
               <td class="vc-badge-yes">&#10003; Upstream backup relay</td>
             </tr>
             <tr>

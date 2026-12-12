@@ -2,8 +2,8 @@
 declare(strict_types=1);
 
 /**
- * Shared real-time Priority Relay lock & in-flight telemetry reader (zero secrets, zero PII).
- * Used by api/relay.php (/relay/status), api/status.php (homepage live bar), and relay-admin.php.
+ * Shared real-time Priority Relay pool, lock & in-flight telemetry reader (zero PII; never exposes keys).
+ * Supports multi-key pooling via VC_GARLIC_POOL (e.g. 2x 20-slot Service keys = 40 concurrent save slots).
  */
 
 const VC_RELAY_LOCK_DIR     = VC_CACHE_DIR . DIRECTORY_SEPARATOR . 'relay_locks';
@@ -11,28 +11,96 @@ const VC_RELAY_INFLIGHT_DIR = VC_CACHE_DIR . DIRECTORY_SEPARATOR . 'relay_inflig
 const VC_RELAY_STATS_FILE   = VC_CACHE_DIR . DIRECTORY_SEPARATOR . 'relay_stats.json';
 const VC_RELAY_ERR_LOG      = VC_CACHE_DIR . DIRECTORY_SEPARATOR . 'relay_errors.log';
 
-function vc_relay_live_max_concurrent(): int
-{
-    return defined('VC_RELAY_MAX_CONCURRENT')
-        ? max(1, min(20, (int)VC_RELAY_MAX_CONCURRENT))
-        : 20;
-}
-
 function vc_relay_live_enabled(): bool
 {
     return defined('VC_RELAY_ENABLED') && (bool)VC_RELAY_ENABLED;
 }
 
 /**
- * Count currently locked save slots (0..$maxConc-1) and return their slot indices.
+ * Normalized server-side GarlicSaves backend pool.
+ * Each item: ['id', 'label', 'key', 'install_id', 'slot_start', 'capacity'].
+ * NEVER expose 'key' or 'install_id' in any HTTP/JSON response!
  */
-function vc_relay_live_slot_locks(int $maxConc): array
+function vc_relay_pool_backends(): array
+{
+    $pool = [];
+    $slotStart = 0;
+
+    if (defined('VC_GARLIC_POOL') && is_array(VC_GARLIC_POOL)) {
+        foreach (VC_GARLIC_POOL as $idx => $entry) {
+            if (!is_array($entry)) {
+                continue;
+            }
+            $key = trim((string)($entry['key'] ?? ''));
+            $iid = trim((string)($entry['install_id'] ?? ''));
+            if ($key === '' || $iid === '') {
+                continue;
+            }
+            $cap = max(1, min(50, (int)($entry['max_concurrent'] ?? 20)));
+            $id = preg_replace('/[^a-zA-Z0-9_-]/', '', (string)($entry['id'] ?? ('k' . ($idx + 1)))) ?: ('k' . ($idx + 1));
+            $label = trim((string)($entry['label'] ?? $id)) ?: $id;
+            $pool[] = [
+                'id' => $id,
+                'label' => $label,
+                'key' => $key,
+                'install_id' => $iid,
+                'slot_start' => $slotStart,
+                'capacity' => $cap,
+            ];
+            $slotStart += $cap;
+        }
+    }
+
+    if (count($pool) === 0) {
+        $key = defined('VC_GARLIC_SERVICE_KEY')
+            ? trim((string)VC_GARLIC_SERVICE_KEY)
+            : trim((string)(getenv('VC_GARLIC_SERVICE_KEY') ?: ''));
+        $iid = defined('VC_GARLIC_INSTALLATION_ID')
+            ? trim((string)VC_GARLIC_INSTALLATION_ID)
+            : trim((string)(getenv('VC_GARLIC_INSTALLATION_ID') ?: ''));
+        if ($key !== '' && $iid !== '') {
+            $cap = defined('VC_RELAY_MAX_CONCURRENT') ? max(1, min(50, (int)VC_RELAY_MAX_CONCURRENT)) : 20;
+            $pool[] = [
+                'id' => 'k1',
+                'label' => 'Primary',
+                'key' => $key,
+                'install_id' => $iid,
+                'slot_start' => 0,
+                'capacity' => $cap,
+            ];
+            $slotStart = $cap;
+        }
+    }
+
+    return $pool;
+}
+
+function vc_relay_live_max_concurrent(): int
+{
+    $pool = vc_relay_pool_backends();
+    if (count($pool) > 0) {
+        $sum = 0;
+        foreach ($pool as $be) {
+            $sum += (int)$be['capacity'];
+        }
+        return max(1, min(100, $sum));
+    }
+    return defined('VC_RELAY_MAX_CONCURRENT')
+        ? max(1, min(100, (int)VC_RELAY_MAX_CONCURRENT))
+        : 20;
+}
+
+/**
+ * Return busy slot indices within [$start, $start + $count).
+ */
+function vc_relay_live_slot_locks(int $count, int $start = 0): array
 {
     $busySlots = [];
     if (!is_dir(VC_RELAY_LOCK_DIR)) {
         return $busySlots;
     }
-    for ($i = 0; $i < $maxConc; $i++) {
+    $end = $start + $count;
+    for ($i = $start; $i < $end; $i++) {
         $path = VC_RELAY_LOCK_DIR . DIRECTORY_SEPARATOR . sprintf('slot_%02d.lock', $i);
         if (!is_file($path)) {
             continue;
@@ -54,7 +122,6 @@ function vc_relay_live_slot_locks(int $maxConc): array
 
 /**
  * Read all genuinely active in-flight relay requests (both save jobs and PPR key derivations).
- * Uses non-blocking flock probes so crashed/exited jobs never stick around as ghosts.
  */
 function vc_relay_live_inflight(): array
 {
@@ -73,7 +140,6 @@ function vc_relay_live_inflight(): array
             continue;
         }
         if (@flock($fp, LOCK_EX | LOCK_NB)) {
-            // Unlocked = process already finished; clean up stale file if older than 2s
             $mtime = @filemtime($path);
             @flock($fp, LOCK_UN);
             @fclose($fp);
@@ -82,7 +148,6 @@ function vc_relay_live_inflight(): array
             }
             continue;
         }
-        // Locked by an active PHP worker! Read its current JSON state non-destructively.
         @fclose($fp);
         $raw = @file_get_contents($path);
         $d = is_string($raw) && $raw !== '' ? json_decode($raw, true) : null;
@@ -94,6 +159,7 @@ function vc_relay_live_inflight(): array
             'id' => (string)($d['id'] ?? basename($path, '.json')),
             'kind' => (string)($d['kind'] ?? 'save'),
             'op' => (string)($d['op'] ?? 'unknown'),
+            'pool' => (string)($d['pool'] ?? ''),
             'slot' => isset($d['slot']) && is_int($d['slot']) ? $d['slot'] : null,
             'stage' => (string)($d['stage'] ?? 'running'),
             'started' => $started,
@@ -107,16 +173,17 @@ function vc_relay_live_inflight(): array
 }
 
 /**
- * Full real-time snapshot of local relay load (fast: local disk only, <15ms).
+ * Full real-time snapshot of local relay load across all pooled keys (local disk only, <15ms).
+ * Contains ZERO secrets or PII.
  */
 function vc_relay_live_snapshot(): array
 {
     $enabled = vc_relay_live_enabled();
+    $pool = vc_relay_pool_backends();
     $maxConc = vc_relay_live_max_concurrent();
-    $busySlots = vc_relay_live_slot_locks($maxConc);
+    $busySlots = vc_relay_live_slot_locks($maxConc, 0);
     $inflight = vc_relay_live_inflight();
 
-    $activeSaves = count($busySlots);
     $activeKeys = 0;
     $inflightSaves = 0;
     foreach ($inflight as $it) {
@@ -130,11 +197,32 @@ function vc_relay_live_snapshot(): array
         }
     }
     sort($busySlots);
-    $activeSaves = max($activeSaves, $inflightSaves);
+    $activeSaves = max(count($busySlots), $inflightSaves);
+
+    $poolsOut = [];
+    foreach ($pool as $be) {
+        $start = (int)$be['slot_start'];
+        $cap = (int)$be['capacity'];
+        $end = $start + $cap;
+        $pBusy = [];
+        foreach ($busySlots as $s) {
+            if ($s >= $start && $s < $end) {
+                $pBusy[] = $s;
+            }
+        }
+        $poolsOut[] = [
+            'id' => $be['id'],
+            'label' => $be['label'],
+            'slot_start' => $start,
+            'capacity' => $cap,
+            'active' => count($pBusy),
+            'busy_slots' => $pBusy,
+        ];
+    }
 
     $state = !$enabled ? 'off'
         : ($activeSaves >= $maxConc ? 'busy'
-        : ($activeSaves >= max(1, $maxConc - 3) ? 'queued' : 'idle'));
+        : ($activeSaves >= max(1, $maxConc - 4) ? 'queued' : 'idle'));
 
     return [
         'enabled' => $enabled,
@@ -145,6 +233,7 @@ function vc_relay_live_snapshot(): array
         'total_active' => $activeSaves + $activeKeys,
         'capacity' => $maxConc,
         'busy_slots' => $busySlots,
+        'pools' => $poolsOut,
         'inflight' => $inflight,
         'ts' => time(),
     ];
