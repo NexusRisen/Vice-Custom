@@ -39,7 +39,7 @@ define('VC_GITHUB_CACHE_TTL', 60);       // 60 sec with ETag (304 Not Modified =
 define('VC_COMMUNITY_CACHE_TTL', 120);   // 2 min for Discord invite counts
 define('VC_GARLIC_CACHE_TTL', 20);       // 20 sec for live GarlicSaves queue telemetry
 
-define('VC_FALLBACK_VERSION', '1.1.35');
+define('VC_FALLBACK_VERSION', '1.1.36');
 
 /**
  * Resolve current request scheme/origin for canonical & asset helpers.
