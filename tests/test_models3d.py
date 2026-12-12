@@ -158,22 +158,41 @@ class Endpoints(unittest.TestCase):
         j = json.loads(body)
         self.assertEqual(status, 200)
         self.assertEqual(j['assets'], {'base': M.DEFAULT_ASSETS, 'default': 'https://vicecustom.net/assets3d/'})
-        self.assertNotIn('six', j)
-        app.CFG['models3d'] = {'assetsBase': 'http://127.0.0.1:8907/'}      # config.json only, for testing
-        self.assertEqual(json.loads(request('GET', '/api/models3d')[2])['assets']['base'], 'http://127.0.0.1:8907/')
+        self.assertTrue(j['six']['on'])
+        self.assertEqual(j['six']['origin'], 'https://six.mics.dev')
+        self.assertGreaterEqual(len(j['six']['vehicles']), 320)
+        self.assertGreaterEqual(len(j['six']['garments']), 4500)
+        app.CFG['models3d'] = {'assetsBase': 'http://127.0.0.1:8907/', 'six': False}
+        j2 = json.loads(request('GET', '/api/models3d')[2])
+        self.assertEqual(j2['assets']['base'], 'http://127.0.0.1:8907/')
+        self.assertFalse(j2['six']['on'])
+        self.assertEqual(j2['six']['vehicles'], {})
+        self.assertEqual(j2['six']['garments'], {})
 
-    def test_gtavi_explorer_is_gone(self):
-        # no proxy endpoint, no setting endpoint, nothing about six.mics.dev in the engine or the page's 3D code
-        self.assertEqual(request('GET', '/api/models3d/file?f=clothing_00000000_x.glb')[0], 404)
-        self.assertNotEqual(request('POST', '/api/models3d/settings', {'assetsBase': ''})[0], 200)
-        self.assertNotIn('models3d', app.CFG)
-        self.assertFalse((ROOT / 'engine' / 'models3ddata.py').exists())
-        for f in ('engine/garments.py', 'ui/viewer3d.js', 'ui/garage3d.js'):
-            self.assertNotIn('six.mics.dev', (ROOT / f).read_text('utf-8'), f)
-        js = (ROOT / 'ui' / 'app.js').read_text('utf-8')
-        self.assertNotIn('/api/models3d/file', js)
-        self.assertNotIn('m3d-six', js)
-        self.assertEqual(js.count('six.mics.dev'), 4)          # credit (3) + VCExplorerArt thumb origin check (1)
+    def test_six_proxy_allowlist_and_validation(self):
+        from unittest.mock import patch
+        sample_file = next(iter(M.D.VEHICLES.values()))[0]
+        # Reject unknown, traversal, or arbitrary paths
+        for bad in ('', '../secret.glb', 'glb/not_in_allowlist.glb', 'https://evil.com/a.glb'):
+            self.assertEqual(request('GET', '/api/models3d/file?f=' + bad)[0], 404, bad)
+        # Serve allowlisted valid GLB with private cache headers
+        with patch.object(M, '_curl_get', return_value=GOOD):
+            st, hdrs, body = request('GET', '/api/models3d/file?f=' + sample_file)
+            self.assertEqual(st, 200)
+            self.assertEqual(hdrs.get('Content-Type'), 'model/gltf-binary')
+            self.assertIn('private', hdrs.get('Cache-Control', ''))
+            self.assertEqual(body, GOOD)
+        # Refuse bad/Draco GLB from upstream
+        bad_glb = glb({'asset': {'version': '2.0'}, 'extensionsUsed': ['KHR_draco_mesh_compression']})
+        with patch.object(M, '_curl_get', return_value=bad_glb):
+            st, _, body = request('GET', '/api/models3d/file?f=' + sample_file)
+            self.assertEqual(st, 422)
+            self.assertEqual(json.loads(body)['error'], 'models3d_bad')
+        # Respect config.json {"models3d": {"six": false}}
+        app.CFG['models3d'] = {'six': False}
+        st, _, body = request('GET', '/api/models3d/file?f=' + sample_file)
+        self.assertEqual(st, 403)
+        self.assertEqual(json.loads(body)['error'], 'models3d_off')
 
     def test_page_policy(self):
         status, headers, body = request('GET', '/')

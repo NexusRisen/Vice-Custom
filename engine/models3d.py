@@ -20,11 +20,31 @@ which the web3d assets use: the page bundles meshoptimizer's plain-JavaScript re
 import json
 import re
 import struct
+import subprocess
+import threading
 from urllib.parse import urlsplit
 
+import garmentdata
+import garmentfamilies
+import models3ddata as D
+import outfitdata
+import updater
+
 FEATURE = 'models3d'
-SETTING = 'models3d'                            # its entry in config.json, for testing only: {"assetsBase": str}
+SETTING = 'models3d'                            # its entry in config.json: {"assetsBase": str, "six": bool}
 DEFAULT_ASSETS = 'https://vicecustom.net/assets3d/'
+SIX_ORIGIN = 'https://six.mics.dev'
+SIX_BASE = SIX_ORIGIN + '/explorer/assets/'
+FILE = re.compile(r'^glb/(?:clothing|characters|vehicles|airsea)_[0-9a-z_]{1,140}\.glb(?:\?v=[a-z0-9]{1,8})?$')
+STEM_RE = re.compile(r'^([a-z0-9]+_[fm]r1_\d{3})')
+SIX_FILES = frozenset(
+    [v[0] for v in D.VEHICLES.values()] + [v[0] for v in D.GARMENT_STEMS.values()]
+)
+MAX_BYTES = 48 << 20
+TIMEOUT = 90
+USER_AGENT = 'ViceCustom (+https://github.com/NexusRisen/Vice-Custom)'
+_INFLIGHT = threading.BoundedSemaphore(2)
+_GARMENT_MAP = None
 ASSETS_BASE = re.compile(r'^(?:https://[a-z0-9.-]{1,253}(?::[0-9]{1,5})?|http://(?:127\.0\.0\.1|localhost):[0-9]{2,5})'
                          r'/(?:[A-Za-z0-9._~-]+/){0,8}$')
 
@@ -44,13 +64,25 @@ class Bad(ValueError):
     """A model file Vice Custom doesn't show."""
 
 
+class Refused(Exception):
+    """On-demand six.mics.dev fetch refused: models3d_off, models3d_unknown, models3d_offline, models3d_too_large, models3d_bad."""
+
+    def __init__(self, code, detail=''):
+        super().__init__(detail or code)
+        self.code = code
+
+
 def settings(cfg):
-    """{"assetsBase": the assets address}: DEFAULT_ASSETS unless config.json names another valid one; '' (off) when it
-    is "" or not a valid address."""
+    """{"assetsBase": the assets address, "six": bool}: DEFAULT_ASSETS unless config.json names another valid one
+    ("" turns static assets off); six (GTA VI Explorer on-demand GLB proxy, used with permission from Mic Scripts)
+    is True unless config.json sets {"models3d": {"six": false}}."""
     m = cfg.get(SETTING) if isinstance(cfg, dict) else None
     m = m if isinstance(m, dict) else {}
     base = m.get('assetsBase', DEFAULT_ASSETS)
-    return {'assetsBase': base if isinstance(base, str) and ASSETS_BASE.match(base) else ''}
+    return {
+        'assetsBase': base if isinstance(base, str) and ASSETS_BASE.match(base) else '',
+        'six': m.get('six', True) is not False,
+    }
 
 
 def clean_base(value):
@@ -76,10 +108,107 @@ def origin_of(base):
     return '%s://%s' % (u.scheme, u.netloc)
 
 
+def six_garment_map():
+    """Map 8-hex garment item hashes -> [file under SIX_BASE, byte_size] using garmentfamilies, garmentdata, and outfitdata."""
+    global _GARMENT_MAP
+    if _GARMENT_MAP is not None:
+        return _GARMENT_MAP
+    out = {}
+    stems = D.GARMENT_STEMS
+    for row in garmentfamilies.FAMILIES.values():
+        stem = (row[1] or '').lower()
+        hit = stems.get(stem)
+        if not hit:
+            continue
+        for hx in (row[6] or ()):
+            h = str(hx).lower()
+            if h not in out:
+                out[h] = hit
+    for hx, info in garmentdata.FOUND.items():
+        h = str(hx).lower()
+        if h in out or not isinstance(info, (list, tuple)) or not info:
+            continue
+        s = re.sub(r'^garment_s\d+_', '', str(info[0]).lower())
+        mm = STEM_RE.match(s)
+        if mm and mm.group(1) in stems:
+            out[h] = stems[mm.group(1)]
+    for hx, nm in outfitdata.NAMES.items():
+        h = str(hx).lower()
+        if h in out:
+            continue
+        s = re.sub(r'^garment_s\d+_', '', str(nm).lower())
+        mm = STEM_RE.match(s)
+        if mm and mm.group(1) in stems:
+            out[h] = stems[mm.group(1)]
+    _GARMENT_MAP = out
+    return out
+
+
+def six_url(f):
+    """Return the exact HTTPS URL for an allowlisted GTA VI Explorer model file, or raise Refused."""
+    if not isinstance(f, str) or f not in SIX_FILES or not FILE.match(f):
+        raise Refused('models3d_unknown')
+    return SIX_BASE + f
+
+
+def _curl_get(url, proxy=''):
+    """GET one allowlisted file from six.mics.dev via curl (HTTPS only, no redirects, no cookies/Referer)."""
+    if not url.startswith(SIX_BASE):
+        raise Refused('models3d_unknown')
+    cmd = [updater.curl_path(), '-q', '-sS', '-f', '--proto', '=https', '--max-redirs', '0',
+           '--connect-timeout', '10', '-m', str(TIMEOUT), '--max-filesize', str(MAX_BYTES),
+           '-A', USER_AGENT, '-H', 'Accept: model/gltf-binary, application/octet-stream']
+    if proxy:
+        cmd += ['-x', proxy]
+    cmd.append(url)
+    try:
+        p = subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                           timeout=TIMEOUT + 15, creationflags=updater.NOWIN)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise Refused('models3d_offline', str(e)[:160])
+    if p.returncode == 63 or len(p.stdout) > MAX_BYTES:
+        raise Refused('models3d_too_large')
+    if p.returncode == 22:
+        raise Refused('models3d_unknown', p.stderr.decode('utf-8', 'replace')[:160])
+    if p.returncode != 0:
+        raise Refused('models3d_offline', 'curl exit %d' % p.returncode)
+    return p.stdout
+
+
+def six_file(cfg, f, proxy='', get=None):
+    """Fetch one allowlisted GTA VI Explorer .glb on demand, validate with check_glb(meshopt=False), and return bytes."""
+    if not settings(cfg)['six']:
+        raise Refused('models3d_off')
+    url = six_url(f)
+    if not _INFLIGHT.acquire(timeout=60):
+        raise Refused('models3d_offline', 'busy')
+    try:
+        data = (get or _curl_get)(url, proxy)
+    finally:
+        _INFLIGHT.release()
+    if len(data) > MAX_BYTES:
+        raise Refused('models3d_too_large')
+    try:
+        check_glb(data, meshopt=False)
+    except Bad as e:
+        raise Refused('models3d_bad', str(e)) from None
+    return data
+
+
 def index(cfg):
-    """GET /api/models3d: where the Vice Custom 3D models are ('' when off)."""
-    return {'feature': FEATURE, 'assets': {'base': settings(cfg)['assetsBase'], 'default': DEFAULT_ASSETS},
-            'source': 'Vice Custom 3D models, exported from the game files, hosted at vicecustom.net'}
+    """GET /api/models3d: Vice Custom static 3D assets base + allowlisted GTA VI Explorer (six.mics.dev) models."""
+    s = settings(cfg)
+    return {
+        'feature': FEATURE,
+        'assets': {'base': s['assetsBase'], 'default': DEFAULT_ASSETS},
+        'six': {
+            'on': s['six'],
+            'origin': SIX_ORIGIN,
+            'vehicles': D.VEHICLES if s['six'] else {},
+            'garments': six_garment_map() if s['six'] else {},
+        },
+        'source': 'Vice Custom 3D assets (vicecustom.net) and GTA VI Explorer (six.mics.dev by Mic Scripts, used with permission)',
+    }
 
 
 def check_glb(data, meshopt=True):

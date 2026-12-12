@@ -5591,8 +5591,16 @@ class H(BaseHTTPRequestHandler):
                 return self._send(200, raw=garment_names(lang if re.fullmatch(r'[a-zA-Z]{2}(?:-[A-Za-z]{2})?', lang) else 'en'))
             except Exception as e:
                 return self._send(500, {'error': 'internal', 'detail': repr(e)[:300]})
-        if path == '/api/models3d':                    # 3D: where the Save Garage 3D models are (static)
+        if path == '/api/models3d':                    # 3D: Vice Custom static assets + allowlisted GTA VI Explorer catalog
             return self._send(200, models3d.index(CFG))
+        if path == '/api/models3d/file':               # one allowlisted GTA VI Explorer .glb fetched on demand and verified
+            try:
+                data = models3d.six_file(CFG, (parse_qs(url.query).get('f') or [''])[0], proxy=G.proxy or '')
+            except models3d.Refused as e:
+                code = {'models3d_off': 403, 'models3d_unknown': 404, 'models3d_too_large': 413, 'models3d_bad': 422}.get(e.code, 502)
+                return self._send(code, {'error': e.code})
+            return self._send(200, raw=data, ctype='model/gltf-binary',
+                              headers={'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, max-age=604800'})
         if path == '/api/outfit-art':                  # local user-supplied outfit screenshots (read only, never cached)
             try:
                 return self._send(200, outfit_art_manifest())

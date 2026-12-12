@@ -5175,24 +5175,27 @@
     if (viewFor(S.state || {}) === 'edit') { S.mainKey = ''; renderMain(); }
     if (fk) { try { main.querySelector(fk)?.focus({preventScroll: true}); } catch { /* not a selector */ } }
   }
-  // what a row can show: {src, from: 'assets', ...} (a garment: tint, slot, who, item; a vehicle: its garage entry, or
-  // paint and configurations), null when the models have none (yet), undefined until /api/models3d has come
+  // what a row can show: {src, from: 'assets' | 'six', ...} (a garment: tint, slot, who, item; a vehicle: its garage entry,
+  // or plain model), null when no model is known, undefined until /api/models3d has come
   function m3dFor(kind, key) {
     const M = S.models3d;
     if (!M || M.loading || M.failed) return undefined;
-    const A = M.manifest;
+    const A = M.manifest, six = M.six?.on ? M.six : null;
     if (kind === 'garment') {
       const who = S.wd?.who === 'jason' ? 'jason' : 'lucia', other = who === 'jason' ? 'lucia' : 'jason';
       const it = A?.items?.[who]?.[key] || A?.items?.[other]?.[key];
       if (it) return {from: 'assets', src: m3dTier(it.src), tint: it.tint, slot: it.slot, who: A.items[who]?.[key] ? who : other, item: key};
       const a = A?.garments?.[key];
-      return a ? {from: 'assets', src: a.src, tint: a.tint, slot: a.slot} : null;
+      if (a) return {from: 'assets', src: a.src, tint: a.tint, slot: a.slot};
+      const sx = six?.garments?.[key];
+      return sx ? {from: 'six', src: {url: `/api/models3d/file?f=${encodeURIComponent(sx[0])}`, size: sx[1] || 0, meshopt: false}} : null;
     }
     if (kind === 'vehicle') {
       const a = A?.vehicles?.[key], gv = A?.garage?.[key];
       if (gv) return {from: 'assets', garage: gv};
       if (a) return {from: 'assets', src: a.src, paint: a.paint, configs: a.configs};
-      return null;
+      const sx = six?.vehicles?.[key];
+      return sx ? {from: 'six', src: {url: `/api/models3d/file?f=${encodeURIComponent(sx[0])}`, size: sx[1] || 0, meshopt: false}} : null;
     }
     return null;
   }
@@ -5276,7 +5279,7 @@
       ${wearable ? `<div class="m3d-opts"><label class="toggle small"><input type="checkbox" role="switch" data-m3d-wear disabled${wear ? ' checked' : ''}><span class="track" aria-hidden="true"></span> ${esc(T(`On ${whoName(r.who)}`))}</label></div>` : ''}
       ${veh && (r.paint?.length || gv) ? `<div class="m3d-opts"><label class="m3d-opt">Paint colour <input type="color" value="${esc(gv?.configs[gvFirst]?.paint || '#b01818')}" data-m3d-paint disabled></label>` : veh && configs.length ? '<div class="m3d-opts">' : ''}${veh && configs.length ? `<label class="m3d-opt">Configuration <select data-m3d-config disabled>${gv ? '' : '<option value="">Standard</option>'}${configs.map(c => `<option value="${esc(c)}" data-no-i18n${c === gvFirst ? ' selected' : ''}>${esc(c)}${gv?.configs[c].emergency ? ' · ' + esc(T('Police or emergency')) : ''}</option>`).join('')}</select></label>` : ''}${veh && (r.paint?.length || gv || configs.length) ? '</div>' : ''}
       ${r.from === 'assets' ? `<div class="m3d-opts">${m3dQualitySel('m3d-opt', 'data-m3d-q')}</div>${m3dWhyNote()}` : ''}
-      ${r.from === 'assets' ? `<p class="note m3d-src">${esc(T('Model from Vice Custom 3D assets'))} <span data-no-i18n>(${esc(host)})</span>.</p>` : ''}
+      ${r.from === 'assets' ? `<p class="note m3d-src">${esc(T('Model from Vice Custom 3D assets'))} <span data-no-i18n>(${esc(host)})</span>.</p>` : r.from === 'six' ? `<p class="note m3d-src" data-no-i18n>Model from GTA VI Explorer (${outLink('https://six.mics.dev', 'six.mics.dev')} by Mic Scripts, used with permission).</p>` : ''}
       <div class="m3d-foot"></div>
     </div>`;
     const stage = d.querySelector('.m3d-stage'), msg = d.querySelector('.m3d-msg'), spin = d.querySelector('.m3d-status');
@@ -5324,7 +5327,7 @@
         const v0 = viewer;
         done = await m3dGuard('view', viewer.quality);
         if (sig.aborted || viewer !== v0) { done(); return; }
-        const opts = {signal: sig, onProgress: r.from === 'assets' ? progress : null};
+        const opts = {signal: sig, onProgress: (r.from === 'assets' || r.from === 'six') ? progress : null};
         const C = w3dChar(r.outfit ? who : r.who);
         if (r.outfit && C) {                       // the Save Garage assets' character, every piece on her or him
           await viewer.loadBase(m3dTier(C.base), {meshLayers: C.layers, ...opts});
@@ -12751,7 +12754,7 @@
         : Object.keys(gv.configs).find(k => gv.configs[k].emergency) ?? Object.keys(gv.configs)[0];
       return {gv, cfg, exactCfg: String(look.config) === cfg};
     }
-    if (r?.src) return {one: r.src};
+    if (r?.src) return {one: r.src, from: r.from};
     return {none: true};
   }
   // the 3D light bar's pattern and siren sound (pull request #132 by NexusRisen; ui/viewer3d.js): no flashing until the
@@ -12779,7 +12782,7 @@
     const liv = P.livery?.[look.id] || ownLiv;
     const host = (() => { try { return new URL(S.models3d?.assets?.base || '').host; } catch { return ''; } })();
     const srcNote = src.gv ? `<span>${esc(T('Model from Vice Custom 3D assets'))}</span> <span data-no-i18n>(${esc(host)})</span>.${src.exactCfg ? '' : ` <span>${esc(`This car’s game configuration isn’t in the 3D assets yet, so configuration ${src.cfg} is shown.`)}</span>`}`
-      : src.one ? `<span>${esc(T('Model from Vice Custom 3D assets'))}</span> <span data-no-i18n>(${esc(host)})</span>.`
+      : src.one ? (src.from === 'six' ? `<span data-no-i18n>Model from GTA VI Explorer (${outLink('https://six.mics.dev', 'six.mics.dev')} by Mic Scripts, used with permission).</span>` : `<span>${esc(T('Model from Vice Custom 3D assets'))}</span> <span data-no-i18n>(${esc(host)})</span>.`)
       : src.wait ? '<span>Looking for a 3D model…</span>' : '<span>No 3D model yet.</span>';
     const dis = loaded && !GP.busy ? '' : 'disabled';
     const tool = (a, label, icon) => `<button type="button" class="btn small quiet" data-act="ga-pol-3d" data-do="${a}" ${dis}>${icon}${label}</button>`;
@@ -13284,7 +13287,7 @@
         : words?.length && G3D_MOD_SYNC ? G3D_MOD_SYNC.closestConfig(gv, words) : Object.keys(gv.configs).find(k => !gv.configs[k].emergency) ?? Object.keys(gv.configs)[0];
       return {gv, cfg};
     }
-    if (r?.src) return {one: r.src};                     // our own plain model of the car, without its parts
+    if (r?.src) return {one: r.src, from: r.from};                     // plain 3D model of the car
     return {none: true};
   }
   // Showroom Studio: 8-category left rail, Paint palette groups, Stance & Suspension presets, Fuel slider, License Plate customizer
@@ -13450,7 +13453,8 @@
     const paintTert = E.paintTert?.[car.id] || '#a8adb5';
     const activePaint = paintMode === 'secondary' ? paintSec : paintMode === 'tertiary' ? paintTert : paintPrimary;
     const asm = src.gv && G3D_MOD_SYNC ? geAsm(src, view, slots ? geForeign(s.file, car) : {}, tier) : null;
-    const srcNote = src.gv || src.one ? `<span>${esc(T('Model from Vice Custom 3D assets'))}</span> <span data-no-i18n>(${esc(host)})</span>.`
+    const srcNote = src.gv ? `<span>${esc(T('Model from Vice Custom 3D assets'))}</span> <span data-no-i18n>(${esc(host)})</span>.`
+      : src.one ? (src.from === 'six' ? `<span data-no-i18n>Model from GTA VI Explorer (${outLink('https://six.mics.dev', 'six.mics.dev')} by Mic Scripts, used with permission).</span>` : `<span>${esc(T('Model from Vice Custom 3D assets'))}</span> <span data-no-i18n>(${esc(host)})</span>.`)
       : src.wait ? '<span>Looking for a 3D model…</span>' : '<span>No 3D model yet.</span>';
 
     const geOther = (sl, p) => swaps[sl.slot]?.part === p || (car.kind === 'car' && car.v.mods?.slots?.[sl.slot]?.part === p && !!car.v.mods.slots[sl.slot].other);
@@ -18272,7 +18276,7 @@
           <h3>Vehicles</h3>${pics('vehicles', ART.credits.vehicles)}
           <p>Standout vehicle photos: DKSus17’s own, taken on his PS5.</p></section>
         <section aria-labelledby="cr-3d"><h2 id="cr-3d">3D models</h2>
-          <p>The 3D views use Vice Custom’s 3D models, exported from the game’s files and hosted at vicecustom.net, not bundled with the app. The viewer uses three.js, MIT licence, and meshoptimizer by Arseny Kapoulkine, MIT licence. The Teleport map’s city models come from GTA VI Explorer (six.mics.dev) by Mic Scripts, a fan website about the game’s files.</p>
+          <p>The 3D views support Vice Custom’s static 3D assets at vicecustom.net/assets3d/ and on-demand 3D vehicle and garment models from GTA VI Explorer (six.mics.dev) by Mic Scripts, used with permission and fetched only when you open a preview (not bundled with the app). The viewer uses three.js, MIT licence, and meshoptimizer by Arseny Kapoulkine, MIT licence.</p>
           <ul class="src-links" data-no-i18n><li>${outLink('https://six.mics.dev', 'six.mics.dev')}</li><li>${outLink('vendor/three/LICENSE', 'three.js LICENSE')}</li><li>${outLink('vendor/meshoptimizer/LICENSE.md', 'meshoptimizer LICENSE')}</li></ul></section>
         <section aria-labelledby="cr-type"><h2 id="cr-type">Fonts and icons</h2>
           <p>Archivo and Onest, SIL Open Font License 1.1. Icons from Lucide, ISC licence, and the GitHub mark from Simple Icons, CC0. The Vice Custom wordmark and app icon were drawn for Vice Custom; the gun and ammo icons were drawn for Save Garage.</p>
@@ -18416,8 +18420,8 @@
         () => para('When Vice Custom’s Priority Relay is turned on (default in official builds), PS5 save decrypt, encrypt, resign and transfer-key requests (including the save payload and PSN account ID) are sent over HTTPS to vicecustom.net/relay, which forwards them to GarlicSaves’ paid Service API using Vice Custom’s pooled Service API keys (40 concurrent slots + unlimited transfer keys).',
           'Saves are forwarded transiently and are never stored on vicecustom.net. You can switch the Priority Relay off anytime under Sign in, Advanced options to talk directly to GarlicSaves with your own account or use your own LAN jailbroken PS5.')],
       ['models3d', '3D: where do the models come from?',
-        () => para('The 3D views (View in 3D, the Outfit editor and Saved outfits, the Garage’s 3D editor) use Vice Custom’s 3D models, exported from the game’s files and hosted at vicecustom.net/assets3d/. The page asks vicecustom.net for a model when you open one, with nothing about you or your save, and your browser may keep it in its cache. Nothing is asked of any other site.')
-          + para('An item without a model is marked “No 3D model yet”. Without the models (no internet, or a browser without WebGL) an outfit shows as a list.')]]],
+        () => para('The 3D views (View in 3D, the Mod shop showroom, and Police previews) check Vice Custom’s static assets at vicecustom.net/assets3d/ first and fall back to on-demand 3D vehicle and garment models from GTA VI Explorer (six.mics.dev by Mic Scripts, used with permission). When you open a 3D preview, Vice Custom fetches only that one allowlisted .glb file with nothing about you or your save, verifies it locally before display, and lets your browser cache it.')
+          + para('You can disable GTA VI Explorer 3D fetching anytime by setting "models3d": {"six": false} in config.json. An item without a model is marked “No 3D model yet”. Without the models (no internet, or a browser without WebGL) an outfit shows as a list.')]]],
     ['support', 'Discord Support & Tips', 'heart', 0, [
       ['discord', 'Where do I get help or report a problem?',
         `<p data-no-i18n>Vice Custom support is provided exclusively through our official Discord server (no email support): ${outLink('https://discord.gg/vicecustom', 'discord.gg/vicecustom')}.</p>`
