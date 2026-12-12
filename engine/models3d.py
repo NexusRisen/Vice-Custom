@@ -39,17 +39,99 @@ FILE = re.compile(
     r'^(?:glb/(?:clothing|characters|vehicles|airsea)_[0-9a-z_]{1,140}'
     r'|rims/rim_[0-9a-z_]{1,80}'
     r'|tuning/[0-9a-z_]{2,140}'
-    r'|garages/[0-9a-z_]{2,80})'
+    r'|garages/[0-9a-z_]{2,80}'
+    r'|customizer/(?:lucia|jason)/[0-9a-z_-]{2,140}'
+    r'|closet_game/(?:lucia|jason)/[0-9a-f]{8,24}'
+    r'|shopbd/closet)'
     r'\.glb(?:\?v=[a-z0-9]{1,8})?$'
 )
 META_FILE = re.compile(
     r'^(?:garages/[0-9a-z_]{2,80}\.lights|stock/(?:vehicles|airsea)_[0-9a-z_]{1,140})'
     r'\.json(?:\?v=[a-z0-9]{1,8})?$'
 )
-STEM_RE = re.compile(r'^([a-z0-9]+_[fm]r1_\d{3})')
+STEM_RE = re.compile(r'(?:^|_)([a-z0-9]+_[fm][rb]1_\d{3})(?:_|$)')
+STEM_TYPE_RE = re.compile(r'^([a-z0-9]+)_([fm])[rb]1_\d{3}$')
+_DHASH_KEY_RE = re.compile(r'^[LJ]:d([0-9a-f]{8})')
+_GARMENT_TYPE_ALIASES = {
+    'basebottomsports': 'basebottomssports',
+    'shortshotpants': 'shortscasual',
+    'dresstunic': 'dresssun',
+    'piercinginvbrowltbar': 'piercinginvearlobesstud',
+    'piercinginvbrowrtbar': 'piercinginvearlobesstud',
+    'piercinginvbrowlthoop': 'piercinginvearlobeshoop',
+    'piercinginvbrowrthoop': 'piercinginvearlobeshoop',
+}
+_TITLE_TYPE_RULES = (
+    (re.compile(r'\bcropped\s+tank\b|\bcrop\s+tank\b'), 'tanktopcropped'),
+    (re.compile(r'\btank\b|\bcami\b|\bcamisole\b|\bsinglet\b'), 'tanktopcasual'),
+    (re.compile(r'\bcrop\s+top\b'), 'tshirtcrop'),
+    (re.compile(r'\bbustier\b'), 'bodicebustier'),
+    (re.compile(r'\bracerback\b'), 'basetopssports'),
+    (re.compile(r'\bjersey\b|\bmotocross\s+top\b'), 'tshirtsports'),
+    (re.compile(r'\bpolice\s+shirt\b'), 'shirtuniform'),
+    (re.compile(r'\bhawaiian\s+shirt\b'), 'shirtcasual'),
+    (re.compile(r'\bblouse\b'), 'shirtblouse'),
+    (re.compile(r'\bsweatshirt\b'), 'sweatshirtcrewneck'),
+    (re.compile(r'\btrucker\s+jacket\b'), 'jacketdenim'),
+    (re.compile(r'\bzipped\s+jacket\b|\btrack\s+jacket\b|\bswingers\s+jacket\b|\bmanatees\s+jacket\b|\bflamingos\s+jacket\b'), 'jackettrack'),
+    (re.compile(r'\bpounders\s+jacket\b|\bbaseball\s+jacket\b'), 'jacketbaseball'),
+    (re.compile(r'\bbiker\s+jacket\b'), 'jacketbiker'),
+    (re.compile(r'\bblazer\b'), 'jacketblazer'),
+    (re.compile(r'\bjacket\b'), 'jacketbomber'),
+    (re.compile(r'\bswim\s+shorts\b'), 'shortsswim'),
+    (re.compile(r'\bbike\s+shorts\b|\bcycle\s+shorts\b'), 'basebottomssports'),
+    (re.compile(r'\btrack\s+shorts\b'), 'shortstrack'),
+    (re.compile(r'\bshorts\b'), 'shortscasual'),
+    (re.compile(r'\bleggings\b'), 'pantsleggings'),
+    (re.compile(r'\bjeans\b'), 'pantsjeans'),
+    (re.compile(r'\bcargos?\b|\butility\s+pants\b'), 'pantscargo'),
+    (re.compile(r'\bjoggers\b|\bmotocross\s+trousers\b'), 'pantssports'),
+    (re.compile(r'\bchelsea\s+boots\b'), 'bootschelsea'),
+    (re.compile(r'\bankle\s+boots\b'), 'bootsankle'),
+    (re.compile(r'\bboots\b'), 'bootscasual'),
+    (re.compile(r'\bstilettos\b|\bheels\b'), 'shoescourts'),
+    (re.compile(r'\bslip-?ons\b'), 'shoescanvas'),
+    (re.compile(r'\bsneakers\b|\brunners\b|\btennis\s+shoes\b'), 'shoessneakers'),
+    (re.compile(r'\bski\s+mask\b'), 'wrapbalaclava'),
+    (re.compile(r'\bgoggles\b'), 'gogglessports'),
+    (re.compile(r'\baviators\b'), 'shadesaviators'),
+    (re.compile(r'\bshades\b'), 'shadeswrap'),
+    (re.compile(r'\bcap\b'), 'hatcapcasual'),
+    (re.compile(r'\bchoker\b'), 'necklacechoker'),
+    (re.compile(r'\bwatch\b|\bargonaut\b'), 'watchcasual'),
+    (re.compile(r'\bhoop\s+earrings\b|\bearrings\b'), 'piercinginvearlobeshoop'),
+    (re.compile(r'\bwaist\s+bag\b'), 'beltattachmentfannypack'),
+    (re.compile(r'\bcape\b'), 'capehero'),
+)
+_EXTRA_HASH_TYPES = {
+    'bdfb6b05': ('capehero', 'm'),
+    '83cab552': ('gogglessports', 'f'),
+    '9845448e': ('gogglessports', 'm'),
+    '18b2f3a2': ('tshirtsports', 'f'),
+    '7e7b7381': ('pantssports', 'f'),
+    'a1f3e038': ('shirtuniform', 'f'),
+    'bb95c020': ('beltattachmentfannypack', 'm'),
+}
+
+
+def _char_base_files():
+    out = []
+    for ch in D.CHAR_BASE.values():
+        for entry in ch.get('base') or ():
+            out.append(entry[0])
+        for k in ('hair', 'beard'):
+            if ch.get(k):
+                out.append(ch[k][0])
+        for entry in (ch.get('modesty') or {}).values():
+            out.append(entry[0])
+    return out
+
+
 SIX_FILES = frozenset(
     [v[0] for v in D.VEHICLES.values()]
     + [v[0] for v in D.GARMENT_STEMS.values()]
+    + [v[0] for v in D.GARMENT_DHASHES.values()]
+    + _char_base_files()
     + list(D.RIMS)
     + [f'tuning/{v[0]}.glb?v=1' for v in D.TUNING_PARTS.values()]
     + [g['file'] for g in D.GARAGES]
@@ -127,38 +209,165 @@ def origin_of(base):
     return '%s://%s' % (u.scheme, u.netloc)
 
 
+def _type_fallback(gtype, gen):
+    """Return [file, size, 1] for the best representative 3D model of a garment type & gender, or None."""
+    if not gtype:
+        return None
+    gt = _GARMENT_TYPE_ALIASES.get(gtype.lower(), gtype.lower())
+    opp = 'm' if gen == 'f' else 'f'
+    st = D.GARMENT_TYPE_FALLBACKS.get(f'{gt}:{gen}') or D.GARMENT_TYPE_FALLBACKS.get(f'{gt}:{opp}')
+    if st and st in D.GARMENT_STEMS:
+        hit = D.GARMENT_STEMS[st]
+        return [hit[0], hit[1], 1]
+    return None
+
+
+def _title_type(title):
+    if not title:
+        return None
+    s = str(title).lower()
+    for rx, gt in _TITLE_TYPE_RULES:
+        if rx.search(s):
+            return gt
+    return None
+
+
 def six_garment_map():
-    """Map 8-hex garment item hashes -> [file under SIX_BASE, byte_size] using garmentfamilies, garmentdata, and outfitdata."""
+    """Map 8-hex garment item hashes -> [file under SIX_BASE, byte_size] (exact) or [file, byte_size, 1] (similar stand-in)
+    using garmentfamilies, garmentdata, outfitdata, exact drawable hashes, title cross-references, and garment-type fallbacks."""
     global _GARMENT_MAP
     if _GARMENT_MAP is not None:
         return _GARMENT_MAP
     out = {}
     stems = D.GARMENT_STEMS
+    dhashes = D.GARMENT_DHASHES
+
+    # Build title-hash & title -> stemmed-family indices for cross-referencing stemless families
+    by_thash = {}
+    by_title = {}
     for row in garmentfamilies.FAMILIES.values():
-        stem = (row[1] or '').lower()
-        hit = stems.get(stem)
-        if not hit:
+        stem_raw = (row[1] or '').lower()
+        if not stem_raw:
             continue
+        mm = STEM_RE.search(stem_raw)
+        stem = mm.group(1) if mm else stem_raw
+        gen = 'f' if row[0] == 'lucia' else 'm'
+        if row[3] and (row[3], gen) not in by_thash:
+            by_thash[(row[3], gen)] = stem
+        if row[4]:
+            tl = str(row[4]).lower()
+            if (tl, gen) not in by_title:
+                by_title[(tl, gen)] = stem
+
+    def _put_row(row, hit):
+        if not hit:
+            return
         for hx in (row[6] or ()):
             h = str(hx).lower()
             if h not in out:
                 out[h] = hit
+
+    # Pass 1: exact drawable hash (story/character pieces) and exact stem matches
+    for fk, row in garmentfamilies.FAMILIES.items():
+        stem_raw = (row[1] or '').lower()
+        if stem_raw:
+            mm = STEM_RE.search(stem_raw)
+            stem = mm.group(1) if mm else stem_raw
+            hit = stems.get(stem)
+            if hit:
+                _put_row(row, hit)
+        else:
+            md = _DHASH_KEY_RE.match(fk)
+            if md and md.group(1) in dhashes:
+                _put_row(row, dhashes[md.group(1)])
+
     for hx, info in garmentdata.FOUND.items():
         h = str(hx).lower()
         if h in out or not isinstance(info, (list, tuple)) or not info:
             continue
-        s = re.sub(r'^garment_s\d+_', '', str(info[0]).lower())
-        mm = STEM_RE.match(s)
+        mm = STEM_RE.search(str(info[0]).lower())
         if mm and mm.group(1) in stems:
             out[h] = stems[mm.group(1)]
+
     for hx, nm in outfitdata.NAMES.items():
         h = str(hx).lower()
         if h in out:
             continue
-        s = re.sub(r'^garment_s\d+_', '', str(nm).lower())
-        mm = STEM_RE.match(s)
+        mm = STEM_RE.search(str(nm).lower())
         if mm and mm.group(1) in stems:
             out[h] = stems[mm.group(1)]
+
+    # Pass 2: stand-in fallbacks (same-type stem, title-hash cross-ref, explicit type row[2], English title keywords)
+    for fk, row in garmentfamilies.FAMILIES.items():
+        hxs = [str(hx).lower() for hx in (row[6] or ())]
+        if not hxs or all(h in out for h in hxs):
+            continue
+        gen = 'f' if row[0] == 'lucia' else 'm'
+        opp = 'm' if gen == 'f' else 'f'
+        hit = None
+        stem_raw = (row[1] or '').lower()
+        if stem_raw:
+            mm = STEM_RE.search(stem_raw)
+            stem = mm.group(1) if mm else stem_raw
+            mt = STEM_TYPE_RE.match(stem)
+            if mt:
+                hit = _type_fallback(mt.group(1), mt.group(2))
+        if not hit and row[2]:
+            hit = _type_fallback(row[2], gen)
+        if not hit and row[3] and (row[3], gen) in by_thash:
+            ref = by_thash[(row[3], gen)]
+            if ref in stems:
+                h0 = stems[ref]
+                hit = [h0[0], h0[1], 1]
+            else:
+                mt = STEM_TYPE_RE.match(ref)
+                if mt:
+                    hit = _type_fallback(mt.group(1), gen)
+        if not hit and row[4]:
+            tl = str(row[4]).lower()
+            ref = by_title.get((tl, gen)) or by_title.get((tl, opp))
+            if ref:
+                mt = STEM_TYPE_RE.match(ref)
+                if (tl, gen) in by_title and ref in stems:
+                    h0 = stems[ref]
+                    hit = [h0[0], h0[1], 1]
+                elif mt:
+                    hit = _type_fallback(mt.group(1), gen)
+            if not hit:
+                hit = _type_fallback(_title_type(row[4]), gen)
+        if hit:
+            _put_row(row, hit)
+
+    for hx, info in garmentdata.FOUND.items():
+        h = str(hx).lower()
+        if h in out or not isinstance(info, (list, tuple)) or not info:
+            continue
+        mm = STEM_RE.search(str(info[0]).lower())
+        if mm:
+            mt = STEM_TYPE_RE.match(mm.group(1))
+            if mt:
+                fb = _type_fallback(mt.group(1), mt.group(2))
+                if fb:
+                    out[h] = fb
+
+    for hx, nm in outfitdata.NAMES.items():
+        h = str(hx).lower()
+        if h in out:
+            continue
+        mm = STEM_RE.search(str(nm).lower())
+        if mm:
+            mt = STEM_TYPE_RE.match(mm.group(1))
+            if mt:
+                fb = _type_fallback(mt.group(1), mt.group(2))
+                if fb:
+                    out[h] = fb
+
+    for hx, (gt, gen) in _EXTRA_HASH_TYPES.items():
+        if hx not in out:
+            fb = _type_fallback(gt, gen)
+            if fb:
+                out[hx] = fb
+
     _GARMENT_MAP = out
     return out
 
@@ -210,7 +419,7 @@ def six_file(cfg, f, proxy='', get=None):
     if len(data) > MAX_BYTES:
         raise Refused('models3d_too_large')
     try:
-        check_glb(data, meshopt=f.startswith(('rims/', 'tuning/', 'garages/')))
+        check_glb(data, meshopt=f.startswith(('rims/', 'tuning/', 'garages/', 'customizer/', 'closet_game/', 'shopbd/')))
     except Bad as e:
         raise Refused('models3d_bad', str(e)) from None
     return data
@@ -260,6 +469,7 @@ def index(cfg):
             'parts': D.TUNING_PARTS if s['six'] else {},
             'stock': list(D.STOCK_STEMS) if s['six'] else [],
             'garages': list(D.GARAGES) if s['six'] else [],
+            'chars': D.CHAR_BASE if s['six'] else {},
             'garments': six_garment_map() if s['six'] else {},
         },
         'source': 'Vice Custom 3D assets (vicecustom.net) and GTA VI Explorer (six.mics.dev by Mic Scripts, used with permission)',

@@ -5229,7 +5229,12 @@
       const a = A?.garments?.[key];
       if (a) return {from: 'assets', src: a.src, tint: a.tint, slot: a.slot};
       const sx = six?.garments?.[key];
-      return sx ? {from: 'six', src: {url: `/api/models3d/file?f=${encodeURIComponent(sx[0])}`, size: sx[1] || 0, meshopt: false}} : null;
+      if (sx) {
+        const meshopt = /^(?:customizer|closet_game|shopbd)\//.test(sx[0]);
+        const e = WDX?.byId?.get(key), gWho = e?.c?.includes('L') && !e?.c?.includes('J') ? 'lucia' : e?.c?.includes('J') && !e?.c?.includes('L') ? 'jason' : who;
+        return {from: 'six', src: {url: `/api/models3d/file?f=${encodeURIComponent(sx[0])}`, size: sx[1] || 0, meshopt}, who: gWho, item: key};
+      }
+      return null;
     }
     if (kind === 'vehicle') {
       const a = A?.vehicles?.[key], gv = A?.garage?.[key];
@@ -5267,11 +5272,11 @@
     }
     return '';
   }
-  // a whole outfit on the character, from the Save Garage assets only (they have the bodies): null when they can't
+  // a whole outfit on the character (Save Garage assets or GTA VI Explorer character bases): '' when neither is available
   function m3dOutfitBtn(who, kits, title) {
-    const A = S.models3d?.manifest;
-    if (!A?.bases[who]) return '';
-    const ids = (kits || []).map(k => (typeof k === 'string' ? k : k?.id)).filter(id => A.garments[id]);
+    const A = S.models3d?.manifest, hasC = !!(A?.bases?.[who] || w3dChar(who));
+    if (!hasC) return '';
+    const ids = (kits || []).map(k => (typeof k === 'string' ? k : k?.id)).filter(id => A?.garments?.[id] || w3dItem(who, id));
     if (!ids.length) return '';
     return `<button type="button" class="btn small quiet" data-act="m3d" data-kind="outfit" data-who="${who}" data-key="${esc(ids.join(','))}" data-title="${esc(title || '')}" data-sub="${esc(whoName(who))}" aria-haspopup="dialog">View outfit in 3D</button>`;
   }
@@ -5296,7 +5301,7 @@
     d.setAttribute('aria-labelledby', 'm3d-title');
     d.setAttribute('aria-describedby', 'm3d-sub m3d-keys');
     const veh = (r.from === 'assets' || r.from === 'six') && kind === 'vehicle';
-    const wearable = kind === 'garment' && r.from === 'assets' && r.item && !!w3dChar(r.who);
+    const wearable = kind === 'garment' && (r.from === 'assets' || r.from === 'six') && r.item && !!w3dChar(r.who);
     let turning = kind === 'garment' && motionOK(), wear = wearable && info.wear === '1';
     const gv = veh ? r.garage : null;
     const configs = gv ? Object.keys(gv.configs) : veh ? Object.keys(r.configs || {}) : [];
@@ -5376,11 +5381,20 @@
         if (sig.aborted || viewer !== v0) { done(); return; }
         const opts = {signal: sig, onProgress: (r.from === 'assets' || r.from === 'six') ? progress : null};
         const C = w3dChar(r.outfit ? who : r.who);
-        if (r.outfit && C) {                       // the Save Garage assets' character, every piece on her or him
-          await viewer.loadBase(m3dTier(C.base), {meshLayers: C.layers, ...opts});
+        if (r.outfit && C) {                       // the character with every worn piece (and default hair/beard/modesty)
+          await viewer.loadBase(m3dTier(C.base), {meshLayers: C.layers, defer: true, ...opts});
+          const wornItems = [];
           for (const id of String(info.key).split(',')) {
             const g = w3dItem(who, id);
-            if (g) await viewer.setSlot(id, m3dTier(g.src), {layer: g.layer, hides: g.hides, tint: g.tint, defer: true, ...opts});
+            if (g) { wornItems.push([id, g]); await viewer.setSlot(id, m3dTier(g.src), {layer: g.layer, hides: g.hides, tint: g.tint, fabric: !!(C.six && ['top', 'outer', 'bottom', 'full', 'feet', 'hat', 'mask', 'gloves'].includes(g.slot)), defer: true, ...opts}); }
+          }
+          if (C.hair && !wornItems.some(([, g]) => g.hair && g.slot === 'hair')) await viewer.setSlot('base-hair', m3dTier(C.hair), {tint: C.hairColor || null, defer: true, ...opts});
+          if (C.beard) await viewer.setSlot('base-beard', m3dTier(C.beard), {tint: C.hairColor || null, defer: true, ...opts});
+          if (C.modesty) {
+            const covTop = wornItems.some(([, g]) => g.covers === 'top' || g.covers === 'both');
+            const covBot = wornItems.some(([, g]) => g.covers === 'bottom' || g.covers === 'both');
+            if (C.modesty.top && !covTop) await viewer.setSlot('modesty-top', m3dTier(C.modesty.top), {defer: true, ...opts});
+            if (C.modesty.bottom && !covBot) await viewer.setSlot('modesty-bottom', m3dTier(C.modesty.bottom), {defer: true, ...opts});
           }
           viewer.cull(); viewer.frame();
         } else if (r.outfit) {
@@ -5390,11 +5404,16 @@
             const g = A.garments[id];
             if (g) await viewer.setSlot(g.slot || id, g.src, {tint: g.tint, ...opts});
           }
-        } else if (wear && C) {                    // the piece on the character, the rest of her or him bare
+        } else if (wear && C) {                    // the piece on the character, with hair/beard and modesty underlayers where uncovered
           const g = w3dItem(r.who, r.item);
-          await viewer.loadBase(m3dTier(C.base), {meshLayers: C.layers, ...opts});
-          if (C.hair && !(g.hair && g.slot === 'hair')) await viewer.setSlot('base-hair', m3dTier(C.hair), {defer: true, ...opts});
-          await viewer.setSlot('piece', m3dTier(g.src), {layer: g.layer, hides: g.hides, tint: g.tint, defer: true, ...opts});
+          await viewer.loadBase(m3dTier(C.base), {meshLayers: C.layers, defer: true, ...opts});
+          if (C.hair && !(g?.hair && g.slot === 'hair')) await viewer.setSlot('base-hair', m3dTier(C.hair), {tint: C.hairColor || null, defer: true, ...opts});
+          if (C.beard) await viewer.setSlot('base-beard', m3dTier(C.beard), {tint: C.hairColor || null, defer: true, ...opts});
+          if (C.modesty) {
+            if (C.modesty.top && g?.covers !== 'top' && g?.covers !== 'both') await viewer.setSlot('modesty-top', m3dTier(C.modesty.top), {defer: true, ...opts});
+            if (C.modesty.bottom && g?.covers !== 'bottom' && g?.covers !== 'both') await viewer.setSlot('modesty-bottom', m3dTier(C.modesty.bottom), {defer: true, ...opts});
+          }
+          if (g) await viewer.setSlot('piece', m3dTier(g.src), {layer: g.layer, hides: g.hides, tint: g.tint, fabric: !!(C.six && ['top', 'outer', 'bottom', 'full', 'feet', 'hat', 'mask', 'gloves'].includes(g.slot)), defer: true, ...opts});
           viewer.cull(); viewer.frame(); viewer.highlight(null);
         } else if (gv) await viewer.loadAssembly((await g3dModule()).assemble(gv, gvFirst, viewer.quality), opts);
         else if (veh) await viewer.loadVehicle(r.src, {paint: r.paint, wheels: r.wheels, isSix: r.from === 'six', ...opts});
@@ -5486,8 +5505,66 @@
     lights: 'studio', failed: '', broken: new Set(), loading: 0, done: 0, quality: ''};
   // the body shapes offered: the character's own (the story's), then the named shapes the assets carry
   const W3_POSES = [['named_thin', 'Thin'], ['named_regular', 'Average'], ['named_midmuscle', 'Toned'], ['named_muscle', 'Muscular'], ['named_heavy', 'Heavy']];
-  const w3dChar = who => (S.models3d?.manifest?.web3d && S.models3d.manifest.chars?.[who]) || null;
-  const w3dItem = (who, id) => S.models3d?.manifest?.items?.[who]?.[id] || null;
+  const w3dSixSrc = entry => {
+    if (!Array.isArray(entry) || !entry[0]) return null;
+    const f = entry[0], meshopt = /^(?:customizer|closet_game|shopbd)\//.test(f);
+    return {web: {url: `/api/models3d/file?f=${encodeURIComponent(f)}`, size: entry[1] || 0, meshopt, skin: /body_(?:hand|feet)/i.test(f)}};
+  };
+  // Derive canonical 3D slot + modesty coverage ('top' | 'bottom' | 'both' | '') from six.mics.dev GLB filename & catalogue entry (no recursion into w3eCatOf1)
+  function w3dSixSlot(file, id) {
+    const f = String(file || '').toLowerCase(), e = WDX?.byId?.get(id), cat = e?.cat || '';
+    if (/(?:fullbody|dress|costumeanimal|costumebondage|lingeriebodysuit|lingerieteddy|swimsuit(?!tankini))/.test(f)) return {slot: 'full', covers: 'both'};
+    if (/(?:jacket|coat|gilet)/.test(f)) return {slot: 'outer', covers: 'top'};
+    if (/(?:^|_)(?:bra|swimsuittankini)/.test(f)) return {slot: 'top', covers: 'top'};
+    if (/(?:tshirt|tanktop|shirt|hoodie|sweatshirt|bodice|basetop|tapepasties)/.test(f)) return {slot: 'top', covers: 'top'};
+    if (/(?:^|_)undies/.test(f)) return {slot: 'bottom', covers: 'bottom'};
+    if (/(?:pants|shorts|skirt|basebottom)/.test(f)) return {slot: 'bottom', covers: 'bottom'};
+    if (/(?:shoes|boots|socks)/.test(f)) return {slot: 'feet', covers: ''};
+    if (/(?:hat|helmet|bandanaheadband|bandanapirate)/.test(f)) return {slot: 'hat', covers: ''};
+    if (/(?:masks|wrapbalaclava|wrapbandana|wrapneckgaiter)/.test(f)) return {slot: 'mask', covers: ''};
+    if (/(?:necklace|neckwear)/.test(f)) return {slot: 'neck', covers: ''};
+    if (/(?:^|_)watch/.test(f)) return {slot: 'watch', covers: ''};
+    if (/(?:bracelet|anklet)/.test(f)) return {slot: 'bracelet', covers: ''};
+    if (/(?:^|_)gloves/.test(f)) return {slot: 'gloves', covers: ''};
+    if (/(?:hair)/.test(f)) return {slot: 'hair', covers: ''};
+    if (cat === 'tops') return {slot: 'top', covers: 'top'};
+    if (cat === 'bottoms') return {slot: 'bottom', covers: 'bottom'};
+    if (cat === 'shoes') return {slot: 'feet', covers: ''};
+    if (cat === 'hats') return {slot: 'hat', covers: ''};
+    if (cat === 'underwear') return {slot: 'bottom', covers: 'bottom'};
+    return {slot: 'accessory', covers: ''};
+  }
+  function w3dChar(who) {
+    const web = S.models3d?.manifest?.web3d && S.models3d.manifest.chars?.[who];
+    if (web) return web;
+    const ch = S.models3d?.six?.on && S.models3d.six.chars?.[who];
+    if (!ch || !Array.isArray(ch.base) || !ch.base.length) return null;
+    if (!ch._w3d) {
+      const mod = {};
+      for (const [k, v] of Object.entries(ch.modesty || {})) { const s = w3dSixSrc(v); if (s) mod[k] = s; }
+      ch._w3d = {
+        base: {web: ch.base.map(e => w3dSixSrc(e).web)},
+        hair: ch.hair ? w3dSixSrc(ch.hair) : null,
+        hairColor: ch.hairColor || null,
+        beard: ch.beard ? w3dSixSrc(ch.beard) : null,
+        modesty: Object.keys(mod).length ? mod : null,
+        layers: {}, poses: {}, six: true,
+      };
+    }
+    return ch._w3d;
+  }
+  function w3dItem(who, id) {
+    const web = S.models3d?.manifest?.items?.[who]?.[id];
+    if (web) return web;
+    const sx = S.models3d?.six?.on && S.models3d.six.garments?.[id];
+    if (!sx) return null;
+    const {slot, covers} = w3dSixSlot(sx[0], id);
+    return {
+      src: w3dSixSrc(sx), slot, covers, layer: '', hides: [], tint: null,
+      rgb: gg3Of(id)?.rgb || null, hair: slot === 'hair', similar: !!sx[2],
+      drawable: String(sx[0] || '').split('?')[0], n: WDX?.byId?.get(id)?.n || '',
+    };
+  }
   const w3dReady = who => !!w3dChar(who) && W3.failed !== 'webgl' && W3.failed !== 'module';
   // the game's whole look for an outfit (high detail only: on Light the outfit is put together from its pieces)
   const w3dLook = (who, id) => (id && m3dQuality() === 'hd' && S.models3d?.manifest?.looks?.[who]?.[id]) || null;
@@ -5638,14 +5715,22 @@
     const signal = W3.ctl.signal, base = L ? `look:${look}` : who;
     if (W3.base !== base) {
       W3.loading = 1; W3.done = 0; w3dMarks();
-      await v.loadBase(m3dTier(L ? L.src : C.base), {meshLayers: L ? {} : C.layers, signal});
+      await v.loadBase(m3dTier(L ? L.src : C.base), {meshLayers: L ? {} : C.layers, defer: true, signal});
       W3.base = base; W3.who = who; W3.framed = false; W3.lit = null; W3.broken.clear();
       if (W3.pose) await w3dPose(W3.pose, false);
     }
     const want = new Map();
     if (!L) for (const id of ids) { const g = w3dItem(who, id); if (g && !W3.broken.has(id)) want.set(id, g); }
     const hair = L ? L.hair : C.hair;
-    if (hair && ![...want.values()].some(g => g.hair && g.slot === 'hair')) want.set('base-hair', {src: hair});
+    if (hair && ![...want.values()].some(g => g.hair && g.slot === 'hair')) want.set('base-hair', {src: hair, tint: C.hairColor || null});
+    if (!L && C.beard && ![...want.values()].some(g => g.slot === 'beard')) want.set('base-beard', {src: C.beard, tint: C.hairColor || null});
+    if (!L && C.modesty) {
+      const vis = [...want.entries()].filter(([k]) => !k.startsWith('base-') && !W3.hidden.has(k));
+      const covTop = vis.some(([, g]) => g.covers === 'top' || g.covers === 'both');
+      const covBot = vis.some(([, g]) => g.covers === 'bottom' || g.covers === 'both');
+      if (C.modesty.top && !covTop) want.set('modesty-top', {src: C.modesty.top});
+      if (C.modesty.bottom && !covBot) want.set('modesty-bottom', {src: C.modesty.bottom});
+    }
     for (const k of [...v.slots.keys()]) if (!want.has(k)) v.removeSlot(k, false);
     const todo = [...want].filter(([k]) => !v.slots.has(k));
     W3.loading = todo.length; W3.done = 0; w3dMarks();
@@ -5654,8 +5739,9 @@
       catch (e) { if (e?.name === 'AbortError') throw e; W3.broken.add(k); W3.done++; return null; }
     }));
     if (!v.renderer) return;
-    for (const x of got) if (x) v.putSlot(x[0], x[2], {layer: x[1].layer, hides: x[1].hides, tint: x[1].tint, defer: true});
+    for (const x of got) if (x) v.putSlot(x[0], x[2], {layer: x[1].layer, hides: x[1].hides, tint: x[1].tint, fabric: !!(C.six && ['top', 'outer', 'bottom', 'full', 'feet', 'hat', 'mask', 'gloves'].includes(x[1].slot)), defer: true});
     for (const k of v.slots.keys()) v.setHidden(k, W3.hidden.has(k), false);
+    if (v.base?.root) v.base.root.visible = true;
     v.cull(false);
     v.highlight(W3.lit, false);
     if (!W3.framed) { v.frame(); W3.framed = true; } else v.render();
@@ -5729,26 +5815,33 @@
   // a pick: into the outfit slot being edited, in place of what that part of the body wore (an accessory: the same
   // accessory in another colour), or that part taken off
   async function w3dDress(a, b) {
-    const s = slotOf(S.slot), who = S.wd.who, c = s && oeChar(s.file, who), sel = s && OE.sel[s.file]?.[who];
+    const s = slotOf(S.slot), who = S.wd.who, c = s && oeChar(s.file, who), sel = s && oeSel(s.file, who, c);
     if (!c || !sel || sel === 'current') return;
     const now = () => oeNow(s.file, who, c, sel) || {kits: [], label: c.labels.find(l => l.name === 'Outfit')?.hash || 'cbe62f7c', flag: 0};
     // 1.53.1 (pxrpxo, PS5): the models file every lower-body piece under 'bottom', but the game wears one piece a wardrobe
     // slot, and some slot pairs together (outfiteditor.LAYERS: a skirt over fishnets, shorts over briefs): those stay on
     const layered = (gid, xid) => { const a = oeWSlot(c, gid), z = oeWSlot(c, xid); return !!(a && z && a !== z && oeLayerPair(a, z)); };
-    const same = (g, x, gid, xid) => x && (g.slot === 'accessory' ? x.drawable === g.drawable : x.slot === g.slot && !layered(gid, xid));
+    const same = (g, x, gid, xid) => {
+      const wa = oeWSlot(c, gid), wz = oeWSlot(c, xid);
+      if (wa && wz && wa === wz) return true;
+      if (!g || !x) return false;
+      return g.slot === 'accessory' ? x.drawable === g.drawable : x.slot === g.slot && !layered(gid, xid);
+    };
     let t = now(), kits = t.kits;
     const before = t.kits;
     if (a === 'w3d-off') kits = kits.filter(([id]) => w3dItem(who, id)?.slot !== b.dataset.slot);
     else {
       const id = b.dataset.id, g = w3dItem(who, id);
       if (kits.some(k => k[0] === id)) return;
-      if (!g) { await oeAddHash(s, who, sel, id); $(`.w3e-picker [data-id="${CSS.escape(id)}"]`)?.focus({preventScroll: true}); return; }   // no 3D models: the catalogue's piece
       const seen = [c.current, ...c.slots].flatMap(x => x?.kits || []).find(k => k.id === id);
       let st = seen?.state || c.shown?.[id]?.[0] || c.modelStates?.[id] || c.guessStates?.[id];   // guessStates: an untested piece (UNTESTED)
       if (!st) {                                               // never worn here: the engine's state for it (as Add by code does)
         try { st = (await api(`/api/equip?file=${encodeURIComponent(s.file)}&who=${who}&hash=${id}`)).item?.state; } catch { /* BASE, which the check flags */ }
-        if (!st) {                                             // the one way the model's other colours are worn (outfiteditor.family_state)
-          const sib = new Set(Object.entries(S.models3d?.manifest?.items?.[who] || {}).filter(([x, y]) => x !== id && y.drawable === g.drawable).flatMap(([x]) => c.shown?.[x] || []));
+        if (!st) {                                             // the one way the model's or family's other colours are worn (outfiteditor.family_state)
+          const sibIds = g && S.models3d?.manifest?.items?.[who]
+            ? Object.entries(S.models3d.manifest.items[who]).filter(([x, y]) => x !== id && y.drawable === g.drawable).map(([x]) => x)
+            : (gg3Of(id)?.fam?.items || []).filter(x => x !== id);
+          const sib = new Set(sibIds.flatMap(x => c.shown?.[x] || []));
           if (sib.size === 1) st = [...sib][0];
         }
         t = now();                                             // the outfit after the wait
@@ -6093,7 +6186,7 @@
       return tb3Src(new URL(`thumbs/${who}/${id}.webp`, S.models3d.assets.base).href);
     }
     const famKey = typeof gg3Of === 'function' ? gg3Of(id)?.fam?.key : '';
-    return window.VCExplorerArt?.garment(id, famKey) || '';
+    return window.VCExplorerArt?.garment(id, famKey, who) || '';
   };
   const w3ePic = (who, id, cls) => { const u = w3eThumb(who, id), ext = u.startsWith('https://six.mics.dev/'), z = !ext && u && TB3.zoom.get(u);
     const sens = window.VCStreamer?.isSensitiveItem(vcGarmentMeta(who, id)) ? ' data-vc-sensitive="1"' : '';
@@ -6110,7 +6203,7 @@
     c._unt ||= new Set(c.untested || []);
     const have = new Set([...kitIds, id]), owned = !c.owned || c._owned.has(id);
     // a piece the outfit being edited holds already in this save stays (outfiteditor.py KEPT PIECES, 1.52.0)
-    const f = slotOf(S.slot)?.file, sel = f && OE.sel[f]?.[who], kept = c.slots?.find(sl => sl.slot === sel)?.kits?.some(k => k.id === id);
+    const f = slotOf(S.slot)?.file, sel = f && (OE.sel[f]?.[who] || oeDefaultSlot(c)), kept = c.slots?.find(sl => sl.slot === sel)?.kits?.some(k => k.id === id);
     if (!owned && !mine && !kept && !(c.wholeOutfits || []).some(w => w.includes(id) && w.every(x => have.has(x)))) return allow ? {k: 'allowed', why: 'own'} : {k: 'no', why: 'own'};
     if (c._unt.has(id)) { const s = slotOf(S.slot), dr = s && draftOf(s.file).outfitEditor?.[who]; return dr?.allowUntested ? {k: 'guess'} : dr?.acknowledgeUnverified ? {k: 'allowed'} : {k: 'untested'}; }
     return !owned && mine ? {k: 'add'} : {k: 'ok'};
@@ -8454,6 +8547,14 @@
     const ps = Object.values(ch.problems?.[who] || {}).flat();
     return ack ? [] : ps.filter(p => p !== 'unwritten_garment' && p !== 'untested_state');
   }
+  function oeDefaultSlot(c) {
+    return c?.slots?.find(sl => sl.listed !== false && !sl.unknown)?.slot || c?.slots?.[0]?.slot || 'current';
+  }
+  function oeSel(file, who, c) {
+    const map = (OE.sel[file] ||= {});
+    if (!map[who]) map[who] = oeDefaultSlot(c);
+    return map[who];
+  }
   function oeMain(s, who) {
     const head = `<div class="section-head of-head oe-head"><h3>Outfit editor</h3>${riskTag('experimental')}
         <p class="wd3-lead">Make your own outfit from any of the game’s clothes, in four steps. In the game, pick it at a wardrobe to wear it.</p>
@@ -8468,7 +8569,7 @@
     if (!c || c.problem) return head + `<div class="callout danger">${esc(ERR.save_outfits_layout)}${c?.problemDetail ? `<br><span class="note" data-no-i18n>${esc(c.problemDetail)}</span>` : ''}</div>`;
     if (OSH.file !== s.file) oshReset(s.file);
     if (OSH.open) return head + `<div class="w3e osh-wrap">${w3eWho(who)}${oshPanel(s, who, c)}</div>`;   // Import a shared outfit, in place of the editor until it closes
-    const sel = (OE.sel[s.file] ||= {})[who] || 'current', dr = draftOf(s.file).outfitEditor?.[who] || {slots: {}};
+    const sel = oeSel(s.file, who, c), dr = draftOf(s.file).outfitEditor?.[who] || {slots: {}};
     const ready = w3dReady(who), name = id => w3eNice(w3dName(id, who), who, id), kind = id => w3eKindName(who, id);
     const m3Coming = !S.models3d || S.models3d.loading;
     const flatStage = (title, art) => `<section class="w3e-view is-flat" aria-label="${esc(title)}">${art ? `<img class="w3e-flat-img" src="${esc(art.src)}" alt="${esc(title)}" loading="lazy" decoding="async">`
@@ -8614,7 +8715,7 @@
   async function onOutfitEditor(a, b) {
     const s = slotOf(S.slot); if (!s) return;
     const who = S.wd.who, c = oeChar(s.file, who); if (!c) return;
-    const sel = OE.sel[s.file]?.[who] || 'current';
+    const sel = oeSel(s.file, who, c);
     if (a === 'oe-pick') { (OE.sel[s.file] ||= {})[who] = b.dataset.slot; OE.q = ''; W3.hidden.clear(); wdRender(true); $(`[data-act="oe-pick"][data-slot="${b.dataset.slot}"]`)?.focus({preventScroll: true}); return; }
     if (a === 'oe-copy') {                                     // a garment's hash to the clipboard, as Help's commands
       const text = b.dataset.hash, done = () => toast('Copied.', 'ok');
@@ -8730,7 +8831,7 @@
   }
   async function onOutfitEditorChange(el) {
     const s = slotOf(S.slot); if (!s) return;
-    const who = S.wd.who, c = oeChar(s.file, who), k = el.dataset.oe, sel = OE.sel[s.file]?.[who] || 'current';
+    const who = S.wd.who, c = oeChar(s.file, who), k = el.dataset.oe, sel = oeSel(s.file, who, c);
     if (k === 'slot') { (OE.sel[s.file] ||= {})[who] = el.value; OE.q = ''; wdRender(true); return; }
     if (k === 'hash') { W3E.code = el.value; return; }         // typed: the code is read by Add (kept through re-renders)
     if (k === 'q') return;

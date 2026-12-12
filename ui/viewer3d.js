@@ -177,6 +177,10 @@ function tintTree(root, rgb, test = () => true) {
   for (const o of meshesOf(root)) for (const m of [].concat(o.material)) {
     if (!m.color || !test(matName(m))) continue;
     m.color.copy(c || m.userData.sgBase || new THREE.Color(1, 1, 1));
+    if (!m.map && /hair/i.test(matName(m))) {
+      if ('roughness' in m) m.roughness = Math.max(m.roughness ?? 0.72, 0.72);
+      if ('metalness' in m) m.metalness = 0;
+    }
     m.needsUpdate = true;
   }
 }
@@ -428,9 +432,33 @@ export class Viewer {
   }
 
   // ---- characters
-  // meshLayers: {mesh name prefix (the drawable's GUID): layer hash}, which of the other pieces' masks cover each mesh
-  async loadBase(src, {meshLayers = {}, ...opts} = {}) {
-    const obj = await this.open(src, opts);
+  // meshLayers: {mesh name prefix (the drawable's GUID): layer hash}, which of the other pieces' masks cover each mesh.
+  // src may be a single model source or an array of sources (multi-part character base: head, eyes, body_hand, body_feet).
+  async loadBase(src, {meshLayers = {}, defer = false, ...opts} = {}) {
+    let obj;
+    if (Array.isArray(src)) {
+      const parts = await Promise.all(src.map(s => this.open(s, opts)));
+      if (opts.signal?.aborted) { for (const p of parts) disposeTree(p); throw new DOMException('aborted', 'AbortError'); }
+      obj = new THREE.Group();
+      obj.name = 'char-base';
+      parts.forEach((p, idx) => {
+        const s = src[idx];
+        const isSkin = !!(s?.skin || (typeof s?.url === 'string' && /body_(?:hand|feet)/i.test(s.url)));
+        if (isSkin) {
+          ownMaterials(p);
+          for (const o of meshesOf(p)) for (const m of [].concat(o.material)) {
+            m.polygonOffset = true;
+            m.polygonOffsetFactor = 2;
+            m.polygonOffsetUnits = 2;
+            m.needsUpdate = true;
+          }
+        }
+        obj.add(p);
+      });
+    } else {
+      obj = await this.open(src, opts);
+      if (opts.signal?.aborted) { disposeTree(obj); throw new DOMException('aborted', 'AbortError'); }
+    }
     this.clear();
     const bones = new Map(), rest = new Map();
     obj.traverse(o => {
@@ -442,9 +470,10 @@ export class Viewer {
       const k = Object.keys(meshLayers).find(g => o.name.startsWith(g));
       if (k) o.userData.sgLayer = meshLayers[k];
     }
+    if (defer) obj.visible = false;
     this.root.add(obj);
     this.base = {root: obj, bones, rest, pose: null};
-    this.frame();
+    if (!defer) this.frame();
     return obj;
   }
   hideBase(test) {
@@ -506,17 +535,29 @@ export class Viewer {
       if (Array.isArray(x.s) && x.s.length === 3) b.scale.multiply(new THREE.Vector3().fromArray(x.s).divide(r[2]));
     }
   }
-  async setSlot(slot, src, {tint = null, layer = '', hides = [], defer = false, ...opts} = {}) {
+  async setSlot(slot, src, {tint = null, layer = '', hides = [], fabric = false, defer = false, ...opts} = {}) {
     const obj = await this.open(src, opts);
     if (opts.signal?.aborted) { disposeTree(obj); throw new DOMException('aborted', 'AbortError'); }
-    return this.putSlot(slot, obj, {tint, layer, hides, defer});
+    return this.putSlot(slot, obj, {tint, layer, hides, fabric, defer});
   }
   // a parsed piece into a slot (setSlot, or the page's own loading of several at once)
-  putSlot(slot, obj, {tint = null, layer = '', hides = [], defer = false} = {}) {
+  putSlot(slot, obj, {tint = null, layer = '', hides = [], fabric = false, defer = false} = {}) {
     this.removeSlot(slot, false);
     const bound = this.bindToBase(obj);
     (bound ? this.base.root : this.root).add(obj);
-    for (const o of meshesOf(obj)) o.userData.sgLayer = typeof layer === 'string' ? layer : '';
+    for (const o of meshesOf(obj)) {
+      o.userData.sgLayer = typeof layer === 'string' ? layer : '';
+      if (fabric) {
+        ownMaterials(o);
+        for (const m of [].concat(o.material)) {
+          if (!m.metalnessMap && typeof m.metalness === 'number' && m.metalness > 0.3) {
+            m.metalness = 0.05;
+            if (typeof m.roughness === 'number') m.roughness = Math.max(m.roughness, 0.72);
+            m.needsUpdate = true;
+          }
+        }
+      }
+    }
     this.slots.set(slot, {root: obj, tint: null, bound, layer, hides: Array.isArray(hides) ? hides : []});
     if (tint != null) this.setTint(slot, tint, false);
     if (this.lit === slot) this.highlight(slot, false);
@@ -614,11 +655,22 @@ export class Viewer {
       hands: [['SKEL_R_Hand'], 0.3, [-0.55, 0.15, 1]]}[name];
     if (close) {
       const ps = close[0].map(at).filter(Boolean);
-      if (!ps.length) return;
-      target = ps.reduce((a, p) => a.add(p), new THREE.Vector3()).divideScalar(ps.length);
-      if (name === 'legs' || name === 'feet') { const l = at('SKEL_L_Foot'), r = at('SKEL_R_Foot'); if (l && r) target.x = (l.x + r.x) / 2; }
-      dist = far * close[1];
-      dir = close[2];
+      if (ps.length) {
+        target = ps.reduce((a, p) => a.add(p), new THREE.Vector3()).divideScalar(ps.length);
+        if (name === 'legs' || name === 'feet') { const l = at('SKEL_L_Foot'), r = at('SKEL_R_Foot'); if (l && r) target.x = (l.x + r.x) / 2; }
+        dist = far * close[1];
+        dir = close[2];
+      } else {
+        // Static multi-part character base (no skeleton): aim by anatomical height ratio of the base bounding box
+        const box = new THREE.Box3().setFromObject(this.base.root, true);
+        if (box.isEmpty()) return;
+        const h = box.max.y - box.min.y, w = box.max.x - box.min.x, cx = (box.min.x + box.max.x) / 2, cz = (box.min.z + box.max.z) / 2;
+        const ratios = {face: [cx, 0.90, 0.24], torso: [cx, 0.67, 0.48], legs: [cx, 0.34, 0.58], feet: [cx, 0.08, 0.34], hands: [box.min.x + w * 0.14, 0.54, 0.32]}[name];
+        if (!ratios) return;
+        target = new THREE.Vector3(ratios[0], box.min.y + h * ratios[1], cz);
+        dist = far * ratios[2];
+        dir = close[2];
+      }
     }
     if (!dir) return;
     this.controls.target.copy(target);
@@ -715,18 +767,22 @@ export class Viewer {
     this.raf = requestAnimationFrame(tick);
   }
   frame() {
+    if (this.base?.root) this.base.root.visible = true;
     this.root.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(this.base?.root || this.root, true);
+    const box = new THREE.Box3().setFromObject(this.root, true);
     if (box.isEmpty()) { this.render(); return; }
     const size = box.getSize(new THREE.Vector3()), centre = box.getCenter(new THREE.Vector3());
     const r = Math.max(size.length() / 2, 0.05);
     const fov = THREE.MathUtils.degToRad(this.camera.fov);
-    // a standing character (arms out, so not much taller than wide): its height and width fit the view with a margin;
-    // anything else its bounding sphere
-    const tall = size.y > Math.max(size.x, size.z) * 1.2;
+    // a standing character (arms out, so not much taller than wide): fit full height (incl. hair/hat) with clean headroom
+    // and space above the bottom camera chips; anything else uses its bounding sphere
+    const isChar = !!this.base;
+    const tall = isChar || size.y > Math.max(size.x, size.z) * 1.2;
     const t = Math.tan(fov / 2);
-    const dist = tall ? Math.max(size.y * 0.54 / t, size.x * 0.54 / (t * this.camera.aspect)) + size.z / 2
+    const vPad = isChar ? 0.62 : 0.54;
+    const dist = tall ? Math.max(size.y * vPad / t, size.x * 0.56 / (t * this.camera.aspect)) + size.z / 2
       : r / Math.sin(Math.min(fov, fov * this.camera.aspect) / 2) * 1.05;
+    if (isChar) centre.y -= size.y * 0.04;
     this.controls.target.copy(centre);
     this.camera.near = Math.max(dist / 200, 0.005);
     this.camera.far = dist * 20;
