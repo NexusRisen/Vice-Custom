@@ -37,7 +37,9 @@ from collections import Counter
 import money
 import savedit
 
-PARTS = ('money', 'ammo', 'stats', 'world', 'completion', 'guns', 'items', 'consumables', 'missingAmmo', 'outfits', 'garage')
+PARTS = ('money', 'ammo', 'stats', 'world', 'completion', 'guns', 'items', 'removeItems', 'removeClothing',
+         'fixVariants', 'fixInventory', 'consumables', 'missingAmmo', 'outfits', 'storyHair', 'barber',
+         'magazineStyles', 'tattoos', 'garage')
 
 
 def _stat_index(b):
@@ -378,6 +380,98 @@ def _garage_exp_add(garage, a):
     return not a.get('police') and not a.get('edition') and (garage._donor(mh, False) or {}).get('source') == 'gamedata'
 
 
+def _fix_inventory(dst, choice, skipped):
+    """Only characters whose inventory in dst is actually repairable."""
+    if not choice:
+        return {}
+    if not isinstance(choice, dict) or not isinstance(choice.get('characters'), list):
+        skipped.append({'part': 'fixInventory', 'label': 'Inventory repair', 'why': 'bad_request'})
+        return {}
+    import invrepair
+    try:
+        rd = invrepair.read(dst)
+    except Exception:
+        skipped.append({'part': 'fixInventory', 'label': 'Inventory repair', 'why': 'items_layout'})
+        return {}
+    by_who = {c['key']: c for c in (rd.get('characters') or [])}
+    keep = []
+    for who in choice['characters']:
+        c = by_who.get(who)
+        if not c:
+            continue
+        if c.get('state') == 'repairable':
+            keep.append(who)
+        elif c.get('state') != 'ok':
+            skipped.append({'part': 'fixInventory', 'label': 'Inventory repair (%s)' % who.capitalize(), 'why': c.get('state') or 'refused'})
+    return {'characters': keep} if keep else {}
+
+
+def _remove_items(dst, choice, skipped):
+    """Shop cosmetics removal matched to what dst actually holds."""
+    if not choice:
+        return {}
+    if not isinstance(choice, dict) or not isinstance(choice.get('remove'), list):
+        skipped.append({'part': 'removeItems', 'label': 'Remove shop cosmetics', 'why': 'bad_request'})
+        return {}
+    import items
+    st = items.removable_status(dst)
+    keep = []
+    seen = set()
+    for e in choice['remove']:
+        if not isinstance(e, dict):
+            continue
+        who = e.get('owner')
+        item = str(e.get('item') or '').lower().replace('0x', '')
+        info = st.get(who) or {}
+        if 'problem' in info:
+            skipped.append({'part': 'removeItems', 'label': 'Remove shop cosmetics (%s)' % str(who).capitalize(), 'why': info['problem']})
+            continue
+        if item in (info.get('items') or []) and (who, item) not in seen:
+            seen.add((who, item))
+            keep.append({'owner': who, 'item': item})
+    return {'remove': keep} if keep else {}
+
+
+def _remove_clothing(dst, choice, skipped):
+    """Owned garment removals matched to garments dst currently offers to remove."""
+    if not choice:
+        return {}
+    if not isinstance(choice, dict):
+        skipped.append({'part': 'removeClothing', 'label': 'Remove clothing', 'why': 'bad_request'})
+        return {}
+    import removeclothes
+    st = removeclothes.status(dst)
+    out = {}
+    all_who = []
+    for who in choice.get('all') or []:
+        info = st.get(who) or {}
+        if 'problem' in info:
+            skipped.append({'part': 'removeClothing', 'label': 'Remove clothing (%s)' % str(who).capitalize(), 'why': info['problem']})
+        elif info.get('items'):
+            all_who.append(who)
+    if all_who:
+        out['all'] = all_who
+    keep = []
+    seen = set()
+    for e in choice.get('remove') or []:
+        if not isinstance(e, dict):
+            continue
+        who = e.get('owner')
+        if who in all_who:
+            continue
+        item = str(e.get('item') or '').lower().replace('0x', '')
+        info = st.get(who) or {}
+        if 'problem' in info:
+            skipped.append({'part': 'removeClothing', 'label': 'Remove clothing (%s)' % str(who).capitalize(), 'why': info['problem']})
+            continue
+        if item in (info.get('items') or []) and (who, item) not in seen:
+            seen.add((who, item))
+            keep.append({'owner': who, 'item': item})
+    if keep:
+        out['remove'] = keep
+    return out
+
+
 def _try(dst, edits, limit=None):
     """None when savedit.apply takes these edits on that save (and the result stays within `limit` bytes), else the
     refusal's code."""
@@ -404,12 +498,23 @@ def translate(src, dst, edits, limit=None):
         out['world'] = copy.deepcopy(edits['world'])
     if edits.get('completion'):
         out['completion'] = copy.deepcopy(edits['completion'])
+    fi = _fix_inventory(dst, edits.get('fixInventory'), skipped)
+    if fi:
+        out['fixInventory'] = fi
     g = _guns(dst, edits.get('guns'), skipped)
     if g:
         out['guns'] = g
     it = _items(dst, edits.get('items'), skipped)
     if it:
         out['items'] = it
+    ri = _remove_items(dst, edits.get('removeItems'), skipped)
+    if ri:
+        out['removeItems'] = ri
+    rc = _remove_clothing(dst, edits.get('removeClothing'), skipped)
+    if rc:
+        out['removeClothing'] = rc
+    if edits.get('fixVariants') is True:
+        out['fixVariants'] = True
     co = _consumables(dst, edits.get('consumables'), skipped)
     if co:
         out['consumables'] = co
@@ -419,23 +524,28 @@ def translate(src, dst, edits, limit=None):
     of = _outfits(dst, edits.get('outfits'), skipped)
     if of:
         out['outfits'] = of
+    for key in ('storyHair', 'barber', 'magazineStyles', 'tattoos'):
+        if edits.get(key):
+            out[key] = copy.deepcopy(edits[key])
     ga = _garage(dst, edits.get('garage'), skipped)
     if ga:
         out['garage'] = ga
+    if edits.get('outfitEditor'):
+        skipped.append({'part': 'outfitEditor', 'label': 'Outfit editor', 'why': 'save_specific'})
+    if edits.get('equip'):
+        skipped.append({'part': 'equip', 'label': 'Equip item by hash', 'why': 'save_specific'})
     for c in edits.get('raw') or []:
         skipped.append({'part': 'raw', 'label': _label(c, 'Save data'), 'why': 'raw'})
     if _try(dst, out, limit) is None:
         return out, skipped
     # something doesn't fit that save: try each part on its own and leave out the ones it refuses
+    single_parts = ('fixInventory', 'guns', 'items', 'removeItems', 'removeClothing', 'fixVariants',
+                    'consumables', 'missingAmmo', 'outfits', 'storyHair', 'barber', 'magazineStyles', 'tattoos', 'garage')
     pieces = [('money', i) for i in range(len(out['money']))] + [('ammo', i) for i in range(len(out['ammo']))]
     pieces += [('stats', None)] if out['stats'] else []
-    pieces += [('world', k) for k in (out.get('world') or {})] + [('completion', k) for k in (out.get('completion') or {})]
-    pieces += [('guns', None)] if out.get('guns') else []
-    pieces += [('items', None)] if out.get('items') else []
-    pieces += [('consumables', None)] if out.get('consumables') else []
-    pieces += [('missingAmmo', None)] if out.get('missingAmmo') else []
-    pieces += [('outfits', None)] if out.get('outfits') else []
-    pieces += [('garage', None)] if out.get('garage') else []
+    pieces += [('world', k) for k in (out.get('world') or {}) if k != 'relationshipRaiseCap']
+    pieces += [('completion', k) for k in (out.get('completion') or {})]
+    pieces += [(p, None) for p in single_parts if out.get(p)]
     bad = []
     for part, k in pieces:
         if part in ('money', 'ammo'):
@@ -459,7 +569,7 @@ def translate(src, dst, edits, limit=None):
                 out[part].pop('relationshipRaiseCap', None)
             skipped.append({'part': part, 'label': k, 'why': why})
         else:
-            out.pop(part, None) if part in ('guns', 'items', 'consumables', 'missingAmmo', 'outfits', 'garage') else out.__setitem__(part, [])
+            out.pop(part, None) if part in single_parts else out.__setitem__(part, [])
             skipped.append({'part': part, 'label': part, 'why': why})
     for part in ('world', 'completion'):
         if part in out and not out[part]:
@@ -483,15 +593,31 @@ def count(edits):
     n += len(edits.get('completion') or {})
     g = edits.get('guns') or {}
     n += sum(len(g.get(w) or []) for w in ('lucia', 'jason') if isinstance(g.get(w), list))
-    for sub in ('experimental', 'copy', 'legendary'):
+    for sub in ('experimental', 'copy', 'legendary', 'remove'):
         n += sum(len(v) for v in (g.get(sub) or {}).values() if isinstance(v, list))
     n += len(g.get('standout')) if isinstance(g.get('standout'), list) else 0
     n += len((edits.get('items') or {}).get('add') or [])
-    n += sum(len(v) for v in (edits.get('consumables') or {}).values() if isinstance(v, list))
+    n += len((edits.get('removeItems') or {}).get('remove') or [])
+    rc = edits.get('removeClothing') or {}
+    n += len(rc.get('all') or []) + len(rc.get('remove') or [])
+    n += 1 if edits.get('fixVariants') is True else 0
+    n += len((edits.get('fixInventory') or {}).get('characters') or [])
+    n += sum(len(v) for v in (edits.get('consumables') or {}).values() if isinstance(v, (list, dict)))
     n += sum(len(v) for v in (edits.get('missingAmmo') or {}).values() if isinstance(v, list))
     n += sum(len(v) if isinstance(v, list) else                                                         # [ids] | 'all', or
              (len(v.get('add')) if isinstance(v.get('add'), list) else 0) + len(v.get('clear') or [])   # {'add': [ids] | 'all', 'clear': [...]}
              for v in (edits.get('outfits') or {}).values() if isinstance(v, (list, dict)))
+    sh = edits.get('storyHair') or {}
+    n += sum(1 for v in sh.values() if isinstance(v, dict) and v)
+    bb = edits.get('barber') or {}
+    n += sum(len(v) for v in bb.values() if isinstance(v, dict))
+    ms = edits.get('magazineStyles')
+    if ms is True:
+        n += 1
+    elif isinstance(ms, dict):
+        n += len(ms.get('unlock') or []) if isinstance(ms.get('unlock'), list) else (1 if ms.get('unlock') else 0)
+    tt = edits.get('tattoos') or {}
+    n += len(tt.get('add') or []) + len(tt.get('remove') or [])
     ga = edits.get('garage') or {}
     n += len(ga.get('add') or []) + len((ga.get('properties') or {}).get('give') or []) + len(ga.get('plates') or []) + (ga.get('tracker') is True)
     n += sum(len(u.get('add') or []) for u in (ga.get('upgrades') or []) if isinstance(u, dict))

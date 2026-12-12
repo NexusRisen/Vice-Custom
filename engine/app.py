@@ -1698,8 +1698,7 @@ def cached(key, fn):
 
 
 def is_ps5_session():
-    """Whether the open save is a PS5 one (a console transfer or a PS5 file): recording optional tasks (sidemissions.py,
-    experimental) is offered on PS5 saves only, the only platform it was tried on. False for Xbox Series, VIctory and
+    """Whether the open save is a PS5 one (a console transfer or a PS5 file). False for Xbox Series, VIctory and
     Whiplash saves."""
     if STATE.get('xboxCloudSession'):
         return False
@@ -1721,9 +1720,8 @@ def completion_readers(b, parts=None):
                ('activities2', lambda: activities2.read(b)), ('hoops', lambda: hoops.read(b)), ('vehicles', lambda: vehicles_compendium.read(b)),
                ('collectibles', lambda: collectibles.read(b)), ('missedEvents', lambda: socialposts.read(b)), ('storyFixes', lambda: storyfixes.read(b)),
                ('hideoutWatches', lambda: hideoutwatches.read(b)), ('heistPrep', lambda: heistprep.read(b)),
-               ('cheats', lambda: challenges.read_cheats(b))]
-    if is_ps5_session():
-        readers.append(('sidemissions', lambda: sidemissions.read(b)))
+               ('cheats', lambda: challenges.read_cheats(b)),
+               ('sidemissions', lambda: sidemissions.read(b))]
     readers.append(('checklist', lambda: checklist.read(b, parts=parts)))
     return readers
 
@@ -1736,8 +1734,6 @@ def completion_preview(slot, body):
     if not isinstance(c, dict) or not isinstance(body.get('stats') or [], list) or not isinstance(body.get('guns') or {}, dict) \
             or not isinstance(body.get('items') or {}, dict) or not isinstance(body.get('garage') or {}, dict):
         raise ValueError('completion, guns, items and garage must be objects and stats a list')
-    if c.get('sidemissions') and not is_ps5_session():
-        return {'ok': False, 'failed': ['sidemissions'], 'detail': 'ps5_only'}
     edits = {'stats': body.get('stats') or [], 'completion': {k: c[k] for k in savedit.COMPLETION_KEYS if c.get(k)}}
     for part in ('guns', 'items', 'garage'):
         if body.get(part):
@@ -2912,8 +2908,6 @@ def patch_prepare(slot_file, edits):
     slot = slot_by_file(slot_file)
     if not slot:
         raise Fail('bad_slot')
-    if (edits.get('completion') or {}).get('sidemissions') and not is_ps5_session():
-        raise Fail('save_ps5_only', 'recording optional tasks is offered on PS5 saves only')
     stage('patching')
     src = Path(slot['dir']) / slot['inner']
     try:

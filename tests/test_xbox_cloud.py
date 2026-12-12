@@ -109,7 +109,7 @@ class CloudRoundTrips(unittest.TestCase):
         self.assertEqual(len(app.STATE['slots']), 2)
         self.assertTrue(app.STATE['localEdit'])
         self.assertFalse(app.is_ps5_session())
-        self.assertNotIn('sidemissions', dict(app.completion_readers(b'')))
+        self.assertIn('sidemissions', dict(app.completion_readers(b'')))
         self.assertEqual(app.STATE['slots'][1]['percent'], 99)
         self.c.leave_editor()
         self.assertEqual(app.STATE['session'], 'previous-playstation-session')

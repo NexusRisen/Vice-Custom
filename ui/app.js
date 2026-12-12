@@ -1640,7 +1640,12 @@
         await new Promise(r => setTimeout(r, 250));
         const st = await api('/api/state');
         if (st.job.status === 'running') continue;
-        if (st.job.status !== 'done') throw new Error(T(ERR[st.job.error?.code] || ERR.internal));
+        if (st.job.status !== 'done') {
+          const e = new Error(T(ERR[st.job.error?.code] || ERR.internal));
+          e.code = st.job.error?.code; e.detail = st.job.error?.detail; e.log = st.job.log;
+          throw e;
+        }
+        onState(st);
         return;
       }
     }
@@ -3090,7 +3095,7 @@
         ${kpiBar}
       </section>`;
     // the Autosave, said plainly where it is chosen: edits to it were the ones players lost (1.52.0), a manual save keeps them
-    const autoNote = isAuto(s) && !st.localEdit && home ? `<div class="callout autosave-head" role="note"><strong>This is the Autosave.</strong>
+    const autoNote = isAuto(s) && (!st.localEdit || xboxUI()) && home ? `<div class="callout autosave-head" role="note"><strong>This is the Autosave.</strong>
         <span>The game writes over the Autosave as soon as it saves again, so edits to it are easy to lose.</span>
         <span>For edits that stick, save to a manual slot in the game, download again and edit that save.</span></div>` : '';
     const otherWays = !st.localEdit && onThisComputer() ? `<details class="other-save" data-keep="otherSave" ${S.keep.otherSave ? 'open' : ''}><summary>${ic('chevron-down')}Open another save</summary>${openLocal()}</details>${downloadOut()}` : '';
@@ -15570,7 +15575,7 @@
   }
 
   // ---- optional tasks recorded as done (engine/sidemissions.py, pull request #128 by NexusRisen, reworked for 1.51.0):
-  // GET /api/completion carries 'sidemissions' on a PS5 save; the pick goes in draftOf(file).completion.sidemissions as
+  // GET /api/completion carries 'sidemissions' on both PS5 and Xbox saves; the pick goes in draftOf(file).completion.sidemissions as
   // {experimental: true, tasks: [ids]}. Only tasks the save offers (state 'offered') can be picked, and only with the
   // Completion tab's Experimental switch on.
   const OT_KIND = {objective: 'Objective', mission: 'Side mission'};
@@ -15679,8 +15684,8 @@
     return `<div class="group cheats-part"><div class="section-head"><h3>Cheat unlocks</h3>${riskTag('tested')}
         <p>Unlocks the story cheats as if you had met each one’s condition in the game. EizoVoid tested the same edit on a PS5. ${nf.format(C.unlocked)} of ${nf.format(n)} are unlocked in this save.</p></div>
       <div class="cheat-acts"><div class="row">${act}</div>${flag}</div>
-      <div class="callout">Using a cheat in the game turns off trophies and saving for the rest of that session. The game warns about this when you use one. Unlocking a cheat here doesn’t use it.</div>
-      <p class="note cheat-how">To use a cheat, press up on the D-pad to take out the phone, then hold L1 and R1 and press its buttons.</p>
+      <div class="callout">${gaNotPs5() ? 'Using a cheat in the game turns off achievements and saving for the rest of that session. The game warns about this when you use one. Unlocking a cheat here doesn’t use it.' : 'Using a cheat in the game turns off trophies and saving for the rest of that session. The game warns about this when you use one. Unlocking a cheat here doesn’t use it.'}</div>
+      <p class="note cheat-how">${gaNotPs5() ? 'To use a cheat, press up on the D-pad to take out the phone, then hold LB and RB and press its buttons.' : 'To use a cheat, press up on the D-pad to take out the phone, then hold L1 and R1 and press its buttons.'}</p>
       <ul class="cheat-list">${C.cheats.map(card).join('')}</ul></div>`;
   }
   // the story option: on its own it changes only the marker ({cheats: []}); with Unlock all it goes along. Nothing else
@@ -19481,6 +19486,27 @@
     if (Array.isArray(e.guns?.standout) && e.guns.standout.length) setStandout(d, [...standoutPicks(d.guns), ...e.guns.standout]);
     d.items ||= {};
     for (const p of e.items?.add || []) d.items[wdKey(p.owner, p.item, p.gun)] = p;
+    d.removeItems ||= {};
+    for (const p of e.removeItems?.remove || []) d.removeItems[`${p.owner}:${p.item}`] = p;
+    if (e.removeClothing) {
+      d.removeClothes ||= {all: [], pick: {}};
+      d.removeClothes.all = [...new Set([...(d.removeClothes.all || []), ...(e.removeClothing.all || [])])];
+      for (const p of e.removeClothing.remove || []) d.removeClothes.pick[`${p.owner}:${p.item}`] = p;
+    }
+    if (e.fixVariants === true) d.fixVariants = true;
+    if (Array.isArray(e.fixInventory?.characters) && e.fixInventory.characters.length) {
+      d.fixInventory = [...new Set([...(d.fixInventory || []), ...e.fixInventory.characters])];
+    }
+    if (e.storyHair && typeof e.storyHair === 'object') d.storyHair = {...(d.storyHair || {}), ...JSON.parse(JSON.stringify(e.storyHair))};
+    if (e.barber && typeof e.barber === 'object' && bbCount(e.barber)) {
+      const cur = d.barber || {};
+      for (const [who, pick] of Object.entries(bbEdit(e.barber))) cur[who] = {...(cur[who] || {}), ...pick};
+      d.barber = cur;
+    }
+    if (e.magazineStyles && msCount(e.magazineStyles)) d.magazineStyles = msEdit(e.magazineStyles);
+    for (const op of ['add', 'remove']) {
+      for (const p of e.tattoos?.[op] || []) (d.tattoos ||= {})[`${p.owner}:${p.item}`] = {owner: p.owner, item: p.item, op};
+    }
     d.consumables ||= {};
     for (const [who, val] of Object.entries(e.consumables || {})) {
       const ch = S.detail[file]?.consumables?.characters?.find(c => c.key === who);
@@ -19747,7 +19773,7 @@
     const z = isDirty && s.file === AUTOSAVE ? editSize(s.file) : null;
     const big = job.kind === 'patch' && job.status === 'error' && tooBig(job.error?.code) ? (s.file === AUTOSAVE ? autosaveNote(s.file) : '')
       : z?.limit && z.add && z.size > z.limit ? `<div class="job-line"><span class="risk danger">${sign('danger')}${esc(`The Autosave can hold at most ${mb(z.limit)} MB. That’s more than the Autosave can take.`)}</span></div>${autosaveNote(s.file)}` : '';
-    const auto = s.file === AUTOSAVE && !st.localEdit && !big ? autosaveWarn('save') : '';     // 1.52.0: edits to it are easy to lose
+    const auto = isAuto(s) && (!st.localEdit || xboxUI()) && !big ? autosaveWarn('save') : '';     // 1.52.0: edits to it are easy to lose
     const localLine = localErrLine(gate, s) + (isDirty ? saveAskLine(S.saveAsk, s) + saveWaitLine(st) : '');
     const trunk = oeDraftMask(s.file) ? `<div class="job-line pb-trunk">${ic('car')}<span>${esc(MASK_TIP)}</span></div>` : '';   // 1.55.0: an edited outfit holds a mask
     const urgent = !!(gate || S.saveAsk || (job.kind === 'patch' && job.status === 'error'));

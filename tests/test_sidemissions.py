@@ -268,20 +268,23 @@ class Catalog(unittest.TestCase):
 
 
 class AppGate(unittest.TestCase):
-    def test_ps5_only(self):
+    def test_offered_on_both_ps5_and_xbox(self):
         import app
+        from unittest.mock import patch
         b = sample()
         old = app.STATE.get('platform')
+        old_xb = app.STATE.get('xboxCloudSession')
         try:
-            app.STATE['platform'] = {'source': 'ps5'}
-            self.assertIn('sidemissions', [k for k, _ in app.completion_readers(b)])
-            for src in ('xbox', 'victory', 'whiplash'):
-                app.STATE['platform'] = {'source': src}
-                self.assertNotIn('sidemissions', [k for k, _ in app.completion_readers(b)])
-                r = app.completion_preview({'file': 'x'}, {'completion': {'sidemissions': {'experimental': True, 'tasks': 'offered'}}})
-                self.assertEqual(r['detail'], 'ps5_only')
+            for src, xb in (('ps5', None), ('xbox', None), ('victory', None), ('whiplash', None), (None, 'batch-1')):
+                app.STATE['platform'] = {'source': src} if src else None
+                app.STATE['xboxCloudSession'] = xb
+                self.assertIn('sidemissions', [k for k, _ in app.completion_readers(b)])
+                with patch.object(app, 'slot_bytes', return_value=b):
+                    r = app.completion_preview({'file': 'x'}, {'completion': {'sidemissions': {'experimental': True, 'tasks': 'offered'}}})
+                self.assertTrue(r['ok'], (src, xb, r))
         finally:
             app.STATE['platform'] = old
+            app.STATE['xboxCloudSession'] = old_xb
 
 
 # ---------------------------------------------------------------- game-written saves (only on the owner's machine)

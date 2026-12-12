@@ -80,7 +80,7 @@ class EveryCodeHasWords(unittest.TestCase):
     def test_the_scan_finds_the_outfit_editor_codes(self):
         codes = engine_codes()
         for c in ('save_unowned_garment', 'save_unverified_garment', 'save_hides_outfit', 'save_unknown_state', 'save_bad_request',
-                  'save_outfit_slot_twice', 'save_ps5_only', 'save_blocked_stunt', 'save_task_withdrawn'):
+                  'save_outfit_slot_twice', 'save_blocked_stunt', 'save_task_withdrawn'):
             self.assertIn(c, codes)
         self.assertGreater(len(codes), 120)
 
