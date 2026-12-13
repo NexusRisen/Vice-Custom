@@ -18,7 +18,8 @@
     byName: new Map(),
     loading: false,
     failed: '',
-    cat: 'featured',
+    cat: 'all',
+    sex: '',           // '' = follow the character being replaced, else 'f', 'm' or 'any'
     q: '',
     limit: PAGE_STEP,
     syncSpawn: true,
@@ -168,11 +169,25 @@
     if (hint) hint.outerHTML = customHintHtml(state.custom);
   }
 
+  // body frame -> sex: Lucia's is female (fr1), Jason's male (mr1); animals and creatures have none
+  const sexOf = p => /^f/.test(p.body || '') ? 'f' : /^m/.test(p.body || '') ? 'm' : '';
+  const targetOf = ns => state.keepCharacter || ns?.protagonist || 'lucia';
+  const activeSex = ns => state.sex || (targetOf(ns) === 'jason' ? 'm' : 'f');
+  const NO_SEX = new Set(['animal', 'creature']);
+  let curNs = null;           // the save's NPC swap data of the render in progress (for filteredPeds)
+  function sexOk(p) {
+    const want = activeSex(curNs);
+    if (want === 'any' || NO_SEX.has(p.category)) return true;
+    const x = sexOf(p);
+    return !x || x === want;  // a ped with no known body stays in both lists
+  }
+
   function filteredPeds() {
     const all = state.catalog?.peds || [];
     const q = state.q.trim().toLowerCase();
     const cat = state.cat;
     return all.filter(p => {
+      if (!sexOk(p)) return false;
       if (!q) {
         if (cat === 'featured') return !!p.featured;
         if (cat !== 'all' && p.category !== cat) return false;
@@ -188,6 +203,7 @@
 
   function render({slot, world, draftEdit, can3d, ic}) {
     const ns = world?.npcswap;
+    curNs = ns || null;
     const pending = describeEdit(draftEdit);
     const T = s => s;
 
@@ -237,18 +253,28 @@
       </div>
     </div>`;
 
-    const modeHtml = `<div class="vc-npc-mode">
-      <div class="vc-npc-mode-row">
-        <span class="vc-npc-mode-lbl">Save write mode:</span>
-        <label class="vc-npc-radio"><input type="radio" name="vc-npc-sync" value="1" data-npc-sync="1"${syncVal ? ' checked' : ''}><span><strong>Sync both PlayerPed &amp; LastPlayerCharacter</strong> (Recommended — keeps both sections matched)</span></label>
-        <label class="vc-npc-radio"><input type="radio" name="vc-npc-sync" value="0" data-npc-sync="0"${!syncVal ? ' checked' : ''}><span><strong>PlayerPed only</strong> (Keep script tracker as
-          <select class="vc-npc-keep" data-npc-keep${syncVal ? ' disabled' : ''}>
-            <option value="lucia"${keepVal === 'lucia' ? ' selected' : ''}>Lucia (player_lucia)</option>
-            <option value="jason"${keepVal === 'jason' ? ' selected' : ''}>Jason (player_jason)</option>
-          </select>)</span></label>
+    const target = keepVal === 'jason' ? 'jason' : 'lucia';
+    const sexNow = activeSex(ns);
+    const targetHtml = `<div class="vc-npc-target">
+      <div class="vc-npc-target-lbl">Who are you swapping?</div>
+      <div class="vc-npc-seg" role="group" aria-label="Character to swap">
+        <button type="button" class="vc-npc-seg-btn${target === 'lucia' ? ' is-on' : ''}" data-act="npc-target" data-who="lucia" aria-pressed="${target === 'lucia'}"><strong>Lucia</strong><small>Female peds</small></button>
+        <button type="button" class="vc-npc-seg-btn${target === 'jason' ? ' is-on' : ''}" data-act="npc-target" data-who="jason" aria-pressed="${target === 'jason'}"><strong>Jason</strong><small>Male peds</small></button>
       </div>
-      <p class="note"><strong>Experimental (PS5 &amp; Xbox):</strong> Edits only the player model hash in <code>PlayerPed</code> (<code>0xe528fe31</code>) and <code>ScriptInitialSpawn</code> (<code>0xec2a7ce9</code>). Wardrobe and stats stay untouched — use <em>Restore Lucia / Jason</em> anytime. Keep a backup save.</p>
+      <div class="vc-npc-sex" role="group" aria-label="Body type filter">
+        <span class="vc-npc-sex-lbl">Show:</span>
+        ${[['f', 'Female'], ['m', 'Male'], ['any', 'Any body']].map(([k, l]) => `<button type="button" class="chip-btn${sexNow === k ? ' is-on' : ''}" data-act="npc-sex" data-sex="${k}" aria-pressed="${sexNow === k}">${l}</button>`).join('')}
+      </div>
     </div>`;
+    const modeHtml = `<div class="callout warn vc-npc-warn"><p><strong>Experimental — back up your save first.</strong> This changes the ped model the save loads in as. Nobody has shown the game accepting it, and it may stop the save from loading. Animals and creatures almost certainly will not work as the player. Use <em>Restore Lucia / Jason</em> to undo.</p></div>
+      ${targetHtml}
+      <details class="vc-npc-mode"><summary>Advanced: how the model is written</summary>
+        <div class="vc-npc-mode-row">
+          <label class="vc-npc-radio"><input type="radio" name="vc-npc-sync" value="1" data-npc-sync="1"${syncVal ? ' checked' : ''}><span><strong>Sync both PlayerPed &amp; LastPlayerCharacter</strong> (recommended — keeps both sections matched)</span></label>
+          <label class="vc-npc-radio"><input type="radio" name="vc-npc-sync" value="0" data-npc-sync="0"${!syncVal ? ' checked' : ''}><span><strong>PlayerPed only</strong> (the script tracker stays as ${target === 'jason' ? 'Jason' : 'Lucia'})</span></label>
+        </div>
+        <p class="note">Edits only the player model hash in <code>PlayerPed</code> (<code>0xe528fe31</code>) and <code>ScriptInitialSpawn</code> (<code>0xec2a7ce9</code>). Wardrobe and stats stay untouched.</p>
+      </details>`;
 
     const customRes = state.custom.trim() ? resolveLocal(state.custom) : null;
     const customHtml = `<div class="vc-npc-custom">
@@ -267,19 +293,19 @@
     }
 
     const allPeds = state.catalog?.peds || [];
-    const counts = {featured: 0, all: allPeds.length, protagonist: 0, story: 0, creature: 0, street: 0, animal: 0};
+    const counts = {featured: 0, all: allPeds.filter(sexOk).length, protagonist: 0, story: 0, creature: 0, street: 0, animal: 0};
     for (const p of allPeds) {
+      if (!sexOk(p)) continue;
       if (p.featured) counts.featured++;
       if (counts[p.category] !== undefined) counts[p.category]++;
     }
     const cats = [
+      ['all', 'All', counts.all],
       ['featured', 'Featured', counts.featured],
-      ['all', 'All Verified', counts.all],
-      ['protagonist', 'Protagonists', counts.protagonist],
       ['story', 'Story Cast', counts.story],
-      ['creature', 'Creatures', counts.creature],
       ['street', 'Street & Mission', counts.street],
-      ['animal', 'Wildlife & Animals', counts.animal],
+      ['animal', 'Animals (won’t work)', counts.animal],
+      ['creature', 'Creatures', counts.creature],
     ];
 
     const list = filteredPeds();
@@ -305,7 +331,7 @@
               </div>
             </div>
             <div class="vc-npc-card-acts">
-              <button type="button" class="btn small${isStaged ? ' primary' : ''}" data-act="npc-pick" data-model="${esc(p.name || p.id)}">${isStaged ? 'Selected' : isCur ? 'Current' : 'Swap to NPC'}</button>
+              <button type="button" class="btn small${isStaged ? ' primary' : ''}" data-act="npc-pick" data-model="${esc(p.name || p.id)}">${isStaged ? 'Selected' : isCur ? 'Current' : 'Use as ' + (target === 'jason' ? 'Jason' : 'Lucia')}</button>
               ${b3d}
             </div>
           </div>`;
@@ -335,6 +361,7 @@
 
   window.VCNpcSwap = {
     state,
+    sexOf,
     joaat,
     signed32,
     hex8,

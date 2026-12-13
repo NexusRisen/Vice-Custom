@@ -21186,6 +21186,15 @@
         $(`[data-act="npc-cat"][data-cat="${CSS.escape(NS.state.cat)}"]`)?.focus({preventScroll: true});
         return;
       }
+      if (a === 'npc-target') {                  // Lucia or Jason: which body type the list shows, and which script tracker stays
+        const who = b.dataset.who === 'jason' ? 'jason' : 'lucia';
+        NS.state.keepCharacter = who; NS.state.sex = ''; NS.state.limit = NS.PAGE_STEP;
+        const cur = d.world.npcswap;
+        if (cur && !cur.restore && cur.syncSpawn === false) d.world.npcswap = {model: cur.model, syncSpawn: false, keepCharacter: who};
+        wdRender(true);
+        return;
+      }
+      if (a === 'npc-sex') { NS.state.sex = ['f', 'm', 'any'].includes(b.dataset.sex) ? b.dataset.sex : ''; NS.state.limit = NS.PAGE_STEP; wdRender(true); return; }
       if (a === 'npc-more') { NS.state.limit += NS.PAGE_STEP; wdRender(true); return; }
       return;
     }
