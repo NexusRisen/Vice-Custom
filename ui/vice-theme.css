@@ -9485,3 +9485,100 @@ p, li, h1, h2, h3, h4, .task, .task-d, .task-t, .vc-boost-d, .wd3-view, .mg3-car
 .vc-npc-sex .chip-btn.is-on { border-color: rgba(56, 232, 218, 0.7); background: rgba(56, 232, 218, 0.16); }
 details.vc-npc-mode > summary { cursor: pointer; font-size: 0.84rem; font-weight: 700; color: #cbd9f2; }
 details.vc-npc-mode[open] > summary { margin-bottom: 8px; }
+
+/* Working NPC Swap (Dual Lucia & Jason Character Looks) */
+.vc-cl-wrap { display: grid; gap: 14px; }
+.vc-cl-dual {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 12px;
+}
+.vc-cl-protag {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 15px;
+  border-radius: 14px;
+  background: rgba(12, 17, 33, 0.84);
+  border: 1px solid rgba(154, 180, 226, 0.22);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+}
+.vc-cl-protag:hover { border-color: rgba(56, 232, 218, 0.45); }
+.vc-cl-protag.is-on {
+  border-color: rgba(255, 79, 154, 0.75);
+  background: linear-gradient(135deg, rgba(255, 79, 154, 0.16), rgba(38, 230, 216, 0.1));
+  box-shadow: 0 0 0 1px rgba(255, 79, 154, 0.25);
+}
+.vc-cl-protag.is-staged {
+  border-color: rgba(56, 232, 218, 0.72);
+}
+.vc-cl-protag-top { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.vc-cl-protag-txt { display: grid; gap: 4px; min-width: 0; }
+.vc-cl-protag-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.vc-cl-protag-head strong { font-size: 1rem; color: #fff; }
+.vc-cl-protag-now { font-size: 0.82rem; color: #a8bddf; display: flex; flex-wrap: wrap; gap: 6px; }
+.vc-cl-protag-now strong { color: #eef4ff; }
+.vc-cl-arrow { color: #7bf9ee; }
+.vc-cl-arrow strong { color: #8ef9f0; }
+.vc-cl-protag-acts { display: flex; flex-wrap: wrap; gap: 6px; flex: none; }
+.vc-cl-both-note {
+  padding: 10px 14px;
+  border-radius: 11px;
+  background: rgba(38, 230, 216, 0.12);
+  border: 1px solid rgba(38, 230, 216, 0.38);
+  color: #9bfcf3;
+  font-size: 0.86rem;
+}
+.vc-cl-staged {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(15, 22, 42, 0.88);
+  border: 1px solid rgba(56, 232, 218, 0.35);
+  display: grid;
+  gap: 8px;
+}
+.vc-cl-staged-h {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.88rem;
+  color: #eaf2ff;
+}
+.vc-cl-parts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  font-size: 0.82rem;
+  color: #b7c8e6;
+}
+.vc-cl-parts-lbl { font-weight: 700; color: #cbd9f2; }
+.vc-cl-chk { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.vc-cl-chk input { accent-color: #26e6d8; }
+.vc-npc-tag.is-proven {
+  background: rgba(38, 230, 216, 0.18);
+  color: #7bf9ee;
+  border: 1px solid rgba(38, 230, 216, 0.42);
+}
+.vc-npc-adv-models {
+  margin-top: 8px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: rgba(10, 14, 28, 0.72);
+  border: 1px solid rgba(154, 180, 226, 0.18);
+}
+.vc-npc-adv-models > summary {
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #cbd9f2;
+}
+.vc-npc-adv-body {
+  margin-top: 14px;
+  display: grid;
+  gap: 12px;
+}

@@ -499,6 +499,10 @@ def apply(b, edits):
         import tattoos                               # the kit in the look records together, after the hair
         b, tlog = _step('tattoos', tattoos.apply, b, edits['tattoos'])
         log += tlog
+    if edits.get('charLooks'):                       # Character looks / NPC Swap (charlooks.py): another character's
+        import charlooks                             # face, hair, body, worn outfit & render cache in PlayerAppearance
+        b, cllog = _step('charLooks', charlooks.apply, b, edits['charLooks'])
+        log += cllog
     comp = edits.get('completion') or {}
     if comp:
         import compendium, discovery, challenges, gyms, activities, checklist, robberies, fencing, activities2, hoops, vehicles_compendium, socialposts, storyfixes, tasks, gangs, sidemissions, hideoutwatches, heistprep

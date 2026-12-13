@@ -100,7 +100,15 @@ WHO_CODE = {'lucia': 'L', 'jason': 'J'}
 OWNED, UNOWNED, AMMO_SLOT = guns.OWNED_SLOT, guns.UNOWNED_SLOT, guns.AMMO_SLOT
 WARDROBE, WARDROBE_SLOT = J('wardrobe'), J('slotid_wardrobe')
 PHONE, PHONE_SLOT = J('phone_mod_container'), J('slotid_phone_mods')
-ITEM_LIMIT, ITEM_MAX = money.ITEM_LIMIT, money.ITEM_MAX
+ITEM_LIMIT, ITEM_MAX, ITEM_HEADROOM = money.ITEM_LIMIT, money.ITEM_MAX, money.ITEM_HEADROOM
+
+
+def item_over(n, add, who=None):
+    return money.item_over(n, add, ITEM_MAX, ITEM_HEADROOM, who)
+
+
+def item_limit(who, n, add):
+    return fl.FeatureError('item_limit', money.item_detail(who, n, add, ITEM_MAX, ITEM_HEADROOM))
 
 ITEMS = {int(e['id'], 16): e for e in itemcatalog.ITEMS}
 GUNS = {int(w, 16): g for w, g in itemcatalog.GUNS.items()}
@@ -1288,6 +1296,7 @@ def remove(b, choice):
 # the edited inventories are unchanged. It refuses (armour_layout, nothing written) when a vest is anywhere unexpected.
 VEST_GARMENTS = frozenset({J('garment_s01_armortorsomilitary_%s_000_%03d' % (g, v)) for g in ('fr1', 'mr1') for v in (1, 2, 3, 4)}
                           | {0xc07229a3, 0x6ef3077f})        # the two unnamed vests at slotid_wardrobe_armor_torso (edited saves)
+OWNER_ONLY = VEST_GARMENTS
 VEST_SLOTS = frozenset(J(n) for n in ('slotid_wardrobe_armor_torso', 'slotid_locker_armor_01', 'slotid_locker_armor_02',
                                       'slotid_locker_armor_03'))
 VEST_WORN_SLOT = J('slotid_wardrobe_armor_torso')

@@ -36,7 +36,7 @@ How money is stored (each part checked on a real PS5, November 2026):
   shared by both protagonists: its ledger is one running balance, so the mirror is the last entry of either of them.
   A protagonist's stats rows are found by their owner, never by their value: Lucia and Jason can hold the same amount.
 """
-import json, struct, uuid
+import contextlib, contextvars, json, struct, uuid
 
 
 def joaat(name):
@@ -110,6 +110,36 @@ ITEM_LIMIT, ITEM_RESERVE = 4095, 300
 # keeping every garment (5,198 / 4,929, then 5,198 / 4,931). Past ITEM_LIMIT an inventory is over the usual size, not damaged; the Wardrobe's "Unlock all clothing" still stops
 # at ITEM_LIMIT, and the extra bank stacks keep to ITEM_LIMIT less ITEM_RESERVE.
 ITEM_MAX = 5328
+ITEM_HEADROOM = 300
+_EDIT_START = contextvars.ContextVar('sg_item_edit_start', default=None)
+
+
+@contextlib.contextmanager
+def edit_start(counts):
+    """For the edit inside the block: {'lucia' | 'jason': Items entries when the edit began} (item_cap's floor)."""
+    tok = _EDIT_START.set(dict(counts or {}))
+    try:
+        yield
+    finally:
+        _EDIT_START.reset(tok)
+
+
+def _start(who):
+    d = _EDIT_START.get()
+    return (d or {}).get(who, 0) if who else 0
+
+
+def item_cap(n, most=None, headroom=None, who=None):
+    most = ITEM_MAX if most is None else most
+    return max(most + (ITEM_HEADROOM if headroom is None else headroom), n, _start(who))
+
+
+def item_over(n, add, most=None, headroom=None, who=None):
+    return add > 0 and n + add > item_cap(n, most, headroom, who)
+
+
+def item_detail(who, n, add, most=None, headroom=None):
+    return '%s: %d in use, %d to add, at most %d' % (who, n, add, item_cap(n, most, headroom, who))
 BANK_CEILING = 999999999
 # Family Savings' boxes. Under checking (where only earlier versions of this editor put them) the game does not spend from them.
 SAVINGS_BOXES = {0xcfefdcf1, 0xb84a2da6} | {box for box, _, _ in BIG_BOXES}

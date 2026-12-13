@@ -174,7 +174,15 @@ LASHES = (('5305781b', 'Her own lashes', 'player_story000_00_lashesnatural_fr1_0
           ('dc8c5595', 'Natural lashes', 'lashesnatural_fr1_000', False),
           ('da4d2c04', 'Cat-eye lashes', 'lashescat_fr1_000', False),
           ('6fc9c623', 'Open lashes', 'lashesopen_fr1_002', False))
-STORY_STYLE_IDS = STYLE_IDS | {int(i, 16) for i, _, _, _ in JASON_STYLES}
+NPC_STYLES = (('d0ca3df5', 'Very long straight, centre part', 'hairlob_fr1_040_straight_l09_non_sm_n',
+               ('Camila Fuentes', 'Gator Trainer')),
+              ('9e2dd625', 'Very long straight, centre part, second style', 'hairlob_fr1_041_straight_l09_non_sm_n', ('Gator Trainer',)),
+              ('f8a00219', 'Very long straight, swept back', 'hairlob_fr1_023_straight_l09_non_sb_m', ('Blair',)),
+              ('9b3c1601', 'Very long straight, like Jojo’s', 'cs_jojo_hairbob_fr1_000_straight_l09_non_sm_m', ('Jojo',)),
+              ('274607d2', 'Long straight, side part', 'hairlob_fr1_013_straight_l08_non_sl_n', ('Andrea',)),
+              ('1e21faa6', 'Long straight with bangs, like Vicki’s', 'cs_vicki_hairlob_fr1_000_straight_l08_non_sf_n', ('Vicki',)))
+NPC_STYLE_IDS = {int(i, 16) for i, _, _, _ in NPC_STYLES}
+STORY_STYLE_IDS = STYLE_IDS | {int(i, 16) for i, _, _, _ in JASON_STYLES} | NPC_STYLE_IDS
 STORY_COLOUR = 0xb9691420
 BARBER_COLOUR = 0xafa8b4c2                                   # "Brown Dark 001", the barber's nearest to the story colour
 COLOUR_NAMES = {STORY_COLOUR: 'Story dark', BARBER_COLOUR: 'Brown Dark 001'}

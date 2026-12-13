@@ -3488,6 +3488,7 @@
     if (a.storyHair && typeof a.storyHair === 'object') d.storyHair = JSON.parse(JSON.stringify(a.storyHair));   // saved with a story hairstyle
     for (const op of ['add', 'remove']) for (const p of a.tattoos?.[op] || []) (d.tattoos ||= {})[`${p.owner}:${p.item}`] = {owner: p.owner, item: p.item, op};   // saved with tattoos
     if (a.barber && typeof a.barber === 'object' && bbCount(a.barber)) d.barber = bbEdit(a.barber);   // saved with Barber picks
+    if (a.charLooks && typeof a.charLooks === 'object' && clCount(a.charLooks)) d.charLooks = clClone(a.charLooks);
     if (a.magazineStyles && msCount(a.magazineStyles)) d.magazineStyles = msEdit(a.magazineStyles);
     if (a.garage) gaMerge(d, a.garage, true);
     if (a.world) d.world = JSON.parse(JSON.stringify(a.world));
@@ -3553,6 +3554,30 @@
   const ofSetDraft = (file, who, add, clear, place = {}) => { const d = draftOf(file); d.outfits ||= {}; const a = [...new Set(add)], c = [...new Set(clear)];
     const p = Object.fromEntries(Object.entries(place).filter(([id, sl]) => a.includes(id) && c.includes(sl)));
     if (!a.length && !c.length) delete d.outfits[who]; else d.outfits[who] = ofShape({add: a, clear: c, place: p}); };
+  // Character looks / working NPC Swap (charlooks.py): {lucia?: {preset, parts?, ownSkin?}, jason?: {...}}
+  const clCount = c => ['lucia', 'jason'].filter(w => c?.[w] && (c[w].preset || c[w].restore)).length;
+  const clClone = c => {
+    const out = {};
+    for (const w of ['lucia', 'jason']) if (c?.[w] && (c[w].preset || c[w].restore)) out[w] = JSON.parse(JSON.stringify(c[w]));
+    return out;
+  };
+  const clEdit = c => {
+    const out = clClone(c);
+    if (!Object.keys(out).length) return {};
+    return {experimental: true, ...out};
+  };
+  const clReview = (c, file) => {
+    const cl = S.items[file]?.charLooks;
+    const out = [];
+    for (const w of ['lucia', 'jason']) {
+      const pick = c?.[w];
+      if (!pick?.preset) continue;
+      const p = window.VCNpcSwap?.findLookPreset(cl, w, pick.preset);
+      const whoNm = w === 'jason' ? 'Jason' : 'Lucia';
+      out.push({label: `NPC Swap (${whoNm})`, value: '', newValue: p?.name || pick.preset});
+    }
+    return out;
+  };
   const draftList = d => ({money: Object.values(d.money), ammo: Object.values(d.ammo), stats: Object.values(d.stats), world: {...(d.world || {})},
                            raw: Object.values(d.raw || {}), completion: JSON.parse(JSON.stringify(d.completion || {})), guns: JSON.parse(JSON.stringify(d.guns || {})),
                            ...(wdCount(d.items) ? {items: {add: Object.values(d.items)}} : {}), ...(rmCount(d.removeItems) ? {removeItems: {remove: Object.values(d.removeItems)}} : {}),
@@ -3562,6 +3587,7 @@
                            ...(shCount(d.storyHair) ? {storyHair: shEdit(d.storyHair)} : {}),
                            ...(ttCount(d.tattoos) ? {tattoos: ttEdit(d.tattoos)} : {}),
                            ...(bbCount(d.barber) ? {barber: bbEdit(d.barber)} : {}),
+                           ...(clCount(d.charLooks) ? {charLooks: clEdit(d.charLooks)} : {}),
                            ...(msCount(d.magazineStyles) ? {magazineStyles: msEdit(d.magazineStyles)} : {}),
                            ...(gaCount(d.garage) ? {garage: gaEdit(d.garage)} : {}),
                            ...(consCount(d.consumables) ? {consumables: JSON.parse(JSON.stringify(d.consumables))} : {}),
@@ -3637,7 +3663,7 @@
     + (Array.isArray(g?.standout) ? g.standout.length : 0);
   const editCount = (d, file) => Object.keys(d.money).length + Object.keys(d.ammo).length + Object.keys(d.stats).length + worldCount(d.world)
                          + Object.keys(d.raw || {}).length + compCount(d.completion, file) + gunCount(d.guns) + wdCount(d.items) + rmCount(d.removeItems) + rcCount(d.removeClothes) + (d.fixVariants ? 1 : 0) + gaCount(d.garage)
-                         + shCount(d.storyHair) + ttCount(d.tattoos) + bbCount(d.barber) + msCount(d.magazineStyles) + fiCount(d.fixInventory)
+                         + shCount(d.storyHair) + ttCount(d.tattoos) + bbCount(d.barber) + clCount(d.charLooks) + msCount(d.magazineStyles) + fiCount(d.fixInventory)
                          + consCount(d.consumables) + consCount(d.missingAmmo) + ofCount(d.outfits) + eqCount(d.equip) + oeCount(d.outfitEditor);
   const stable = v => v && typeof v === 'object' && !Array.isArray(v) ? `{${Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + stable(v[k])).join(',')}}` : JSON.stringify(v);
   const worldKey = w => stable(w || {});
@@ -3666,7 +3692,7 @@
   };
   const norm = e => JSON.stringify(['money', 'ammo', 'stats'].map(k => (e?.[k] || []).map(c => [c.inv, c.idx, c.group, c.row, c.newValue]).sort())) + worldKey(e?.world)
     + JSON.stringify((e?.raw || []).map(c => [rawKey(c.section, c.path), c.newValue]).sort()) + worldKey(e?.completion) + gunsKey(e?.guns) + '|' + itemsKey(e?.items) + '|' + rmKey(e?.removeItems) + '|' + rcKey(e?.removeClothing) + '|' + gaSig(e?.garage)
-    + '|' + stable(shEdit(e?.storyHair)) + '|' + ttKey(e) + '|' + stable(bbEdit(e?.barber)) + '|' + stable(msEdit(e?.magazineStyles))
+    + '|' + stable(shEdit(e?.storyHair)) + '|' + ttKey(e) + '|' + stable(bbEdit(e?.barber)) + '|' + stable(clEdit(e?.charLooks)) + '|' + stable(msEdit(e?.magazineStyles))
     + '|' + consSig(e?.consumables) + '|' + gunsKey(e?.missingAmmo) + '|' + ofKey(e?.outfits) + '|' + stable(eqEdit(e?.equip)) + '|' + stable(oeEdit(e?.outfitEditor)) + '|' + (e?.fixVariants === true ? 'v' : '') + '|' + [...(e?.fixInventory?.characters || [])].sort().join(',');          // consumables accept {who: {id: qty}} or {who: [ids]}; missing ammo uses {who: [ids]}
   const dirty = s => norm(draftList(draftOf(s.file))) !== norm(s.applied);
 
@@ -3684,7 +3710,7 @@
     const out = {...d};
     for (const k of DRAFT_PARTS) if (!out[k] || typeof out[k] !== 'object' || Array.isArray(out[k])) out[k] = {};
     if (out.fixInventory != null && !Array.isArray(out.fixInventory)) delete out.fixInventory;
-    for (const k of ['garage', 'storyHair', 'tattoos', 'barber', 'magazineStyles', 'removeClothes']) if (out[k] != null && (typeof out[k] !== 'object' || Array.isArray(out[k]))) delete out[k];
+    for (const k of ['garage', 'storyHair', 'tattoos', 'barber', 'charLooks', 'magazineStyles', 'removeClothes']) if (out[k] != null && (typeof out[k] !== 'object' || Array.isArray(out[k]))) delete out[k];
     try { norm(draftList(out)); editCount(out, ''); } catch { return null; }
     return out;
   }
@@ -6983,7 +7009,7 @@
       ['outfits', 'Saved outfits', 'hanger', 'Ready-made and story outfits', outfitAvail ? `${nf.format(outfitAvail)} outfits` : '', outfitStaged],
       ['editor', 'Outfit editor', 'sliders', 'Build and share custom 3D outfits', edCount ? `${edCount} slots` : '', edStaged],
       ['barber', 'Barber & Hair', 'scissors', 'Hairstyles, beards and magazine styles', '', bbStaged(s.file, who) + msStaged(s.file, who)],
-      ['npcswap', 'NPC Swap', 'user', 'Swap Lucia or Jason to any GTA VI NPC or wildlife', window.VCNpcSwap?.state?.catalog?.count ? `${nf.format(window.VCNpcSwap.state.catalog.count)} peds` : '2,500+ peds', d.world?.npcswap ? 1 : 0],
+      ['npcswap', 'NPC Swap', 'user', 'Swap Lucia (female) & Jason (male) looks in the same save', '1,300+ looks', clCount(d.charLooks) + (d.world?.npcswap ? 1 : 0)],
       ['tools', 'Tools & fixes', 'wrench', 'Story hair, item codes and shop fixes', tools.avail ? `${nf.format(tools.avail)} tools` : '', tools.staged],
     ];
     return `<nav class="ga-tabs wd-tabs wd3-tabs vc-wd-tabs" role="tablist" aria-label="Wardrobe sections">${tabs.map(([id, label, icon, line, count, staged]) => `
@@ -7093,8 +7119,8 @@
     const d = draftOf(s.file);
     const can3d = !!(S.models3d?.six?.on);
     if (!window.VCNpcSwap) return '<div class="group"><p class="note">NPC Swap module didn’t load. Reload the page and try again.</p></div>';
-    return wd3Intro('user', 'Swap the active player model (Lucia or Jason) to any of 2,500+ verified GTA VI story NPCs, street peds, creatures, wildlife, or a custom hash.')
-      + window.VCNpcSwap.render({slot: s, world: S.world[s.file], draftEdit: d.world?.npcswap, can3d, ic});
+    return wd3Intro('user', 'Swap Lucia (female looks) and Jason (male looks) independently on the same save using the working PS5 & Xbox PlayerAppearance method — plus 2,500+ peds & animals in Advanced.')
+      + window.VCNpcSwap.render({slot: s, world: S.world[s.file], charLooks: S.items[s.file]?.charLooks, charLooksDraft: d.charLooks, draftEdit: d.world?.npcswap, can3d, ic});
   }
   function panelWardrobe(s) {
     const X = wdIndex(), R = S.items[s.file], W = S.wd;
@@ -18162,6 +18188,9 @@
       window.VCNpcSwap.loadCatalog(api, () => {
         if (S.slot === file && S.tab === 'wardrobe' && S.wd.sub === 'npcswap') wdRender(true);
       });
+      window.VCNpcSwap.loadLookPresets(api, () => {
+        if (S.slot === file && S.tab === 'wardrobe' && S.wd.sub === 'npcswap') wdRender(true);
+      });
     }
     if (!S.world[file] && !S.worldBusy?.[file]) {
       (S.worldBusy ??= {})[file] = true;
@@ -18264,7 +18293,7 @@
     const feat = new Set((S.detail[S.slot]?.featured || []).flatMap(f => f.entries.map(e => `${e.group}:${e.row}`)));
     const stunt = S.stuntKeys[S.slot] || new Set();
     n.completion = compCount(d.completion, S.slot); n.world = worldCount(d.world) - (d.world?.teleport ? 1 : 0) - (d.world?.npcswap ? 1 : 0); n.teleport = d.world?.teleport ? 1 : 0; n.data = Object.keys(d.raw || {}).length; n.wardrobe = wdCount(d.items) + rmCount(d.removeItems) + rcCount(d.removeClothes) + ofCount(d.outfits) + eqCount(d.equip) + oeCount(d.outfitEditor) + (d.fixVariants ? 1 : 0) + fiCount(d.fixInventory); n.garage = gaCount(d.garage);
-    n.wardrobe += shCount(d.storyHair) + ttCount(d.tattoos) + bbCount(d.barber) + msCount(d.magazineStyles) + (d.world?.npcswap ? 1 : 0);   // storyhair, tattoos, barber, magazine styles, and NPC swap
+    n.wardrobe += shCount(d.storyHair) + ttCount(d.tattoos) + bbCount(d.barber) + clCount(d.charLooks) + msCount(d.magazineStyles) + (d.world?.npcswap ? 1 : 0);   // storyhair, tattoos, barber, NPC Swap, magazine styles
     n['world-lucia'] = worldWho(d.world, 'lucia'); n['world-jason'] = worldWho(d.world, 'jason');   // the Lucia and Jason columns (1.53.0)
     for (const k of Object.keys(d.stats)) n[stunt.has(k) ? 'completion' : feat.has(k) ? 'stats' : 'all']++;
     for (const el of $$('[data-count]')) el.textContent = n[el.dataset.count] || '';
@@ -18755,7 +18784,7 @@
   // save_bad_request with the part of the edit the engine refused and what in it (savedit.named, 1.51.0): the part as the
   // page names it, so a report says where to look. The field is the engine's own words, left in English.
   const BAD_PART = {garage: 'Garage', guns: 'Weapons', items: 'Wardrobe and gear', removeItems: 'Wardrobe and gear', removeClothing: 'Wardrobe and gear',
-    fixInventory: 'Wardrobe and gear', storyHair: 'Wardrobe and gear', tattoos: 'Wardrobe and gear', barber: 'Barber', magazineStyles: 'Magazine styles', fixVariants: 'Weapon variants', consumables: 'Consumables',
+    fixInventory: 'Wardrobe and gear', storyHair: 'Wardrobe and gear', tattoos: 'Wardrobe and gear', barber: 'Barber', charLooks: 'NPC Swap', magazineStyles: 'Magazine styles', fixVariants: 'Weapon variants', consumables: 'Consumables',
     missingAmmo: 'Ammo', ammo: 'Ammo', money: 'Money', stats: 'Stats', raw: 'Save data', outfits: 'Saved outfits',
     outfitEditor: 'Outfit editor', equip: 'Equip item by hash', 'completion.missedEvents': 'Missed events',
     'completion.storyFixes': 'Story fixes', 'completion.hideoutWatches': 'Hideout watch repair', 'completion.heistPrep': 'Heist prep', 'world.radio': 'Radio tracks & stations', 'world.contacts': 'Phone contacts', 'world.phone': 'Phone customization', 'world.worldstate': 'World resets & unlocks', 'world.npcswap': 'NPC Swap', 'completion.cheats': 'Cheats', 'completion.sidemissions': 'Record optional tasks', 'world.teleport': 'Teleport', 'world.fog': 'Map',
@@ -20173,6 +20202,7 @@
       .concat(shReview(d.storyHair, s.file))
       .concat(ttReview(d.tattoos, s.file))
       .concat(bbReview(d.barber, s.file))
+      .concat(clReview(d.charLooks, s.file))
       .concat(msReview(d.magazineStyles, s.file))
       .concat((d.fixInventory || []).map(k => { const R = S.items[s.file]?.invRepair?.characters?.find(x => x.key === k);
         return {label: k === 'lucia' ? 'Inventory fixed (Lucia)' : 'Inventory fixed (Jason)', value: '', newValue: R?.changes ? R.changes.rows + R.changes.items + (R.changes.orphans || 0) + (R.changes.reparented || 0) : 'yes'}; }))
@@ -21168,6 +21198,54 @@
         }
         wdRender(true);
       };
+      if (a === 'npc-look-who') {
+        const who = b.dataset.who === 'jason' ? 'jason' : 'lucia';
+        NS.state.lookWho = who;
+        NS.state.lookLimit = NS.PAGE_STEP;
+        if (who === 'jason' && NS.state.lookFilter === 'proven') NS.state.lookFilter = 'all';
+        wdRender(true);
+        return;
+      }
+      if (a === 'npc-look-filter') {
+        NS.state.lookFilter = b.dataset.filter || 'all';
+        NS.state.lookLimit = NS.PAGE_STEP;
+        wdRender(true);
+        return;
+      }
+      if (a === 'npc-look-more') { NS.state.lookLimit += NS.PAGE_STEP; wdRender(true); return; }
+      if (a === 'npc-look-pick') {
+        const who = b.dataset.who === 'jason' ? 'jason' : 'lucia';
+        const pid = b.dataset.preset || '';
+        const cl = S.items[s.file]?.charLooks;
+        const p = NS.findLookPreset(cl, who, pid);
+        if (!p) return;
+        d.charLooks ||= {};
+        if (d.charLooks[who]?.preset === pid) {
+          delete d.charLooks[who];
+        } else {
+          const parts = Array.isArray(p.parts) && p.parts.length ? [...p.parts] : ['face', 'hair', 'body'];
+          d.charLooks[who] = {preset: pid, parts};
+        }
+        if (!clCount(d.charLooks)) delete d.charLooks;
+        wdRender(true);
+        return;
+      }
+      if (a === 'npc-look-own') {
+        const who = b.dataset.who === 'jason' ? 'jason' : 'lucia';
+        d.charLooks ||= {};
+        d.charLooks[who] = {preset: 'own', parts: ['face', 'hair', 'body']};
+        wdRender(true);
+        return;
+      }
+      if (a === 'npc-look-clear') {
+        const who = b.dataset.who === 'jason' ? 'jason' : 'lucia';
+        if (d.charLooks) {
+          delete d.charLooks[who];
+          if (!clCount(d.charLooks)) delete d.charLooks;
+        }
+        wdRender(true);
+        return;
+      }
       if (a === 'npc-pick') { stageModel(b.dataset.model); return; }
       if (a === 'npc-restore') {
         const who = b.dataset.who === 'jason' ? 'jason' : 'lucia';
@@ -21811,7 +21889,7 @@
     if (running()) { saveRefused('busy', STAGE[S.state.job.stage] || S.state.job.stage || ''); return false; }
     S.saveAsk = null;
     const d = draftList(draftOf(s.file));
-    const none = !d.money.length && !d.ammo.length && !d.stats.length && !Object.keys(d.world).length && !d.raw.length && !compCount(d.completion, s.file) && !gunCount(d.guns) && !d.items?.add?.length && !d.removeItems?.remove?.length && !d.removeClothing && !d.fixVariants && !d.fixInventory && !d.garage && !d.consumables && !d.missingAmmo && !d.outfits && !d.equip && !d.outfitEditor && !d.storyHair && !ttCount(d.tattoos) && !bbCount(d.barber) && !msCount(d.magazineStyles);
+    const none = !d.money.length && !d.ammo.length && !d.stats.length && !Object.keys(d.world).length && !d.raw.length && !compCount(d.completion, s.file) && !gunCount(d.guns) && !d.items?.add?.length && !d.removeItems?.remove?.length && !d.removeClothing && !d.fixVariants && !d.fixInventory && !d.garage && !d.consumables && !d.missingAmmo && !d.outfits && !d.equip && !d.outfitEditor && !d.storyHair && !ttCount(d.tattoos) && !bbCount(d.barber) && !clCount(d.charLooks) && !msCount(d.magazineStyles);
     if (none && !s.modified) { saveRefused('no_change'); return false; }          // was a silent return
     if (none) {                                // this save's original only: the other saves keep their edits, saved or not
       S.saving = null; S.saveAsk = {file: s.file, kind: 'restore'}; renderPending(); return false;
@@ -21916,6 +21994,17 @@
     const el = e.target;
     if (window.VCBackends?.onInput(el)) return;
     if (el.hasAttribute?.('data-npc-custom')) { window.VCNpcSwap?.updateCustomInput(el); return; }
+    if (el.hasAttribute?.('data-npc-look-search') && window.VCNpcSwap) {
+      clearTimeout(oeTimer);
+      oeTimer = setTimeout(() => {
+        const NS = window.VCNpcSwap;
+        NS.state.lookQ = el.value; NS.state.lookLimit = NS.PAGE_STEP;
+        const pos = el.selectionStart;
+        wdRender(true);
+        const n = $('[data-npc-look-search]'); if (n) { n.focus({preventScroll: true}); try { n.setSelectionRange(pos, pos); } catch {} }
+      }, 180);
+      return;
+    }
     if (el.hasAttribute?.('data-npc-search') && window.VCNpcSwap) {
       clearTimeout(oeTimer);
       oeTimer = setTimeout(() => {
@@ -21959,9 +22048,27 @@
   document.addEventListener('change', e => {
     const el = e.target;
     if (window.VCBackends?.onChange(el, () => { S.mainKey = ''; renderMain(); })) return;
+    if ((el.hasAttribute('data-npc-look-part') || el.hasAttribute('data-npc-look-skin')) && window.VCNpcSwap) {
+      const s = slotOf(S.slot);
+      if (!s) return;
+      const who = el.dataset.who === 'jason' ? 'jason' : 'lucia';
+      const d = draftOf(s.file);
+      const pick = d.charLooks?.[who];
+      if (!pick) return;
+      if (el.hasAttribute('data-npc-look-skin')) {
+        if (el.checked) pick.ownSkin = true; else delete pick.ownSkin;
+      } else {
+        const pt = el.getAttribute('data-npc-look-part');
+        const cur = Array.isArray(pick.parts) ? [...pick.parts] : ['face', 'hair', 'body'];
+        const next = el.checked ? [...new Set([...cur, pt])] : cur.filter(x => x !== pt);
+        if (next.length) pick.parts = next; else el.checked = true;
+      }
+      wdRender(true);
+      return;
+    }
     if ((el.hasAttribute('data-npc-sync') || el.hasAttribute('data-npc-keep')) && window.VCNpcSwap) {
       const NS = window.VCNpcSwap, s = slotOf(S.slot);
-      if (el.hasAttribute('data-npc-sync')) NS.state.syncSpawn = el.value === '1';
+      if (el.hasAttribute('data-npc-sync')) NS.state.syncSpawn = el.type === 'checkbox' ? !!el.checked : el.value === '1';
       else NS.state.keepCharacter = el.value === 'jason' ? 'jason' : 'lucia';
       if (s) {
         const d = draftOf(s.file), cur = d.world?.npcswap, ns = S.world[s.file]?.npcswap;

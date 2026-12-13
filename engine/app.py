@@ -65,7 +65,7 @@ elif os.name == 'nt':
     GT_DIR = Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
 else:
     GT_DIR = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'garlic-transfer'
-VERSION = '1.1.43'
+VERSION = '1.1.44'
 PORT = int(os.environ.get('SAVEGARAGE_PORT', '7283'))          # 7283 spells SAVE on a phone keypad
 # The UI listens on this computer only unless SAVEGARAGE_HOST says otherwise. SAVEGARAGE_ALLOW lists the client
 # networks that may use the UI and API (default: this computer). The Host and Origin checks below also accept
@@ -1915,8 +1915,28 @@ def slot_items(slot):
         except Exception as e:
             out['magazineStyles'] = None
             out['errors']['magazineStyles'] = repr(e)[:200]
+        try:                                    # Character looks / working NPC Swap (charlooks.py, PS5 & Xbox proven)
+            import charlooks
+            out['charLooks'] = charlooks.read(b, lazy=True)
+        except Exception as e:
+            out['charLooks'] = None
+            out['errors']['charLooks'] = repr(e)[:200]
         return out
     return cached(('items', slot['file']), build)
+
+
+def slot_looks_now(slot):
+    """Latest charLooks state for Lucia & Jason from the slot's current (edited or original) save bytes."""
+    import charlooks
+    b = slot_bytes(slot)
+    r = charlooks.read(b, lazy=True)
+    return {
+        'written': bool(slot.get('modified')),
+        'characters': {
+            w: {'now': c.get('now'), 'cacheMissing': bool(c.get('cacheMissing')), 'problem': c.get('problem')}
+            for w, c in (r.get('characters') or {}).items()
+        },
+    }
 
 
 def slot_garage(slot):
@@ -2132,7 +2152,7 @@ def summarize(plog):
         elif w == 'ammo':
             out.append({'kind': 'ammo', 'label': '%s (%s)' % (x.get('label') or x['type'] + ' ammo', 'Lucia' if x['inv'] == 0 else 'Jason'),
                         'from': x['from'], 'to': x['to']})
-        elif w in ('world', 'raw', 'completion', 'guns', 'items', 'consumables', 'missing_ammo', 'outfits', 'equip', 'garage', 'storyhair', 'tattoos', 'barber', 'magazineStyles'):
+        elif w in ('world', 'raw', 'completion', 'guns', 'items', 'consumables', 'missing_ammo', 'outfits', 'equip', 'garage', 'storyhair', 'tattoos', 'barber', 'magazineStyles', 'charlooks'):
             label = str(x.get('label') or _completion_label(x))
             if w == 'completion' and x.get('step') == 'stat' and label in ('100% completion (overall figure)', '100% completion'):
                 # The feature modules and the final checklist refresh use different labels for the same figure.
@@ -2148,6 +2168,9 @@ def summarize(plog):
             else:
                 to = x.get('to', ('%s added' % x['added']) if 'added' in x else 'done')
                 out.append({'kind': 'stat', 'label': label, 'from': x.get('from', ''), 'to': to})
+                if w == 'charlooks':
+                    out[-1].update({k: x[k] for k in ('feature', 'character', 'look', 'parts', 'tested', 'players',
+                                                      'cacheSkipped', 'styleRow') if x.get(k) is not None})
         elif w == 'stat':
             label = x.get('label') or 'Stat'
             same = next((c for c in out if c.get('kind') == 'stat' and c['label'] == label), None)
@@ -2773,6 +2796,10 @@ def patch_edits(body):
         if body['magazineStyles'] is not True and not isinstance(body['magazineStyles'], dict):
             raise ValueError('magazineStyles must be true or an object')
         edits['magazineStyles'] = body['magazineStyles']
+    if body.get('charLooks'):                   # Character looks / working NPC Swap (charlooks.py)
+        if not isinstance(body['charLooks'], dict):
+            raise ValueError('charLooks must be an object')
+        edits['charLooks'] = body['charLooks']
     if body.get('garage'):                      # the Garage section's cars and properties (garage.py)
         if not isinstance(body['garage'], dict):
             raise ValueError('garage must be an object')
@@ -5664,6 +5691,20 @@ class H(BaseHTTPRequestHandler):
                 return self._send(404, {'error': 'no_slot'})
             try:
                 return self._send(200, slot_items(slot))
+            except Exception as e:
+                return self._send(500, {'error': 'internal', 'detail': repr(e)[:300]})
+        if path == '/api/charlooks/presets':           # All generated Lucia (fr1) & Jason (mr1) NPC looks (charlooks.py)
+            try:
+                import charlooks
+                return self._send(200, cached(('charlooks_presets',), charlooks.generated))
+            except Exception as e:
+                return self._send(500, {'error': 'internal', 'detail': repr(e)[:300]})
+        if path == '/api/charlooks/now':               # Current Lucia & Jason looks on disk after Save edits
+            slot = slot_by_file((parse_qs(url.query).get('file') or [''])[0]) if STATE['session'] else None
+            if not slot:
+                return self._send(404, {'error': 'no_slot'})
+            try:
+                return self._send(200, slot_looks_now(slot))
             except Exception as e:
                 return self._send(500, {'error': 'internal', 'detail': repr(e)[:300]})
         if path == '/api/npcswap/catalog':             # verified GTA VI ped catalog for NPC Swap (static, no save needed)
