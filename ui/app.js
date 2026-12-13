@@ -3523,6 +3523,7 @@
     for (const op of ['add', 'remove']) for (const p of a.tattoos?.[op] || []) (d.tattoos ||= {})[`${p.owner}:${p.item}`] = {owner: p.owner, item: p.item, op};   // saved with tattoos
     if (a.barber && typeof a.barber === 'object' && bbCount(a.barber)) d.barber = bbEdit(a.barber);   // saved with Barber picks
     if (a.charLooks && typeof a.charLooks === 'object' && clCount(a.charLooks)) d.charLooks = clClone(a.charLooks);
+    if (a.npcDress && typeof a.npcDress === 'object' && ndCount(a.npcDress)) d.npcDress = ndEdit(a.npcDress);
     if (a.magazineStyles && msCount(a.magazineStyles)) d.magazineStyles = msEdit(a.magazineStyles);
     if (a.garage) gaMerge(d, a.garage, true);
     if (a.world) d.world = JSON.parse(JSON.stringify(a.world));
@@ -3588,11 +3589,18 @@
   const ofSetDraft = (file, who, add, clear, place = {}) => { const d = draftOf(file); d.outfits ||= {}; const a = [...new Set(add)], c = [...new Set(clear)];
     const p = Object.fromEntries(Object.entries(place).filter(([id, sl]) => a.includes(id) && c.includes(sl)));
     if (!a.length && !c.length) delete d.outfits[who]; else d.outfits[who] = ofShape({add: a, clear: c, place: p}); };
-  // Character looks / working NPC Swap (charlooks.py): {lucia?: {preset, parts?, ownSkin?}, jason?: {...}}
-  const clCount = c => ['lucia', 'jason'].filter(w => c?.[w] && (c[w].preset || c[w].restore)).length;
+  // Character looks / working NPC Swap + Body Sliders (charlooks.py): {lucia?: {preset?, parts?, ownSkin?, shape?}, jason?: {...}}
+  const clShapeN = x => x?.shape && typeof x.shape === 'object' ? Object.keys(x.shape).length : 0;
+  const clHas = x => !!(x && (x.preset || x.restore || clShapeN(x) > 0));
+  const clCount = c => ['lucia', 'jason'].filter(w => clHas(c?.[w])).length;
   const clClone = c => {
     const out = {};
-    for (const w of ['lucia', 'jason']) if (c?.[w] && (c[w].preset || c[w].restore)) out[w] = JSON.parse(JSON.stringify(c[w]));
+    for (const w of ['lucia', 'jason']) {
+      if (!clHas(c?.[w])) continue;
+      const v = JSON.parse(JSON.stringify(c[w]));
+      if (v.shape && !Object.keys(v.shape).length) delete v.shape;
+      out[w] = v;
+    }
     return out;
   };
   const clEdit = c => {
@@ -3605,13 +3613,60 @@
     const out = [];
     for (const w of ['lucia', 'jason']) {
       const pick = c?.[w];
-      if (!pick?.preset) continue;
-      const p = window.VCNpcSwap?.findLookPreset(cl, w, pick.preset);
+      if (!clHas(pick)) continue;
       const whoNm = w === 'jason' ? 'Jason' : 'Lucia';
-      out.push({label: `NPC Swap (${whoNm})`, value: '', newValue: p?.name || pick.preset});
+      const sn = clShapeN(pick);
+      if (pick.preset) {
+        const p = window.VCNpcSwap?.findLookPreset(cl, w, pick.preset);
+        out.push({label: `NPC Swap (${whoNm})`, value: '', newValue: (p?.name || pick.preset) + (sn ? ` + ${sn} body slider${sn === 1 ? '' : 's'}` : '')});
+      } else if (pick.restore) {
+        out.push({label: `NPC Swap (${whoNm})`, value: '', newValue: `Restore ${whoNm}`});
+      } else if (sn) {
+        out.push({label: `Body Sliders (${whoNm})`, value: '', newValue: `${sn} slider${sn === 1 ? '' : 's'}`});
+      }
     }
     return out;
   };
+  // Dress an NPC look directly in worn outfit 9d26590d (npcdress.py): {lucia?: {kits: [[id, state]]}, jason?: {...}}
+  const ND_HEX = /^[0-9a-f]{8}$/i;
+  const ndEdit = x => {
+    const out = {};
+    for (const w of ['lucia', 'jason']) {
+      const v = x?.[w], seen = new Set();
+      if (!v || !Array.isArray(v.kits)) continue;
+      const kits = v.kits.filter(k => Array.isArray(k) && k.length === 2 && ND_HEX.test(k[0]) && ND_HEX.test(k[1]) && !seen.has(k[0].toLowerCase()) && seen.add(k[0].toLowerCase()))
+        .slice(0, 60).map(k => [k[0].toLowerCase(), k[1].toLowerCase()]);
+      if (kits.length) out[w] = {kits};
+    }
+    return out;
+  };
+  const ndCount = x => Object.keys(ndEdit(x)).length;
+  const ndReview = x => Object.entries(ndEdit(x)).map(([w, v]) => ({
+    label: `Wear clothes over NPC look (${w === 'jason' ? 'Jason' : 'Lucia'})`,
+    value: '',
+    newValue: `${v.kits.length} piece${v.kits.length === 1 ? '' : 's'}`,
+  }));
+  const ndActiveLook = (file, who) => {
+    const d = draftOf(file)?.charLooks?.[who];
+    const cl = S.items[file]?.charLooks;
+    if (d?.restore || d?.preset === 'own') return null;
+    if (d?.preset) {
+      const p = window.VCNpcSwap?.findLookPreset(cl, who, d.preset);
+      return {id: d.preset, name: p?.name || d.preset, staged: true};
+    }
+    const nowId = cl?.characters?.[who]?.now;
+    if (!nowId || nowId === 'own') return null;
+    if (nowId === 'mixed') return {id: 'mixed', name: 'Custom / Mixed Look', staged: false};
+    const p = window.VCNpcSwap?.findLookPreset(cl, who, nowId);
+    return {id: nowId, name: p?.name || nowId, staged: false};
+  };
+  const ndKitsFor = (file, who, kits) => {
+    const look = new Set(oeChar(file, who)?.current?.lookPieces || []);
+    return (kits || []).filter(k => k && ND_HEX.test(k[0]) && !look.has(k[0].toLowerCase()))
+      .map(k => [k[0].toLowerCase(), ND_HEX.test(k[1]) ? k[1].toLowerCase() : '44e21c90']);
+  };
+  const NPC_PIECES = new Map();                    // cache of npcpieces.info dicts from outfiteditor & /api/item-code
+  const npcCacheAdd = info => { if (info?.id) NPC_PIECES.set(String(info.id).toLowerCase(), info); };
   const draftList = d => ({money: Object.values(d.money), ammo: Object.values(d.ammo), stats: Object.values(d.stats), world: {...(d.world || {})},
                            raw: Object.values(d.raw || {}), completion: JSON.parse(JSON.stringify(d.completion || {})), guns: JSON.parse(JSON.stringify(d.guns || {})),
                            ...(wdCount(d.items) ? {items: {add: Object.values(d.items)}} : {}), ...(rmCount(d.removeItems) ? {removeItems: {remove: Object.values(d.removeItems)}} : {}),
@@ -3622,6 +3677,7 @@
                            ...(ttCount(d.tattoos) ? {tattoos: ttEdit(d.tattoos)} : {}),
                            ...(bbCount(d.barber) ? {barber: bbEdit(d.barber)} : {}),
                            ...(clCount(d.charLooks) ? {charLooks: clEdit(d.charLooks)} : {}),
+                           ...(ndCount(d.npcDress) ? {npcDress: {experimental: true, ...ndEdit(d.npcDress)}} : {}),
                            ...(msCount(d.magazineStyles) ? {magazineStyles: msEdit(d.magazineStyles)} : {}),
                            ...(gaCount(d.garage) ? {garage: gaEdit(d.garage)} : {}),
                            ...(consCount(d.consumables) ? {consumables: JSON.parse(JSON.stringify(d.consumables))} : {}),
@@ -3697,7 +3753,7 @@
     + (Array.isArray(g?.standout) ? g.standout.length : 0);
   const editCount = (d, file) => Object.keys(d.money).length + Object.keys(d.ammo).length + Object.keys(d.stats).length + worldCount(d.world)
                          + Object.keys(d.raw || {}).length + compCount(d.completion, file) + gunCount(d.guns) + wdCount(d.items) + rmCount(d.removeItems) + rcCount(d.removeClothes) + (d.fixVariants ? 1 : 0) + gaCount(d.garage)
-                         + shCount(d.storyHair) + ttCount(d.tattoos) + bbCount(d.barber) + clCount(d.charLooks) + msCount(d.magazineStyles) + fiCount(d.fixInventory)
+                         + shCount(d.storyHair) + ttCount(d.tattoos) + bbCount(d.barber) + clCount(d.charLooks) + ndCount(d.npcDress) + msCount(d.magazineStyles) + fiCount(d.fixInventory)
                          + consCount(d.consumables) + consCount(d.missingAmmo) + ofCount(d.outfits) + eqCount(d.equip) + oeCount(d.outfitEditor);
   const stable = v => v && typeof v === 'object' && !Array.isArray(v) ? `{${Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + stable(v[k])).join(',')}}` : JSON.stringify(v);
   const worldKey = w => stable(w || {});
@@ -3726,7 +3782,7 @@
   };
   const norm = e => JSON.stringify(['money', 'ammo', 'stats'].map(k => (e?.[k] || []).map(c => [c.inv, c.idx, c.group, c.row, c.newValue]).sort())) + worldKey(e?.world)
     + JSON.stringify((e?.raw || []).map(c => [rawKey(c.section, c.path), c.newValue]).sort()) + worldKey(e?.completion) + gunsKey(e?.guns) + '|' + itemsKey(e?.items) + '|' + rmKey(e?.removeItems) + '|' + rcKey(e?.removeClothing) + '|' + gaSig(e?.garage)
-    + '|' + stable(shEdit(e?.storyHair)) + '|' + ttKey(e) + '|' + stable(bbEdit(e?.barber)) + '|' + stable(clEdit(e?.charLooks)) + '|' + stable(msEdit(e?.magazineStyles))
+    + '|' + stable(shEdit(e?.storyHair)) + '|' + ttKey(e) + '|' + stable(bbEdit(e?.barber)) + '|' + stable(clEdit(e?.charLooks)) + '|' + stable(ndEdit(e?.npcDress)) + '|' + stable(msEdit(e?.magazineStyles))
     + '|' + consSig(e?.consumables) + '|' + gunsKey(e?.missingAmmo) + '|' + ofKey(e?.outfits) + '|' + stable(eqEdit(e?.equip)) + '|' + stable(oeEdit(e?.outfitEditor)) + '|' + (e?.fixVariants === true ? 'v' : '') + '|' + [...(e?.fixInventory?.characters || [])].sort().join(',');          // consumables accept {who: {id: qty}} or {who: [ids]}; missing ammo uses {who: [ids]}
   const dirty = s => norm(draftList(draftOf(s.file))) !== norm(s.applied);
 
@@ -3744,7 +3800,7 @@
     const out = {...d};
     for (const k of DRAFT_PARTS) if (!out[k] || typeof out[k] !== 'object' || Array.isArray(out[k])) out[k] = {};
     if (out.fixInventory != null && !Array.isArray(out.fixInventory)) delete out.fixInventory;
-    for (const k of ['garage', 'storyHair', 'tattoos', 'barber', 'charLooks', 'magazineStyles', 'removeClothes']) if (out[k] != null && (typeof out[k] !== 'object' || Array.isArray(out[k]))) delete out[k];
+    for (const k of ['garage', 'storyHair', 'tattoos', 'barber', 'charLooks', 'npcDress', 'magazineStyles', 'removeClothes']) if (out[k] != null && (typeof out[k] !== 'object' || Array.isArray(out[k]))) delete out[k];
     try { norm(draftList(out)); editCount(out, ''); } catch { return null; }
     return out;
   }
@@ -5850,6 +5906,8 @@
     if (p) return p[0];
     const e = WDX?.byId?.get(id);
     if (e) return wdName(e, S.catalog?.types || {});
+    const np = NPC_PIECES.get(String(id || '').toLowerCase());
+    if (np?.name) return np.name;
     const n = w3dItem(who, id)?.n || '', g = /^garment_s01_([a-z]+)_/.exec(n);
     if (g) { const t = gnType(g[1]) || S.catalog?.types?.[g[1]] || g[1]; return t.charAt(0).toUpperCase() + t.slice(1); }
     // no name anywhere: what it is, from the models' slot, and its hash (searchable)
@@ -7033,7 +7091,7 @@
     const outfitAvail = ofOpen(s.file, who).length;
     const outfitStaged = ofPicks(s.file, who).length + ofClears(s.file, who).length;
     const oc = ofChar(s.file, who), edCount = oc && !oc.problem && oc.inUse != null ? `${nf.format(oc.inUse)}/${nf.format(ofData(s.file)?.slots || 11)}` : '';
-    const edStaged = Object.keys(d.outfitEditor?.[who]?.slots || {}).length;
+    const edStaged = Object.keys(d.outfitEditor?.[who]?.slots || {}).length + (ndEdit(d.npcDress)[who] ? 1 : 0);
     const tools = wdToolsCount(s, who);
     // 1.53.0 redesign: five big tiles, each with one line on what it is for, and a dot counting what is picked there (how
     // many items each part offers shows in the part itself, so the tiles carry no second number)
@@ -8415,7 +8473,14 @@
   async function oeLoad(file, force) {
     if (OE.data[file] && !force) return;
     OE.data[file] = {loading: true};
-    try { OE.data[file] = await api('/api/outfit-editor?file=' + encodeURIComponent(file)); } catch (e) { OE.data[file] = {failed: e.code || 'request_failed'}; }
+    try {
+      OE.data[file] = await api('/api/outfit-editor?file=' + encodeURIComponent(file));
+      for (const ch of OE.data[file]?.characters || []) {
+        for (const rec of [ch.current, ...(ch.slots || [])]) {
+          for (const k of rec?.kits || []) if (k?.npc) npcCacheAdd(k.npc);
+        }
+      }
+    } catch (e) { OE.data[file] = {failed: e.code || 'request_failed'}; }
     wdRender(true);
   }
   const oeChar = (file, who) => OE.data[file]?.characters?.find(c => c.key === who);
@@ -8462,10 +8527,13 @@
   const oeWSlot = (c, id) => [c?.current, ...(c?.slots || [])].flatMap(x => x?.kits || []).find(k => k.id === id)?.slot || WDX?.byId?.get(id)?.s || null;
   // whether two wardrobe slots are a pair the game wears together (outfiteditor.LAYERS, sent as 'layers')
   const oeLayerPair = (a, z) => (OE.data[slotOf(S.slot)?.file]?.layers || []).some(p => p.includes(a) && p.includes(z));
-  function oeKitInfo(c, id) {                     // a garment's name and slot, from the save's data or the catalogue
+  function oeKitInfo(c, id) {                     // a garment's name and slot, from the save's data, NPC pieces, or the catalogue
     for (const x of [c.current, ...c.slots]) { const k = x?.kits?.find(z => z.id === id); if (k) return k; }
     const e = WDX?.byId?.get(id);
-    return e ? {id, name: wdName(e, S.catalog.types), slotName: null, cat: e.cat, catalog: 'mine'} : {id, name: null};
+    if (e) return {id, name: wdName(e, S.catalog.types), slotName: null, cat: e.cat, catalog: 'mine'};
+    const np = NPC_PIECES.get(String(id || '').toLowerCase());
+    if (np) return {id, name: np.name, slotName: null, cat: np.group || null, catalog: 'npc', npc: np};
+    return {id, name: null};
   }
   // a word for a slot the catalogue's names and categories don't give: the gloves (filed under "bags", unnamed) sit at
   // joaat('slotid_wardrobe_gloves'), so searching "gloves" finds them
@@ -8638,8 +8706,29 @@
     const selT = sel === 'current' ? null : oeNow(s.file, who, c, sel);
     const canShareSel = sel === 'current' ? curHas : !!(selT?.kits?.length && selT.label && selT.label !== '00000000');
     const blockTop = oeBlocking(s.file, who);
+    // Dress an active/staged NPC look directly in worn outfit 9d26590d (npcdress.py)
+    const activeNpc = ndActiveLook(s.file, who);
+    const stagedNd = ndEdit(draftOf(s.file).npcDress)[who];
+    const selNdKits = sel !== 'current' ? ndKitsFor(s.file, who, selT?.kits) : [];
+    const ndBanner = activeNpc ? `<div class="vc-nd-card">
+      <div class="vc-nd-top">
+        <div class="vc-nd-title">
+          ${ic('user')}<strong>Dressing ${whoName(who)} as <span data-no-i18n>${esc(activeNpc.name)}</span></strong>
+          <span class="vc-npc-tag ${activeNpc.staged ? 'is-soft' : 'is-proven'}">${activeNpc.staged ? 'Staged in NPC Swap' : 'Active in save'}</span>
+        </div>
+        <button type="button" class="btn small quiet" data-act="wd-sub" data-sub="npcswap">Change NPC</button>
+      </div>
+      <p class="vc-nd-note">Switching into a saved outfit at a wardrobe in-game can reset an NPC’s face back to ${whoName(who)}. Use <strong>Wear this outfit now</strong> to put these buyable clothes directly onto ${whoName(who)}’s active worn outfit while keeping ${esc(activeNpc.name)}’s face, hair &amp; body skin intact.</p>
+      <div class="vc-nd-acts">
+        ${stagedNd
+          ? `<span class="vc-nd-ok">${ic('check')}<span>Worn now over ${esc(activeNpc.name)} when you save (${stagedNd.kits.length} piece${stagedNd.kits.length === 1 ? '' : 's'}).</span></span>
+             <button type="button" class="btn small quiet" data-act="nd-unwear" data-who="${who}">Don’t wear now</button>`
+          : `<button type="button" class="btn small primary" data-act="nd-wear" data-who="${who}"${selNdKits.length ? '' : ' disabled'}>${ic('hanger')}<span>Wear this outfit now (keep NPC look)</span></button>
+             ${selNdKits.length ? '' : '<span class="vc-nd-hint">Pick or build an outfit in Outfit 1–10 above first.</span>'}`}
+      </div>
+    </div>` : '';
     // Always-visible Outfit Save, Share & Import bar right under Outfit 1..10 / Wearing now
-    const imp = `<div class="vc-sc-action-strip" data-no-i18n>
+    const imp = `${ndBanner}<div class="vc-sc-action-strip" data-no-i18n>
       ${sel === 'current'
         ? `<button type="button" class="btn small primary" data-act="oe-from-current" ${curEmpties.length && curHas ? '' : 'disabled'}>${ic('plus')}<span>Copy to Outfit slot to edit</span></button>`
         : `<button type="button" class="btn small primary" data-act="oe-save" ${n && !blockTop?.length && !running() ? '' : 'disabled'}>${ic('save')}<span>Save outfit to save</span></button>`}
@@ -8717,9 +8806,16 @@
             <p class="w3e-fine" id="oe-flag-help">The flag is a number the game keeps with each outfit. Nobody knows yet what it does, so leave it at 0 unless the game set another number.</p></div>
           ${kits.length ? `<div class="w3e-adv-sec"><h5>How each piece is worn</h5><p class="w3e-fine">Some pieces can be worn more than one way, like a jacket open or closed. Leave these as they are unless you know what you need.</p>
             <ul class="w3e-states">${stateRows}</ul></div>` : ''}
-          <div class="w3e-adv-sec"><h5>Add a piece by its code</h5><p class="w3e-fine">For codes (hashes) from other tools. The check says if the game can show it.</p>
-            <div class="w3e-adv-row"><input type="text" class="in" data-oe="hash" aria-label="${esc(T('Code, like 0x0DB60FAF'))}" placeholder="0x00000000" autocomplete="off" spellcheck="false" data-no-i18n${W3E.code ? ` value="${esc(W3E.code)}"` : ''}>
-              <button type="button" class="btn small" data-act="oe-add-hash">${ic('plus')}<span>Add</span></button></div></div>
+          <div class="w3e-adv-sec"><h5>Add a piece by its code (including NPC pieces)</h5><p class="w3e-fine">Paste any garment or NPC piece hash (e.g. <code>0x9300B144</code> Delights Bouncer’s biker gilet on Jason). Click <strong>Look up</strong> to inspect body fit &amp; PS5 status before adding; NPC-only pieces work best mixed with ${whoName(who)}’s own clothes with Experimental “Allow pieces the game hasn’t given” turned on.</p>
+            <div class="w3e-adv-row"><input type="text" class="in" data-oe="hash" aria-label="${esc(T('Code, like 0x9300B144'))}" placeholder="0x9300B144 or garment name" autocomplete="off" spellcheck="false" data-no-i18n${W3E.code ? ` value="${esc(W3E.code)}"` : ''}>
+              <button type="button" class="btn small quiet" data-act="oe-lookup-hash"><span>Look up</span></button>
+              <button type="button" class="btn small" data-act="oe-add-hash">${ic('plus')}<span>Add</span></button></div>
+            ${W3E.codeInfo ? `<div class="vc-ic-card" data-no-i18n>
+              <div class="vc-ic-head"><strong>${esc(W3E.codeInfo.npc?.name || W3E.codeInfo.name || ('0x' + String(W3E.codeInfo.hash || '').toUpperCase()))}</strong><code>0x${esc(String(W3E.codeInfo.hash || '').toUpperCase())}</code>${W3E.codeInfo.npc?.confirmed ? `<span class="vc-npc-tag is-proven">Confirmed on ${esc(W3E.codeInfo.npc.confirmed.platform)}</span>` : W3E.codeInfo.npc ? '<span class="vc-npc-tag is-warn">NPC piece</span>' : ''}</div>
+              <div class="vc-ic-meta">${W3E.codeInfo.npc
+                ? `Model: <code>${esc(W3E.codeInfo.npc.model)}</code> (${esc(W3E.codeInfo.npc.fit)}) · Fits: <strong>${W3E.codeInfo.npc.otherBody ? 'Neither player (other skeleton)' : (W3E.codeInfo.npc.who || []).map(w => w === 'jason' ? 'Jason' : 'Lucia').join(' & ') || 'Unknown'}</strong>${W3E.codeInfo.npc.by?.length ? ` · Worn by: ${esc(W3E.codeInfo.npc.by.slice(0, 4).join(', '))}${W3E.codeInfo.npc.byCount > 4 ? ` (+${W3E.codeInfo.npc.byCount - 4})` : ''}` : ''}`
+                : `Kind: <strong>${esc(W3E.codeInfo.kind || 'unknown')}</strong>${W3E.codeInfo.who?.length ? ` · For: ${esc(W3E.codeInfo.who.map(w => w === 'jason' ? 'Jason' : 'Lucia').join(' & '))}` : ''}${W3E.codeInfo.note ? ` · ${esc(W3E.codeInfo.note)}` : ''}`}</div>
+            </div>` : ''}</div>
           <div class="w3e-adv-sec"><h5>Copy and reset</h5><div class="w3e-adv-row">
             ${others.length ? `<label class="ga-sel"><span>Duplicate to</span><select data-oe="dup"><option value="">${esc(T('Choose an empty outfit'))}</option>${others.map(sl => `<option value="${sl.slot}">${esc(`Outfit ${c.slots.indexOf(sl) + 1}`)}</option>`).join('')}</select></label>` : ''}
             ${saves.length ? `<label class="ga-sel"><span>Copy to another save</span><select data-oe="copy"><option value="">${esc(T('Choose a save'))}</option>${saves.map(z => `<option value="${esc(z.file)}">${esc(z.subtitle || z.inner || z.file)}</option>`).join('')}</select></label>` : ''}</div>
@@ -8758,6 +8854,22 @@
         : 'This is Lucia’s piece, so Jason can’t wear it. Add it to one of Lucia’s outfits instead.');
       return;
     }
+    let np = NPC_PIECES.get(id) || null;
+    if (!ce && !tr && !np) {
+      try {
+        const icr = await api('/api/item-code?code=' + encodeURIComponent(id));
+        if (icr?.npc) { npcCacheAdd(icr.npc); np = icr.npc; }
+      } catch {}
+    }
+    if (np?.otherBody) {
+      toast(`${np.name} uses skeleton ${np.fit}, which doesn’t fit Lucia or Jason.`);
+      return;
+    }
+    if (np && Array.isArray(np.who) && np.who.length && !np.who.includes(who)) {
+      const targetNm = np.who[0] === 'jason' ? 'Jason' : 'Lucia';
+      toast(`${np.name} (${np.fit}) is for ${targetNm}’s body, not ${whoName(who)}’s. Switch to ${targetNm} to add it.`);
+      return;
+    }
     const known = oeKitInfo(c, id);
     const seen = [c.current, ...c.slots].flatMap(x => x?.kits || []).find(k => k.id === id);
     const state = seen?.state || c.shown?.[id]?.[0] || st || c.modelStates?.[id] || c.guessStates?.[id] || '44e21c90';   // unknown: BASE, which the check flags as unverified
@@ -8766,6 +8878,10 @@
     oeSet(s.file, who, slot, {...t, kits: [...t.kits, [id, state]]});
     const maskLine = oeMasks(s.file).has(id) ? ' ' + T(MASK_TIP) : '';   // 1.55.0: the car trunk tip
     if (tr) toast((t.allowUnwritten ? T(tryOnLine(id)) : `${T(tryOnLine(id))} ${T(tryOnHow())}`) + (tr.sub === 'bags' ? ' ' + T(BAG_LINE) : '') + maskLine);
+    else if (np) {
+      const conf = np.confirmed ? `Confirmed on ${np.confirmed.platform} when mixed with ${whoName(who)}’s own clothes.` : `NPC piece (${np.model}): mix with ${whoName(who)}’s own clothes (all-NPC outfits load empty).`;
+      toast(`Added ${np.name}. ${conf}${t.allowUnwritten ? '' : ' Turn on Experimental “Allow pieces the game hasn’t given” under Advanced options to save it.'}`, 'ok');
+    }
     else if (maskLine) toast(T(MASK_TIP));
     else if (!known.name && !st) toast(t.allowUnwritten ? 'Added. Vice Custom doesn’t know this code: it is saved only because this outfit allows such pieces.' : 'Added. Vice Custom doesn’t know this code, so the outfit can’t be saved with it unless you allow such pieces (experimental).');
     wdRender(true);
@@ -8810,7 +8926,8 @@
       const empty = c.slots.find(sl => oeFree(s.file, who, c, sl)); if (!empty) return;
       const takingOff = new Set(draftOf(s.file).equip?.[who]?.unequip || []);
       const props = ($('[data-oe="with-props"]')?.checked ? c.current.wornElsewhere : []).filter(h => !takingOff.has(h));
-      const kits = c.current.kits.map(k => [k.id, k.state]);
+      const look = new Set(c.current.lookPieces || []);       // npcdress: exclude active NPC look's head/hair/body kits
+      const kits = c.current.kits.filter(k => !look.has(k.id)).map(k => [k.id, k.state]);
       // the game's own saved outfits hold the worn hat or glasses too: their states looked up at once, kept in order
       kits.push(...await Promise.all(props.map(h => api(`/api/equip?file=${encodeURIComponent(s.file)}&who=${who}&hash=${h}`)
         .then(r => [h, r.item?.state || '44e21c90'], () => [h, '44e21c90']))));
@@ -8882,7 +8999,21 @@
       toast(T('Code copied. Press Add to wear both.'), 'info');
       return;
     }
-    else if (a === 'oe-add-hash') { const v = $('[data-oe="hash"]')?.value.trim(); W3E.code = ''; if (v) await oeAddHash(s, who, sel, v); return; }
+    else if (a === 'oe-lookup-hash') {
+      const v = ($('[data-oe="hash"]')?.value || W3E.code || '').trim();
+      if (!v) { toast('Enter a garment hash or name first.'); return; }
+      W3E.code = v;
+      try {
+        const r = await api('/api/item-code?code=' + encodeURIComponent(v));
+        if (r?.npc) npcCacheAdd(r.npc);
+        W3E.codeInfo = r;
+      } catch (e) {
+        W3E.codeInfo = null;
+        toast(e.code === 'bad_code' ? 'Enter a valid 8-hex hash (like 0x9300B144) or garment name.' : 'Couldn’t look up that code (' + (e.code || 'request_failed') + ').');
+      }
+      wdRender(true); return;
+    }
+    else if (a === 'oe-add-hash') { const v = $('[data-oe="hash"]')?.value.trim(); W3E.code = ''; W3E.codeInfo = null; if (v) await oeAddHash(s, who, sel, v); return; }
     else if (a === 'oe-clear') oeSet(s.file, who, sel, null);
     else if (a === 'oe-restore') { oeSnap(s.file); delete oeDraft(s.file, who).slots[sel]; delete OE.check[s.file]; oeAutoCheck(s.file); }
     wdRender(true);
@@ -18327,7 +18458,7 @@
     const feat = new Set((S.detail[S.slot]?.featured || []).flatMap(f => f.entries.map(e => `${e.group}:${e.row}`)));
     const stunt = S.stuntKeys[S.slot] || new Set();
     n.completion = compCount(d.completion, S.slot); n.world = worldCount(d.world) - (d.world?.teleport ? 1 : 0) - (d.world?.npcswap ? 1 : 0); n.teleport = d.world?.teleport ? 1 : 0; n.data = Object.keys(d.raw || {}).length; n.wardrobe = wdCount(d.items) + rmCount(d.removeItems) + rcCount(d.removeClothes) + ofCount(d.outfits) + eqCount(d.equip) + oeCount(d.outfitEditor) + (d.fixVariants ? 1 : 0) + fiCount(d.fixInventory); n.garage = gaCount(d.garage);
-    n.wardrobe += shCount(d.storyHair) + ttCount(d.tattoos) + bbCount(d.barber) + clCount(d.charLooks) + msCount(d.magazineStyles) + (d.world?.npcswap ? 1 : 0);   // storyhair, tattoos, barber, NPC Swap, magazine styles
+    n.wardrobe += shCount(d.storyHair) + ttCount(d.tattoos) + bbCount(d.barber) + clCount(d.charLooks) + ndCount(d.npcDress) + msCount(d.magazineStyles) + (d.world?.npcswap ? 1 : 0);   // storyhair, tattoos, barber, NPC Swap, NPC dress, magazine styles
     n['world-lucia'] = worldWho(d.world, 'lucia'); n['world-jason'] = worldWho(d.world, 'jason');   // the Lucia and Jason columns (1.53.0)
     for (const k of Object.keys(d.stats)) n[stunt.has(k) ? 'completion' : feat.has(k) ? 'stats' : 'all']++;
     for (const el of $$('[data-count]')) el.textContent = n[el.dataset.count] || '';
@@ -18818,7 +18949,7 @@
   // save_bad_request with the part of the edit the engine refused and what in it (savedit.named, 1.51.0): the part as the
   // page names it, so a report says where to look. The field is the engine's own words, left in English.
   const BAD_PART = {garage: 'Garage', guns: 'Weapons', items: 'Wardrobe and gear', removeItems: 'Wardrobe and gear', removeClothing: 'Wardrobe and gear',
-    fixInventory: 'Wardrobe and gear', storyHair: 'Wardrobe and gear', tattoos: 'Wardrobe and gear', barber: 'Barber', charLooks: 'NPC Swap', magazineStyles: 'Magazine styles', fixVariants: 'Weapon variants', consumables: 'Consumables',
+    fixInventory: 'Wardrobe and gear', storyHair: 'Wardrobe and gear', tattoos: 'Wardrobe and gear', barber: 'Barber', charLooks: 'NPC Swap', npcDress: 'Outfit editor (Dress NPC)', magazineStyles: 'Magazine styles', fixVariants: 'Weapon variants', consumables: 'Consumables',
     missingAmmo: 'Ammo', ammo: 'Ammo', money: 'Money', stats: 'Stats', raw: 'Save data', outfits: 'Saved outfits',
     outfitEditor: 'Outfit editor', equip: 'Equip item by hash', 'completion.missedEvents': 'Missed events',
     'completion.storyFixes': 'Story fixes', 'completion.hideoutWatches': 'Hideout watch repair', 'completion.heistPrep': 'Heist prep', 'world.radio': 'Radio tracks & stations', 'world.contacts': 'Phone contacts', 'world.phone': 'Phone customization', 'world.worldstate': 'World resets & unlocks', 'world.npcswap': 'NPC Swap', 'completion.cheats': 'Cheats', 'completion.sidemissions': 'Record optional tasks', 'world.teleport': 'Teleport', 'world.fog': 'Map',
@@ -20237,6 +20368,7 @@
       .concat(ttReview(d.tattoos, s.file))
       .concat(bbReview(d.barber, s.file))
       .concat(clReview(d.charLooks, s.file))
+      .concat(ndReview(d.npcDress))
       .concat(msReview(d.magazineStyles, s.file))
       .concat((d.fixInventory || []).map(k => { const R = S.items[s.file]?.invRepair?.characters?.find(x => x.key === k);
         return {label: k === 'lucia' ? 'Inventory fixed (Lucia)' : 'Inventory fixed (Jason)', value: '', newValue: R?.changes ? R.changes.rows + R.changes.items + (R.changes.orphans || 0) + (R.changes.reparented || 0) : 'yes'}; }))
@@ -20431,6 +20563,8 @@
 
   // ------------------------------------------------------------ events
   document.addEventListener('toggle', e => {
+    if (e.target?.hasAttribute?.('data-npc-sliders') && window.VCNpcSwap) window.VCNpcSwap.state.slidersOpen = !!e.target.open;
+    if (e.target?.hasAttribute?.('data-npc-adv-models') && window.VCNpcSwap) window.VCNpcSwap.state.advOpen = !!e.target.open;
     const k = e.target?.dataset?.keep;
     if (k && S.keep[k] !== e.target.open) { S.keep[k] = e.target.open; try { localStorage.setItem(KEEP_KEY, JSON.stringify(S.keep)); } catch { /* private window */ } }
     const recent = e.target.open && e.target.querySelector?.(':scope > section [data-local-recent]');
@@ -21039,6 +21173,24 @@
     if (a.startsWith('rc-')) { onRemoveClothes(a, b); return; }
     if (a.startsWith('eq-')) { onEquip(a, b); return; }
     if (a.startsWith('oe-')) { onOutfitEditor(a, b); return; }
+    if (a === 'nd-wear' || a === 'nd-unwear') {
+      const s = slotOf(S.slot), who = b.dataset.who === 'jason' ? 'jason' : 'lucia';
+      if (!s) return;
+      const d = draftOf(s.file);
+      if (a === 'nd-unwear') {
+        if (d.npcDress) { delete d.npcDress[who]; if (!ndCount(d.npcDress)) delete d.npcDress; }
+        toast('Cleared. The outfit stays in your Outfit Editor slot.', 'ok');
+      } else {
+        const c = oeChar(s.file, who), sel = c ? oeSel(s.file, who, c) : 'current';
+        const t = sel && sel !== 'current' && c ? oeNow(s.file, who, c, sel) : null;
+        const kits = ndKitsFor(s.file, who, t?.kits);
+        if (!kits.length) { toast('Pick or build an outfit with clothes first.'); return; }
+        d.npcDress = {...ndEdit(d.npcDress), [who]: {kits}};
+        toast(`Staged ${kits.length} piece${kits.length === 1 ? '' : 's'} to wear now over the NPC look when you save.`, 'ok');
+      }
+      wdRender(true);
+      return;
+    }
     if (a.startsWith('osh-')) { onShare(a, b); return; }
     if (a.startsWith('vsh-')) { onVsh(a, b); return; }
     if (a === 'arm-sub') { S.arm.sub = b.dataset.sub || 'weapons'; S.mainKey = ''; renderMain(); return; }
@@ -21254,11 +21406,13 @@
         const p = NS.findLookPreset(cl, who, pid);
         if (!p) return;
         d.charLooks ||= {};
+        const prevShape = d.charLooks[who]?.shape && Object.keys(d.charLooks[who].shape).length ? d.charLooks[who].shape : null;
         if (d.charLooks[who]?.preset === pid) {
-          delete d.charLooks[who];
+          if (prevShape) d.charLooks[who] = {shape: prevShape};
+          else delete d.charLooks[who];
         } else {
           const parts = Array.isArray(p.parts) && p.parts.length ? [...p.parts] : ['face', 'hair', 'body'];
-          d.charLooks[who] = {preset: pid, parts};
+          d.charLooks[who] = prevShape ? {preset: pid, parts, shape: prevShape} : {preset: pid, parts};
         }
         if (!clCount(d.charLooks)) delete d.charLooks;
         wdRender(true);
@@ -21268,14 +21422,47 @@
         const who = b.dataset.who === 'jason' ? 'jason' : 'lucia';
         d.charLooks ||= {};
         d.charLooks[who] = {preset: 'own', parts: ['face', 'hair', 'body']};
+        if (d.npcDress?.[who]) { delete d.npcDress[who]; if (!ndCount(d.npcDress)) delete d.npcDress; }
         wdRender(true);
         return;
       }
       if (a === 'npc-look-clear') {
         const who = b.dataset.who === 'jason' ? 'jason' : 'lucia';
         if (d.charLooks) {
-          delete d.charLooks[who];
+          const prevShape = d.charLooks[who]?.shape && Object.keys(d.charLooks[who].shape).length ? d.charLooks[who].shape : null;
+          if (prevShape) d.charLooks[who] = {shape: prevShape};
+          else delete d.charLooks[who];
           if (!clCount(d.charLooks)) delete d.charLooks;
+        }
+        wdRender(true);
+        return;
+      }
+      if (a === 'npc-slider-group') {
+        NS.state.sliderGroup = b.dataset.group || 'all';
+        NS.state.slidersOpen = true;
+        wdRender(true);
+        return;
+      }
+      if (a === 'npc-sliders-reset') {
+        const who = b.dataset.who === 'jason' ? 'jason' : 'lucia';
+        NS.state.slidersOpen = true;
+        if (d.charLooks?.[who]) {
+          delete d.charLooks[who].shape;
+          if (!clHas(d.charLooks[who])) delete d.charLooks[who];
+          if (!clCount(d.charLooks)) delete d.charLooks;
+        }
+        wdRender(true);
+        return;
+      }
+      if (a === 'npc-sliders-clear-save') {
+        const who = b.dataset.who === 'jason' ? 'jason' : 'lucia';
+        NS.state.slidersOpen = true;
+        const saved = S.items[s.file]?.charLooks?.characters?.[who]?.shape || {};
+        const keys = Object.keys(saved);
+        if (keys.length) {
+          d.charLooks ||= {};
+          d.charLooks[who] ||= {};
+          d.charLooks[who].shape = Object.fromEntries(keys.map(k => [k, '']));
         }
         wdRender(true);
         return;
@@ -21923,7 +22110,7 @@
     if (running()) { saveRefused('busy', STAGE[S.state.job.stage] || S.state.job.stage || ''); return false; }
     S.saveAsk = null;
     const d = draftList(draftOf(s.file));
-    const none = !d.money.length && !d.ammo.length && !d.stats.length && !Object.keys(d.world).length && !d.raw.length && !compCount(d.completion, s.file) && !gunCount(d.guns) && !d.items?.add?.length && !d.removeItems?.remove?.length && !d.removeClothing && !d.fixVariants && !d.fixInventory && !d.garage && !d.consumables && !d.missingAmmo && !d.outfits && !d.equip && !d.outfitEditor && !d.storyHair && !ttCount(d.tattoos) && !bbCount(d.barber) && !clCount(d.charLooks) && !msCount(d.magazineStyles);
+    const none = !d.money.length && !d.ammo.length && !d.stats.length && !Object.keys(d.world).length && !d.raw.length && !compCount(d.completion, s.file) && !gunCount(d.guns) && !d.items?.add?.length && !d.removeItems?.remove?.length && !d.removeClothing && !d.fixVariants && !d.fixInventory && !d.garage && !d.consumables && !d.missingAmmo && !d.outfits && !d.equip && !d.outfitEditor && !d.storyHair && !ttCount(d.tattoos) && !bbCount(d.barber) && !clCount(d.charLooks) && !ndCount(d.npcDress) && !msCount(d.magazineStyles);
     if (none && !s.modified) { saveRefused('no_change'); return false; }          // was a silent return
     if (none) {                                // this save's original only: the other saves keep their edits, saved or not
       S.saving = null; S.saveAsk = {file: s.file, kind: 'restore'}; renderPending(); return false;
@@ -22028,6 +22215,14 @@
     const el = e.target;
     if (window.VCBackends?.onInput(el)) return;
     if (el.hasAttribute?.('data-npc-custom')) { window.VCNpcSwap?.updateCustomInput(el); return; }
+    if (el.hasAttribute?.('data-npc-slider') && window.VCNpcSwap) {
+      const s = slotOf(S.slot), layer = el.getAttribute('data-npc-slider');
+      const sl = (S.items[s?.file]?.charLooks?.sliders || []).find(x => x.id === layer);
+      const idx = parseInt(el.value, 10) || 0;
+      const lbl = el.closest('.vc-sl-row')?.querySelector('[data-sl-val]');
+      if (lbl && sl) lbl.textContent = idx > 0 ? window.VCNpcSwap.formatSliderAmt(sl.opts[idx - 1][0]) : 'Base';
+      return;
+    }
     if (el.hasAttribute?.('data-npc-look-search') && window.VCNpcSwap) {
       clearTimeout(oeTimer);
       oeTimer = setTimeout(() => {
@@ -22082,6 +22277,30 @@
   document.addEventListener('change', e => {
     const el = e.target;
     if (window.VCBackends?.onChange(el, () => { S.mainKey = ''; renderMain(); })) return;
+    if (el.hasAttribute('data-npc-slider') && window.VCNpcSwap) {
+      const s = slotOf(S.slot);
+      if (!s) return;
+      const who = el.dataset.who === 'jason' ? 'jason' : 'lucia';
+      const layer = el.getAttribute('data-npc-slider');
+      const cl = S.items[s.file]?.charLooks;
+      const sl = (cl?.sliders || []).find(x => x.id === layer);
+      if (!sl) return;
+      const idx = parseInt(el.value, 10) || 0;
+      const kit = idx > 0 ? (sl.opts[idx - 1]?.[1] || '') : '';
+      const savedKit = cl?.characters?.[who]?.shape?.[layer] || '';
+      const d = draftOf(s.file);
+      window.VCNpcSwap.state.slidersOpen = true;
+      d.charLooks ||= {};
+      d.charLooks[who] ||= {};
+      d.charLooks[who].shape ||= {};
+      if (kit === savedKit) delete d.charLooks[who].shape[layer];
+      else d.charLooks[who].shape[layer] = kit;
+      if (!Object.keys(d.charLooks[who].shape).length) delete d.charLooks[who].shape;
+      if (!clHas(d.charLooks[who])) delete d.charLooks[who];
+      if (!clCount(d.charLooks)) delete d.charLooks;
+      wdRender(true);
+      return;
+    }
     if ((el.hasAttribute('data-npc-look-part') || el.hasAttribute('data-npc-look-skin')) && window.VCNpcSwap) {
       const s = slotOf(S.slot);
       if (!s) return;

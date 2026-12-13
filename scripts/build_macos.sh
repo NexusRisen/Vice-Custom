@@ -62,6 +62,7 @@ fi
   --add-data "$ROOT/ui:ui" \
   --add-data "$ROOT/docs:docs" \
   --add-data "$ROOT/engine/workers:engine/workers" \
+  --add-data "$ROOT/engine/bodysliders.json:engine" \
   --add-data "$ROOT/LICENSE:." \
   --add-data "$ROOT/NOTICE:." \
   --add-data "$ROOT/CREDITS.md:." \

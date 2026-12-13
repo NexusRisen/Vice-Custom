@@ -157,6 +157,7 @@ import garmentdrops
 import garmentnames
 import items
 import money
+import npcpieces
 import outfitdata as D
 import outfits as O
 import tryonpieces
@@ -446,14 +447,16 @@ class _Evidence:
     def component(self, g, s):
         """A garment as the page shows it: 'name' the game text or internal name where one is known (the catalogue's,
         else outfitdata.NAMES, else equip.EXTRA_NAMES: a catalogue row without a name falls through to them), 'label'
-        and 'labelParts' its readable name (garmentnames: display only, never read by garment() or the checks)."""
+        and 'labelParts' its readable name (garmentnames: display only, never read by garment() or the checks). 'npc'
+        (npcpieces.info): another character's outfit piece (display only), else absent."""
         e = items.ITEMS.get(g) or {}
+        n = None if e else npcpieces.info(g)
         slot = equip._kit_slot(g, self.rowmap)
         return {'id': _hex(g), 'state': _hex(s), 'name': e.get('t') or e.get('n') or D.NAMES.get(_hex(g)) or equip.EXTRA_NAMES.get(g),
                 'label': garmentnames.label(g), 'labelParts': garmentnames.parts(g),
                 'slot': _hex(slot) if slot else None, 'slotName': equip.SLOT_NAME.get(slot) if slot else None,
                 'cat': e['cat'] if e else None, 'catalog': self.catalog(g), 'owned': (g in self.owned) if self.inv_ok else None,
-                'worn': (g in self.worn) if self.inv_ok else None, 'seen': g in self.states}
+                'worn': (g in self.worn) if self.inv_ok else None, 'seen': g in self.states, **({'npc': n} if n else {})}
 
     def shown(self):
         """{garment: [the StateNames it has somewhere in the evidence]}, hex."""
@@ -532,6 +535,9 @@ def read(b):
         c['current'] = {'slot': _hex(act), 'preferred': _hex(pref), 'kits': [ev.component(g, st) for g, st in kits],
                         'wornElsewhere': [_hex(i) for i, _, f in ev.rows if f and i not in {g for g, _ in kits}]}
         c['current']['takeOff'] = _take_off(t, ev, who, c['current']['wornElsewhere'])
+        if act == 0x9d26590d:
+            import npcdress
+            c['current']['lookPieces'] = [_hex(g) for g in dict.fromkeys(g for g, _ in kits) if npcdress.is_piece(who, _hex(g))]
         for slot in O.SLOTS:
             if slot not in O.OUTFIT_SLOTS:
                 continue
@@ -677,6 +683,15 @@ def _where(e, who, si):
     carries to the page (app.Fail), so its message can name the outfit and open it in the Outfit editor."""
     e.part, e.field = 'outfitEditor', '%s:%s' % (who, _hex(si))
     return e
+
+
+def slot_clash(at):
+    """Whether [(garment, wardrobe slot or None)] puts two garments at one wardrobe slot."""
+    by = {}
+    for g, sl in at:
+        if sl is not None:
+            by.setdefault(sl, []).append(g)
+    return any(len(gs) >= 2 for gs in by.values())
 
 
 def check(b, edit):

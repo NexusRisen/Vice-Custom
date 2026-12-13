@@ -11,6 +11,11 @@ sys.path.insert(0, str(ROOT / 'tests'))
 
 import charlooks as L
 import featurelib as fl
+import itemcode
+import items as IT
+import npcdress
+import npcpieces
+import outfiteditor
 import outfits as O
 import savedit
 import synth
@@ -28,10 +33,10 @@ def _cache():
 
 
 def _synthetic_save():
-    l_look = [(int(k, 16), BASE) for g in ('face', 'hair', 'body') for k in L.OWN_LOOK['lucia'][g]]
-    j_look = [(int(k, 16), BASE) for g in ('face', 'hair', 'body') for k in L.OWN_LOOK['jason'][g]]
-    l_over = {LOOK: (l_look, 0, 0), LOOK2: (l_look[:12], 0, 0), WORN: ([(0x239be3cc, BASE)], 0, 0), SAVED: ([(0x239be3cc, BASE)], T.OUTFIT, 0)}
-    j_over = {LOOK: (j_look, 0, 0), LOOK2: (j_look[:12], 0, 0), WORN: ([(0x239be3cc, BASE)], 0, 0)}
+    l_look = [(int(k, 16), BASE) for g in ('face', 'body', 'hair') for k in L.OWN_LOOK['lucia'][g]]
+    j_look = [(int(k, 16), BASE) for g in ('face', 'body', 'hair') for k in L.OWN_LOOK['jason'][g]]
+    l_over = {LOOK: (l_look, 0, 0), LOOK2: (l_look, 0, 0), WORN: ([(0x239be3cc, BASE)], 0, 0), SAVED: ([(0x239be3cc, BASE)], T.OUTFIT, 0)}
+    j_over = {LOOK: (j_look, 0, 0), LOOK2: (j_look, 0, 0), WORN: ([(0x239be3cc, BASE)], 0, 0)}
 
     def entry(h, over):
         recs = []
@@ -174,6 +179,93 @@ class CharLooksPortTests(unittest.TestCase):
         st_r = L.worn_state(fl.Save(restored).text(L.LOOKS), 'lucia')
         self.assertNotIn('d16402d4', {k for k, _ in st_r['kits'][1]})
         self.assertNotIn('d16402d4', {L._kitid(e) for e in st_r['cache'][1]})
+
+    def test_body_sliders_standalone_and_with_npc_look(self):
+        self.assertEqual(len(L.SLIDERS), 35)
+        self.assertGreater(len(L.SHAPE_LAYER), 500)
+        b = _synthetic_save()
+        s_butt = next(s for s in L.SLIDERS if s['name'] == 'Butt: shape')
+        s_biceps = next(s for s in L.SLIDERS if s['name'] == 'Muscle: biceps')
+
+        # Standalone sliders on Lucia
+        out, log = savedit.apply(b, {
+            'charLooks': {
+                'experimental': True,
+                'lucia': {'shape': {s_butt['id']: s_butt['opts'][-1][1], s_biceps['id']: s_biceps['opts'][-1][1]}},
+            }
+        })
+        self.assertEqual(len(log), 1)
+        self.assertEqual(log[0]['sliders'], 2)
+        shape = L.read(out, lazy=True)['characters']['lucia']['shape']
+        self.assertEqual(shape.get(s_butt['id']), s_butt['opts'][-1][1])
+        self.assertEqual(shape.get(s_biceps['id']), s_biceps['opts'][-1][1])
+
+        # Clear sliders back to base
+        cleared, _ = savedit.apply(out, {
+            'charLooks': {'experimental': True, 'lucia': {'shape': {s_butt['id']: '', s_biceps['id']: ''}}}
+        })
+        self.assertEqual(L.read(cleared, lazy=True)['characters']['lucia']['shape'], {})
+
+        # Combined sliders + Strip Club Dancers NPC look
+        comb, _ = savedit.apply(b, {
+            'charLooks': {
+                'experimental': True,
+                'lucia': {
+                    'preset': 's_f_x_pg_stripclubdancers_00',
+                    'parts': ['face', 'hair', 'body'],
+                    'shape': {s_butt['id']: s_butt['opts'][-1][1]},
+                },
+            }
+        })
+        rd = L.read(comb, lazy=True)
+        self.assertEqual(rd['characters']['lucia']['now'], 's_f_x_pg_stripclubdancers_00')
+        self.assertEqual(rd['characters']['lucia']['shape'].get(s_butt['id']), s_butt['opts'][-1][1])
+
+    def test_npcdress_keeps_npc_look_and_outfiteditor_lookpieces(self):
+        b = _synthetic_save()
+        swapped, _ = savedit.apply(b, {
+            'charLooks': {
+                'experimental': True,
+                'lucia': {'preset': 's_f_x_pg_stripclubdancers_00', 'parts': ['face', 'hair', 'body']},
+            }
+        })
+        l_garment = next('%08x' % g for g, e in IT.ITEMS.items()
+                         if e.get('l') == 4 and 'L' in e.get('c', '') and g not in IT.OWNER_ONLY and g != 0x239be3cc)
+        dressed, dlog = savedit.apply(swapped, {
+            'npcDress': {'experimental': True, 'lucia': {'kits': [[l_garment, '44e21c90']]}}
+        })
+        self.assertTrue(any(x.get('what') == 'npcdress' for x in dlog))
+        st = L.worn_state(fl.Save(dressed).text(L.LOOKS), 'lucia')
+        worn_ids = {k for k, _ in st['kits'][1]}
+        self.assertIn(l_garment, worn_ids)
+        self.assertIn('6223edff', worn_ids)
+        self.assertIn('d16402d4', worn_ids)
+        self.assertIn('19c25032', worn_ids)
+
+        # outfiteditor.read() separates active NPC lookPieces from clothes
+        oe = outfiteditor.read(dressed)
+        lucia_oe = next(c for c in oe['characters'] if c['key'] == 'lucia')
+        look_pcs = set(lucia_oe['current'].get('lookPieces') or [])
+        self.assertIn('6223edff', look_pcs)
+        self.assertIn('d16402d4', look_pcs)
+        self.assertNotIn(l_garment, look_pcs)
+
+        # npcdress.hold / rekeep guard preserves NPC look pieces on unrelated save edits
+        held = npcdress.hold(dressed)
+        self.assertIn('lucia', held)
+
+    def test_npcpieces_and_itemcode_lookup(self):
+        info = npcpieces.info(0x9300b144)
+        self.assertIsNotNone(info)
+        self.assertEqual(info['name'], 'Gilet biker (Delights Bouncer)')
+        self.assertEqual(info['fit'], 'mr1')
+        self.assertEqual(info['who'], ['jason'])
+        self.assertEqual(info['confirmed']['platform'], 'PS5')
+
+        r = itemcode.lookup('0x9300B144')
+        self.assertEqual(r['hash'], '9300b144')
+        self.assertEqual(r['npc']['name'], 'Gilet biker (Delights Bouncer)')
+        self.assertEqual(r['npc']['confirmed']['platform'], 'PS5')
 
 
 if __name__ == '__main__':

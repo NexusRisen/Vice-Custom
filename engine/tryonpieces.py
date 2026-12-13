@@ -718,3 +718,16 @@ def note(p):
 def evidence():
     """{id: {label, who, note, models}}: the garment notes' rows (garments.EVIDENCE's shape)."""
     return {p['id']: {'label': p['name'], 'who': p['who'], 'note': note(p), 'models': [p['model']]} for p in PIECES}
+
+
+NOT_SHOWN_NOTE = ('Not offered any more: the game doesn’t show it on Lucia. On an Xbox (GitHub #263) she was left barefoot '
+                  'with it on, worn directly and from the car trunk alike. Pick one of her own shoes instead.')
+NO_SHOW = {p['id']: p.get('noshow') for p in PIECES if p.get('noshow')}
+NO_SHOW_IDS = {w: sorted(p['id'] for p in PIECES if p.get('noshow') and p['who'] == w) for w in ('jason', 'lucia')}
+MASCOT_MODELS = frozenset({
+    'costumeanimal_mr1_004', 'masksnovelty_mr1_058', 'masksnovelty_mr1_059', 'masksnovelty_mr1_060',
+    'glovesnovelty_mr1_000', 'shoesnovelty_mr1_000', 'shoesnovelty_mr1_003',
+    'beltattachmentnovelty_mr1_000', 'beltattachmentnovelty_mr1_001',
+})
+MASCOT_OUTFIT_KITS = ('b6f2da7a', 'ecd49679', '6df7e091', '37d14207', '918a3c27')
+MASCOT_IDS = frozenset(MASCOT_OUTFIT_KITS) | frozenset(p['id'] for p in PIECES if p.get('model') in MASCOT_MODELS)

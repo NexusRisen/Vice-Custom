@@ -409,6 +409,8 @@ def apply(b, edits):
         b, fix_log = _step('fixInventory', invrepair.apply, b, edits['fixInventory'])
     import guns                                      # every weapon, kit and part the characters hold (after a repair), so the
     held = guns.held_weapons(b)                      # edit can be refused if any of them would be gone afterwards
+    import npcdress                                  # npcdress guard: keep active NPC look pieces, cache & pointers intact
+    looks_held = npcdress.hold(b)
     b, log = _apply_core(b, edits)
     log = fix_log + log
     if edits.get('raw'):
@@ -477,6 +479,8 @@ def apply(b, edits):
         import equip                                 # outfits, so an item added above is there to be worn
         b, elog = _step('equip', equip.apply, b, edits['equip'], evidence=looks0)
         log += elog
+    b, klog = _step('npcDress', npcdress.rekeep, b, looks_held)
+    log += klog
     if edits.get('storyHair'):                       # Lucia's story hairstyle and colour (storyhair.py): a KitName swap in
         import storyhair                             # her game records, after the outfit parts (it never touches a saved outfit)
         b, hlog = _step('storyHair', storyhair.apply, b, edits['storyHair'])
@@ -503,6 +507,9 @@ def apply(b, edits):
         import charlooks                             # face, hair, body, worn outfit & render cache in PlayerAppearance
         b, cllog = _step('charLooks', charlooks.apply, b, edits['charLooks'])
         log += cllog
+    if edits.get('npcDress'):                        # Dress an NPC look directly in worn outfit 9d26590d (npcdress.py)
+        b, dlog = _step('npcDress', npcdress.apply, b, edits['npcDress'])
+        log += dlog
     comp = edits.get('completion') or {}
     if comp:
         import compendium, discovery, challenges, gyms, activities, checklist, robberies, fencing, activities2, hoops, vehicles_compendium, socialposts, storyfixes, tasks, gangs, sidemissions, hideoutwatches, heistprep

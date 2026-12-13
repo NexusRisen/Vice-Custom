@@ -9649,3 +9649,171 @@ details.vc-npc-mode[open] > summary { margin-bottom: 8px; }
   display: grid;
   gap: 12px;
 }
+
+/* Body Sliders (charlooks.py + bodysliders.json) */
+.vc-cl-sliders {
+  padding: 13px 16px;
+  border-radius: 14px;
+  background: rgba(12, 17, 33, 0.84);
+  border: 1px solid rgba(114, 152, 255, 0.28);
+}
+.vc-cl-sliders > summary {
+  cursor: pointer;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.92rem;
+  color: #eef4ff;
+}
+.vc-sl-sum-sub {
+  font-weight: 400;
+  color: #9bb2d4;
+  font-size: 0.82rem;
+}
+.vc-sl-body {
+  margin-top: 12px;
+  display: grid;
+  gap: 12px;
+}
+.vc-sl-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+.vc-sl-lead {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: #a8bddf;
+  max-width: 72ch;
+}
+.vc-sl-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.vc-sl-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(245px, 1fr));
+  gap: 10px;
+}
+.vc-sl-row {
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: rgba(9, 13, 26, 0.78);
+  border: 1px solid rgba(154, 180, 226, 0.16);
+  display: grid;
+  gap: 5px;
+}
+.vc-sl-row.is-set {
+  border-color: rgba(114, 152, 255, 0.45);
+}
+.vc-sl-row.is-staged {
+  border-color: rgba(56, 232, 218, 0.65);
+  background: rgba(18, 30, 52, 0.88);
+}
+.vc-sl-row-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.vc-sl-name {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #eef4ff;
+}
+.vc-sl-val {
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #7bf9ee;
+}
+.vc-sl-range {
+  width: 100%;
+  accent-color: #26e6d8;
+  cursor: pointer;
+}
+.vc-sl-help {
+  font-size: 0.74rem;
+  line-height: 1.35;
+  color: #90a6c9;
+}
+
+/* Dress active NPC look banner in Outfit Editor (npcdress.py) */
+.vc-nd-card {
+  margin-bottom: 10px;
+  padding: 12px 14px;
+  border-radius: 13px;
+  background: linear-gradient(135deg, rgba(38, 230, 216, 0.12), rgba(255, 79, 154, 0.1));
+  border: 1px solid rgba(56, 232, 218, 0.45);
+  display: grid;
+  gap: 8px;
+}
+.vc-nd-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.vc-nd-title {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.92rem;
+  color: #fff;
+}
+.vc-nd-note {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: #bfd0ec;
+}
+.vc-nd-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.vc-nd-ok {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #84faf2;
+}
+.vc-nd-hint {
+  font-size: 0.8rem;
+  color: #9bb2d4;
+}
+
+/* Inline /api/item-code lookup card in Outfit Editor (npcpieces.py) */
+.vc-ic-card {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(12, 18, 36, 0.9);
+  border: 1px solid rgba(56, 232, 218, 0.35);
+  display: grid;
+  gap: 4px;
+}
+.vc-ic-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.86rem;
+  color: #fff;
+}
+.vc-ic-meta {
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: #a8bddf;
+}

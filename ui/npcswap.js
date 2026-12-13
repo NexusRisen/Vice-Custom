@@ -55,6 +55,8 @@
     genPresets: null,           // GET /api/charlooks/presets -> {lucia: [...], jason: [...]}
     genLoading: false,
     genFailed: '',
+    slidersOpen: false,
+    sliderGroup: 'all',         // 'all' | 'proportions' | 'muscle' | 'weight' | 'other'
     advOpen: false,
 
     // Advanced Player Model Swap (npcswap.py — 2,548 peds & animals)
@@ -336,6 +338,122 @@
     return p?.name || nowId;
   }
 
+  const SLIDER_HELP = {
+    'Butt: shape': 'Changes the shape of the butt, from a light change (0.1) to the strongest (1.0).',
+    'Chest: height': 'Sets the chest lower (−1.0) or higher (+1.0) on the body.',
+    'Chest: lift': 'Makes the chest sag more (−1.0) or sit more lifted (+1.0).',
+    'Chest: volume': 'Makes the chest smaller (−1.0) or bigger (+1.0).',
+    'Hip: height': 'Sets the hips lower (−1.0) or higher (+1.0) on the body.',
+    'Muscle: back': '0 is the base look, 1.0 the most muscle on the back.',
+    'Muscle: belly': '0 is the base look, 1.0 the most muscle on the stomach (abs).',
+    'Muscle: biceps': '0 is the base look, 1.0 the most muscle on the front of the upper arms (biceps).',
+    'Muscle: butt': '0 is the base look, 1.0 the most muscle on the butt.',
+    'Muscle: calf': '0 is the base look, 1.0 the most muscle on the calves.',
+    'Muscle: chest': '0 is the base look, 1.0 the most muscle on the chest.',
+    'Muscle: forearm': '0 is the base look, 1.0 the most muscle on the forearms.',
+    'Muscle: hip': '0 is the base look, 1.0 the most muscle around the hips.',
+    'Muscle: neck': '0 is the base look, 1.0 the most muscle on the neck.',
+    'Muscle: obliques': '0 is the base look, 1.0 the most muscle on the sides of the waist (obliques).',
+    'Muscle: shoulder': '0 is the base look, 1.0 the most muscle on the shoulders.',
+    'Muscle: thigh': '0 is the base look, 1.0 the most muscle on the thighs.',
+    'Muscle: triceps': '0 is the base look, 1.0 the most muscle on the back of the upper arms (triceps).',
+    'Muscle: upper arm': '0 is the base look, 1.0 the most muscle on the upper arms.',
+    'Thigh: upper width': 'Widens the tops of the thighs, from the base look (0) to the widest (1.0).',
+    'Weight: back': 'Makes the back thinner (−1.0) or fuller (+1.0).',
+    'Weight: belly': 'Makes the stomach slimmer (−1.0) or rounder (+1.0).',
+    'Weight: butt': 'Makes the butt smaller (−1.0) or fuller (+1.0).',
+    'Weight: calf': 'Makes the calves thinner (−1.0) or thicker (+1.0).',
+    'Weight: chest': 'Makes the chest thinner (−1.0) or fuller (+1.0).',
+    'Weight: forearm': 'Makes the forearms thinner (−1.0) or thicker (+1.0).',
+    'Weight: hip': 'Makes the hips narrower (−1.0) or fuller (+1.0).',
+    'Weight: neck': 'Makes the neck thinner (−1.0) or thicker (+1.0).',
+    'Weight: obliques': 'Makes the sides of the waist slimmer (−1.0) or fuller (+1.0).',
+    'Weight: shoulder': 'Makes the shoulders thinner (−1.0) or fuller (+1.0).',
+    'Weight: thigh': 'Makes the thighs thinner (−1.0) or thicker (+1.0).',
+    'Weight: upper arm': 'Makes the upper arms thinner (−1.0) or thicker (+1.0).',
+  };
+
+  function sliderGroupOf(name) {
+    const n = String(name || '');
+    if (n.startsWith('Muscle:')) return 'muscle';
+    if (n.startsWith('Weight:')) return 'weight';
+    if (n.startsWith('Other:')) return 'other';
+    return 'proportions';
+  }
+
+  function formatSliderAmt(a) {
+    const n = Number(a);
+    if (!Number.isFinite(n)) return String(a);
+    return (n > 0 ? '+' : '') + n.toFixed(1);
+  }
+
+  function renderSlidersSection({charLooks, charLooksDraft, who, whoName}) {
+    const sliders = Array.isArray(charLooks?.sliders) ? charLooks.sliders : [];
+    if (!sliders.length) return '';
+    const savedShape = charLooks.characters?.[who]?.shape || {};
+    const draftShape = charLooksDraft?.[who]?.shape || {};
+    const savedCount = Object.keys(savedShape).length;
+    const stagedKeys = Object.keys(draftShape);
+    const stagedCount = stagedKeys.length;
+    const effective = {};
+    for (const [k, v] of Object.entries(savedShape)) effective[k] = v;
+    for (const [k, v] of Object.entries(draftShape)) {
+      if (v) effective[k] = v; else delete effective[k];
+    }
+    const activeCount = Object.keys(effective).length;
+    const grp = state.sliderGroup || 'all';
+    const counts = {all: sliders.length, proportions: 0, muscle: 0, weight: 0, other: 0};
+    for (const sl of sliders) counts[sliderGroupOf(sl.name)]++;
+    const shown = grp === 'all' ? sliders : sliders.filter(sl => sliderGroupOf(sl.name) === grp);
+    const groups = [
+      ['all', 'All', counts.all],
+      ['proportions', 'Proportions', counts.proportions],
+      ['muscle', 'Muscle', counts.muscle],
+      ['weight', 'Weight', counts.weight],
+      ...(counts.other ? [['other', 'Other', counts.other]] : []),
+    ];
+    const open = !!(state.slidersOpen || stagedCount);
+    const badge = stagedCount
+      ? `<span class="vc-npc-pill is-pending">${stagedCount} staged</span>`
+      : activeCount
+        ? `<span class="vc-npc-pill is-ok">${activeCount} active in save</span>`
+        : '<span class="vc-npc-tag is-proven">Tested on PS5</span>';
+    return `<details class="vc-cl-sliders" data-npc-sliders${open ? ' open' : ''}>
+      <summary>
+        <span class="vc-sl-sum-main"><strong>Body Sliders for ${whoName}</strong> <span class="vc-sl-sum-sub">— ${sliders.length} body shape controls (weight, muscle, chest, butt, hips)</span></span>
+        ${badge}
+      </summary>
+      <div class="vc-sl-body">
+        <div class="vc-sl-top">
+          <p class="vc-sl-lead">Adjust ${whoName}’s proportions directly or stack on top of any NPC Swap look. <strong>Base</strong> leaves that control unchanged; minus makes it smaller/thinner/lower, plus bigger/fuller/higher (Muscle runs 0 to +1.0).</p>
+          <div class="vc-sl-acts">
+            ${stagedCount ? `<button type="button" class="btn small quiet" data-act="npc-sliders-reset" data-who="${who}">Reset staged (${stagedCount})</button>` : ''}
+            ${savedCount ? `<button type="button" class="btn small quiet" data-act="npc-sliders-clear-save" data-who="${who}">Clear ${savedCount} saved</button>` : ''}
+          </div>
+        </div>
+        <div class="vc-npc-cats" role="tablist" aria-label="Body slider groups">
+          ${groups.map(([id, lbl, n]) => `<button type="button" class="chip-btn${grp === id ? ' is-on' : ''}" data-act="npc-slider-group" data-group="${id}" aria-pressed="${grp === id}">${esc(lbl)} <span class="vc-npc-cnt">${n}</span></button>`).join('')}
+        </div>
+        <div class="vc-sl-grid">${shown.map(sl => {
+          const opts = Array.isArray(sl.opts) ? sl.opts : [];
+          const curKit = effective[sl.id] || '';
+          const idx = curKit ? opts.findIndex(([, k]) => k === curKit) + 1 : 0;
+          const isStaged = Object.prototype.hasOwnProperty.call(draftShape, sl.id);
+          const valLabel = idx > 0 ? formatSliderAmt(opts[idx - 1][0]) : (isStaged && draftShape[sl.id] === '' ? 'Cleared' : 'Base');
+          const help = SLIDER_HELP[sl.name] || 'A body control the game doesn’t name; try small steps and check in game.';
+          return `<div class="vc-sl-row${idx > 0 ? ' is-set' : ''}${isStaged ? ' is-staged' : ''}">
+            <div class="vc-sl-row-h">
+              <label class="vc-sl-name" for="vc-sl-${esc(who)}-${esc(sl.id)}">${esc(sl.name)}</label>
+              <span class="vc-sl-val" data-sl-val="${esc(sl.id)}">${esc(valLabel)}</span>
+            </div>
+            <input type="range" class="vc-sl-range" id="vc-sl-${esc(who)}-${esc(sl.id)}" min="0" max="${opts.length}" step="1" value="${idx}" data-npc-slider="${esc(sl.id)}" data-who="${who}" title="${esc(help)}">
+            <div class="vc-sl-help">${esc(help)}</div>
+          </div>`;
+        }).join('')}</div>
+      </div>
+    </details>`;
+  }
+
   function renderLooksSection({charLooks, charLooksDraft, world, draftEdit, can3d, ic}) {
     if (!charLooks) {
       return `<div class="vc-cl-wrap"><p class="note">Loading Lucia &amp; Jason appearance data…</p></div>`;
@@ -569,10 +687,13 @@
       ? `<div class="vc-cl-both-note">Both <strong>Lucia</strong> and <strong>Jason</strong> have swaps staged — click <strong>Save edits</strong> to apply both to this save!</div>`
       : `<p class="note"><strong>How it works:</strong> Swaps <strong>Face, Hair &amp; matched Body skin</strong> inside <code>PlayerAppearance</code> (female <code>fr1</code> on Lucia, male <code>mr1</code> on Jason) while keeping <code>PlayerPed</code> vanilla — plus full NPC <strong>Clothes</strong> on looks with verified draw caches (Mandy, Vicki, Sexyy Red, Valentina, Nicole, Niko Bellic &amp; Kodak’s chain; other NPCs keep ${whoName}’s clothes, editable in the Outfit Editor). You can swap <strong>both Lucia and Jason</strong> on the same save. Looking for a different-skeleton ped like <strong>Nate Bozer</strong> (<code>mb1</code>), <strong>Shanese</strong> (<code>fo1</code>), <strong>Kent Paul</strong>, or wildlife? Search right here or open <strong>Advanced: Player Model Swap</strong> below.</p>`;
 
+    const slidersHtml = renderSlidersSection({charLooks, charLooksDraft, who, whoName});
+
     return `<div class="vc-cl-wrap">
       ${dualHtml}
       ${bothHint}
       ${stagedBar}
+      ${slidersHtml}
       <div class="vc-npc-catalog">
         <div class="vc-npc-toolbar">
           <div class="vc-npc-cats" role="tablist" aria-label="${whoName} look filters">
@@ -720,6 +841,7 @@
     describeEdit,
     allLooksFor,
     findLookPreset,
+    formatSliderAmt,
     loadCatalog,
     loadLookPresets,
     updateCustomInput,

@@ -359,6 +359,7 @@ REFUSED (FeatureError, nothing written)
 import json
 import os
 import re
+import sys
 
 import barber as BB
 import barberdata as BD
@@ -962,7 +963,11 @@ def reskin(who, kits, preset, parts):
 # the sliders out then gives that file back byte for byte, as a restore does (only the zero padding at the end moves).
 # Every kit on a picked layer goes, a body-shape kit the sliders don't offer too: one kit per control.
 try:
-    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'bodysliders.json'), encoding='utf-8') as _f:
+    _bs_paths = [os.path.join(os.path.dirname(os.path.abspath(__file__)), 'bodysliders.json')]
+    if getattr(sys, '_MEIPASS', None):
+        _bs_paths += [os.path.join(sys._MEIPASS, 'engine', 'bodysliders.json'), os.path.join(sys._MEIPASS, 'bodysliders.json')]
+    _bs_path = next(p for p in _bs_paths if os.path.isfile(p))
+    with open(_bs_path, encoding='utf-8') as _f:
         _BS = json.load(_f)
     SLIDERS = _BS['sliders']
     SHAPE_LAYER = dict(_BS['layers'])

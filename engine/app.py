@@ -65,7 +65,7 @@ elif os.name == 'nt':
     GT_DIR = Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
 else:
     GT_DIR = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'garlic-transfer'
-VERSION = '1.1.46'
+VERSION = '1.1.47'
 PORT = int(os.environ.get('SAVEGARAGE_PORT', '7283'))          # 7283 spells SAVE on a phone keypad
 # The UI listens on this computer only unless SAVEGARAGE_HOST says otherwise. SAVEGARAGE_ALLOW lists the client
 # networks that may use the UI and API (default: this computer). The Host and Origin checks below also accept
@@ -2152,7 +2152,7 @@ def summarize(plog):
         elif w == 'ammo':
             out.append({'kind': 'ammo', 'label': '%s (%s)' % (x.get('label') or x['type'] + ' ammo', 'Lucia' if x['inv'] == 0 else 'Jason'),
                         'from': x['from'], 'to': x['to']})
-        elif w in ('world', 'raw', 'completion', 'guns', 'items', 'consumables', 'missing_ammo', 'outfits', 'equip', 'garage', 'storyhair', 'tattoos', 'barber', 'magazineStyles', 'charlooks'):
+        elif w in ('world', 'raw', 'completion', 'guns', 'items', 'consumables', 'missing_ammo', 'outfits', 'equip', 'garage', 'storyhair', 'tattoos', 'barber', 'magazineStyles', 'charlooks', 'npcdress'):
             label = str(x.get('label') or _completion_label(x))
             if w == 'completion' and x.get('step') == 'stat' and label in ('100% completion (overall figure)', '100% completion'):
                 # The feature modules and the final checklist refresh use different labels for the same figure.
@@ -2800,6 +2800,10 @@ def patch_edits(body):
         if not isinstance(body['charLooks'], dict):
             raise ValueError('charLooks must be an object')
         edits['charLooks'] = body['charLooks']
+    if body.get('npcDress'):                    # Dress an NPC look directly in 9d26590d (npcdress.py)
+        if not isinstance(body['npcDress'], dict):
+            raise ValueError('npcDress must be an object')
+        edits['npcDress'] = body['npcDress']
     if body.get('garage'):                      # the Garage section's cars and properties (garage.py)
         if not isinstance(body['garage'], dict):
             raise ValueError('garage must be an object')
@@ -5707,6 +5711,13 @@ class H(BaseHTTPRequestHandler):
                 return self._send(200, slot_looks_now(slot))
             except Exception as e:
                 return self._send(500, {'error': 'internal', 'detail': repr(e)[:300]})
+        if path == '/api/item-code':                   # Look up any wardrobe/barber/NPC garment hash (itemcode.py)
+            try:
+                import itemcode
+                return self._send(200, itemcode.lookup((parse_qs(url.query).get('code') or [''])[0][:160]))
+            except Exception as e:
+                code = str(e) if type(e).__name__ == 'FeatureError' else 'internal'
+                return self._send(400 if code != 'internal' else 500, {'error': code, 'detail': repr(e)[:300]})
         if path == '/api/npcswap/catalog':             # verified GTA VI ped catalog for NPC Swap (static, no save needed)
             try:
                 import npcswap
