@@ -14,6 +14,7 @@
     dirty: false,
     saving: false,
     keySaving: false,
+    modeSwitching: false,
     garlicKeyDraft: '',
     secKeyDraft: '',
     clearSecKey: false,
@@ -69,17 +70,62 @@
     </div>`;
   }
 
+  function renderTierSwitcher(g, busy) {
+    if (!g || g.devKey) return '';
+    const isPriority = g.signedIn && g.authKind === 'apikey';
+    const isFree = g.signedIn && g.authKind !== 'apikey';
+    const hasFree = !!g.hasFree || isFree;
+    const hasPriority = !!g.hasPriority || isPriority;
+    const dis = busy || S.keySaving || S.modeSwitching;
+    const freeLabel = g.freeUsername || (isFree ? g.username : '') || 'Free OAuth account';
+    const prioHint = g.priorityKeyHint || (isPriority ? g.keyHint : '') || 'saved';
+    return `<div class="vc-be-tiers" aria-label="GarlicSaves account mode">
+      <div class="vc-be-tier${isFree ? ' is-active' : ''}">
+        <div class="vc-be-tier-top">
+          <strong>GarlicSaves Free <span class="vc-be-tier-tag">Default</span></strong>
+          ${isFree ? '<span class="vc-be-badge is-ok">Active</span>' : hasFree ? '<span class="vc-be-badge is-saved">Saved</span>' : ''}
+        </div>
+        <p class="vc-be-sub">${hasFree
+          ? `Signed in as <strong class="vc-priv-id" data-no-i18n>${esc(freeLabel)}</strong>. Uses GarlicSaves’ free queue automatically whenever it is open.`
+          : 'Sign in with your free GarlicSaves account (default). Works automatically whenever GarlicSaves’ free queue is open.'}</p>
+        <div class="vc-be-tier-act">
+          ${isFree ? '<span class="vc-be-tier-now">Currently selected</span>'
+            : hasFree ? `<button type="button" class="btn small primary" data-act="be-garlic-mode" data-mode="oauth"${dis ? ' disabled' : ''}>${S.modeSwitching ? 'Switching…' : 'Use Free Account'}</button>`
+            : `<button type="button" class="btn small primary" data-act="signin"${dis ? ' disabled' : ''}>Sign in with Free Account</button>`}
+        </div>
+      </div>
+      <div class="vc-be-tier${isPriority ? ' is-active' : ''}">
+        <div class="vc-be-tier-top">
+          <strong>GarlicSaves Priority <span class="vc-be-tier-tag is-opt">Optional · $5/mo</span></strong>
+          ${isPriority ? '<span class="vc-be-badge is-ok">Active</span>' : hasPriority ? '<span class="vc-be-badge is-saved">Saved</span>' : ''}
+        </div>
+        <p class="vc-be-sub">${hasPriority
+          ? `Priority Donor API key <code data-no-i18n>${esc(prioHint)}</code> saved. Bypasses the free queue when selected (your free sign-in stays saved).`
+          : 'Optional — only if you want to skip the free queue or use GarlicSaves while the free queue is closed.'}</p>
+        <div class="vc-be-tier-act">
+          ${isPriority
+            ? `<span class="vc-be-tier-now">Currently selected</span><button type="button" class="btn small quiet" data-act="be-remove-garlic-key"${dis ? ' disabled' : ''}>Remove Priority Key</button>`
+            : hasPriority
+            ? `<button type="button" class="btn small" data-act="be-garlic-mode" data-mode="apikey"${dis ? ' disabled' : ''}>${S.modeSwitching ? 'Switching…' : 'Use Priority Key'}</button><button type="button" class="btn small quiet" data-act="be-remove-garlic-key"${dis ? ' disabled' : ''}>Remove</button>`
+            : '<span class="vc-be-tier-hint">Paste a <code>gsp_…</code> key below if you have one</span>'}
+        </div>
+      </div>
+    </div>`;
+  }
+
   function renderDonorKeyBox(g, busy) {
     const isApiKey = g?.signedIn && g?.authKind === 'apikey';
+    const hasPriority = !!g?.hasPriority || isApiKey;
+    const prioHint = g?.priorityKeyHint || (isApiKey ? g?.keyHint : '') || 'saved';
     return `<div class="vc-be-keybox">
       <div class="vc-be-keybox-h">
-        <strong>Or paste your GarlicSaves Priority Donor API key (<code>gsp_…</code>)</strong>
-        <span class="vc-be-sub">For $5/mo GarlicSaves Priority accounts — bypasses the free queue using your own key.</span>
+        <strong>Optional: GarlicSaves Priority Donor API key (<code>gsp_…</code>)</strong>
+        <span class="vc-be-sub">Completely optional ($5/mo at garlicsaves.com). Saving a Priority key keeps your Free account saved too so you can switch back to Free in 1 click anytime.</span>
       </div>
-      ${isApiKey ? `<p class="vc-be-saved-note">Currently using Donor API key <code data-no-i18n>${esc(g.keyHint || 'saved')}</code>. Paste a new key below to replace it, or click Sign out above.</p>` : ''}
+      ${hasPriority ? `<p class="vc-be-saved-note">Saved Priority Donor API key: <code data-no-i18n>${esc(prioHint)}</code>${isApiKey ? ' (active)' : ' (inactive — Free account is active)'}. Paste a new key below to replace it, or remove it above.</p>` : ''}
       <div class="vc-be-key-row">
-        <input type="password" class="vc-be-input" data-be-garlic-key placeholder="gsp_… (from garlicsaves.com → Priority queue)" value="${esc(S.garlicKeyDraft)}" autocomplete="off" spellcheck="false"${busy || S.keySaving ? ' disabled' : ''}>
-        <button type="button" class="btn small primary" data-act="be-save-garlic-key"${busy || S.keySaving ? ' disabled' : ''}>${S.keySaving ? 'Saving…' : 'Save API Key'}</button>
+        <input type="password" class="vc-be-input" data-be-garlic-key placeholder="gsp_… (optional, from garlicsaves.com → Priority queue)" value="${esc(S.garlicKeyDraft)}" autocomplete="off" spellcheck="false"${busy || S.keySaving ? ' disabled' : ''}>
+        <button type="button" class="btn small primary" data-act="be-save-garlic-key"${busy || S.keySaving ? ' disabled' : ''}>${S.keySaving ? 'Saving…' : hasPriority ? 'Update Priority Key' : 'Save Priority Key'}</button>
         <button type="button" class="btn small quiet" data-act="be-test" data-kind="garlic"${S.testing.garlic ? ' disabled' : ''}>${S.testing.garlic ? 'Testing…' : 'Test GarlicSaves'}</button>
       </div>
       ${S.keyMsg.text ? `<div class="vc-be-msg ${S.keyMsg.err ? 'is-err' : 'is-ok'}">${esc(S.keyMsg.text)}</div>` : ''}
@@ -111,7 +157,7 @@
         <div class="vc-be-radios" role="radiogroup" aria-label="Primary PS5 backend">
           <label class="vc-be-radio${d.primary === 'garlic' ? ' is-on' : ''}">
             <input type="radio" name="vc-be-primary" value="garlic" data-be-primary="garlic"${d.primary === 'garlic' ? ' checked' : ''}${busy ? ' disabled' : ''}>
-            <span><strong>GarlicSaves Account</strong><small>Your free or $5 Priority account (recommended)</small></span>
+            <span><strong>GarlicSaves Account</strong><small>Free by default · optional $5 Priority</small></span>
           </label>
           <label class="vc-be-radio${d.primary === 'local' ? ' is-on' : ''}${!canLocalPrim ? ' is-dis' : ''}">
             <input type="radio" name="vc-be-primary" value="local" data-be-primary="local"${d.primary === 'local' ? ' checked' : ''}${busy || !canLocalPrim ? ' disabled' : ''}>
@@ -256,14 +302,43 @@
   }
 
   async function onAction(act, btn, {api, onState, redraw}) {
+    if (act === 'be-garlic-mode') {
+      const mode = btn.dataset.mode;
+      if (!['oauth', 'apikey'].includes(mode)) return true;
+      S.modeSwitching = true; S.keyMsg = {text: '', err: false}; redraw();
+      try {
+        const st = await api('/api/backend/garlic-mode', {mode});
+        S.keyMsg = {text: mode === 'oauth' ? 'Switched to your Free GarlicSaves account.' : 'Switched to your optional GarlicSaves Priority Donor key.', err: false};
+        onState(st);
+      } catch (e) {
+        S.keyMsg = {text: e?.detail || e?.message || 'Could not switch GarlicSaves mode.', err: true};
+      } finally {
+        S.modeSwitching = false; redraw();
+      }
+      return true;
+    }
+    if (act === 'be-remove-garlic-key') {
+      S.keySaving = true; S.keyMsg = {text: '', err: false}; redraw();
+      try {
+        const st = await api('/api/backend/garlic-key', {key: ''});
+        S.garlicKeyDraft = '';
+        S.keyMsg = {text: st?.garlic?.signedIn ? 'Priority Donor key removed — switched back to your Free GarlicSaves account.' : 'Priority Donor key removed.', err: false};
+        onState(st);
+      } catch (e) {
+        S.keyMsg = {text: e?.detail || e?.message || 'Could not remove Priority key.', err: true};
+      } finally {
+        S.keySaving = false; redraw();
+      }
+      return true;
+    }
     if (act === 'be-save-garlic-key') {
       const k = S.garlicKeyDraft.trim();
-      if (!k) { S.keyMsg = {text: 'Paste your GarlicSaves API key (gsp_…) first.', err: true}; redraw(); return true; }
+      if (!k) { S.keyMsg = {text: 'Paste your GarlicSaves Priority API key (gsp_…) first.', err: true}; redraw(); return true; }
       S.keySaving = true; S.keyMsg = {text: '', err: false}; redraw();
       try {
         const st = await api('/api/backend/garlic-key', {key: k});
         S.garlicKeyDraft = '';
-        S.keyMsg = {text: 'GarlicSaves Donor API key saved securely.', err: false};
+        S.keyMsg = {text: 'Optional Priority Donor API key saved and active (your Free account stays saved too).', err: false};
         onState(st);
       } catch (e) {
         S.keyMsg = {text: e?.detail || e?.message || 'Could not save API key.', err: true};
@@ -340,6 +415,7 @@
 
   window.VCBackends = {
     state: S,
+    renderTierSwitcher,
     renderDonorKeyBox,
     renderPanel,
     onInput,

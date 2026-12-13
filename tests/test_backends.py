@@ -387,6 +387,105 @@ class AppBackendEndpointsTests(unittest.TestCase):
         self.assertTrue(res['ok'])
         self.assertEqual(res['status'], 200)
 
+    def test_free_oauth_and_optional_priority_key_switch_without_overwriting(self):
+        app = self.app
+        free_secret = 'gsw_free_oauth_token_1234567890abcdef'
+        prio_secret = 'gsp_priority_donor_key_9876543210zyxw'
+
+        # 1. Free GarlicSaves OAuth sign-in is active by default
+        app.keep_signin({'worker_key': free_secret, 'installation_id': 'inst-free-1', 'username': 'VicePlayer'})
+        g0 = app.garlic_state()
+        self.assertTrue(g0['signedIn'])
+        self.assertEqual(g0['authKind'], 'oauth')
+        self.assertTrue(g0['hasFree'])
+        self.assertEqual(g0['freeUsername'], 'VicePlayer')
+        self.assertFalse(g0['hasPriority'])
+        self.assertEqual(app.G.key, free_secret)
+
+        # 2. Saving an optional Priority Donor API key activates Priority while preserving Free
+        code, st = http_call(app, 'POST', '/api/backend/garlic-key', {'key': prio_secret})
+        self.assertEqual(code, 200)
+        g1 = st['garlic']
+        self.assertEqual(g1['authKind'], 'apikey')
+        self.assertTrue(g1['hasFree'])
+        self.assertEqual(g1['freeUsername'], 'VicePlayer')
+        self.assertTrue(g1['hasPriority'])
+        self.assertEqual(g1['priorityKeyHint'], 'gsp_…zyxw')
+        self.assertEqual(app.G.key, prio_secret)
+        self.assertNotIn(free_secret, json.dumps(st))
+        self.assertNotIn(prio_secret, json.dumps(st))
+
+        # 3. 1-click switch back to Free keeps Priority saved too
+        code, st2 = http_call(app, 'POST', '/api/backend/garlic-mode', {'mode': 'oauth'})
+        self.assertEqual(code, 200)
+        self.assertEqual(st2['garlic']['authKind'], 'oauth')
+        self.assertEqual(st2['garlic']['username'], 'VicePlayer')
+        self.assertTrue(st2['garlic']['hasPriority'])
+        self.assertEqual(app.G.key, free_secret)
+
+        # 4. 1-click switch back to Priority works anytime
+        code, st3 = http_call(app, 'POST', '/api/backend/garlic-mode', {'mode': 'apikey'})
+        self.assertEqual(code, 200)
+        self.assertEqual(st3['garlic']['authKind'], 'apikey')
+        self.assertEqual(app.G.key, prio_secret)
+
+        # 5. Removing only the Priority key automatically restores the saved Free OAuth account
+        code, st4 = http_call(app, 'POST', '/api/backend/garlic-key', {'key': ''})
+        self.assertEqual(code, 200)
+        self.assertTrue(st4['garlic']['signedIn'])
+        self.assertEqual(st4['garlic']['authKind'], 'oauth')
+        self.assertTrue(st4['garlic']['hasFree'])
+        self.assertFalse(st4['garlic']['hasPriority'])
+        self.assertEqual(app.G.key, free_secret)
+
+        # 6. Full sign-out clears both active and saved credentials
+        code, g5 = http_call(app, 'POST', '/api/signout', {})
+        self.assertEqual(code, 200)
+        self.assertFalse(g5['signedIn'])
+        self.assertFalse(g5['hasFree'])
+        self.assertFalse(g5['hasPriority'])
+
+    def test_free_queue_closed_403_preserves_signin_and_triggers_failover(self):
+        g = garlic.Garlic('https://garlicsaves.com', 'gsw_free_oauth_token_1234567890abcdef', '')
+        body = json.dumps({'error': 'free_queue_closed', 'message': 'Free queue is closed right now', 'reopen_in': 120}).encode()
+        with self.assertRaises(garlic.FreeQueueClosed) as ctx:
+            g._refusal(403, {'content-type': 'application/json'}, body)
+        self.assertEqual(ctx.exception.reason, 'free_queue_closed')
+        self.assertEqual(ctx.exception.retry_after, 120)
+        # Must NOT mark the user's Free OAuth key as revoked/disabled
+        self.assertFalse(g.refused())
+
+        # ChainCrypto fails over cleanly to backup backend on FreeQueueClosed
+        b1 = StubBackend('GarlicSaves', fail=garlic.FreeQueueClosed(403))
+        b2 = StubBackend('Secondary Backup', payload=b'JSAV_FALLBACK_OK')
+        chain = backends.ChainCrypto([('garlic', 'GarlicSaves', b1), ('secondary', 'Secondary Backup', b2)], primary_garlic=g)
+        top = chain.decrypt(str(self.data / 'sdimg'), str(self.data / 'dec_fq'))
+        self.assertEqual((Path(top) / 'SARC0001').read_bytes(), b'JSAV_FALLBACK_OK')
+        self.assertEqual(chain.failovers['decrypt'], 1)
+
+    def test_queue_stats_open_cooldown_and_closed_states(self):
+        g = garlic.Garlic('https://garlicsaves.com', None, '')
+        samples = [
+            ({'workers_online': 46, 'queued': 0, 'free_queued': 0, 'priority_queued': 0,
+              'free_queue_closed': True, 'free_queue_cooldown': False, 'free_queue_reopen_in': 0},
+             'closed', False, True, False),
+            ({'workers_online': 46, 'queued': 0, 'free_queued': 0, 'priority_queued': 1,
+              'free_queue_closed': False, 'free_queue_cooldown': True, 'free_queue_reopen_in': 180},
+             'cooldown', False, True, False),
+            ({'workers_online': 46, 'queued': 2, 'free_queued': 2, 'priority_queued': 0,
+              'free_queue_closed': False, 'free_queue_cooldown': False, 'free_queue_reopen_in': 0},
+             'ready', True, True, True),
+        ]
+        for raw, exp_level, exp_free_open, exp_prio_open, exp_can_key in samples:
+            g._qstats['data'] = None
+            with patch.object(g, '_curl', return_value=(200, {}, json.dumps(raw).encode())):
+                st = g.queue_stats(force=True)
+            self.assertTrue(st['ok'])
+            self.assertEqual(st['level'], exp_level)
+            self.assertEqual(st['freeOpen'], exp_free_open)
+            self.assertEqual(st['priorityOpen'], exp_prio_open)
+            self.assertEqual(st['canKeyInTime'], exp_can_key)
+
 
 if __name__ == '__main__':
     unittest.main()

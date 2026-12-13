@@ -444,11 +444,66 @@
     }
   })();
 
-  // ---- Real-Time Priority Relay, Queue & Discord Live Polling (every 3s while visible) ----
+  // ---- Real-Time GarlicSaves Free/Priority Queue & Discord Live Polling (every 3s while visible) ----
   const liveGarlicEl = document.getElementById('vc-live-garlic');
   const liveGarlicSubEl = document.getElementById('vc-live-garlic-sub');
+  const liveFreeQEl = document.getElementById('vc-live-free-q');
+  const liveFreeSubEl = document.getElementById('vc-live-free-sub');
+  const liveWorkersEl = document.getElementById('vc-live-workers');
+  const livePrioSubEl = document.getElementById('vc-live-prio-sub');
   const liveDiscordEl = document.getElementById('vc-live-discord-online');
-  if (liveGarlicEl || liveDiscordEl) {
+  if (liveGarlicEl || liveFreeQEl || liveDiscordEl) {
+    const formatGarlicUi = (g) => {
+      const w = Number(g.workers_online ?? 0);
+      const fq = Number(g.free_queued ?? g.queued ?? 0);
+      const pq = Number(g.priority_queued ?? 0);
+      const closed = !!g.free_queue_closed;
+      const cooldown = !closed && !!g.free_queue_cooldown;
+      const reopen = Math.max(0, Number(g.free_queue_reopen_in ?? 0));
+      const reopenTxt = reopen > 0 ? (reopen < 60 ? `~${reopen}s` : `~${Math.max(1, Math.round(reopen / 60))} min`) : '';
+      if (w <= 0) {
+        return {
+          headline: 'Offline · 0 workers',
+          sub: 'Local PS5 & Backup failback ready',
+          freeValue: 'Offline',
+          freeSub: 'No GarlicSaves workers online',
+          workersValue: '0',
+          prioSub: 'Local PS5 / Backup ready',
+          color: '#ff9bc2',
+        };
+      }
+      if (closed) {
+        return {
+          headline: `Free Closed · ${w} workers`,
+          sub: `Auto-opens with free · Priority Q: ${pq} (optional)`,
+          freeValue: 'Closed',
+          freeSub: 'Waiting for GarlicSaves free · Priority optional',
+          workersValue: String(w),
+          prioSub: `Optional Priority Q: ${pq}`,
+          color: '#ff9bc2',
+        };
+      }
+      if (cooldown) {
+        return {
+          headline: `Free Cooldown · ${w} workers`,
+          sub: `${reopenTxt ? 'Reopens ' + reopenTxt : 'Reopens soon'} · Priority Q: ${pq} (optional)`,
+          freeValue: 'Cooldown',
+          freeSub: `${reopenTxt ? 'Reopens in ' + reopenTxt : 'Free queue paused'} · Priority optional`,
+          workersValue: String(w),
+          prioSub: `Optional Priority Q: ${pq}`,
+          color: '#ffd485',
+        };
+      }
+      return {
+        headline: `Free Open · ${w} workers`,
+        sub: `Free Q: ${fq} · Priority Q: ${pq} (optional)`,
+        freeValue: `Open (${fq})`,
+        freeSub: fq <= 25 ? 'Free queue open and fast' : 'Free queue open · busy right now',
+        workersValue: String(w),
+        prioSub: `Optional Priority Q: ${pq}`,
+        color: fq <= 25 ? '#7af5b1' : '#ffd485',
+      };
+    };
     let statusBusy = false;
     const refreshSiteStatus = () => {
       if (statusBusy || document.hidden) return;
@@ -460,15 +515,20 @@
           if (liveDiscordEl && d.discord && typeof d.discord.online === 'number') {
             liveDiscordEl.textContent = d.discord.online + ' online right now';
           }
-          if (liveGarlicEl && d.garlic && d.garlic.ok) {
-            const w = Number(d.garlic.workers_online ?? 0);
-            const q = Number(d.garlic.queued ?? 0);
-            liveGarlicEl.textContent = w + ' workers · ' + q + ' queued';
-          }
-          if (liveGarlicSubEl && d.garlic && d.garlic.ok) {
-            const pq = Number(d.garlic.priority_queued ?? 0);
-            const fq = d.garlic.free_queue_closed ? 'Closed' : d.garlic.free_queue_cooldown ? 'Cooldown' : Number(d.garlic.free_queued ?? d.garlic.queued ?? 0);
-            liveGarlicSubEl.textContent = 'Free Q: ' + fq + ' · Priority Q: ' + pq + ' · Local PS5 ready';
+          if (d.garlic && d.garlic.ok) {
+            const ui = formatGarlicUi(d.garlic);
+            if (liveGarlicEl) {
+              liveGarlicEl.textContent = ui.headline;
+              liveGarlicEl.style.color = ui.color;
+            }
+            if (liveGarlicSubEl) liveGarlicSubEl.textContent = ui.sub;
+            if (liveFreeQEl) {
+              liveFreeQEl.textContent = ui.freeValue;
+              liveFreeQEl.style.color = ui.color;
+            }
+            if (liveFreeSubEl) liveFreeSubEl.textContent = ui.freeSub;
+            if (liveWorkersEl) liveWorkersEl.textContent = ui.workersValue;
+            if (livePrioSubEl) livePrioSubEl.textContent = ui.prioSub;
           }
         })
         .catch(() => {})

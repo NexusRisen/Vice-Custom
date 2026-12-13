@@ -6,6 +6,7 @@ require_once __DIR__ . '/includes/layout.php';
 $gh = vc_github_releases();
 $discord = vc_discord_stats();
 $garlic = vc_garlic_stats();
+$garlicUi = vc_garlic_ui($garlic);
 $latest = $gh['latest'];
 $version = $latest['version'] ?? VC_FALLBACK_VERSION;
 $installerUrl = $latest['installer']['url'] ?? VC_GITHUB_RELEASES_URL;
@@ -142,15 +143,13 @@ vc_render_head([
         <span class="vc-pill cyan" style="margin-bottom:10px;">Live PS5 Key Queue</span>
         <h2 style="font-family:'Archivo',sans-serif;font-size:1.5rem;margin:0 0 10px;">Before you start a PS5 download</h2>
         <p class="vc-muted" style="font-size:0.93rem;margin:0 0 16px;">
-          PS5 save keys never leave real PS5 hardware, so Vice Custom talks to GarlicSaves workers during Decrypt, Re-encrypt, and Transfer key steps. Watch the live queue right inside the app header or below:
+          PS5 save keys never leave real PS5 hardware, so Vice Custom talks to GarlicSaves workers using your <strong>free GarlicSaves account by default</strong> (or an optional $5/mo Priority Donor API key if you want to skip the free queue). Live status updates automatically when GarlicSaves opens or pauses its free queue:
         </p>
         <div class="vc-grid-2" style="gap:12px;margin-bottom:16px;">
           <div class="vc-stat-tile">
             <div class="vc-stat-k">GarlicSaves Queue</div>
-            <div class="vc-stat-v" id="vc-live-garlic" style="font-size:1.2rem;padding-top:4px;">
-              <?= !empty($garlic['ok']) ? ((int)$garlic['free_queued'] . ' queued / ' . (int)$garlic['workers_online'] . ' workers') : 'Checked live in-app' ?>
-            </div>
-            <div class="vc-stat-sub">Fastest when free queue is under 25</div>
+            <div class="vc-stat-v" id="vc-live-garlic" style="font-size:1.12rem;padding-top:4px;<?= $garlicUi['color'] !== '' ? 'color:' . vc_e($garlicUi['color']) . ';' : '' ?>"><?= vc_e($garlicUi['headline']) ?></div>
+            <div class="vc-stat-sub" id="vc-live-garlic-sub"><?= vc_e($garlicUi['sub']) ?></div>
           </div>
           <div class="vc-stat-tile">
             <div class="vc-stat-k">Required LAN Ports</div>
@@ -178,11 +177,11 @@ vc_render_head([
           <p>Put your PC and PS5 on the same Wi-Fi/router (no VPN or guest Wi-Fi). Open Vice Custom, make sure <strong>PS5</strong> is selected in the top bar, allow Windows Firewall in 1 click, and click <strong>Find my PS5</strong>.</p>
         </div>
       </div>
-      <div class="vc-step-card">
+        <div class="vc-step-card">
         <div class="vc-step-num">2</div>
         <div>
-          <h3>GarlicSaves Sign-In (Once)</h3>
-          <p>Click <strong>Sign in to GarlicSaves</strong> and approve the device code in your browser. Vice Custom saves your local device token securely in <code>config.json</code> and continues automatically.</p>
+          <h3>GarlicSaves Free Sign-In (Once)</h3>
+          <p>Click <strong>Sign in to GarlicSaves (Free)</strong> and approve the device code in your browser. Vice Custom uses Free by default and lets you optionally toggle a $5/mo Priority Donor key anytime in 1 click without losing your Free sign-in.</p>
         </div>
       </div>
       <div class="vc-step-card">

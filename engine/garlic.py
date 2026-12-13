@@ -136,6 +136,16 @@ class BadRequest(GarlicRefused):
     reason, what = 'bad_request', 'called the request invalid'
 
 
+class FreeQueueClosed(GarlicRefused):
+    """HTTP 403 from GarlicSaves indicating the free queue is closed or on cooldown (Priority accounts only).
+    The user's Free OAuth sign-in is still valid; nothing is wrong with their account."""
+    reason, what = 'free_queue_closed', 'has temporarily closed the free queue'
+
+    def __init__(self, status=403, retry_after=None, cooldown=False):
+        self.cooldown = bool(cooldown)
+        super().__init__(status, retry_after)
+
+
 class Unavailable(GarlicError):
     """HTTP 5xx: GarlicSaves, or Cloudflare in front of it, couldn't take the request (down or overloaded). Not a
     refusal: nothing is wrong with the request or the key. Its text is the HTTP status only, never the server's words."""
@@ -275,9 +285,9 @@ class Derivation:
     # why a derivation gave no keys, from what its requests got, the first that applies: a refusal, a worker that took
     # the request and didn't finish it, a worker that failed it, requests nobody took, requests that got no answer, and
     # none sent at all, the relay holding it while GarlicSaves was too busy (OracleRelay's pause)
-    WHY = (('key_disabled', 'key_disabled'), ('rate_limited', 'rate_limited'), ('bad_request', 'bad_request'),
-           ('running', 'worker_slow'), ('failed', 'worker_failed'), ('queued', 'no_worker'), ('network', 'network'),
-           ('held', 'held'))
+    WHY = (('key_disabled', 'key_disabled'), ('rate_limited', 'rate_limited'), ('free_queue_closed', 'free_queue_closed'),
+           ('bad_request', 'bad_request'), ('running', 'worker_slow'), ('failed', 'worker_failed'),
+           ('queued', 'no_worker'), ('network', 'network'), ('held', 'held'))
 
     def reason(self, wait=None):
         """Why it gave the transfer code no keys: None when it answered (within `wait` seconds when that is given) or
@@ -344,6 +354,8 @@ class Derivation:
                 'retry after %d s' % self.retry_after if self.retry_after is not None else 'no retry time given')
         if why == 'key_disabled':
             return 'Key service: refused (key requests turned off for this key)'
+        if why == 'free_queue_closed':
+            return 'Key service: GarlicSaves free queue is temporarily closed or on cooldown (your sign-in is fine)'
         if why == 'bad_request':
             return 'Key service: refused (GarlicSaves called the request invalid)'
         if why == 'no_worker':
@@ -507,8 +519,20 @@ class Garlic:
             # A 403 saying the free queue is closed or on cooldown is a queue gate, NOT a broken/revoked sign-in key
             if status == 403:
                 low = body.decode('utf-8', 'ignore').lower()
-                if any(k in low for k in ('free_queue', 'free queue', 'queue_closed', 'queue closed', 'cooldown', 'priority only', 'priority_only')):
-                    raise Unavailable(status)
+                if any(k in low for k in ('free_queue', 'free queue', 'queue_closed', 'queue closed', 'cooldown',
+                                          'priority only', 'priority_only', 'free_disabled', 'free disabled')):
+                    wait = retry_after(headers.get('retry-after'))
+                    if wait is None:
+                        try:
+                            obj = json.loads(body)
+                            for rk in ('free_queue_reopen_in', 'reopen_in', 'retry_after'):
+                                rv = obj.get(rk)
+                                if isinstance(rv, (int, float)) and not isinstance(rv, bool) and rv > 0:
+                                    wait = int(rv)
+                                    break
+                        except Exception:
+                            pass
+                    raise FreeQueueClosed(status, wait, cooldown=('cooldown' in low))
             self.refused_key = self.key
             raise KeyDisabled(status)
         if status == 400:
@@ -616,6 +640,8 @@ class Garlic:
                 'freeQueueClosed': free_closed,
                 'freeQueueCooldown': free_cooldown,
                 'freeQueueReopenIn': free_reopen,
+                'freeOpen': (active_workers > 0 or spm > 0) and not free_closed and not free_cooldown,
+                'priorityOpen': active_workers > 0 or spm > 0,
                 'priorityQueued': prio_q,
                 'priorityRunning': prio_run,
                 'workersOnline': workers,
@@ -1220,8 +1246,8 @@ def still_waiting(c):
         return False
 
 
-# Derivations that ended without keys for one of these reasons are about the sign-in, not about how busy GarlicSaves is
-NOT_CAPACITY = ('rate_limited', 'key_disabled', 'bad_request')
+# Derivations that ended without keys for one of these reasons are about the sign-in or queue gate, not capacity
+NOT_CAPACITY = ('rate_limited', 'key_disabled', 'bad_request', 'free_queue_closed')
 
 
 class OracleRelay:

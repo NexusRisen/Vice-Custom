@@ -283,6 +283,7 @@ class ChainCrypto:
     RETRYABLE = (
         garlic.NotSignedIn,
         garlic.KeyDisabled,
+        garlic.FreeQueueClosed,
         garlic.RateLimited,
         garlic.Unavailable,
         garlic.NetworkError,
@@ -466,7 +467,7 @@ class ChainCrypto:
         return self._run('resign', args, kw)
 
 
-def build_runtime(cfg, garlic_client, codec_keys=None, proxy='', notify=None):
+def build_runtime(cfg, garlic_client, codec_keys=None, proxy='', notify=None, auth_kind=None):
     """Construct live backend objects from config.json + current Garlic client.
     Returns dict with:
       cfg          : normalized config dict
@@ -507,16 +508,18 @@ def build_runtime(cfg, garlic_client, codec_keys=None, proxy='', notify=None):
     for bid in order:
         if bid == 'garlic':
             has_key = bool(getattr(garlic_client, 'key', None))
-            crypto_entries.append(('garlic', 'GarlicSaves (your account)', garlic_client))
-            key_entries.append(('garlic', 'GarlicSaves (your account)', garlic_client))
+            g_label = 'GarlicSaves (Priority Donor Key)' if (has_key and auth_kind == 'apikey') else 'GarlicSaves (Free Account)' if has_key else 'GarlicSaves (your account)'
+            g_detail = 'Priority Donor API key active' if (has_key and auth_kind == 'apikey') else 'Free OAuth account signed in' if has_key else 'Not signed in'
+            crypto_entries.append(('garlic', g_label, garlic_client))
+            key_entries.append(('garlic', g_label, garlic_client))
             chain_info.append({
                 'id': 'garlic',
-                'label': 'GarlicSaves (your account)',
+                'label': g_label,
                 'role': 'primary' if bid == bcfg['primary'] else 'fallback',
                 'crypto': has_key,
                 'keys': has_key,
                 'ready': has_key,
-                'detail': 'Signed in' if has_key else 'Not signed in',
+                'detail': g_detail,
             })
         elif bid == 'local' and lw is not None:
             lbl = 'Local PS5 (%s:%d)' % (bcfg['local']['host'], bcfg['local']['jobPort'])

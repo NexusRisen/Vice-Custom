@@ -65,7 +65,7 @@ elif os.name == 'nt':
     GT_DIR = Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
 else:
     GT_DIR = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'garlic-transfer'
-VERSION = '1.1.48'
+VERSION = '1.1.49'
 PORT = int(os.environ.get('SAVEGARAGE_PORT', '7283'))          # 7283 spells SAVE on a phone keypad
 # The UI listens on this computer only unless SAVEGARAGE_HOST says otherwise. SAVEGARAGE_ALLOW lists the client
 # networks that may use the UI and API (default: this computer). The Host and Origin checks below also accept
@@ -127,22 +127,47 @@ if not isinstance(CFG, dict):
 # folder, as "garlicSaves", in a file only its owner can read (mode 600), and is sent nowhere but GarlicSaves: never to
 # the page, the job log or an error. The update install and rollback (bootstrap.py) never touch the data folder's
 # config.json. A key in SAVEGARAGE_DEV_WORKER_KEY, for development and tests only, takes the stored key's place.
-SIGNED_IN = 'garlicSaves'                                   # its entry in config.json
+SIGNED_IN = 'garlicSaves'                                   # active sign-in entry in config.json
+SAVED_CREDS = 'garlicCredentials'                           # saved per-tier credentials ({oauth, apikey}) in config.json (mode 600)
 DEV_KEY = os.environ.get(garlic.DEV_KEY_ENV) if garlic.valid_key(os.environ.get(garlic.DEV_KEY_ENV)) else None
 
 
-def stored_signin(cfg):
-    """The sign-in config.json holds, checked: {'key', 'installation', 'username', 'authKind'}, or None."""
-    a = cfg.get(SIGNED_IN) if isinstance(cfg, dict) else None
+def _clean_cred(a, default_kind='oauth'):
+    """Validate one stored GarlicSaves credential dict -> {'key', 'installation', 'username', 'authKind'} or None."""
     if not isinstance(a, dict) or not garlic.valid_key(a.get('workerKey')):
         return None
     inst = a.get('installationId')
-    kind = a.get('authKind') if a.get('authKind') in ('oauth', 'apikey') else 'oauth'
+    kind = a.get('authKind') if a.get('authKind') in ('oauth', 'apikey') else default_kind
     return {'key': a['workerKey'], 'installation': inst if isinstance(inst, str) and garlic.INSTALL_RE.fullmatch(inst) else '',
             'username': garlic.clean_username(a.get('username')), 'authKind': kind}
 
 
-ACCOUNT = {'signin': stored_signin(CFG)}                     # the stored sign-in, or None
+def _cred_to_cfg(c):
+    """Serialize a validated credential dict for config.json."""
+    return {'workerKey': c['key'], 'installationId': c.get('installation') or '',
+            'username': c.get('username') or '', 'authKind': c.get('authKind') or 'oauth'}
+
+
+def stored_signin(cfg):
+    """The active sign-in config.json holds, checked: {'key', 'installation', 'username', 'authKind'}, or None."""
+    a = cfg.get(SIGNED_IN) if isinstance(cfg, dict) else None
+    return _clean_cred(a, 'oauth')
+
+
+def stored_credentials(cfg):
+    """Saved per-mode GarlicSaves credentials ({'oauth': dict|None, 'apikey': dict|None}), seeded from garlicSaves."""
+    raw = cfg.get(SAVED_CREDS) if isinstance(cfg, dict) and isinstance(cfg.get(SAVED_CREDS), dict) else {}
+    creds = {
+        'oauth': _clean_cred(raw.get('oauth'), 'oauth'),
+        'apikey': _clean_cred(raw.get('apikey'), 'apikey'),
+    }
+    active = stored_signin(cfg)
+    if active and creds.get(active['authKind']) is None:
+        creds[active['authKind']] = active
+    return creds
+
+
+ACCOUNT = {'signin': stored_signin(CFG)}                     # the active stored sign-in, or None
 G = garlic.Garlic(CFG.get('serverUrl'), DEV_KEY or (ACCOUNT['signin'] or {}).get('key'), CFG.get('proxy'))
 
 
@@ -236,6 +261,8 @@ def crypto_failover(op, phase, error, label=''):
             why = 'not signed in'
         elif isinstance(error, garlic.KeyDisabled):
             why = 'key refused (HTTP %s)' % error.status
+        elif isinstance(error, garlic.FreeQueueClosed):
+            why = 'free queue is temporarily closed on GarlicSaves'
         else:
             why = 'no answer from it'
         log("Primary backend couldn't %s this save (%s), failing over to %s" % (op, why, service))
@@ -265,7 +292,8 @@ W = G
 def rebuild_backends():
     """Rebuild the live PS5 crypto + transfer-key backend chain from CFG and G (hot-reloaded, zero restart)."""
     global BACKENDS_RT, LOCAL_WORKER, _CRYPTO_FALLBACK, W
-    rt = backends.build_runtime(CFG, G, codec_keys=_codec_keys(), proxy=CFG.get('proxy') or '', notify=crypto_failover)
+    ak = (ACCOUNT.get('signin') or {}).get('authKind')
+    rt = backends.build_runtime(CFG, G, codec_keys=_codec_keys(), proxy=CFG.get('proxy') or '', notify=crypto_failover, auth_kind=ak)
     BACKENDS_RT = rt
     LOCAL_WORKER = rt['key_fallback']
     _CRYPTO_FALLBACK = (rt['local_worker'] if rt['has_codec_keys'] and rt['local_worker'] is not None else None) or rt['secondary']
@@ -298,7 +326,8 @@ def has_key_backend():
 
 def backend_state():
     """Sanitized multi-backend failover status for /api/state and /api/backend/settings (zero secrets)."""
-    rt = backends.build_runtime(CFG, G, codec_keys=_codec_keys(), proxy=CFG.get('proxy') or '', notify=crypto_failover)
+    ak = (ACCOUNT.get('signin') or {}).get('authKind')
+    rt = backends.build_runtime(CFG, G, codec_keys=_codec_keys(), proxy=CFG.get('proxy') or '', notify=crypto_failover, auth_kind=ak)
     return backends.public_state(rt, ACCOUNT.get('signin'))
 
 
@@ -315,14 +344,29 @@ def set_backend_settings(body):
 
 
 def set_garlic_api_key(raw_key, label=''):
-    """Store (or clear when '') a user's own GarlicSaves Donor/Worker API key (gsp_...) in config.json (mode 600)."""
+    """Store (or remove when '') a user's optional GarlicSaves Priority Donor API key (gsp_...) in config.json (mode 600).
+    Preserves any saved Free OAuth account so the user can switch freely between Free (default) and Priority anytime."""
     if raw_key is None:
         raise ValueError('key must be provided')
     if not isinstance(raw_key, str):
         raise ValueError('key must be text')
     k = raw_key.strip()
     if k == '':
-        sign_out()
+        with LOCK:
+            if JOB['status'] == 'running':
+                raise Fail('busy')
+            creds = stored_credentials(CFG)
+            creds['apikey'] = None
+            oauth = creds.get('oauth')
+            if oauth:
+                save_config(**{SIGNED_IN: _cred_to_cfg(oauth), SAVED_CREDS: {'oauth': _cred_to_cfg(oauth)}})
+                ACCOUNT['signin'] = oauth
+                G.key = DEV_KEY or oauth['key']
+                G.refused_key = None
+            else:
+                sign_out()
+                return public_state()
+        rebuild_backends()
         return public_state()
     if not garlic.valid_key(k):
         raise ValueError('Invalid GarlicSaves API key format (expected e.g. gsp_... without spaces)')
@@ -330,13 +374,39 @@ def set_garlic_api_key(raw_key, label=''):
         if JOB['status'] == 'running':
             raise Fail('busy')
         signin_cancel()
-        prev = ACCOUNT.get('signin') or {}
+        creds = stored_credentials(CFG)
+        prev = creds.get('apikey') or ACCOUNT.get('signin') or {}
         inst = prev.get('installation') or str(__import__('uuid').uuid4())
         uname = garlic.clean_username(label) or 'Priority Donor Key'
-        save_config(**{SIGNED_IN: {'workerKey': k, 'installationId': inst, 'username': uname, 'authKind': 'apikey'}})
-        ACCOUNT['signin'] = {'key': k, 'installation': inst, 'username': uname, 'authKind': 'apikey'}
+        entry = {'key': k, 'installation': inst, 'username': uname, 'authKind': 'apikey'}
+        creds['apikey'] = entry
+        saved_map = {m: _cred_to_cfg(v) for m, v in creds.items() if v}
+        save_config(**{SIGNED_IN: _cred_to_cfg(entry), SAVED_CREDS: saved_map})
+        ACCOUNT['signin'] = entry
         G.key = DEV_KEY or k
+        G.refused_key = None
         SIGNIN.update(status='idle', code=None, link=None, until=None, error=None, http=None)
+    rebuild_backends()
+    return public_state()
+
+
+def set_garlic_mode(mode):
+    """Switch active GarlicSaves mode between saved Free OAuth account ('oauth') and optional Priority Donor key ('apikey')."""
+    if mode not in ('oauth', 'apikey'):
+        raise ValueError('mode must be oauth or apikey')
+    with LOCK:
+        if JOB['status'] == 'running':
+            raise Fail('busy')
+        creds = stored_credentials(CFG)
+        entry = creds.get(mode)
+        if not entry:
+            raise ValueError('Sign in with your free GarlicSaves account first.' if mode == 'oauth'
+                             else 'Save an optional GarlicSaves Priority Donor API key first.')
+        saved_map = {m: _cred_to_cfg(v) for m, v in creds.items() if v}
+        save_config(**{SIGNED_IN: _cred_to_cfg(entry), SAVED_CREDS: saved_map})
+        ACCOUNT['signin'] = entry
+        G.key = DEV_KEY or entry['key']
+        G.refused_key = None
     rebuild_backends()
     return public_state()
 
@@ -426,16 +496,26 @@ def load_signin():
     except (OSError, ValueError):
         cfg = {}
     a = stored_signin(cfg)
+    creds = stored_credentials(cfg)
     bcfg = backends.read_config(cfg)
-    if (a or bcfg['secondary']['apiKey']) and os.name != 'nt':
+    if (a or creds['oauth'] or creds['apikey'] or bcfg['secondary']['apiKey']) and os.name != 'nt':
         try:
             if path.stat().st_mode & 0o077:
                 os.chmod(str(path), 0o600)
         except OSError:
             pass
     with LOCK:
-        if isinstance(cfg, dict) and backends.SETTING in cfg:
-            CFG[backends.SETTING] = cfg[backends.SETTING]
+        if isinstance(cfg, dict):
+            if backends.SETTING in cfg:
+                CFG[backends.SETTING] = cfg[backends.SETTING]
+            if SIGNED_IN in cfg:
+                CFG[SIGNED_IN] = cfg[SIGNED_IN]
+            else:
+                CFG.pop(SIGNED_IN, None)
+            if SAVED_CREDS in cfg:
+                CFG[SAVED_CREDS] = cfg[SAVED_CREDS]
+            else:
+                CFG.pop(SAVED_CREDS, None)
         ACCOUNT['signin'] = a
         G.key = DEV_KEY or (a or {}).get('key')
     rebuild_backends()
@@ -705,7 +785,7 @@ class Fail(Exception):
 # A decrypt or encrypt job GarlicSaves turned down (garlic.GarlicRefused) ends with these codes; an invalid request is 'internal'.
 # An HTTP 5xx or a save job that times out ends with garlic_unavailable. No answer at all after the tries garlic.py
 # makes ends with garlic_unreachable.
-GARLIC_REFUSED = {'rate_limited': 'garlic_rate_limited', 'key_disabled': 'garlic_key_disabled'}
+GARLIC_REFUSED = {'rate_limited': 'garlic_rate_limited', 'key_disabled': 'garlic_key_disabled', 'free_queue_closed': 'free_queue_closed'}
 # A save job the worker ran and failed (garlic.JobFailed, from GarlicSaves, the backup service or the PS5 helper) whose
 # message is known gets its own code; any other stays 'internal' with its traceback. 'Cannot finalize the populated CoW
 # image' is the encrypt worker's last step (GarlicTransfer worker.c, chives_ppr_convert_cow): the filled image could not
@@ -966,13 +1046,18 @@ def signin_run(run, stop):
 
 
 def keep_signin(got):
-    """Store a new sign-in in config.json (mode 600) and use its key from now on."""
+    """Store a new Free GarlicSaves OAuth sign-in in config.json (mode 600) and activate Free mode.
+    Preserves any optional Priority Donor API key so the user can switch between Free and Priority anytime."""
     with LOCK:
-        save_config(**{SIGNED_IN: {'workerKey': got['worker_key'], 'installationId': got['installation_id'],
-                                   'username': got['username'], 'authKind': 'oauth'}})
-        ACCOUNT['signin'] = {'key': got['worker_key'], 'installation': got['installation_id'],
-                             'username': got['username'], 'authKind': 'oauth'}
+        creds = stored_credentials(CFG)
+        entry = {'key': got['worker_key'], 'installation': got['installation_id'],
+                 'username': got['username'], 'authKind': 'oauth'}
+        creds['oauth'] = entry
+        saved_map = {m: _cred_to_cfg(v) for m, v in creds.items() if v}
+        save_config(**{SIGNED_IN: _cred_to_cfg(entry), SAVED_CREDS: saved_map})
+        ACCOUNT['signin'] = entry
         G.key = DEV_KEY or got['worker_key']
+        G.refused_key = None
     rebuild_backends()
 
 
@@ -984,28 +1069,35 @@ def signin_cancel():
 
 
 def sign_out():
-    """Forget the GarlicSaves sign-in on this computer: its entry in config.json and its key. Refused while a job runs,
-    which may still need the key."""
+    """Forget all GarlicSaves credentials on this computer (active sign-in + saved Free/Priority credentials).
+    Refused while a job runs, which may still need the key."""
     with LOCK:
         if JOB['status'] == 'running':
             raise Fail('busy')
         signin_cancel()
-        save_config(remove=(SIGNED_IN,))
+        save_config(remove=(SIGNED_IN, SAVED_CREDS))
         ACCOUNT['signin'] = None
         G.key = DEV_KEY
+        G.refused_key = None
         SIGNIN.update(status='idle', error=None, http=None)
     rebuild_backends()
 
 
 def garlic_state():
-    """state.garlic for the page (docs/API.md): whether Vice Custom is signed in to GarlicSaves, and how a sign-in is
-    going. Never the full key."""
+    """state.garlic for the page (docs/API.md): whether Vice Custom is signed in to GarlicSaves, saved Free/Priority
+    tier availability, and how a sign-in is going. Never the full key."""
     with LOCK:
         a, s = ACCOUNT['signin'], dict(SIGNIN)
+        creds = stored_credentials(CFG)
     waiting = s['status'] == 'waiting'
+    oauth, apikey = creds.get('oauth'), creds.get('apikey')
     return {'signedIn': bool(G.key), 'username': (a['username'] or None) if a and not DEV_KEY else None, 'stored': bool(a),
             'authKind': (a.get('authKind') or 'oauth') if a and not DEV_KEY else None,
             'keyHint': backends.mask_key(a['key']) if a and not DEV_KEY else '',
+            'hasFree': bool(oauth) and not DEV_KEY,
+            'freeUsername': (oauth['username'] or None) if oauth and not DEV_KEY else None,
+            'hasPriority': bool(apikey) and not DEV_KEY,
+            'priorityKeyHint': backends.mask_key(apikey['key']) if apikey and not DEV_KEY else '',
             'devKey': bool(DEV_KEY), 'refused': G.refused(),
             'signin': {'status': s['status'], 'code': s['code'] if waiting else None, 'link': s['link'] if waiting else None,
                        'expiresIn': max(0, math.ceil(s['until'] - time.monotonic())) if waiting and s['until'] else None,
@@ -2515,7 +2607,7 @@ KEY_RETRY_WAIT = 5                      # seconds before the one automatic secon
 KEY_LIMIT_WAIT, KEY_LIMIT_MAX = garlic.RATE_WINDOW, 75
 # A key request GarlicSaves refused ends the download with the code for its reason. A refused invalid request has none:
 # the transfer code's own error gives the code then.
-KEY_REFUSED = {'key_disabled': 'key_disabled', 'rate_limited': 'key_rate_limited'}
+KEY_REFUSED = {'key_disabled': 'key_disabled', 'rate_limited': 'key_rate_limited', 'free_queue_closed': 'free_queue_closed'}
 LIMIT_CODES = ('key_rate_limited', 'garlic_rate_limited')     # the error codes of a rate limit GarlicSaves announced
 
 
@@ -6141,8 +6233,10 @@ class H(BaseHTTPRequestHandler):
                 return self._send(200, backup_state())
             if path == '/api/backend/settings':        # configure primary & failback PS5 backends (hot-reloaded)
                 return self._send(200, set_backend_settings(body))
-            if path == '/api/backend/garlic-key':      # set or clear user's own GarlicSaves Donor/Worker API key
+            if path == '/api/backend/garlic-key':      # set or remove user's optional GarlicSaves Priority Donor API key
                 return self._send(200, set_garlic_api_key(body.get('key'), body.get('label') or ''))
+            if path == '/api/backend/garlic-mode':     # switch active GarlicSaves tier between saved Free ('oauth') and Priority ('apikey')
+                return self._send(200, set_garlic_mode(body.get('mode')))
             if path == '/api/backend/test':            # live probe of GarlicSaves, Local PS5 Worker, or Secondary server
                 return self._send(200, backends.test_backend(body.get('kind'), body, CFG, G, codec_keys_ok=_codec_keys() is not None))
             if path == '/api/streamer/settings':       # {"on": bool, "blurNude": bool, "blurIp": bool}

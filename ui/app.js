@@ -169,6 +169,7 @@
     garlic_key_disabled: 'GarlicSaves refused your sign-in for decrypting and encrypting saves. It may have been turned off, or it may have expired. Sign in again, then try once more.',
     // GarlicSaves (or Cloudflare in front of it) answered a decrypt, encrypt or re-sign with an HTTP 5xx
     garlic_unavailable: 'Wait a few minutes, then try again. GarlicSaves’ servers are down or overloaded right now. Nothing is wrong with your PS5 or Vice Custom.',
+    free_queue_closed: 'GarlicSaves has temporarily closed or paused its free queue right now. Your free sign-in is fine — Vice Custom will work automatically as soon as GarlicSaves reopens the free queue, or you can optionally switch to a Priority Donor API key or backup backend under Sign in & Save Backend.',
     not_signed_in: 'Sign in to GarlicSaves (or configure a Local PS5 or Secondary Backup backend) first. Vice Custom needs a save backend to pair, download, save edits and send saves back.',
     console_timeout: 'Go back to the PS5 home screen, make sure no other tool is using Data Transfer, and try again. The PS5 didn’t answer.',
     console_rejected: 'The PS5 refused the request. Sign in with the account you paired with, or pair again.',
@@ -533,6 +534,9 @@
       steps: ['Check that this computer is online: open any website.', 'Turn off a VPN or proxy if you use one.', 'Or configure a Local Exploited PS5 / Secondary Backup Provider on the Sign in step.', 'Try again.'], fix: {retry: true}},
     garlic_unavailable: {title: 'GarlicSaves is down right now', why: 'GarlicSaves’ servers are down or overloaded. Nothing is wrong with your PS5 or Vice Custom.',
       steps: ['Wait a few minutes and try again.', 'Or configure a Local Exploited PS5 (garlic-local-worker.elf) or Secondary Backup Provider on the Sign in step for automatic failback.'], fix: {retry: true}},
+    free_queue_closed: {tone: 'warn', title: 'GarlicSaves’ free queue is temporarily closed', why: 'Your free GarlicSaves sign-in is still valid — GarlicSaves has paused free queue jobs right now. As soon as GarlicSaves reopens the free queue, Vice Custom switches to Free Queue Open automatically.',
+      steps: ['Wait for GarlicSaves to reopen the free queue (Vice Custom checks automatically every 20 seconds).', 'Or optionally switch to your own $5/mo GarlicSaves Priority Donor API key, a Local Exploited PS5, or a Secondary Backup Provider under Sign in & Save Backend.'],
+      fix: {go: {view: 'signin'}, label: 'Sign in & Save Backend'}},
     key_timeout: {title: 'GarlicSaves is too busy right now', why: 'GarlicSaves didn’t answer in time, because it is busy. Nothing is wrong with your PS5 or Vice Custom.',
       steps: ['Wait a minute and try again.', 'Or use a $5 GarlicSaves Priority Donor key, Local Exploited PS5, or Secondary Backup Provider on the Sign in step.'], fix: {retry: true}},
     key_rate_limited: {tone: 'warn', title: 'Too many requests for now', why: RATE_LIMITED,
@@ -1308,7 +1312,7 @@
     const altReady = (be?.chain || []).filter(x => x.ready && x.id !== 'garlic');
     const sign = !g ? null
       : g.signedIn && g.refused ? ['bad', 'GarlicSaves sign-in refused']
-      : g.signedIn ? ['ok', (g.authKind === 'apikey' ? 'GarlicSaves Donor Key' : 'Signed in to GarlicSaves') + (altReady.length ? ' + Failback' : '')]
+      : g.signedIn ? ['ok', (g.authKind === 'apikey' ? 'GarlicSaves Priority' : 'GarlicSaves Free') + (altReady.length ? ' + Failback' : '')]
       : be?.cryptoReady ? ['ok', `${altReady[0]?.label || 'Backup backend'} ready`]
       : ['wait', 'Sign in or set backend'];
     const signPill = !sign ? '' : running()
@@ -1715,7 +1719,7 @@
   // what the sign-in step (and the callouts on Pair and Download) show; the countdown is renderSigninLeft's
   const signinKey = st => {
     const g = st.garlic || {}, s = g.signin || {};
-    return [g.signedIn, g.username, g.stored, g.devKey, g.refused, g.authKind, g.keyHint, s.status, s.code, s.link, s.error, s.http, S.signinFor, st.console?.host, st.paired, st.hasSession,
+    return [g.signedIn, g.username, g.stored, g.devKey, g.refused, g.authKind, g.keyHint, g.hasFree, g.freeUsername, g.hasPriority, g.priorityKeyHint, s.status, s.code, s.link, s.error, s.http, S.signinFor, st.console?.host, st.paired, st.hasSession,
       JSON.stringify(st.backends || null)].join(',');
   };
 
@@ -2638,22 +2642,25 @@
     const busy = s.status === 'starting' || s.status === 'waiting';
     const err = s.status === 'error' ? `<div class="pb-host" data-pb-key="${esc('signin|' + s.error + '|' + (s.at || s.code || ''))}">${problemCard({code: 'signin_' + (s.error || 'internal'), detail: Number.isInteger(s.http) ? 'HTTP ' + s.http : ''},
       {ctx: {kind: 'signin', errText: () => signinError(s)}})}</div>` : '';
+    const tierBox = window.VCBackends ? window.VCBackends.renderTierSwitcher(g, busy || running()) : '';
     const donorBox = window.VCBackends ? window.VCBackends.renderDonorKeyBox(g, busy || running()) : '';
     const bePanel = window.VCBackends ? window.VCBackends.renderPanel(st, busy || running()) : '';
     if (g.signedIn && !busy) {
       const isApiKey = g.authKind === 'apikey';
       return `
-      <section class="title-card st3-head">${chip}<h1>${isApiKey ? 'GarlicSaves Donor Key Active' : 'Signed in to GarlicSaves'}</h1>
-        ${isApiKey ? `<p>Using your own GarlicSaves Priority Donor API key: <code data-no-i18n>${esc(g.keyHint || 'saved')}</code></p>`
-          : g.username ? `<p>GarlicSaves account: <strong class="vc-priv-id" data-no-i18n>${esc(g.username)}</strong></p>` : ''}
-        <p>Your own GarlicSaves account is ready to pair, download, save edits and send saves back — plus you can configure a Local Exploited PS5 or Secondary Backup Provider below for automatic failback.</p></section>
+      <section class="title-card st3-head">${chip}<h1>${isApiKey ? 'GarlicSaves Priority Active (Optional)' : 'Signed in to GarlicSaves (Free)'}</h1>
+        ${isApiKey ? `<p>Using your optional GarlicSaves Priority Donor API key: <code data-no-i18n>${esc(g.keyHint || 'saved')}</code>${g.hasFree ? ` · Free account (<strong class="vc-priv-id" data-no-i18n>${esc(g.freeUsername || 'saved')}</strong>) is saved for 1-click switching.` : ''}</p>`
+          : g.username ? `<p>Free GarlicSaves account: <strong class="vc-priv-id" data-no-i18n>${esc(g.username)}</strong>${g.hasPriority ? ` · Optional Priority key (<code data-no-i18n>${esc(g.priorityKeyHint || 'saved')}</code>) also saved.` : ''}</p>` : ''}
+        <p>Vice Custom uses your <strong>free GarlicSaves account by default</strong> and lets you optionally switch to your own $5/mo Priority Donor key anytime — or add a Local Exploited PS5 / Secondary Backup Provider below.</p></section>
       <div class="stack st3-body">
-        ${g.refused ? `<div class="pb-host" data-pb-key="signin-refused">${problemCard('key_disabled', {ctx: {kind: 'signin'}, noFix: true})}</div>` : `<p class="st3-done">${ic('check-circle')}<span>You’re ready to go. Continue below, or configure optional backup backends.</span></p>`}
+        ${g.refused ? `<div class="pb-host" data-pb-key="signin-refused">${problemCard('key_disabled', {ctx: {kind: 'signin'}, noFix: true})}</div>` : `<p class="st3-done">${ic('check-circle')}<span>You’re ready to go. Continue below, switch between Free and Priority, or configure optional backup backends.</span></p>`}
         ${err}
         <div class="row st3-go">${g.refused ? `<button class="btn primary" data-act="signin">${ic('sign-in', 1)}Sign in again</button>` : `<button class="btn primary" data-act="signin-done">Continue${ic('arrow-right', 1)}</button>`}
           ${g.stored ? `<button class="btn" data-act="signout" ${running() ? 'disabled' : ''}>Sign out</button>` : ''}</div>
-        ${g.stored ? '<p class="note">Signing out only forgets the key on this computer.</p>' : ''}
-        ${isApiKey ? donorBox : advanced('donorKeyFold', false, donorBox, 'Switch to a $5/mo GarlicSaves Priority Donor API key')}
+        ${g.stored ? '<p class="note">Signing out only forgets your saved GarlicSaves keys on this computer.</p>' : ''}
+        <div data-garlic-queue></div>
+        ${tierBox}
+        ${isApiKey || g.hasPriority ? donorBox : advanced('donorKeyFold', false, donorBox, 'Optional: Use a $5/mo GarlicSaves Priority Donor API key')}
         ${bePanel}
         ${jobBox('signin')}
       </div>`;
@@ -2668,30 +2675,31 @@
         </div>` : '';
     return `
       <section class="title-card st3-head">${chip}<h1>Sign in &amp; Save Backend</h1>
-        <p>Sign in with your own GarlicSaves account (free or $5/mo Priority Donor key), or use your own Local Exploited PS5 / Secondary Backup Provider below.</p></section>
+        <p>Sign in with your <strong>free GarlicSaves account</strong> (default) — or optionally use your own $5/mo Priority Donor key, Local Exploited PS5, or Secondary Backup Provider below.</p></section>
       <div class="stack st3-body">
         ${be.cryptoReady && !busy ? `<p class="st3-done">${ic('check-circle')}<span>Your configured backup backend is ready. You can continue right away without signing in to GarlicSaves, or sign in below to add GarlicSaves to your failover chain.</span></p>
         <div class="row st3-go"><button class="btn primary" data-act="signin-done">Continue with configured backend${ic('arrow-right', 1)}</button></div>` : ''}
         ${S.signinFor && !busy && !be.cryptoReady ? `<div class="callout">${esc(ERR.not_signed_in)}</div>` : ''}
         ${err}
-        ${busy ? '' : st3Ready(['Use your own free or $5/mo Priority GarlicSaves account, OR enable a Local Exploited PS5 / Secondary Backup backend below.', 'You only do this once on this computer.'])}
+        <div data-garlic-queue></div>
+        ${busy ? '' : st3Ready(['Free GarlicSaves sign-in is the default and works automatically whenever GarlicSaves’ free queue is open.', 'Want to skip the free queue? Optionally paste a $5/mo Priority Donor key below — you can switch between Free and Priority in 1 click anytime.'])}
         ${busy ? `${waiting}
         <div class="job" role="status"><div class="stage">${s.status === 'waiting' ? 'Waiting for you to approve the sign-in on GarlicSaves' : 'Asking GarlicSaves for a sign-in code…'}</div>
           ${s.status === 'waiting' ? '<div class="detail" data-signin-left></div>' : ''}
           <div class="bar"><span></span></div>
           <div class="row"><button class="link" data-act="signin-cancel">Cancel</button></div></div>` : `
         <div class="st3-steps"><ol class="how">
-          <li><strong>Click Sign in to GarlicSaves below.</strong><span class="path">Vice Custom asks GarlicSaves for a one-time code.</span></li>
-          <li><strong>Open the GarlicSaves page, sign in and enter the code.</strong><span class="path">Works with both free and $5/mo Priority GarlicSaves accounts.</span></li>
+          <li><strong>Click Sign in to GarlicSaves (Free) below.</strong><span class="path">Vice Custom asks GarlicSaves for a one-time device code.</span></li>
+          <li><strong>Open the GarlicSaves page, sign in and enter the code.</strong><span class="path">Works with your free GarlicSaves account (Priority accounts work too).</span></li>
           <li><strong>Come back here.</strong><span class="path">Vice Custom carries on automatically once approved.</span></li>
         </ol></div>
         ${st3Trap('Keep this page open while you sign in.')}
-        <div class="row st3-go"><button class="btn primary" data-act="signin">${ic('sign-in', 1)}Sign in to GarlicSaves</button></div>
-        ${donorBox}`}
+        <div class="row st3-go"><button class="btn primary" data-act="signin">${ic('sign-in', 1)}Sign in to GarlicSaves (Free)</button></div>
+        ${advanced('donorKeyFold', false, donorBox, 'Optional: Paste a $5/mo GarlicSaves Priority Donor API key instead')}`}
         ${bePanel}
         ${jobBox('signin')}
         <details class="other-save adv st3-fold" data-keep="signinKey" ${S.keep.signinKey ? 'open' : ''}><summary>${ic('chevron-down')}Where your credentials are kept</summary>
-          <div class="adv-body"><p class="note">Your GarlicSaves token, Donor API key, and optional Secondary Provider key stay privately in Vice Custom’s local data folder (<code>config.json</code>, mode 0600) and are sent only to the backend you configured. Nothing is routed through vicecustom.net.</p></div></details>
+          <div class="adv-body"><p class="note">Your GarlicSaves free token, optional Priority Donor API key, and optional Secondary Provider key stay privately in Vice Custom’s local data folder (<code>config.json</code>, mode 0600) and are sent only to the backend you configured. Nothing is routed through vicecustom.net.</p></div></details>
       </div>`;
   }
 
@@ -2859,7 +2867,7 @@
 
 
   // Live GarlicSaves ppr_derive queue & worker tracker (GET /api/garlic-queue, cached 15s server-side)
-  const GQ = {data: null, busy: false, timer: null, lastAt: 0};
+  const GQ = {data: null, busy: false, timer: null, lastAt: 0, prevFreeOpen: null};
   const gqFmtWait = sec => {
     if (sec == null) return '-';
     if (sec <= 0) return 'Now';
@@ -2875,27 +2883,28 @@
       const lvl = q.priorityLevel || (q.workersOnline <= 0 ? 'offline' : q.priorityQueued <= 5 ? 'ready' : 'busy');
       const dot = lvl === 'ready' ? 'ok' : lvl === 'busy' ? 'wait' : 'bad';
       const label = lvl === 'offline' ? 'GarlicSaves Offline · 0 workers'
-        : q.priorityQueued === 0 ? `Priority Queue: Clear · ${nf.format(q.workersOnline)} workers`
-        : `Priority Queue: ${nf.format(q.priorityQueued)} · ${nf.format(q.workersOnline)} workers`;
+        : q.priorityQueued === 0 ? `Priority: Clear · ${nf.format(q.workersOnline)} workers`
+        : `Priority: ${nf.format(q.priorityQueued)} queued · ${nf.format(q.workersOnline)} workers`;
       return `<button type="button" class="pill vc-gq-pill vc-gq--${esc(lvl)}" data-act="gq-refresh" title="Live GarlicSaves Priority queue (click to refresh)"><span class="dot ${dot}"></span><span data-no-i18n>${esc(label)}</span></button>`;
     }
     const closed = !!(q.freeQueueClosed || q.level === 'closed');
     const cooldown = !closed && !!(q.freeQueueCooldown || q.level === 'cooldown');
     const cssLvl = closed ? 'offline' : cooldown ? 'busy' : q.level;
     const dot = cssLvl === 'ready' ? 'ok' : cssLvl === 'busy' ? 'wait' : 'bad';
-    const totalQ = Number(q.freeQueued || 0) + Number(q.priorityQueued || 0);
-    const label = closed ? `Free Queue Closed · Priority Only`
-      : cooldown ? `Free Queue Cooldown${q.freeQueueReopenIn > 0 ? ` (${gqFmtWait(q.freeQueueReopenIn)})` : ''}`
-      : q.level === 'ready' ? `GarlicSaves Ready · ${nf.format(totalQ)} queued`
+    const freeQ = Number(q.freeQueued || 0);
+    const label = closed ? `Free Queue: Closed${q.workersOnline > 0 ? ' · Priority Open' : ''}`
+      : cooldown ? `Free Queue: Cooldown${q.freeQueueReopenIn > 0 ? ` (${gqFmtWait(q.freeQueueReopenIn)})` : ''}`
+      : q.level === 'ready' ? `Free Queue: Open · ${freeQ === 0 ? 'Clear' : nf.format(freeQ) + ' queued'}`
       : q.level === 'offline' ? `GarlicSaves Offline · 0 workers`
-      : `GarlicSaves Queue: ${nf.format(q.freeQueued)} free · ${nf.format(q.priorityQueued)} prio`;
-    return `<button type="button" class="pill vc-gq-pill vc-gq--${esc(cssLvl)}" data-act="gq-refresh" title="Live GarlicSaves queue status (click to refresh)"><span class="dot ${dot}"></span><span data-no-i18n>${esc(label)}</span></button>`;
+      : `Free Queue: ${nf.format(freeQ)} free · ${nf.format(q.priorityQueued)} prio`;
+    return `<button type="button" class="pill vc-gq-pill vc-gq--${esc(cssLvl)}" data-act="gq-refresh" title="Live GarlicSaves Free queue status (click to refresh)"><span class="dot ${dot}"></span><span data-no-i18n>${esc(label)}</span></button>`;
   }
   function garlicQueueHTML() {
     const q = GQ.data;
+    const g = S.state?.garlic || {};
     const be = S.state?.backends;
     const hasAlt = (be?.chain || []).some(c => c.ready && c.id !== 'garlic');
-    const isDonor = S.state?.garlic?.signedIn && S.state?.garlic?.authKind === 'apikey';
+    const isDonor = g.signedIn && g.authKind === 'apikey';
     if (!q) {
       return `<div class="vc-gq-card vc-gq--loading"><div class="vc-gq-head"><div class="vc-gq-title"><span class="dot wait"></span><strong>Live GarlicSaves <code>ppr_derive</code> Queue</strong></div><span class="vc-gq-sub">Checking live workers &amp; queue…</span></div></div>`;
     }
@@ -2904,35 +2913,43 @@
     }
     const closed = !!(q.freeQueueClosed || q.level === 'closed');
     const cooldown = !closed && !!(q.freeQueueCooldown || q.level === 'cooldown');
+    const freeOpen = q.workersOnline > 0 && !closed && !cooldown;
     const prioLvl = q.priorityLevel || (q.workersOnline <= 0 ? 'offline' : q.priorityQueued <= 5 ? 'ready' : 'busy');
     const cssLvl = isDonor ? prioLvl : closed ? 'offline' : cooldown ? 'busy' : q.level;
     const dot = cssLvl === 'ready' ? 'ok' : cssLvl === 'busy' ? 'wait' : 'bad';
-    const badge = isDonor ? 'Priority Donor Key'
+    const badge = isDonor ? 'Priority Active (Optional)'
       : closed ? 'Free Queue Closed'
       : cooldown ? 'Free Queue Cooldown'
-      : q.level === 'ready' ? 'Ready for PS5'
-      : q.level === 'busy' ? 'Moderate Wait'
+      : q.level === 'ready' ? 'Free Queue Open'
+      : q.level === 'busy' ? 'Free Open · Moderate Wait'
       : q.level === 'offline' ? 'No Workers Online'
-      : 'Queue Backed Up';
+      : 'Free Open · Backed Up';
     const fbNote = hasAlt ? ' Automatic failback backend is armed.' : '';
     const verdict = isDonor
-      ? `Your GarlicSaves Priority Donor API key is active (${nf.format(q.priorityQueued)} priority queued across ${nf.format(q.workersOnline)} workers${closed ? '; free queue is currently closed to non-priority accounts' : ''}).${fbNote}`
+      ? `Your optional GarlicSaves Priority Donor API key is active (${nf.format(q.priorityQueued)} priority queued across ${nf.format(q.workersOnline)} workers; free queue is currently ${closed ? 'closed' : cooldown ? 'on cooldown' : 'open with ' + nf.format(q.freeQueued) + ' queued'}).${fbNote}`
       : closed
-      ? `GarlicSaves has closed the free queue right now (Priority accounts only). Free accounts cannot submit jobs until GarlicSaves reopens it.${hasAlt ? ' Vice Custom will automatically fail over to your configured backup backend.' : ' Use a $5/mo GarlicSaves Priority Donor key, a Local Exploited PS5, or a Secondary Backup Provider on the Sign in step.'}`
+      ? `GarlicSaves has temporarily closed the free queue right now. Vice Custom checks automatically every 20 seconds and switches to Free Queue Open the moment GarlicSaves reopens it.${hasAlt ? ' Vice Custom will automatically fail over to your configured backup backend.' : g.hasPriority ? ' You have a saved Priority Donor key ready if you want to switch for now.' : ' If you don’t want to wait, you can optionally use your own $5/mo Priority Donor key, Local Exploited PS5, or Secondary Backup under Sign in & Save Backend.'}`
       : cooldown
-      ? `GarlicSaves’ free queue is currently on cooldown${q.freeQueueReopenIn > 0 ? ` (reopens in ${gqFmtWait(q.freeQueueReopenIn)})` : ''}. Free accounts cannot submit jobs until it reopens.${fbNote}`
+      ? `GarlicSaves’ free queue is currently on cooldown${q.freeQueueReopenIn > 0 ? ` (reopens in ${gqFmtWait(q.freeQueueReopenIn)})` : ''}. Vice Custom will switch back to Free Queue Open automatically once it resumes.${fbNote}`
       : q.level === 'ready'
-      ? `Free queue is open and clear — PS5 transfer keys should answer right away.${fbNote}`
+      ? `Free queue is open and clear — your free GarlicSaves account is ready to go right away.${fbNote}`
       : q.level === 'busy'
-      ? `Moderate wait (${nf.format(q.freeQueued)} free · ${nf.format(q.priorityQueued)} priority ahead across ${nf.format(q.workersOnline)} workers). Vice Custom stays connected while your ppr_derive job clears the queue.${fbNote}`
+      ? `Free queue is open with a moderate wait (${nf.format(q.freeQueued)} free · ${nf.format(q.priorityQueued)} priority ahead across ${nf.format(q.workersOnline)} workers). Vice Custom stays connected while your ppr_derive job clears the queue.${fbNote}`
       : q.level === 'offline'
       ? `No GarlicSaves key workers are online right now.${hasAlt ? ' Vice Custom will automatically fail over to your configured backup backend.' : ' Configure a Local Exploited PS5 or Secondary Backup Provider on the Sign in step to keep working during outages.'}`
-      : `Heavy queue (${nf.format(q.freeQueued)} free · ${nf.format(q.priorityQueued)} priority · ${q.pprPerMin}/min incoming vs ${q.spm}/min cleared).${hasAlt ? ' Automatic failback backend is armed if GarlicSaves times out.' : ' Tip: use a $5 GarlicSaves Priority Donor key, Local Exploited PS5, or Secondary Backup Provider on the Sign in step.'}`;
-    const freeStatVal = closed ? (isDonor ? 'Closed (bypassed)' : 'Closed') : cooldown ? 'Cooldown' : nf.format(q.freeQueued);
+      : `Free queue is open but heavy (${nf.format(q.freeQueued)} free · ${nf.format(q.priorityQueued)} priority · ${q.pprPerMin}/min incoming vs ${q.spm}/min cleared).${hasAlt ? ' Automatic failback backend is armed if GarlicSaves times out.' : ' You can wait it out on Free, or optionally switch to a $5/mo Priority Donor key, Local Exploited PS5, or Secondary Backup.'}`;
+    const freeStatVal = closed ? (isDonor ? 'Closed (bypassed)' : 'Closed') : cooldown ? 'Cooldown' : `Open (${nf.format(q.freeQueued)})`;
     const waitStatVal = isDonor ? gqFmtWait(q.priorityEstWaitSec)
-      : closed ? 'Priority Only'
+      : closed ? 'Waiting on Free'
       : cooldown ? (q.freeQueueReopenIn > 0 ? `Reopens ${gqFmtWait(q.freeQueueReopenIn)}` : 'Paused')
       : gqFmtWait(q.estWaitSec);
+    const quickSwitch = isDonor && freeOpen && g.hasFree && !running()
+      ? `<button type="button" class="btn small quiet" data-act="be-garlic-mode" data-mode="oauth">Use Free Account</button>`
+      : !isDonor && (closed || cooldown) && g.hasPriority && !running()
+      ? `<button type="button" class="btn small quiet" data-act="be-garlic-mode" data-mode="apikey">Use Priority Key</button>`
+      : !isDonor && !hasAlt && cssLvl !== 'ready' && viewFor(S.state || {}) !== 'signin'
+      ? `<button type="button" class="btn small quiet" data-act="go" data-view="signin">Sign in / Options</button>`
+      : '';
     return `<section class="vc-gq-card vc-gq--${esc(cssLvl)}" aria-label="Live GarlicSaves ppr_derive queue">
       <div class="vc-gq-head">
         <div class="vc-gq-title">
@@ -2941,12 +2958,12 @@
           <span class="vc-gq-badge vc-gq-badge--${esc(cssLvl)}">${esc(badge)}</span>
         </div>
         <div class="row">
-          ${!isDonor && !hasAlt && cssLvl !== 'ready' ? `<button type="button" class="btn small quiet" data-act="go" data-view="signin">Sign in / Failback</button>` : ''}
+          ${quickSwitch}
           <button type="button" class="btn small vc-gq-btn" data-act="gq-refresh" ${GQ.busy ? 'disabled' : ''}>${ic(GQ.busy ? 'spinner' : 'refresh')}Refresh</button>
         </div>
       </div>
       <div class="vc-gq-grid">
-        <div class="vc-gq-stat"><span class="vc-gq-k">Free Queue</span><strong class="vc-gq-v" data-no-i18n>${esc(freeStatVal)}</strong><span class="vc-gq-m" data-no-i18n>${nf.format(q.priorityQueued)} priority · ${nf.format(q.freeRunning + q.priorityRunning)} running</span></div>
+        <div class="vc-gq-stat"><span class="vc-gq-k">Free Queue (Default)</span><strong class="vc-gq-v" data-no-i18n>${esc(freeStatVal)}</strong><span class="vc-gq-m" data-no-i18n>${nf.format(q.priorityQueued)} priority (optional) · ${nf.format(q.freeRunning + q.priorityRunning)} running</span></div>
         <div class="vc-gq-stat"><span class="vc-gq-k">Workers Online</span><strong class="vc-gq-v" data-no-i18n>${nf.format(q.workersOnline)}</strong><span class="vc-gq-m" data-no-i18n>${nf.format(q.onlineNow)} users online</span></div>
         <div class="vc-gq-stat"><span class="vc-gq-k">ppr_derive Load</span><strong class="vc-gq-v" data-no-i18n>${esc(String(q.pprPerMin))}/min</strong><span class="vc-gq-m" data-no-i18n>${esc(q.pprRate || '-')} success · ${nf.format(q.pprActive)} active</span></div>
         <div class="vc-gq-stat"><span class="vc-gq-k">${isDonor ? 'Priority Wait' : 'Free Queue Wait'}</span><strong class="vc-gq-v" data-no-i18n>${esc(waitStatVal)}</strong><span class="vc-gq-m" data-no-i18n>${esc(String(q.spm))}/min cleared</span></div>
@@ -2966,7 +2983,14 @@
     if (force) paintGarlicQueue();
     try {
       const r = await api('/api/garlic-queue' + (force ? '?force=1' : ''));
-      if (r && typeof r === 'object') { GQ.data = r; GQ.lastAt = Date.now(); }
+      if (r && typeof r === 'object') {
+        const nextOpen = !!(r.ok && r.workersOnline > 0 && !r.freeQueueClosed && !r.freeQueueCooldown);
+        if (GQ.prevFreeOpen === false && nextOpen) {
+          toast('GarlicSaves free queue is back open!', 'ok');
+        }
+        if (r.ok) GQ.prevFreeOpen = nextOpen;
+        GQ.data = r; GQ.lastAt = Date.now();
+      }
     } catch {
       if (!GQ.data) GQ.data = {ok: false};
     } finally {
@@ -2975,7 +2999,7 @@
     }
   }
   function syncGarlicQueue(view) {
-    const want = !xboxUI() && !S.state?.localEdit && ['connect', 'pair', 'download', 'send'].includes(view);
+    const want = !xboxUI() && !S.state?.localEdit && ['connect', 'signin', 'pair', 'download', 'send'].includes(view);
     if (!want) {
       if (GQ.timer) { clearInterval(GQ.timer); GQ.timer = null; }
       return;
@@ -2984,7 +3008,7 @@
     if (!GQ.data || Date.now() - GQ.lastAt >= 15000) fetchGarlicQueue(false);
     if (!GQ.timer) GQ.timer = setInterval(() => {
       const v = viewFor(S.state || {});
-      if (!document.hidden && !xboxUI() && !S.state?.localEdit && ['connect', 'pair', 'download', 'send'].includes(v)) {
+      if (!document.hidden && !xboxUI() && !S.state?.localEdit && ['connect', 'signin', 'pair', 'download', 'send'].includes(v)) {
         fetchGarlicQueue(false);
       }
     }, 20000);
@@ -2995,14 +3019,15 @@
     const st = kq.status === 'running' ? 'GarlicSaves worker deriving PS5 key now'
       : kq.status === 'done' ? 'PS5 transfer key received'
       : kq.status === 'rate_limited' ? 'Rate limited by GarlicSaves'
+      : kq.status === 'free_queue_closed' ? 'GarlicSaves free queue is temporarily closed'
       : 'Waiting in GarlicSaves ppr_derive queue';
     const parts = [];
     if (kq.position != null) parts.push(`#${nf.format(kq.position)} in queue`);
     else if (GQ.data?.ok) {
-      const prio = relayPrimary(S.state) || !!GQ.data.relay?.primary;
+      const prio = S.state?.garlic?.authKind === 'apikey';
       parts.push(prio
         ? `${nf.format(GQ.data.priorityQueued)} in priority queue · ${nf.format(GQ.data.workersOnline)} workers`
-        : `${nf.format(GQ.data.freeQueued)} in global queue · ${nf.format(GQ.data.workersOnline)} workers`);
+        : `${nf.format(GQ.data.freeQueued)} in free queue · ${nf.format(GQ.data.workersOnline)} workers`);
     }
     if (kq.eta != null) parts.push(`ETA ${ago(kq.eta)}`);
     const limit = Math.max(30, Math.round(kq.limit || 300));
@@ -18964,7 +18989,7 @@
   // the Help an error has: [group, answer], by its code (a permission error on Linux has its own)
   const HELP_ERR = {
     console_not_found: ['connect', 'not-found'], pair_failed: ['connect', 'not-listed'], port_in_use: ['connect', 'ports'],
-    garlic_unreachable: ['signin', 'offline'], garlic_unavailable: ['signin', 'offline'], key_disabled: ['signin', 'refused'], garlic_key_disabled: ['signin', 'refused'],
+    garlic_unreachable: ['signin', 'offline'], garlic_unavailable: ['signin', 'offline'], free_queue_closed: ['signin', 'offline'], key_disabled: ['signin', 'refused'], garlic_key_disabled: ['signin', 'refused'],
     power_timeout: ['download', 'power'], key_timeout: ['download', 'key-busy'], key_rate_limited: ['download', 'limited'], garlic_rate_limited: ['download', 'limited'],
     console_timeout: ['download', 'no-answer'], decrypt_bad: ['download', 'unreadable'], decrypt_bad_backup: ['download', 'unreadable'], story_slots_empty: ['download', 'empty'], decrypt_failed: ['download', 'unreadable'], download_failed: ['download'], upload_failed: ['send', 'nw']};
   const errHelp = (code, perm) => { const t = perm ? ['connect', 'permission'] : HELP_ERR[code]; return t ? `<div class="row">${helpLink(...t)}</div>` : ''; };
@@ -20638,7 +20663,7 @@
     if (b.tagName === 'A') return;
     e.preventDefault();
     if (a.startsWith('be-') && window.VCBackends) {
-      window.VCBackends.onAction(a, b, {api, onState, redraw: () => { S.mainKey = ''; renderStatus(); renderRoute(); renderMain(); }});
+      window.VCBackends.onAction(a, b, {api, onState, redraw: () => { S.mainKey = ''; renderStatus(); renderRoute(); renderMain(); paintGarlicQueue(); }});
       return;
     }
     if (a === 'showcase-open') { window.VCShowcase?.open(b); return; }

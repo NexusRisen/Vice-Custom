@@ -6,6 +6,7 @@ require_once __DIR__ . '/includes/layout.php';
 $gh = vc_github_releases();
 $discord = vc_discord_stats();
 $garlic = vc_garlic_stats();
+$garlicUi = vc_garlic_ui($garlic);
 $latest = $gh['latest'];
 $version = $latest['version'] ?? VC_FALLBACK_VERSION;
 
@@ -88,20 +89,20 @@ vc_render_head([
 
       <div class="vc-card glow-cyan">
         <span class="vc-pill cyan" style="margin-bottom:12px;">Live Check</span>
-        <h2 style="font-family:'Archivo',sans-serif;font-size:1.6rem;margin:0 0 10px;">GarlicSaves Key Queue</h2>
+        <h2 style="font-family:'Archivo',sans-serif;font-size:1.6rem;margin:0 0 10px;">GarlicSaves Free &amp; Priority Queue</h2>
         <p class="vc-muted" style="font-size:0.92rem;margin:0 0 18px;">
-          Your PS5 only holds its port 1004 handshake open for about 30-60 seconds while waiting for a key. If GarlicSaves' free queue is stacked way up, check back in a few minutes or use a Priority key:
+          Vice Custom uses <strong>GarlicSaves Free by default</strong> and automatically detects the moment GarlicSaves opens or pauses its free queue. If free is closed or busy, you can wait for it to reopen or optionally toggle your own Priority Donor key in 1 click:
         </p>
         <div class="vc-grid-2" style="gap:12px;">
           <div class="vc-stat-tile">
-            <div class="vc-stat-k">Free Queue</div>
-            <div class="vc-stat-v"><?= !empty($garlic['ok']) ? (int)$garlic['free_queued'] : '-' ?></div>
-            <div class="vc-stat-sub">Best when under ~25</div>
+            <div class="vc-stat-k">Free Queue (Default)</div>
+            <div class="vc-stat-v" id="vc-live-free-q" style="<?= $garlicUi['color'] !== '' ? 'color:' . vc_e($garlicUi['color']) . ';' : '' ?>"><?= vc_e($garlicUi['free_value']) ?></div>
+            <div class="vc-stat-sub" id="vc-live-free-sub"><?= vc_e($garlicUi['free_sub']) ?></div>
           </div>
           <div class="vc-stat-tile">
             <div class="vc-stat-k">Workers Online</div>
-            <div class="vc-stat-v vc-text-lagoon"><?= !empty($garlic['ok']) ? (int)$garlic['workers_online'] : '-' ?></div>
-            <div class="vc-stat-sub">Priority queue: <?= !empty($garlic['ok']) ? (int)$garlic['priority_queued'] : '-' ?></div>
+            <div class="vc-stat-v vc-text-lagoon" id="vc-live-workers"><?= vc_e($garlicUi['workers_value']) ?></div>
+            <div class="vc-stat-sub" id="vc-live-prio-sub"><?= vc_e($garlicUi['prio_sub']) ?></div>
           </div>
         </div>
       </div>

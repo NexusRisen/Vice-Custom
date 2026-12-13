@@ -9156,6 +9156,80 @@ p, li, h1, h2, h3, h4, .task, .task-d, .task-t, .vc-boost-d, .wd3-view, .mg3-car
 }
 
 /* Multi-backend & Secondary Failback UI (Sign in & Save Backend) */
+.vc-be-tiers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+.vc-be-tier {
+  padding: 15px 16px;
+  border-radius: 14px;
+  background: rgba(12, 17, 33, 0.84);
+  border: 1px solid rgba(154, 180, 226, 0.22);
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+.vc-be-tier.is-active {
+  background: linear-gradient(135deg, rgba(16, 36, 52, 0.9), rgba(14, 20, 40, 0.92));
+  border-color: rgba(56, 232, 218, 0.58);
+  box-shadow: 0 0 0 1px rgba(56, 232, 218, 0.14);
+}
+.vc-be-tier-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.vc-be-tier-top strong {
+  color: #f4f7ff;
+  font-size: 0.94rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.vc-be-tier-tag {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(62, 232, 139, 0.16);
+  color: #8bf7be;
+  border: 1px solid rgba(62, 232, 139, 0.32);
+}
+.vc-be-tier-tag.is-opt {
+  background: rgba(255, 180, 67, 0.14);
+  color: #ffd58a;
+  border-color: rgba(255, 180, 67, 0.34);
+}
+.vc-be-tier .vc-be-sub {
+  margin: 0;
+  line-height: 1.45;
+}
+.vc-be-tier-act {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 2px;
+}
+.vc-be-tier-now {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #7bf9ee;
+}
+.vc-be-tier-hint {
+  font-size: 0.78rem;
+  color: #8ca4ca;
+}
+.vc-be-badge.is-saved {
+  background: rgba(154, 180, 226, 0.14);
+  color: #c7d8f7;
+  border: 1px solid rgba(154, 180, 226, 0.3);
+}
 .vc-be-keybox {
   margin-top: 16px;
   padding: 16px 18px;

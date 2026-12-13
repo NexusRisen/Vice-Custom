@@ -13,6 +13,7 @@ if (is_file($secretFile)) {
 $gh = vc_github_releases();
 $discord = vc_discord_stats();
 $garlic = vc_garlic_stats();
+$garlicUi = vc_garlic_ui($garlic);
 $relayLive = vc_relay_live_snapshot();
 $scStats = vc_showcase_stats();
 
@@ -310,20 +311,8 @@ vc_render_head([
         </div>
         <div class="vc-stat-tile">
           <div class="vc-stat-k">GarlicSaves · Live</div>
-          <div class="vc-stat-v" style="font-size:1.18rem;padding-top:4px;" id="vc-live-garlic">
-            <?php if (!empty($garlic['ok'])): ?>
-              <?= (int)$garlic['workers_online'] ?> workers &middot; <?= (int)$garlic['queued'] ?> queued
-            <?php else: ?>
-              Own Account + Fallbacks
-            <?php endif; ?>
-          </div>
-          <div class="vc-stat-sub" id="vc-live-garlic-sub">
-            <?php if (!empty($garlic['ok'])): ?>
-              Free Q: <?= (int)$garlic['free_queued'] ?> &middot; Priority Q: <?= (int)$garlic['priority_queued'] ?> &middot; Local PS5 ready
-            <?php else: ?>
-              GarlicSaves &middot; Local PS5 &middot; Backup server
-            <?php endif; ?>
-          </div>
+          <div class="vc-stat-v" style="font-size:1.12rem;padding-top:4px;<?= $garlicUi['color'] !== '' ? 'color:' . vc_e($garlicUi['color']) . ';' : '' ?>" id="vc-live-garlic"><?= vc_e($garlicUi['headline']) ?></div>
+          <div class="vc-stat-sub" id="vc-live-garlic-sub"><?= vc_e($garlicUi['sub']) ?></div>
         </div>
         <div class="vc-stat-tile">
           <div class="vc-stat-k">Signed Builds</div>
@@ -1009,8 +998,8 @@ vc_render_head([
           <p>Yes! Download the <strong>macOS Universal ZIP</strong> (Apple Silicon M1-M4 &amp; Intel, with signed auto-updates) or Apple Silicon <code>.dmg</code>, or the self-contained <strong>Linux x64 / Steam Deck</strong> <code>.tar.gz</code> bundle from <a href="/releases.php">Downloads &amp; Releases</a>. PS5 Wi-Fi transfers and local Xbox/VIctory/Whiplash/JSAV editing work across Windows, macOS, and Linux (Xbox Cloud sync requires Windows' Xbox app).</p>
         </details>
         <details>
-          <summary>How does PS5 save decrypting work, and what if GarlicSaves is busy or down?</summary>
-          <p>Vice Custom connects directly from your computer to <strong>your own GarlicSaves account</strong> (free OAuth sign-in or your $5/mo Priority Donor API key) — your saves never pass through <code>vicecustom.net</code>. Under <strong>Sign in &amp; Save Backend</strong>, you can also configure automatic failback to a <strong>Local Exploited PS5 Worker</strong> (<code>garlic-local-worker.elf</code> on your LAN, ports 9022/9023) or a <strong>Secondary Backup Provider</strong> (any GarlicSaves-compatible server URL), so Vice Custom stays usable even during GarlicSaves outages.</p>
+          <summary>How does PS5 save decrypting work — Free GarlicSaves vs optional Priority?</summary>
+          <p>Vice Custom uses <strong>your own free GarlicSaves account by default</strong> (one-time OAuth sign-in) and connects directly from your computer to <code>garlicsaves.com</code> — your saves never pass through <code>vicecustom.net</code>. Whenever GarlicSaves' free queue is open, free users are ready to go automatically; if GarlicSaves pauses the free queue or gets busy, you can wait for automatic reopen detection or optionally toggle on your own <strong>$5/mo Priority Donor API key</strong> in 1 click (your Free sign-in stays saved so you can switch right back to Free anytime). Under <strong>Sign in &amp; Save Backend</strong>, you can also configure automatic failback to a <strong>Local Exploited PS5 Worker</strong> (<code>garlic-local-worker.elf</code> on your LAN, ports 9022/9023) or a <strong>Secondary Backup Provider</strong>.</p>
         </details>
         <details>
           <summary>Is Vice Custom open source and safe to use?</summary>
