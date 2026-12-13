@@ -1,11 +1,11 @@
 /* Vice Custom - Copyright (C) 2026 NexusRisen - GNU GPL v3 with the additional terms in NOTICE; see LICENSE.
  * NPC Swap UI module (Wardrobe & Gear -> NPC Swap):
- *   1. Primary (Working PS5 & Xbox method via engine/charlooks.py):
- *      Writes NPC face, hair, body, worn outfit (9d26590d), ActiveOutfitSlot pointers, and render cache into
- *      PlayerAppearance for Lucia (513 female fr1 looks) AND Jason (793 male mr1 looks) independently in the same save.
- *      Auto-matches portrait thumbnails & 3D GLB previews from the GTA VI ped catalog by model name.
- *   2. Advanced / Experimental (PlayerPed Model Swap via engine/npcswap.py):
- *      All 2,548 verified GTA VI peds, animals, creatures, cross-body peds, and custom joaat hashes.
+ *   Working PS5 & Xbox NPC Swap via engine/charlooks.py:
+ *     Writes NPC face, hair, matched body skin, worn outfit (9d26590d), ActiveOutfitSlot pointers, render cache,
+ *     and Body Sliders (35 controls) into PlayerAppearance for Lucia (female fr1 looks) AND Jason (male mr1 looks)
+ *     independently in the same save, while keeping PlayerPed vanilla.
+ *     Auto-matches portrait thumbnails & 3D GLB previews from the GTA VI ped catalog (86% coverage).
+ *   Also auto-shows a 1-click PlayerPed recovery banner if an older save contains a broken non-vanilla PlayerPed hash.
  */
 (() => {
   'use strict';
@@ -560,9 +560,9 @@
     const shown = list.slice(0, state.lookLimit);
     const otherHits = q ? otherAll.filter(matchLook) : [];
 
-    // Unified search: when searching, also surface GTA VI peds that aren't in PlayerAppearance
-    // (e.g. Nate Bozer mb1, Francisco Delgado mb1, Raina Koleva fb1, Shanese fo1, Able mo1, Kent Paul, Ghost, animals)
-    let extraPedHtml = '';
+    // When searching for a character that isn't swappable on Lucia (fr1) or Jason (mr1)
+    // (e.g. Nate Bozer mb1, Shanese fo1, animals), explain cleanly in one line without broken cards.
+    let unavailNoteHtml = '';
     if (q && state.catalog?.peds?.length) {
       const lookModels = new Set();
       const lookHashes = new Set();
@@ -584,37 +584,10 @@
         if (p.id && lookHashes.has(p.id.toLowerCase())) return false;
         return matchesTerms(pedTerms, p.label, p.name, p.id, p.body);
       });
-      if (extraPeds.length) {
-        const showExtra = extraPeds.slice(0, 12);
-        extraPedHtml = `<div class="vc-cl-extra">
-          <div class="vc-cl-extra-h">
-            <strong>Not Playable via Retail Save (${extraPeds.length}) — Different Skeleton / Mod Menu Only</strong>
-            <span>These GTA VI characters cannot be swapped via <code>PlayerAppearance</code> (different skeleton like <code>mb1</code>/<code>fb1</code>/<code>fo1</code>/<code>mo1</code>, or no player look kits). Overwriting <code>PlayerPed</code> stops retail PS5/Xbox saves from loading, so they are preview-only here.</span>
-          </div>
-          <div class="vc-npc-grid">${showExtra.map(p => {
-            const b3d = can3d && p.glb
-              ? `<button type="button" class="wd-3d-link is-sm" data-act="m3d" data-kind="ped" data-key="${esc(p.id)}" data-title="${esc(p.label)}" data-sub="${esc(p.name || ('0x' + p.id.toUpperCase()))}" title="View in 3D"><span data-no-i18n>3D</span></button>`
-              : '';
-            return `<div class="vc-npc-card is-unavail">
-              <div class="vc-npc-card-top">
-                ${avatarHtml(p)}
-                <div class="vc-npc-card-txt">
-                  <div class="vc-npc-card-name" data-no-i18n>${esc(p.label)}</div>
-                  <div class="vc-npc-card-code" data-no-i18n>${p.name ? `<code>${esc(p.name)}</code> · ` : ''}<code>0x${esc(p.id.toUpperCase())}</code></div>
-                  <div class="vc-npc-card-tags">
-                    <span class="vc-npc-tag is-err">Mod Menu Only</span>
-                    ${p.body ? `<span class="vc-npc-tag is-soft">${esc(bodyLabel(p.body))}</span>` : `<span class="vc-npc-tag">${esc(catLabel(p.category))}</span>`}
-                  </div>
-                </div>
-              </div>
-              <div class="vc-cl-extra-why">${esc(nonAppearReason(p))}</div>
-              <div class="vc-npc-card-acts">
-                <span class="vc-cl-unavail-lbl">Retail save unsupported</span>
-                ${b3d}
-              </div>
-            </div>`;
-          }).join('')}</div>
-        </div>`;
+      const namedExtra = extraPeds.filter(p => p.category === 'story' || p.body === 'mb1' || p.body === 'fb1' || p.body === 'fo1' || p.body === 'mo1');
+      if (namedExtra.length) {
+        const names = namedExtra.slice(0, 4).map(p => p.body ? `${p.label} (${p.body})` : p.label).join(', ');
+        unavailNoteHtml = `<p class="note vc-cl-unavail-note"><strong>Why isn’t ${esc(names)} listed?</strong> Only NPCs sharing Lucia’s (<code>fr1</code>) or Jason’s (<code>mr1</code>) body skeleton can be swapped on retail PS5 &amp; Xbox saves; different skeletons (like <code>mb1</code>/<code>fb1</code>/<code>fo1</code>/<code>mo1</code>) and cutscene-only peds cannot load via save edits.</p>`;
       }
     }
 
@@ -672,9 +645,9 @@
             </div>
           </div>`;
         }).join('')}</div>`
-      : (!extraPedHtml && !otherSwitchHtml
+      : (!unavailNoteHtml && !otherSwitchHtml
         ? `<p class="note">No ${whoName} looks match “${esc(state.lookQ)}”.${state.genLoading ? ' Loading full NPC look list…' : ''}</p>`
-        : `<p class="note">No ${whoName} (${who === 'jason' ? 'mr1' : 'fr1'}) appearance looks match “${esc(state.lookQ)}” — see the matches below.</p>`);
+        : `<p class="note">No swappable ${whoName} (${who === 'jason' ? 'mr1' : 'fr1'}) looks match “${esc(state.lookQ)}”.</p>`);
 
     const moreHtml = list.length > shown.length
       ? `<div class="vc-npc-more"><button type="button" class="btn small" data-act="npc-look-more">Show more (${list.length - shown.length} remaining)</button></div>`
@@ -682,7 +655,7 @@
 
     const bothHint = draft.lucia && draft.jason
       ? `<div class="vc-cl-both-note">Both <strong>Lucia</strong> and <strong>Jason</strong> have swaps staged — click <strong>Save edits</strong> to apply both to this save!</div>`
-      : `<p class="note"><strong>How it works:</strong> Swaps <strong>Face, Hair &amp; matched Body skin</strong> inside <code>PlayerAppearance</code> (female <code>fr1</code> on Lucia, male <code>mr1</code> on Jason) while keeping <code>PlayerPed</code> vanilla — plus full NPC <strong>Clothes</strong> on looks with verified draw caches (Mandy, Vicki, Sexyy Red, Valentina, Nicole, Niko Bellic &amp; Kodak’s chain; other NPCs keep ${whoName}’s clothes, editable in the Outfit Editor). You can swap <strong>both Lucia and Jason</strong> on the same save. Characters on different skeletons (like <strong>Nate Bozer</strong> <code>mb1</code> or <strong>Shanese</strong> <code>fo1</code>) can be previewed in 3D here, but cannot be played via retail console save edits.</p>`;
+      : `<p class="note"><strong>How it works:</strong> Swaps <strong>Face, Hair &amp; matched Body skin</strong> (female <code>fr1</code> NPCs on Lucia, male <code>mr1</code> NPCs on Jason) — plus full NPC <strong>Clothes</strong> on looks with verified draw caches (Mandy, Vicki, Sexyy Red, Valentina, Nicole, Niko Bellic &amp; Kodak’s chain; other NPCs keep ${whoName}’s clothes, editable in the Outfit Editor). You can swap <strong>both Lucia and Jason</strong> on the same save and customize proportions with <strong>Body Sliders</strong>. <strong>In-game tip:</strong> if you swapped Lucia, load the save as Jason and switch to Lucia (or vice versa); if it doesn’t appear on the first load, load the save a second time.</p>`;
 
     const slidersHtml = renderSlidersSection({charLooks, charLooksDraft, who, whoName});
 
@@ -697,134 +670,28 @@
             ${filters.map(([id, lbl, n]) => `<button type="button" class="chip-btn${flt === id ? ' is-on' : ''}" data-act="npc-look-filter" data-filter="${id}" aria-pressed="${flt === id}">${esc(lbl)} <span class="vc-npc-cnt">${n}</span></button>`).join('')}
           </div>
           <div class="vc-npc-search-wrap">
-            <input type="search" class="vc-npc-search" data-npc-look-search placeholder="Search ${all.length.toLocaleString()} ${whoName} looks or any GTA VI ped (e.g. ${who === 'jason' ? 'Cal, Dre’Quan, Niko, Nate' : 'Vicki, Mandy, Stripper, Shanese'})…" value="${esc(state.lookQ)}" autocomplete="off">
+            <input type="search" class="vc-npc-search" data-npc-look-search placeholder="Search ${all.length.toLocaleString()} swappable ${whoName} looks (e.g. ${who === 'jason' ? 'Cal, Dre’Quan, Niko, Hulk' : 'Vicki, Mandy, Stripper, Valentina'})…" value="${esc(state.lookQ)}" autocomplete="off">
             <span class="vc-npc-showing">${shown.length} of ${list.length}</span>
           </div>
         </div>
         ${otherSwitchHtml}
         ${cardsHtml}
         ${moreHtml}
-        ${extraPedHtml}
+        ${unavailNoteHtml}
       </div>
     </div>`;
-  }
-
-  function renderModelSwapAdvanced({slot, world, draftEdit, can3d, ic}) {
-    const ns = world?.npcswap;
-    curNs = ns || null;
-    const pending = describeEdit(draftEdit);
-    if (!world || !ns || ns.problem) return '';
-
-    const curPed = ns.pedInfo || {id: ns.pedHash, hash: ns.pedUnsigned, name: '', label: 'Unknown Ped 0x' + ns.pedHash.toUpperCase(), category: 'custom', thumb: '', glb: ''};
-    const savedSwap = slot?.applied?.world?.npcswap;
-    const isSavedMatch = !!(pending && savedSwap && JSON.stringify(savedSwap) === JSON.stringify(draftEdit));
-    const syncVal = draftEdit ? (draftEdit.restore ? true : draftEdit.syncSpawn !== false) : state.syncSpawn;
-    const keepVal = (draftEdit && !draftEdit.restore && draftEdit.keepCharacter) || state.keepCharacter || ns.protagonist || 'lucia';
-    const target = keepVal === 'jason' ? 'jason' : 'lucia';
-    const sexNow = activeSex(ns);
-
-    const heroHtml = `<div class="vc-npc-hero">
-      <div class="vc-npc-hero-main">
-        ${avatarHtml(pending ? pending.target : curPed)}
-        <div class="vc-npc-hero-info">
-          <div class="vc-npc-hero-badges">
-            <span class="vc-npc-pill ${ns.isVanilla ? 'is-vanilla' : 'is-swapped'}">${ns.isVanilla ? 'Vanilla PlayerPed' : 'Model Swapped'}</span>
-            ${pending ? `<span class="vc-npc-pill ${isSavedMatch ? 'is-ok' : 'is-pending'}">${isSavedMatch ? 'Swap Saved' : 'Swap Staged'}</span>` : ''}
-          </div>
-          <h3 class="vc-npc-hero-title" data-no-i18n>${esc(pending ? `${curPed.label} → ${pending.target.label}` : curPed.label)}</h3>
-          <div class="vc-npc-meta" data-no-i18n>
-            <span><strong>PlayerPed:</strong> <code>0x${esc(ns.pedHash.toUpperCase())}</code>${curPed.name ? ` · <code>${esc(curPed.name)}</code>` : ''}</span>
-          </div>
-        </div>
-      </div>
-      <div class="vc-npc-hero-acts">
-        <button type="button" class="btn small" data-act="npc-restore" data-who="lucia"${!pending && ns.pedHash === 'd058819f' && ns.synced ? ' disabled' : ''}>Restore Lucia</button>
-        <button type="button" class="btn small" data-act="npc-restore" data-who="jason"${!pending && ns.pedHash === '072b3ff4' && ns.synced ? ' disabled' : ''}>Restore Jason</button>
-        ${pending ? `<button type="button" class="btn small quiet" data-act="npc-clear">Cancel</button>` : ''}
-      </div>
-    </div>`;
-
-    const allPeds = state.catalog?.peds || [];
-    const counts = {featured: 0, all: allPeds.filter(sexOk).length, story: 0, creature: 0, street: 0, animal: 0};
-    for (const p of allPeds) {
-      if (!sexOk(p)) continue;
-      if (p.featured) counts.featured++;
-      if (counts[p.category] !== undefined) counts[p.category]++;
-    }
-    const cats = [
-      ['all', 'All', counts.all],
-      ['story', 'Story Cast', counts.story],
-      ['street', 'Street & Mission', counts.street],
-      ['animal', 'Animals & Wildlife', counts.animal],
-      ['creature', 'Creatures', counts.creature],
-    ];
-    const list = filteredPeds();
-    const shown = list.slice(0, state.limit);
-    const customRes = state.custom.trim() ? resolveLocal(state.custom) : null;
-
-    return `<details class="vc-npc-adv-models" data-npc-adv-models${state.advOpen || pending ? ' open' : ''}>
-      <summary>Advanced: Raw PlayerPed Hash Recovery &amp; Research (Does NOT Load on Retail PS5/Xbox)</summary>
-      <div class="vc-npc-adv-body">
-        <div class="callout danger vc-npc-warn"><p><strong>Confirmed NOT working on retail PS5 &amp; Xbox saves:</strong> Overwriting <code>PlayerPed</code> / <code>LastPlayerCharacter</code> with a non-protagonist hash (such as Nate Bozer <code>0xD915EFA6</code>, animals, or creatures) stops the save from loading in-game. Use <strong>Restore Lucia</strong> or <strong>Restore Jason</strong> below to recover any save with a broken <code>PlayerPed</code> hash. Only the <strong>NPC Swap (<code>PlayerAppearance</code>)</strong> list above works on retail consoles.</p></div>
-        ${heroHtml}
-        <div class="vc-npc-target">
-          <div class="vc-npc-sex" role="group" aria-label="Body type filter">
-            <span class="vc-npc-sex-lbl">Body filter:</span>
-            ${[['f', 'Female'], ['m', 'Male'], ['any', 'Any body']].map(([k, l]) => `<button type="button" class="chip-btn${sexNow === k ? ' is-on' : ''}" data-act="npc-sex" data-sex="${k}" aria-pressed="${sexNow === k}">${l}</button>`).join('')}
-          </div>
-          <label class="vc-npc-radio"><input type="checkbox" data-npc-sync="1"${syncVal ? ' checked' : ''}><span>Sync <code>LastPlayerCharacter</code></span></label>
-        </div>
-        <div class="vc-npc-custom">
-          <div class="vc-npc-custom-bar">
-            <input type="text" class="vc-npc-input" data-npc-custom placeholder="Custom ped name or 8-hex hash (e.g. cs_mandy, crr_alligator_american_m_00, 0x13EE48C8)" value="${esc(state.custom)}" spellcheck="false" autocomplete="off">
-            <button type="button" class="btn small primary" data-act="npc-apply-custom"${!customRes || customRes.error ? ' disabled' : ''}>Use custom model</button>
-          </div>
-          ${customHintHtml(state.custom)}
-        </div>
-        <div class="vc-npc-catalog">
-          <div class="vc-npc-toolbar">
-            <div class="vc-npc-cats" role="tablist" aria-label="Model categories">
-              ${cats.map(([id, lbl, n]) => `<button type="button" class="chip-btn${state.cat === id ? ' is-on' : ''}" data-act="npc-cat" data-cat="${id}" aria-pressed="${state.cat === id}">${esc(lbl)} <span class="vc-npc-cnt">${n}</span></button>`).join('')}
-            </div>
-            <div class="vc-npc-search-wrap">
-              <input type="search" class="vc-npc-search" data-npc-search placeholder="Search ${allPeds.length.toLocaleString()} peds, animals, hashes…" value="${esc(state.q)}" autocomplete="off">
-              <span class="vc-npc-showing">${shown.length} of ${list.length}</span>
-            </div>
-          </div>
-          ${shown.length ? `<div class="vc-npc-grid">${shown.map(p => {
-            const isStaged = pending?.target?.id === p.id;
-            const isCur = !pending && ns.pedHash === p.id;
-            const b3d = can3d && p.glb ? `<button type="button" class="wd-3d-link is-sm" data-act="m3d" data-kind="ped" data-key="${esc(p.id)}" data-title="${esc(p.label)}" data-sub="${esc(p.name || ('0x' + p.id.toUpperCase()))}" title="View in 3D"><span data-no-i18n>3D</span></button>` : '';
-            return `<div class="vc-npc-card${isStaged ? ' is-staged' : isCur ? ' is-cur' : ''}">
-              <div class="vc-npc-card-top">
-                ${avatarHtml(p)}
-                <div class="vc-npc-card-txt">
-                  <div class="vc-npc-card-name" data-no-i18n>${esc(p.label)}</div>
-                  <div class="vc-npc-card-code" data-no-i18n>${p.name ? `<code>${esc(p.name)}</code> · ` : ''}<code>0x${esc(p.id.toUpperCase())}</code></div>
-                  <div class="vc-npc-card-tags"><span class="vc-npc-tag">${esc(catLabel(p.category))}</span>${p.body ? `<span class="vc-npc-tag is-soft">${esc(bodyLabel(p.body))}</span>` : ''}</div>
-                </div>
-              </div>
-              <div class="vc-npc-card-acts">
-                <button type="button" class="btn small${isStaged ? ' primary' : ''}" data-act="npc-pick" data-model="${esc(p.name || p.id)}">${isStaged ? 'Selected' : isCur ? 'Current' : 'Set PlayerPed'}</button>
-                ${b3d}
-              </div>
-            </div>`;
-          }).join('')}</div>` : `<p class="note">No ped models match “${esc(state.q)}”.</p>`}
-          ${list.length > shown.length ? `<div class="vc-npc-more"><button type="button" class="btn small" data-act="npc-more">Show more (${list.length - shown.length} remaining)</button></div>` : ''}
-        </div>
-      </div>
-    </details>`;
   }
 
   function render({slot, world, charLooks, charLooksDraft, draftEdit, can3d, ic}) {
     const ns = world?.npcswap;
-    const nonVanillaBanner = ns && !ns.problem && !ns.isVanilla && !draftEdit?.restore
+    const recoveryBanner = ns && !ns.problem && !ns.isVanilla && !draftEdit?.restore
       ? `<div class="callout danger vc-npc-warn"><p><strong>Broken PlayerPed model swap detected (<code>${esc(ns.pedInfo?.name || ('0x' + (ns.pedHash || '').toUpperCase()))}</code>):</strong> Retail PS5/Xbox saves will not load with a non-protagonist <code>PlayerPed</code> hash. Click below to restore <code>PlayerPed</code> to Jason or Lucia and recover this save:</p><div class="row"><button type="button" class="btn small primary" data-act="npc-restore" data-who="lucia">Restore PlayerPed to Lucia</button><button type="button" class="btn small primary" data-act="npc-restore" data-who="jason">Restore PlayerPed to Jason</button></div></div>`
-      : '';
+      : draftEdit?.restore
+        ? `<div class="vc-cl-both-note"><span>Staged recovery: <strong>Restore PlayerPed to ${draftEdit.restore === 'jason' ? 'Jason' : 'Lucia'}</strong> — click <strong>Save edits</strong> to repair this save.</span> <button type="button" class="btn small quiet" data-act="npc-clear">Cancel</button></div>`
+        : '';
     return `<div class="group vc-npc-wrap">
-      ${nonVanillaBanner}
+      ${recoveryBanner}
       ${renderLooksSection({charLooks, charLooksDraft, world, draftEdit, can3d, ic})}
-      ${renderModelSwapAdvanced({slot, world, draftEdit, can3d, ic})}
     </div>`;
   }
 

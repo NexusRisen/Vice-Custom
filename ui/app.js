@@ -7211,7 +7211,7 @@
     const d = draftOf(s.file);
     const can3d = !!(S.models3d?.six?.on);
     if (!window.VCNpcSwap) return '<div class="group"><p class="note">NPC Swap module didn’t load. Reload the page and try again.</p></div>';
-    return wd3Intro('user', 'Swap Lucia (female looks) and Jason (male looks) independently on the same save using the working PS5 & Xbox PlayerAppearance method — plus 2,500+ peds & animals in Advanced.')
+    return wd3Intro('user', 'Swap Lucia (female looks) and Jason (male looks) independently on the same save with matched body skin, Body Sliders, and 3D previews.')
       + window.VCNpcSwap.render({slot: s, world: S.world[s.file], charLooks: S.items[s.file]?.charLooks, charLooksDraft: d.charLooks, draftEdit: d.world?.npcswap, can3d, ic});
   }
   function panelWardrobe(s) {
