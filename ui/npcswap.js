@@ -407,7 +407,7 @@
 
     const bothHint = draft.lucia && draft.jason
       ? `<div class="vc-cl-both-note">Both <strong>Lucia</strong> and <strong>Jason</strong> have swaps staged — click <strong>Save edits</strong> to apply both to this save!</div>`
-      : `<p class="note"><strong>How it works:</strong> Uses the working <code>PlayerAppearance</code> look + worn outfit + render-cache method (same body frame: female <code>fr1</code> on Lucia, male <code>mr1</code> on Jason). You can swap <strong>both Lucia and Jason</strong> on the same save — pick ${whoName}’s look here, then click ${otherName} above to swap them too!</p>`;
+      : `<p class="note"><strong>How it works:</strong> Writes the NPC’s look, worn outfit, and render cache into <code>PlayerAppearance</code> (female <code>fr1</code> on Lucia, male <code>mr1</code> on Jason) while keeping <code>PlayerPed</code> vanilla. You can swap <strong>both Lucia and Jason</strong> on the same save — pick ${whoName}’s look here, then click ${otherName} above! <strong>In-game tip:</strong> if you swapped Lucia, load the save as Jason and switch to Lucia (or vice versa); if it doesn’t appear on the first load, load the save a second time.</p>`;
 
     return `<div class="vc-cl-wrap">
       ${dualHtml}
@@ -537,7 +537,12 @@
   }
 
   function render({slot, world, charLooks, charLooksDraft, draftEdit, can3d, ic}) {
+    const ns = world?.npcswap;
+    const nonVanillaBanner = ns && !ns.problem && !ns.isVanilla && !draftEdit?.restore
+      ? `<div class="callout warn vc-npc-warn"><p><strong>Leftover PlayerPed model swap detected (<code>${esc(ns.pedInfo?.name || ('0x' + (ns.pedHash || '').toUpperCase()))}</code>):</strong> Working NPC Swap requires <code>PlayerPed</code> to stay vanilla <code>player_lucia</code> or <code>player_jason</code>. Click below to restore it before saving:</p><div class="row"><button type="button" class="btn small primary" data-act="npc-restore" data-who="lucia">Restore PlayerPed to Lucia</button><button type="button" class="btn small" data-act="npc-restore" data-who="jason">Restore PlayerPed to Jason</button></div></div>`
+      : '';
     return `<div class="group vc-npc-wrap">
+      ${nonVanillaBanner}
       ${renderLooksSection({charLooks, charLooksDraft, can3d, ic})}
       ${renderModelSwapAdvanced({slot, world, draftEdit, can3d, ic})}
     </div>`;

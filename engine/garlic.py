@@ -504,6 +504,11 @@ class Garlic:
             self.limited_until = time.monotonic() + (RATE_WINDOW if wait is None else wait)
             raise RateLimited(status, wait)
         if status == 401 or status == 403 and _json_object(body):
+            # A 403 saying the free queue is closed or on cooldown is a queue gate, NOT a broken/revoked sign-in key
+            if status == 403:
+                low = body.decode('utf-8', 'ignore').lower()
+                if any(k in low for k in ('free_queue', 'free queue', 'queue_closed', 'queue closed', 'cooldown', 'priority only', 'priority_only')):
+                    raise Unavailable(status)
             self.refused_key = self.key
             raise KeyDisabled(status)
         if status == 400:
@@ -577,25 +582,40 @@ class Garlic:
             spm = round(_flt(st.get('spm')), 1)
             ppr_op = next((x for x in (raw.get('op_stats') or []) if isinstance(x, dict) and x.get('operation') == 'ppr_derive'), {})
             ppr_done = _int(ppr_op.get('done'))
+            free_closed = bool(raw.get('free_queue_closed'))
+            free_cooldown = bool(raw.get('free_queue_cooldown'))
+            free_reopen = _int(raw.get('free_queue_reopen_in'))
             ppr_fail = _int(ppr_op.get('failed'))
             ppr_total = _int(ppr_op.get('total'))
             ppr_active = max(0, ppr_total - ppr_done - ppr_fail) if ppr_total else free_q
             ppr_rate = str(ppr_op.get('rate') or '')
-            est_wait = 0 if free_q == 0 else (round(free_q / (spm / 60.0)) if spm > 0 else None)
+            total_ahead = free_q + prio_q
             prio_est_wait = 0 if prio_q == 0 else round(prio_q / max(spm / 60.0, 1.0 / 20.0))
             active_workers = workers if workers > 0 else (free_run + prio_run)
             if active_workers <= 0 and spm <= 0:
                 level = 'offline'
                 prio_level = 'offline'
+                est_wait = None
             else:
-                level = 'ready' if free_q <= 5 else 'busy' if free_q <= 25 else 'overloaded'
                 prio_level = 'ready' if prio_q <= 5 else 'busy' if prio_q <= 15 else 'overloaded'
-            can_key = (active_workers > 0 or spm > 0) and (free_q <= 5 or (est_wait is not None and est_wait < 25))
+                if free_closed:
+                    level = 'closed'
+                    est_wait = None
+                elif free_cooldown:
+                    level = 'cooldown'
+                    est_wait = free_reopen if free_reopen > 0 else None
+                else:
+                    est_wait = 0 if total_ahead == 0 else (round(total_ahead / (spm / 60.0)) if spm > 0 else None)
+                    level = 'ready' if total_ahead <= 5 else 'busy' if total_ahead <= 25 else 'overloaded'
+            can_key = (active_workers > 0 or spm > 0) and not free_closed and not free_cooldown and (total_ahead <= 5 or (est_wait is not None and est_wait < 25))
             data = {
                 'ok': True,
                 'queued': queued,
                 'freeQueued': free_q,
                 'freeRunning': free_run,
+                'freeQueueClosed': free_closed,
+                'freeQueueCooldown': free_cooldown,
+                'freeQueueReopenIn': free_reopen,
                 'priorityQueued': prio_q,
                 'priorityRunning': prio_run,
                 'workersOnline': workers,

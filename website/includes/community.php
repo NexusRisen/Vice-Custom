@@ -71,10 +71,17 @@ function vc_garlic_stats(): array
             return null;
         }
         $freeQ = isset($d['free_queued']) ? (int)$d['free_queued'] : (int)($d['queued'] ?? 0);
+        $freeClosed = !empty($d['free_queue_closed']);
+        $freeCooldown = !empty($d['free_queue_cooldown']);
+        $freeReopen = (int)($d['free_queue_reopen_in'] ?? 0);
         $workers = (int)($d['workers_online'] ?? 0);
         $status = 'fast';
         if ($workers <= 0) {
             $status = 'offline';
+        } elseif ($freeClosed) {
+            $status = 'closed';
+        } elseif ($freeCooldown) {
+            $status = 'cooldown';
         } elseif ($freeQ > 60) {
             $status = 'busy';
         } elseif ($freeQ > 15) {
@@ -84,6 +91,9 @@ function vc_garlic_stats(): array
             'ok' => true,
             'queued' => (int)($d['queued'] ?? $freeQ),
             'free_queued' => $freeQ,
+            'free_queue_closed' => $freeClosed,
+            'free_queue_cooldown' => $freeCooldown,
+            'free_queue_reopen_in' => $freeReopen,
             'priority_queued' => (int)($d['priority_queued'] ?? 0),
             'workers_online' => $workers,
             'online_now' => (int)($d['online_now'] ?? 0),

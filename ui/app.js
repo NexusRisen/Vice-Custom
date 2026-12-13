@@ -2870,11 +2870,26 @@
   function gqPillHTML() {
     const q = GQ.data;
     if (!q?.ok) return '';
-    const dot = q.level === 'ready' ? 'ok' : q.level === 'busy' ? 'wait' : 'bad';
-    const label = q.level === 'ready' ? `GarlicSaves Ready · ${nf.format(q.freeQueued)} queued`
+    const isDonor = S.state?.garlic?.signedIn && S.state?.garlic?.authKind === 'apikey';
+    if (isDonor) {
+      const lvl = q.priorityLevel || (q.workersOnline <= 0 ? 'offline' : q.priorityQueued <= 5 ? 'ready' : 'busy');
+      const dot = lvl === 'ready' ? 'ok' : lvl === 'busy' ? 'wait' : 'bad';
+      const label = lvl === 'offline' ? 'GarlicSaves Offline · 0 workers'
+        : q.priorityQueued === 0 ? `Priority Queue: Clear · ${nf.format(q.workersOnline)} workers`
+        : `Priority Queue: ${nf.format(q.priorityQueued)} · ${nf.format(q.workersOnline)} workers`;
+      return `<button type="button" class="pill vc-gq-pill vc-gq--${esc(lvl)}" data-act="gq-refresh" title="Live GarlicSaves Priority queue (click to refresh)"><span class="dot ${dot}"></span><span data-no-i18n>${esc(label)}</span></button>`;
+    }
+    const closed = !!(q.freeQueueClosed || q.level === 'closed');
+    const cooldown = !closed && !!(q.freeQueueCooldown || q.level === 'cooldown');
+    const cssLvl = closed ? 'offline' : cooldown ? 'busy' : q.level;
+    const dot = cssLvl === 'ready' ? 'ok' : cssLvl === 'busy' ? 'wait' : 'bad';
+    const totalQ = Number(q.freeQueued || 0) + Number(q.priorityQueued || 0);
+    const label = closed ? `Free Queue Closed · Priority Only`
+      : cooldown ? `Free Queue Cooldown${q.freeQueueReopenIn > 0 ? ` (${gqFmtWait(q.freeQueueReopenIn)})` : ''}`
+      : q.level === 'ready' ? `GarlicSaves Ready · ${nf.format(totalQ)} queued`
       : q.level === 'offline' ? `GarlicSaves Offline · 0 workers`
-      : `GarlicSaves Queue: ${nf.format(q.freeQueued)} · ${nf.format(q.workersOnline)} workers`;
-    return `<button type="button" class="pill vc-gq-pill vc-gq--${esc(q.level)}" data-act="gq-refresh" title="Live GarlicSaves ppr_derive queue (click to refresh)"><span class="dot ${dot}"></span><span data-no-i18n>${esc(label)}</span></button>`;
+      : `GarlicSaves Queue: ${nf.format(q.freeQueued)} free · ${nf.format(q.priorityQueued)} prio`;
+    return `<button type="button" class="pill vc-gq-pill vc-gq--${esc(cssLvl)}" data-act="gq-refresh" title="Live GarlicSaves queue status (click to refresh)"><span class="dot ${dot}"></span><span data-no-i18n>${esc(label)}</span></button>`;
   }
   function garlicQueueHTML() {
     const q = GQ.data;
@@ -2887,35 +2902,54 @@
     if (!q.ok) {
       return `<div class="vc-gq-card vc-gq--offline"><div class="vc-gq-head"><div class="vc-gq-title"><span class="dot bad"></span><strong>GarlicSaves <code>ppr_derive</code> Queue</strong></div><button type="button" class="btn small" data-act="gq-refresh" ${GQ.busy ? 'disabled' : ''}>${ic('refresh')}Retry</button></div><p class="vc-gq-verdict">Couldn’t read live queue stats right now.${hasAlt ? ' Your configured failback backend is ready if GarlicSaves is unreachable.' : ''}</p></div>`;
     }
-    const dot = q.level === 'ready' ? 'ok' : q.level === 'busy' ? 'wait' : 'bad';
-    const badge = isDonor ? 'Priority Donor Key' : q.level === 'ready' ? 'Ready for PS5' : q.level === 'busy' ? 'Moderate Wait' : q.level === 'offline' ? 'No Workers Online' : 'Queue Backed Up';
+    const closed = !!(q.freeQueueClosed || q.level === 'closed');
+    const cooldown = !closed && !!(q.freeQueueCooldown || q.level === 'cooldown');
+    const prioLvl = q.priorityLevel || (q.workersOnline <= 0 ? 'offline' : q.priorityQueued <= 5 ? 'ready' : 'busy');
+    const cssLvl = isDonor ? prioLvl : closed ? 'offline' : cooldown ? 'busy' : q.level;
+    const dot = cssLvl === 'ready' ? 'ok' : cssLvl === 'busy' ? 'wait' : 'bad';
+    const badge = isDonor ? 'Priority Donor Key'
+      : closed ? 'Free Queue Closed'
+      : cooldown ? 'Free Queue Cooldown'
+      : q.level === 'ready' ? 'Ready for PS5'
+      : q.level === 'busy' ? 'Moderate Wait'
+      : q.level === 'offline' ? 'No Workers Online'
+      : 'Queue Backed Up';
     const fbNote = hasAlt ? ' Automatic failback backend is armed.' : '';
     const verdict = isDonor
-      ? `Your GarlicSaves Priority Donor API key skips the ${nf.format(q.freeQueued)}-job free queue (${nf.format(q.priorityQueued)} priority queued across ${nf.format(q.workersOnline)} workers).${fbNote}`
+      ? `Your GarlicSaves Priority Donor API key is active (${nf.format(q.priorityQueued)} priority queued across ${nf.format(q.workersOnline)} workers${closed ? '; free queue is currently closed to non-priority accounts' : ''}).${fbNote}`
+      : closed
+      ? `GarlicSaves has closed the free queue right now (Priority accounts only). Free accounts cannot submit jobs until GarlicSaves reopens it.${hasAlt ? ' Vice Custom will automatically fail over to your configured backup backend.' : ' Use a $5/mo GarlicSaves Priority Donor key, a Local Exploited PS5, or a Secondary Backup Provider on the Sign in step.'}`
+      : cooldown
+      ? `GarlicSaves’ free queue is currently on cooldown${q.freeQueueReopenIn > 0 ? ` (reopens in ${gqFmtWait(q.freeQueueReopenIn)})` : ''}. Free accounts cannot submit jobs until it reopens.${fbNote}`
       : q.level === 'ready'
-      ? `Queue is clear — PS5 transfer keys should answer right away.${fbNote}`
+      ? `Free queue is open and clear — PS5 transfer keys should answer right away.${fbNote}`
       : q.level === 'busy'
-      ? `Moderate queue (${nf.format(q.freeQueued)} waiting on ${nf.format(q.workersOnline)} workers). Vice Custom stays connected while your ppr_derive job clears the queue.${fbNote}`
+      ? `Moderate wait (${nf.format(q.freeQueued)} free · ${nf.format(q.priorityQueued)} priority ahead across ${nf.format(q.workersOnline)} workers). Vice Custom stays connected while your ppr_derive job clears the queue.${fbNote}`
       : q.level === 'offline'
       ? `No GarlicSaves key workers are online right now.${hasAlt ? ' Vice Custom will automatically fail over to your configured backup backend.' : ' Configure a Local Exploited PS5 or Secondary Backup Provider on the Sign in step to keep working during outages.'}`
-      : `Heavy queue (${nf.format(q.freeQueued)} waiting · ${q.pprPerMin}/min incoming vs ${q.spm}/min cleared).${hasAlt ? ' Automatic failback backend is armed if GarlicSaves times out.' : ' Tip: use a $5 GarlicSaves Priority Donor key, Local Exploited PS5, or Secondary Backup Provider on the Sign in step.'}`;
-    return `<section class="vc-gq-card vc-gq--${esc(q.level)}" aria-label="Live GarlicSaves ppr_derive queue">
+      : `Heavy queue (${nf.format(q.freeQueued)} free · ${nf.format(q.priorityQueued)} priority · ${q.pprPerMin}/min incoming vs ${q.spm}/min cleared).${hasAlt ? ' Automatic failback backend is armed if GarlicSaves times out.' : ' Tip: use a $5 GarlicSaves Priority Donor key, Local Exploited PS5, or Secondary Backup Provider on the Sign in step.'}`;
+    const freeStatVal = closed ? (isDonor ? 'Closed (bypassed)' : 'Closed') : cooldown ? 'Cooldown' : nf.format(q.freeQueued);
+    const waitStatVal = isDonor ? gqFmtWait(q.priorityEstWaitSec)
+      : closed ? 'Priority Only'
+      : cooldown ? (q.freeQueueReopenIn > 0 ? `Reopens ${gqFmtWait(q.freeQueueReopenIn)}` : 'Paused')
+      : gqFmtWait(q.estWaitSec);
+    return `<section class="vc-gq-card vc-gq--${esc(cssLvl)}" aria-label="Live GarlicSaves ppr_derive queue">
       <div class="vc-gq-head">
         <div class="vc-gq-title">
           <span class="dot ${dot}"></span>
           <strong>GarlicSaves <code>ppr_derive</code> Queue</strong>
-          <span class="vc-gq-badge vc-gq-badge--${esc(q.level)}">${esc(badge)}</span>
+          <span class="vc-gq-badge vc-gq-badge--${esc(cssLvl)}">${esc(badge)}</span>
         </div>
         <div class="row">
-          ${!hasAlt && q.level !== 'ready' ? `<button type="button" class="btn small quiet" data-act="go" data-view="signin">Configure Failback</button>` : ''}
+          ${!isDonor && !hasAlt && cssLvl !== 'ready' ? `<button type="button" class="btn small quiet" data-act="go" data-view="signin">Sign in / Failback</button>` : ''}
           <button type="button" class="btn small vc-gq-btn" data-act="gq-refresh" ${GQ.busy ? 'disabled' : ''}>${ic(GQ.busy ? 'spinner' : 'refresh')}Refresh</button>
         </div>
       </div>
       <div class="vc-gq-grid">
-        <div class="vc-gq-stat"><span class="vc-gq-k">Free Queue</span><strong class="vc-gq-v" data-no-i18n>${nf.format(q.freeQueued)}</strong><span class="vc-gq-m" data-no-i18n>${nf.format(q.priorityQueued)} priority · ${nf.format(q.freeRunning)} running</span></div>
+        <div class="vc-gq-stat"><span class="vc-gq-k">Free Queue</span><strong class="vc-gq-v" data-no-i18n>${esc(freeStatVal)}</strong><span class="vc-gq-m" data-no-i18n>${nf.format(q.priorityQueued)} priority · ${nf.format(q.freeRunning + q.priorityRunning)} running</span></div>
         <div class="vc-gq-stat"><span class="vc-gq-k">Workers Online</span><strong class="vc-gq-v" data-no-i18n>${nf.format(q.workersOnline)}</strong><span class="vc-gq-m" data-no-i18n>${nf.format(q.onlineNow)} users online</span></div>
         <div class="vc-gq-stat"><span class="vc-gq-k">ppr_derive Load</span><strong class="vc-gq-v" data-no-i18n>${esc(String(q.pprPerMin))}/min</strong><span class="vc-gq-m" data-no-i18n>${esc(q.pprRate || '-')} success · ${nf.format(q.pprActive)} active</span></div>
-        <div class="vc-gq-stat"><span class="vc-gq-k">Throughput / Wait</span><strong class="vc-gq-v" data-no-i18n>${esc(gqFmtWait(q.estWaitSec))}</strong><span class="vc-gq-m" data-no-i18n>${esc(String(q.spm))}/min cleared</span></div>
+        <div class="vc-gq-stat"><span class="vc-gq-k">${isDonor ? 'Priority Wait' : 'Free Queue Wait'}</span><strong class="vc-gq-v" data-no-i18n>${esc(waitStatVal)}</strong><span class="vc-gq-m" data-no-i18n>${esc(String(q.spm))}/min cleared</span></div>
       </div>
       <p class="vc-gq-verdict">${esc(verdict)}</p>
     </section>`;

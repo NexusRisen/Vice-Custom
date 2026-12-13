@@ -467,7 +467,7 @@
           }
           if (liveGarlicSubEl && d.garlic && d.garlic.ok) {
             const pq = Number(d.garlic.priority_queued ?? 0);
-            const fq = Number(d.garlic.free_queued ?? d.garlic.queued ?? 0);
+            const fq = d.garlic.free_queue_closed ? 'Closed' : d.garlic.free_queue_cooldown ? 'Cooldown' : Number(d.garlic.free_queued ?? d.garlic.queued ?? 0);
             liveGarlicSubEl.textContent = 'Free Q: ' + fq + ' · Priority Q: ' + pq + ' · Local PS5 ready';
           }
         })
