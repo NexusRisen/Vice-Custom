@@ -364,6 +364,10 @@ import barber as BB
 import barberdata as BD
 import charlookscache as CC
 import charlooksdata as C
+try:
+    import charlookseth as ETH
+except ImportError:
+    ETH = None
 import charlooksnpc as NPC
 import charlooksworn as CW
 import featurelib as fl
@@ -614,9 +618,17 @@ def _unpack(s):
 
 def _npc():
     for pid, model, who, kind, name, n, face, hair, body, outfit in NPC.LOOKS:
+        fc = _unpack(face)
+        bd = _unpack(body)
+        skin_matched = False
+        if kind == 'people' and not bd and ETH is not None:
+            pair = ETH.skin_for_face(who, fc)
+            if pair:
+                bd = [[pair[0], BASE], [pair[1], BASE]]
+                skin_matched = True
         yield {'id': pid, 'model': model, 'who': who, 'fit': 'fr1' if who == 'lucia' else 'mr1', 'name': name, 'about': '',
-               'src': 'gen', 'gen': True, 'kind': kind, 'outfits': n, 'face': _unpack(face), 'hair': _unpack(hair),
-               'body': _unpack(body), 'outfit': _unpack(outfit)}
+               'src': 'gen', 'gen': True, 'kind': kind, 'outfits': n, 'face': fc, 'hair': _unpack(hair),
+               'body': bd, 'outfit': _unpack(outfit), **({'skinMatched': True} if skin_matched else {})}
 
 
 def worn_candidates(p):
@@ -1791,6 +1803,7 @@ def _short(p):
     kits = [k for k in p['outfit'] if k[1] in OUTFIT_STATES]
     return {'id': p['id'], 'name': p['name'], 'model': p['model'], 'src': 'gen', 'gen': True, 'kind': p['kind'],
             'faceOnly': bool(p.get('faceOnly')), 'tested': proven(p), **({'skinUnsure': True} if skin_unsure(p) else {}),
+            **({'skinMatched': True} if p.get('skinMatched') else {}),
             'kits': {g: len(p[g]) for g in GROUPS}, 'parts': [g for g in GROUPS if p.get(g)],
             'outfit': {'kits': ' '.join(k if s == BASE else '%s.%s' % (k, s) for k, s in kits), 'label': 'cbe62f7c',
                        'flag': 0, 'allowUnwritten': True} if kits else None,
@@ -1869,9 +1882,10 @@ def read(b, lazy=False):
                                     'left': [k for k in p['outfit'] if k[1] not in OUTFIT_STATES],
                                     'npcOnly': npc_only(who, kits),
                                     'confirmed': bool(p.get('confirmed')), 'tested': proven(p), 'note': p.get('note'),
-                                    'parts': [g for g in PARTS if p.get(g)],
+                                    'parts': [g for g in PARTS if p.get(g) and (g != 'outfit' or p.get('cw') or p.get('pieces'))],
                                     'gen': bool(p.get('gen')), 'kind': p.get('kind') or 'cast',
                                     'faceOnly': bool(p.get('faceOnly')),
+                                    **({'whole': True} if p.get('whole') else {}),
                                     **({'skinUnsure': True} if skin_unsure(p) else {}),
                                     **({'fromSave': True} if p.get('community') else {}), **pieces_entry(p)}, p))
     try:

@@ -33,19 +33,25 @@ CHARACTERS_URL = 'https://six.mics.dev/explorer/data/characters.json'
 USER_AGENT = 'ViceCustom (+https://github.com/NexusRisen/Vice-Custom)'
 
 SKIP_SUBSTRINGS = (
-    '_head_', '_hair', '_beard', '_brows', '_lashes', '_full', '_lod', '_eyes', '_teeth', '_nm', '_diff',
-    '_cull', '_alt', '_main', '_base', '_top', '_bottom', '_filler', '_details', '_mr1_', '_fr1_', '_mb1_',
-    '_fb1_', '_mo1_', '_fo1_', '_mk1_', '_fk1_', '_dmg_', '_hi', '.awc', '.y', '.rpf', 'garment_', '_anim',
-    '_clip', '_cam', '_cut', '_audio', '_sfx', '_vfx', '_ptfx', '_tex', '_mat', '_skel', '_cloth', '_bound',
+    '_head_', '_hair', '_beard', '_brows', '_lashes', '_lod', '_eyes', '_teeth', '_nm', '_diff',
+    '_alt', '_main', '_base', '_top', '_bottom', '_filler', '_details', '_mr1_', '_fr1_', '_mb1_',
+    '_fb1_', '_mo1_', '_fo1_', '_mk1_', '_fk1_', '_dmg_', '.awc', '.y', '.rpf', 'garment_', '_anim',
+    '_clip', '_cut', '_audio', '_sfx', '_vfx', '_ptfx', '_tex', '_skel', '_cloth', '_bound',
     '_col', '_phys', '_mcs', '_rsc', '_seq', '_scene', '_dlg', '_speech', '_vo_', '_fur_', '_body_', '_eye_',
-    '_feather_', '_tongue_', '_tail', '_gill_', '_costume_', '_harness_', '_cape_', '_rope', '_chest', '_ears',
+    '_feather_', '_tongue_', '_tail', '_gill_', '_costume_', '_harness_', '_cape_', '_rope', '_ears',
     '_neck', '_sight_', '_bumper_', '_mudguard_', '_sign_', '_bonfire_', '_fire_', '_branch_', '_prop_',
     '_int_', '_ext_', '_slod', '_children', '_siren_', '_mount_', '_pack', '_bag', '_shirt', '_pants',
-    '_shoes', '_jacket', '_skirt', '_dress', '_hat', '_shades', '_watch', '_ring', '_belt', '_vest', '_glove',
+    '_shoes', '_jacket', '_skirt', '_dress', '_hat', '_shades', '_ring', '_belt', '_vest', '_glove',
     '_boot', '_mask', '_helmet', '_badge', '_holster', '_piercing', '_wing', '_beak', '_claw', '_fin',
     '_horn', '_antler', '_mane', '_hoof', '_paw', '_shell', '_scale', '_saddle', '_collar', '_leash',
     '_corpse', '_roadkill', '_carcass', '_dead', '_skeleton', '_skull', '_meat', '_blood', '_wound',
-    'cs_ex', 'cs_intro', 'cs_outro', 'cs_test', 'cs_cam', 'cs_prop', 'cs_veh', 'cs_wep',
+    'cs_ex', 'cs_intro', 'cs_outro', 'cs_test', 'cs_prop', 'cs_veh', 'cs_wep',
+)
+# Token-bounded exclusions so names like cs_hitman, cs_cameron, cs_camila_fuentes, cs_mia_caminos,
+# cs_lorena_caminos, cs_chester, cs_chester_fuller, cs_cullen, cs_mam_matthews, cs_mattia, cs_watchdealer
+# are never falsely dropped while *_cam, *_full, *_hi, *_mat, *_watch asset meshes stay excluded.
+SKIP_TOKEN_RE = re.compile(
+    r'(?:_(?:cam|camera|chest|full|cull|hi|mat|material|watch)(?:_|\d|$)|^cs_cam(?:_|\d|$))'
 )
 
 EXCLUDED_EXACT = frozenset({
@@ -64,7 +70,7 @@ FEATURED_ORDER = (
     'cs_vicki', 'cs_mandy', 'cs_valentina', 'cs_cal', 'cs_raul', 'cs_brian_heder',
     'cs_boobie_ike', 'cs_drequan', 'cs_nastydimez_baelux', 'cs_nastydimez_roxyrashad',
     'cs_andy', 'cs_nicole', 'cs_wyman', 'cs_kent_paul', 'cs_cesar_navarro', 'cs_petra_navarro',
-    'cs_danny', 'cs_iris', 'cs_evelyn', 'cs_shanese', 'cs_ghost', 'cs_ricky_diaz',
+    'cs_danny', 'cs_iris', 'cs_evelyn', 'cs_shanese', 'cs_nate_bozer', 'cs_hitman', 'cs_ghost', 'cs_ricky_diaz',
     'cs_lori_heder', 'cs_donnie', 'cs_kordell_grant', 'cs_pete_galecki', 'cs_hammerlady',
     'cs_firewitch', 'cs_merman', 'cs_dj_tipdollaz',
     'sc_alien', 'sc_boss_demon', 'sc_exploder_demon', 'sc_fast_demon', 'sc_slow_demon',
@@ -82,6 +88,9 @@ CUSTOM_LABELS = {
     'cs_lucia': 'Lucia (Cutscene Ped)',
     'cs_jason': 'Jason (Cutscene Ped)',
     'cs_drequan': "Dre'Quan",
+    'cs_hitman': 'Niko Bellic (Hitman)',
+    'cs_nate_bozer': 'Nate Bozer',
+    'cs_watchdealer': 'Watch Dealer',
     'cs_nastydimez_baelux': 'Bae-Luxe (Real Dimez)',
     'cs_nastydimez_roxyrashad': 'Roxy Rashad (Real Dimez)',
     'cs_rafanavarro': 'Rafa Navarro',
@@ -296,13 +305,17 @@ def build(hash_db: Path, chars_models: list):
             return
         cur = entries.get(hx)
         if cur:
-            # Upgrade art/body/cat priority if missing
-            if not cur['glb'] and glb:
-                cur['glb'], cur['size'] = glb, size
-            if not cur['thumb'] and thumb:
-                cur['thumb'] = thumb
-            if not cur['body'] and body:
-                cur['body'] = body
+            # Upgrade art/body/name if missing
+            if not cur['n'] and low:
+                cur['n'] = low
+                if label and cur['l'].startswith('Street Ped'):
+                    cur['l'] = label
+            if not cur['g'] and glb:
+                cur['g'], cur['sz'] = glb, size
+            if not cur['t'] and thumb:
+                cur['t'] = thumb
+            if not cur['b'] and body:
+                cur['b'] = body
             return
         entries[hx] = {
             'h': hx,
@@ -334,14 +347,25 @@ def build(hash_db: Path, chars_models: list):
          six_complete.get('cs_jason', {}).get('thumb', ''),
          six_complete.get('cs_jason', {}).get('size', 0), 'hashdb')
 
+    def _head_for(nm: str):
+        if nm in six_heads:
+            return six_heads[nm]
+        parts = nm.split('_')
+        if len(parts) >= 3:
+            pref = '_'.join(parts[:2])
+            if pref in six_heads:
+                return six_heads[pref]
+        return None
+
     def _art_for_story(nm: str, hx: str):
+        hd = _head_for(nm)
+        h_body = hd['body'] if hd else ''
         if nm in six_complete:
             c = six_complete[nm]
-            body = six_heads.get(nm, {}).get('body', '')
-            return body, c['glb'], c['thumb'], c['size'], c['pretty']
+            return h_body, c['glb'], c['thumb'], c['size'], c['pretty']
         if hx in six_street:
             s = six_street[hx]
-            body = six_heads.get(nm, {}).get('body', '')
+            body = h_body
             if not body:
                 pl = s['pretty'].lower()
                 if 'woman' in pl:
@@ -349,12 +373,7 @@ def build(hash_db: Path, chars_models: list):
                 elif 'man' in pl:
                     body = 'mr1'
             return body, s['glb'], s['thumb'], s['size'], ''
-        if nm in six_heads:
-            hd = six_heads[nm]
-            return hd['body'], hd['glb'], hd['thumb'], hd['size'], ''
-        parts = nm.split('_')
-        if len(parts) >= 3 and '_'.join(parts[:2]) in six_heads:
-            hd = six_heads['_'.join(parts[:2])]
+        if hd:
             return hd['body'], hd['glb'], hd['thumb'], hd['size'], ''
         return '', '', '', 0, ''
 
@@ -387,7 +406,7 @@ def build(hash_db: Path, chars_models: list):
                          sinfo['glb'], sinfo['thumb'], sinfo['size'], 'hashdb+six')
                     continue
 
-                if any(x in low for x in SKIP_SUBSTRINGS):
+                if any(x in low for x in SKIP_SUBSTRINGS) or SKIP_TOKEN_RE.search(low):
                     continue
 
                 # Story cast cs_*
@@ -398,9 +417,9 @@ def build(hash_db: Path, chars_models: list):
                     _put(low, cat, lbl, body, glb, thumb, sz, 'hashdb+six' if glb else 'hashdb')
                 # Unique story peds u_m_* / u_f_*
                 elif re.match(r'^u_[mf]_[a-z]_[a-z0-9_]+$', low):
-                    body = 'fr1' if low.startswith('u_f_') else 'mr1'
-                    _, glb, thumb, sz, _ = _art_for_story(low, hx)
-                    _put(low, 'story', _human_story_label(low), body, glb, thumb, sz, 'hashdb')
+                    art_body, glb, thumb, sz, _ = _art_for_story(low, hx)
+                    body = art_body or ('fr1' if low.startswith('u_f_') else 'mr1')
+                    _put(low, 'story', _human_story_label(low), body, glb, thumb, sz, 'hashdb+six' if glb else 'hashdb')
                 # Wildlife & animals cr*_[mf]_NN
                 elif re.match(r'^cr[a-z]_[a-z0-9_]+_[mf]_\d\d$', low):
                     c = six_complete.get(low) or {}
@@ -432,6 +451,67 @@ def build(hash_db: Path, chars_models: list):
             grp = ANIMAL_GROUP.get(nm[:3], 'animal')
             _put(nm, 'animal', _human_animal_label(nm, c['pretty']), grp,
                  c['glb'], c['thumb'], c['size'], 'six')
+
+    # 3.5. Cross-index working PlayerAppearance looks (engine/charlooks.py) so every named & hex ped model
+    # used by NPC Swap carries its real model name, clean label, and six.mics.dev portrait/3D GLB.
+    eng_dir = str(ROOT / 'engine')
+    if eng_dir not in sys.path:
+        sys.path.insert(0, eng_dir)
+    try:
+        import charlooks as CL
+        cl_presets = list(CL.PRESETS.items())
+    except Exception:
+        cl_presets = []
+    for (who, pid), p in cl_presets:
+        if pid == 'own' or p.get('src') == 'story':
+            continue
+        model = (p.get('model') or '').strip().lower()
+        if not model:
+            continue
+        fit = 'fr1' if who == 'lucia' else 'mr1'
+        pname = (p.get('name') or '').strip()
+        if re.fullmatch(r'0x[0-9a-f]{8}', model):
+            hx = model[2:]
+            if hx == '00000000' or _is_excluded('', pname):
+                continue
+            s = six_street.get(hx)
+            if not s or _is_excluded('', s.get('pretty') or ''):
+                continue
+            if hx in entries:
+                cur = entries[hx]
+                if not cur['g'] and s['glb']:
+                    cur['g'], cur['sz'] = s['glb'], s['size']
+                if not cur['t'] and s['thumb']:
+                    cur['t'] = s['thumb']
+                if not cur['b']:
+                    cur['b'] = fit
+                if not cur['n'] and pname and cur['l'].startswith('Street Ped'):
+                    cur['l'] = f'{pname} · 0x{hx.upper()}'
+            else:
+                entries[hx] = {
+                    'h': hx,
+                    'n': '',
+                    'l': f'{pname} · 0x{hx.upper()}' if pname else f'Street Ped · 0x{hx.upper()}',
+                    'c': 'street',
+                    'b': fit,
+                    'g': s['glb'],
+                    't': s['thumb'],
+                    'sz': s['size'],
+                    's': 'charlooks+six',
+                }
+        elif re.match(r'^[a-z][a-z0-9_]{1,79}$', model):
+            if _is_excluded(model, pname):
+                continue
+            hx = f'{joaat(model):08x}'
+            art_body, glb, thumb, sz, pretty = _art_for_story(model, hx)
+            body = art_body or fit
+            cat = 'protagonist' if model in ('player_lucia', 'player_jason', 'player_story000_00', 'player_story000_01', 'cs_lucia', 'cs_jason') else (
+                'story' if (model.startswith(('cs_', 'u_')) or p.get('kind') == 'cast') else 'street'
+            )
+            lbl = CUSTOM_LABELS.get(model) or pname or pretty or (
+                _human_story_label(model) if cat == 'story' else _human_street_label(model)
+            )
+            _put(model, cat, lbl, body, glb, thumb, sz, 'charlooks+six' if glb else 'charlooks')
 
     # 4. Add remaining adult Street people from six.mics.dev (hash-only GTA VI street peds with portraits & 3D models)
     for hx, s in sorted(six_street.items()):

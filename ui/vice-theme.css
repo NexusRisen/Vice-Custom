@@ -9564,6 +9564,73 @@ details.vc-npc-mode[open] > summary { margin-bottom: 8px; }
   color: #7bf9ee;
   border: 1px solid rgba(38, 230, 216, 0.42);
 }
+.vc-npc-tag.is-body {
+  background: rgba(114, 152, 255, 0.14);
+  color: #bcd2ff;
+  border: 1px solid rgba(114, 152, 255, 0.34);
+}
+.vc-npc-tag.is-clothes {
+  background: rgba(255, 79, 154, 0.18);
+  color: #ff9ec8;
+  border: 1px solid rgba(255, 79, 154, 0.45);
+}
+.vc-npc-tag.is-warn {
+  background: rgba(255, 184, 77, 0.16);
+  color: #ffd080;
+  border: 1px solid rgba(255, 184, 77, 0.42);
+}
+.vc-cl-subnote {
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: #9bb2d4;
+}
+.vc-cl-clothes-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(154, 180, 226, 0.14);
+}
+.vc-cl-other-hit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: rgba(38, 230, 216, 0.1);
+  border: 1px solid rgba(38, 230, 216, 0.32);
+  font-size: 0.84rem;
+  color: #c8f9f3;
+}
+.vc-cl-extra {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px dashed rgba(255, 184, 77, 0.34);
+  display: grid;
+  gap: 10px;
+}
+.vc-cl-extra-h {
+  display: grid;
+  gap: 3px;
+}
+.vc-cl-extra-h strong {
+  font-size: 0.9rem;
+  color: #ffd080;
+}
+.vc-cl-extra-h span {
+  font-size: 0.8rem;
+  color: #a8bddf;
+  line-height: 1.4;
+}
+.vc-cl-extra-why {
+  font-size: 0.76rem;
+  line-height: 1.35;
+  color: #98aecf;
+}
 .vc-npc-adv-models {
   margin-top: 8px;
   padding: 14px 16px;

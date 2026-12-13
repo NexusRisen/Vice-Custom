@@ -81,6 +81,36 @@ class CatalogIntegrity(unittest.TestCase):
         for gtav in ('cs_lamardavis_02', 'ig_stevehains', 'player_zero', 's_m_y_cop_01'):
             self.assertNotIn(gtav, D.BY_NAME)
 
+    def test_nate_bozer_restored_story_peds_and_stripper_art(self):
+        # Nate Bozer (mb1 skeleton) + other non-fr1/mr1 characters carry exact body fit and art
+        nate = D.BY_NAME.get('cs_nate_bozer')
+        self.assertIsNotNone(nate)
+        self.assertEqual(nate[0], 'd915efa6')
+        self.assertEqual(nate[4], 'mb1')
+        self.assertTrue(nate[5].startswith('street_peds/'))
+        self.assertTrue(nate[6].startswith('thumbs_hq/'))
+        self.assertTrue(nate[8])
+        for nm, fit in (
+            ('cs_francisco_delgado', 'mb1'),
+            ('cs_raina_koleva', 'fb1'),
+            ('cs_shanese', 'fo1'),
+            ('u_m_m_tower_able_00', 'mo1'),
+        ):
+            self.assertIn(nm, D.BY_NAME)
+            self.assertEqual(D.BY_NAME[nm][4], fit)
+        # Restored story peds previously dropped by broad substring skips
+        for nm in (
+            'cs_hitman', 'cs_cameron', 'cs_camila_fuentes', 'cs_mia_caminos', 'cs_lorena_caminos',
+            'cs_chester', 'cs_chester_fuller', 'cs_cullen', 'cs_mam_matthews', 'cs_mattia', 'cs_watchdealer',
+        ):
+            self.assertIn(nm, D.BY_NAME, f'Missing restored story ped {nm}')
+        # Ambient charlooks model cross-indexed with portrait & 3D GLB
+        strip = D.BY_NAME.get('s_f_x_pg_stripclubdancers_00')
+        self.assertIsNotNone(strip)
+        self.assertEqual(strip[0], '77958696')
+        self.assertTrue(strip[5].startswith('street_peds/'))
+        self.assertTrue(strip[6].startswith('thumbs_hq/'))
+
 
 class ReadAndResolve(unittest.TestCase):
     def test_read_vanilla_lucia_and_jason(self):

@@ -1,5 +1,6 @@
 # Vice Custom - Copyright (C) 2026 NexusRisen - GNU GPL v3 with the additional terms in NOTICE; see LICENSE.
 """End-to-end verification of ported Character Looks / working NPC Swap (Lucia + Jason in one save)."""
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -9,6 +10,7 @@ sys.path.insert(0, str(ROOT / 'engine'))
 sys.path.insert(0, str(ROOT / 'tests'))
 
 import charlooks as L
+import featurelib as fl
 import outfits as O
 import savedit
 import synth
@@ -22,7 +24,7 @@ SAVED = 0xe251a9c6
 
 
 def _cache():
-    return [{'$0x36646bf7': {'$data': '0x00000000'}} for _ in range(23)]
+    return [json.loads(L.EMPTY_ENTRY) for _ in range(23)]
 
 
 def _synthetic_save():
@@ -60,6 +62,16 @@ class CharLooksPortTests(unittest.TestCase):
         self.assertIn(('lucia', 'own'), L.PRESETS)
         self.assertIn(('jason', 'own'), L.PRESETS)
 
+        # Only looks with verified outfit draw-cache/pieces report 'outfit' in read().parts
+        rd = L.read(_synthetic_save(), lazy=True)
+        lucia_outfit = {e['id'] for e in rd['presets']['lucia'] if 'outfit' in (e.get('parts') or [])}
+        jason_outfit = ({e['id'] for e in rd['presets']['jason'] if 'outfit' in (e.get('parts') or [])}
+                        | {e['id'] for e in gen['jason'] if 'outfit' in (e.get('parts') or [])})
+        self.assertEqual(lucia_outfit, {'mandy', 'vicki', 'tal_sr', 'valentina', 'nicole'})
+        self.assertEqual(jason_outfit, {'hitman', 'tal_kb'})
+        niko = next(e for e in rd['presets']['jason'] if e['id'] == 'hitman')
+        self.assertTrue(niko.get('whole'))
+
     def test_swap_both_lucia_and_jason_in_same_save_and_restore(self):
         b = _synthetic_save()
         before = L.read(b, lazy=True)
@@ -94,6 +106,74 @@ class CharLooksPortTests(unittest.TestCase):
         final = L.read(restored, lazy=True)
         self.assertEqual(final['characters']['lucia']['now'], 'own')
         self.assertEqual(final['characters']['jason']['now'], 'own')
+
+    def test_ambient_people_looks_matched_body_skin_and_stripper_apply(self):
+        ppl = [p for (_, _), p in L.PRESETS.items() if p.get('kind') == 'people']
+        self.assertGreaterEqual(len(ppl), 1000)
+        for p in ppl:
+            self.assertEqual(len(p['body']), 2, f"Missing matched body skin for {p['id']}")
+            for k, _ in p['body']:
+                self.assertIn(k, L.ALL_CACHE, f"Body kit {k} missing from ALL_CACHE")
+                self.assertIn(L.ROLES.get(k), ('hands', 'feet'))
+
+        strip = L.PRESETS[('lucia', 's_f_x_pg_stripclubdancers_00')]
+        self.assertEqual(strip['body'], [['d16402d4', '44e21c90'], ['19c25032', '44e21c90']])
+        self.assertTrue(strip.get('skinMatched'))
+        self.assertTrue(L.skin_unsure(strip))
+        gen_entry = next(e for e in L.generated()['lucia'] if e['id'] == 's_f_x_pg_stripclubdancers_00')
+        self.assertEqual(gen_entry['parts'], ['face', 'hair', 'body'])
+
+        b = _synthetic_save()
+        out, log = savedit.apply(b, {
+            'charLooks': {
+                'experimental': True,
+                'lucia': {'preset': 's_f_x_pg_stripclubdancers_00', 'parts': ['face', 'hair', 'body']},
+            }
+        })
+        self.assertTrue(log[0]['cache'])
+        self.assertNotIn('cacheSkipped', log[0])
+        self.assertEqual(L.read(out, lazy=True)['characters']['lucia']['now'], 's_f_x_pg_stripclubdancers_00')
+
+        t = fl.Save(out).text(L.LOOKS)
+        rec_kits = {k for _, _, ks in L.records(t, 'lucia') for k, _ in ks}
+        st = L.worn_state(t, 'lucia')
+        worn_kits = {k for k, _ in st['kits'][1]}
+        cache_kits = {L._kitid(e) for e in st['cache'][1]}
+        for kit in ('d16402d4', '19c25032'):
+            self.assertIn(kit, rec_kits)
+            self.assertIn(kit, worn_kits)
+            self.assertIn(kit, cache_kits)
+        self.assertIn('6223edff', cache_kits)
+
+        # Idempotent re-apply
+        out2, log2 = savedit.apply(out, {
+            'charLooks': {
+                'experimental': True,
+                'lucia': {'preset': 's_f_x_pg_stripclubdancers_00', 'parts': ['face', 'hair', 'body']},
+            }
+        })
+        self.assertEqual(log2, [])
+        self.assertEqual(out2, out)
+
+        # ownSkin keeps Lucia's original body skin while keeping the NPC head/hair
+        out_own, _ = savedit.apply(b, {
+            'charLooks': {
+                'experimental': True,
+                'lucia': {'preset': 's_f_x_pg_stripclubdancers_00', 'parts': ['face', 'hair', 'body'], 'ownSkin': True},
+            }
+        })
+        st_own = L.worn_state(fl.Save(out_own).text(L.LOOKS), 'lucia')
+        self.assertNotIn('d16402d4', {k for k, _ in st_own['kits'][1]})
+        self.assertNotIn('19c25032', {k for k, _ in st_own['kits'][1]})
+
+        # Restore removes the ambient body skin cleanly
+        restored, _ = savedit.apply(out, {
+            'charLooks': {'experimental': True, 'lucia': {'preset': 'own', 'parts': ['face', 'hair', 'body']}}
+        })
+        self.assertEqual(L.read(restored, lazy=True)['characters']['lucia']['now'], 'own')
+        st_r = L.worn_state(fl.Save(restored).text(L.LOOKS), 'lucia')
+        self.assertNotIn('d16402d4', {k for k, _ in st_r['kits'][1]})
+        self.assertNotIn('d16402d4', {L._kitid(e) for e in st_r['cache'][1]})
 
 
 if __name__ == '__main__':

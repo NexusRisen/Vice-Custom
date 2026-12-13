@@ -16,6 +16,35 @@
   const BLOCKED = new Set(['cs_null', 'cs_kat_baby', 'cs_kats_kid', 'cs_baby', 'cs_kid', 'cs_child']);
   const PAGE_STEP = 60;
   const PART_LABELS = {face: 'Face', hair: 'Hair', body: 'Body', outfit: 'Outfit'};
+  const SEARCH_ALIASES = {
+    stripper: ['strip club', 'stripclub'],
+    strippers: ['strip club', 'stripclub'],
+    hulk: ['kyle_monster', 'farm monster'],
+    niko: ['niko', 'hitman'],
+    kodak: ['kodak', 'tal_kb'],
+    sexy: ['sexyy', 'tal_sr'],
+    sexyy: ['sexyy', 'tal_sr'],
+    cop: ['police', 'sheriff', 'deputy', 'polcc', 'swat'],
+    cops: ['police', 'sheriff', 'deputy', 'polcc', 'swat'],
+  };
+
+  function queryTerms(q) {
+    const clean = String(q || '').trim().toLowerCase();
+    if (!clean) return [];
+    const terms = [clean];
+    for (const [alias, extra] of Object.entries(SEARCH_ALIASES)) {
+      if (clean === alias || clean.includes(alias)) {
+        for (const t of extra) if (!terms.includes(t)) terms.push(t);
+      }
+    }
+    return terms;
+  }
+
+  function matchesTerms(terms, ...fields) {
+    if (!terms.length) return true;
+    const hay = fields.filter(Boolean).join(' ').toLowerCase();
+    return terms.some(t => hay.includes(t));
+  }
 
   const state = {
     // Working Character Looks (charlooks.py)
@@ -148,10 +177,10 @@
     for (const p of gen) {
       if (!seen.has(p.id)) { seen.add(p.id); merged.push(p); }
     }
-    // Sort: Proven on PS5/Xbox first, then Story Cast (non-gen), then generated
+    // Sort: Proven on PS5/Xbox first, then Player Confirmed, then Story Cast (non-gen), then generated
     merged.sort((a, b) => {
-      const ap = a.tested ? 0 : !a.gen ? 1 : a.kind === 'cast' ? 2 : 3;
-      const bp = b.tested ? 0 : !b.gen ? 1 : b.kind === 'cast' ? 2 : 3;
+      const ap = a.tested ? 0 : a.playerConfirmed ? 1 : !a.gen ? 2 : a.kind === 'cast' ? 3 : 4;
+      const bp = b.tested ? 0 : b.playerConfirmed ? 1 : !b.gen ? 2 : b.kind === 'cast' ? 3 : 4;
       if (ap !== bp) return ap - bp;
       return String(a.name || a.id).localeCompare(String(b.name || b.id));
     });
@@ -166,8 +195,26 @@
 
   function matchPedArt(modelName) {
     if (!modelName) return null;
-    const low = String(modelName).toLowerCase();
-    return state.byName.get(low) || null;
+    const low = String(modelName).trim().toLowerCase();
+    const byN = state.byName.get(low);
+    if (byN) return byN;
+    const mh = HEX_RE.exec(low);
+    if (mh) {
+      const byH = state.byHash.get(mh[1].toLowerCase());
+      if (byH) return byH;
+    }
+    if (!low.startsWith('0x')) {
+      const byJ = state.byHash.get(hex8(joaat(low)));
+      if (byJ) return byJ;
+    }
+    if (low.startsWith('cs_')) {
+      const parts = low.split('_');
+      if (parts.length >= 3) {
+        const byP = state.byName.get(parts.slice(0, 2).join('_'));
+        if (byP) return byP;
+      }
+    }
+    return null;
   }
 
   function catLabel(cat) {
@@ -176,7 +223,23 @@
 
   function bodyLabel(b) {
     if (!b) return '';
-    return {fr1: 'Female (fr1)', mr1: 'Male (mr1)', fb1: 'Female (fb1)', mb1: 'Male (mb1)', fo1: 'Female (fo1)', mo1: 'Male (mo1)', creature: 'Special'}[b] || b;
+    return {
+      fr1: 'Female (fr1)', mr1: 'Male (mr1)',
+      fb1: 'Female Heavy (fb1)', mb1: 'Male Heavy (mb1)',
+      fo1: 'Female Older (fo1)', mo1: 'Male Older (mo1)',
+      creature: 'Special',
+    }[b] || b;
+  }
+
+  function nonAppearReason(p) {
+    const b = (p?.body || '').toLowerCase();
+    if (b === 'mb1' || b === 'fb1' || b === 'mo1' || b === 'fo1') {
+      return `Different skeleton (${b}) — not compatible with Lucia/Jason fr1/mr1 look swap; uses PlayerPed swap`;
+    }
+    if (p?.category === 'animal' || p?.category === 'creature') {
+      return 'Non-human rig — uses PlayerPed model swap';
+    }
+    return 'No PlayerAppearance look kits in GTA VI data — uses PlayerPed model swap';
   }
 
   function describeEdit(edit) {
@@ -273,7 +336,7 @@
     return p?.name || nowId;
   }
 
-  function renderLooksSection({charLooks, charLooksDraft, can3d, ic}) {
+  function renderLooksSection({charLooks, charLooksDraft, world, draftEdit, can3d, ic}) {
     if (!charLooks) {
       return `<div class="vc-cl-wrap"><p class="note">Loading Lucia &amp; Jason appearance data…</p></div>`;
     }
@@ -282,10 +345,13 @@
     }
 
     const who = state.lookWho === 'jason' ? 'jason' : 'lucia';
+    const otherWho = who === 'jason' ? 'lucia' : 'jason';
     const whoName = who === 'jason' ? 'Jason' : 'Lucia';
     const otherName = who === 'jason' ? 'Lucia' : 'Jason';
     const chars = charLooks.characters || {};
     const draft = charLooksDraft || {};
+    const pendingModel = describeEdit(draftEdit);
+    const ns = world?.npcswap;
 
     // Dual Protagonist Summary Cards (Lucia AND Jason can BOTH be swapped in the same save!)
     const dualHtml = `<div class="vc-cl-dual" role="tablist" aria-label="Choose protagonist to swap">
@@ -327,16 +393,26 @@
     if (activePick && activePreset && activePreset.id !== 'own') {
       const availParts = (activePreset.parts || ['face', 'hair', 'body']).filter(p => PART_LABELS[p]);
       const chosenParts = Array.isArray(activePick.parts) ? activePick.parts : availParts;
+      const hasOutfitPart = availParts.includes('outfit') || !!activePreset.whole;
+      const outfitLabel = activePreset.pieces ? (activePreset.pieces.label || 'Accessory') : PART_LABELS.outfit;
+      const bodyNote = activePreset.skinMatched
+        ? `<div class="vc-cl-subnote">Matched body skin (upper &amp; lower body) is included so head and body skin tones match — tick <strong>Keep ${whoName}’s own skin</strong> or untick <strong>Body</strong> to keep ${whoName}’s original skin.</div>`
+        : '';
+      const clothesNote = !hasOutfitPart
+        ? `<div class="vc-cl-subnote vc-cl-clothes-bar"><span><strong>Clothes:</strong> ${whoName}’s own outfit stays on (GTA VI only renders NPC-only garments when exact draw-cache entries exist, such as Mandy, Vicki, Sexyy Red, Valentina, Nicole, and Niko Bellic).</span><button type="button" class="btn small quiet" data-act="wd-sub" data-sub="editor">Dress in Outfit Editor</button></div>`
+        : (activePreset.pieces?.rest ? `<div class="vc-cl-subnote vc-cl-clothes-bar"><span>${esc(activePreset.pieces.rest)}</span><button type="button" class="btn small quiet" data-act="wd-sub" data-sub="editor">Dress in Outfit Editor</button></div>` : '');
       stagedBar = `<div class="vc-cl-staged">
         <div class="vc-cl-staged-h">
-          <span>Staged for <strong>${whoName}</strong>: <strong data-no-i18n>${esc(activePreset.name)}</strong>${activePreset.tested ? ' <span class="vc-npc-pill is-ok">Proven on PS5/Xbox</span>' : ''}</span>
+          <span>Staged for <strong>${whoName}</strong>: <strong data-no-i18n>${esc(activePreset.name)}</strong>${activePreset.tested ? ' <span class="vc-npc-pill is-ok">Proven on PS5/Xbox</span>' : activePreset.playerConfirmed ? ` <span class="vc-npc-pill is-ok">${esc(activePreset.playerConfirmed.label || 'Confirmed by players')}</span>` : ''}</span>
           <button type="button" class="btn small quiet" data-act="npc-look-clear" data-who="${who}">Clear</button>
         </div>
         ${availParts.length > 1 && !activePreset.whole ? `<div class="vc-cl-parts">
           <span class="vc-cl-parts-lbl">Parts to swap:</span>
-          ${availParts.map(pt => `<label class="vc-cl-chk"><input type="checkbox" data-npc-look-part="${pt}" data-who="${who}"${chosenParts.includes(pt) ? ' checked' : ''}><span>${PART_LABELS[pt]}</span></label>`).join('')}
+          ${availParts.map(pt => `<label class="vc-cl-chk"><input type="checkbox" data-npc-look-part="${pt}" data-who="${who}"${chosenParts.includes(pt) ? ' checked' : ''}><span>${pt === 'outfit' ? esc(outfitLabel) : PART_LABELS[pt]}</span></label>`).join('')}
           ${activePreset.skinUnsure ? `<label class="vc-cl-chk"><input type="checkbox" data-npc-look-skin="1" data-who="${who}"${activePick.ownSkin ? ' checked' : ''}><span>Keep ${whoName}’s own skin</span></label>` : ''}
         </div>` : ''}
+        ${bodyNote}
+        ${clothesNote}
       </div>`;
     } else if (activePick?.preset === 'own') {
       stagedBar = `<div class="vc-cl-staged">
@@ -348,24 +424,94 @@
     }
 
     const all = allLooksFor(charLooks, who);
-    const provenCount = all.filter(p => p.tested).length;
+    const otherAll = allLooksFor(charLooks, otherWho);
+    const provenCount = all.filter(p => p.tested || p.playerConfirmed).length;
     const castCount = all.filter(p => !p.gen || p.kind === 'cast').length;
+    const clothesCount = all.filter(p => (p.parts || []).includes('outfit') || p.whole).length;
     const q = state.lookQ.trim().toLowerCase();
+    const qTerms = queryTerms(q);
     const flt = state.lookFilter;
+    const matchLook = p => matchesTerms(qTerms, p.name, p.id, p.model);
     const list = all.filter(p => {
-      if (flt === 'proven' && !p.tested) return false;
+      if (flt === 'proven' && !p.tested && !p.playerConfirmed) return false;
       if (flt === 'cast' && p.gen && p.kind !== 'cast') return false;
+      if (flt === 'clothes' && !(p.parts || []).includes('outfit') && !p.whole) return false;
       if (!q) return true;
-      return (p.name || '').toLowerCase().includes(q)
-        || (p.id || '').toLowerCase().includes(q)
-        || (p.model || '').toLowerCase().includes(q);
+      return matchLook(p);
     });
     const shown = list.slice(0, state.lookLimit);
+    const otherHits = q ? otherAll.filter(matchLook) : [];
+
+    // Unified search: when searching, also surface GTA VI peds that aren't in PlayerAppearance
+    // (e.g. Nate Bozer mb1, Francisco Delgado mb1, Raina Koleva fb1, Shanese fo1, Able mo1, Kent Paul, Ghost, animals)
+    let extraPedHtml = '';
+    if (q && state.catalog?.peds?.length) {
+      const lookModels = new Set();
+      const lookHashes = new Set();
+      for (const arr of [all, otherAll]) {
+        for (const p of arr) {
+          const m = (p.model || '').trim().toLowerCase();
+          if (!m) continue;
+          lookModels.add(m);
+          const mh = HEX_RE.exec(m);
+          if (mh) lookHashes.add(mh[1].toLowerCase());
+          else lookHashes.add(hex8(joaat(m)));
+        }
+      }
+      const qHex = q.replace(/^0x/, '');
+      const pedTerms = qHex !== q ? [...qTerms, qHex] : qTerms;
+      const extraPeds = state.catalog.peds.filter(p => {
+        if (p.category === 'protagonist') return false;
+        if (p.name && lookModels.has(p.name.toLowerCase())) return false;
+        if (p.id && lookHashes.has(p.id.toLowerCase())) return false;
+        return matchesTerms(pedTerms, p.label, p.name, p.id, p.body);
+      });
+      if (extraPeds.length) {
+        const showExtra = extraPeds.slice(0, 12);
+        extraPedHtml = `<div class="vc-cl-extra">
+          <div class="vc-cl-extra-h">
+            <strong>Full-Model Ped Matches (${extraPeds.length}) — PlayerPed Swap (Experimental)</strong>
+            <span>Characters with a different body skeleton (like <code>mb1</code>/<code>fb1</code>/<code>fo1</code>/<code>mo1</code>) or without <code>PlayerAppearance</code> kits swap via <code>PlayerPed</code> instead of Lucia/Jason looks.</span>
+          </div>
+          <div class="vc-npc-grid">${showExtra.map(p => {
+            const isStaged = pendingModel?.target?.id === p.id;
+            const isCur = !pendingModel && ns?.pedHash === p.id;
+            const b3d = can3d && p.glb
+              ? `<button type="button" class="wd-3d-link is-sm" data-act="m3d" data-kind="ped" data-key="${esc(p.id)}" data-title="${esc(p.label)}" data-sub="${esc(p.name || ('0x' + p.id.toUpperCase()))}" title="View in 3D"><span data-no-i18n>3D</span></button>`
+              : '';
+            return `<div class="vc-npc-card${isStaged ? ' is-staged' : isCur ? ' is-cur' : ''}">
+              <div class="vc-npc-card-top">
+                ${avatarHtml(p)}
+                <div class="vc-npc-card-txt">
+                  <div class="vc-npc-card-name" data-no-i18n>${esc(p.label)}</div>
+                  <div class="vc-npc-card-code" data-no-i18n>${p.name ? `<code>${esc(p.name)}</code> · ` : ''}<code>0x${esc(p.id.toUpperCase())}</code></div>
+                  <div class="vc-npc-card-tags">
+                    <span class="vc-npc-tag is-warn">PlayerPed Swap</span>
+                    ${p.body ? `<span class="vc-npc-tag is-soft">${esc(bodyLabel(p.body))}</span>` : `<span class="vc-npc-tag">${esc(catLabel(p.category))}</span>`}
+                  </div>
+                </div>
+              </div>
+              <div class="vc-cl-extra-why">${esc(nonAppearReason(p))}</div>
+              <div class="vc-npc-card-acts">
+                <button type="button" class="btn small${isStaged ? ' primary' : ''}" data-act="npc-pick" data-model="${esc(p.name || p.id)}">${isStaged ? 'Selected' : isCur ? 'Current' : 'Set PlayerPed'}</button>
+                ${b3d}
+              </div>
+            </div>`;
+          }).join('')}</div>
+          ${extraPeds.length > showExtra.length ? `<p class="note">Showing first ${showExtra.length} of ${extraPeds.length} matches — open <strong>Advanced: Player Model Swap</strong> below to browse all ${extraPeds.length}.</p>` : ''}
+        </div>`;
+      }
+    }
+
+    const otherSwitchHtml = otherHits.length
+      ? `<div class="vc-cl-other-hit"><span>Found <strong>${otherHits.length}</strong> ${otherName} look${otherHits.length === 1 ? '' : 's'} matching “${esc(state.lookQ)}”.</span><button type="button" class="btn small quiet" data-act="npc-look-who" data-who="${otherWho}">Switch to ${otherName}</button></div>`
+      : '';
 
     const filters = [
       ['all', `All ${whoName} Looks`, all.length],
-      ...(provenCount ? [['proven', 'Proven on PS5/Xbox', provenCount]] : []),
+      ...(provenCount ? [['proven', 'Confirmed on PS5/Xbox', provenCount]] : []),
       ['cast', 'Story Cast', castCount],
+      ...(clothesCount ? [['clothes', 'Includes Clothes', clothesCount]] : []),
     ];
 
     const cardsHtml = shown.length
@@ -373,14 +519,25 @@
           const isStaged = activePick?.preset === p.id;
           const isNow = !activePick && chars[who]?.now === p.id;
           const art = matchPedArt(p.model);
+          const pParts = p.parts || [];
+          const hasBody = !p.faceOnly && pParts.includes('body');
+          const hasOutfit = pParts.includes('outfit') || !!p.whole;
           const b3d = can3d && art?.glb
             ? `<button type="button" class="wd-3d-link is-sm" data-act="m3d" data-kind="ped" data-key="${esc(art.id)}" data-title="${esc(p.name)}" data-sub="${esc(p.model || p.id)}" title="View in 3D"><span data-no-i18n>3D</span></button>`
             : '';
           const statusTag = p.tested
             ? '<span class="vc-npc-tag is-proven">Proven on PS5/Xbox</span>'
-            : (!p.gen || p.kind === 'cast')
-              ? '<span class="vc-npc-tag is-soft">Story Cast</span>'
-              : '<span class="vc-npc-tag">GTA VI Ped</span>';
+            : p.playerConfirmed
+              ? `<span class="vc-npc-tag is-proven">${esc(p.playerConfirmed.label || 'Confirmed by players')}</span>`
+              : (!p.gen || p.kind === 'cast')
+                ? '<span class="vc-npc-tag is-soft">Story Cast</span>'
+                : '<span class="vc-npc-tag">GTA VI Ped</span>';
+          const partTag = hasBody
+            ? '<span class="vc-npc-tag is-body">Face · Hair · Body</span>'
+            : '<span class="vc-npc-tag">Face &amp; hair</span>';
+          const clothesTag = hasOutfit
+            ? `<span class="vc-npc-tag is-clothes">${p.pieces ? '+ Chain' : '+ Clothes'}</span>`
+            : '';
           return `<div class="vc-npc-card${isStaged ? ' is-staged' : isNow ? ' is-cur' : ''}">
             <div class="vc-npc-card-top">
               ${avatarHtml(art, p.name)}
@@ -389,7 +546,8 @@
                 <div class="vc-npc-card-code" data-no-i18n><code>${esc(p.model || p.id)}</code></div>
                 <div class="vc-npc-card-tags">
                   ${statusTag}
-                  ${p.faceOnly ? '<span class="vc-npc-tag">Face &amp; hair</span>' : ''}
+                  ${partTag}
+                  ${clothesTag}
                 </div>
               </div>
             </div>
@@ -399,7 +557,9 @@
             </div>
           </div>`;
         }).join('')}</div>`
-      : `<p class="note">No ${whoName} looks match “${esc(state.lookQ)}”.${state.genLoading ? ' Loading full NPC look list…' : ''}</p>`;
+      : (!extraPedHtml && !otherSwitchHtml
+        ? `<p class="note">No ${whoName} looks match “${esc(state.lookQ)}”.${state.genLoading ? ' Loading full NPC look list…' : ''}</p>`
+        : `<p class="note">No ${whoName} (${who === 'jason' ? 'mr1' : 'fr1'}) appearance looks match “${esc(state.lookQ)}” — see the matches below.</p>`);
 
     const moreHtml = list.length > shown.length
       ? `<div class="vc-npc-more"><button type="button" class="btn small" data-act="npc-look-more">Show more (${list.length - shown.length} remaining)</button></div>`
@@ -407,7 +567,7 @@
 
     const bothHint = draft.lucia && draft.jason
       ? `<div class="vc-cl-both-note">Both <strong>Lucia</strong> and <strong>Jason</strong> have swaps staged — click <strong>Save edits</strong> to apply both to this save!</div>`
-      : `<p class="note"><strong>How it works:</strong> Writes the NPC’s look, worn outfit, and render cache into <code>PlayerAppearance</code> (female <code>fr1</code> on Lucia, male <code>mr1</code> on Jason) while keeping <code>PlayerPed</code> vanilla. You can swap <strong>both Lucia and Jason</strong> on the same save — pick ${whoName}’s look here, then click ${otherName} above! <strong>In-game tip:</strong> if you swapped Lucia, load the save as Jason and switch to Lucia (or vice versa); if it doesn’t appear on the first load, load the save a second time.</p>`;
+      : `<p class="note"><strong>How it works:</strong> Swaps <strong>Face, Hair &amp; matched Body skin</strong> inside <code>PlayerAppearance</code> (female <code>fr1</code> on Lucia, male <code>mr1</code> on Jason) while keeping <code>PlayerPed</code> vanilla — plus full NPC <strong>Clothes</strong> on looks with verified draw caches (Mandy, Vicki, Sexyy Red, Valentina, Nicole, Niko Bellic &amp; Kodak’s chain; other NPCs keep ${whoName}’s clothes, editable in the Outfit Editor). You can swap <strong>both Lucia and Jason</strong> on the same save. Looking for a different-skeleton ped like <strong>Nate Bozer</strong> (<code>mb1</code>), <strong>Shanese</strong> (<code>fo1</code>), <strong>Kent Paul</strong>, or wildlife? Search right here or open <strong>Advanced: Player Model Swap</strong> below.</p>`;
 
     return `<div class="vc-cl-wrap">
       ${dualHtml}
@@ -419,12 +579,14 @@
             ${filters.map(([id, lbl, n]) => `<button type="button" class="chip-btn${flt === id ? ' is-on' : ''}" data-act="npc-look-filter" data-filter="${id}" aria-pressed="${flt === id}">${esc(lbl)} <span class="vc-npc-cnt">${n}</span></button>`).join('')}
           </div>
           <div class="vc-npc-search-wrap">
-            <input type="search" class="vc-npc-search" data-npc-look-search placeholder="Search ${all.length.toLocaleString()} ${whoName} looks (e.g. ${who === 'jason' ? 'Cal, Dre’Quan, Hulk' : 'Vicki, Mandy, Valentina'})…" value="${esc(state.lookQ)}" autocomplete="off">
+            <input type="search" class="vc-npc-search" data-npc-look-search placeholder="Search ${all.length.toLocaleString()} ${whoName} looks or any GTA VI ped (e.g. ${who === 'jason' ? 'Cal, Dre’Quan, Niko, Nate' : 'Vicki, Mandy, Stripper, Shanese'})…" value="${esc(state.lookQ)}" autocomplete="off">
             <span class="vc-npc-showing">${shown.length} of ${list.length}</span>
           </div>
         </div>
+        ${otherSwitchHtml}
         ${cardsHtml}
         ${moreHtml}
+        ${extraPedHtml}
       </div>
     </div>`;
   }
@@ -543,7 +705,7 @@
       : '';
     return `<div class="group vc-npc-wrap">
       ${nonVanillaBanner}
-      ${renderLooksSection({charLooks, charLooksDraft, can3d, ic})}
+      ${renderLooksSection({charLooks, charLooksDraft, world, draftEdit, can3d, ic})}
       ${renderModelSwapAdvanced({slot, world, draftEdit, can3d, ic})}
     </div>`;
   }
