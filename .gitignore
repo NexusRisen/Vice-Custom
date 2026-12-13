@@ -30,3 +30,6 @@ website/cache/tmp_saves/
 website/cache/relay_locks/
 website/cache/relay_rl/
 website/cache/relay_tmp/
+# local scratch/release staging files
+scratch/
+NUL
