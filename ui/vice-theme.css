@@ -9579,6 +9579,20 @@ details.vc-npc-mode[open] > summary { margin-bottom: 8px; }
   color: #ffd080;
   border: 1px solid rgba(255, 184, 77, 0.42);
 }
+.vc-npc-tag.is-err {
+  background: rgba(255, 92, 124, 0.18);
+  color: #ff9cb0;
+  border: 1px solid rgba(255, 92, 124, 0.48);
+}
+.vc-npc-card.is-unavail {
+  opacity: 0.88;
+  border-color: rgba(255, 92, 124, 0.24);
+}
+.vc-cl-unavail-lbl {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #ff9cb0;
+}
 .vc-cl-subnote {
   font-size: 0.8rem;
   line-height: 1.45;

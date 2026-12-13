@@ -69,7 +69,7 @@
     sex: '',                    // '' = follow character, else 'f', 'm', 'any'
     q: '',
     limit: PAGE_STEP,
-    syncSpawn: true,
+    syncSpawn: false,
     keepCharacter: '',
     custom: '',
   };
@@ -236,12 +236,12 @@
   function nonAppearReason(p) {
     const b = (p?.body || '').toLowerCase();
     if (b === 'mb1' || b === 'fb1' || b === 'mo1' || b === 'fo1') {
-      return `Different skeleton (${b}) — not compatible with Lucia/Jason fr1/mr1 look swap; uses PlayerPed swap`;
+      return `Uses the ${b} body skeleton (incompatible with Lucia fr1 / Jason mr1). Retail PS5/Xbox saves cannot load non-protagonist PlayerPed swaps — requires a live mod menu.`;
     }
     if (p?.category === 'animal' || p?.category === 'creature') {
-      return 'Non-human rig — uses PlayerPed model swap';
+      return 'Non-human rig. Retail PS5/Xbox saves cannot load non-protagonist PlayerPed swaps — requires a live mod menu.';
     }
-    return 'No PlayerAppearance look kits in GTA VI data — uses PlayerPed model swap';
+    return 'No Lucia/Jason PlayerAppearance kits exist in GTA VI data. Retail PS5/Xbox saves cannot load non-protagonist PlayerPed swaps — requires a live mod menu.';
   }
 
   function describeEdit(edit) {
@@ -588,35 +588,32 @@
         const showExtra = extraPeds.slice(0, 12);
         extraPedHtml = `<div class="vc-cl-extra">
           <div class="vc-cl-extra-h">
-            <strong>Full-Model Ped Matches (${extraPeds.length}) — PlayerPed Swap (Experimental)</strong>
-            <span>Characters with a different body skeleton (like <code>mb1</code>/<code>fb1</code>/<code>fo1</code>/<code>mo1</code>) or without <code>PlayerAppearance</code> kits swap via <code>PlayerPed</code> instead of Lucia/Jason looks.</span>
+            <strong>Not Playable via Retail Save (${extraPeds.length}) — Different Skeleton / Mod Menu Only</strong>
+            <span>These GTA VI characters cannot be swapped via <code>PlayerAppearance</code> (different skeleton like <code>mb1</code>/<code>fb1</code>/<code>fo1</code>/<code>mo1</code>, or no player look kits). Overwriting <code>PlayerPed</code> stops retail PS5/Xbox saves from loading, so they are preview-only here.</span>
           </div>
           <div class="vc-npc-grid">${showExtra.map(p => {
-            const isStaged = pendingModel?.target?.id === p.id;
-            const isCur = !pendingModel && ns?.pedHash === p.id;
             const b3d = can3d && p.glb
               ? `<button type="button" class="wd-3d-link is-sm" data-act="m3d" data-kind="ped" data-key="${esc(p.id)}" data-title="${esc(p.label)}" data-sub="${esc(p.name || ('0x' + p.id.toUpperCase()))}" title="View in 3D"><span data-no-i18n>3D</span></button>`
               : '';
-            return `<div class="vc-npc-card${isStaged ? ' is-staged' : isCur ? ' is-cur' : ''}">
+            return `<div class="vc-npc-card is-unavail">
               <div class="vc-npc-card-top">
                 ${avatarHtml(p)}
                 <div class="vc-npc-card-txt">
                   <div class="vc-npc-card-name" data-no-i18n>${esc(p.label)}</div>
                   <div class="vc-npc-card-code" data-no-i18n>${p.name ? `<code>${esc(p.name)}</code> · ` : ''}<code>0x${esc(p.id.toUpperCase())}</code></div>
                   <div class="vc-npc-card-tags">
-                    <span class="vc-npc-tag is-warn">PlayerPed Swap</span>
+                    <span class="vc-npc-tag is-err">Mod Menu Only</span>
                     ${p.body ? `<span class="vc-npc-tag is-soft">${esc(bodyLabel(p.body))}</span>` : `<span class="vc-npc-tag">${esc(catLabel(p.category))}</span>`}
                   </div>
                 </div>
               </div>
               <div class="vc-cl-extra-why">${esc(nonAppearReason(p))}</div>
               <div class="vc-npc-card-acts">
-                <button type="button" class="btn small${isStaged ? ' primary' : ''}" data-act="npc-pick" data-model="${esc(p.name || p.id)}">${isStaged ? 'Selected' : isCur ? 'Current' : 'Set PlayerPed'}</button>
+                <span class="vc-cl-unavail-lbl">Retail save unsupported</span>
                 ${b3d}
               </div>
             </div>`;
           }).join('')}</div>
-          ${extraPeds.length > showExtra.length ? `<p class="note">Showing first ${showExtra.length} of ${extraPeds.length} matches — open <strong>Advanced: Player Model Swap</strong> below to browse all ${extraPeds.length}.</p>` : ''}
         </div>`;
       }
     }
@@ -685,7 +682,7 @@
 
     const bothHint = draft.lucia && draft.jason
       ? `<div class="vc-cl-both-note">Both <strong>Lucia</strong> and <strong>Jason</strong> have swaps staged — click <strong>Save edits</strong> to apply both to this save!</div>`
-      : `<p class="note"><strong>How it works:</strong> Swaps <strong>Face, Hair &amp; matched Body skin</strong> inside <code>PlayerAppearance</code> (female <code>fr1</code> on Lucia, male <code>mr1</code> on Jason) while keeping <code>PlayerPed</code> vanilla — plus full NPC <strong>Clothes</strong> on looks with verified draw caches (Mandy, Vicki, Sexyy Red, Valentina, Nicole, Niko Bellic &amp; Kodak’s chain; other NPCs keep ${whoName}’s clothes, editable in the Outfit Editor). You can swap <strong>both Lucia and Jason</strong> on the same save. Looking for a different-skeleton ped like <strong>Nate Bozer</strong> (<code>mb1</code>), <strong>Shanese</strong> (<code>fo1</code>), <strong>Kent Paul</strong>, or wildlife? Search right here or open <strong>Advanced: Player Model Swap</strong> below.</p>`;
+      : `<p class="note"><strong>How it works:</strong> Swaps <strong>Face, Hair &amp; matched Body skin</strong> inside <code>PlayerAppearance</code> (female <code>fr1</code> on Lucia, male <code>mr1</code> on Jason) while keeping <code>PlayerPed</code> vanilla — plus full NPC <strong>Clothes</strong> on looks with verified draw caches (Mandy, Vicki, Sexyy Red, Valentina, Nicole, Niko Bellic &amp; Kodak’s chain; other NPCs keep ${whoName}’s clothes, editable in the Outfit Editor). You can swap <strong>both Lucia and Jason</strong> on the same save. Characters on different skeletons (like <strong>Nate Bozer</strong> <code>mb1</code> or <strong>Shanese</strong> <code>fo1</code>) can be previewed in 3D here, but cannot be played via retail console save edits.</p>`;
 
     const slidersHtml = renderSlidersSection({charLooks, charLooksDraft, who, whoName});
 
@@ -766,9 +763,9 @@
     const customRes = state.custom.trim() ? resolveLocal(state.custom) : null;
 
     return `<details class="vc-npc-adv-models" data-npc-adv-models${state.advOpen || pending ? ' open' : ''}>
-      <summary>Advanced: Player Model Swap — ${allPeds.length ? allPeds.length.toLocaleString() : '2,500+'} Peds, Animals &amp; Custom Hash (Experimental)</summary>
+      <summary>Advanced: Raw PlayerPed Hash Recovery &amp; Research (Does NOT Load on Retail PS5/Xbox)</summary>
       <div class="vc-npc-adv-body">
-        <div class="callout warn vc-npc-warn"><p><strong>Experimental — back up your save first.</strong> Overwrites the raw <code>PlayerPed</code> model hash directly (allows animals, creatures, cross-body peds, or any custom hash). Untested in-game and may stop a save from loading — use the working <strong>NPC Swap</strong> above for guaranteed PS5/Xbox character looks.</p></div>
+        <div class="callout danger vc-npc-warn"><p><strong>Confirmed NOT working on retail PS5 &amp; Xbox saves:</strong> Overwriting <code>PlayerPed</code> / <code>LastPlayerCharacter</code> with a non-protagonist hash (such as Nate Bozer <code>0xD915EFA6</code>, animals, or creatures) stops the save from loading in-game. Use <strong>Restore Lucia</strong> or <strong>Restore Jason</strong> below to recover any save with a broken <code>PlayerPed</code> hash. Only the <strong>NPC Swap (<code>PlayerAppearance</code>)</strong> list above works on retail consoles.</p></div>
         ${heroHtml}
         <div class="vc-npc-target">
           <div class="vc-npc-sex" role="group" aria-label="Body type filter">
@@ -822,7 +819,7 @@
   function render({slot, world, charLooks, charLooksDraft, draftEdit, can3d, ic}) {
     const ns = world?.npcswap;
     const nonVanillaBanner = ns && !ns.problem && !ns.isVanilla && !draftEdit?.restore
-      ? `<div class="callout warn vc-npc-warn"><p><strong>Leftover PlayerPed model swap detected (<code>${esc(ns.pedInfo?.name || ('0x' + (ns.pedHash || '').toUpperCase()))}</code>):</strong> Working NPC Swap requires <code>PlayerPed</code> to stay vanilla <code>player_lucia</code> or <code>player_jason</code>. Click below to restore it before saving:</p><div class="row"><button type="button" class="btn small primary" data-act="npc-restore" data-who="lucia">Restore PlayerPed to Lucia</button><button type="button" class="btn small" data-act="npc-restore" data-who="jason">Restore PlayerPed to Jason</button></div></div>`
+      ? `<div class="callout danger vc-npc-warn"><p><strong>Broken PlayerPed model swap detected (<code>${esc(ns.pedInfo?.name || ('0x' + (ns.pedHash || '').toUpperCase()))}</code>):</strong> Retail PS5/Xbox saves will not load with a non-protagonist <code>PlayerPed</code> hash. Click below to restore <code>PlayerPed</code> to Jason or Lucia and recover this save:</p><div class="row"><button type="button" class="btn small primary" data-act="npc-restore" data-who="lucia">Restore PlayerPed to Lucia</button><button type="button" class="btn small primary" data-act="npc-restore" data-who="jason">Restore PlayerPed to Jason</button></div></div>`
       : '';
     return `<div class="group vc-npc-wrap">
       ${nonVanillaBanner}
