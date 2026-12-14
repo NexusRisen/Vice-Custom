@@ -35,29 +35,32 @@ TAG_ETH = {
 }
 
 # Verified (hands_kit, feet_kit) pairs per (protagonist, tone) — every primary tone
-# (cau, tan, asi, lat, mea, afr, dark) uses a 100% distinct GTA VI Albedo texture and is
+# (cau, asi, lat, mea, afr, dark) uses a 100% distinct GTA VI Albedo texture ordered light -> dark,
 # present in charlooks.ALL_CACHE (PS5/Xbox-proven CW_CACHE where available) & charlooks.ROLES.
+# Note: Vicki's 0e906361/322b75c7 (tag 0xe9f4717c) is pale/fair mature Caucasian, NOT sun-tanned;
+# 'tan' maps to the real deeper bronze/tan texture (48f70771/e1b598c9 on Lucia, 480e73df/96956faa on Jason)
+# for backwards compatibility with any saved drafts.
 PEOPLE_SKIN = {
     ('lucia', 'cau'):  ('806b7d17', '2d338191'),  # Fair / Light (Mandy / Valentina — PS5/Xbox proven)
-    ('lucia', 'tan'):  ('0e906361', '322b75c7'),  # Sun-Tanned (Vicki — PS5/Xbox proven)
     ('lucia', 'asi'):  ('4a597a36', 'ab917c53'),  # Light Warm / East Asian (Nicole — PS5 confirmed)
-    ('lucia', 'lat'):  ('499da9b2', '09a9d095'),  # Medium Tan / Latina (Lorena / Mia Caminos)
+    ('lucia', 'lat'):  ('499da9b2', '09a9d095'),  # Warm Tan / Latina (Lorena / Mia Caminos)
     ('lucia', 'nat'):  ('499da9b2', '09a9d095'),  # Latina / Native female skin
-    ('lucia', 'mea'):  ('48f70771', 'e1b598c9'),  # Bronze / Olive (Guillerma / Ines — distinct deeper tan)
+    ('lucia', 'mea'):  ('48f70771', 'e1b598c9'),  # Deep Tan / Bronze (Guillerma / Ines — distinct deeper tan)
     ('lucia', 'sas'):  ('48f70771', 'e1b598c9'),  # South Asian / Bronze female skin
+    ('lucia', 'tan'):  ('48f70771', 'e1b598c9'),  # Alias -> Deep Tan / Bronze
     ('lucia', 'afr'):  ('d16402d4', '19c25032'),  # Deep / Black (Sexyy Red — PS5/Xbox proven)
     ('lucia', 'dark'): ('45270712', '02506232'),  # Very Deep / Dark (Yolanda — deepest female skin)
     ('jason', 'cau'):  ('8c352341', '6326fdcb'),  # Fair / Light (Niko Bellic — PS5 confirmed)
-    ('jason', 'tan'):  ('e4bfafef', '7e445d8c'),  # Sun-Tanned (Levi — distinct tanned male skin)
     ('jason', 'asi'):  ('504d0d6a', '2c4eaa09'),  # Light Warm / East Asian (Kevin Kueh)
-    ('jason', 'lat'):  ('bd301170', '566682c8'),  # Medium Tan / Latino (Billy / Castro / Benicio)
+    ('jason', 'lat'):  ('bd301170', '566682c8'),  # Warm Tan / Latino (Billy / Castro / Benicio)
     ('jason', 'nat'):  ('bd301170', '566682c8'),  # Latino / Native male skin
-    ('jason', 'mea'):  ('480e73df', '96956faa'),  # Bronze / Olive (Omar Dawoud / Cesar Navarro)
+    ('jason', 'mea'):  ('480e73df', '96956faa'),  # Deep Tan / Bronze (Omar Dawoud / Cesar Navarro)
     ('jason', 'sas'):  ('480e73df', '96956faa'),  # South Asian / Bronze male skin
+    ('jason', 'tan'):  ('480e73df', '96956faa'),  # Alias -> Deep Tan / Bronze
     ('jason', 'afr'):  ('18cf22e3', '316cc30d'),  # Deep / Black (Dre'Quan — PS5 confirmed)
     ('jason', 'dark'): ('41d08dc6', '6834c5ba'),  # Very Deep / Dark (Dealer Goon Milton — deepest male skin)
 }
-DISTINCT_TONES = ('cau', 'tan', 'asi', 'lat', 'mea', 'afr', 'dark')
+DISTINCT_TONES = ('cau', 'asi', 'lat', 'mea', 'afr', 'dark')
 
 
 def _load_hash_names(hash_db: Path):

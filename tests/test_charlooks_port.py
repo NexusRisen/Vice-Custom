@@ -343,7 +343,7 @@ class CharLooksPortTests(unittest.TestCase):
 
     def test_all_skin_tones_and_confirmed_look_hair_swap(self):
         b = _synthetic_save()
-        tones = ('cau', 'tan', 'asi', 'lat', 'mea', 'afr', 'dark')
+        tones = ('cau', 'asi', 'lat', 'mea', 'afr', 'dark')
         # Verify every primary body skin tone for both Lucia and Jason uses a 100% unique GTA VI Albedo texture
         for who in ('lucia', 'jason'):
             seen_h, seen_f = set(), set()
@@ -382,12 +382,12 @@ class CharLooksPortTests(unittest.TestCase):
             'npcDress': {'experimental': True, 'lucia': {'kits': camo['kits']}},
         })
         s2, l2 = savedit.apply(s1, {
-            'charLooks': {'experimental': True, 'lucia': {'preset': 'ped_708499aa', 'parts': ['face', 'hair', 'body'], 'skin': 'tan'}},
+            'charLooks': {'experimental': True, 'lucia': {'preset': 'ped_708499aa', 'parts': ['face', 'hair', 'body'], 'skin': 'mea'}},
         })
-        self.assertEqual(l2[0].get('skin'), 'tan')
+        self.assertEqual(l2[0].get('skin'), 'mea')
         worn_s2 = {k for k, _ in L.worn_state(fl.Save(s2).text(L.LOOKS), 'lucia')['kits'][1]}
-        self.assertIn('0e906361', worn_s2)   # Vicki PS5-proven Sun-Tanned hands
-        self.assertIn('322b75c7', worn_s2)   # Vicki PS5-proven Sun-Tanned feet
+        self.assertIn('48f70771', worn_s2)   # Deep Tan / Bronze hands
+        self.assertIn('e1b598c9', worn_s2)   # Deep Tan / Bronze feet
         self.assertNotIn('806b7d17', worn_s2)
         for ck, _ in camo['kits']:
             self.assertIn(ck, worn_s2)
@@ -466,8 +466,8 @@ class CharLooksPortTests(unittest.TestCase):
         st = L.worn_state(fl.Save(out).text(L.LOOKS), 'lucia')
         worn = {k for k, _ in st['kits'][1]}
         cache_ids = {L._kitid(e) for e in st['cache'][1]}
-        # Exact Trailer Mud Girl head (0x1993942f), eyes, lashes, Mud Park wavy hair, Vicki PS5-proven sun-tanned skin
-        for k in ('1993942f', 'f6ab3946', '363897d8', '0b8fe25c', '0e906361', '322b75c7'):
+        # Exact Trailer Mud Girl head (0x1993942f), eyes, lashes, Mud Park wavy hair, Mandy PS5-proven fair skin
+        for k in ('1993942f', 'f6ab3946', '363897d8', '0b8fe25c', '806b7d17', '2d338191'):
             self.assertIn(k, worn)
             self.assertIn(k, cache_ids)
         # All 6 White US Flag bikini / stained cutoffs / cap / boots / wristband pieces worn

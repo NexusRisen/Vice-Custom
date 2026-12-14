@@ -65,7 +65,8 @@
   const skinToEthBucket = (sk, who) => {
     if (!sk || sk === 'auto') return '';
     if (sk === 'own') return who === 'lucia' ? 'lat' : 'cau';
-    if (sk === 'tan' || sk === 'cau') return 'cau';
+    if (sk === 'tan') return 'mea';
+    if (sk === 'cau') return 'cau';
     if (sk === 'dark' || sk === 'afr') return 'afr';
     return ethBucket(sk);
   };
@@ -557,26 +558,20 @@
     }
     const skinOpts = Array.isArray(charLooks?.skins) && charLooks.skins.length ? charLooks.skins : [
       {id: 'auto', label: 'Auto (Match Face)'}, {id: 'own', label: 'Player Own Skin'},
-      {id: 'cau', label: 'Fair / Light'}, {id: 'tan', label: 'Sun-Tanned'},
-      {id: 'asi', label: 'Light Warm (E. Asian)'}, {id: 'lat', label: 'Medium Tan (Latina/o)'},
-      {id: 'mea', label: 'Bronze / Olive'}, {id: 'afr', label: 'Deep (Black)'}, {id: 'dark', label: 'Very Deep (Dark)'},
+      {id: 'cau', label: 'Fair / Light'}, {id: 'asi', label: 'Light Warm (E. Asian)'},
+      {id: 'lat', label: 'Warm Tan (Latina/o)'}, {id: 'mea', label: 'Deep Tan / Bronze'},
+      {id: 'afr', label: 'Deep (Black)'}, {id: 'dark', label: 'Very Deep (Dark)'},
     ];
     const dressPresets = Array.isArray(charLooks?.dressPresets?.[who]) ? charLooks.dressPresets[who] : [];
     const stagedDress = npcDressDraft?.[who] || null;
     const stagedDressKey = Array.isArray(stagedDress?.kits) ? stagedDress.kits.map(k => k[0]).join(',') : '';
     const activeDressMatch = dressPresets.find(dp => (dp.kits || []).map(k => k[0]).join(',') === stagedDressKey) || null;
-    const csDraftWho = charStateDraft?.[who] || null;
-    const csSavedWho = (world?.charstate?.characters || []).find(x => x.key === who) || null;
-    const mudStaged = !!(csDraftWho && (csDraftWho.dirtiness >= 2500 || csDraftWho.dirtinessSkin >= 2500));
-    const mudSaved = !charStateDraft?.clearDirt && !csDraftWho && !!(csSavedWho && (csSavedWho.dirtiness >= 2500 || csSavedWho.dirtinessSkin >= 2500));
-    const mudActive = mudStaged || mudSaved;
     const renderDressBox = () => {
       if (!dressPresets.length) return '';
       return `<div class="vc-cl-custom-row">
         <div class="vc-cl-custom-h">
           <span class="vc-cl-parts-lbl">New Clothes (Mud Club &amp; Party Outfits · PS5/Xbox wearable):</span>
           <div class="vc-cl-custom-acts">
-            <button type="button" class="chip-btn is-sm${mudActive ? ' is-on' : ''}" data-act="npc-mud-toggle" data-who="${who}" aria-pressed="${mudActive}" title="Sets GTA VI RPGData Dirtiness &amp; DirtinessSkin to max (3,000) for mud &amp; grime on body and clothes">Cover in Mud ${mudActive ? '✓' : '(Max Dirt)'}</button>
             ${stagedDress ? `<button type="button" class="btn small quiet" data-act="npc-dress-clear" data-who="${who}">Clear outfit</button>` : ''}
             <button type="button" class="btn small quiet" data-act="wd-sub" data-sub="editor">Full Outfit Editor</button>
           </div>
@@ -587,9 +582,8 @@
             return `<button type="button" class="chip-btn${on ? ' is-on' : ''}" data-act="npc-dress-preset" data-who="${who}" data-dress="${esc(dp.id)}" title="${esc(dp.about)}" aria-pressed="${on}">${esc(dp.name)} <span class="vc-npc-cnt">${dp.kits.length}</span></button>`;
           }).join('')}
         </div>
-        ${activeDressMatch ? `<div class="vc-cl-subnote"><strong>Staged outfit:</strong> ${esc(activeDressMatch.items.join(' · '))}${mudActive ? ' · <strong>Covered in Mud (Dirtiness &amp; Skin Grime = 3,000)</strong>' : ''}</div>`
-          : stagedDress ? `<div class="vc-cl-subnote"><strong>Custom outfit staged:</strong> ${stagedDress.kits.length} wardrobe piece${stagedDress.kits.length === 1 ? '' : 's'} will be worn over this NPC look.${mudActive ? ' <strong>Covered in Mud (3,000)</strong>.' : ''}</div>`
-          : mudActive ? `<div class="vc-cl-subnote"><strong>Mud &amp; grime staged:</strong> GTA VI <code>Dirtiness</code> &amp; <code>DirtinessSkin</code> set to max (3,000) on ${whoName}.</div>` : ''}
+        ${activeDressMatch ? `<div class="vc-cl-subnote"><strong>Staged outfit:</strong> ${esc(activeDressMatch.items.join(' · '))}</div>`
+          : stagedDress ? `<div class="vc-cl-subnote"><strong>Custom outfit staged:</strong> ${stagedDress.kits.length} wardrobe piece${stagedDress.kits.length === 1 ? '' : 's'} will be worn over this NPC look.</div>` : ''}
       </div>`;
     };
 
@@ -616,8 +610,8 @@
       }).join('');
       const trailerNote = activePreset.id === 'mud_park_trailer'
         ? `<div class="vc-cl-subnote vc-cl-pool-box">
-            <div><strong>Trailer 1 Mud Girl (exact head <code>0x1993942f</code> · <code>head_fr1_cau_089_m_full</code>):</strong> Includes her exact matching eyes, natural lashes, Mud Park long wavy hair &amp; PS5/Xbox-proven sun-tanned body skin. Click below to also add her exact White US Flag bikini, stained denim cutoffs, Mud Club cap, black logger boots, wristband &amp; max body mud!</div>
-            <div class="vc-cl-jump-row"><button type="button" class="btn small primary" data-act="npc-trailer-mud-full" data-who="lucia">Apply Full Trailer Outfit + Cover in Mud</button></div>
+            <div><strong>Trailer 1 Mud Girl (exact head <code>0x1993942f</code> · <code>head_fr1_cau_089_m_full</code>):</strong> Includes her exact matching eyes, natural lashes, Mud Park long wavy hair &amp; PS5/Xbox-proven body skin. Click below to stage her exact White US Flag bikini, stained denim cutoffs, Mud Club cap, black logger boots &amp; wristband! <em>(Tip: walk/roll in the mud at Thrillbilly Mud Club in-game to coat her in real mud.)</em></div>
+            <div class="vc-cl-jump-row"><button type="button" class="btn small primary" data-act="npc-trailer-mud-full" data-who="lucia">Apply Full Trailer Outfit (US Flag Bikini &amp; Cutoffs)</button></div>
           </div>`
         : '';
       const poolNote = trailerNote || (activePreset.kind === 'people' && activePreset.outfits > 1

@@ -692,14 +692,13 @@ SKIN_OPTIONS = (
     ('auto', 'Auto (Match Face)'),
     ('own', 'Player Own Skin'),
     ('cau', 'Fair / Light'),
-    ('tan', 'Sun-Tanned'),
     ('asi', 'Light Warm (E. Asian)'),
-    ('lat', 'Medium Tan (Latina/o)'),
-    ('mea', 'Bronze / Olive'),
+    ('lat', 'Warm Tan (Latina/o)'),
+    ('mea', 'Deep Tan / Bronze'),
     ('afr', 'Deep (Black)'),
     ('dark', 'Very Deep (Dark)'),
 )
-VALID_SKINS = frozenset(k for k, _ in SKIN_OPTIONS if k != 'auto')
+VALID_SKINS = frozenset(k for k, _ in SKIN_OPTIONS if k != 'auto') | {'tan'}
 
 # Verified PS5/Xbox-wearable GTA VI catalogue outfits (items.ITEMS layer 4, zero HIDES/drops/no-show/slot_clash)
 # applied cleanly over any NPC Swap look via npcdress.apply() (Wear it now in 9d26590d).
@@ -833,14 +832,15 @@ def _presets():
         out[(p['who'], p['id'])] = p
     # Hand-curated community-verified variant looks whose head & drawn kits already live in ALL_CACHE.
     # Mud Park Party (Trailer Girl): Variant #0 of 0x708499aa (head_fr1_cau_089_m_full / 0x1993942f, matching eyes
-    # f6ab3946, lashes 363897d8, brows 59ba7f9e), Mud Park (F) cached wavy hair 0b8fe25c & PS5/Xbox-proven sun-tanned
-    # skin 0e906361/322b75c7. Upstream charlooksnpc.py extracted a different variant (2c961c9b) under ped_708499aa.
+    # f6ab3946, lashes 363897d8, brows 59ba7f9e), Mud Park (F) cached wavy hair 0b8fe25c & PS5/Xbox-proven fair
+    # Caucasian skin 806b7d17/2d338191 (Mandy). Upstream charlooksnpc.py extracted a different variant (2c961c9b)
+    # under ped_708499aa.
     _trailer_mud = {
         'id': 'mud_park_trailer',
         'who': 'lucia',
         'fit': 'fr1',
         'name': 'Mud Park Party (Trailer Girl)',
-        'about': 'Exact Trailer 1 Mud Girl face (head_fr1_cau_089_m_full / 0x1993942f) with Mud Park wavy hair & PS5/Xbox-proven sun-tanned skin.',
+        'about': 'Exact Trailer 1 Mud Girl face (head_fr1_cau_089_m_full / 0x1993942f) with Mud Park wavy hair & PS5/Xbox-proven body skin.',
         'model': '0x708499aa',
         'src': 'pick',
         'gen': False,
@@ -848,7 +848,7 @@ def _presets():
         'outfits': 1,
         'face': [['f6ab3946', BASE], ['9a20772d', BASE], ['adb206b7', BASE], ['1993942f', BASE], ['363897d8', BASE], ['59ba7f9e', BASE]],
         'hair': [['0b8fe25c', BASE], ['076fa456', BASE], ['a8f64e35', BASE]],
-        'body': [['0e906361', BASE], ['322b75c7', BASE]],
+        'body': [['806b7d17', BASE], ['2d338191', BASE]],
         'outfit': [],
     }
     _trailer_mud['worn'] = worn_of(_trailer_mud)

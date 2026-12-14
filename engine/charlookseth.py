@@ -15,7 +15,7 @@ PEOPLE_SKIN = {
     ('jason', 'mea'): ('480e73df', '96956faa'),
     ('jason', 'nat'): ('bd301170', '566682c8'),
     ('jason', 'sas'): ('480e73df', '96956faa'),
-    ('jason', 'tan'): ('e4bfafef', '7e445d8c'),
+    ('jason', 'tan'): ('480e73df', '96956faa'),
     ('lucia', 'afr'): ('d16402d4', '19c25032'),
     ('lucia', 'asi'): ('4a597a36', 'ab917c53'),
     ('lucia', 'cau'): ('806b7d17', '2d338191'),
@@ -24,7 +24,7 @@ PEOPLE_SKIN = {
     ('lucia', 'mea'): ('48f70771', 'e1b598c9'),
     ('lucia', 'nat'): ('499da9b2', '09a9d095'),
     ('lucia', 'sas'): ('48f70771', 'e1b598c9'),
-    ('lucia', 'tan'): ('0e906361', '322b75c7'),
+    ('lucia', 'tan'): ('48f70771', 'e1b598c9'),
 }
 
 # Compact space-separated head-kit hashes per ethnicity code (1302 ambient + cast NPC heads)
