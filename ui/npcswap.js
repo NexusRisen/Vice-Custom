@@ -19,6 +19,15 @@
   const SEARCH_ALIASES = {
     stripper: ['strip club', 'stripclub'],
     strippers: ['strip club', 'stripclub'],
+    dancer: ['dancer', 'strip club'],
+    dancers: ['dancer', 'strip club'],
+    mud: ['mud park', 'mudpark', 'redneck', 'swamp', 'trailer park'],
+    mudpark: ['mud park', 'mudpark', 'redneck', 'swamp'],
+    'mud park': ['mud park', 'mudpark', 'redneck', 'swamp'],
+    'mud girl': ['mud park', 'mudpark', 'party redneck', 'bikini'],
+    'mud girls': ['mud park', 'mudpark', 'party redneck', 'bikini'],
+    'mud club': ['mud park', 'mudpark', 'party redneck', 'swamp'],
+    thrillbilly: ['mud park', 'mudpark', 'party redneck', 'swamp'],
     hulk: ['kyle_monster', 'farm monster'],
     niko: ['niko', 'hitman'],
     kodak: ['kodak', 'tal_kb'],
@@ -26,6 +35,20 @@
     sexyy: ['sexyy', 'tal_sr'],
     cop: ['police', 'sheriff', 'deputy', 'polcc', 'swat'],
     cops: ['police', 'sheriff', 'deputy', 'polcc', 'swat'],
+  };
+  const ETH_BUCKETS = [
+    ['', 'All Faces'],
+    ['cau', 'Light'],
+    ['lat', 'Tan · Latina/o'],
+    ['afr', 'Black'],
+    ['asi', 'East Asian'],
+    ['mea', 'Olive · S. Asian'],
+  ];
+  const ethBucket = e => {
+    if (!e) return '';
+    if (e === 'nat') return 'lat';
+    if (e === 'sas') return 'mea';
+    return e;
   };
 
   function queryTerms(q) {
@@ -49,7 +72,8 @@
   const state = {
     // Working Character Looks (charlooks.py)
     lookWho: 'lucia',
-    lookFilter: 'all',          // 'proven' | 'cast' | 'all'
+    lookFilter: 'all',          // 'proven' | 'cast' | 'clothes' | 'all'
+    lookEth: '',                // '' | 'cau' | 'lat' | 'afr' | 'asi' | 'mea'
     lookQ: '',
     lookLimit: PAGE_STEP,
     genPresets: null,           // GET /api/charlooks/presets -> {lucia: [...], jason: [...]}
@@ -454,7 +478,7 @@
     </details>`;
   }
 
-  function renderLooksSection({charLooks, charLooksDraft, world, draftEdit, can3d, ic}) {
+  function renderLooksSection({charLooks, charLooksDraft, npcDressDraft, world, draftEdit, can3d, ic}) {
     if (!charLooks) {
       return `<div class="vc-cl-wrap"><p class="note">Loading Lucia &amp; Jason appearance data…</p></div>`;
     }
@@ -505,19 +529,78 @@
       }).join('')}
     </div>`;
 
+    const all = allLooksFor(charLooks, who);
+    const otherAll = allLooksFor(charLooks, otherWho);
+    const skinOpts = Array.isArray(charLooks?.skins) && charLooks.skins.length ? charLooks.skins : [
+      {id: 'auto', label: 'Auto (Match Face)'}, {id: 'own', label: 'Player Own Skin'},
+      {id: 'cau', label: 'Light (Caucasian)'}, {id: 'lat', label: 'Tan (Latino)'},
+      {id: 'asi', label: 'East Asian'}, {id: 'mea', label: 'Olive (South Asian)'}, {id: 'afr', label: 'Deep (Black)'},
+    ];
+    const dressPresets = Array.isArray(charLooks?.dressPresets?.[who]) ? charLooks.dressPresets[who] : [];
+    const stagedDress = npcDressDraft?.[who] || null;
+    const stagedDressKey = Array.isArray(stagedDress?.kits) ? stagedDress.kits.map(k => k[0]).join(',') : '';
+    const activeDressMatch = dressPresets.find(dp => (dp.kits || []).map(k => k[0]).join(',') === stagedDressKey) || null;
+    const renderDressBox = () => {
+      if (!dressPresets.length) return '';
+      return `<div class="vc-cl-custom-row">
+        <div class="vc-cl-custom-h">
+          <span class="vc-cl-parts-lbl">New Clothes (Mud Club &amp; Party Outfits · PS5/Xbox wearable):</span>
+          <div class="vc-cl-custom-acts">
+            ${stagedDress ? `<button type="button" class="btn small quiet" data-act="npc-dress-clear" data-who="${who}">Clear outfit</button>` : ''}
+            <button type="button" class="btn small quiet" data-act="wd-sub" data-sub="editor">Full Outfit Editor</button>
+          </div>
+        </div>
+        <div class="vc-cl-dress-chips">
+          ${dressPresets.map(dp => {
+            const on = activeDressMatch?.id === dp.id;
+            return `<button type="button" class="chip-btn${on ? ' is-on' : ''}" data-act="npc-dress-preset" data-who="${who}" data-dress="${esc(dp.id)}" title="${esc(dp.about)}" aria-pressed="${on}">${esc(dp.name)} <span class="vc-npc-cnt">${dp.kits.length}</span></button>`;
+          }).join('')}
+        </div>
+        ${activeDressMatch ? `<div class="vc-cl-subnote"><strong>Staged outfit:</strong> ${esc(activeDressMatch.items.join(' · '))}</div>`
+          : stagedDress ? `<div class="vc-cl-subnote"><strong>Custom outfit staged:</strong> ${stagedDress.kits.length} wardrobe piece${stagedDress.kits.length === 1 ? '' : 's'} will be worn over this NPC look.</div>` : ''}
+      </div>`;
+    };
+
     const activePick = draft[who] || null;
     const activePreset = activePick?.preset ? findLookPreset(charLooks, who, activePick.preset) : null;
+    const activeInSave = !activePick && chars[who]?.now && chars[who].now !== 'own';
     let stagedBar = '';
     if (activePick && activePreset && activePreset.id !== 'own') {
       const availParts = (activePreset.parts || ['face', 'hair', 'body']).filter(p => PART_LABELS[p]);
       const chosenParts = Array.isArray(activePick.parts) ? activePick.parts : availParts;
       const hasOutfitPart = availParts.includes('outfit') || !!activePreset.whole;
       const outfitLabel = activePreset.pieces ? (activePreset.pieces.label || 'Accessory') : PART_LABELS.outfit;
-      const bodyNote = activePreset.skinMatched
-        ? `<div class="vc-cl-subnote">Matched body skin (upper &amp; lower body) is included so head and body skin tones match — tick <strong>Keep ${whoName}’s own skin</strong> or untick <strong>Body</strong> to keep ${whoName}’s original skin.</div>`
+      const curSkin = activePick.skin || (activePick.ownSkin ? 'own' : 'auto');
+      const curHairFrom = activePick.hairFrom || '';
+      const hairOpts = all.filter(p => p.id !== 'own' && !p.whole && (p.parts || []).includes('hair'));
+      const poolNote = activePreset.kind === 'people' && activePreset.outfits > 1
+        ? `<div class="vc-cl-subnote"><strong>Ambient ped pool (1 of ${activePreset.outfits} in-game variants):</strong> GTA VI spawns ${activePreset.outfits} variations under this model; Vice Custom holds 1 extracted face here. Mix &amp; match <strong>any of the ${all.length} ${whoName} faces</strong> below, pick any <strong>Skin Tone</strong>, swap <strong>Hair</strong>, and dress with real <strong>Mud Club outfits</strong>!</div>`
         : '';
-      const clothesNote = !hasOutfitPart
-        ? `<div class="vc-cl-subnote vc-cl-clothes-bar"><span><strong>Clothes:</strong> ${whoName}’s own outfit stays on (GTA VI only renders NPC-only garments when exact draw-cache entries exist, such as Mandy, Vicki, Sexyy Red, Valentina, Nicole, and Niko Bellic).</span><button type="button" class="btn small quiet" data-act="wd-sub" data-sub="editor">Dress in Outfit Editor</button></div>`
+      const customizerHtml = !activePreset.whole ? `
+        <div class="vc-cl-customizer">
+          <div class="vc-cl-custom-row">
+            <span class="vc-cl-parts-lbl">New Skin Tone (verified GTA VI body skins):</span>
+            <div class="vc-cl-skin-chips">
+              ${skinOpts.map(so => {
+                const on = curSkin === so.id;
+                const lbl = so.id === 'own' ? `${whoName}’s Own` : so.label;
+                return `<button type="button" class="chip-btn${on ? ' is-on' : ''}" data-act="npc-look-skin" data-who="${who}" data-skin="${esc(so.id)}" aria-pressed="${on}">${esc(lbl)}</button>`;
+              }).join('')}
+            </div>
+          </div>
+          <div class="vc-cl-custom-row">
+            <label class="vc-cl-hair-row">
+              <span class="vc-cl-parts-lbl">Swap Hair (mix with any ${whoName} look):</span>
+              <select class="vc-cl-select" data-npc-hair-from data-who="${who}">
+                <option value=""${!curHairFrom ? ' selected' : ''}>Default hair (${esc(activePreset.name)})</option>
+                ${hairOpts.map(hp => `<option value="${esc(hp.id)}"${curHairFrom === hp.id ? ' selected' : ''}>${esc(hp.name)}${hp.tested ? ' ★' : hp.kind === 'cast' ? ' (Story)' : ''}</option>`).join('')}
+              </select>
+            </label>
+          </div>
+          ${renderDressBox()}
+        </div>` : '';
+      const clothesNote = !hasOutfitPart && !dressPresets.length
+        ? `<div class="vc-cl-subnote vc-cl-clothes-bar"><span><strong>Clothes:</strong> ${whoName}’s own outfit stays on.</span><button type="button" class="btn small quiet" data-act="wd-sub" data-sub="editor">Dress in Outfit Editor</button></div>`
         : (activePreset.pieces?.rest ? `<div class="vc-cl-subnote vc-cl-clothes-bar"><span>${esc(activePreset.pieces.rest)}</span><button type="button" class="btn small quiet" data-act="wd-sub" data-sub="editor">Dress in Outfit Editor</button></div>` : '');
       stagedBar = `<div class="vc-cl-staged">
         <div class="vc-cl-staged-h">
@@ -527,9 +610,9 @@
         ${availParts.length > 1 && !activePreset.whole ? `<div class="vc-cl-parts">
           <span class="vc-cl-parts-lbl">Parts to swap:</span>
           ${availParts.map(pt => `<label class="vc-cl-chk"><input type="checkbox" data-npc-look-part="${pt}" data-who="${who}"${chosenParts.includes(pt) ? ' checked' : ''}><span>${pt === 'outfit' ? esc(outfitLabel) : PART_LABELS[pt]}</span></label>`).join('')}
-          ${activePreset.skinUnsure ? `<label class="vc-cl-chk"><input type="checkbox" data-npc-look-skin="1" data-who="${who}"${activePick.ownSkin ? ' checked' : ''}><span>Keep ${whoName}’s own skin</span></label>` : ''}
         </div>` : ''}
-        ${bodyNote}
+        ${poolNote}
+        ${customizerHtml}
         ${clothesNote}
       </div>`;
     } else if (activePick?.preset === 'own') {
@@ -539,24 +622,36 @@
           <button type="button" class="btn small quiet" data-act="npc-look-clear" data-who="${who}">Cancel</button>
         </div>
       </div>`;
+    } else if (activeInSave && dressPresets.length) {
+      stagedBar = `<div class="vc-cl-staged">
+        <div class="vc-cl-staged-h">
+          <span>Active NPC look on <strong>${whoName}</strong>: <strong data-no-i18n>${esc(nowLabel(charLooks, chars[who].now, who))}</strong></span>
+        </div>
+        <div class="vc-cl-customizer">${renderDressBox()}</div>
+      </div>`;
     }
 
-    const all = allLooksFor(charLooks, who);
-    const otherAll = allLooksFor(charLooks, otherWho);
     const provenCount = all.filter(p => p.tested || p.playerConfirmed).length;
     const castCount = all.filter(p => !p.gen || p.kind === 'cast').length;
     const clothesCount = all.filter(p => (p.parts || []).includes('outfit') || p.whole).length;
     const q = state.lookQ.trim().toLowerCase();
     const qTerms = queryTerms(q);
     const flt = state.lookFilter;
+    const ethFlt = state.lookEth || '';
     const matchLook = p => matchesTerms(qTerms, p.name, p.id, p.model);
-    const list = all.filter(p => {
+    const baseFiltered = all.filter(p => {
       if (flt === 'proven' && !p.tested && !p.playerConfirmed) return false;
       if (flt === 'cast' && p.gen && p.kind !== 'cast') return false;
       if (flt === 'clothes' && !(p.parts || []).includes('outfit') && !p.whole) return false;
       if (!q) return true;
       return matchLook(p);
     });
+    const ethCounts = {};
+    for (const p of baseFiltered) {
+      const b = ethBucket(p.eth);
+      if (b) ethCounts[b] = (ethCounts[b] || 0) + 1;
+    }
+    const list = ethFlt ? baseFiltered.filter(p => ethBucket(p.eth) === ethFlt) : baseFiltered;
     const shown = list.slice(0, state.lookLimit);
     const otherHits = q ? otherAll.filter(matchLook) : [];
 
@@ -626,6 +721,9 @@
           const clothesTag = hasOutfit
             ? `<span class="vc-npc-tag is-clothes">${p.pieces ? '+ Chain' : '+ Clothes'}</span>`
             : '';
+          const poolTag = p.kind === 'people' && p.outfits > 1
+            ? `<span class="vc-npc-tag is-pool" title="GTA VI spawns ${p.outfits} people under this ambient ped pool; Vice Custom includes 1 extracted face here. Mix with any face, skin tone, hair &amp; Mud Club clothes above.">1 of ${p.outfits} variants</span>`
+            : '';
           return `<div class="vc-npc-card${isStaged ? ' is-staged' : isNow ? ' is-cur' : ''}">
             <div class="vc-npc-card-top">
               ${avatarHtml(art, p.name)}
@@ -636,6 +734,7 @@
                   ${statusTag}
                   ${partTag}
                   ${clothesTag}
+                  ${poolTag}
                 </div>
               </div>
             </div>
@@ -669,8 +768,14 @@
           <div class="vc-npc-cats" role="tablist" aria-label="${whoName} look filters">
             ${filters.map(([id, lbl, n]) => `<button type="button" class="chip-btn${flt === id ? ' is-on' : ''}" data-act="npc-look-filter" data-filter="${id}" aria-pressed="${flt === id}">${esc(lbl)} <span class="vc-npc-cnt">${n}</span></button>`).join('')}
           </div>
+          ${Object.keys(ethCounts).length > 1 ? `<div class="vc-npc-cats vc-npc-eth-bar" role="tablist" aria-label="Filter faces by ethnicity">
+            ${ETH_BUCKETS.filter(([id]) => !id || ethCounts[id]).map(([id, lbl]) => {
+              const cnt = id ? (ethCounts[id] || 0) : baseFiltered.length;
+              return `<button type="button" class="chip-btn is-sm${ethFlt === id ? ' is-on' : ''}" data-act="npc-look-eth" data-eth="${id}" aria-pressed="${ethFlt === id}">${esc(lbl)} <span class="vc-npc-cnt">${cnt}</span></button>`;
+            }).join('')}
+          </div>` : ''}
           <div class="vc-npc-search-wrap">
-            <input type="search" class="vc-npc-search" data-npc-look-search placeholder="Search ${all.length.toLocaleString()} swappable ${whoName} looks (e.g. ${who === 'jason' ? 'Cal, Dre’Quan, Niko, Hulk' : 'Vicki, Mandy, Stripper, Valentina'})…" value="${esc(state.lookQ)}" autocomplete="off">
+            <input type="search" class="vc-npc-search" data-npc-look-search placeholder="Search ${all.length.toLocaleString()} swappable ${whoName} looks (e.g. ${who === 'jason' ? 'Cal, Dre’Quan, Niko, Hulk, Mud Park' : 'Mud Park, Thrillbilly, Vicki, Mandy, Stripper'})…" value="${esc(state.lookQ)}" autocomplete="off">
             <span class="vc-npc-showing">${shown.length} of ${list.length}</span>
           </div>
         </div>
@@ -682,7 +787,7 @@
     </div>`;
   }
 
-  function render({slot, world, charLooks, charLooksDraft, draftEdit, can3d, ic}) {
+  function render({slot, world, charLooks, charLooksDraft, npcDressDraft, draftEdit, can3d, ic}) {
     const ns = world?.npcswap;
     const recoveryBanner = ns && !ns.problem && !ns.isVanilla && !draftEdit?.restore
       ? `<div class="callout danger vc-npc-warn"><p><strong>Broken PlayerPed model swap detected (<code>${esc(ns.pedInfo?.name || ('0x' + (ns.pedHash || '').toUpperCase()))}</code>):</strong> Retail PS5/Xbox saves will not load with a non-protagonist <code>PlayerPed</code> hash. Click below to restore <code>PlayerPed</code> to Jason or Lucia and recover this save:</p><div class="row"><button type="button" class="btn small primary" data-act="npc-restore" data-who="lucia">Restore PlayerPed to Lucia</button><button type="button" class="btn small primary" data-act="npc-restore" data-who="jason">Restore PlayerPed to Jason</button></div></div>`
@@ -691,7 +796,7 @@
         : '';
     return `<div class="group vc-npc-wrap">
       ${recoveryBanner}
-      ${renderLooksSection({charLooks, charLooksDraft, world, draftEdit, can3d, ic})}
+      ${renderLooksSection({charLooks, charLooksDraft, npcDressDraft, world, draftEdit, can3d, ic})}
     </div>`;
   }
 

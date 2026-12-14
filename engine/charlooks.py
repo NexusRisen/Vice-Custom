@@ -688,6 +688,122 @@ def own_skin(p):
             'worn': [list(x) for x in p.get('worn') or [] if keep(x)], 'ownSkin': True}
 
 
+SKIN_OPTIONS = (
+    ('auto', 'Auto (Match Face)'),
+    ('own', 'Player Own Skin'),
+    ('cau', 'Light (Caucasian)'),
+    ('lat', 'Tan (Latino)'),
+    ('asi', 'East Asian'),
+    ('mea', 'Olive (South Asian)'),
+    ('afr', 'Deep (Black)'),
+)
+VALID_SKINS = frozenset(k for k, _ in SKIN_OPTIONS if k != 'auto')
+
+# Verified PS5/Xbox-wearable GTA VI catalogue outfits (items.ITEMS layer 4, zero HIDES/drops/no-show/slot_clash)
+# applied cleanly over any NPC Swap look via npcdress.apply() (Wear it now in 9d26590d).
+_DRESS_DEF = {
+    'lucia': (
+        ('mud_camo_bikini', 'Thrillbilly Mud Club Camo Bikini',
+         'Thrillbilly Mud Club leafy camo bikini, redneck camo thong, slides, hunting shades & camo cap',
+         ('65540ede', '03a335c5', '0184ea77', '2eb37292', '15746c4c')),
+        ('mud_orange_bikini', 'Thrillbilly Orange Bikini & Cutoffs',
+         'Orange Thrillbilly Life bikini top, indigo denim cutoffs, logger boots, Mud Club cap & shades',
+         ('9319ea69', '045cc76a', '08e0ac6f', '6413ce09', '2eb37292')),
+        ('mud_girls_tank', 'Mud Club Girls Tank & Cutoffs',
+         'Leafy camo Mud Club Girls tank, two-tone denim cutoffs, logger boots, Mud Club cap & shades',
+         ('a76cb8ab', '253e5c8a', '08e0ac6f', '6413ce09', '0c4d5728')),
+        ('mud_us_flag', 'US Flag Mud Park Party',
+         'Black US Flag bikini set, studded US Flag cap, slides, US Flag wristband & retro aviators',
+         ('31d5a7e2', 'f0ec9058', '0894970c', '0184ea77', 'ac4d7ff5', '13a38e9c')),
+        ('mud_orange_tank', 'Mud Club Orange Tank & Camo Shorts',
+         'Orange Mud Club Girls tank, leafy camo cargo shorts, gator cowboy hat, camo boots & gator shades',
+         ('fc7c62c9', '5cd4209b', '66a91a56', 'ee89db08', '1684794d')),
+    ),
+    'jason': (
+        ('mud_camo_tee', 'Thrillbilly Mud Club Camo',
+         'Leafy camo Thrillbilly Mud Club tee, camo cargo shorts, logger boots, Mud Club cap & hunting shades',
+         ('62ae0a73', '4518f260', '0119a2f3', '5871bdc2', '31eca1a2')),
+        ('mud_swim_party', 'Mud Club Party Swim & Slides',
+         'Show Me Your Mudflaps tank, bright orange Mud Club swim shorts, slides, Redneck cap & US Flag aviators',
+         ('8d88af91', '70bbc12e', '0e0cf685', '94af362c', '7c847a2b')),
+        ('mud_black_club', 'Thrillbilly Black Tee & Cutoffs',
+         'Black Thrillbilly Mud Club tee, dark faded cutoffs, logger boots, black Mud Club cap & navigators',
+         ('916767e5', '09c6db23', '0119a2f3', '87421b52', '13445e47')),
+    ),
+}
+
+
+def dress_presets():
+    """Sanitized verified Mud Club / Party outfit presets for npcdress Wear-It-Now."""
+    import garmentnames
+    out = {}
+    for who, rows in _DRESS_DEF.items():
+        out[who] = [{
+            'id': pid,
+            'name': name,
+            'about': about,
+            'kits': [[k, BASE] for k in kits],
+            'items': [garmentnames.label(k) or k for k in kits],
+        } for pid, name, about, kits in rows]
+    return out
+
+
+def face_eth(p):
+    """Ethnicity code of a preset's head kit ('cau'|'lat'|'afr'|'asi'|'mea'|'nat'|'sas'), or ''."""
+    if ETH is None:
+        return ''
+    for k, _ in p.get('face') or ():
+        e = ETH.HEAD_ETH.get(k)
+        if e:
+            return e
+    return ''
+
+
+def custom_skin(p, skin_code):
+    """Return a copy of preset p with its body hands/feet replaced by one of the verified GTA VI ethnicity skins
+    (or 'own' to keep the player's own skin). Every replacement kit has a verified render-cache entry."""
+    if skin_code == 'own':
+        return {**own_skin(p), 'customSkin': 'own'}
+    who = p['who']
+    pair = ETH.PEOPLE_SKIN.get((who, skin_code)) if ETH is not None else None
+    if not pair:
+        raise fl.FeatureError('bad_request', who)
+    keep_body = [list(x) for x in p.get('body') or [] if _role(who, x[0]) not in ('hands', 'feet')]
+    new_body = keep_body + [[pair[0], BASE], [pair[1], BASE]]
+    p2 = {**p, 'body': new_body, 'faceOnly': False, 'customSkin': skin_code}
+    if p2.get('cw'):
+        worn = [list(x) for x in p2.get('worn') or [] if _role(who, x[0]) not in ('hands', 'feet')]
+        worn += [[pair[0], BASE], [pair[1], BASE]]
+        p2['worn'] = worn
+        if p2.get('looked'):
+            p2['looked'] = [k for k in p2['looked'] if _role(who, k) not in ('hands', 'feet')]
+    else:
+        p2['worn'] = worn_of(p2)
+    return p2
+
+
+def with_hair(p, hair_pid):
+    """Return a copy of preset p wearing another verified preset's hairstyle & strand colours (same character)."""
+    who = p['who']
+    hp = PRESETS.get((who, hair_pid))
+    if not hp or hair_pid == 'own' or recipe_of(hp) or not hp.get('hair'):
+        raise fl.FeatureError('bad_request', who)
+    p2 = {**p, 'hair': [list(x) for x in hp['hair']], 'hairFrom': hair_pid}
+    if p2.get('cw'):
+        is_hair_kit = lambda k: _role(who, k) in ('hair', 'haircolour') or group_of(who, k) == 'hair'  # noqa: E731
+        worn = [list(x) for x in p2.get('worn') or [] if not is_hair_kit(x[0])]
+        add = [list(x) for x in hp.get('worn') or [] if is_hair_kit(x[0]) and x[0] in ALL_CACHE]
+        if not add:
+            add = [list(x) for x in hp['hair'] if x[0] in ALL_CACHE and x[0] not in C.OWN[who] and ROLES.get(x[0]) in worn_roles(who)]
+        have = {x[0] for x in worn}
+        p2['worn'] = worn + [x for x in add if x[0] not in have]
+        if p2.get('looked'):
+            p2['looked'] = [k for k in p2['looked'] if not is_hair_kit(k)]
+    else:
+        p2['worn'] = worn_of(p2)
+    return p2
+
+
 def skin_fill(who, group):
     """{role: [kits]} of the player's own skin in the look the game gives them (OWN_LOOK), for that group: what an
     'ownSkin' look puts back into a record that holds no kit of the player's of that role. The kits every look keeps
@@ -816,7 +932,7 @@ _BRINGS = {}
 
 def _brings(who, p):
     """(kits, roles, barber kinds) a look puts into the look records, for look_group."""
-    key = (who, p.get('id'), bool(p.get('ownSkin')))
+    key = (who, p.get('id'), bool(p.get('ownSkin')), p.get('customSkin'), p.get('hairFrom'))
     if key not in _BRINGS:
         kits = {k for g in GROUPS for k, _ in p.get(g) or []}
         kinds = {_bkind(who, k) for k in kits} - {None}
@@ -1073,9 +1189,13 @@ def _text(kits):
 
 
 def _choice(who, c):
-    if not isinstance(c, dict) or set(c) - {'preset', 'parts', 'restore', 'shape', 'size', 'ownSkin'} or ('preset' in c and 'restore' in c):
+    if not isinstance(c, dict) or set(c) - {'preset', 'parts', 'restore', 'shape', 'size', 'ownSkin', 'skin', 'hairFrom'} or ('preset' in c and 'restore' in c):
         raise fl.FeatureError('bad_request', who)
     if 'ownSkin' in c and (not isinstance(c['ownSkin'], bool) or 'preset' not in c):     # 1.60.0 (npcskin)
+        raise fl.FeatureError('bad_request', who)
+    if 'skin' in c and (not isinstance(c['skin'], str) or c['skin'] not in VALID_SKINS or 'preset' not in c or c.get('ownSkin')):
+        raise fl.FeatureError('bad_request', who)
+    if 'hairFrom' in c and (not isinstance(c['hairFrom'], str) or not c['hairFrom'] or 'preset' not in c):
         raise fl.FeatureError('bad_request', who)
     shape = _sliders(who, c['shape']) if 'shape' in c else None          # BODY SLIDERS: with a look, or alone
     if 'preset' not in c and 'restore' not in c:
@@ -1124,7 +1244,21 @@ def _choice(who, c):
         raise fl.FeatureError('not_offered', other)
     p = PRESETS[(who, pid)]
     if p.get('whole'):                # 1.60.0 (nikolook): a confirmed recipe goes in whole, whatever parts are ticked
+        if c.get('skin') or c.get('hairFrom'):
+            raise fl.FeatureError('bad_request', who)
         parts = list(PARTS)
+    if c.get('hairFrom'):
+        if pid == 'own':
+            raise fl.FeatureError('bad_request', who)
+        p = with_hair(p, c['hairFrom'])
+        if 'hair' not in parts:
+            parts = list(parts) + ['hair']
+    if c.get('skin'):
+        if pid == 'own':
+            raise fl.FeatureError('bad_request', who)
+        p = custom_skin(p, c['skin'])
+        if c['skin'] != 'own' and 'body' not in parts:
+            parts = list(parts) + ['body']
     parts = [g for g in PARTS if g in parts and p.get(g) and (g != 'outfit' or p.get('cw') or p.get('pieces'))]
     if not parts:                     # a story face has no body: her own stays; the outfit part is a CW look's (or
         # a look's with LOOK_PIECES, 1.60.0) only
@@ -1548,7 +1682,7 @@ def worn_for(who, kits, choice):
     new = [(k, s) for k, s in kits if k not in drop]
     have = {k for k, _ in new}
     out = set(k for k, _ in p['outfit'])
-    grp = ({k: g for g in GROUPS for k, _ in p[g]}.get if p.get('community') else _PRESET_KITS.get)   # a community look: its own
+    grp = ({k: g for g in GROUPS for k, _ in p[g]}.get if (p.get('community') or p.get('customSkin') or p.get('hairFrom')) else _PRESET_KITS.get)   # a community/customized look: its own
     new += [tuple(x) for x in p['worn'] if x[0] not in have
             and (('outfit' in parts) if x[0] in out else grp(x[0]) in groups)]
     return new
@@ -1806,7 +1940,9 @@ def _short(p):
     or 'item.state', space-separated: the page expands it), the outfit pieces left out as a count, and (1.60.0,
     npcslot) how many of its pieces only NPCs can wear (npc_only) as 'npcOnly'."""
     kits = [k for k in p['outfit'] if k[1] in OUTFIT_STATES]
+    eth = face_eth(p)
     return {'id': p['id'], 'name': p['name'], 'model': p['model'], 'src': 'gen', 'gen': True, 'kind': p['kind'],
+            'outfits': p.get('outfits', 0), **({'eth': eth} if eth else {}),
             'faceOnly': bool(p.get('faceOnly')), 'tested': proven(p), **({'skinUnsure': True} if skin_unsure(p) else {}),
             **({'skinMatched': True} if p.get('skinMatched') else {}),
             'kits': {g: len(p[g]) for g in GROUPS}, 'parts': [g for g in GROUPS if p.get(g)],
@@ -1871,7 +2007,9 @@ def read(b, lazy=False):
     (the records as they are, when 'own': the copy the page keeps for a restore), 'lookTattoos': [kit] (look_tattoos)}}}
     A generated look ('gen') is shorter (_short()). lazy (GET /api/items): the generated looks are left out and 'more':
     {who: how many} says to ask generated() for them (they are the same for every save)."""
-    out = {'presets': {w: [] for w in WHO}, 'characters': {}, 'sliders': SLIDERS}
+    out = {'presets': {w: [] for w in WHO}, 'characters': {}, 'sliders': SLIDERS,
+           'skins': [{'id': k, 'label': lbl} for k, lbl in SKIN_OPTIONS],
+           'dressPresets': dress_presets()}
     if lazy:                              # the generated looks come from generated() (GET /api/charlooks/presets), once
         out['more'] = {w: len(g) for w, g in generated().items()}
     for (who, pid), p in PRESETS.items():
@@ -1880,8 +2018,9 @@ def read(b, lazy=False):
                 out['presets'][who].append(_players(_short(p), p))
             continue
         kits = [k for k in p['outfit'] if k[1] in OUTFIT_STATES]
+        eth = face_eth(p)
         out['presets'][who].append(_players({'id': pid, 'name': p['name'], 'about': p.get('about', ''), 'model': p['model'],
-                                    'src': p['src'], 'outfits': p.get('outfits', 0),
+                                    'src': p['src'], 'outfits': p.get('outfits', 0), **({'eth': eth} if eth else {}),
                                     'kits': {g: len(p[g]) for g in GROUPS},
                                     'outfit': {'kits': kits, 'label': 'cbe62f7c', 'flag': 0, 'allowUnwritten': True} if kits else None,
                                     'left': [k for k in p['outfit'] if k[1] not in OUTFIT_STATES],
@@ -2090,6 +2229,10 @@ def apply(b, choice):
                     'players': bool(kind == 'preset' and player_confirmed(arg[0])), 'experimental': True})
         if kind == 'preset' and arg[0].get('ownSkin'):     # 1.60.0 (npcskin): the player's own skin kept
             log[-1]['ownSkin'] = True
+        if kind == 'preset' and arg[0].get('customSkin'):
+            log[-1]['skin'] = arg[0]['customSkin']
+        if kind == 'preset' and arg[0].get('hairFrom'):
+            log[-1]['hairFrom'] = arg[0]['hairFrom']
         if kind == 'preset' and look_pieces(arg[0], arg[1]):   # 1.60.0 (kodakchain): a look's own pieces worn too
             log[-1]['pieces'] = [k for k, _ in look_pieces(arg[0], arg[1])]
         if row_done:                                  # the barber hairstyle row (Jason 1.59.0, Lucia 1.60.0)

@@ -9630,9 +9630,71 @@ details.vc-npc-mode[open] > summary { margin-bottom: 8px; }
   font-size: 0.82rem;
   color: #b7c8e6;
 }
-.vc-cl-parts-lbl { font-weight: 700; color: #cbd9f2; }
+.vc-cl-parts-lbl { font-weight: 700; color: #cbd9f2; font-size: 0.8rem; }
 .vc-cl-chk { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .vc-cl-chk input { accent-color: #26e6d8; }
+.vc-cl-customizer {
+  display: grid;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(154, 180, 226, 0.16);
+}
+.vc-cl-custom-row {
+  display: grid;
+  gap: 6px;
+}
+.vc-cl-custom-h {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.vc-cl-custom-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.vc-cl-skin-chips,
+.vc-cl-dress-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.vc-cl-hair-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.vc-cl-select {
+  min-width: 240px;
+  max-width: 100%;
+  flex: 1 1 240px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(154, 180, 226, 0.28);
+  background: rgba(8, 12, 24, 0.92);
+  color: #edf3ff;
+  font-family: inherit;
+  font-size: 0.84rem;
+}
+.vc-cl-select:focus {
+  outline: none;
+  border-color: rgba(56, 232, 218, 0.72);
+  box-shadow: 0 0 0 3px rgba(56, 232, 218, 0.14);
+}
+.vc-npc-eth-bar {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(154, 180, 226, 0.16);
+}
+.vc-npc-tag.is-pool {
+  background: rgba(255, 196, 86, 0.14);
+  color: #ffd98a;
+  border: 1px solid rgba(255, 196, 86, 0.34);
+}
 .vc-npc-tag.is-proven {
   background: rgba(38, 230, 216, 0.18);
   color: #7bf9ee;

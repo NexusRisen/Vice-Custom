@@ -3643,7 +3643,14 @@
       const sn = clShapeN(pick);
       if (pick.preset) {
         const p = window.VCNpcSwap?.findLookPreset(cl, w, pick.preset);
-        out.push({label: `NPC Swap (${whoNm})`, value: '', newValue: (p?.name || pick.preset) + (sn ? ` + ${sn} body slider${sn === 1 ? '' : 's'}` : '')});
+        const extras = [];
+        if (pick.skin) extras.push(`skin: ${pick.skin}`);
+        if (pick.hairFrom) {
+          const hp = window.VCNpcSwap?.findLookPreset(cl, w, pick.hairFrom);
+          extras.push(`hair: ${hp?.name || pick.hairFrom}`);
+        }
+        if (sn) extras.push(`${sn} body slider${sn === 1 ? '' : 's'}`);
+        out.push({label: `NPC Swap (${whoNm})`, value: '', newValue: (p?.name || pick.preset) + (extras.length ? ` (${extras.join(', ')})` : '')});
       } else if (pick.restore) {
         out.push({label: `NPC Swap (${whoNm})`, value: '', newValue: `Restore ${whoNm}`});
       } else if (sn) {
@@ -7237,7 +7244,7 @@
     const can3d = !!(S.models3d?.six?.on);
     if (!window.VCNpcSwap) return '<div class="group"><p class="note">NPC Swap module didn’t load. Reload the page and try again.</p></div>';
     return wd3Intro('user', 'Swap Lucia (female looks) and Jason (male looks) independently on the same save with matched body skin, Body Sliders, and 3D previews.')
-      + window.VCNpcSwap.render({slot: s, world: S.world[s.file], charLooks: S.items[s.file]?.charLooks, charLooksDraft: d.charLooks, draftEdit: d.world?.npcswap, can3d, ic});
+      + window.VCNpcSwap.render({slot: s, world: S.world[s.file], charLooks: S.items[s.file]?.charLooks, charLooksDraft: d.charLooks, npcDressDraft: d.npcDress, draftEdit: d.world?.npcswap, can3d, ic});
   }
   function panelWardrobe(s) {
     const X = wdIndex(), R = S.items[s.file], W = S.wd;
@@ -21423,6 +21430,48 @@
         wdRender(true);
         return;
       }
+      if (a === 'npc-look-eth') {
+        NS.state.lookEth = b.dataset.eth || '';
+        NS.state.lookLimit = NS.PAGE_STEP;
+        wdRender(true);
+        return;
+      }
+      if (a === 'npc-look-skin') {
+        const who = b.dataset.who === 'jason' ? 'jason' : 'lucia';
+        const sk = b.dataset.skin || 'auto';
+        const pick = d.charLooks?.[who];
+        if (!pick || !pick.preset || pick.preset === 'own') return;
+        delete pick.ownSkin;
+        if (sk === 'auto') delete pick.skin;
+        else {
+          pick.skin = sk;
+          if (sk !== 'own' && Array.isArray(pick.parts) && !pick.parts.includes('body')) pick.parts.push('body');
+        }
+        wdRender(true);
+        return;
+      }
+      if (a === 'npc-dress-preset') {
+        const who = b.dataset.who === 'jason' ? 'jason' : 'lucia';
+        const did = b.dataset.dress || '';
+        const list = S.items[s.file]?.charLooks?.dressPresets?.[who] || [];
+        const dp = list.find(x => x.id === did);
+        if (!dp || !Array.isArray(dp.kits) || !dp.kits.length) return;
+        const curKey = Array.isArray(d.npcDress?.[who]?.kits) ? d.npcDress[who].kits.map(k => k[0]).join(',') : '';
+        const nextKey = dp.kits.map(k => k[0]).join(',');
+        if (curKey === nextKey) {
+          if (d.npcDress) { delete d.npcDress[who]; if (!ndCount(d.npcDress)) delete d.npcDress; }
+        } else {
+          d.npcDress = {...ndEdit(d.npcDress), [who]: {kits: dp.kits.map(k => [...k])}};
+        }
+        wdRender(true);
+        return;
+      }
+      if (a === 'npc-dress-clear') {
+        const who = b.dataset.who === 'jason' ? 'jason' : 'lucia';
+        if (d.npcDress) { delete d.npcDress[who]; if (!ndCount(d.npcDress)) delete d.npcDress; }
+        wdRender(true);
+        return;
+      }
       if (a === 'npc-look-more') { NS.state.lookLimit += NS.PAGE_STEP; wdRender(true); return; }
       if (a === 'npc-look-pick') {
         const who = b.dataset.who === 'jason' ? 'jason' : 'lucia';
@@ -22323,6 +22372,22 @@
       if (!Object.keys(d.charLooks[who].shape).length) delete d.charLooks[who].shape;
       if (!clHas(d.charLooks[who])) delete d.charLooks[who];
       if (!clCount(d.charLooks)) delete d.charLooks;
+      wdRender(true);
+      return;
+    }
+    if (el.hasAttribute('data-npc-hair-from') && window.VCNpcSwap) {
+      const s = slotOf(S.slot);
+      if (!s) return;
+      const who = el.dataset.who === 'jason' ? 'jason' : 'lucia';
+      const d = draftOf(s.file);
+      const pick = d.charLooks?.[who];
+      if (!pick || !pick.preset || pick.preset === 'own') return;
+      const hv = String(el.value || '').trim();
+      if (!hv) delete pick.hairFrom;
+      else {
+        pick.hairFrom = hv;
+        if (Array.isArray(pick.parts) && !pick.parts.includes('hair')) pick.parts.push('hair');
+      }
       wdRender(true);
       return;
     }

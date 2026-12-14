@@ -267,6 +267,134 @@ class CharLooksPortTests(unittest.TestCase):
         self.assertEqual(r['npc']['name'], 'Gilet biker (Delights Bouncer)')
         self.assertEqual(r['npc']['confirmed']['platform'], 'PS5')
 
+    def test_mud_park_party_custom_skin_hair_and_outfits_in_one_save(self):
+        b = _synthetic_save()
+        # Verify ambient metadata (outfits=40 & eth='cau') exposed in generated presets
+        gen_l = {p['id']: p for p in L.generated()['lucia']}
+        mpp = gen_l['ped_708499aa']
+        self.assertEqual(mpp['name'], 'Mud Park Party (F)')
+        self.assertEqual(mpp['outfits'], 40)
+        self.assertEqual(mpp['eth'], 'cau')
+
+        # Apply Mud Park Party (F) face + Deep/Black skin + Mandy hair + Thrillbilly Mud Club Camo Bikini in one commit
+        camo = next(x for x in L.dress_presets()['lucia'] if x['id'] == 'mud_camo_bikini')
+        mandy_hair = {k for k, _ in L.PRESETS[('lucia', 'mandy')]['hair'] if k in L.ALL_CACHE}
+        self.assertTrue(mandy_hair)
+
+        out, log = savedit.apply(b, {
+            'charLooks': {
+                'experimental': True,
+                'lucia': {
+                    'preset': 'ped_708499aa',
+                    'parts': ['face', 'hair', 'body'],
+                    'skin': 'afr',
+                    'hairFrom': 'mandy',
+                },
+            },
+            'npcDress': {
+                'experimental': True,
+                'lucia': {'kits': camo['kits']},
+            },
+        })
+        cl_log = next(x for x in log if x.get('what') == 'charlooks')
+        self.assertEqual(cl_log.get('skin'), 'afr')
+        self.assertEqual(cl_log.get('hairFrom'), 'mandy')
+        self.assertEqual(L.read(out, lazy=True)['characters']['lucia']['now'], 'ped_708499aa')
+
+        t = fl.Save(out).text(L.LOOKS)
+        st = L.worn_state(t, 'lucia')
+        worn_kits = {k for k, _ in st['kits'][1]}
+        cache_kits = {L._kitid(e) for e in st['cache'][1]}
+        # Head from Mud Park Party (F), skin from 'afr', hair from Mandy, clothes from Mud Club Camo Bikini
+        self.assertIn('2c961c9b', worn_kits)
+        self.assertIn('2c961c9b', cache_kits)
+        for sk in ('d16402d4', '19c25032'):
+            self.assertIn(sk, worn_kits)
+            self.assertIn(sk, cache_kits)
+        for hk in mandy_hair:
+            self.assertIn(hk, worn_kits)
+            self.assertIn(hk, cache_kits)
+        for ck, _ in camo['kits']:
+            self.assertIn(ck, worn_kits)
+
+        # Idempotent re-apply of customized look changes nothing
+        out2, log2 = savedit.apply(out, {
+            'charLooks': {
+                'experimental': True,
+                'lucia': {
+                    'preset': 'ped_708499aa',
+                    'parts': ['face', 'hair', 'body'],
+                    'skin': 'afr',
+                    'hairFrom': 'mandy',
+                },
+            }
+        })
+        self.assertEqual(log2, [])
+        self.assertEqual(out2, out)
+
+        # Restore removes custom head, hair, and skin cleanly
+        restored, _ = savedit.apply(out, {
+            'charLooks': {'experimental': True, 'lucia': {'preset': 'own', 'parts': ['face', 'hair', 'body']}}
+        })
+        self.assertEqual(L.read(restored, lazy=True)['characters']['lucia']['now'], 'own')
+        st_r = L.worn_state(fl.Save(restored).text(L.LOOKS), 'lucia')
+        self.assertNotIn('d16402d4', {k for k, _ in st_r['kits'][1]})
+        self.assertNotIn('2c961c9b', {k for k, _ in st_r['kits'][1]})
+
+    def test_all_skin_tones_and_confirmed_look_hair_swap(self):
+        b = _synthetic_save()
+        for code in ('cau', 'lat', 'asi', 'mea', 'afr', 'own'):
+            out, _ = savedit.apply(b, {
+                'charLooks': {
+                    'experimental': True,
+                    'lucia': {'preset': 'ped_708499aa', 'parts': ['face', 'hair', 'body'], 'skin': code},
+                }
+            })
+            st = L.worn_state(fl.Save(out).text(L.LOOKS), 'lucia')
+            worn = {k for k, _ in st['kits'][1]}
+            if code == 'own':
+                self.assertNotIn('806b7d17', worn)
+            else:
+                hk, fk = L.ETH.PEOPLE_SKIN[('lucia', code)]
+                self.assertIn(hk, worn)
+                self.assertIn(fk, worn)
+
+        # Confirmed CW look (mandy) also supports custom skin + swapped hair cleanly
+        out_cw, log_cw = savedit.apply(b, {
+            'charLooks': {
+                'experimental': True,
+                'lucia': {'preset': 'mandy', 'parts': ['face', 'hair', 'body'], 'skin': 'lat', 'hairFrom': 'vicki'},
+            }
+        })
+        self.assertEqual(log_cw[0].get('skin'), 'lat')
+        self.assertEqual(log_cw[0].get('hairFrom'), 'vicki')
+        st_cw = L.worn_state(fl.Save(out_cw).text(L.LOOKS), 'lucia')
+        worn_cw = {k for k, _ in st_cw['kits'][1]}
+        self.assertIn('499da9b2', worn_cw)
+        self.assertIn('09a9d095', worn_cw)
+
+    def test_all_dress_presets_pass_npcdress_apply(self):
+        b = _synthetic_save()
+        swapped, _ = savedit.apply(b, {
+            'charLooks': {
+                'experimental': True,
+                'lucia': {'preset': 'ped_708499aa', 'parts': ['face', 'hair', 'body']},
+                'jason': {'preset': 'ped_c06c2c4d', 'parts': ['face', 'hair', 'body']},
+            }
+        })
+        presets = L.dress_presets()
+        self.assertEqual(len(presets['lucia']), 5)
+        self.assertEqual(len(presets['jason']), 3)
+        for who in ('lucia', 'jason'):
+            for dp in presets[who]:
+                dressed, dlog = savedit.apply(swapped, {
+                    'npcDress': {'experimental': True, who: {'kits': dp['kits']}}
+                })
+                self.assertTrue(any(x.get('what') == 'npcdress' for x in dlog), f'{who}/{dp["id"]}')
+                worn = {k for k, _ in L.worn_state(fl.Save(dressed).text(L.LOOKS), who)['kits'][1]}
+                for ck, _ in dp['kits']:
+                    self.assertIn(ck, worn, f'{who}/{dp["id"]} missing {ck}')
+
 
 if __name__ == '__main__':
     unittest.main()
