@@ -691,6 +691,7 @@ def own_skin(p):
 SKIN_OPTIONS = (
     ('auto', 'Auto (Match Face)'),
     ('own', 'Player Own Skin'),
+    ('pale', 'Very Fair / Pale'),
     ('cau', 'Fair / Light'),
     ('asi', 'Light Warm (E. Asian)'),
     ('lat', 'Warm Tan (Latina/o)'),
@@ -831,24 +832,26 @@ def _presets():
             p = {**p, 'worn': worn_of(p), 'faceOnly': face_only(p)}
         out[(p['who'], p['id'])] = p
     # Hand-curated community-verified variant looks whose head & drawn kits already live in ALL_CACHE.
-    # Mud Park Party (Trailer Girl): Variant #0 of 0x708499aa (head_fr1_cau_089_m_full / 0x1993942f, matching eyes
-    # f6ab3946, lashes 363897d8, brows 59ba7f9e), Mud Park (F) cached wavy hair 0b8fe25c & PS5/Xbox-proven fair
-    # Caucasian skin 806b7d17/2d338191 (Mandy). Upstream charlooksnpc.py extracted a different variant (2c961c9b)
-    # under ped_708499aa.
+    # Mud Park Party (Trailer Girl): uses GTA VI's story-cast head kit 0x469caf38 for the exact same
+    # head_fr1_cau_089_m_full (0xd5e4f1ba) face sculpt, normal map (0x02234ec3b8c714b8) & eyes (f6ab3946)
+    # as 0x708499aa Variant #0 (0x1993942f), WITH Palette 0xfcef23e3 & natural skin Albedo 0x0634e81b6f567cf9
+    # (0x1993942f has Palette 0x00000000 and rendered chalk-white with a sharp neck seam on Xbox), paired with
+    # Rockstar's matching Very Fair / Pale skin albedo 0xea09699e6bf966d8 (PS5/Xbox-proven Vicki 0e906361/322b75c7)
+    # and Mud Park (F) cached wavy hair 0b8fe25c.
     _trailer_mud = {
         'id': 'mud_park_trailer',
         'who': 'lucia',
         'fit': 'fr1',
         'name': 'Mud Park Party (Trailer Girl)',
-        'about': 'Exact Trailer 1 Mud Girl face (head_fr1_cau_089_m_full / 0x1993942f) with Mud Park wavy hair & PS5/Xbox-proven body skin.',
+        'about': 'Exact Trailer 1 Mud Girl face (head_fr1_cau_089_m_full / 0x469caf38 with skin palette) with Mud Park wavy hair & matched Very Fair body skin.',
         'model': '0x708499aa',
         'src': 'pick',
         'gen': False,
         'kind': 'cast',
         'outfits': 1,
-        'face': [['f6ab3946', BASE], ['9a20772d', BASE], ['adb206b7', BASE], ['1993942f', BASE], ['363897d8', BASE], ['59ba7f9e', BASE]],
+        'face': [['f6ab3946', BASE], ['9a20772d', BASE], ['adb206b7', BASE], ['469caf38', BASE], ['363897d8', BASE], ['59ba7f9e', BASE]],
         'hair': [['0b8fe25c', BASE], ['076fa456', BASE], ['a8f64e35', BASE]],
-        'body': [['806b7d17', BASE], ['2d338191', BASE]],
+        'body': [['0e906361', BASE], ['322b75c7', BASE]],
         'outfit': [],
     }
     _trailer_mud['worn'] = worn_of(_trailer_mud)

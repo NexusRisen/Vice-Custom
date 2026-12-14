@@ -29,9 +29,11 @@
     'mud club': ['mud_park_trailer', 'trailer girl', 'mud park', 'mudpark', 'party redneck', 'swamp'],
     trailer: ['mud_park_trailer', 'trailer girl', 'mud park'],
     'trailer girl': ['mud_park_trailer', 'trailer girl', 'mud park'],
-    '1993942f': ['mud_park_trailer', 's_f_x_aa_countryclubstaffbar_00'],
-    '0x1993942f': ['mud_park_trailer', 's_f_x_aa_countryclubstaffbar_00'],
-    cau_089: ['mud_park_trailer', 's_f_x_aa_countryclubstaffbar_00'],
+    '1993942f': ['mud_park_trailer', 'belinda_harrington', 's_f_x_aa_countryclubstaffbar_00'],
+    '0x1993942f': ['mud_park_trailer', 'belinda_harrington', 's_f_x_aa_countryclubstaffbar_00'],
+    '469caf38': ['mud_park_trailer', 'belinda_harrington'],
+    '0x469caf38': ['mud_park_trailer', 'belinda_harrington'],
+    cau_089: ['mud_park_trailer', 'belinda_harrington', 's_f_x_aa_countryclubstaffbar_00'],
     thrillbilly: ['mud_park_trailer', 'trailer girl', 'mud park', 'mudpark', 'party redneck', 'swamp'],
     hulk: ['kyle_monster', 'farm monster'],
     niko: ['niko', 'hitman'],
@@ -66,7 +68,7 @@
     if (!sk || sk === 'auto') return '';
     if (sk === 'own') return who === 'lucia' ? 'lat' : 'cau';
     if (sk === 'tan') return 'mea';
-    if (sk === 'cau') return 'cau';
+    if (sk === 'pale' || sk === 'cau') return 'cau';
     if (sk === 'dark' || sk === 'afr') return 'afr';
     return ethBucket(sk);
   };
@@ -558,9 +560,10 @@
     }
     const skinOpts = Array.isArray(charLooks?.skins) && charLooks.skins.length ? charLooks.skins : [
       {id: 'auto', label: 'Auto (Match Face)'}, {id: 'own', label: 'Player Own Skin'},
-      {id: 'cau', label: 'Fair / Light'}, {id: 'asi', label: 'Light Warm (E. Asian)'},
-      {id: 'lat', label: 'Warm Tan (Latina/o)'}, {id: 'mea', label: 'Deep Tan / Bronze'},
-      {id: 'afr', label: 'Deep (Black)'}, {id: 'dark', label: 'Very Deep (Dark)'},
+      {id: 'pale', label: 'Very Fair / Pale'}, {id: 'cau', label: 'Fair / Light'},
+      {id: 'asi', label: 'Light Warm (E. Asian)'}, {id: 'lat', label: 'Warm Tan (Latina/o)'},
+      {id: 'mea', label: 'Deep Tan / Bronze'}, {id: 'afr', label: 'Deep (Black)'},
+      {id: 'dark', label: 'Very Deep (Dark)'},
     ];
     const dressPresets = Array.isArray(charLooks?.dressPresets?.[who]) ? charLooks.dressPresets[who] : [];
     const stagedDress = npcDressDraft?.[who] || null;
@@ -610,7 +613,7 @@
       }).join('');
       const trailerNote = activePreset.id === 'mud_park_trailer'
         ? `<div class="vc-cl-subnote vc-cl-pool-box">
-            <div><strong>Trailer 1 Mud Girl (exact head <code>0x1993942f</code> · <code>head_fr1_cau_089_m_full</code>):</strong> Includes her exact matching eyes, natural lashes, Mud Park long wavy hair &amp; PS5/Xbox-proven body skin. Click below to stage her exact White US Flag bikini, stained denim cutoffs, Mud Club cap, black logger boots &amp; wristband! <em>(Tip: walk/roll in the mud at Thrillbilly Mud Club in-game to coat her in real mud.)</em></div>
+            <div><strong>Trailer 1 Mud Girl (<code>head_fr1_cau_089_m_full</code> · story-paletted <code>0x469caf38</code>):</strong> Uses GTA VI’s skin-paletted version of her exact face sculpt &amp; eyes (fixing the chalk-white neck seam on ambient <code>0x1993942f</code>), Mud Park long wavy hair &amp; matched Very Fair / Pale body skin (switch to <em>Fair / Light</em> below for a warmer tone). Click below to stage her exact White US Flag bikini, stained denim cutoffs, Mud Club cap, black logger boots &amp; wristband! <em>(Tip: walk/roll in the mud at Thrillbilly Mud Club in-game to coat her in real mud.)</em></div>
             <div class="vc-cl-jump-row"><button type="button" class="btn small primary" data-act="npc-trailer-mud-full" data-who="lucia">Apply Full Trailer Outfit (US Flag Bikini &amp; Cutoffs)</button></div>
           </div>`
         : '';

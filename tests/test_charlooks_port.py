@@ -343,7 +343,7 @@ class CharLooksPortTests(unittest.TestCase):
 
     def test_all_skin_tones_and_confirmed_look_hair_swap(self):
         b = _synthetic_save()
-        tones = ('cau', 'asi', 'lat', 'mea', 'afr', 'dark')
+        tones = ('pale', 'cau', 'asi', 'lat', 'mea', 'afr', 'dark')
         # Verify every primary body skin tone for both Lucia and Jason uses a 100% unique GTA VI Albedo texture
         for who in ('lucia', 'jason'):
             seen_h, seen_f = set(), set()
@@ -466,10 +466,30 @@ class CharLooksPortTests(unittest.TestCase):
         st = L.worn_state(fl.Save(out).text(L.LOOKS), 'lucia')
         worn = {k for k, _ in st['kits'][1]}
         cache_ids = {L._kitid(e) for e in st['cache'][1]}
-        # Exact Trailer Mud Girl head (0x1993942f), eyes, lashes, Mud Park wavy hair, Mandy PS5-proven fair skin
-        for k in ('1993942f', 'f6ab3946', '363897d8', '0b8fe25c', '806b7d17', '2d338191'):
+        # Exact Trailer Mud Girl face sculpt head_fr1_cau_089_m_full (story-paletted 0x469caf38 with Palette 0xfcef23e3),
+        # eyes, lashes, Mud Park wavy hair, and matched Very Fair / Pale PS5-proven skin (0e906361/322b75c7)
+        for k in ('469caf38', 'f6ab3946', '363897d8', '0b8fe25c', '0e906361', '322b75c7'):
             self.assertIn(k, worn)
             self.assertIn(k, cache_ids)
+        head_cache = next(e for e in st['cache'][1] if L._kitid(e) == '469caf38')
+        self.assertEqual(json.loads(head_cache)['$0x5ecf9331']['$data'], '0xfcef23e3')
+        # Verify now() cleanly distinguishes mud_park_trailer from belinda_harrington (same head kit)
+        bel_out, _ = savedit.apply(b, {
+            'charLooks': {'experimental': True, 'lucia': {'preset': 'belinda_harrington', 'parts': ['face', 'hair', 'body']}}
+        })
+        self.assertEqual(L.read(bel_out, lazy=True)['characters']['lucia']['now'], 'belinda_harrington')
+        # Upgrading from an older v1.1.52/v1.1.53 save (ambient 1993942f) cleanly replaces 1993942f with 469caf38
+        old_out, _ = savedit.apply(b, {
+            'charLooks': {'experimental': True, 'lucia': {'preset': 's_f_x_aa_countryclubstaffbar_00', 'parts': ['face', 'hair', 'body']}}
+        })
+        upg_out, _ = savedit.apply(old_out, {
+            'charLooks': {'experimental': True, 'lucia': {'preset': 'mud_park_trailer', 'parts': ['face', 'hair', 'body']}}
+        })
+        upg_worn = {k for k, _ in L.worn_state(fl.Save(upg_out).text(L.LOOKS), 'lucia')['kits'][1]}
+        self.assertIn('469caf38', upg_worn)
+        self.assertNotIn('1993942f', upg_worn)
+        self.assertIn('0e906361', upg_worn)
+        self.assertNotIn('806b7d17', upg_worn)
         # All 6 White US Flag bikini / stained cutoffs / cap / boots / wristband pieces worn
         for ck, _ in dp['kits']:
             self.assertIn(ck, worn)
