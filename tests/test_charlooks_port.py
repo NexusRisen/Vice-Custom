@@ -428,7 +428,7 @@ class CharLooksPortTests(unittest.TestCase):
             }
         })
         presets = L.dress_presets()
-        self.assertEqual(len(presets['lucia']), 5)
+        self.assertEqual(len(presets['lucia']), 6)
         self.assertEqual(len(presets['jason']), 3)
         for who in ('lucia', 'jason'):
             for dp in presets[who]:
@@ -439,6 +439,49 @@ class CharLooksPortTests(unittest.TestCase):
                 worn = {k for k, _ in L.worn_state(fl.Save(dressed).text(L.LOOKS), who)['kits'][1]}
                 for ck, _ in dp['kits']:
                     self.assertIn(ck, worn, f'{who}/{dp["id"]} missing {ck}')
+
+    def test_trailer_mud_girl_exact_head_outfit_and_body_mud(self):
+        b = _synthetic_save()
+        rd = L.read(b, lazy=True)
+        lu_by_id = {p['id']: p for p in rd['presets']['lucia']}
+        self.assertIn('mud_park_trailer', lu_by_id)
+        tm = lu_by_id['mud_park_trailer']
+        self.assertEqual(tm['name'], 'Mud Park Party (Trailer Girl)')
+        self.assertEqual(tm['model'], '0x708499aa')
+        self.assertEqual(tm['eth'], 'cau')
+        self.assertFalse(tm['faceOnly'])
+
+        dp = next(x for x in L.dress_presets()['lucia'] if x['id'] == 'mud_trailer_girl')
+        out, log = savedit.apply(b, {
+            'charLooks': {
+                'experimental': True,
+                'lucia': {'preset': 'mud_park_trailer', 'parts': ['face', 'hair', 'body']},
+            },
+            'npcDress': {
+                'experimental': True,
+                'lucia': {'kits': dp['kits']},
+            },
+        })
+        self.assertEqual(L.read(out, lazy=True)['characters']['lucia']['now'], 'mud_park_trailer')
+        st = L.worn_state(fl.Save(out).text(L.LOOKS), 'lucia')
+        worn = {k for k, _ in st['kits'][1]}
+        cache_ids = {L._kitid(e) for e in st['cache'][1]}
+        # Exact Trailer Mud Girl head (0x1993942f), eyes, lashes, Mud Park wavy hair, Vicki PS5-proven sun-tanned skin
+        for k in ('1993942f', 'f6ab3946', '363897d8', '0b8fe25c', '0e906361', '322b75c7'):
+            self.assertIn(k, worn)
+            self.assertIn(k, cache_ids)
+        # All 6 White US Flag bikini / stained cutoffs / cap / boots / wristband pieces worn
+        for ck, _ in dp['kits']:
+            self.assertIn(ck, worn)
+        # Idempotent re-apply
+        out2, log2 = savedit.apply(out, {
+            'charLooks': {
+                'experimental': True,
+                'lucia': {'preset': 'mud_park_trailer', 'parts': ['face', 'hair', 'body']},
+            },
+        })
+        self.assertEqual(log2, [])
+        self.assertEqual(out2, out)
 
 
 if __name__ == '__main__':

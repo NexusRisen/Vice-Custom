@@ -7247,7 +7247,7 @@
     const can3d = !!(S.models3d?.six?.on);
     if (!window.VCNpcSwap) return '<div class="group"><p class="note">NPC Swap module didn’t load. Reload the page and try again.</p></div>';
     return wd3Intro('user', 'Swap Lucia (female looks) and Jason (male looks) independently on the same save with matched body skin, Body Sliders, and 3D previews.')
-      + window.VCNpcSwap.render({slot: s, world: S.world[s.file], charLooks: S.items[s.file]?.charLooks, charLooksDraft: d.charLooks, npcDressDraft: d.npcDress, draftEdit: d.world?.npcswap, can3d, ic});
+      + window.VCNpcSwap.render({slot: s, world: S.world[s.file], charLooks: S.items[s.file]?.charLooks, charLooksDraft: d.charLooks, npcDressDraft: d.npcDress, charStateDraft: d.world?.charstate, draftEdit: d.world?.npcswap, can3d, ic});
   }
   function panelWardrobe(s) {
     const X = wdIndex(), R = S.items[s.file], W = S.wd;
@@ -21482,6 +21482,48 @@
         const who = b.dataset.who === 'jason' ? 'jason' : 'lucia';
         if (d.npcDress) { delete d.npcDress[who]; if (!ndCount(d.npcDress)) delete d.npcDress; }
         wdRender(true);
+        return;
+      }
+      if (a === 'npc-mud-toggle') {
+        const who = b.dataset.who === 'jason' ? 'jason' : 'lucia';
+        d.world ||= {};
+        const cs = {...(d.world.charstate || {})};
+        const cur = cs[who] || {};
+        const saved = (S.world[s.file]?.charstate?.characters || []).find(x => x.key === who);
+        const alreadyMax = (cur.dirtiness >= 2500 || cur.dirtinessSkin >= 2500)
+          || (!cs.clearDirt && !cur.dirtiness && !cur.dirtinessSkin && saved && (saved.dirtiness >= 2500 || saved.dirtinessSkin >= 2500));
+        if (alreadyMax) {
+          if (saved && (saved.dirtiness >= 2500 || saved.dirtinessSkin >= 2500)) {
+            delete cs.clearDirt;
+            cs[who] = {...cur, dirtiness: 0, dirtinessSkin: 0};
+          } else {
+            const nxt = {...cur};
+            delete nxt.dirtiness;
+            delete nxt.dirtinessSkin;
+            if (Object.keys(nxt).length) cs[who] = nxt; else delete cs[who];
+          }
+        } else {
+          delete cs.clearDirt;
+          cs[who] = {...cur, dirtiness: 3000, dirtinessSkin: 3000};
+        }
+        if (Object.keys(cs).length) d.world.charstate = cs; else delete d.world.charstate;
+        wdRender(true);
+        return;
+      }
+      if (a === 'npc-trailer-mud-full') {
+        const who = 'lucia';
+        const list = S.items[s.file]?.charLooks?.dressPresets?.[who] || [];
+        const dp = list.find(x => x.id === 'mud_trailer_girl');
+        if (dp && Array.isArray(dp.kits) && dp.kits.length) {
+          d.npcDress = {...ndEdit(d.npcDress), [who]: {kits: dp.kits.map(k => [...k])}};
+        }
+        d.world ||= {};
+        const cs = {...(d.world.charstate || {})};
+        delete cs.clearDirt;
+        cs[who] = {...(cs[who] || {}), dirtiness: 3000, dirtinessSkin: 3000};
+        d.world.charstate = cs;
+        wdRender(true);
+        toast('Staged Trailer Mud Girl outfit (White US Flag bikini, stained cutoffs, cap, boots & wristband) + Max Mud.', 'ok');
         return;
       }
       if (a === 'npc-look-more') { NS.state.lookLimit += NS.PAGE_STEP; wdRender(true); return; }

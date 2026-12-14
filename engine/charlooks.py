@@ -705,6 +705,9 @@ VALID_SKINS = frozenset(k for k, _ in SKIN_OPTIONS if k != 'auto')
 # applied cleanly over any NPC Swap look via npcdress.apply() (Wear it now in 9d26590d).
 _DRESS_DEF = {
     'lucia': (
+        ('mud_trailer_girl', 'Trailer Mud Girl (US Flag Bikini & Cutoffs)',
+         'White US Flag bikini top & bottoms, stained indigo denim cutoffs, Mud Club cap, black logger boots & US Flag wristband',
+         ('84054c40', '33c695c7', 'd0e80102', '6413ce09', 'af3b792a', 'ac4d7ff5')),
         ('mud_camo_bikini', 'Thrillbilly Mud Club Camo Bikini',
          'Thrillbilly Mud Club leafy camo bikini, redneck camo thong, slides, hunting shades & camo cap',
          ('65540ede', '03a335c5', '0184ea77', '2eb37292', '15746c4c')),
@@ -828,6 +831,29 @@ def _presets():
         elif p['src'] != 'story':                          # the story disguises are her own pieces: look records only
             p = {**p, 'worn': worn_of(p), 'faceOnly': face_only(p)}
         out[(p['who'], p['id'])] = p
+    # Hand-curated community-verified variant looks whose head & drawn kits already live in ALL_CACHE.
+    # Mud Park Party (Trailer Girl): Variant #0 of 0x708499aa (head_fr1_cau_089_m_full / 0x1993942f, matching eyes
+    # f6ab3946, lashes 363897d8, brows 59ba7f9e), Mud Park (F) cached wavy hair 0b8fe25c & PS5/Xbox-proven sun-tanned
+    # skin 0e906361/322b75c7. Upstream charlooksnpc.py extracted a different variant (2c961c9b) under ped_708499aa.
+    _trailer_mud = {
+        'id': 'mud_park_trailer',
+        'who': 'lucia',
+        'fit': 'fr1',
+        'name': 'Mud Park Party (Trailer Girl)',
+        'about': 'Exact Trailer 1 Mud Girl face (head_fr1_cau_089_m_full / 0x1993942f) with Mud Park wavy hair & PS5/Xbox-proven sun-tanned skin.',
+        'model': '0x708499aa',
+        'src': 'pick',
+        'gen': False,
+        'kind': 'cast',
+        'outfits': 1,
+        'face': [['f6ab3946', BASE], ['9a20772d', BASE], ['adb206b7', BASE], ['1993942f', BASE], ['363897d8', BASE], ['59ba7f9e', BASE]],
+        'hair': [['0b8fe25c', BASE], ['076fa456', BASE], ['a8f64e35', BASE]],
+        'body': [['0e906361', BASE], ['322b75c7', BASE]],
+        'outfit': [],
+    }
+    _trailer_mud['worn'] = worn_of(_trailer_mud)
+    _trailer_mud['faceOnly'] = face_only(_trailer_mud)
+    out[('lucia', 'mud_park_trailer')] = _trailer_mud
     gen = {(p['who'], p['id']): p for p in _npc()}
     for key, nk in RECIPE.items():                         # a confirmed recipe's look over the generated one (1.60.0)
         g, rg = gen.get(key), RECIPE_GROUPS[key]

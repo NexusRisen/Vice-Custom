@@ -21,13 +21,18 @@
     strippers: ['strip club', 'stripclub'],
     dancer: ['dancer', 'strip club'],
     dancers: ['dancer', 'strip club'],
-    mud: ['mud park', 'mudpark', 'redneck', 'swamp', 'trailer park'],
-    mudpark: ['mud park', 'mudpark', 'redneck', 'swamp'],
-    'mud park': ['mud park', 'mudpark', 'redneck', 'swamp'],
-    'mud girl': ['mud park', 'mudpark', 'party redneck', 'bikini'],
-    'mud girls': ['mud park', 'mudpark', 'party redneck', 'bikini'],
-    'mud club': ['mud park', 'mudpark', 'party redneck', 'swamp'],
-    thrillbilly: ['mud park', 'mudpark', 'party redneck', 'swamp'],
+    mud: ['mud park', 'mudpark', 'trailer girl', 'redneck', 'swamp', 'trailer park'],
+    mudpark: ['mud park', 'mudpark', 'trailer girl', 'redneck', 'swamp'],
+    'mud park': ['mud park', 'mudpark', 'trailer girl', 'redneck', 'swamp'],
+    'mud girl': ['mud_park_trailer', 'trailer girl', 'mud park', 'mudpark', 'party redneck', 'bikini'],
+    'mud girls': ['mud_park_trailer', 'trailer girl', 'mud park', 'mudpark', 'party redneck', 'bikini'],
+    'mud club': ['mud_park_trailer', 'trailer girl', 'mud park', 'mudpark', 'party redneck', 'swamp'],
+    trailer: ['mud_park_trailer', 'trailer girl', 'mud park'],
+    'trailer girl': ['mud_park_trailer', 'trailer girl', 'mud park'],
+    '1993942f': ['mud_park_trailer', 's_f_x_aa_countryclubstaffbar_00'],
+    '0x1993942f': ['mud_park_trailer', 's_f_x_aa_countryclubstaffbar_00'],
+    cau_089: ['mud_park_trailer', 's_f_x_aa_countryclubstaffbar_00'],
+    thrillbilly: ['mud_park_trailer', 'trailer girl', 'mud park', 'mudpark', 'party redneck', 'swamp'],
     hulk: ['kyle_monster', 'farm monster'],
     niko: ['niko', 'hitman'],
     kodak: ['kodak', 'tal_kb'],
@@ -492,7 +497,7 @@
     </details>`;
   }
 
-  function renderLooksSection({charLooks, charLooksDraft, npcDressDraft, world, draftEdit, can3d, ic}) {
+  function renderLooksSection({charLooks, charLooksDraft, npcDressDraft, charStateDraft, world, draftEdit, can3d, ic}) {
     if (!charLooks) {
       return `<div class="vc-cl-wrap"><p class="note">Loading Lucia &amp; Jason appearance data…</p></div>`;
     }
@@ -560,12 +565,18 @@
     const stagedDress = npcDressDraft?.[who] || null;
     const stagedDressKey = Array.isArray(stagedDress?.kits) ? stagedDress.kits.map(k => k[0]).join(',') : '';
     const activeDressMatch = dressPresets.find(dp => (dp.kits || []).map(k => k[0]).join(',') === stagedDressKey) || null;
+    const csDraftWho = charStateDraft?.[who] || null;
+    const csSavedWho = (world?.charstate?.characters || []).find(x => x.key === who) || null;
+    const mudStaged = !!(csDraftWho && (csDraftWho.dirtiness >= 2500 || csDraftWho.dirtinessSkin >= 2500));
+    const mudSaved = !charStateDraft?.clearDirt && !csDraftWho && !!(csSavedWho && (csSavedWho.dirtiness >= 2500 || csSavedWho.dirtinessSkin >= 2500));
+    const mudActive = mudStaged || mudSaved;
     const renderDressBox = () => {
       if (!dressPresets.length) return '';
       return `<div class="vc-cl-custom-row">
         <div class="vc-cl-custom-h">
           <span class="vc-cl-parts-lbl">New Clothes (Mud Club &amp; Party Outfits · PS5/Xbox wearable):</span>
           <div class="vc-cl-custom-acts">
+            <button type="button" class="chip-btn is-sm${mudActive ? ' is-on' : ''}" data-act="npc-mud-toggle" data-who="${who}" aria-pressed="${mudActive}" title="Sets GTA VI RPGData Dirtiness &amp; DirtinessSkin to max (3,000) for mud &amp; grime on body and clothes">Cover in Mud ${mudActive ? '✓' : '(Max Dirt)'}</button>
             ${stagedDress ? `<button type="button" class="btn small quiet" data-act="npc-dress-clear" data-who="${who}">Clear outfit</button>` : ''}
             <button type="button" class="btn small quiet" data-act="wd-sub" data-sub="editor">Full Outfit Editor</button>
           </div>
@@ -576,8 +587,9 @@
             return `<button type="button" class="chip-btn${on ? ' is-on' : ''}" data-act="npc-dress-preset" data-who="${who}" data-dress="${esc(dp.id)}" title="${esc(dp.about)}" aria-pressed="${on}">${esc(dp.name)} <span class="vc-npc-cnt">${dp.kits.length}</span></button>`;
           }).join('')}
         </div>
-        ${activeDressMatch ? `<div class="vc-cl-subnote"><strong>Staged outfit:</strong> ${esc(activeDressMatch.items.join(' · '))}</div>`
-          : stagedDress ? `<div class="vc-cl-subnote"><strong>Custom outfit staged:</strong> ${stagedDress.kits.length} wardrobe piece${stagedDress.kits.length === 1 ? '' : 's'} will be worn over this NPC look.</div>` : ''}
+        ${activeDressMatch ? `<div class="vc-cl-subnote"><strong>Staged outfit:</strong> ${esc(activeDressMatch.items.join(' · '))}${mudActive ? ' · <strong>Covered in Mud (Dirtiness &amp; Skin Grime = 3,000)</strong>' : ''}</div>`
+          : stagedDress ? `<div class="vc-cl-subnote"><strong>Custom outfit staged:</strong> ${stagedDress.kits.length} wardrobe piece${stagedDress.kits.length === 1 ? '' : 's'} will be worn over this NPC look.${mudActive ? ' <strong>Covered in Mud (3,000)</strong>.' : ''}</div>`
+          : mudActive ? `<div class="vc-cl-subnote"><strong>Mud &amp; grime staged:</strong> GTA VI <code>Dirtiness</code> &amp; <code>DirtinessSkin</code> set to max (3,000) on ${whoName}.</div>` : ''}
       </div>`;
     };
 
@@ -602,12 +614,18 @@
         const cnt = id ? allEthCounts[id] : all.length;
         return `<button type="button" class="chip-btn is-sm" data-act="npc-look-browse-eth" data-eth="${id}">${esc(id ? `${lbl} Faces` : `All ${cnt} Faces`)}${id ? ` <span class="vc-npc-cnt">${cnt}</span>` : ''}</button>`;
       }).join('');
-      const poolNote = activePreset.kind === 'people' && activePreset.outfits > 1
+      const trailerNote = activePreset.id === 'mud_park_trailer'
+        ? `<div class="vc-cl-subnote vc-cl-pool-box">
+            <div><strong>Trailer 1 Mud Girl (exact head <code>0x1993942f</code> · <code>head_fr1_cau_089_m_full</code>):</strong> Includes her exact matching eyes, natural lashes, Mud Park long wavy hair &amp; PS5/Xbox-proven sun-tanned body skin. Click below to also add her exact White US Flag bikini, stained denim cutoffs, Mud Club cap, black logger boots, wristband &amp; max body mud!</div>
+            <div class="vc-cl-jump-row"><button type="button" class="btn small primary" data-act="npc-trailer-mud-full" data-who="lucia">Apply Full Trailer Outfit + Cover in Mud</button></div>
+          </div>`
+        : '';
+      const poolNote = trailerNote || (activePreset.kind === 'people' && activePreset.outfits > 1
         ? `<div class="vc-cl-subnote vc-cl-pool-box">
             <div><strong>Ambient ped pool (1 of ${activePreset.outfits} in-game variants):</strong> GTA VI spawns ${activePreset.outfits} people under this model, but only <strong>1 baked ${faceEthName ? `${esc(faceEthName)} ` : ''}face</strong> is stored here — changing Body Skin Tone below will <strong>not</strong> change this face. To play as a different girl with another face &amp; skin tone, pick any of the <strong>${all.length} ${whoName} faces</strong> below (your Mud Club clothes stay selected!):</div>
             <div class="vc-cl-jump-row">${jumpChips}</div>
           </div>`
-        : '';
+        : '');
       const skinWarn = skinDiffersFromFace
         ? `<div class="vc-cl-skin-warn">
             <span><strong>Body only — face stays ${esc(faceEthName)}:</strong> Body Skin Tone re-skins arms &amp; legs, not <strong>${esc(activePreset.name)}</strong>’s baked head. Want a ${esc(ETH_NAMES[targetSkinB] || 'different')} face + matching body together?</span>
@@ -834,7 +852,7 @@
     </div>`;
   }
 
-  function render({slot, world, charLooks, charLooksDraft, npcDressDraft, draftEdit, can3d, ic}) {
+  function render({slot, world, charLooks, charLooksDraft, npcDressDraft, charStateDraft, draftEdit, can3d, ic}) {
     const ns = world?.npcswap;
     const recoveryBanner = ns && !ns.problem && !ns.isVanilla && !draftEdit?.restore
       ? `<div class="callout danger vc-npc-warn"><p><strong>Broken PlayerPed model swap detected (<code>${esc(ns.pedInfo?.name || ('0x' + (ns.pedHash || '').toUpperCase()))}</code>):</strong> Retail PS5/Xbox saves will not load with a non-protagonist <code>PlayerPed</code> hash. Click below to restore <code>PlayerPed</code> to Jason or Lucia and recover this save:</p><div class="row"><button type="button" class="btn small primary" data-act="npc-restore" data-who="lucia">Restore PlayerPed to Lucia</button><button type="button" class="btn small primary" data-act="npc-restore" data-who="jason">Restore PlayerPed to Jason</button></div></div>`
@@ -843,7 +861,7 @@
         : '';
     return `<div class="group vc-npc-wrap">
       ${recoveryBanner}
-      ${renderLooksSection({charLooks, charLooksDraft, npcDressDraft, world, draftEdit, can3d, ic})}
+      ${renderLooksSection({charLooks, charLooksDraft, npcDressDraft, charStateDraft, world, draftEdit, can3d, ic})}
     </div>`;
   }
 
