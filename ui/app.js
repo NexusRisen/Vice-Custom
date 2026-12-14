@@ -3644,7 +3644,10 @@
       if (pick.preset) {
         const p = window.VCNpcSwap?.findLookPreset(cl, w, pick.preset);
         const extras = [];
-        if (pick.skin) extras.push(`skin: ${pick.skin}`);
+        if (pick.skin) {
+          const skObj = (cl?.skins || []).find(x => x.id === pick.skin);
+          extras.push(`body skin: ${skObj?.label || pick.skin}`);
+        }
         if (pick.hairFrom) {
           const hp = window.VCNpcSwap?.findLookPreset(cl, w, pick.hairFrom);
           extras.push(`hair: ${hp?.name || pick.hairFrom}`);
@@ -21434,6 +21437,15 @@
         NS.state.lookEth = b.dataset.eth || '';
         NS.state.lookLimit = NS.PAGE_STEP;
         wdRender(true);
+        return;
+      }
+      if (a === 'npc-look-browse-eth') {
+        NS.state.lookQ = '';
+        NS.state.lookFilter = 'all';
+        NS.state.lookEth = b.dataset.eth || '';
+        NS.state.lookLimit = NS.PAGE_STEP;
+        wdRender(true);
+        document.querySelector('.vc-npc-catalog')?.scrollIntoView({behavior: 'smooth', block: 'start'});
         return;
       }
       if (a === 'npc-look-skin') {

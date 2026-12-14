@@ -343,7 +343,20 @@ class CharLooksPortTests(unittest.TestCase):
 
     def test_all_skin_tones_and_confirmed_look_hair_swap(self):
         b = _synthetic_save()
-        for code in ('cau', 'lat', 'asi', 'mea', 'afr', 'own'):
+        tones = ('cau', 'tan', 'asi', 'lat', 'mea', 'afr', 'dark')
+        # Verify every primary body skin tone for both Lucia and Jason uses a 100% unique GTA VI Albedo texture
+        for who in ('lucia', 'jason'):
+            seen_h, seen_f = set(), set()
+            for code in tones:
+                hk, fk = L.ETH.PEOPLE_SKIN[(who, code)]
+                ah = json.loads(L.ALL_CACHE[hk])['$0xebacf18c'][0]['$0xe7cb9e1b']['$0xead733fc']['$data']
+                af = json.loads(L.ALL_CACHE[fk])['$0xebacf18c'][0]['$0xe7cb9e1b']['$0xead733fc']['$data']
+                self.assertNotIn(ah, seen_h, f'Duplicate hands albedo on {who}/{code}')
+                self.assertNotIn(af, seen_f, f'Duplicate feet albedo on {who}/{code}')
+                seen_h.add(ah)
+                seen_f.add(af)
+
+        for code in (*tones, 'own'):
             out, _ = savedit.apply(b, {
                 'charLooks': {
                     'experimental': True,
@@ -352,12 +365,44 @@ class CharLooksPortTests(unittest.TestCase):
             })
             st = L.worn_state(fl.Save(out).text(L.LOOKS), 'lucia')
             worn = {k for k, _ in st['kits'][1]}
+            cache_ids = {L._kitid(e) for e in st['cache'][1]}
             if code == 'own':
                 self.assertNotIn('806b7d17', worn)
             else:
                 hk, fk = L.ETH.PEOPLE_SKIN[('lucia', code)]
                 self.assertIn(hk, worn)
                 self.assertIn(fk, worn)
+                self.assertIn(hk, cache_ids)
+                self.assertIn(fk, cache_ids)
+
+        # Switching body skin on top of already-applied Mud Park Party (F) + Mud Club clothes keeps clothes & swaps skin
+        camo = next(x for x in L.dress_presets()['lucia'] if x['id'] == 'mud_camo_bikini')
+        s1, _ = savedit.apply(b, {
+            'charLooks': {'experimental': True, 'lucia': {'preset': 'ped_708499aa', 'parts': ['face', 'hair', 'body']}},
+            'npcDress': {'experimental': True, 'lucia': {'kits': camo['kits']}},
+        })
+        s2, l2 = savedit.apply(s1, {
+            'charLooks': {'experimental': True, 'lucia': {'preset': 'ped_708499aa', 'parts': ['face', 'hair', 'body'], 'skin': 'tan'}},
+        })
+        self.assertEqual(l2[0].get('skin'), 'tan')
+        worn_s2 = {k for k, _ in L.worn_state(fl.Save(s2).text(L.LOOKS), 'lucia')['kits'][1]}
+        self.assertIn('0e906361', worn_s2)   # Vicki PS5-proven Sun-Tanned hands
+        self.assertIn('322b75c7', worn_s2)   # Vicki PS5-proven Sun-Tanned feet
+        self.assertNotIn('806b7d17', worn_s2)
+        for ck, _ in camo['kits']:
+            self.assertIn(ck, worn_s2)
+
+        # Story cast looks carry ethnicity tags for the face ethnicity filter
+        rd = L.read(b, lazy=True)
+        lu_cast = {p['id']: p for p in rd['presets']['lucia']}
+        ja_cast = {p['id']: p for p in rd['presets']['jason']}
+        self.assertEqual(lu_cast['mandy'].get('eth'), 'cau')
+        self.assertEqual(lu_cast['vicki'].get('eth'), 'cau')
+        self.assertEqual(lu_cast['tal_sr'].get('eth'), 'afr')
+        self.assertEqual(lu_cast['nicole'].get('eth'), 'asi')
+        self.assertEqual(lu_cast['andrea'].get('eth'), 'lat')
+        self.assertEqual(ja_cast['hitman'].get('eth'), 'cau')
+        self.assertEqual(ja_cast['drequan'].get('eth'), 'afr')
 
         # Confirmed CW look (mandy) also supports custom skin + swapped hair cleanly
         out_cw, log_cw = savedit.apply(b, {

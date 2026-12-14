@@ -44,11 +44,25 @@
     ['asi', 'East Asian'],
     ['mea', 'Olive · S. Asian'],
   ];
+  const ETH_NAMES = {
+    cau: 'Light',
+    lat: 'Tan / Latina·o',
+    afr: 'Black',
+    asi: 'East Asian',
+    mea: 'Olive / S. Asian',
+  };
   const ethBucket = e => {
     if (!e) return '';
     if (e === 'nat') return 'lat';
     if (e === 'sas') return 'mea';
     return e;
+  };
+  const skinToEthBucket = (sk, who) => {
+    if (!sk || sk === 'auto') return '';
+    if (sk === 'own') return who === 'lucia' ? 'lat' : 'cau';
+    if (sk === 'tan' || sk === 'cau') return 'cau';
+    if (sk === 'dark' || sk === 'afr') return 'afr';
+    return ethBucket(sk);
   };
 
   function queryTerms(q) {
@@ -531,10 +545,16 @@
 
     const all = allLooksFor(charLooks, who);
     const otherAll = allLooksFor(charLooks, otherWho);
+    const allEthCounts = {};
+    for (const p of all) {
+      const b = ethBucket(p.eth);
+      if (b) allEthCounts[b] = (allEthCounts[b] || 0) + 1;
+    }
     const skinOpts = Array.isArray(charLooks?.skins) && charLooks.skins.length ? charLooks.skins : [
       {id: 'auto', label: 'Auto (Match Face)'}, {id: 'own', label: 'Player Own Skin'},
-      {id: 'cau', label: 'Light (Caucasian)'}, {id: 'lat', label: 'Tan (Latino)'},
-      {id: 'asi', label: 'East Asian'}, {id: 'mea', label: 'Olive (South Asian)'}, {id: 'afr', label: 'Deep (Black)'},
+      {id: 'cau', label: 'Fair / Light'}, {id: 'tan', label: 'Sun-Tanned'},
+      {id: 'asi', label: 'Light Warm (E. Asian)'}, {id: 'lat', label: 'Medium Tan (Latina/o)'},
+      {id: 'mea', label: 'Bronze / Olive'}, {id: 'afr', label: 'Deep (Black)'}, {id: 'dark', label: 'Very Deep (Dark)'},
     ];
     const dressPresets = Array.isArray(charLooks?.dressPresets?.[who]) ? charLooks.dressPresets[who] : [];
     const stagedDress = npcDressDraft?.[who] || null;
@@ -564,6 +584,7 @@
     const activePick = draft[who] || null;
     const activePreset = activePick?.preset ? findLookPreset(charLooks, who, activePick.preset) : null;
     const activeInSave = !activePick && chars[who]?.now && chars[who].now !== 'own';
+    const activeInSavePreset = activeInSave ? findLookPreset(charLooks, who, chars[who].now) : null;
     let stagedBar = '';
     if (activePick && activePreset && activePreset.id !== 'own') {
       const availParts = (activePreset.parts || ['face', 'hair', 'body']).filter(p => PART_LABELS[p]);
@@ -572,21 +593,44 @@
       const outfitLabel = activePreset.pieces ? (activePreset.pieces.label || 'Accessory') : PART_LABELS.outfit;
       const curSkin = activePick.skin || (activePick.ownSkin ? 'own' : 'auto');
       const curHairFrom = activePick.hairFrom || '';
+      const faceB = ethBucket(activePreset.eth);
+      const faceEthName = ETH_NAMES[faceB] || '';
+      const targetSkinB = skinToEthBucket(curSkin, who);
+      const skinDiffersFromFace = !!(curSkin !== 'auto' && faceB && targetSkinB && targetSkinB !== faceB);
       const hairOpts = all.filter(p => p.id !== 'own' && !p.whole && (p.parts || []).includes('hair'));
+      const jumpChips = ETH_BUCKETS.filter(([id]) => !id || allEthCounts[id]).map(([id, lbl]) => {
+        const cnt = id ? allEthCounts[id] : all.length;
+        return `<button type="button" class="chip-btn is-sm" data-act="npc-look-browse-eth" data-eth="${id}">${esc(id ? `${lbl} Faces` : `All ${cnt} Faces`)}${id ? ` <span class="vc-npc-cnt">${cnt}</span>` : ''}</button>`;
+      }).join('');
       const poolNote = activePreset.kind === 'people' && activePreset.outfits > 1
-        ? `<div class="vc-cl-subnote"><strong>Ambient ped pool (1 of ${activePreset.outfits} in-game variants):</strong> GTA VI spawns ${activePreset.outfits} variations under this model; Vice Custom holds 1 extracted face here. Mix &amp; match <strong>any of the ${all.length} ${whoName} faces</strong> below, pick any <strong>Skin Tone</strong>, swap <strong>Hair</strong>, and dress with real <strong>Mud Club outfits</strong>!</div>`
+        ? `<div class="vc-cl-subnote vc-cl-pool-box">
+            <div><strong>Ambient ped pool (1 of ${activePreset.outfits} in-game variants):</strong> GTA VI spawns ${activePreset.outfits} people under this model, but only <strong>1 baked ${faceEthName ? `${esc(faceEthName)} ` : ''}face</strong> is stored here — changing Body Skin Tone below will <strong>not</strong> change this face. To play as a different girl with another face &amp; skin tone, pick any of the <strong>${all.length} ${whoName} faces</strong> below (your Mud Club clothes stay selected!):</div>
+            <div class="vc-cl-jump-row">${jumpChips}</div>
+          </div>`
+        : '';
+      const skinWarn = skinDiffersFromFace
+        ? `<div class="vc-cl-skin-warn">
+            <span><strong>Body only — face stays ${esc(faceEthName)}:</strong> Body Skin Tone re-skins arms &amp; legs, not <strong>${esc(activePreset.name)}</strong>’s baked head. Want a ${esc(ETH_NAMES[targetSkinB] || 'different')} face + matching body together?</span>
+            <div class="vc-cl-jump-row">
+              ${allEthCounts[targetSkinB] ? `<button type="button" class="btn small" data-act="npc-look-browse-eth" data-eth="${targetSkinB}">Browse ${allEthCounts[targetSkinB]} ${esc(ETH_NAMES[targetSkinB])} Faces</button>` : ''}
+              <button type="button" class="btn small quiet" data-act="npc-look-browse-eth" data-eth="">Browse All ${all.length} Faces</button>
+            </div>
+          </div>`
         : '';
       const customizerHtml = !activePreset.whole ? `
         <div class="vc-cl-customizer">
           <div class="vc-cl-custom-row">
-            <span class="vc-cl-parts-lbl">New Skin Tone (verified GTA VI body skins):</span>
+            <span class="vc-cl-parts-lbl">Body Skin Tone (arms &amp; legs only — keeps ${esc(activePreset.name)}’s face):</span>
             <div class="vc-cl-skin-chips">
               ${skinOpts.map(so => {
                 const on = curSkin === so.id;
-                const lbl = so.id === 'own' ? `${whoName}’s Own` : so.label;
+                const lbl = so.id === 'own'
+                  ? `${whoName}’s Own`
+                  : (so.id === 'auto' && faceEthName ? `Auto · ${faceEthName}` : so.label);
                 return `<button type="button" class="chip-btn${on ? ' is-on' : ''}" data-act="npc-look-skin" data-who="${who}" data-skin="${esc(so.id)}" aria-pressed="${on}">${esc(lbl)}</button>`;
               }).join('')}
             </div>
+            ${skinWarn}
           </div>
           <div class="vc-cl-custom-row">
             <label class="vc-cl-hair-row">
@@ -622,10 +666,11 @@
           <button type="button" class="btn small quiet" data-act="npc-look-clear" data-who="${who}">Cancel</button>
         </div>
       </div>`;
-    } else if (activeInSave && dressPresets.length) {
+    } else if (activeInSave && (dressPresets.length || activeInSavePreset)) {
       stagedBar = `<div class="vc-cl-staged">
         <div class="vc-cl-staged-h">
           <span>Active NPC look on <strong>${whoName}</strong>: <strong data-no-i18n>${esc(nowLabel(charLooks, chars[who].now, who))}</strong></span>
+          ${activeInSavePreset && !activeInSavePreset.whole ? `<button type="button" class="btn small" data-act="npc-look-pick" data-who="${who}" data-preset="${esc(activeInSavePreset.id)}">Customize Body Skin &amp; Hair</button>` : ''}
         </div>
         <div class="vc-cl-customizer">${renderDressBox()}</div>
       </div>`;
@@ -744,9 +789,11 @@
             </div>
           </div>`;
         }).join('')}</div>`
-      : (!unavailNoteHtml && !otherSwitchHtml
-        ? `<p class="note">No ${whoName} looks match “${esc(state.lookQ)}”.${state.genLoading ? ' Loading full NPC look list…' : ''}</p>`
-        : `<p class="note">No swappable ${whoName} (${who === 'jason' ? 'mr1' : 'fr1'}) looks match “${esc(state.lookQ)}”.</p>`);
+      : (ethFlt && q && allEthCounts[ethFlt]
+        ? `<div class="vc-cl-empty-eth"><p class="note">No ${whoName} looks matching “${esc(state.lookQ)}” have a <strong>${esc(ETH_NAMES[ethFlt] || ethFlt)}</strong> face.</p><button type="button" class="btn small" data-act="npc-look-browse-eth" data-eth="${ethFlt}">Show all ${allEthCounts[ethFlt]} ${esc(ETH_NAMES[ethFlt] || ethFlt)} ${whoName} faces (clear search)</button></div>`
+        : (!unavailNoteHtml && !otherSwitchHtml
+          ? `<p class="note">No ${whoName} looks match “${esc(state.lookQ)}”.${state.genLoading ? ' Loading full NPC look list…' : ''}</p>`
+          : `<p class="note">No swappable ${whoName} (${who === 'jason' ? 'mr1' : 'fr1'}) looks match “${esc(state.lookQ)}”.</p>`));
 
     const moreHtml = list.length > shown.length
       ? `<div class="vc-npc-more"><button type="button" class="btn small" data-act="npc-look-more">Show more (${list.length - shown.length} remaining)</button></div>`
@@ -768,8 +815,8 @@
           <div class="vc-npc-cats" role="tablist" aria-label="${whoName} look filters">
             ${filters.map(([id, lbl, n]) => `<button type="button" class="chip-btn${flt === id ? ' is-on' : ''}" data-act="npc-look-filter" data-filter="${id}" aria-pressed="${flt === id}">${esc(lbl)} <span class="vc-npc-cnt">${n}</span></button>`).join('')}
           </div>
-          ${Object.keys(ethCounts).length > 1 ? `<div class="vc-npc-cats vc-npc-eth-bar" role="tablist" aria-label="Filter faces by ethnicity">
-            ${ETH_BUCKETS.filter(([id]) => !id || ethCounts[id]).map(([id, lbl]) => {
+          ${Object.keys(allEthCounts).length > 1 ? `<div class="vc-npc-cats vc-npc-eth-bar" role="tablist" aria-label="Filter faces by ethnicity">
+            ${ETH_BUCKETS.filter(([id]) => !id || allEthCounts[id]).map(([id, lbl]) => {
               const cnt = id ? (ethCounts[id] || 0) : baseFiltered.length;
               return `<button type="button" class="chip-btn is-sm${ethFlt === id ? ' is-on' : ''}" data-act="npc-look-eth" data-eth="${id}" aria-pressed="${ethFlt === id}">${esc(lbl)} <span class="vc-npc-cnt">${cnt}</span></button>`;
             }).join('')}

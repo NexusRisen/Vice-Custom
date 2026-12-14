@@ -9690,6 +9690,39 @@ details.vc-npc-mode[open] > summary { margin-bottom: 8px; }
   padding-top: 6px;
   border-top: 1px dashed rgba(154, 180, 226, 0.16);
 }
+.vc-cl-pool-box {
+  display: grid;
+  gap: 8px;
+}
+.vc-cl-jump-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.vc-cl-skin-warn {
+  display: grid;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: rgba(255, 196, 86, 0.10);
+  border: 1px solid rgba(255, 196, 86, 0.34);
+  color: #ffe3a8;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.vc-cl-empty-eth {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(20, 29, 54, 0.66);
+  border: 1px solid rgba(154, 180, 226, 0.22);
+}
+.vc-cl-empty-eth .note { margin: 0; }
 .vc-npc-tag.is-pool {
   background: rgba(255, 196, 86, 0.14);
   color: #ffd98a;

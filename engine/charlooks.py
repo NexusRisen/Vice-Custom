@@ -691,11 +691,13 @@ def own_skin(p):
 SKIN_OPTIONS = (
     ('auto', 'Auto (Match Face)'),
     ('own', 'Player Own Skin'),
-    ('cau', 'Light (Caucasian)'),
-    ('lat', 'Tan (Latino)'),
-    ('asi', 'East Asian'),
-    ('mea', 'Olive (South Asian)'),
+    ('cau', 'Fair / Light'),
+    ('tan', 'Sun-Tanned'),
+    ('asi', 'Light Warm (E. Asian)'),
+    ('lat', 'Medium Tan (Latina/o)'),
+    ('mea', 'Bronze / Olive'),
     ('afr', 'Deep (Black)'),
+    ('dark', 'Very Deep (Dark)'),
 )
 VALID_SKINS = frozenset(k for k, _ in SKIN_OPTIONS if k != 'auto')
 
