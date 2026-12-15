@@ -1056,7 +1056,7 @@
     }
     if (returnFile && !st.localEdit && sig !== S.returnSession) {
       S.returnSession = sig;
-      returnTarget = st.slots?.find(x => x.inner === returnFile.name)?.file || null;
+      returnTarget = st.slots?.find(x => x.inner === returnFile.name)?.file || S.slot || st.slots?.[0]?.file || null;
       if (returnTarget) S.slot = returnTarget;
     }
     S.state = st;
@@ -2504,7 +2504,7 @@
   }
   // the open download's Edit step while an edited file waits to go into one of its saves
   function returnPanel(s) {
-    const target = slotOf(returnTarget), cross = !!target && (returnFile.name === 'memory.dat') !== (target.inner === 'memory.dat');
+    const target = slotOf(returnTarget) || s, cross = !!target && (returnFile.name === 'memory.dat') !== (target.inner === 'memory.dat');
     const first = !editCount(draftOf(s.file), s.file) && !s.modified;      // else the bar's Save or Go to send back is the one
     const from = otherPlatform(returnFrom) ? returnFrom : null;
     return `<section class="panel return-file" aria-labelledby="rf-h"><div class="lf-head"><h2 class="h3" id="rf-h">Send your edited file to the PS5</h2>${from ? `${platTag(from)}${riskTag('caution')}` : ''}</div>
@@ -20822,7 +20822,7 @@
     if (a === 'return-cancel') { returnFile = null; returnTarget = null; returnFrom = null; S.sendIntent = false; pickSay(null); S.mainKey = ''; renderMain(); renderPending(); return; }
     if (a === 'attach-local' && returnFile) {
       if (mustSignIn(S.state)) { goSignIn('edit'); return; }
-      const target = slotOf(returnTarget);
+      const target = slotOf(returnTarget) || slotOf(S.slot);
       if (target) recoverIntoSlot(returnFile, target, S.state.selectionId);
       return;
     }
