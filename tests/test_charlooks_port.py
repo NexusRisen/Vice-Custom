@@ -503,6 +503,89 @@ class CharLooksPortTests(unittest.TestCase):
         self.assertEqual(log2, [])
         self.assertEqual(out2, out)
 
+    def test_face_complexion_override_cached_and_restored(self):
+        b = _synthetic_save()
+        rd = L.read(b, lazy=True)
+        cx_ids = [c['id'] for c in rd.get('complexions') or []]
+        self.assertIn('auto', cx_ids)
+        self.assertIn('none', cx_ids)
+        self.assertIn('vicki', cx_ids)
+        self.assertIn('mandy', cx_ids)
+        self.assertIn('val', cx_ids)
+
+        # Every non-empty complexion kit ID is a real GTA VI complexion in ROLES
+        for code, kit in L.COMPLEXION_KITS.items():
+            if kit:
+                self.assertEqual(L.ROLES.get(kit), 'complexion', f'{code}/{kit}')
+
+        # Test all complexion options on Mud Park Trailer Girl (0x469caf38) + ambient Country Club (0x1993942f)
+        for pid in ('mud_park_trailer', 's_f_x_aa_countryclubstaffbar_00'):
+            for code, kit in L.COMPLEXION_KITS.items():
+                out, log = savedit.apply(b, {
+                    'charLooks': {
+                        'experimental': True,
+                        'lucia': {'preset': pid, 'parts': ['face', 'hair', 'body'], 'complexion': code},
+                    }
+                })
+                self.assertEqual(log[0].get('complexion'), code)
+                self.assertEqual(L.read(out, lazy=True)['characters']['lucia']['now'], pid)
+                t = fl.Save(out).text(L.LOOKS)
+                r0 = {k for k, _ in next(ks for sl, _, ks in L.records(t, 'lucia') if sl == LOOK)}
+                cache_ids = {L._kitid(e) for e in L.worn_state(t, 'lucia')['cache'][1]}
+                if kit:
+                    self.assertIn(kit, r0)
+                    if kit in L.ALL_CACHE:
+                        self.assertIn(kit, cache_ids)
+                else:
+                    self.assertFalse(any(L._role('lucia', k) == 'complexion' for k in r0))
+
+        # Cached complexion (Valentina 69967828) on Trailer Girl + Fair/Light skin + idempotent + clean restore
+        out_val, log_val = savedit.apply(b, {
+            'charLooks': {
+                'experimental': True,
+                'lucia': {'preset': 'mud_park_trailer', 'parts': ['face', 'hair', 'body'], 'skin': 'cau', 'complexion': 'val'},
+            }
+        })
+        self.assertEqual(log_val[0].get('skin'), 'cau')
+        self.assertEqual(log_val[0].get('complexion'), 'val')
+        out_val2, log_val2 = savedit.apply(out_val, {
+            'charLooks': {
+                'experimental': True,
+                'lucia': {'preset': 'mud_park_trailer', 'parts': ['face', 'hair', 'body'], 'skin': 'cau', 'complexion': 'val'},
+            }
+        })
+        self.assertEqual(log_val2, [])
+        self.assertEqual(out_val2, out_val)
+
+        # Stripping complexion on CW look (vicki) removes 3f39c350 from BOTH look records and render cache
+        out_vicki_raw, _ = savedit.apply(b, {
+            'charLooks': {
+                'experimental': True,
+                'lucia': {'preset': 'vicki', 'parts': ['face', 'hair', 'body'], 'complexion': 'none'},
+            }
+        })
+        tv = fl.Save(out_vicki_raw).text(L.LOOKS)
+        r0_v = {k for k, _ in next(ks for sl, _, ks in L.records(tv, 'lucia') if sl == LOOK)}
+        cache_v = {L._kitid(e) for e in L.worn_state(tv, 'lucia')['cache'][1]}
+        self.assertNotIn('3f39c350', r0_v)
+        self.assertNotIn('3f39c350', cache_v)
+
+        # Restore back to own clears cached complexion cleanly
+        restored, _ = savedit.apply(out_val, {
+            'charLooks': {'experimental': True, 'lucia': {'preset': 'own', 'parts': ['face', 'hair', 'body']}}
+        })
+        self.assertEqual(L.read(restored, lazy=True)['characters']['lucia']['now'], 'own')
+        cache_r = {L._kitid(e) for e in L.worn_state(fl.Save(restored).text(L.LOOKS), 'lucia')['cache'][1]}
+        self.assertNotIn('69967828', cache_r)
+
+        # Reject invalid complexion or complexion on 'own' / 'whole' recipe
+        with self.assertRaises(fl.FeatureError):
+            savedit.apply(b, {'charLooks': {'experimental': True, 'lucia': {'preset': 'mud_park_trailer', 'complexion': 'bogus'}}})
+        with self.assertRaises(fl.FeatureError):
+            savedit.apply(b, {'charLooks': {'experimental': True, 'lucia': {'preset': 'own', 'complexion': 'val'}}})
+        with self.assertRaises(fl.FeatureError):
+            savedit.apply(b, {'charLooks': {'experimental': True, 'jason': {'preset': 'hitman', 'complexion': 'val'}}})
+
 
 if __name__ == '__main__':
     unittest.main()

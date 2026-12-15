@@ -3648,6 +3648,10 @@
           const skObj = (cl?.skins || []).find(x => x.id === pick.skin);
           extras.push(`body skin: ${skObj?.label || pick.skin}`);
         }
+        if (pick.complexion) {
+          const coObj = (cl?.complexions || []).find(x => x.id === pick.complexion);
+          extras.push(`face complexion: ${coObj?.label || pick.complexion}`);
+        }
         if (pick.hairFrom) {
           const hp = window.VCNpcSwap?.findLookPreset(cl, w, pick.hairFrom);
           extras.push(`hair: ${hp?.name || pick.hairFrom}`);
@@ -21462,6 +21466,20 @@
         wdRender(true);
         return;
       }
+      if (a === 'npc-look-complexion') {
+        const who = b.dataset.who === 'jason' ? 'jason' : 'lucia';
+        const cx = b.dataset.complexion || 'auto';
+        const pick = d.charLooks?.[who];
+        if (!pick || !pick.preset || pick.preset === 'own') return;
+        delete pick.ownSkin;
+        if (cx === 'auto') delete pick.complexion;
+        else {
+          pick.complexion = cx;
+          if (Array.isArray(pick.parts) && !pick.parts.includes('face')) pick.parts.push('face');
+        }
+        wdRender(true);
+        return;
+      }
       if (a === 'npc-dress-preset') {
         const who = b.dataset.who === 'jason' ? 'jason' : 'lucia';
         const did = b.dataset.dress || '';
@@ -22422,7 +22440,7 @@
       const pick = d.charLooks?.[who];
       if (!pick) return;
       if (el.hasAttribute('data-npc-look-skin')) {
-        if (el.checked) pick.ownSkin = true; else delete pick.ownSkin;
+        if (el.checked) { pick.ownSkin = true; delete pick.skin; delete pick.complexion; } else delete pick.ownSkin;
       } else {
         const pt = el.getAttribute('data-npc-look-part');
         const cur = Array.isArray(pick.parts) ? [...pick.parts] : ['face', 'hair', 'body'];

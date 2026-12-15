@@ -565,6 +565,14 @@
       {id: 'mea', label: 'Deep Tan / Bronze'}, {id: 'afr', label: 'Deep (Black)'},
       {id: 'dark', label: 'Very Deep (Dark)'},
     ];
+    const complexionOpts = Array.isArray(charLooks?.complexions) && charLooks.complexions.length ? charLooks.complexions : [
+      {id: 'auto', label: 'Auto (Look Default)'}, {id: 'none', label: 'None (Raw Face)'},
+      {id: 'vicki', label: 'Very Fair · Vicki ★'}, {id: 'mandy', label: 'Fair · Mandy ★'},
+      {id: 'val', label: 'Warm Fair · Valentina ★'}, {id: 'bailey', label: 'Light · Bailey'},
+      {id: 'lat', label: 'Warm Tan · Lorena'}, {id: 'tan', label: 'Golden Tan · Mia'},
+      {id: 'lucia', label: 'Deep Warm · Lucia'}, {id: 'afr', label: 'Deep · Jaylah'},
+      {id: 'dark', label: 'Very Deep · Yolanda'},
+    ];
     const dressPresets = Array.isArray(charLooks?.dressPresets?.[who]) ? charLooks.dressPresets[who] : [];
     const stagedDress = npcDressDraft?.[who] || null;
     const stagedDressKey = Array.isArray(stagedDress?.kits) ? stagedDress.kits.map(k => k[0]).join(',') : '';
@@ -601,6 +609,7 @@
       const hasOutfitPart = availParts.includes('outfit') || !!activePreset.whole;
       const outfitLabel = activePreset.pieces ? (activePreset.pieces.label || 'Accessory') : PART_LABELS.outfit;
       const curSkin = activePick.skin || (activePick.ownSkin ? 'own' : 'auto');
+      const curComplexion = activePick.complexion || 'auto';
       const curHairFrom = activePick.hairFrom || '';
       const faceB = ethBucket(activePreset.eth);
       const faceEthName = ETH_NAMES[faceB] || '';
@@ -646,6 +655,16 @@
               }).join('')}
             </div>
             ${skinWarn}
+          </div>
+          <div class="vc-cl-custom-row">
+            <span class="vc-cl-parts-lbl">Face Complexion (Head Skin Tone · Experimental — writes a GTA VI complexion tint kit):</span>
+            <div class="vc-cl-skin-chips">
+              ${complexionOpts.map(co => {
+                const on = curComplexion === co.id;
+                return `<button type="button" class="chip-btn${on ? ' is-on' : ''}" data-act="npc-look-complexion" data-who="${who}" data-complexion="${esc(co.id)}" aria-pressed="${on}">${esc(co.label)}</button>`;
+              }).join('')}
+            </div>
+            ${curComplexion !== 'auto' ? `<div class="vc-cl-subnote"><strong>Experimental head tint:</strong> ${curComplexion === 'none' ? 'Removes the look’s complexion kit so only the raw head texture shows.' : 'Applies a real GTA VI <code>skin_tones</code> complexion kit (<code>★</code> = PS5/Xbox-proven save kit; cached entries also update the render cache).'}</div>` : ''}
           </div>
           <div class="vc-cl-custom-row">
             <label class="vc-cl-hair-row">

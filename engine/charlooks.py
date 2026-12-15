@@ -701,6 +701,36 @@ SKIN_OPTIONS = (
 )
 VALID_SKINS = frozenset(k for k, _ in SKIN_OPTIONS if k != 'auto') | {'tan'}
 
+# Verified GTA VI complexion kits (slot 0x2b7f9bc8, tag 0x0d6de047 skin_tones RGB tint).
+# Every kit ID is a real game complexion already in ROLES; cached kits (3f39c350, 69967828, 10db4714)
+# also write their verified render-cache entry via 'looked' (as the confirmed Vicki & Valentina saves do).
+COMPLEXION_KITS = {
+    'none':   '',          # Strip complexion kit (raw face albedo only)
+    'vicki':  '3f39c350',  # Very Fair / Pale (Vicki — PS5/Xbox proven, cached)
+    'mandy':  '14e0819e',  # Fair / Natural (Mandy / Nicole / Sexyy Red — PS5/Xbox proven)
+    'val':    '69967828',  # Warm Fair / Sun-Kissed (Valentina — PS5/Xbox proven, cached)
+    'bailey': '55a08b23',  # Fair / Light (Bailey / Celine / Jason)
+    'lat':    '0f65872e',  # Warm Tan (Lorena Caminos)
+    'tan':    'ae6a496f',  # Golden Tan (Mia Caminos)
+    'lucia':  '10db4714',  # Deep Warm (Lucia / Monalisa — cached)
+    'afr':    'e50fec1a',  # Deep / Brown (Jaylah / Dre'Quan)
+    'dark':   '5ae6bca3',  # Very Deep (Yolanda)
+}
+COMPLEXION_OPTIONS = (
+    ('auto',   'Auto (Look Default)'),
+    ('none',   'None (Raw Face)'),
+    ('vicki',  'Very Fair · Vicki ★'),
+    ('mandy',  'Fair · Mandy ★'),
+    ('val',    'Warm Fair · Valentina ★'),
+    ('bailey', 'Light · Bailey'),
+    ('lat',    'Warm Tan · Lorena'),
+    ('tan',    'Golden Tan · Mia'),
+    ('lucia',  'Deep Warm · Lucia'),
+    ('afr',    'Deep · Jaylah'),
+    ('dark',   'Very Deep · Yolanda'),
+)
+VALID_COMPLEXIONS = frozenset(COMPLEXION_KITS)
+
 # Verified PS5/Xbox-wearable GTA VI catalogue outfits (items.ITEMS layer 4, zero HIDES/drops/no-show/slot_clash)
 # applied cleanly over any NPC Swap look via npcdress.apply() (Wear it now in 9d26590d).
 _DRESS_DEF = {
@@ -784,6 +814,25 @@ def custom_skin(p, skin_code):
             p2['looked'] = [k for k in p2['looked'] if _role(who, k) not in ('hands', 'feet')]
     else:
         p2['worn'] = worn_of(p2)
+    return p2
+
+
+def with_complexion(p, code):
+    """Return a copy of preset p with its face complexion kit (slot 0x2b7f9bc8, skin tone tint) replaced by a
+    verified GTA VI complexion kit (or stripped when code == 'none'). Cached complexions (3f39c350, 69967828,
+    10db4714) are also added to 'looked' so their render-cache entry is written like Vicki & Valentina's saves."""
+    if code not in COMPLEXION_KITS:
+        raise fl.FeatureError('bad_request', p.get('who'))
+    who = p['who']
+    kit = COMPLEXION_KITS[code]
+    keep_face = [list(x) for x in p.get('face') or [] if _role(who, x[0]) != 'complexion']
+    new_face = keep_face + ([[kit, BASE]] if kit else [])
+    p2 = {**p, 'face': new_face, 'customComplexion': code}
+    looked = [k for k in (p2.get('looked') or []) if _role(who, k) != 'complexion']
+    if kit and kit in ALL_CACHE:
+        looked.append(kit)
+    if looked or 'looked' in p2:
+        p2['looked'] = looked
     return p2
 
 
@@ -963,7 +1012,7 @@ _BRINGS = {}
 
 def _brings(who, p):
     """(kits, roles, barber kinds) a look puts into the look records, for look_group."""
-    key = (who, p.get('id'), bool(p.get('ownSkin')), p.get('customSkin'), p.get('hairFrom'))
+    key = (who, p.get('id'), bool(p.get('ownSkin')), p.get('customSkin'), p.get('hairFrom'), p.get('customComplexion'))
     if key not in _BRINGS:
         kits = {k for g in GROUPS for k, _ in p.get(g) or []}
         kinds = {_bkind(who, k) for k in kits} - {None}
@@ -1220,11 +1269,13 @@ def _text(kits):
 
 
 def _choice(who, c):
-    if not isinstance(c, dict) or set(c) - {'preset', 'parts', 'restore', 'shape', 'size', 'ownSkin', 'skin', 'hairFrom'} or ('preset' in c and 'restore' in c):
+    if not isinstance(c, dict) or set(c) - {'preset', 'parts', 'restore', 'shape', 'size', 'ownSkin', 'skin', 'hairFrom', 'complexion'} or ('preset' in c and 'restore' in c):
         raise fl.FeatureError('bad_request', who)
     if 'ownSkin' in c and (not isinstance(c['ownSkin'], bool) or 'preset' not in c):     # 1.60.0 (npcskin)
         raise fl.FeatureError('bad_request', who)
     if 'skin' in c and (not isinstance(c['skin'], str) or c['skin'] not in VALID_SKINS or 'preset' not in c or c.get('ownSkin')):
+        raise fl.FeatureError('bad_request', who)
+    if 'complexion' in c and (not isinstance(c['complexion'], str) or c['complexion'] not in VALID_COMPLEXIONS or 'preset' not in c or c.get('ownSkin')):
         raise fl.FeatureError('bad_request', who)
     if 'hairFrom' in c and (not isinstance(c['hairFrom'], str) or not c['hairFrom'] or 'preset' not in c):
         raise fl.FeatureError('bad_request', who)
@@ -1275,7 +1326,7 @@ def _choice(who, c):
         raise fl.FeatureError('not_offered', other)
     p = PRESETS[(who, pid)]
     if p.get('whole'):                # 1.60.0 (nikolook): a confirmed recipe goes in whole, whatever parts are ticked
-        if c.get('skin') or c.get('hairFrom'):
+        if c.get('skin') or c.get('hairFrom') or c.get('complexion'):
             raise fl.FeatureError('bad_request', who)
         parts = list(PARTS)
     if c.get('hairFrom'):
@@ -1290,6 +1341,12 @@ def _choice(who, c):
         p = custom_skin(p, c['skin'])
         if c['skin'] != 'own' and 'body' not in parts:
             parts = list(parts) + ['body']
+    if c.get('complexion'):
+        if pid == 'own':
+            raise fl.FeatureError('bad_request', who)
+        p = with_complexion(p, c['complexion'])
+        if 'face' not in parts:
+            parts = list(parts) + ['face']
     parts = [g for g in PARTS if g in parts and p.get(g) and (g != 'outfit' or p.get('cw') or p.get('pieces'))]
     if not parts:                     # a story face has no body: her own stays; the outfit part is a CW look's (or
         # a look's with LOOK_PIECES, 1.60.0) only
@@ -1713,7 +1770,7 @@ def worn_for(who, kits, choice):
     new = [(k, s) for k, s in kits if k not in drop]
     have = {k for k, _ in new}
     out = set(k for k, _ in p['outfit'])
-    grp = ({k: g for g in GROUPS for k, _ in p[g]}.get if (p.get('community') or p.get('customSkin') or p.get('hairFrom')) else _PRESET_KITS.get)   # a community/customized look: its own
+    grp = ({k: g for g in GROUPS for k, _ in p[g]}.get if (p.get('community') or p.get('customSkin') or p.get('hairFrom') or p.get('customComplexion')) else _PRESET_KITS.get)   # a community/customized look: its own
     new += [tuple(x) for x in p['worn'] if x[0] not in have
             and (('outfit' in parts) if x[0] in out else grp(x[0]) in groups)]
     return new
@@ -1800,8 +1857,8 @@ def extras(t, who, choice):
     # look's brows can be a barber beard's kit, a2793f3a among them, and the game writes no entry for his own)
     look_worn = {k for k, _ in arg[0].get('worn') or []} if kind == 'preset' else set()
     drawn = [x for x in new if x[0] in look_worn or not grooming(who, x[0])]
-    looked = []                         # a working save's look kits it has a cache entry for but doesn't wear (1.58.0)
-    if kind == 'preset' and arg[0].get('cw'):
+    looked = []                         # look kits that have a render-cache entry without being in worn (CW & cached complexions)
+    if kind == 'preset' and arg[0].get('looked'):
         mine = {k: g for g in GROUPS for k, _ in arg[0][g]}
         looked = [(k, BASE) for k in arg[0].get('looked') or [] if mine.get(k) in arg[1]]
     # 1.58.0 (looksfix): a render cache this can't change safely never fails the save (1.57.0 refused the whole edit,
@@ -2040,6 +2097,7 @@ def read(b, lazy=False):
     {who: how many} says to ask generated() for them (they are the same for every save)."""
     out = {'presets': {w: [] for w in WHO}, 'characters': {}, 'sliders': SLIDERS,
            'skins': [{'id': k, 'label': lbl} for k, lbl in SKIN_OPTIONS],
+           'complexions': [{'id': k, 'label': lbl} for k, lbl in COMPLEXION_OPTIONS],
            'dressPresets': dress_presets()}
     if lazy:                              # the generated looks come from generated() (GET /api/charlooks/presets), once
         out['more'] = {w: len(g) for w, g in generated().items()}
@@ -2262,6 +2320,8 @@ def apply(b, choice):
             log[-1]['ownSkin'] = True
         if kind == 'preset' and arg[0].get('customSkin'):
             log[-1]['skin'] = arg[0]['customSkin']
+        if kind == 'preset' and arg[0].get('customComplexion'):
+            log[-1]['complexion'] = arg[0]['customComplexion']
         if kind == 'preset' and arg[0].get('hairFrom'):
             log[-1]['hairFrom'] = arg[0]['hairFrom']
         if kind == 'preset' and look_pieces(arg[0], arg[1]):   # 1.60.0 (kodakchain): a look's own pieces worn too
