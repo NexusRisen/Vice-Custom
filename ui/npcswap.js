@@ -24,17 +24,17 @@
     mud: ['mud park', 'mudpark', 'trailer girl', 'redneck', 'swamp', 'trailer park'],
     mudpark: ['mud park', 'mudpark', 'trailer girl', 'redneck', 'swamp'],
     'mud park': ['mud park', 'mudpark', 'trailer girl', 'redneck', 'swamp'],
-    'mud girl': ['mud_park_trailer', 'trailer girl', 'mud park', 'mudpark', 'party redneck', 'bikini'],
-    'mud girls': ['mud_park_trailer', 'trailer girl', 'mud park', 'mudpark', 'party redneck', 'bikini'],
-    'mud club': ['mud_park_trailer', 'trailer girl', 'mud park', 'mudpark', 'party redneck', 'swamp'],
-    trailer: ['mud_park_trailer', 'trailer girl', 'mud park'],
-    'trailer girl': ['mud_park_trailer', 'trailer girl', 'mud park'],
-    '1993942f': ['mud_park_trailer', 'belinda_harrington', 's_f_x_aa_countryclubstaffbar_00'],
-    '0x1993942f': ['mud_park_trailer', 'belinda_harrington', 's_f_x_aa_countryclubstaffbar_00'],
-    '469caf38': ['mud_park_trailer', 'belinda_harrington'],
-    '0x469caf38': ['mud_park_trailer', 'belinda_harrington'],
-    cau_089: ['mud_park_trailer', 'belinda_harrington', 's_f_x_aa_countryclubstaffbar_00'],
-    thrillbilly: ['mud_park_trailer', 'trailer girl', 'mud park', 'mudpark', 'party redneck', 'swamp'],
+    'mud girl': ['mud_park_trailer', 'mud_park_trailer_pale', 'trailer girl', 'mud park', 'mudpark', 'party redneck', 'bikini'],
+    'mud girls': ['mud_park_trailer', 'mud_park_trailer_pale', 'trailer girl', 'mud park', 'mudpark', 'party redneck', 'bikini'],
+    'mud club': ['mud_park_trailer', 'mud_park_trailer_pale', 'trailer girl', 'mud park', 'mudpark', 'party redneck', 'swamp'],
+    trailer: ['mud_park_trailer', 'mud_park_trailer_pale', 'trailer girl', 'mud park'],
+    'trailer girl': ['mud_park_trailer', 'mud_park_trailer_pale', 'trailer girl', 'mud park'],
+    '1993942f': ['mud_park_trailer_pale', 'mud_park_trailer', 'belinda_harrington', 's_f_x_aa_countryclubstaffbar_00'],
+    '0x1993942f': ['mud_park_trailer_pale', 'mud_park_trailer', 'belinda_harrington', 's_f_x_aa_countryclubstaffbar_00'],
+    '469caf38': ['mud_park_trailer', 'mud_park_trailer_pale', 'belinda_harrington'],
+    '0x469caf38': ['mud_park_trailer', 'mud_park_trailer_pale', 'belinda_harrington'],
+    cau_089: ['mud_park_trailer', 'mud_park_trailer_pale', 'belinda_harrington', 's_f_x_aa_countryclubstaffbar_00'],
+    thrillbilly: ['mud_park_trailer', 'mud_park_trailer_pale', 'trailer girl', 'mud park', 'mudpark', 'party redneck', 'swamp'],
     hulk: ['kyle_monster', 'farm monster'],
     niko: ['niko', 'hitman'],
     kodak: ['kodak', 'tal_kb'],
@@ -622,7 +622,12 @@
       }).join('');
       const trailerNote = activePreset.id === 'mud_park_trailer'
         ? `<div class="vc-cl-subnote vc-cl-pool-box">
-            <div><strong>Trailer 1 Mud Girl (<code>head_fr1_cau_089_m_full</code> · story-paletted <code>0x469caf38</code>):</strong> Uses GTA VI’s skin-paletted version of her exact face sculpt &amp; eyes (fixing the chalk-white neck seam on ambient <code>0x1993942f</code>), Mud Park long wavy hair &amp; matched Very Fair / Pale body skin (switch to <em>Fair / Light</em> below for a warmer tone). Click below to stage her exact White US Flag bikini, stained denim cutoffs, Mud Club cap, black logger boots &amp; wristband! <em>(Tip: walk/roll in the mud at Thrillbilly Mud Club in-game to coat her in real mud.)</em></div>
+            <div><strong>Trailer 1 Mud Girl · Tanned (<code>head_fr1_cau_089_m_full</code> · story-paletted <code>0x469caf38</code>):</strong> Uses GTA VI’s tanned / skin-paletted version of her exact face sculpt &amp; eyes, Mud Park long wavy hair &amp; Warm Tan body skin (prefer the pale head? pick <em>Mud Park Party (Trailer Girl · Pale)</em>). Click below to stage her exact White US Flag bikini, stained denim cutoffs, Mud Club cap, black logger boots &amp; wristband! <em>(Tip: walk/roll in the mud at Thrillbilly Mud Club in-game to coat her in real mud.)</em></div>
+            <div class="vc-cl-jump-row"><button type="button" class="btn small primary" data-act="npc-trailer-mud-full" data-who="lucia">Apply Full Trailer Outfit (US Flag Bikini &amp; Cutoffs)</button></div>
+          </div>`
+        : activePreset.id === 'mud_park_trailer_pale'
+        ? `<div class="vc-cl-subnote vc-cl-pool-box">
+            <div><strong>Trailer 1 Mud Girl · Pale (<code>head_fr1_cau_089_m_full</code> · ambient Variant #0 <code>0x1993942f</code>):</strong> Uses the original pale ambient head version of her exact face sculpt &amp; eyes, Mud Park long wavy hair &amp; Very Fair / Pale body skin (prefer the tanned head? pick <em>Mud Park Party (Trailer Girl · Tanned)</em>). Click below to stage her exact White US Flag bikini, stained denim cutoffs, Mud Club cap, black logger boots &amp; wristband! <em>(Tip: walk/roll in the mud at Thrillbilly Mud Club in-game to coat her in real mud.)</em></div>
             <div class="vc-cl-jump-row"><button type="button" class="btn small primary" data-act="npc-trailer-mud-full" data-who="lucia">Apply Full Trailer Outfit (US Flag Bikini &amp; Cutoffs)</button></div>
           </div>`
         : '';

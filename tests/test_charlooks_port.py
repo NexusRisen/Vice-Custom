@@ -445,11 +445,17 @@ class CharLooksPortTests(unittest.TestCase):
         rd = L.read(b, lazy=True)
         lu_by_id = {p['id']: p for p in rd['presets']['lucia']}
         self.assertIn('mud_park_trailer', lu_by_id)
+        self.assertIn('mud_park_trailer_pale', lu_by_id)
         tm = lu_by_id['mud_park_trailer']
-        self.assertEqual(tm['name'], 'Mud Park Party (Trailer Girl)')
+        self.assertEqual(tm['name'], 'Mud Park Party (Trailer Girl · Tanned)')
         self.assertEqual(tm['model'], '0x708499aa')
         self.assertEqual(tm['eth'], 'cau')
         self.assertFalse(tm['faceOnly'])
+        tmp = lu_by_id['mud_park_trailer_pale']
+        self.assertEqual(tmp['name'], 'Mud Park Party (Trailer Girl · Pale)')
+        self.assertEqual(tmp['model'], '0x708499aa')
+        self.assertEqual(tmp['eth'], 'cau')
+        self.assertFalse(tmp['faceOnly'])
 
         dp = next(x for x in L.dress_presets()['lucia'] if x['id'] == 'mud_trailer_girl')
         out, log = savedit.apply(b, {
@@ -466,33 +472,57 @@ class CharLooksPortTests(unittest.TestCase):
         st = L.worn_state(fl.Save(out).text(L.LOOKS), 'lucia')
         worn = {k for k, _ in st['kits'][1]}
         cache_ids = {L._kitid(e) for e in st['cache'][1]}
-        # Exact Trailer Mud Girl face sculpt head_fr1_cau_089_m_full (story-paletted 0x469caf38 with Palette 0xfcef23e3),
-        # eyes, lashes, Mud Park wavy hair, and matched Very Fair / Pale PS5-proven skin (0e906361/322b75c7)
-        for k in ('469caf38', 'f6ab3946', '363897d8', '0b8fe25c', '0e906361', '322b75c7'):
+        # Tanned Trailer Mud Girl: story-paletted 0x469caf38 (Palette 0xfcef23e3), eyes, lashes, Mud Park wavy hair, Warm Tan skin
+        for k in ('469caf38', 'f6ab3946', '363897d8', '0b8fe25c', '499da9b2', '09a9d095'):
             self.assertIn(k, worn)
             self.assertIn(k, cache_ids)
         head_cache = next(e for e in st['cache'][1] if L._kitid(e) == '469caf38')
         self.assertEqual(json.loads(head_cache)['$0x5ecf9331']['$data'], '0xfcef23e3')
-        # Verify now() cleanly distinguishes mud_park_trailer from belinda_harrington (same head kit)
+
+        # Pale Trailer Mud Girl (2nd model): ambient Variant #0 head 0x1993942f, same eyes/lashes/hair, Very Fair / Pale skin
+        pale_out, _ = savedit.apply(b, {
+            'charLooks': {
+                'experimental': True,
+                'lucia': {'preset': 'mud_park_trailer_pale', 'parts': ['face', 'hair', 'body']},
+            },
+            'npcDress': {
+                'experimental': True,
+                'lucia': {'kits': dp['kits']},
+            },
+        })
+        self.assertEqual(L.read(pale_out, lazy=True)['characters']['lucia']['now'], 'mud_park_trailer_pale')
+        pst = L.worn_state(fl.Save(pale_out).text(L.LOOKS), 'lucia')
+        pworn = {k for k, _ in pst['kits'][1]}
+        pcache_ids = {L._kitid(e) for e in pst['cache'][1]}
+        for k in ('1993942f', 'f6ab3946', '363897d8', '0b8fe25c', '0e906361', '322b75c7'):
+            self.assertIn(k, pworn)
+            self.assertIn(k, pcache_ids)
+        self.assertNotIn('469caf38', pworn)
+
+        # Verify now() cleanly distinguishes mud_park_trailer / mud_park_trailer_pale from belinda_harrington & countryclubstaffbar
         bel_out, _ = savedit.apply(b, {
             'charLooks': {'experimental': True, 'lucia': {'preset': 'belinda_harrington', 'parts': ['face', 'hair', 'body']}}
         })
         self.assertEqual(L.read(bel_out, lazy=True)['characters']['lucia']['now'], 'belinda_harrington')
-        # Upgrading from an older v1.1.52/v1.1.53 save (ambient 1993942f) cleanly replaces 1993942f with 469caf38
-        old_out, _ = savedit.apply(b, {
+        cc_out, _ = savedit.apply(b, {
             'charLooks': {'experimental': True, 'lucia': {'preset': 's_f_x_aa_countryclubstaffbar_00', 'parts': ['face', 'hair', 'body']}}
         })
-        upg_out, _ = savedit.apply(old_out, {
+        self.assertEqual(L.read(cc_out, lazy=True)['characters']['lucia']['now'], 's_f_x_aa_countryclubstaffbar_00')
+
+        # Switching from Pale (1993942f) to Tanned (469caf38) cleanly swaps head and body skin kits
+        upg_out, _ = savedit.apply(pale_out, {
             'charLooks': {'experimental': True, 'lucia': {'preset': 'mud_park_trailer', 'parts': ['face', 'hair', 'body']}}
         })
+        self.assertEqual(L.read(upg_out, lazy=True)['characters']['lucia']['now'], 'mud_park_trailer')
         upg_worn = {k for k, _ in L.worn_state(fl.Save(upg_out).text(L.LOOKS), 'lucia')['kits'][1]}
         self.assertIn('469caf38', upg_worn)
         self.assertNotIn('1993942f', upg_worn)
-        self.assertIn('0e906361', upg_worn)
-        self.assertNotIn('806b7d17', upg_worn)
+        self.assertIn('499da9b2', upg_worn)
+        self.assertNotIn('0e906361', upg_worn)
         # All 6 White US Flag bikini / stained cutoffs / cap / boots / wristband pieces worn
         for ck, _ in dp['kits']:
             self.assertIn(ck, worn)
+            self.assertIn(ck, pworn)
         # Idempotent re-apply
         out2, log2 = savedit.apply(out, {
             'charLooks': {
