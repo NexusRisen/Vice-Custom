@@ -531,15 +531,19 @@ class CharLooksPortTests(unittest.TestCase):
                 self.assertEqual(L.read(out, lazy=True)['characters']['lucia']['now'], pid)
                 t = fl.Save(out).text(L.LOOKS)
                 r0 = {k for k, _ in next(ks for sl, _, ks in L.records(t, 'lucia') if sl == LOOK)}
-                cache_ids = {L._kitid(e) for e in L.worn_state(t, 'lucia')['cache'][1]}
+                st_cx = L.worn_state(t, 'lucia')
+                worn_ids = {k for k, _ in st_cx['kits'][1]}
+                cache_ids = {L._kitid(e) for e in st_cx['cache'][1]}
                 if kit:
                     self.assertIn(kit, r0)
+                    self.assertIn(kit, worn_ids)
                     if kit in L.ALL_CACHE:
                         self.assertIn(kit, cache_ids)
                 else:
                     self.assertFalse(any(L._role('lucia', k) == 'complexion' for k in r0))
+                    self.assertFalse(any(L._role('lucia', k) == 'complexion' for k in worn_ids))
 
-        # Cached complexion (Valentina 69967828) on Trailer Girl + Fair/Light skin + idempotent + clean restore
+        # Switching from one complexion (val) to another (mandy) replaces it cleanly in worn + look + cache
         out_val, log_val = savedit.apply(b, {
             'charLooks': {
                 'experimental': True,
@@ -557,7 +561,19 @@ class CharLooksPortTests(unittest.TestCase):
         self.assertEqual(log_val2, [])
         self.assertEqual(out_val2, out_val)
 
-        # Stripping complexion on CW look (vicki) removes 3f39c350 from BOTH look records and render cache
+        out_sw, _ = savedit.apply(out_val, {
+            'charLooks': {
+                'experimental': True,
+                'lucia': {'preset': 'mud_park_trailer', 'parts': ['face', 'hair', 'body'], 'skin': 'cau', 'complexion': 'mandy'},
+            }
+        })
+        st_sw = L.worn_state(fl.Save(out_sw).text(L.LOOKS), 'lucia')
+        worn_sw = {k for k, _ in st_sw['kits'][1]}
+        self.assertIn('14e0819e', worn_sw)
+        self.assertNotIn('69967828', worn_sw)
+        self.assertNotIn('69967828', {L._kitid(e) for e in st_sw['cache'][1]})
+
+        # Stripping complexion on CW look (vicki) removes 3f39c350 from look records, worn, and render cache
         out_vicki_raw, _ = savedit.apply(b, {
             'charLooks': {
                 'experimental': True,
@@ -566,17 +582,21 @@ class CharLooksPortTests(unittest.TestCase):
         })
         tv = fl.Save(out_vicki_raw).text(L.LOOKS)
         r0_v = {k for k, _ in next(ks for sl, _, ks in L.records(tv, 'lucia') if sl == LOOK)}
-        cache_v = {L._kitid(e) for e in L.worn_state(tv, 'lucia')['cache'][1]}
+        st_v = L.worn_state(tv, 'lucia')
+        worn_v = {k for k, _ in st_v['kits'][1]}
+        cache_v = {L._kitid(e) for e in st_v['cache'][1]}
         self.assertNotIn('3f39c350', r0_v)
+        self.assertNotIn('3f39c350', worn_v)
         self.assertNotIn('3f39c350', cache_v)
 
-        # Restore back to own clears cached complexion cleanly
+        # Restore back to own clears complexion from both worn and render cache cleanly
         restored, _ = savedit.apply(out_val, {
             'charLooks': {'experimental': True, 'lucia': {'preset': 'own', 'parts': ['face', 'hair', 'body']}}
         })
         self.assertEqual(L.read(restored, lazy=True)['characters']['lucia']['now'], 'own')
-        cache_r = {L._kitid(e) for e in L.worn_state(fl.Save(restored).text(L.LOOKS), 'lucia')['cache'][1]}
-        self.assertNotIn('69967828', cache_r)
+        st_r = L.worn_state(fl.Save(restored).text(L.LOOKS), 'lucia')
+        self.assertNotIn('69967828', {k for k, _ in st_r['kits'][1]})
+        self.assertNotIn('69967828', {L._kitid(e) for e in st_r['cache'][1]})
 
         # Reject invalid complexion or complexion on 'own' / 'whole' recipe
         with self.assertRaises(fl.FeatureError):

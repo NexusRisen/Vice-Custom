@@ -819,8 +819,9 @@ def custom_skin(p, skin_code):
 
 def with_complexion(p, code):
     """Return a copy of preset p with its face complexion kit (slot 0x2b7f9bc8, skin tone tint) replaced by a
-    verified GTA VI complexion kit (or stripped when code == 'none'). Cached complexions (3f39c350, 69967828,
-    10db4714) are also added to 'looked' so their render-cache entry is written like Vicki & Valentina's saves."""
+    verified GTA VI complexion kit (or stripped when code == 'none'). The complexion kit is written to both the
+    look records and the active worn outfit (9d26590d), and cached complexions (3f39c350, 69967828, 10db4714)
+    also write their verified render-cache entry."""
     if code not in COMPLEXION_KITS:
         raise fl.FeatureError('bad_request', p.get('who'))
     who = p['who']
@@ -828,6 +829,10 @@ def with_complexion(p, code):
     keep_face = [list(x) for x in p.get('face') or [] if _role(who, x[0]) != 'complexion']
     new_face = keep_face + ([[kit, BASE]] if kit else [])
     p2 = {**p, 'face': new_face, 'customComplexion': code}
+    worn = [list(x) for x in (p2.get('worn') or []) if _role(who, x[0]) != 'complexion']
+    if kit:
+        worn.append([kit, BASE])
+    p2['worn'] = worn
     looked = [k for k in (p2.get('looked') or []) if _role(who, k) != 'complexion']
     if kit and kit in ALL_CACHE:
         looked.append(kit)
@@ -950,7 +955,7 @@ for _p in PRESETS.values():
 # takes back out of it, and what tells the page the worn record isn't her own any more
 WORN_KITS = CW_LOOK | {k for p in PRESETS.values() if not p.get('cw') for k, _ in p.get('worn') or []} | {
     k for p in PRESETS.values() if p.get('community') for g in GROUPS for k, _ in p[g] if k not in C.OWN[p['who']]} | (
-    PIECE_KITS) | {k for ks in LEGACY.values() for k in ks}   # 1.60.0: Kodak's chain; the 1.59.1 Niko Bellic's kits
+    PIECE_KITS) | {k for ks in LEGACY.values() for k in ks} | {k for k in COMPLEXION_KITS.values() if k}   # 1.60.0: Kodak's chain; 1.59.1 Niko; custom complexions
 _ZRANK, _ARANK = {}, {}                                   # a CW kit's place in the cache: zone 12-21 or past 22
 for _d in CW.LOOKS.values():
     for _i, _k in enumerate(_d['zone']):
