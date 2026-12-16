@@ -668,14 +668,22 @@ def _role(who, kit):
     return C.OWN[who].get(kit) or ROLES.get(kit)
 
 
+def own_skin_strips(p):
+    """Whether 'Keep the player's own skin' ('ownSkin', own_skin) would take another character's skin out of this
+    look: any look with skin kits of its own (SKIN_ROLES), including confirmed looks as an opt-in."""
+    if p.get('id') == 'own' or p.get('src') in ('own', 'story'):
+        return False
+    own = C.OWN[p['who']]
+    return any(ROLES.get(k) in SKIN_ROLES and k not in own for g in GROUPS for k, _ in p.get(g) or [])
+
+
 def skin_unsure(p):
     """Whether a look's skin may not match its character in the game: a look of another character with skin kits of
     its own (SKIN_ROLES), made from the game's data (not a working or community save's look, not 'own' or a story
     disguise, not PROVEN). The page says SKIN_NOTE and offers 'ownSkin'."""
-    if p.get('cw') or p.get('id') == 'own' or p.get('src') in ('own', 'story', 'save', 'community') or proven(p):
+    if p.get('cw') or p.get('src') in ('save', 'community') or proven(p):
         return False
-    own = C.OWN[p['who']]
-    return any(ROLES.get(k) in SKIN_ROLES and k not in own for g in GROUPS for k, _ in p.get(g) or [])
+    return own_skin_strips(p)
 
 
 def own_skin(p):
@@ -1073,7 +1081,10 @@ def look_group(who, kit, preset):
     was); since 1.59.0 every other look of another character too (keeps_own). 'own' and the story disguises (the
     player's own pieces, their own overlays among them) put back every kit of their groups, as before."""
     if preset.get('confirmed'):
-        if kit in KEEP_KITS or C.OWN[who].get(kit) in KEEP_ROLES:
+        r = C.OWN[who].get(kit)
+        if kit in KEEP_KITS or r in KEEP_ROLES:
+            return None
+        if preset.get('ownSkin') and r in SKIN_ROLES:
             return None
         return group_of(who, kit)
     g = group_of(who, kit)
@@ -1376,8 +1387,8 @@ def _choice(who, c):
     if not parts:                     # a story face has no body: her own stays; the outfit part is a CW look's (or
         # a look's with LOOK_PIECES, 1.60.0) only
         raise fl.FeatureError('bad_request', who)
-    if c.get('ownSkin'):              # 1.60.0 (npcskin): the player's own skin, for a look whose skin is unsure only
-        if not skin_unsure(p):
+    if c.get('ownSkin'):              # 1.60.0 (npcskin) + 1.63.0 (lucskintoggle): player's own skin for any look bringing another's
+        if not own_skin_strips(p):
             raise fl.FeatureError('bad_request', who)
         p = own_skin(p)               # (the parts stay the look's: a body of hands and feet only still gives hers back)
     return ('preset', (p, parts), None, None, shape)
@@ -2199,15 +2210,13 @@ def read(b, lazy=False):
     return out
 
 
+MAKEUP_DECALS = frozenset({'bdee046e', 'a28df068'})
+
+
 def look_tattoos(who, recs):
-    """The tattoos a look of another character put on the player (1.60.x, tattooclear; mzoe8466 on Discord, 12 Dec 2026:
-    after an NPC swap Lucia had the look's tattoo and nothing in Save Garage took it off): the kits of the 'tattoo' role
-    (ROLES: the looks' own tattoos, none of them a parlour or catalogue tattoo) in the character's look records that
-    aren't the character's own (C.OWN), sorted. The Tattoos list and the Remove button never see them (tattoos.read
-    lists the parlours' and the catalogue's tattoos and the rows at the tattoo slot); putting the own look back takes
-    them out with the rest of the look (the group 'body'), so the page points there. Read only."""
+    """The tattoos & Mandy make-up decals (bdee046e/a28df068, GitHub #424) a look of another character put on the player."""
     return sorted({k for _, _, kits in recs for k, _ in kits or ()
-                   if ROLES.get(k) == 'tattoo' and k not in C.OWN[who]})
+                   if (ROLES.get(k) == 'tattoo' or k in MAKEUP_DECALS) and k not in C.OWN[who]})
 
 
 # 1.60.0 (piercings): the shop's face piercings the character owns (barber.py PIERCINGS_MAX has why the page counts them)

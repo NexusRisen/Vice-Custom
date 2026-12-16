@@ -124,7 +124,7 @@
     ['records', 'Records', 'Combat, vehicle and other counters.'],
     ['trophies', 'Trophy counters', 'Counters behind some of the trophies. A PS5 keeps edited values, even above the game\u2019s own totals. Raising one may make the game award the trophy the next time the counter goes up, and trophy sites such as PSNProfiles may flag that. The things a counter counts are not changed, so the numbers can stop matching.'],
     ['gadgets', 'Gadgets', 'Flags for gadgets you picked up.']];
-  const TYPE_MAX = {int32: 2147483647, u32: 4294967295, int64: 9007199254740991, int16: 32767, u8: 127, float: 1e12};
+  const TYPE_MAX = {int32: 2147483647, u32: 4294967295, int64: 9007199254740991, int16: 32767, u8: 255, float: 1e12};
   const STAGE = {
     pair_waiting_console: 'Waiting for the PS5', pair_reading: 'Reading the pairing request', paired: 'Paired',
     connecting: 'Connecting to your PS5', key_retry: 'The key service was slow, trying again', need_power: 'Press the PS5 power button', reading_list: 'Reading the save list',
@@ -1643,6 +1643,7 @@
     if (main.querySelector('[data-wd-check]')) wdcMount();           // an earlier clothing edit missing from this download (wardrobecheck.py)
     if (newView && motionOK()) { main.classList.remove('is-entering'); void main.offsetWidth; main.classList.add('is-entering'); }   // a new screen rises in
     if (view === 'edit' && S.tab === 'teleport' && main.querySelector('[data-tpm-host]')) tpMount();   // the 3D map, moved into this drawing
+    mountBodyPreview(main);
     w3dMount();                                  // the Wardrobe's 3D outfit view, moved into this drawing (or let go)
     if (main.querySelector('[data-gp3d-host]')) gpMount(); else if (GP.viewer || S.ga.pol.want) gpClose();   // the Police section's 3D preview
     if (main.querySelector('[data-ge3d-host]')) geMount(); else if (GE.viewer || S.ga.ge.want) geClose();   // the 3D garage editor
@@ -4119,6 +4120,12 @@
     </details>`;
     const bankSub = [sav, pend].filter(Boolean);
     const pocketAll = [...cashItems, ...(stash ? [stash] : [])];
+    const cashInvs = new Set(cashItems.map(x => x.inv));
+    const missingCash = [0, 1].some(inv => cashInvs.has(inv)) ? [0, 1].filter(inv => !cashInvs.has(inv)) : [];
+    const noCashNote = inv => `<section class="field mg3-card cashfield mg3-nocash vc-mcard vc-mcard--cash" style="--tube: var(--sg-tube-${inv === 0 ? 'lucia' : 'jason'})">
+      <div class="mg3-card-head"><h3 class="mg3-name">${esc((inv === 0 ? 'Lucia' : 'Jason') + '’s Wallet')}</h3></div>
+      <p class="mg3-line is-caution">${sign('caution')}<span>This character has no cash in this save yet, so there is nothing to edit here. Cash of $0 isn’t stored in the save, so it only shows once you have some in the game.</span></p>
+    </section>`;
     return `
       <div class="group mg3 mg3-money">
         <div class="section-head">
@@ -4135,11 +4142,11 @@
             ${bank ? `<div class="mg3-money-top">${bank || sav ? `<div class="bank-stack" aria-hidden="true">${bankFace(bank, sav, shown)}</div>` : ''}${card(bank)}</div>` : ''}
             ${bankSub.length ? `<div class="vc-money-grid">${bankSub.map(card).join('')}</div>` : ''}
           </section>` : ''}
-          ${pocketAll.length ? `<section class="vc-money-sec" aria-labelledby="vc-m-cash-h">
+          ${(pocketAll.length || missingCash.length) ? `<section class="vc-money-sec" aria-labelledby="vc-m-cash-h">
             <div class="vc-money-sec-h">
               <h3 id="vc-m-cash-h">${ic('cash')}<span>Pocket Cash &amp; Safehouse Stash</span></h3>
             </div>
-            <div class="vc-money-grid is-pocket">${pocketAll.map(card).join('')}</div>
+            <div class="vc-money-grid is-pocket">${pocketAll.map(card).join('')}${missingCash.map(noCashNote).join('')}</div>
           </section>` : ''}
           ${limits}
         `}
@@ -5189,6 +5196,7 @@
         : {failed: e.code || 'request_failed'};
     }
     M3X = null;
+    if (bodyView) syncBodyPreview();
     if (S.manualView === 'help' || (['wardrobe', 'garage'].includes(S.tab) && viewFor(S.state) === 'edit')) { S.mainKey = ''; renderMain(); }
   }
   // the Save Garage assets' manifest.json, kept to entries whose files are under the assets address; null if unreadable.
@@ -5744,6 +5752,169 @@
       ${m3dWhyNote()}
       <p class="opv-3d-msg" role="status" aria-live="polite">${missing ? esc(w3dMissingText(missing)) : ''}</p>
     </div>`;
+  }
+  // Live 3D body-slider preview (ported from Save Garage PR #464).
+  // Preview choices (model, outfit, camera, before/dots) never enter the save draft.
+  let bodyChoice = null;
+  let bodyView = null;
+  function bodyOptions(file, who, R) {
+    const d = draftOf(file), picked = d.charLooks?.[who];
+    const now = R?.characters?.[who]?.now || 'own';
+    const active = picked?.restore ? 'own' : picked?.preset || now;
+    const fits = who === 'lucia' ? [
+      ['fit', 'Slim Fit Tank + Training Leggings', ['62d2e13b', '7d8094c9']],
+      ['dress', 'Scoop Neck Side Slit Dress (Black)', ['0e758813']],
+      ['sports', 'Sports Bodysuit', ['f6b9ab99']],
+    ] : [
+      ['fit', 'Fitted Tank + Sports Shorts', ['dea658c2', '711ebc42']],
+      ['casual', 'Muscle Tank + Classic Joggers', ['088192ed', '239be3cc']],
+      ['sport', 'Eris Sports Tank + Sports Shorts', ['b5eedcd7', '711ebc42']],
+    ];
+    const c = oeChar(file, who);
+    if (c && !c.problem && c.slots) {
+      const current = d.npcDress?.[who]?.kits?.map(k => k[0]) || c.current?.kits?.map(k => k.id);
+      if (current?.length) fits.push(['current', T('Wearing now'), current]);
+      c.slots.forEach((slot, i) => {
+        const {t, name} = oeSlotLabel(c, slot, file, who);
+        if (t?.kits?.length) fits.push(['slot-' + slot.slot, T('Outfit') + ' ' + (i + 1) + (name && name !== 'Outfit' ? ' · ' + name : ''), t.kits.map(k => k[0])]);
+      });
+    }
+    const source = JSON.stringify([file, who, active]);
+    if (bodyChoice?.source !== source) bodyChoice = {source, model: '', outfit: 'fit'};
+    const fit = fits.find(x => x[0] === bodyChoice.outfit) || fits[0];
+    const model = bodyChoice.model || active;
+    const presets = (R?.presets?.[who] || []).filter(p => p.id !== 'own');
+    const charLabel = who === 'jason' ? 'Jason' : 'Lucia';
+    const name = id => id === 'own' ? charLabel : presets.find(p => p.id === id)?.name || (id === 'mixed' ? T('Character looks') : id);
+    const presetObj = presets.find(p => p.id === model) || null;
+    const art = presetObj?.model && window.VCNpcSwap?.matchPedArt ? window.VCNpcSwap.matchPedArt(presetObj.model) : null;
+    const npcGlb = art?.glb ? 'https://six.mics.dev/explorer/assets/' + art.glb : null;
+    const key = JSON.stringify([source, model, fit, m3dQuality()]);
+    return {key, model, name, active, presets, fits, fit, npcGlb};
+  }
+  function bodyMenus(host, options) {
+    const {active, name, presets, fits, fit} = options;
+    const model = host.querySelector('[data-bs-model]'), outfit = host.querySelector('[data-bs-fit]');
+    if (!model || !outfit) return;
+    model.replaceChildren();
+    outfit.replaceChildren();
+    const charLabel = bodyView.who === 'jason' ? 'Jason' : 'Lucia';
+    model.add(new Option(T('NPC swap') + ' · ' + name(active), ''));
+    model.add(new Option(charLabel, 'own'));
+    for (const p of presets) model.add(new Option(p.name, p.id));
+    model.value = bodyChoice.model;
+    for (const [id, label] of fits) outfit.add(new Option(label, id));
+    outfit.value = fit[0];
+    model.onchange = () => { bodyChoice.model = model.value; wdRender(true); };
+    outfit.onchange = () => { bodyChoice.outfit = outfit.value; wdRender(true); };
+  }
+  function mountBodyPreview(rootEl) {
+    const rawSlot = rootEl?.querySelector?.('[data-body-preview]');
+    const slot = rawSlot && !rawSlot.closest('details:not([open])') ? rawSlot : null;
+    const who = slot?.dataset.bodyPreview;
+    const curSlot = slot && slotOf(S.slot);
+    const file = curSlot?.file;
+    const cl = file && S.items[file]?.charLooks;
+    const options = slot && cl ? bodyOptions(file, who, cl) : null;
+    if (!slot) bodyChoice = null;
+    const region = bodyView && bodyView.who === who ? bodyView.region : 'All';
+    if (bodyView && bodyView.key !== options?.key) {
+      bodyView.preview?.dispose();
+      bodyView = null;
+    }
+    if (!slot || !options) return;
+    if (!bodyView) {
+      const host = document.createElement('div');
+      host.innerHTML = slot.innerHTML;
+      const state = bodyView = {who, host, quality: m3dQuality(), key: options.key, options, region, amounts: {}};
+      bodyMenus(host, options);
+      if (!OE.data[file]) oeLoad(file);
+      const qSel = host.querySelector('[data-m3q]');
+      if (qSel) qSel.value = state.quality;
+      function failed() {
+        if (state !== bodyView) return;
+        state.preview?.dispose();
+        state.preview = null;
+        host.textContent = T('3D preview unavailable');
+      }
+      host.addEventListener('sg-3d-lost', () => {
+        m3dLost(state.quality);
+        failed();
+      }, {once: true});
+      Promise.all([import('./body-preview.js' + m3dVer()), m3dModule()]).then(([mod, viewer]) => {
+        if (state !== bodyView) return;
+        state.preview = mod.createPreview(host, who, viewer, T, m3dQuality());
+        state.preview.highlight(state.region);
+        syncBodyPreview();
+      }).catch(failed);
+      if (!S.models3d) m3dLoad();
+    }
+    if (bodyView.options.fits.length !== options.fits.length || bodyView.options.presets.length !== options.presets.length) {
+      bodyView.options = options;
+      bodyMenus(bodyView.host, options);
+    }
+    const panel = slot.closest('.bs-layout');
+    const state = bodyView;
+    function selectRegion(r) {
+      state.region = r;
+      if (!panel) return;
+      for (const tab of panel.querySelectorAll('[data-region]')) tab.setAttribute('aria-pressed', String(tab.dataset.region === r));
+      let heading = null;
+      const list = panel.querySelector('.cl-sl-list');
+      if (list) {
+        for (const row of list.children) {
+          if (row.classList.contains('cl-sl-g')) { heading = row; heading.hidden = true; continue; }
+          row.hidden = r !== 'All' && r !== row.dataset.part;
+          if (!row.hidden && heading) heading.hidden = false;
+        }
+      }
+      state.preview?.highlight(r);
+    }
+    if (panel && !panel.dataset.bsBound) {
+      panel.dataset.bsBound = '1';
+      panel.addEventListener('click', e => {
+        const reg = e.target.closest('[data-region], [data-dot]');
+        if (!reg) return;
+        selectRegion(reg.dataset.region || reg.dataset.dot);
+        const list = panel.querySelector('.cl-sl-list');
+        if (list) list.scrollTop = 0;
+      });
+    }
+    selectRegion(state.region || 'All');
+    slot.replaceChildren(bodyView.host);
+    syncBodyPreview();
+  }
+  function syncBodyPreview() {
+    if (!bodyView?.preview) return;
+    const {who, preview} = bodyView, s = slotOf(S.slot), R = s && S.items[s.file]?.charLooks;
+    if (!R?.characters?.[who]) return;
+    const savedShape = R.characters[who].shape || {};
+    const draftShape = draftOf(s.file).charLooks?.[who]?.shape || {};
+    const shape = {...savedShape};
+    for (const [k, v] of Object.entries(draftShape)) {
+      if (v) shape[k] = v; else delete shape[k];
+    }
+    const amounts = {}, saved = {};
+    for (const x of R.sliders || []) {
+      const original = x.opts.find(o => o[1] === savedShape[x.id]);
+      if (original) saved[x.name] = original[0];
+      const option = x.opts.find(o => o[1] === shape[x.id]);
+      if (option) amounts[x.name] = option[0];
+    }
+    bodyView.amounts = amounts;
+    preview.update(amounts, saved);
+    const C = w3dChar(who);
+    const {fit, model, name, npcGlb} = bodyView.options;
+    if ((C || npcGlb) && !bodyView.loading) {
+      const state = bodyView;
+      state.loading = true;
+      const pieces = fit[2].map(id => w3dItem(who, id)).filter(g => g && !g.body && !g.hair &&
+        ['top', 'bottom', 'full', 'outer', 'feet', 'gloves', 'neck', 'bracelet', 'watch', 'accessory'].includes(g.slot));
+      m3dGuard('wardrobe', state.quality).then(async done => {
+        try { if (bodyView === state) await preview.load(C, pieces, {model, name: name(model), npcGlb}); }
+        finally { m3dDrawn(done); }
+      }).catch(e => console.info('Body preview:', e?.name || e));
+    }
   }
   // after every drawing: the live view into the preview it belongs to (or the first), or gone when there is none
   function w3dMount() {
@@ -11084,10 +11255,19 @@
       ['Consumables', 'Consumables (Experimental)'],
       ['Weapons', 'Weapons (Experimental, qty 1)'],
     ];
-    const itemOpts = itemGroups.map(([grp, lbl]) => {
-      const grpItems = (cat.items || []).filter(x => x.group === grp);
-      return grpItems.length ? `<optgroup label="${esc(lbl)}">${grpItems.map(x => `<option value="${esc(x.id)}">${esc(x.label)}</option>`).join('')}</optgroup>` : '';
-    }).join('');
+    const itemOptsFor = key => {
+      const want = S.ga.trunkItem?.[key] || '';
+      return itemGroups.map(([grp, lbl]) => {
+        const grpItems = (cat.items || []).filter(x => x.group === grp);
+        return grpItems.length ? `<optgroup label="${esc(lbl)}">${grpItems.map(x => `<option value="${esc(x.id)}"${x.id === want ? ' selected' : ''}>${esc(x.label)}</option>`).join('')}</optgroup>` : '';
+      }).join('');
+    };
+    const itemOpts = itemOptsFor('');
+    const commOptsFor = key => {
+      const want = S.ga.trunkAddc?.[key] || '';
+      return (cat.commodities || []).map(c => `<option value="${esc(c.id)}"${c.id === want ? ' selected' : ''}>${esc(c.label)}${c.unitValue ? ` ($${nf.format(c.unitValue)})` : ''}</option>`).join('');
+    };
+    const trunkQtyFor = (key, def) => { const v = S.ga.trunkQty?.[key]; return v === undefined ? def : v; };
 
     const slotCards = [];
     for (let i = 0; i < st.size; i++) {
@@ -11117,8 +11297,8 @@
           </div>`;
         }).join('');
         const addCommHtml = `<div class="gtr-addc">
-            <select id="tr-addc-${esc(sel.guid)}-${i}" aria-label="Add commodity">${commOpts}</select>
-            <input class="gtr-qty" type="number" id="tr-addcq-${esc(sel.guid)}-${i}" min="1" max="${qtyMax}" value="${qtyMax}" aria-label="Add quantity">
+            <select id="tr-addc-${esc(sel.guid)}-${i}" data-ga-tr-addc="${esc(sel.guid)}" data-slot="${i}" aria-label="Add commodity">${commOptsFor(`${sel.guid}:${i}`)}</select>
+            <input class="gtr-qty" type="number" id="tr-addcq-${esc(sel.guid)}-${i}" min="1" max="${qtyMax}" value="${esc(String(trunkQtyFor(`a:${sel.guid}:${i}`, qtyMax)))}" data-ga-tr-aqty="${esc(sel.guid)}" data-slot="${i}" aria-label="Add quantity">
             <button type="button" class="btn small" data-act="ga-tr-addc" data-guid="${esc(sel.guid)}" data-slot="${i}">+ Add</button>
           </div>`;
         slotCards.push(`<div class="gtr-slot is-filled">
@@ -11144,8 +11324,8 @@
           </div>
           <div class="gtr-presets">${preBtns}</div>
           ${itemOpts ? `<div class="gtr-item-row">
-            <select id="tr-item-${esc(sel.guid)}-${i}" data-ga-tr-itemsel="${esc(sel.guid)}" data-slot="${i}" aria-label="Pick stash bag or experimental item">${itemOpts}</select>
-            <input class="gtr-qty" type="number" id="tr-itemq-${esc(sel.guid)}-${i}" min="1" max="1" value="1" disabled title="Stash bags and weapons are strictly qty 1 per slot" aria-label="Item quantity">
+            <select id="tr-item-${esc(sel.guid)}-${i}" data-ga-tr-itemsel="${esc(sel.guid)}" data-slot="${i}" aria-label="Pick stash bag or experimental item">${itemOptsFor(`${sel.guid}:${i}`)}</select>
+            <input class="gtr-qty" type="number" id="tr-itemq-${esc(sel.guid)}-${i}" min="1" max="1" value="${esc(String(trunkQtyFor(`i:${sel.guid}:${i}`, 1)))}" data-ga-tr-iqty="${esc(sel.guid)}" data-slot="${i}" disabled title="Stash bags and weapons are strictly qty 1 per slot" aria-label="Item quantity">
             <button type="button" class="btn small" data-act="ga-tr-putitem" data-guid="${esc(sel.guid)}" data-slot="${i}">Put item</button>
           </div>` : ''}
           <details class="gtr-raw">
@@ -11363,7 +11543,18 @@
     const s = slotOf(S.slot), G = s && S.garage[s.file];
     if (!G) return;
     const d = el.dataset, qtyMax = G.trunkCatalog?.qtyMax || 99;
+    if (d.gaTrAddc !== undefined) {
+      (S.ga.trunkAddc ||= {})[`${d.gaTrAddc}:${Number(d.slot)}`] = el.value;
+      return;
+    }
+    if (d.gaTrAqty !== undefined || d.gaTrIqty !== undefined) {
+      const guid = d.gaTrAqty ?? d.gaTrIqty, kind = d.gaTrAqty !== undefined ? 'a' : 'i';
+      const n = parseInt(el.value, 10), base = Number.isNaN(n) ? (kind === 'a' ? qtyMax : 1) : n;
+      (S.ga.trunkQty ||= {})[`${kind}:${guid}:${Number(d.slot)}`] = String(Math.max(1, Math.min(qtyMax, base)));
+      return;
+    }
     if (d.gaTrItemsel !== undefined) {
+      (S.ga.trunkItem ||= {})[`${d.gaTrItemsel}:${Number(d.slot)}`] = el.value;
       const itemId = String(el.value || '').trim().toLowerCase();
       const qEl = $(`#tr-itemq-${d.gaTrItemsel}-${d.slot}`);
       if (qEl) {
@@ -13650,6 +13841,8 @@
     return out;
   }
   function geSource(car) {
+    const hqUrl = window.VCMmHq?.hqUrlFor(car.v?.name || car.name || car.model);
+    if (hqUrl) return {one: {url: hqUrl, meshopt: false}, from: 'hq'};
     const r = m3dFor('vehicle', car.model);
     if (r === undefined) return {wait: true};
     if (r?.garage) {
@@ -14312,6 +14505,8 @@
             <div class="m3d-opts gp-opts">
               ${m3dQualitySel()}
               ${!src.gv && src.from === 'six' ? sixGarageSel(GE.busy) : ''}
+              ${onThisComputer() ? `<button type="button" class="btn small quiet" data-act="mm-hq-open">${ic('upload')}Import 3D models${window.VCMmHq?.status()?.have?.cars ? ` (${window.VCMmHq.status().have.cars})` : ''}</button>` : ''}
+              ${window.VCMmHq?.status()?.have?.cars ? `<button type="button" class="btn small${window.VCMmHq.isEnabled() ? ' primary' : ' quiet'}" data-act="mm-hq-toggle" aria-pressed="${window.VCMmHq.isEnabled()}">${window.VCMmHq.isEnabled() ? 'HQ models: On' : 'HQ models: Off'}</button>` : ''}
               ${cfgs.length > 1 ? `<label class="m3d-opt">Look <select data-ge-sel="cfg" ${GE.busy ? 'disabled' : ''}>${cfgs.map(c => `<option value="${esc(c)}"${c === src.cfg ? ' selected' : ''}>${esc(T(`Game configuration ${c}`))}${src.gv.configs[c].emergency ? ' · ' + esc(T('Police or emergency')) : ''}</option>`).join('')}</select></label>` : ''}
               ${gpSirenOpts(vw, 'ge', GE.busy)}
             </div>
@@ -14416,12 +14611,14 @@
     const old = main.querySelector('.group.ge'), s = slotOf(S.slot);
     if (!old || !s) return;
     const scroll = window.scrollY, at = old.getBoundingClientRect().top;
-    const dock = old.querySelector('#ge-dock-track'), dockX = dock?.scrollLeft || 0;
+    const dock = old.querySelector('#ge-dock-track'), dockX = dock?.scrollLeft || 0, dockY = dock?.scrollTop || 0;
     const insp = old.querySelector('.vc-insp-body'), inspY = insp?.scrollTop || 0;
     const opts = old.querySelector('.vc-opt-list'), optsY = opts?.scrollTop || 0;
     const rims = old.querySelector('.vc-rim-strip'), rimsY = rims?.scrollTop || 0;
     const prevInsp = old.dataset.geInsp || '';
-    const had = old.contains(document.activeElement) ? focusKey(document.activeElement) : null;
+    const ae = old.contains(document.activeElement) ? document.activeElement : null;
+    const had = ae ? focusKey(ae) : null;
+    const caret = ae && ae.selectionStart != null ? [ae.selectionStart, ae.selectionEnd] : null;
     const t = document.createElement('div'); t.innerHTML = geEditor(s, gaPlan(s.file));
     const neu = t.firstElementChild;
     if (old.classList.contains('vc-studio') && neu.classList.contains('vc-studio')) {
@@ -14429,7 +14626,8 @@
       const host = old.querySelector('[data-ge3d-host]');
       if (GE.el && host && GE.el.parentNode !== host) host.append(GE.el);
       const sameInsp = !!prevInsp && prevInsp === (old.dataset.geInsp || '');
-      const d2 = old.querySelector('#ge-dock-track'); if (d2) d2.scrollLeft = dockX;
+      const d2 = old.querySelector('#ge-dock-track');
+      if (d2) { if (d2.scrollLeft !== dockX) d2.scrollLeft = dockX; if (d2.scrollTop !== dockY) d2.scrollTop = dockY; }
       const i2 = old.querySelector('.vc-insp-body'); if (i2) i2.scrollTop = sameInsp ? inspY : 0;
       const o2 = old.querySelector('.vc-opt-list'); if (o2) o2.scrollTop = sameInsp ? optsY : 0;
       const r2 = old.querySelector('.vc-rim-strip'); if (r2) r2.scrollTop = sameInsp ? rimsY : 0;
@@ -14442,7 +14640,7 @@
       old.replaceWith(neu);
       window.scrollTo(0, scroll);
     }
-    if (had) { try { main.querySelector(had)?.focus({preventScroll: true}); } catch { /* not a selector */ } }
+    if (had) { try { const n = main.querySelector(had); n?.focus({preventScroll: true}); if (n && caret && n.setSelectionRange) n.setSelectionRange(caret[0], caret[1]); } catch { /* not a selector */ } }
     geMount();
   }
   function geClose() {
@@ -15353,7 +15551,7 @@
   const compact = new Intl.NumberFormat('en', {notation: 'compact', maximumFractionDigits: 1});
   // All stats: a cap far below where a counter could overflow as the game keeps adding to it (the meaning of most of
   // these stats is unknown, so this guards against the worst breakage, not against every bad value)
-  const SAFE_MAX = {int64: 999999999999, int32: 9999999, u32: 9999999, int16: 9999, u8: 99, float: 999999999};
+  const SAFE_MAX = {int64: 999999999999, int32: 9999999, u32: 9999999, int16: 9999, u8: 255, float: 999999999};
   // a stat already holding more than the cap isn't a simple counter (often an id or a set of flags): keep the type's range
   const capOf = x => Math.abs(x.v) > (SAFE_MAX[x.type] ?? Infinity) ? TYPE_MAX[x.type] : (SAFE_MAX[x.type] ?? TYPE_MAX[x.type]);
 
@@ -20602,7 +20800,10 @@
 
   // ------------------------------------------------------------ events
   document.addEventListener('toggle', e => {
-    if (e.target?.hasAttribute?.('data-npc-sliders') && window.VCNpcSwap) window.VCNpcSwap.state.slidersOpen = !!e.target.open;
+    if (e.target?.hasAttribute?.('data-npc-sliders') && window.VCNpcSwap) {
+      window.VCNpcSwap.state.slidersOpen = !!e.target.open;
+      mountBodyPreview(main);
+    }
     if (e.target?.hasAttribute?.('data-npc-adv-models') && window.VCNpcSwap) window.VCNpcSwap.state.advOpen = !!e.target.open;
     const k = e.target?.dataset?.keep;
     if (k && S.keep[k] !== e.target.open) { S.keep[k] = e.target.open; try { localStorage.setItem(KEEP_KEY, JSON.stringify(S.keep)); } catch { /* private window */ } }
@@ -20681,6 +20882,9 @@
       return;
     }
     if (a === 'showcase-open') { window.VCShowcase?.open(b); return; }
+    if (a === 'themes-open') { window.VCThemes?.open(b); return; }
+    if (a === 'mm-hq-open') { window.VCMmHq?.openDialog(() => { GE.key = ''; geRefresh(); }); return; }
+    if (a === 'mm-hq-toggle') { window.VCMmHq?.toggleUse(); GE.key = ''; geRefresh(); return; }
     if (a === 'streamer-open') { window.VCStreamer?.openDialog(b, api); return; }
     if (a === 'recent-open') { window.VCRecentSaves?.openDialog(b); return; }
     if (a === 'recent-folder') { api('/api/recent-saves/open-folder', {}).catch(e => toast(e?.detail || 'Could not open Downloads folder.', 'bad')); return; }
@@ -22336,6 +22540,12 @@
       const idx = parseInt(el.value, 10) || 0;
       const lbl = el.closest('.vc-sl-row')?.querySelector('[data-sl-val]');
       if (lbl && sl) lbl.textContent = idx > 0 ? window.VCNpcSwap.formatSliderAmt(sl.opts[idx - 1][0]) : 'Base';
+      if (sl && bodyView?.preview && bodyView.who === (el.dataset.who === 'jason' ? 'jason' : 'lucia')) {
+        const nextAmounts = {...bodyView.amounts};
+        if (idx > 0) nextAmounts[sl.name] = sl.opts[idx - 1][0];
+        else delete nextAmounts[sl.name];
+        bodyView.preview.update(nextAmounts);
+      }
       return;
     }
     if (el.hasAttribute?.('data-npc-look-search') && window.VCNpcSwap) {
@@ -22818,7 +23028,7 @@
         || el.dataset.geSirenLights !== undefined || el.dataset.geSirenSound !== undefined) geSelect(el);
     if (el.dataset.geStance !== undefined) geStanceInput(el, true);
     if (el.dataset.geFuel !== undefined) geFuelInput(el, true);
-    if (el.dataset.gaTrSize !== undefined || el.dataset.gaTrCqty !== undefined || el.dataset.gaTrCval !== undefined || el.dataset.gaTrSqty !== undefined || el.dataset.gaTrItemsel !== undefined) gaTrunkChange(el);
+    if (el.dataset.gaTrSize !== undefined || el.dataset.gaTrCqty !== undefined || el.dataset.gaTrCval !== undefined || el.dataset.gaTrSqty !== undefined || el.dataset.gaTrItemsel !== undefined || el.dataset.gaTrAddc !== undefined || el.dataset.gaTrAqty !== undefined || el.dataset.gaTrIqty !== undefined) gaTrunkChange(el);
     if (el.dataset.gaSpot !== undefined || el.dataset.gaRecord !== undefined || el.dataset.gaPolice !== undefined || el.dataset.gaGive !== undefined || el.dataset.gaExp !== undefined
         || el.dataset.gaSeen !== undefined || el.dataset.gaUp !== undefined || el.dataset.gaTracker !== undefined || el.dataset.gaSirenBar !== undefined || el.dataset.gaSirenLivery !== undefined
         || el.dataset.gaSirenLights !== undefined || el.dataset.gaSirenSound !== undefined || el.dataset.gaOwner !== undefined || el.dataset.gaPickOwner !== undefined

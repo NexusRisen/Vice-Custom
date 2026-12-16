@@ -2,7 +2,7 @@
 # the additional terms in NOTICE. See LICENSE.
 """GarlicSaves client: decrypt, encrypt and transfer-key derivation, and the sign-in that gets this installation its
 worker key. Uses curl because Cloudflare blocks Python's own HTTP fingerprint."""
-import json, math, select, subprocess, time, urllib.request, urllib.parse, shutil, os, re, socket, threading, unicodedata, uuid, zipfile
+import json, math, select, subprocess, tempfile, time, urllib.request, urllib.parse, shutil, os, re, socket, threading, unicodedata, uuid, zipfile
 from pathlib import Path
 
 DEFAULT_SERVER = 'https://garlicsaves.com'
@@ -816,13 +816,78 @@ class Garlic:
         given_up()
         raise JobTimedOut('the save job timed out after %g s' % timeout)
 
+    CHUNK_SIZE = 10 * 1024 * 1024
+    CHUNK_RETRIES = 3
+
+    def _upload_chunks(self, file_path, filename, stop=None, on_trouble=None):
+        """Chunk files larger than 10 MiB through GarlicSaves' upload API with per-chunk retries (PR #357)."""
+        size = os.path.getsize(file_path)
+        init = self._json(
+            ['-X', 'POST', self.server + '/api/upload/init',
+             '-H', 'Content-Type: application/json', '-H', 'Accept: application/json'],
+            data=json.dumps({'filename': filename, 'total_size': size, 'chunk_size': self.CHUNK_SIZE}),
+            timeout=self.SEND_TIMEOUT, stall=self.STALL_TIME,
+        )
+        upload_id = init['upload_id']
+        with open(file_path, 'rb') as source:
+            index = 0
+            while True:
+                chunk = source.read(self.CHUNK_SIZE)
+                if not chunk:
+                    break
+                last = None
+                for attempt in range(1, self.CHUNK_RETRIES + 1):
+                    self._stopped(stop)
+                    if self.limited():
+                        raise RateLimited(429, self.limit_left())
+                    temporary = tempfile.NamedTemporaryFile(delete=False)
+                    try:
+                        with temporary as output:
+                            output.write(chunk)
+                        try:
+                            self._json(
+                                ['-X', 'POST', self.server + '/api/upload/%s/chunk/%d' % (upload_id, index),
+                                 '-H', 'Content-Type: application/octet-stream', '--data-binary', '@' + temporary.name],
+                                timeout=self.SEND_TIMEOUT, stall=self.STALL_TIME,
+                            )
+                            last = None
+                            break
+                        except (RateLimited, GarlicRefused):
+                            raise
+                        except GarlicError as e:
+                            last = e
+                    finally:
+                        try:
+                            os.unlink(temporary.name)
+                        except OSError:
+                            pass
+                    if last is None:
+                        break
+                    if attempt < self.CHUNK_RETRIES:
+                        if on_trouble and isinstance(last, (Unavailable, NetworkError)):
+                            on_trouble(last)
+                        self._pause(self.DOWN_WAITS[min(attempt - 1, len(self.DOWN_WAITS) - 1)], stop)
+                if last is not None:
+                    raise last
+                index += 1
+        self._json(
+            ['-X', 'POST', self.server + '/api/upload/%s/complete' % upload_id],
+            timeout=self.SEND_TIMEOUT, stall=self.STALL_TIME,
+        )
+        return upload_id
+
     def _submit(self, fields, file_path, filename, stop=None, on_trouble=None):
         if self.limited():                      # a rate limit GarlicSaves announced is still on: nothing goes out (issue #49)
             raise RateLimited(429, self.limit_left())
+        fields = dict(fields)
+        chunked = os.path.getsize(file_path) > self.CHUNK_SIZE
+        if chunked:
+            fields['upload_ids'] = json.dumps([self._upload_chunks(file_path, filename, stop, on_trouble)])
         args = ['-X', 'POST', self.server + '/api/v1/jobs']
         for k, v in fields.items():
             args += ['--form-string', '%s=%s' % (k, v)]
-        args += ['-F', 'files=@%s;filename=%s;type=application/octet-stream' % (Path(file_path).as_posix(), filename)]
+        if not chunked:
+            args += ['-F', 'files=@%s;filename=%s;type=application/octet-stream' % (Path(file_path).as_posix(), filename)]
         last = None
         # Cloudflare sometimes answers 5xx: retry. Not a refusal, which would only be refused again and count against the
         # key's limit. A 5xx to the last try too ends it with Unavailable.

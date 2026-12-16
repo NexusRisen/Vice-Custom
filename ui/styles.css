@@ -4965,3 +4965,76 @@ button.gg3-sw.gg3-hit, li.gg3-sw.gg3-hit .gg3-chip { outline: 2px dotted var(--s
   :is(.w3e-img, .w3e-limg, .w3e-mimg, .gg3-img, .wd3-mos-img), img.wd3-catpic { filter: none; }
 }
 /* ==== end tb3 ==== */
+
+
+/* Body sliders + live 3D preview (Save Garage PR #464). The controls scroll separately so the camera stays put. */
+.bs-layout {
+  --bs-pink: #ff709f; --bs-line: #ffffff1a;
+  display: grid; grid-template-columns: minmax(19rem, 40%) minmax(0, 1fr); height: clamp(30rem, 72dvh, 54rem);
+  background: #0e0f14; border-radius: var(--sg-radius-md, 12px); overflow: hidden; color: #f4f4f6;
+  border: 1px solid #ffffff1a; margin-top: .65rem;
+}
+.bs-layout button:not(.btn) {
+  border: none; color: #ceced4; background: transparent; cursor: pointer; padding: .48rem;
+  font: 700 .73rem/1.2 var(--sg-font-display, inherit); text-transform: uppercase; white-space: nowrap;
+}
+.bs-layout button:not(.btn):hover { color: white; }
+.bs-layout button:focus-visible { outline: 2px solid var(--bs-pink); outline-offset: -2px; }
+.bs-controls { grid-area: 1 / 1; display: flex; flex-direction: column; padding: 1rem; min-height: 0; min-width: 0; }
+.bs-id { display: flex; align-items: center; gap: .8rem; padding: .65rem .8rem; border-radius: .75rem; background: #191a20; }
+.bs-id img { border-radius: 50%; border: 2px solid var(--bs-pink); padding: 2px; object-fit: cover; }
+.bs-id small, .bs-id strong { display: block; text-transform: uppercase; font-family: var(--sg-font-display, inherit); }
+.bs-id small { color: var(--bs-pink); font-size: .7rem; letter-spacing: .06em; }
+.bs-id strong { font-size: 1.45rem; line-height: 1.1; }
+.bs-id span { margin-inline-start: auto; font-size: .72rem; color: #ffce63; }
+.bs-layout .bs-regions button { font-size: .68rem; padding-inline: .32rem; }
+.bs-regions { display: flex; flex-wrap: wrap; margin-block: .55rem; border-bottom: 1px solid var(--bs-line); }
+.bs-regions button[aria-pressed=true] { box-shadow: inset 0 -2px var(--bs-pink); color: white; }
+.bs-controls .cl-sl-list { display: block; overflow-y: auto; margin: 0; scrollbar-width: thin; padding-inline-end: .45rem; flex: 1; min-height: 0; }
+.bs-controls [hidden] { display: none !important; }
+.bs-controls .cl-sl-g { color: #aaaab5; font-size: .73rem; text-transform: uppercase; letter-spacing: .08em; margin-block: .8rem .25rem; }
+.bs-controls .cl-sl-g::after { content: ''; display: block; width: 1.6rem; margin-top: .25rem; border-bottom: 2px solid var(--bs-pink); }
+.bs-controls .cl-sl {
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: .15rem .45rem;
+  padding: .42rem .5rem; border-radius: 0; background: transparent; border: none; border-bottom: 1px solid var(--bs-line);
+}
+.bs-controls .cl-sl:is(:hover,:focus-within) { background: #25262c; }
+.bs-controls .cl-sl label { color: #f8f8fa; text-transform: none; font-size: .84rem; font-weight: 600; }
+.bs-controls .cl-sl label::first-letter { text-transform: uppercase; }
+.bs-controls .cl-sl-n { grid-area: 1 / 2; color: #bbbcc7; font-size: .72rem; align-self: center; }
+.bs-controls .cl-sl-v { grid-area: 1 / 3; color: #c5c5cf; font-size: .82rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.bs-controls .cl-sl.is-on .cl-sl-v, .bs-controls .cl-sl.is-on label::before { color: #ffce63; }
+.bs-controls .cl-sl.is-on label::before { content: ''; display: inline-block; width: .42rem; height: .42rem; margin: 0 .45rem .12rem .1rem; background: currentColor; transform: rotate(45deg); }
+.bs-controls .cl-sl input[type=range] { grid-area: 2 / 1 / 3 / -1; accent-color: #fff; margin: 0; height: 1.35rem; width: 100%; cursor: pointer; }
+.bs-preview { grid-area: 1 / 2; background: radial-gradient(ellipse at 50% 65%, #383644, #16161c 56%, #08080b); min-height: 0; }
+.bs-preview > div { height: 100%; display: flex; flex-direction: column; }
+.bs-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; padding: .65rem .65rem 0; }
+.bs-choices label { color: #ceced4; font-size: .75rem; display: block; }
+.bs-choices select { display: block; width: 100%; min-width: 0; margin-top: .2rem; padding: .3rem .45rem; font-size: .82rem; background-color: #191a20; color: white; border: 1px solid #ffffff22; border-radius: 6px; text-overflow: ellipsis; }
+.bs-toolbar, .bs-angles { display: flex; gap: .25rem; align-items: center; flex-wrap: wrap; padding: .55rem .65rem; }
+.bs-toolbar select { width: auto; min-height: 1.9rem; background-color: #191a20; color: white; font-size: .76rem; padding: .2rem .4rem; border: 1px solid #ffffff22; border-radius: 6px; }
+.bs-toolbar .bs-status { margin-inline: .4rem auto; font-size: .8rem; color: #dedee4; max-width: 45%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.bs-angles { justify-content: center; padding-block: .25rem; }
+.bs-preview :is(.bs-toolbar,.bs-angles) button { border-radius: .3rem; background: #0c0c11d9; }
+.bs-preview :is(.bs-toolbar,.bs-angles) button:is(:hover,[aria-pressed=true]) { color: #101015; background: #fff; }
+.bs-preview p { text-align: center; padding: .35rem .65rem .6rem; margin: 0; color: #bcbdc5; font-size: .73rem; }
+.bs-canvas { flex: 1; position: relative; min-height: 0; overflow: hidden; }
+.bs-canvas canvas { width: 100%; height: 100%; display: block; }
+.bs-canvas button[data-dot] { position: absolute; transform: translate(-50%, -50%); padding: .42rem; border-radius: 50%; }
+.bs-canvas [data-dot]::after { content: ''; display: block; width: 9px; height: 9px; border-radius: 50%; background: #172325b8; border: 2px solid #89ead8; box-shadow: 0 0 0 1px #16141abb; }
+.bs-canvas [data-dot]:is(:hover,[aria-pressed=true])::after { border-color: var(--bs-pink); background: white; }
+@media (max-width: 820px) {
+  .bs-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(25rem, 52dvh) minmax(21rem, 46dvh); height: auto; }
+  .bs-preview { grid-area: 1 / 1; }
+  .bs-controls { grid-area: 2 / 1; padding: .5rem; }
+  .bs-id { padding: .3rem .6rem; }
+  .bs-id img { width: 2rem; height: 2rem; }
+  .bs-id strong { font-size: 1rem; }
+  .bs-id small { display: none; }
+  .bs-choices { padding: .35rem .35rem 0; }
+  .bs-toolbar { padding: .3rem; }
+  .bs-toolbar .bs-status { font-size: .67rem; }
+  .bs-layout button:not(.btn,[data-dot]) { font-size: .69rem; padding: .45rem .32rem; }
+  .bs-regions { margin-block: .25rem; }
+  .bs-angles { padding-inline: .25rem; }
+}

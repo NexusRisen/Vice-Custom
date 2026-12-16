@@ -433,6 +433,18 @@
     return (n > 0 ? '+' : '') + n.toFixed(1);
   }
 
+  function bodyRegion(name) {
+    const [group, part] = String(name || '').split(': ');
+    if (group === 'Other') return group;
+    if (group === 'Chest' || part === 'chest') return 'Chest';
+    if (group === 'Butt' || group === 'Hip' || part === 'butt' || part === 'hip') return 'Hips';
+    if (group === 'Thigh' || part === 'thigh' || part === 'calf') return 'Legs';
+    if (part === 'belly' || part === 'obliques') return 'Belly';
+    if (part === 'neck') return 'Neck';
+    if (part === 'back') return 'Back';
+    return 'Arms';
+  }
+
   function renderSlidersSection({charLooks, charLooksDraft, who, whoName}) {
     const sliders = Array.isArray(charLooks?.sliders) ? charLooks.sliders : [];
     if (!sliders.length) return '';
@@ -447,26 +459,34 @@
       if (v) effective[k] = v; else delete effective[k];
     }
     const activeCount = Object.keys(effective).length;
-    const grp = state.sliderGroup || 'all';
-    const counts = {all: sliders.length, proportions: 0, muscle: 0, weight: 0, other: 0};
-    for (const sl of sliders) counts[sliderGroupOf(sl.name)]++;
-    const shown = grp === 'all' ? sliders : sliders.filter(sl => sliderGroupOf(sl.name) === grp);
-    const groups = [
-      ['all', 'All', counts.all],
-      ['proportions', 'Proportions', counts.proportions],
-      ['muscle', 'Muscle', counts.muscle],
-      ['weight', 'Weight', counts.weight],
-      ...(counts.other ? [['other', 'Other', counts.other]] : []),
-    ];
     const open = !!(state.slidersOpen || stagedCount);
     const badge = stagedCount
       ? `<span class="vc-npc-pill is-pending">${stagedCount} staged</span>`
       : activeCount
         ? `<span class="vc-npc-pill is-ok">${activeCount} active in save</span>`
         : '<span class="vc-npc-tag is-proven">Tested on PS5</span>';
+    let lastGroup = '';
+    const rows = sliders.map(sl => {
+      const [g, part] = String(sl.name || '').split(': ');
+      const head = g !== lastGroup ? `<h3 class="cl-sl-g">${esc(g)}</h3>` : '';
+      lastGroup = g;
+      const opts = Array.isArray(sl.opts) ? sl.opts : [];
+      const curKit = effective[sl.id] || '';
+      const idx = curKit ? opts.findIndex(([, k]) => k === curKit) + 1 : 0;
+      const isStaged = Object.prototype.hasOwnProperty.call(draftShape, sl.id);
+      const valLabel = idx > 0 ? formatSliderAmt(opts[idx - 1][0]) : (isStaged && draftShape[sl.id] === '' ? 'Cleared' : 'Base');
+      const note = isStaged ? '' : (idx > 0 ? 'in save' : '');
+      const help = SLIDER_HELP[sl.name] || 'A body control the game doesn’t name; try small steps and check in game.';
+      return `${head}<div class="cl-sl vc-sl-row${idx > 0 ? ' is-set' : ''}${isStaged ? ' is-on is-staged' : ''}" data-part="${bodyRegion(sl.name)}">
+        <label class="vc-sl-name" for="vc-sl-${esc(who)}-${esc(sl.id)}" title="${esc(help)}">${esc(part || sl.name)}</label>
+        <span class="cl-sl-n">${esc(note)}</span>
+        <output class="cl-sl-v vc-sl-val" data-sl-val="${esc(sl.id)}">${esc(valLabel)}</output>
+        <input type="range" class="vc-sl-range" id="vc-sl-${esc(who)}-${esc(sl.id)}" min="0" max="${opts.length}" step="1" value="${idx}" data-npc-slider="${esc(sl.id)}" data-who="${who}" title="${esc(help)}">
+      </div>`;
+    }).join('');
     return `<details class="vc-cl-sliders" data-npc-sliders${open ? ' open' : ''}>
       <summary>
-        <span class="vc-sl-sum-main"><strong>Body Sliders for ${whoName}</strong> <span class="vc-sl-sum-sub">— ${sliders.length} body shape controls (weight, muscle, chest, butt, hips)</span></span>
+        <span class="vc-sl-sum-main"><strong>Body Sliders for ${whoName}</strong> <span class="vc-sl-sum-sub">— ${sliders.length} body shape controls + live 3D preview</span></span>
         ${badge}
       </summary>
       <div class="vc-sl-body">
@@ -477,25 +497,42 @@
             ${savedCount ? `<button type="button" class="btn small quiet" data-act="npc-sliders-clear-save" data-who="${who}">Clear ${savedCount} saved</button>` : ''}
           </div>
         </div>
-        <div class="vc-npc-cats" role="tablist" aria-label="Body slider groups">
-          ${groups.map(([id, lbl, n]) => `<button type="button" class="chip-btn${grp === id ? ' is-on' : ''}" data-act="npc-slider-group" data-group="${id}" aria-pressed="${grp === id}">${esc(lbl)} <span class="vc-npc-cnt">${n}</span></button>`).join('')}
-        </div>
-        <div class="vc-sl-grid">${shown.map(sl => {
-          const opts = Array.isArray(sl.opts) ? sl.opts : [];
-          const curKit = effective[sl.id] || '';
-          const idx = curKit ? opts.findIndex(([, k]) => k === curKit) + 1 : 0;
-          const isStaged = Object.prototype.hasOwnProperty.call(draftShape, sl.id);
-          const valLabel = idx > 0 ? formatSliderAmt(opts[idx - 1][0]) : (isStaged && draftShape[sl.id] === '' ? 'Cleared' : 'Base');
-          const help = SLIDER_HELP[sl.name] || 'A body control the game doesn’t name; try small steps and check in game.';
-          return `<div class="vc-sl-row${idx > 0 ? ' is-set' : ''}${isStaged ? ' is-staged' : ''}">
-            <div class="vc-sl-row-h">
-              <label class="vc-sl-name" for="vc-sl-${esc(who)}-${esc(sl.id)}">${esc(sl.name)}</label>
-              <span class="vc-sl-val" data-sl-val="${esc(sl.id)}">${esc(valLabel)}</span>
+        <div class="bs-layout">
+          <aside class="bs-preview" data-body-preview="${who}">
+            <div class="bs-choices">
+              <label>3D model<select data-bs-model data-no-i18n></select></label>
+              <label>Outfit<select data-bs-fit data-no-i18n></select></label>
             </div>
-            <input type="range" class="vc-sl-range" id="vc-sl-${esc(who)}-${esc(sl.id)}" min="0" max="${opts.length}" step="1" value="${idx}" data-npc-slider="${esc(sl.id)}" data-who="${who}" title="${esc(help)}">
-            <div class="vc-sl-help">${esc(help)}</div>
-          </div>`;
-        }).join('')}</div>
+            <div class="bs-toolbar">
+              <select data-m3q aria-label="3D quality">
+                <option value="simple">Simple</option>
+                <option value="web">Normal</option>
+                <option value="hd">HD+</option>
+              </select>
+              <span class="bs-status">Loading…</span>
+              <button type="button" data-before aria-pressed="false">Before</button>
+              <button type="button" data-dots aria-pressed="true">Dots</button>
+            </div>
+            <div class="bs-canvas"></div>
+            <div class="bs-angles">
+              ${[['front','Front'],['left','Side'],['back','Back'],['face','Face'],['torso','Upper body'],['legs','Legs'],['reset','Full body']].map(([key, label]) =>
+                `<button type="button" data-angle="${key}">${esc(label)}</button>`).join('')}
+            </div>
+            <p>Estimated shape only. Model and outfit selections here affect only the preview. Unnamed controls are omitted.</p>
+          </aside>
+          <div class="bs-controls">
+            <div class="bs-id">
+              <img src="art/${who}-avatar-256.webp" width="52" height="52" alt="">
+              <div><small>Body sliders</small><strong>${whoName}</strong></div>
+              ${stagedCount ? '<span>◆ Changed</span>' : ''}
+            </div>
+            <div class="bs-regions">
+              ${['All','Chest','Belly','Hips','Legs','Arms','Back','Neck','Other'].map(part =>
+                `<button type="button" data-region="${part}" aria-pressed="${part === 'All'}">${esc(part)}</button>`).join('')}
+            </div>
+            <div class="cl-sl-list">${rows}</div>
+          </div>
+        </div>
       </div>
     </details>`;
   }

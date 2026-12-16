@@ -145,7 +145,7 @@ async function download(src, {onProgress, signal} = {}) {
   return out.buffer;
 }
 
-const disposeTree = root => root?.traverse(o => {
+export const disposeTree = root => root?.traverse(o => {
   if (o.geometry) o.geometry.dispose();
   for (const m of [].concat(o.material || [])) {
     for (const v of Object.values(m)) if (v && v.isTexture) v.dispose();
@@ -459,6 +459,10 @@ export class Viewer {
       obj = await this.open(src, opts);
       if (opts.signal?.aborted) { disposeTree(obj); throw new DOMException('aborted', 'AbortError'); }
     }
+    this.useBase(obj, {meshLayers, defer});
+    return obj;
+  }
+  useBase(obj, {meshLayers = {}, defer = false} = {}) {
     this.clear();
     const bones = new Map(), rest = new Map();
     obj.traverse(o => {

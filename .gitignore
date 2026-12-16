@@ -32,4 +32,5 @@ website/cache/relay_rl/
 website/cache/relay_tmp/
 # local scratch/release staging files
 scratch/
+ui/mm-hq/
 NUL

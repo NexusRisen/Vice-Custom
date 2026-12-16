@@ -65,7 +65,7 @@ elif os.name == 'nt':
     GT_DIR = Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
 else:
     GT_DIR = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'garlic-transfer'
-VERSION = '1.1.57'
+VERSION = '1.1.58'
 PORT = int(os.environ.get('SAVEGARAGE_PORT', '7283'))          # 7283 spells SAVE on a phone keypad
 # The UI listens on this computer only unless SAVEGARAGE_HOST says otherwise. SAVEGARAGE_ALLOW lists the client
 # networks that may use the UI and API (default: this computer). The Host and Origin checks below also accept
@@ -5753,6 +5753,17 @@ class H(BaseHTTPRequestHandler):
                 return self._send(200, raw=garment_names(lang if re.fullmatch(r'[a-zA-Z]{2}(?:-[A-Za-z]{2})?', lang) else 'en'))
             except Exception as e:
                 return self._send(500, {'error': 'internal', 'detail': repr(e)[:300]})
+        if path == '/api/mymods/hq':                   # PR #329: Import 3D models (mmhq.py): status & what mm-hq holds
+            import mmhq
+            return self._send(200, mmhq.status(DATA if FROZEN else UI))
+        if FROZEN and path.startswith('/mm-hq/'):
+            rel = unquote(path[len('/mm-hq/'):])
+            target = (DATA / 'mm-hq' / rel).resolve()
+            root_hq = (DATA / 'mm-hq').resolve()
+            if target.is_relative_to(root_hq) and target.is_file():
+                ctype = mimetypes.guess_type(target.name)[0] or 'application/octet-stream'
+                return self._send_bytes(200, target.read_bytes(), ctype)
+            return self._send(404, {'error': 'not_found'})
         if path == '/api/models3d':                    # 3D: Vice Custom static assets + allowlisted GTA VI Explorer catalog
             return self._send(200, models3d.index(CFG))
         if path == '/api/models3d/file':               # one allowlisted GTA VI Explorer .glb fetched on demand and verified
@@ -6033,6 +6044,15 @@ class H(BaseHTTPRequestHandler):
                 raise Fail('draft_too_big')
             body = json.loads(self.rfile.read(n) or b'{}') if n else {}
             path = self.path.split('?')[0]
+            if path in ('/api/mymods/hq/ls', '/api/mymods/hq/import'):   # PR #329: Import 3D models (mmhq.py), loopback only
+                import mmhq
+                if not ipaddress.ip_address(self.client_address[0]).is_loopback:
+                    raise Fail('forbidden')
+                folder = body.get('path') if isinstance(body, dict) else ''
+                try:
+                    return self._send(200, mmhq.ls(str(folder or '')) if path.endswith('/ls') else mmhq.start(folder, DATA if FROZEN else UI))
+                except mmhq.ImportError_ as e:
+                    raise Fail(str(e))
             if path == '/api/drafts':                  # one save's unsaved edits kept ({key, draft}), or dropped (draft null)
                 if not isinstance(body, dict) or body.get('key') not in draft_keys():
                     raise Fail('bad_slot')       # only a save open now: a draft never lands on another save

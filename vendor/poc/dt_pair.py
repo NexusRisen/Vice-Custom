@@ -57,6 +57,88 @@ def local_ipv4_for(ps5_ip):
     return address
 
 
+_VIRTUAL_ADAPTER_WORDS = ("vethernet", "wsl", "hyper-v", "hyperv", "vmware", "virtualbox", "virtual machine", "vbox",
+                          "loopback pseudo", "bluetooth network", "tailscale", "zerotier", "wireguard")
+_VIRTUAL_ADAPTER_PREFIXES = ("docker", "br-", "virbr", "veth", "vmnet", "vboxnet", "lxcbr", "lxdbr", "podman", "cni",
+                             "tun", "tap", "wg", "zt")
+
+
+def is_virtual_adapter(name):
+    """Whether an adapter name looks like a container, VM or VPN adapter the PS5 cannot be reached through."""
+    low = (name or "").lower()
+    return low.startswith(_VIRTUAL_ADAPTER_PREFIXES) or any(word in low for word in _VIRTUAL_ADAPTER_WORDS)
+
+
+def local_candidates():
+    """[(adapter name, IPv4 address, netmask)] this computer has, loopback left out; [] when interfaces can't be read."""
+    try:
+        if os.environ.get("SAVEGARAGE_NETIFS") == "1" or sys.platform in ("android", "ios"):
+            import netifs
+            groups = netifs.addresses()
+        else:
+            import psutil
+            groups = psutil.net_if_addrs()
+    except (ImportError, OSError, ValueError):
+        return []
+    found = []
+    for name, rows in groups.items():
+        for a in rows:
+            if a.family == socket.AF_INET and a.address and not a.address.startswith("127."):
+                found.append((name, a.address, a.netmask))
+    return found
+
+
+def choose_bind_ip(candidates, ps5_ip, routed_ip):
+    """Pick the local IPv4 address to advertise to the PS5 for its connect-back, avoiding virtual adapters (WSL/VMware)."""
+    try:
+        console = ipaddress.IPv4Address(ps5_ip)
+    except (ipaddress.AddressValueError, ValueError):
+        console = None
+    on_subnet = []
+    if console is not None:
+        for name, ip, mask in candidates:
+            if not mask:
+                continue
+            try:
+                network = ipaddress.ip_network("%s/%s" % (ip, mask), strict=False)
+            except ValueError:
+                continue
+            if console in network:
+                on_subnet.append((name, ip))
+    if on_subnet:
+        physical = [row for row in on_subnet if not is_virtual_adapter(row[0])]
+        pool = physical or on_subnet
+        for name, ip in pool:
+            if ip == routed_ip:
+                return ip, "on the PS5's subnet, via %s" % name
+        name, ip = pool[0]
+        return ip, "on the PS5's subnet, via %s" % name
+    if routed_ip:
+        routed_name = next((name for name, ip, _ in candidates if ip == routed_ip), None)
+        if routed_name is None or not is_virtual_adapter(routed_name):
+            return routed_ip, "the route toward the PS5"
+        physical = [(name, ip) for name, ip, _ in candidates if not is_virtual_adapter(name)]
+        if physical:
+            name, ip = physical[0]
+            return ip, "the route toward the PS5 was the virtual adapter %s, used %s instead" % (routed_name, name)
+        return routed_ip, "the route toward the PS5"
+    physical = [(name, ip) for name, ip, _ in candidates if not is_virtual_adapter(name)]
+    if physical:
+        name, ip = physical[0]
+        return ip, "the only physical adapter, %s" % name
+    if candidates:
+        return candidates[0][1], "the only adapter, %s" % candidates[0][0]
+    raise OSError("no local IPv4 address to advertise to the PS5")
+
+
+def choose_local_ipv4(ps5_ip):
+    try:
+        routed = local_ipv4_for(ps5_ip)
+    except OSError:
+        routed = None
+    return choose_bind_ip(local_candidates(), ps5_ip, routed)
+
+
 def discovery_reply(command, bind_ip, system_version, command_port):
     common = (
         b"HTTP/1.1 200 Ok\n"
@@ -181,7 +263,9 @@ def drop_privileges_from_environment():
 
 def pair(options, discovery_port=1006, command_port=1004, bind_ip=None):
     ps5_ip, host_id, system_version, oracle_host, oracle_port, destination, duration = validate_options(options)
-    bind_ip = bind_ip or local_ipv4_for(ps5_ip)
+    bind_reason = None
+    if not bind_ip:
+        bind_ip, bind_reason = choose_local_ipv4(ps5_ip)
     deadline = time.monotonic() + duration
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as discovery, \
          socket.socket(socket.AF_INET, socket.SOCK_STREAM) as command:
@@ -192,6 +276,8 @@ def pair(options, discovery_port=1006, command_port=1004, bind_ip=None):
         command.listen(1)
         drop_privileges_from_environment()
         emit("status", message="Pairing listener ready. Select Vice Custom Pairing on the PS5.")
+        if bind_reason:
+            emit("status", message=f"Vice Custom will tell the PS5 to connect back to {bind_ip} ({bind_reason}).")
         while True:
             remaining = deadline - time.monotonic()
             if remaining <= 0:

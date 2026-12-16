@@ -52763,12 +52763,22 @@ DESC = {
 }
 
 
+SLOT = {
+    "9909f547": "8",
+    "ff5e50aa": "13",
+}
+
+
 def name(lang, h):
     """The game's name of a wardrobe item (int or 8 hex digits) in a language, its variant in brackets, or None."""
-    p, t = ITEMS.get(h if isinstance(h, str) else '%08x' % (h & 0xffffffff)), TEXT.get(lang)
+    key = h if isinstance(h, str) else '%08x' % (h & 0xffffffff)
+    p, t = ITEMS.get(key), TEXT.get(lang)
     if not p or not t or p[0] not in t or (p[1] and p[1] not in t):
         return None
-    return t[p[0]] + (' (%s)' % t[p[1]] if p[1] else '')
+    if p[1]:
+        slot = SLOT.get(key)
+        return '%s (%s%s)' % (t[p[0]], t[p[1]], ', #%s' % slot if slot else '')
+    return t[p[0]]
 
 
 def own(lang, h, words):

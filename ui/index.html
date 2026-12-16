@@ -13,6 +13,8 @@
   <link rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="vice-theme.css">
+  <link rel="stylesheet" href="themes.css">
+  <script src="themes.js"></script>
   <!-- three.js (ui/vendor/three, MIT) for View in 3D (viewer3d.js) and the Teleport
        tab's map (teleport-map.js), each loaded only when it opens; the server's
        Content-Security-Policy allows this import map by its hash -->
@@ -30,6 +32,7 @@
   <script defer src="streamer.js"></script>
   <script defer src="recentsaves.js"></script>
   <script defer src="showcase.js"></script>
+  <script defer src="mmhq.js"></script>
   <script defer src="npcswap.js"></script>
   <script defer src="backends.js"></script>
   <script defer src="app.js"></script>
@@ -155,6 +158,7 @@
         <button class="mast-pill" id="update-pill" type="button" data-act="update-open" aria-haspopup="dialog" hidden></button>
         <button class="mast-pill vc-showcase-pill" id="showcase-pill" type="button" data-act="showcase-open" aria-haspopup="dialog" data-no-i18n><svg class="icon" aria-hidden="true"><use href="#i-grid"/></svg><span class="mast-pill-label">Showcase</span></button>
         <button class="mast-pill vc-recent-pill" id="recent-pill" type="button" data-act="recent-open" aria-haspopup="dialog" data-no-i18n><svg class="icon" aria-hidden="true"><use href="#i-save"/></svg><span class="mast-pill-label">Recent Saves</span><span class="vc-recent-cnt" hidden></span></button>
+        <button class="mast-pill vc-themes-pill" id="themes-pill" type="button" data-act="themes-open" aria-haspopup="dialog" data-no-i18n><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg><span class="mast-pill-label">Themes</span></button>
         <button class="mast-pill vc-streamer-pill" id="streamer-pill" type="button" data-act="streamer-open" aria-haspopup="dialog" aria-pressed="false" data-no-i18n><svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg><span class="mast-pill-label">Streamer Mode</span></button>
         <button class="mast-pill vc-support-pill" id="support-pill" type="button" data-act="support" aria-haspopup="dialog" data-no-i18n><svg class="icon" aria-hidden="true"><use href="#i-heart"/></svg><span class="mast-pill-label">Support Vice Custom</span></button>
         <button class="mast-pill find-pill" id="find-pill" type="button" data-act="find-open" aria-haspopup="dialog" aria-keyshortcuts="Control+K /"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><span class="mast-pill-label">Find a feature</span><kbd class="find-kbd" aria-hidden="true" data-no-i18n>/</kbd></button>

@@ -751,6 +751,7 @@ ITEM_LABELS = {
     0x5b4b9771: 'Saved Outfit 4',
     0x5cb1da92: 'Fortune & Son Moreland 850: receiver (regular 01)',
     0x5cfd3336: 'Mac and Cheese',
+    0x5dca5b2e: 'Bomb collar',
     0x5dd5e66d: 'Kozlov KZ-59',
     0x5ea6e528: 'BZI Vatra',
     0x61a1131a: 'Gray',

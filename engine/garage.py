@@ -1829,8 +1829,10 @@ def _plates(v, recs):
         if prop is None or cont['slot'] == S_AMBIENT or r['slot'] not in SPOT_INDEX or \
                 PROPERTIES.get(prop['item'], {}).get('kind') == 'impound':
             car['why'] = 'not_parked'
-            # Read-only display plate for cars outside a garage (e.g. phone/personal cars), without enabling edits
+            # Read-only display plate for cars outside a garage (e.g. phone/personal cars), without enabling plate edits
             if refs[key] == 1 and len(by_id.get(key, [])) == 1:
+                if par is not None and par['item'] == VEHICLE_STORAGE_PERSONAL and not r['cols'][V_IMPOUND]:
+                    car['mmIndex'] = by_id[key][0]          # PR #329: a character's personal car, mods only
                 raw = _record_raw(recs[by_id[key][0]])
                 p = record_plate(raw) if raw is not None else None
                 if p is not None:
@@ -2036,12 +2038,15 @@ def _car_mods(v, recs, cars=None):
         car = cars.get(r['guid']) or {'key': None, 'index': None, 'why': 'layout'}
         m = by_item.get(r['item'])
         why = None if car['why'] in (None, 'no_plate', 'street_record') else car['why']
-        st = {'key': car['key'], 'index': car['index'], 'model': m['hash'] if m else None, 'why': why, 'words': None,
+        idx = car['index']
+        if car['why'] == 'not_parked' and car.get('mmIndex') is not None:   # PR #329: a character's personal car
+            why, idx = None, car['mmIndex']
+        st = {'key': car['key'], 'index': idx, 'model': m['hash'] if m else None, 'why': why, 'words': None,
               'slots': {}}
         out[r['guid']] = st
         if why is not None:
             continue
-        raw = _record_raw(recs[car['index']])
+        raw = _record_raw(recs[idx])
         words = record_words(raw) if raw is not None else None
         if words is None or m is None or not m['name'] or _record_model(raw) != m['hash']:
             st['why'] = 'layout'
@@ -2205,13 +2210,16 @@ def _apply_mods(b, req):
     log = []
     for p in plan:
         r = p['row']
-        cont = v0['by_guid'][v0['by_guid'][r['parent_guid']]['parent_guid']]
+        par0 = v0['by_guid'].get(r['parent_guid'])
+        cont = v0['by_guid'].get(par0['parent_guid']) if par0 is not None else None
+        prop0 = v0['by_guid'].get(cont['parent_guid']) if cont is not None else None
+        place = '%s, spot %d' % (property_label(prop0['item']), SPOT_INDEX[r['slot']] + 1) \
+            if prop0 is not None and r['slot'] in SPOT_INDEX else 'personal vehicle'
         mh = p['state']['model']
         swapped = [sl for sl, _, _ in p['changes'] if sl in p['swap']]
         log.append({'what': 'garage', 'step': 'mods', 'model': fl.hexid(mh), 'key': p['state']['key'],
-                    'label': '%s (experimental): %s (%s, spot %d)' % (
-                        'Mods and parts from other cars' if swapped else 'Mods', model_label(mh),
-                        property_label(v0['by_guid'][cont['parent_guid']]['item']), SPOT_INDEX[r['slot']] + 1),
+                    'label': '%s (experimental): %s (%s)' % (
+                        'Mods and parts from other cars' if swapped else 'Mods', model_label(mh), place),
                     'from': ', '.join('%s %s' % (gmods.LABELS[sl], fl.hexid(o) if o is not None else 'stock') for sl, o, _ in p['changes']),
                     'to': ', '.join('%s %s' % (gmods.LABELS[sl], fl.hexid(n) if n is not None else 'stock') for sl, _, n in p['changes']),
                     'mods': {sl: fl.hexid(n) if n is not None else None for sl, _, n in p['changes']},

@@ -235,7 +235,7 @@ def runtime_sha256(rt_dir: Path):
 
 def copy_clean_tree(src: Path, dst: Path):
     if src.is_dir():
-        shutil.copytree(src, dst, ignore=shutil.ignore_patterns('__pycache__', '*.pyc', '.DS_Store', 'relay.token'))
+        shutil.copytree(src, dst, ignore=shutil.ignore_patterns('__pycache__', '*.pyc', '.DS_Store', 'relay.token', 'mm-hq'))
     else:
         shutil.copy2(src, dst)
 
