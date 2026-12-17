@@ -6401,7 +6401,8 @@
   const w3eTag = t => (t ? T(t.charAt(0).toUpperCase() + t.slice(1)) : '');
   // what the search looks through: the name in both languages, the colour, the type word and the categories, the code
   const w3eHay = x => (x.hay ||= window.SGSearch?.prep([x.name, x.en, x.tag, w3eTag(x.tag), x.type, w3eTopName(x.top), T(w3eTopName(x.top)),
-    W3E_SUB_NAME[x.sub] || '', W3E_SUB_NAME[x.sub] ? T(W3E_SUB_NAME[x.sub]) : '', x.id, ...gg3Hay(x.id), ...(tryOnOf(x.id)?.words || [])]) || null);
+    W3E_SUB_NAME[x.sub] || '', W3E_SUB_NAME[x.sub] ? T(W3E_SUB_NAME[x.sub]) : '', x.id, ...gg3Hay(x.id), ...(tryOnOf(x.id)?.words || []),
+    ...(WDX?.byId?.get(x.id)?.wb || []), ...(WDX?.byId?.get(x.id)?.wm || [])]) || null);
   // ---- 1.53.1 (tb3): garment pictures zoomed to what they show. The renders frame a ring or a glove with a lot of empty
   // space; when a picture loads, the box of its non-transparent pixels is found (once a picture: kept in memory and in
   // this browser), and the picture is drawn again cropped to that box with 10% around it, square and centred (at most
