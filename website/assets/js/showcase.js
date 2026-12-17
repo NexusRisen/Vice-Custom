@@ -3,18 +3,45 @@
   const toastEl = document.getElementById('vc-sc-toast');
   let toastTimer = null;
 
-  // Automatic fallback to GTA VI Explorer renders if an uploaded thumbnail fails to load
-  document.querySelectorAll('img[data-fallback-src]').forEach((img) => {
-    const swap = () => {
-      const fb = img.getAttribute('data-fallback-src');
-      if (!fb || img.dataset.fbApplied) return;
-      img.dataset.fbApplied = '1';
-      img.setAttribute('referrerpolicy', 'no-referrer');
-      img.classList.add('is-explorer-fit');
-      img.src = fb;
+  // Universal showroom image guard: retries thumbs_hq 404s via assets/thumbs, uses data-fallback-src,
+  // and cleanly hides any broken garment tile instead of showing a broken image icon.
+  const thumbFallbackFor = (src) => {
+    if (!src || !src.includes('/explorer/assets/thumbs_hq/')) return '';
+    return src.replace('/explorer/assets/thumbs_hq/', '/explorer/assets/thumbs/').replace(/_f\d+\.webp(\?.*)?$/i, '.webp$1');
+  };
+  document.querySelectorAll('.vc-sc-stage img, .vc-sc-upload-img, .vc-sc-piece-thumb img, .vc-sc-lb-tile img').forEach((img) => {
+    const recover = () => {
+      const step = Number(img.dataset.fbStep || '0');
+      const fb = img.getAttribute('data-fallback-src') || '';
+      if (step === 0 && fb && fb !== img.getAttribute('src')) {
+        img.dataset.fbStep = '1';
+        if (fb.startsWith('http')) img.setAttribute('referrerpolicy', 'no-referrer');
+        img.classList.add('is-explorer-fit');
+        img.src = fb;
+        return;
+      }
+      if (step < 2) {
+        const altThumb = thumbFallbackFor(img.getAttribute('src') || '');
+        if (altThumb && altThumb !== img.getAttribute('src')) {
+          img.dataset.fbStep = '2';
+          img.setAttribute('referrerpolicy', 'no-referrer');
+          img.src = altThumb;
+          return;
+        }
+      }
+      if (step < 3 && img.classList.contains('vc-sc-car-img')) {
+        img.dataset.fbStep = '3';
+        img.removeAttribute('referrerpolicy');
+        img.src = '/assets/screens/garage-studio.png';
+        return;
+      }
+      img.dataset.fbStep = '9';
+      const tile = img.closest('.vc-sc-lb-tile');
+      if (tile) tile.style.display = 'none';
+      else img.style.visibility = 'hidden';
     };
-    img.addEventListener('error', swap, {once: true});
-    if (img.complete && img.naturalWidth === 0) swap();
+    img.addEventListener('error', recover);
+    if (img.complete && img.naturalWidth === 0) recover();
   });
 
   function showToast(msg) {

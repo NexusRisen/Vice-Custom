@@ -148,12 +148,17 @@ function vc_render_showcase_visual(array $item, bool $large = false): void
         $src = (string)($media['src'] ?? '');
         $plate = trim((string)($meta['plate'] ?? ''));
         $modelLabel = trim((string)($meta['model_label'] ?? $meta['model'] ?? ''));
+        $modelSlug = preg_replace('/[^a-z0-9_]+/', '', strtolower((string)($meta['model'] ?? ''))) ?? '';
+        $localCarFb = ($modelSlug !== '' && is_file(__DIR__ . '/assets/art/vehicles/' . $modelSlug . '-320.webp'))
+            ? ('/assets/art/vehicles/' . $modelSlug . '-320.webp')
+            : '/assets/screens/garage-studio.png';
         ?>
         <div class="vc-sc-stage is-car<?= $lgCls ?>">
           <div class="vc-sc-stage-glow" aria-hidden="true"></div>
           <?php if ($src !== ''): ?>
             <img
               src="<?= vc_e($src) ?>"
+              data-fallback-src="<?= vc_e($localCarFb) ?>"
               alt="<?= vc_e($modelLabel !== '' ? ($title . ' - ' . $modelLabel) : $title) ?>"
               class="vc-sc-car-img<?= $large ? ' vc-zoomable' : '' ?>"
               referrerpolicy="no-referrer"
@@ -186,6 +191,7 @@ function vc_render_showcase_visual(array $item, bool $large = false): void
         <?php if ($charImg !== ''): ?>
           <img
             src="<?= vc_e($charImg) ?>"
+            data-fallback-src="<?= vc_e($avatarImg) ?>"
             alt="<?= vc_e($charName . ' character preview for ' . $title) ?>"
             class="vc-sc-char-model"
             referrerpolicy="no-referrer"
