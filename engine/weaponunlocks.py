@@ -186,16 +186,8 @@ def status(b):
             'garments': len(todo) - len(variants), 'problem': None}
 
 
-def apply(b, choice=True):
-    """choice: true (or {'variants': 'owned'}) -> (new bytes, log). Every weapon variant a character owns gets
-    state | 15 in the unlock lists, and every garment a character owns at state 0 gets 15; nothing else changes, and
-    applying it again changes nothing."""
-    if choice is not True and choice != {'variants': 'owned'}:
-        raise fl.FeatureError('bad_request')
-    s = fl.Save(b)
-    have, todo, unlisted, lists = _plan(s)
-    if not todo:
-        return b, []
+def _write(b, s, todo, lists):
+    """Rewrite the planned state tokens in `s` and return the verified new save bytes."""
     per = defaultdict(list)
     for k, (n, pos, old, new) in todo.items():
         per[n].append((pos, old, new))
@@ -216,6 +208,20 @@ def apply(b, choice=True):
         expect[n] = doc
     out = s.build()
     challenges._verify(b, out, expect)
+    return out
+
+
+def apply(b, choice=True):
+    """choice: true (or {'variants': 'owned'}) -> (new bytes, log). Every weapon variant a character owns gets
+    state | 15 in the unlock lists, and every garment a character owns at state 0 gets 15; nothing else changes, and
+    applying it again changes nothing."""
+    if choice is not True and choice != {'variants': 'owned'}:
+        raise fl.FeatureError('bad_request')
+    s = fl.Save(b)
+    have, todo, unlisted, lists = _plan(s)
+    if not todo:
+        return b, []
+    out = _write(b, s, todo, lists)
     s2 = fl.Save(out)                               # read back: each one at its new state, nothing left to raise
     found2, _ = _lists(s2)
     _, todo2, _, _ = _plan(s2)
