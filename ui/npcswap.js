@@ -385,6 +385,9 @@
   }
 
   const SLIDER_HELP = {
+    'Belly: roundness': 'Rounds the belly, from a light change (0.2) to the strongest (1.0).',
+    'Breasts: plastic': 'Makes the breasts larger, rounder and higher, from the base look (0) to the strongest (1.0).',
+    'Breasts: spacing': 'Sets how far apart the breasts sit, from −1.0 at one end to +1.0 at the other.',
     'Butt: shape': 'Changes the shape of the butt, from a light change (0.1) to the strongest (1.0).',
     'Chest: height': 'Sets the chest lower (−1.0) or higher (+1.0) on the body.',
     'Chest: lift': 'Makes the chest sag more (−1.0) or sit more lifted (+1.0).',

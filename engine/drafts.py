@@ -25,9 +25,11 @@ class DraftError(ValueError):
     pass
 
 
-def key_for(name, data):
-    """The draftKey of a save: its slot file name and the bytes its edits are made against."""
-    return hashlib.sha256(name.encode('utf-8') + b'\0' + data).hexdigest()[:32]
+def key_for(name, data, scope=''):
+    """The draftKey of a save: its scope (the folder it was read from), file name and the bytes its edits are
+    made against. No scope keeps the old key (file name + bytes only)."""
+    head = (str(scope).encode('utf-8') + b'\0') if scope else b''
+    return hashlib.sha256(head + name.encode('utf-8') + b'\0' + data).hexdigest()[:32]
 
 
 def _clean(v, depth=0):

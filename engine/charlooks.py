@@ -500,8 +500,11 @@ def _players(entry, p):
 # holds in Jason's look records and the generated look lacked (SAVE_LOOKS): a body decal (layer dca820f7, decorations
 # only), worn and cached; and a skin set kit (tag 179c8d5c), held only
 SAVE_ROLES = {'17438c7f': 'bodydecal', '3ad03430': 'skinset'}
+# 1.63.1: Vicki's body shape kits (breast/torso/hip shape) that her working save holds alongside her skin
+LOOK_BODY_EXTRA = {('lucia', 'vicki'): ('4f23a9d1', 'dd500b66', '1da907af')}
+VICKI_BODY_ROLES = {'dd500b66': 'shape', '1da907af': 'shape'}
 GROUP.update({'bodydecal': 'body', 'skinset': 'body'})
-ROLES = {**{k: r for r, ks in NPC.ROLES.items() for k in ks.split()}, **C.ROLES, **SAVE_ROLES}
+ROLES = {**{k: r for r, ks in NPC.ROLES.items() for k in ks.split()}, **C.ROLES, **SAVE_ROLES, **VICKI_BODY_ROLES}
 # 1.58.0 (playaswrite): every look is written the way the working saves hold one (see "EVERY LOOK THE WORKING SAVES'
 # WAY" above): the drawn pieces of the other character, in this order, also go into the outfit the character wears,
 # each with the render-cache entry built from the game's data for it (charlookscache.py, tools/gen_charlookscache.py).
@@ -761,6 +764,12 @@ _DRESS_DEF = {
         ('mud_orange_tank', 'Mud Club Orange Tank & Camo Shorts',
          'Orange Mud Club Girls tank, leafy camo cargo shorts, gator cowboy hat, camo boots & gator shades',
          ('fc7c62c9', '5cd4209b', '66a91a56', 'ee89db08', '1684794d')),
+        ('mandy_leopard_bikini', 'Mandy’s Leopard Bikini (Ribbon Tie Top & Thong)',
+         'Leopard Print Ribbon Tie Bikini Top & Leopard Print Thong Bikini Bottoms — wearable on Lucia, Mandy, or any female NPC look',
+         ('ae6120f7', '97885fb5')),
+        ('mandy_leopard_thong', 'Mandy’s Leopard Thong (Bottoms Only)',
+         'Leopard Print Thong Bikini Bottoms (G-string) for Lucia, Mandy, or any female NPC look',
+         ('97885fb5',)),
     ),
     'jason': (
         ('mud_camo_tee', 'Thrillbilly Mud Club Camo',
@@ -890,6 +899,10 @@ def _presets():
         if w:                                              # the look of the working save, not the community file's pick
             p = {**p, 'src': 'save', 'confirmed': True, 'cw': True, 'note': CW_NOTE,
                  **{g: [list(x) for x in w[g]] for g in GROUPS + ('worn', 'outfit')}, 'looked': list(w.get('looked', []))}
+            have = {k for k, _ in p['body']}
+            for k in LOOK_BODY_EXTRA.get((p['who'], p['id']), ()):
+                if k not in have:
+                    p['body'].append([k, BASE])
         elif p['src'] != 'story':                          # the story disguises are her own pieces: look records only
             p = {**p, 'worn': worn_of(p), 'faceOnly': face_only(p)}
         out[(p['who'], p['id'])] = p

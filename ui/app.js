@@ -3669,6 +3669,8 @@
   };
   // Dress an NPC look directly in worn outfit 9d26590d (npcdress.py): {lucia?: {kits: [[id, state]]}, jason?: {...}}
   const ND_HEX = /^[0-9a-f]{8}$/i;
+  const ndForce = () => { try { return localStorage.getItem('sg-npcdress-force') === '1'; } catch { return false; } };
+  const setNdForce = on => { try { localStorage.setItem('sg-npcdress-force', on ? '1' : '0'); } catch {} };
   const ndEdit = x => {
     const out = {};
     for (const w of ['lucia', 'jason']) {
@@ -3717,7 +3719,7 @@
                            ...(ttCount(d.tattoos) ? {tattoos: ttEdit(d.tattoos)} : {}),
                            ...(bbCount(d.barber) ? {barber: bbEdit(d.barber)} : {}),
                            ...(clCount(d.charLooks) ? {charLooks: clEdit(d.charLooks)} : {}),
-                           ...(ndCount(d.npcDress) ? {npcDress: {experimental: true, ...ndEdit(d.npcDress)}} : {}),
+                           ...(ndCount(d.npcDress) ? {npcDress: {experimental: true, ...(ndForce() ? {force: true} : {}), ...ndEdit(d.npcDress)}} : {}),
                            ...(msCount(d.magazineStyles) ? {magazineStyles: msEdit(d.magazineStyles)} : {}),
                            ...(gaCount(d.garage) ? {garage: gaEdit(d.garage)} : {}),
                            ...(consCount(d.consumables) ? {consumables: JSON.parse(JSON.stringify(d.consumables))} : {}),
@@ -8935,6 +8937,10 @@
              <button type="button" class="btn small quiet" data-act="nd-unwear" data-who="${who}">Don’t wear now</button>`
           : `<button type="button" class="btn small primary" data-act="nd-wear" data-who="${who}"${selNdKits.length ? '' : ' disabled'}>${ic('hanger')}<span>Wear this outfit now (keep NPC look)</span></button>
              ${selNdKits.length ? '' : '<span class="vc-nd-hint">Pick or build an outfit in Outfit 1–10 above first.</span>'}`}
+        <label class="vc-nd-force" style="display:inline-flex;align-items:center;gap:6px;font-size:12px;opacity:.85;margin-left:auto;cursor:pointer">
+          <input type="checkbox" data-act="nd-force"${ndForce() ? ' checked' : ''}>
+          <span>Try NPC-only clothes (experimental, may not show in game)</span>
+        </label>
       </div>
     </div>` : '';
     // Always-visible Outfit Save, Share & Import bar right under Outfit 1..10 / Wearing now
@@ -10872,12 +10878,57 @@
         <button type="button" class="btn small quiet" data-act="vsh-copy" data-key="${esc(key)}">${ic('copy')}<span>Copy raw code</span></button>
         <button type="button" class="btn small quiet" data-act="vsh-file" data-key="${esc(key)}">${ic('download')}<span>Download file</span></button></div></details>`;
   const vshName = (G, words) => (words || []).map(h => (G.appNames || []).find(n => n.hash === h)?.text).filter(Boolean).join(' ');
-  function vshClip(text) {
-    const done = () => toast(T(`Code copied (${nf.format(text.length)} characters). Paste it in a chat, or in Import a shared car.`), 'ok');
-    const fallback = () => { const ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', ''); ta.className = 'vh'; document.body.append(ta); ta.select();
-      let ok = false; try { ok = document.execCommand('copy'); } catch { /* no clipboard */ } ta.remove();
-      if (ok) done(); else toast(T('Couldn’t copy the code. Use Download file instead.'), 'error'); };
-    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
+  // WebKit needs the clipboard write to start in the click, before the share request
+  // returns. Resolve the item only with the engine's code for the most recent click.
+  let vshCopyId = 0;
+  async function vshWrite(request, id) {
+    if (typeof ClipboardItem === 'function' && navigator.clipboard?.write) {
+      const data = request.then(r => {
+        const code = r?.cars?.[0]?.code;
+        if (id !== vshCopyId || r?.refused || !code) throw new Error('No vehicle code');
+        return new Blob([code], {type: 'text/plain'});
+      });
+      // A denied write can reject before the browser even looks at the item.
+      data.catch(() => {});
+      try {
+        await navigator.clipboard.write([new ClipboardItem({'text/plain': data})]);
+        return true;
+      } catch { /* older browsers may only support writing a string */ }
+    }
+    const r = await request;
+    if (id !== vshCopyId || r?.refused || !r?.cars?.[0]?.code) return false;
+    try { await navigator.clipboard.writeText(r.cars[0].code); return true; } catch { return false; }
+  }
+  function vshClip(text, extra = '', warn = false, copied = false, from = null) {
+    const done = () => toast(T(`Code copied (${nf.format(text.length)} characters). Paste it in a chat, or in Import a shared car.`) + extra, warn ? 'warn' : 'ok');
+    if (copied) { done(); return; }
+    // Leave the code selected for a manual copy if clipboard access is blocked.
+    // A second click can also grant a fresh gesture without exporting the car again.
+    const d = document.createElement('dialog');
+    d.className = 'dialog';
+    d.setAttribute('aria-labelledby', 'vsh-copy-title');
+    d.innerHTML = `<div class="dialog-box"><h2 id="vsh-copy-title">${esc(T('Vehicle code'))}</h2>
+      <p>${esc(T('The code is in the box: copy it from there.') + extra)}</p>
+      <div class="osh-in"><textarea readonly dir="ltr" rows="4" spellcheck="false" data-no-i18n aria-labelledby="vsh-copy-title"></textarea></div>
+      <div class="dialog-actions"><button type="button" class="btn primary">${ic('copy')}${esc(T('Copy code'))}</button>
+        <button type="button" class="btn quiet">${esc(T('Close'))}</button></div></div>`;
+    const box = d.querySelector('textarea'), [copy, close] = d.querySelectorAll('button');
+    box.value = text;
+    const select = () => { box.focus(); box.select(); };
+    box.addEventListener('click', select);
+    close.onclick = () => d.close();
+    d.onclose = () => { d.remove(); if (from?.isConnected) from.focus({preventScroll: true}); };
+    copy.onclick = async () => {
+      select();
+      try { await navigator.clipboard.writeText(text); } catch {
+        try { if (!document.execCommand('copy')) return; } catch { return; }
+      }
+      if (d.open) { d.close(); done(); }
+    };
+    document.body.append(d);
+    d.showModal();
+    select();
+    try { if (document.execCommand('copy')) { d.close(); done(); } } catch { /* leave selected */ }
   }
   function vshDownload(text, base) {
     const link = document.createElement('a');
@@ -11064,9 +11115,13 @@
     if (a === 'vsh-publish' || a === 'vsh-copy' || a === 'vsh-file' || a === 'vsh-all') {
       b.closest('details')?.removeAttribute('open');
       const keys = a === 'vsh-all' ? (G.vehicles || []).filter(v => v.shareable && v.key).map(v => v.key) : [b.dataset.key];
-      let r;
-      try { r = await api('/api/garage/share', a === 'vsh-all' ? {file: s.file, keys} : {file: s.file, key: keys[0]}); } catch (e) { r = {refused: e.code || 'request_failed'}; }
-      if (r.refused || !r.cars?.length) { toast(vshSays(r.refused), 'error'); return; }
+      const request = api('/api/garage/share', a === 'vsh-all' ? {file: s.file, keys} : {file: s.file, key: keys[0]})
+        .catch(e => ({refused: e.code || 'request_failed'}));
+      const id = a === 'vsh-copy' ? ++vshCopyId : 0;
+      const copied = id && vshWrite(request, id);
+      const r = await request;
+      if (id && id !== vshCopyId) return;
+      if (!r?.cars?.length || r.refused || (id && !r.cars[0]?.code)) { toast(vshSays(r?.refused), 'error'); return; }
       const c = r.cars[0];
       if (a === 'vsh-publish') {
         const vObj = (G.vehicles || []).find(v => v.key === keys[0]);
@@ -11090,8 +11145,10 @@
           },
           thumbImgSrc: art ? `art/vehicles/${art[1]}` : '',
         }, b);
-      } else if (a === 'vsh-copy') vshClip(c.code);
-      else { vshDownload(r.file, a === 'vsh-all' ? 'garage' : `${c.label}${c.plate ? '-' + c.plate : ''}`); toast(T('Vehicle file saved to your downloads.'), 'ok'); }
+      } else if (a === 'vsh-copy') {
+        const ok = await copied;
+        if (id === vshCopyId) vshClip(c.code, '', false, ok, b.closest('details')?.querySelector('summary'));
+      } else { vshDownload(r.file, a === 'vsh-all' ? 'garage' : `${c.label}${c.plate ? '-' + c.plate : ''}`); toast(T('Vehicle file saved to your downloads.'), 'ok'); }
       return;
     }
     if (a === 'vsh-read') { VSH.text = $('#vsh-code')?.value || VSH.text; await vshRead(s.file, 'code', VSH.text); return; }
@@ -18113,8 +18170,8 @@
     '3: Irredeemable (permanent hold)'];
   function profileField(P, c, dc) {
     const was = nf2.format(c.profile), tier = (P.profiles || []).find(x => x.key === c.profileTier);
-    const hasEdit = dc.profile != null || dc.profileLevel != null;
-    const effScore = dc.profile ?? c.profile;
+    const hasEdit = dc.profile != null || dc.profileLevel != null || !!dc.profileForce;
+    const effScore = dc.profile ?? (dc.profileForce ? (P.profiles?.[0]?.value ?? 4) : c.profile);
     const effLevel = dc.profileForce ? (P.profileForceLevel ?? 0) : (dc.profileLevel ?? c.profileLevel ?? 0);
     const matched = hasEdit ? (P.profiles || []).find(x => Math.fround(x.value) === Math.fround(effScore) && (x.level ?? 0) === effLevel) : null;
     const sign = v => (v > 0 ? '+' : '') + nf.format(v);
@@ -18141,9 +18198,9 @@
     const lvOpts = PROFILE_LEVEL_LABELS.map((lbl, i) => `<option value="${i}" ${effLevel === i ? 'selected' : ''}>${esc(T(lbl))}</option>`).join('');
     const customCtl = `<details class="pp3-more"${hasEdit && !matched ? ' open' : ''}><summary>${ic('chevron-down')}<span>Custom score and breaking-point level</span></summary><div class="pp3-more-body">`
       + `<p class="note">For PS5 and Xbox testing: set any score (-100 to +4) and breaking-point level (0 normal, 1 or 2 breaking point, 3 irredeemable).</p>`
-      + `<div class="cell ${dc.profile != null ? 'changed' : ''}"><label class="ga-sel"><span>Custom score</span>`
+      + `<div class="cell ${dc.profile != null || Math.fround(effScore) !== Math.fround(c.profile) ? 'changed' : ''}"><label class="ga-sel"><span>Custom score</span>`
       + `<input type="number" data-world="profile" data-who="${c.key}" min="${P.profileMin}" max="${P.profileMax}" step="0.5" value="${effScore}" data-init="${c.profile}"></label>`
-      + `<span class="was">${dc.profile != null ? 'was ' + esc(was) : ''}</span></div>`
+      + `<span class="was">${dc.profile != null || Math.fround(effScore) !== Math.fround(c.profile) ? 'was ' + esc(was) : ''}</span></div>`
       + (c.profileLevel != null ? `<div class="cell ${dc.profileLevel != null ? 'changed' : ''}"><label class="ga-sel"><span>Breaking-point level</span>`
         + `<select data-world-profile-level data-who="${c.key}">${lvOpts}</select></label>`
         + `<span class="was">${dc.profileLevel != null ? 'was ' + esc(nf.format(c.profileLevel)) : ''}</span></div>` : '')
@@ -18178,7 +18235,8 @@
     const P = S.world[s.file].player, d = draftOf(s.file).world, who = el.dataset.who, c = P.characters.find(x => x.key === who);
     const ch = d[who] || {}, lv = Number(el.value);
     const lo = P.profileLevelMin ?? 0, hi = P.profileLevelMax ?? 3;
-    if (!Number.isInteger(lv) || lv < lo || lv > hi || lv === c.profileLevel) delete ch.profileLevel;
+    if (!Number.isInteger(lv) || lv < lo || lv > hi) delete ch.profileLevel;
+    else if (lv === c.profileLevel) { delete ch.profileLevel; delete ch.profileForce; }
     else { ch.profileLevel = lv; delete ch.profileForce; }
     if (Object.keys(ch).length) d[who] = ch; else delete d[who];
     S.mainKey = ''; renderMain(); renderPending(); renderCounts();
@@ -20510,7 +20568,7 @@
           e.profile != null && {label: `Criminal profile (${name})`, value: c?.profile ?? '', newValue: e.profile},
           e.profileLevel != null && {label: `Criminal profile level (${name})`, value: c?.profileLevel ?? '', newValue: e.profileLevel},
           e.profileForce && {label: `Criminal profile level (${name})`, value: c?.profileLevel ?? '', newValue: P?.profileForceLevel ?? 0},
-          e.profileForce && e.profile == null && {label: `Criminal profile (${name})`, value: c?.profile ?? '', newValue: 4},
+          e.profileForce && e.profile == null && Math.fround(c?.profile) !== Math.fround(4) && {label: `Criminal profile (${name})`, value: c?.profile ?? '', newValue: 4},
           e.vest && {label: `Vest (${name})`, value: c?.vest?.armour ?? '', newValue: P?.vestArmour ?? 150},
           e.armour != null && {label: `Body armour (${name})`, value: c?.vest?.armour != null ? nf2.format(c.vest.armour) : '', newValue: e.armour === 'full' ? (P?.vestArmour ?? 150) : e.armour},
           e.wearVest && {label: `Wear the vest (${name})`, value: '', newValue: 'on'},
@@ -21416,6 +21474,10 @@
     if (a.startsWith('rc-')) { onRemoveClothes(a, b); return; }
     if (a.startsWith('eq-')) { onEquip(a, b); return; }
     if (a.startsWith('oe-')) { onOutfitEditor(a, b); return; }
+    if (a === 'nd-force') {
+      setNdForce(!!b.checked);
+      return;
+    }
     if (a === 'nd-wear' || a === 'nd-unwear') {
       const s = slotOf(S.slot), who = b.dataset.who === 'jason' ? 'jason' : 'lucia';
       if (!s) return;

@@ -428,7 +428,7 @@ class CharLooksPortTests(unittest.TestCase):
             }
         })
         presets = L.dress_presets()
-        self.assertEqual(len(presets['lucia']), 6)
+        self.assertEqual(len(presets['lucia']), 8)
         self.assertEqual(len(presets['jason']), 3)
         for who in ('lucia', 'jason'):
             for dp in presets[who]:

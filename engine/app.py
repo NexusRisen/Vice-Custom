@@ -65,7 +65,7 @@ elif os.name == 'nt':
     GT_DIR = Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
 else:
     GT_DIR = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'garlic-transfer'
-VERSION = '1.1.58'
+VERSION = '1.1.59'
 PORT = int(os.environ.get('SAVEGARAGE_PORT', '7283'))          # 7283 spells SAVE on a phone keypad
 # The UI listens on this computer only unless SAVEGARAGE_HOST says otherwise. SAVEGARAGE_ALLOW lists the client
 # networks that may use the UI and API (default: this computer). The Host and Origin checks below also accept
@@ -1681,7 +1681,7 @@ def read_slot(name, top, standalone=False):
             'dir': str(top), 'account': sfo['_account'], 'items': info['items'], 'ledger': info['ledger'], 'ammo': ammo,
             'size': len(data), 'sizeLimit': savedit.AUTOSAVE_MAX if name == savedit.AUTOSAVE_FILE else None,
             'savedAt': savetimes.from_params(sfo.get('PARAMS')), 'modified': False, 'changes': [], 'applied': None,
-            'draftKey': drafts.key_for(name, data)}     # which save the page's unsaved edits belong to (drafts.py)
+            'draftKey': drafts.key_for(name, data, '' if standalone else str(top))}     # which save the page's unsaved edits belong to (drafts.py)
 
 
 def draft_store():
@@ -3986,6 +3986,17 @@ def job_recover(name, selection_id, data):
                 'from': hashlib.sha256(str(sess).encode()).hexdigest()[:24], 'slot': name, 'created': round(time.time(), 3)}),
                 encoding='utf-8')
             dest.rename(final)
+            for s in slots:       # draft keys are scoped by folder: after the rename their folder moved,
+                if not s.get('decrypt') and s.get('inner'):   # so recompute them from the final paths
+                    p = final / 'dec' / s['file'] / s['inner']
+                    if p.is_file():
+                        s['draftKey'] = drafts.key_for(s['file'], p.read_bytes(), str(final / 'dec' / s['file']))
+            for r in STATE.get('removedSaves') or []:
+                s = r.get('slot')
+                if s and not s.get('decrypt') and s.get('inner'):
+                    p = final / 'dec' / s['file'] / s['inner']
+                    if p.is_file():
+                        s['draftKey'] = drafts.key_for(s['file'], p.read_bytes(), str(final / 'dec' / s['file']))
             remember_recovery(final)
             CACHE.clear()
             STATE.update(session=str(final), slots=slots, selectionId=secrets.token_hex(12), readyToUpload=True)

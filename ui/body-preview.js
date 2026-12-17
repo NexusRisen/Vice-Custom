@@ -11,6 +11,8 @@ export function controlName(label) {
     return 'gc' + group.toLowerCase() + (part === 'obliques' ? 'muffin' : part.replaceAll(' ', ''));
   }
   return ({
+    'Belly: roundness': 'gcbellyround', 'Breasts: plastic': 'gcplasticbreasts',
+    'Breasts: spacing': 'gcbreastspacing',
     'Chest: height': 'gcchestheight', 'Chest: lift': 'gcbreastheight',
     'Chest: volume': 'gcbreasts', 'Butt: shape': 'gcbutt',
     'Hip: height': 'gchipheight', 'Thigh: upper width': 'gchipwidth'
@@ -79,7 +81,7 @@ async function loadControls(urls, rest, signal, ready) {
     return bones;
   }
   const neutral = await read(urls.neutral);
-  const keys = Object.keys(urls).filter(k => /^gc(?:weight[a-z]+|muscle[a-z]+|chestheight|breastheight|breasts|butt|hipheight|hipwidth)[+-]1$/.test(k))
+  const keys = Object.keys(urls).filter(k => /^gc(?:weight[a-z]+|muscle[a-z]+|bellyround|plasticbreasts|breastspacing|chestheight|breastheight|breasts|butt|hipheight|hipwidth)[+-]1$/.test(k))
     .sort((a, b) => Number(/chest|breast/.test(b)) - Number(/chest|breast/.test(a)));
   async function next() {
     while (keys.length && !signal.aborted) {
@@ -133,12 +135,15 @@ function offsets(add, x, y, z, arm) {
   add('Butt: shape', seat, x * .05, .009, -.026);
   bulk('obliques', band(.625, .105), x * .24, z * .08);
   bulk('belly', band(.595, .1) * front, x * .08, .033);
+  add('Belly: roundness', band(.595, .095) * front, x * .06, -.004, .036);
   bulk('back', band(.722, .128) * back, x * .12, -.02);
   const chest = band(.733, .085) * front;
   bulk('chest', chest, x * .12, .018);
   add('Chest: volume', chest, x * .13, 0, .031);
   add('Chest: height', chest, 0, .021, 0);
   add('Chest: lift', chest * clamp(z * 13), 0, .016, .008);
+  add('Breasts: plastic', chest, x * .11, .012, .034);
+  add('Breasts: spacing', chest, side * .018, 0, 0);
   bulk('neck', band(.855, .052), x * .32, z * .32);
 }
 

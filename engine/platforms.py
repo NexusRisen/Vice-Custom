@@ -188,7 +188,7 @@ def zip_members(data):
     try:
         z = zipfile.ZipFile(io.BytesIO(data))
         infos = z.infolist()
-    except (zipfile.BadZipFile, zipfile.LargeZipFile, OSError, ValueError, EOFError) as e:
+    except (zipfile.BadZipFile, zipfile.LargeZipFile, OSError, ValueError, EOFError, NotImplementedError) as e:
         raise PlatformError('platform_bad_zip', str(e)[:120])
     if len(infos) > MAX_ENTRIES:
         raise PlatformError('platform_bad_zip', '%d entries' % len(infos))
@@ -229,7 +229,7 @@ class _Reader:
             raise PlatformError('platform_too_big', 'the zip unpacks to more than %d bytes' % MAX_UNPACKED)
         try:
             return self.z.read(info)
-        except (zipfile.BadZipFile, OSError, ValueError, EOFError, NotImplementedError, RuntimeError) as e:
+        except (zipfile.BadZipFile, OSError, ValueError, EOFError, NotImplementedError, RuntimeError, zlib.error) as e:
             raise PlatformError('platform_bad_zip', str(e)[:120])
 
 
