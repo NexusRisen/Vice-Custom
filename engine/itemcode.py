@@ -182,7 +182,7 @@ def describe(h, code=None, via='hash', internal=None):
         r['trunk'] = h in tryonpieces.TRUNK
         return r
     p = tryonpieces.BY_ID.get(x)
-    if p and not p['offered']:                      # 1.57.0: a try-on piece no longer offered (Vicki's boots, GitHub #263)
+    if p and not p.get('offered', True):            # a try-on piece no longer offered
         r.update(known=True, name=shown or p['name'], kind='garment', cat=p['cat'], who=[p['who']], route='none',
                  why='not_offered', reason=tryonpieces.NOT_SHOWN_NOTE, seen='never', worn=list(p['worn']))
         return r
@@ -218,6 +218,16 @@ def describe(h, code=None, via='hash', internal=None):
         r.update(known=True, name=shown or n['name'] or x, kind='garment', who=list(n['who']), route='none' if n['otherBody'] else 'npc',
                  why='other_body' if n['otherBody'] else None, proven=False, seen='npc', worn=list(n['by']), npc=n)
         return r
+    import kitindex
+    ki = kitindex.info(x)
+    if ki:
+        r.update(known=True, name=shown or ki['name'] or x, kind='garment', cat=ki['cat'], who=list(ki['who']),
+                 route='none' if ki['otherBody'] else 'outfit', why='other_body' if ki['otherBody'] else None,
+                 proven=False, seen='never',
+                 npc={'id': x, 'model': ki['model'], 'type': ki['model'].split('_')[0], 'typeName': ki['pretty'],
+                      'name': ki['name'], 'fit': ki['fit'], 'who': list(ki['who']), 'otherBody': ki['otherBody'],
+                      'group': ki['group'], 'by': [], 'byCount': 0, 'suits': [], 'confirmed': None, 'slotOk': False})
+        return r
     r.update(why='unknown', name=shown)
     return r
 
@@ -232,6 +242,12 @@ def lookup(code):
         r = describe(int(ids[0], 16), code.strip(), 'model', n)
         r['others'] = [{'hash': i, 'name': garmentnames.label(int(i, 16)) or storyhair.name(int(i, 16)) or i}
                        for i in ids[1:13]]
+    elif n and not r['known']:
+        import kitindex
+        ids = kitindex.by_model(n)
+        if ids:
+            r = describe(int(ids[0], 16), code.strip(), 'model', n)
+            r['others'] = [{'hash': i, 'name': (kitindex.info(i) or {}).get('name') or i} for i in ids[1:13]]
     if n and r['via'] == 'name' and not r['who']:
         r['who'] = _who_of_name(n)
     return r

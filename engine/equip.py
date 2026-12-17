@@ -95,6 +95,12 @@ STATE_WORDS = ('base', 'down', 'raised', 'open', 'hooddown', 'hatcapbackwards', 
                'tucked_short_tshirt', 'tucked_long_tshirt', 'holster_right_alt', 'no_belt',
                'tucked_mid_tshirt', 'hoodup', 'gloves_alt', 'var_002', 'state_002', 'var_007', 'up_helmet')
 STATES = {fl.joaat(w): w for w in STATE_WORDS}
+try:
+    import kitindex as _kitindex
+    for _w in _kitindex.state_words():
+        STATES.setdefault(fl.joaat(_w), _w)
+except Exception:
+    pass
 # garments a PS5 showed hiding a whole saved outfit for that character (the game leaves an outfit out when any one piece
 # is one it rejects). Lucia: the owner's PS5, 2-3 Dec 2026 (research_scratch/leonida/notes/garments-ps5.md, issue #104);
 # Jason: marczukmichal's PS5 (issue #104), where the same gloves put on through this module didn't show either. The worn
