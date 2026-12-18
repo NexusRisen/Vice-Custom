@@ -1,6 +1,8 @@
 /* Vice Custom - Miami Beach Sunset Canvas & Interactive UI */
 (function () {
   'use strict';
+  if (window.__vcMiamiInit) return;
+  window.__vcMiamiInit = true;
 
   // ---- Toast helper ----
   window.vcToast = function (msg) {
@@ -505,8 +507,12 @@
       };
     };
     let statusBusy = false;
+    let lastStatusAt = 0;
     const refreshSiteStatus = () => {
       if (statusBusy || document.hidden) return;
+      const now = Date.now();
+      if (now - lastStatusAt < 5000) return;
+      lastStatusAt = now;
       statusBusy = true;
       fetch('/api/status.php', { cache: 'no-store' })
         .then((r) => r.ok ? r.json() : null)
@@ -535,7 +541,7 @@
         .finally(() => { statusBusy = false; });
     };
     refreshSiteStatus();
-    setInterval(refreshSiteStatus, 3000);
+    setInterval(refreshSiteStatus, 15000);
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) refreshSiteStatus();
     });

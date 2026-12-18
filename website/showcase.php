@@ -185,36 +185,56 @@ function vc_render_showcase_visual(array $item, bool $large = false): void
     $charName = ucfirst($char);
     $hasPieces = !empty($topPieces);
     ?>
-    <div class="vc-sc-stage is-outfit is-<?= vc_e($char) ?><?= $hasPieces ? ' has-pieces' : ' is-solo' ?><?= $lgCls ?>">
+    <div class="vc-sc-stage is-outfit is-<?= vc_e($char) ?><?= $hasPieces ? ' has-pieces is-design-only' : ' is-solo' ?><?= $lgCls ?>">
       <div class="vc-sc-stage-glow" aria-hidden="true"></div>
-      <div class="vc-sc-lb-char">
-        <?php if ($charImg !== ''): ?>
-          <img
-            src="<?= vc_e($charImg) ?>"
-            data-fallback-src="<?= vc_e($avatarImg) ?>"
-            alt="<?= vc_e($charName . ' character preview for ' . $title) ?>"
-            class="vc-sc-char-model"
-            referrerpolicy="no-referrer"
-            loading="<?= $large ? 'eager' : 'lazy' ?>"
-            decoding="async"
-          >
-        <?php endif; ?>
-        <span class="vc-sc-char-chip">
-          <img src="<?= vc_e($avatarImg) ?>" alt="<?= vc_e($charName) ?>" width="24" height="24" loading="lazy">
-          <span><?= vc_e($charName) ?></span>
+      <?php if (!$hasPieces): ?>
+        <div class="vc-sc-lb-char">
+          <?php if ($charImg !== ''): ?>
+            <img
+              src="<?= vc_e($charImg) ?>"
+              data-fallback-src="<?= vc_e($avatarImg) ?>"
+              alt="<?= vc_e($charName . ' character preview for ' . $title) ?>"
+              class="vc-sc-char-model"
+              referrerpolicy="no-referrer"
+              loading="<?= $large ? 'eager' : 'lazy' ?>"
+              decoding="async"
+            >
+          <?php endif; ?>
+          <span class="vc-sc-char-chip">
+            <img src="<?= vc_e($avatarImg) ?>" alt="<?= vc_e($charName) ?>" width="24" height="24" loading="lazy">
+            <span><?= vc_e($charName) ?></span>
+          </span>
+        </div>
+      <?php else: ?>
+        <span class="vc-sc-char-chip is-float">
+          <img src="<?= vc_e($avatarImg) ?>" alt="<?= vc_e($charName) ?>" width="22" height="22" loading="lazy">
+          <span><?= vc_e($charName) ?> &middot; <?= count($garments) ?> <?= count($garments) === 1 ? 'piece' : 'pieces' ?></span>
         </span>
-      </div>
-      <?php if ($hasPieces): ?>
         <div class="vc-sc-lb-grid count-<?= min(6, count($topPieces)) ?>">
           <?php foreach ($topPieces as $gp): ?>
-            <div class="vc-sc-lb-tile" title="<?= vc_e((string)($gp['name'] ?: 'Outfit piece')) ?>">
-              <img
-                src="<?= vc_e((string)$gp['url']) ?>"
-                alt="<?= vc_e((string)($gp['name'] ?: ($charName . ' clothing piece'))) ?>"
-                referrerpolicy="no-referrer"
-                loading="<?= $large ? 'eager' : 'lazy' ?>"
-                decoding="async"
-              >
+            <?php
+              $gpName = (string)($gp['name'] ?: ('#' . strtoupper((string)($gp['hash'] ?? ''))));
+              $gpSlot = (string)($gp['slot'] ?? '');
+              $gpRgb1 = (string)($gp['rgb1'] ?? '');
+              $gpRgb2 = (string)($gp['rgb2'] ?? '');
+              $gpUrl  = (string)($gp['url'] ?? '');
+            ?>
+            <div class="vc-sc-lb-tile<?= $gpUrl === '' ? ' is-swatch' : '' ?>" title="<?= vc_e($gpName) ?>" data-piece-name="<?= vc_e($gpName) ?>" data-piece-slot="<?= vc_e($gpSlot) ?>" data-piece-rgb1="<?= vc_e($gpRgb1) ?>" data-piece-rgb2="<?= vc_e($gpRgb2) ?>">
+              <?php if ($gpUrl !== ''): ?>
+                <img
+                  src="<?= vc_e($gpUrl) ?>"
+                  alt="<?= vc_e($gpName) ?>"
+                  referrerpolicy="no-referrer"
+                  loading="<?= $large ? 'eager' : 'lazy' ?>"
+                  decoding="async"
+                >
+              <?php else: ?>
+                <div class="vc-sc-swatch-tile">
+                  <span class="vc-sc-swatch-dot" style="background:<?= $gpRgb1 !== '' ? vc_e($gpRgb2 !== '' ? ('linear-gradient(135deg,' . $gpRgb1 . ' 50%,' . $gpRgb2 . ' 50%)') : $gpRgb1) : 'linear-gradient(135deg,#ff4da6,#24e5ff)' ?>"></span>
+                  <?php if ($gpSlot !== ''): ?><em class="vc-sc-swatch-slot"><?= vc_e($gpSlot) ?></em><?php endif; ?>
+                  <strong class="vc-sc-swatch-name"><?= vc_e($gpName) ?></strong>
+                </div>
+              <?php endif; ?>
             </div>
           <?php endforeach; ?>
         </div>
@@ -369,6 +389,9 @@ function vc_render_showcase_card(array $item): void
         <div class="vc-sc-detail-grid">
           <div class="vc-sc-detail-media<?= !empty($detailItem['is_sensitive']) ? ' is-sensitive' : '' ?>">
             <?php vc_render_showcase_visual($detailItem, true); ?>
+            <?php if (!empty($detailItem['is_sensitive'])): ?>
+              <button type="button" class="vc-sc-sens-toggle" data-sens-toggle aria-pressed="false">Tap or hover to preview</button>
+            <?php endif; ?>
           </div>
 
           <div class="vc-sc-detail-panel">
@@ -459,15 +482,29 @@ function vc_render_showcase_card(array $item): void
                 <?php if (!empty($detailGarments)): ?>
                   <div class="vc-sc-piece-grid">
                     <?php foreach ($detailGarments as $gp): ?>
-                      <div class="vc-sc-piece-card">
-                        <img src="<?= vc_e((string)$gp['url']) ?>" alt="<?= vc_e((string)($gp['name'] ?: 'Clothing piece')) ?>" referrerpolicy="no-referrer" loading="lazy" decoding="async">
-                        <span><?= vc_e((string)($gp['name'] ?: ('#' . strtoupper((string)$gp['hash'])))) ?></span>
+                      <?php
+                        $gpName = (string)($gp['name'] ?: ('#' . strtoupper((string)($gp['hash'] ?? ''))));
+                        $gpSlot = (string)($gp['slot'] ?? '');
+                        $gpRgb1 = (string)($gp['rgb1'] ?? '');
+                        $gpRgb2 = (string)($gp['rgb2'] ?? '');
+                        $gpUrl  = (string)($gp['url'] ?? '');
+                      ?>
+                      <div class="vc-sc-piece-card" data-piece-name="<?= vc_e($gpName) ?>" data-piece-slot="<?= vc_e($gpSlot) ?>" data-piece-rgb1="<?= vc_e($gpRgb1) ?>" data-piece-rgb2="<?= vc_e($gpRgb2) ?>">
+                        <?php if ($gpUrl !== ''): ?>
+                          <img src="<?= vc_e($gpUrl) ?>" alt="<?= vc_e($gpName) ?>" referrerpolicy="no-referrer" loading="lazy" decoding="async">
+                        <?php else: ?>
+                          <div class="vc-sc-swatch-tile is-card">
+                            <span class="vc-sc-swatch-dot" style="background:<?= $gpRgb1 !== '' ? vc_e($gpRgb2 !== '' ? ('linear-gradient(135deg,' . $gpRgb1 . ' 50%,' . $gpRgb2 . ' 50%)') : $gpRgb1) : 'linear-gradient(135deg,#ff4da6,#24e5ff)' ?>"></span>
+                            <?php if ($gpSlot !== ''): ?><em class="vc-sc-swatch-slot"><?= vc_e($gpSlot) ?></em><?php endif; ?>
+                          </div>
+                        <?php endif; ?>
+                        <span><?= vc_e($gpName) ?></span>
                       </div>
                     <?php endforeach; ?>
                   </div>
                 <?php endif; ?>
-                <?php if (!empty($meta['piece_names'])): ?>
-                  <div class="vc-sc-chips" style="<?= !empty($detailGarments) ? 'margin-top:12px;' : '' ?>">
+                <?php if (empty($detailGarments) && !empty($meta['piece_names'])): ?>
+                  <div class="vc-sc-chips">
                     <?php foreach ($meta['piece_names'] as $pn): ?>
                       <span class="vc-pill"><?= vc_e((string)$pn) ?></span>
                     <?php endforeach; ?>
@@ -675,20 +712,15 @@ function vc_render_showcase_card(array $item): void
                   <?php if ($filterKind === 'vehicle' || ($filterChar !== '' && $filterChar !== $who)) continue; ?>
                   <?php $ch = $featured['chars'][$who] ?? null; if (!$ch) continue; ?>
                   <div class="vc-sc-preview-card is-<?= vc_e($who) ?>">
-                    <div class="vc-sc-stage is-outfit is-<?= vc_e($who) ?> has-pieces">
+                    <div class="vc-sc-stage is-outfit is-<?= vc_e($who) ?> has-pieces is-design-only">
                       <div class="vc-sc-stage-glow" aria-hidden="true"></div>
-                      <div class="vc-sc-lb-char">
-                        <?php if (!empty($ch['explorer_char_url'])): ?>
-                          <img src="<?= vc_e((string)$ch['explorer_char_url']) ?>" alt="<?= vc_e($ch['name']) ?> GTA VI character" class="vc-sc-char-model" referrerpolicy="no-referrer" loading="lazy" decoding="async">
-                        <?php endif; ?>
-                        <span class="vc-sc-char-chip">
-                          <img src="<?= vc_e((string)$ch['avatar_url']) ?>" alt="<?= vc_e($ch['name']) ?>" width="24" height="24" loading="lazy">
-                          <span><?= vc_e($ch['name']) ?></span>
-                        </span>
-                      </div>
+                      <span class="vc-sc-char-chip is-float">
+                        <img src="<?= vc_e((string)$ch['avatar_url']) ?>" alt="<?= vc_e($ch['name']) ?>" width="22" height="22" loading="lazy">
+                        <span><?= vc_e($ch['name']) ?></span>
+                      </span>
                       <div class="vc-sc-lb-grid count-<?= min(4, count($ch['clothes'])) ?>">
                         <?php foreach (array_slice($ch['clothes'], 0, 4) as $cu): ?>
-                          <div class="vc-sc-lb-tile">
+                          <div class="vc-sc-lb-tile" data-piece-name="<?= vc_e($ch['name'] . ' Outfit Piece') ?>" data-piece-slot="Clothing">
                             <img src="<?= vc_e((string)$cu) ?>" alt="<?= vc_e($ch['name']) ?> clothing render" referrerpolicy="no-referrer" loading="lazy" decoding="async">
                           </div>
                         <?php endforeach; ?>
@@ -736,20 +768,15 @@ function vc_render_showcase_card(array $item): void
               <?php foreach (['lucia', 'jason'] as $who): ?>
                 <?php $ch = $featured['chars'][$who] ?? null; if (!$ch) continue; ?>
                 <a class="vc-sc-preview-card is-<?= vc_e($who) ?>" href="/showcase?kind=outfit&amp;character=<?= vc_e($who) ?>">
-                  <div class="vc-sc-stage is-outfit is-<?= vc_e($who) ?> has-pieces">
+                  <div class="vc-sc-stage is-outfit is-<?= vc_e($who) ?> has-pieces is-design-only">
                     <div class="vc-sc-stage-glow" aria-hidden="true"></div>
-                    <div class="vc-sc-lb-char">
-                      <?php if (!empty($ch['explorer_char_url'])): ?>
-                        <img src="<?= vc_e((string)$ch['explorer_char_url']) ?>" alt="<?= vc_e($ch['name']) ?> GTA VI character" class="vc-sc-char-model" referrerpolicy="no-referrer" loading="lazy" decoding="async">
-                      <?php endif; ?>
-                      <span class="vc-sc-char-chip">
-                        <img src="<?= vc_e((string)$ch['avatar_url']) ?>" alt="<?= vc_e($ch['name']) ?>" width="24" height="24" loading="lazy">
-                        <span><?= vc_e($ch['name']) ?></span>
-                      </span>
-                    </div>
+                    <span class="vc-sc-char-chip is-float">
+                      <img src="<?= vc_e((string)$ch['avatar_url']) ?>" alt="<?= vc_e($ch['name']) ?>" width="22" height="22" loading="lazy">
+                      <span><?= vc_e($ch['name']) ?></span>
+                    </span>
                     <div class="vc-sc-lb-grid count-<?= min(4, count($ch['clothes'])) ?>">
                       <?php foreach (array_slice($ch['clothes'], 0, 4) as $cu): ?>
-                        <div class="vc-sc-lb-tile">
+                        <div class="vc-sc-lb-tile" data-piece-name="<?= vc_e($ch['name'] . ' Outfit Piece') ?>" data-piece-slot="Clothing">
                           <img src="<?= vc_e((string)$cu) ?>" alt="<?= vc_e($ch['name']) ?> clothing render" referrerpolicy="no-referrer" loading="lazy" decoding="async">
                         </div>
                       <?php endforeach; ?>

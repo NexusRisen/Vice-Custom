@@ -4,18 +4,45 @@
   let toastTimer = null;
 
   // Universal showroom image guard: retries thumbs_hq 404s via assets/thumbs, uses data-fallback-src,
-  // and cleanly hides any broken garment tile instead of showing a broken image icon.
+  // and swaps any unavailable garment render into a crisp colour-swatch tile.
   const thumbFallbackFor = (src) => {
     if (!src || !src.includes('/explorer/assets/thumbs_hq/')) return '';
     return src.replace('/explorer/assets/thumbs_hq/', '/explorer/assets/thumbs/').replace(/_f\d+\.webp(\?.*)?$/i, '.webp$1');
   };
-  document.querySelectorAll('.vc-sc-stage img, .vc-sc-upload-img, .vc-sc-piece-thumb img, .vc-sc-lb-tile img').forEach((img) => {
+  const makeSwatchTile = (host, isCard) => {
+    const nm = host.getAttribute('data-piece-name') || host.getAttribute('title') || 'Outfit piece';
+    const slot = host.getAttribute('data-piece-slot') || '';
+    const c1 = host.getAttribute('data-piece-rgb1') || '';
+    const c2 = host.getAttribute('data-piece-rgb2') || '';
+    const bg = c1 ? (c2 ? `linear-gradient(135deg,${c1} 50%,${c2} 50%)` : c1) : 'linear-gradient(135deg,#ff4da6,#24e5ff)';
+    const box = document.createElement('div');
+    box.className = 'vc-sc-swatch-tile' + (isCard ? ' is-card' : '');
+    const dot = document.createElement('span');
+    dot.className = 'vc-sc-swatch-dot';
+    dot.style.background = bg;
+    box.appendChild(dot);
+    if (slot) {
+      const em = document.createElement('em');
+      em.className = 'vc-sc-swatch-slot';
+      em.textContent = slot;
+      box.appendChild(em);
+    }
+    if (!isCard) {
+      const st = document.createElement('strong');
+      st.className = 'vc-sc-swatch-name';
+      st.textContent = nm;
+      box.appendChild(st);
+    }
+    return box;
+  };
+  document.querySelectorAll('.vc-sc-stage img, .vc-sc-upload-img, .vc-sc-piece-card img, .vc-sc-lb-tile img').forEach((img) => {
     const recover = () => {
       const step = Number(img.dataset.fbStep || '0');
       const fb = img.getAttribute('data-fallback-src') || '';
       if (step === 0 && fb && fb !== img.getAttribute('src')) {
         img.dataset.fbStep = '1';
         if (fb.startsWith('http')) img.setAttribute('referrerpolicy', 'no-referrer');
+        else img.removeAttribute('referrerpolicy');
         img.classList.add('is-explorer-fit');
         img.src = fb;
         return;
@@ -37,8 +64,17 @@
       }
       img.dataset.fbStep = '9';
       const tile = img.closest('.vc-sc-lb-tile');
-      if (tile) tile.style.display = 'none';
-      else img.style.visibility = 'hidden';
+      if (tile) {
+        tile.classList.add('is-swatch');
+        img.replaceWith(makeSwatchTile(tile, false));
+        return;
+      }
+      const pcard = img.closest('.vc-sc-piece-card');
+      if (pcard) {
+        img.replaceWith(makeSwatchTile(pcard, true));
+        return;
+      }
+      img.style.visibility = 'hidden';
     };
     img.addEventListener('error', recover);
     if (img.complete && img.naturalWidth === 0) recover();
@@ -72,6 +108,17 @@
   }
 
   document.addEventListener('click', async (ev) => {
+    const sensBtn = ev.target.closest('[data-sens-toggle]');
+    if (sensBtn) {
+      const box = sensBtn.closest('.vc-sc-detail-media');
+      if (box) {
+        const revealed = box.classList.toggle('is-revealed');
+        sensBtn.setAttribute('aria-pressed', revealed ? 'true' : 'false');
+        sensBtn.textContent = revealed ? 'Hide preview' : 'Tap or hover to preview';
+      }
+      return;
+    }
+
     const copyBtn = ev.target.closest('[data-copy-code]');
     if (copyBtn) {
       const code = copyBtn.getAttribute('data-copy-code') || '';

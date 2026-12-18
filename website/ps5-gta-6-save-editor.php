@@ -137,7 +137,7 @@ vc_render_head([
     <!-- Live Queue + Preview -->
     <div class="vc-grid-2" style="margin-bottom:38px;align-items:center;">
       <div class="vc-card" style="padding:14px;">
-        <img class="vc-zoomable" src="/assets/screens/console-connect.png?v=1129" alt="Vice Custom PS5 and Xbox Series console connect screen" style="width:100%;border-radius:12px;cursor:zoom-in;">
+        <img class="vc-zoomable" src="/assets/screens/console-connect.png?v=1129" width="1440" height="900" alt="Vice Custom PS5 and Xbox Series console connect screen" style="width:100%;height:auto;border-radius:12px;cursor:zoom-in;">
       </div>
       <div class="vc-card glow-cyan">
         <span class="vc-pill cyan" style="margin-bottom:10px;">Live PS5 Key Queue</span>

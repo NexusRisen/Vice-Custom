@@ -205,37 +205,37 @@ vc_render_head([
           </p>
 
           <div class="vc-os-dl-bar" role="group" aria-label="Download Vice Custom for Windows, macOS, or Linux">
-            <a class="vc-os-btn vc-os-btn-win" data-os-dl="windows" href="<?= vc_e($installerUrl) ?>">
+            <a class="vc-os-btn vc-os-btn-win" data-os-dl="windows" href="<?= vc_e($installerUrl) ?>" aria-label="Download Vice Custom for Windows">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.55 10.6 4.5v7.05H3V5.55zm0 12.9 7.6 1.05v-7H3v5.95zm8.55 1.18L21 21v-8.45h-9.45v7.08zm0-15.26v7.18H21V3l-9.45 1.37z"/></svg>
               <span class="vc-os-btn-text">
-                <strong>Download for Windows</strong>
-                <small>Setup.exe &middot; v<?= vc_e($version) ?> (<?= vc_e($installerSize) ?>)</small>
+                <strong>Windows</strong>
+                <small>Setup.exe &middot; v<?= vc_e($version) ?></small>
               </span>
             </a>
-            <a class="vc-os-btn vc-os-btn-mac" data-os-dl="macos" href="<?= vc_e($macosUrl) ?>">
+            <a class="vc-os-btn vc-os-btn-mac" data-os-dl="macos" href="<?= vc_e($macosUrl) ?>" aria-label="Download Vice Custom for macOS">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.36 12.66c-.02-2.08 1.7-3.08 1.78-3.13-.97-1.42-2.48-1.61-3.01-1.63-1.28-.13-2.5.75-3.15.75-.66 0-1.66-.73-2.73-.71-1.4.02-2.7.82-3.42 2.08-1.47 2.55-.38 6.32 1.05 8.39.7 1.01 1.53 2.15 2.63 2.11 1.06-.04 1.46-.68 2.74-.68 1.28 0 1.64.68 2.75.66 1.14-.02 1.86-1.03 2.55-2.05.81-1.18 1.14-2.32 1.16-2.38-.03-.01-2.33-.89-2.35-3.41zM14.3 6.53c.58-.7.97-1.68.86-2.66-.84.03-1.85.56-2.45 1.26-.53.61-1 1.61-.87 2.56.93.07 1.88-.47 2.46-1.16z"/></svg>
               <span class="vc-os-btn-text">
-                <strong>Download for macOS</strong>
+                <strong>macOS</strong>
                 <small>M1-M4 &amp; Intel &middot; <?= vc_e($macosSize ?: 'ZIP') ?></small>
               </span>
             </a>
-            <a class="vc-os-btn vc-os-btn-linux" data-os-dl="linux" href="<?= vc_e($linuxUrl) ?>">
+            <a class="vc-os-btn vc-os-btn-linux" data-os-dl="linux" href="<?= vc_e($linuxUrl) ?>" aria-label="Download Vice Custom for Linux">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 10 3 2.5L7 15"/><path d="M13 15h4"/></svg>
               <span class="vc-os-btn-text">
-                <strong>Download for Linux</strong>
-                <small>openSUSE, Ubuntu, Fedora, Steam Deck &middot; <?= vc_e($linuxSize ?: 'tar.gz') ?></small>
+                <strong>Linux</strong>
+                <small>x64 &amp; Steam Deck &middot; <?= vc_e($linuxSize ?: 'tar.gz') ?></small>
               </span>
             </a>
           </div>
 
           <div class="vc-cta-row">
-            <a class="vc-btn vc-btn-lg vc-btn-lagoon" href="/releases.php">
+            <a class="vc-btn vc-btn-lagoon" href="/releases.php">
               All Downloads &amp; Changelog
             </a>
-            <a class="vc-btn vc-btn-lg vc-btn-discord" href="<?= vc_e(VC_DISCORD_URL) ?>" target="_blank" rel="noopener noreferrer">
+            <a class="vc-btn vc-btn-discord" href="<?= vc_e(VC_DISCORD_URL) ?>" target="_blank" rel="noopener noreferrer">
               Join Discord
             </a>
-            <a class="vc-btn vc-btn-lg vc-btn-glass" href="/gta-6-save-editor">
+            <a class="vc-btn vc-btn-glass" href="/gta-6-save-editor">
               Feature Guide
             </a>
           </div>
@@ -664,20 +664,15 @@ vc_render_head([
           <?php foreach (['lucia', 'jason'] as $who): ?>
             <?php $ch = $scFeatured['chars'][$who] ?? null; if (!$ch) continue; ?>
             <a class="vc-sc-preview-card is-<?= vc_e($who) ?>" href="/showcase?kind=outfit&amp;character=<?= vc_e($who) ?>">
-              <div class="vc-sc-stage is-outfit is-<?= vc_e($who) ?> has-pieces">
+              <div class="vc-sc-stage is-outfit is-<?= vc_e($who) ?> has-pieces is-design-only">
                 <div class="vc-sc-stage-glow" aria-hidden="true"></div>
-                <div class="vc-sc-lb-char">
-                  <?php if (!empty($ch['explorer_char_url'])): ?>
-                    <img src="<?= vc_e((string)$ch['explorer_char_url']) ?>" alt="<?= vc_e($ch['name']) ?> GTA 6 character" class="vc-sc-char-model" referrerpolicy="no-referrer" loading="lazy" decoding="async">
-                  <?php endif; ?>
-                  <span class="vc-sc-char-chip">
-                    <img src="<?= vc_e((string)$ch['avatar_url']) ?>" alt="<?= vc_e($ch['name']) ?>" width="22" height="22" loading="lazy">
-                    <span><?= vc_e($ch['name']) ?></span>
-                  </span>
-                </div>
+                <span class="vc-sc-char-chip is-float">
+                  <img src="<?= vc_e((string)$ch['avatar_url']) ?>" alt="<?= vc_e($ch['name']) ?>" width="22" height="22" loading="lazy">
+                  <span><?= vc_e($ch['name']) ?></span>
+                </span>
                 <div class="vc-sc-lb-grid count-<?= min(4, count($ch['clothes'])) ?>">
                   <?php foreach (array_slice($ch['clothes'], 0, 4) as $cu): ?>
-                    <div class="vc-sc-lb-tile">
+                    <div class="vc-sc-lb-tile" data-piece-name="<?= vc_e($ch['name'] . ' Outfit Piece') ?>" data-piece-slot="Clothing">
                       <img src="<?= vc_e((string)$cu) ?>" alt="<?= vc_e($ch['name']) ?> GTA 6 clothing" referrerpolicy="no-referrer" loading="lazy" decoding="async">
                     </div>
                   <?php endforeach; ?>
@@ -900,7 +895,7 @@ vc_render_head([
               <span class="vc-dot"></span> Discord Community
             </span>
             <h2 style="font-family:'Archivo',sans-serif;font-size:1.95rem;margin:0 0 12px;">
-              Stuck on something? Come hang out in <?= vc_e($discord['name'] ?? 'Vice Customs') ?>
+              Stuck on something? Come hang out in <?= vc_e($discord['name'] ?? 'Vice Custom') ?>
             </h2>
             <p class="vc-muted" style="margin:0 0 20px;">
               We handle all support in Discord instead of slow email tickets. Jump in for PS5 or Xbox setup help, custom car builds, outfits, or to suggest what gets added next.
@@ -944,7 +939,7 @@ vc_render_head([
             <button type="button" class="vc-tier-btn is-active" data-tip-amt="10">$10</button>
             <button type="button" class="vc-tier-btn" data-tip-amt="25">$25</button>
             <button type="button" class="vc-tier-btn" data-tip-amt="50">$50</button>
-            <input class="vc-input" type="number" min="1" max="500" placeholder="Custom $" data-tip-custom style="width:118px;padding:8px 12px;font-size:16px;">
+            <input id="vc-tip-custom" name="custom_tip" aria-label="Custom tip amount in USD" class="vc-input" type="number" min="1" max="500" placeholder="Custom $" data-tip-custom style="width:118px;padding:8px 12px;font-size:16px;">
           </div>
 
           <div data-tip-summary style="font-size:0.86rem;color:var(--gold);font-weight:700;margin-bottom:14px;">
@@ -1010,4 +1005,5 @@ vc_render_head([
   </section>
 </main>
 
+<script defer src="/assets/js/showcase.js"></script>
 <?php vc_render_footer($gh); ?>

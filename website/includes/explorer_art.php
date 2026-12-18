@@ -312,29 +312,57 @@ function vc_explorer_outfit_media(array $item): array
         $gd = vc_explorer_garments_data();
         $paths = is_array($gd['paths'] ?? null) ? $gd['paths'] : [];
         $kits  = is_array($gd['kits'] ?? null) ? $gd['kits'] : [];
-        $seenUrls = [];
+        $models = is_array($gd['models'] ?? null) ? $gd['models'] : [];
+        $kmeta = is_array($gd['kmeta'] ?? null) ? $gd['kmeta'] : [];
+        $seenKeys = [];
 
         foreach ($garmentHashes as $idx => $rawHash) {
             $kh = strtolower(preg_replace('/^0x/', '', trim((string)$rawHash)) ?? '');
-            if ($kh === '' || !isset($kits[$kh])) {
+            if ($kh === '' || isset($seenKeys[$kh])) {
                 continue;
             }
-            $pIdx = (int)$kits[$kh];
-            if (!isset($paths[$pIdx])) {
+            $compact = '';
+            $url = '';
+            if (isset($kits[$kh])) {
+                $pIdx = (int)$kits[$kh];
+                if (isset($paths[$pIdx])) {
+                    $compact = (string)$paths[$pIdx];
+                    $url = vc_explorer_expand($compact);
+                }
+            }
+            $km = is_array($kmeta[$kh] ?? null) ? $kmeta[$kh] : null;
+            $pretty = '';
+            $slot = '';
+            $colour = '';
+            $rgb1 = '';
+            $rgb2 = '';
+            if ($km !== null) {
+                $mi = (int)($km[0] ?? -1);
+                if (isset($models[$mi]) && is_array($models[$mi])) {
+                    $pretty = (string)($models[$mi][0] ?? '');
+                    $slot = (string)($models[$mi][1] ?? '');
+                }
+                $colour = (string)($km[1] ?? '');
+                $rgb1 = (string)($km[2] ?? '');
+                $rgb2 = (string)($km[3] ?? '');
+            }
+            if ($url === '' && $pretty === '') {
                 continue;
             }
-            $compact = (string)$paths[$pIdx];
-            $url = vc_explorer_expand($compact);
-            if ($url === '' || isset($seenUrls[$url])) {
-                continue;
-            }
-            $seenUrls[$url] = true;
+            $seenKeys[$kh] = true;
             $label = isset($pieceNames[$idx]) ? trim((string)$pieceNames[$idx]) : '';
+            if ($label === '' && $pretty !== '') {
+                $label = $colour !== '' ? ($pretty . ' (' . $colour . ')') : $pretty;
+            }
             $resolved[] = [
                 'hash'     => $kh,
                 'url'      => $url,
                 'name'     => $label,
-                'priority' => vc_explorer_garment_priority($compact),
+                'slot'     => $slot,
+                'colour'   => $colour,
+                'rgb1'     => $rgb1 !== '' ? ('#' . ltrim($rgb1, '#')) : '',
+                'rgb2'     => $rgb2 !== '' ? ('#' . ltrim($rgb2, '#')) : '',
+                'priority' => vc_explorer_garment_priority($compact !== '' ? $compact : ($slot . ' ' . $pretty)),
                 'order'    => (int)$idx,
             ];
         }
@@ -350,13 +378,23 @@ function vc_explorer_outfit_media(array $item): array
     $cleanGarments = [];
     foreach (array_slice($resolved, 0, 12) as $g) {
         $cleanGarments[] = [
-            'hash' => $g['hash'],
-            'url'  => $g['url'],
-            'name' => $g['name'],
+            'hash'   => $g['hash'],
+            'url'    => $g['url'],
+            'name'   => $g['name'],
+            'slot'   => $g['slot'],
+            'colour' => $g['colour'],
+            'rgb1'   => $g['rgb1'],
+            'rgb2'   => $g['rgb2'],
         ];
     }
 
-    $primaryUrl = !empty($cleanGarments) ? $cleanGarments[0]['url'] : $explorerCharUrl;
+    $primaryUrl = $explorerCharUrl;
+    foreach ($cleanGarments as $cg) {
+        if ($cg['url'] !== '') {
+            $primaryUrl = $cg['url'];
+            break;
+        }
+    }
 
     return [
         'character'         => $char,
@@ -403,6 +441,21 @@ function vc_showcase_resolve_media(array $item): array
     }
 
     $outfit = vc_explorer_outfit_media($item);
+    // For outfits, prefer the clothing design piece grid over uploaded 3D snapshots
+    // (which often show the bare standard T-pose model when remote 3D garment meshes aren't loaded).
+    if (!empty($outfit['garments'])) {
+        return [
+            'mode'              => 'explorer_outfit',
+            'source'            => 'explorer',
+            'src'               => $outfit['primary_url'],
+            'abs_url'           => $outfit['primary_url'],
+            'fallback_url'      => $outfit['explorer_char_url'],
+            'avatar_url'        => $outfit['avatar_url'],
+            'explorer_char_url' => $outfit['explorer_char_url'],
+            'garments'          => $outfit['garments'],
+        ];
+    }
+
     if ($hasUpload) {
         return [
             'mode'              => 'upload',

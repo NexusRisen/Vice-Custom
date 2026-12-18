@@ -66,25 +66,25 @@ vc_render_head([
 
     <!-- Cross-Platform Quick Install Cards -->
     <div class="vc-grid-3" style="margin-bottom:28px;">
-      <div class="vc-card">
-        <span class="vc-pill gold" style="margin-bottom:10px;">Windows 10 &amp; 11</span>
+      <div class="vc-card vc-os-install-card">
+        <span class="vc-pill gold" style="margin-bottom:10px;align-self:flex-start;">Windows 10 &amp; 11</span>
         <h3>Setup.exe or Portable ZIP</h3>
         <p class="vc-muted" style="font-size:0.89rem;margin:0 0 12px;">
           Run <code>ViceCustom-<?= vc_e($version) ?>-Setup.exe</code> for Start Menu &amp; Desktop shortcuts (no admin needed), or unzip the portable ZIP and launch <code>ViceCustom.exe</code>. Supports both PS5 Wi-Fi and Xbox Cloud sync.
         </p>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <div class="vc-os-install-actions">
           <a class="vc-btn vc-btn-sm vc-btn-sunset" href="<?= vc_e($latest['installer']['url'] ?? VC_GITHUB_RELEASES_URL) ?>">Setup.exe</a>
           <a class="vc-btn vc-btn-sm vc-btn-glass" href="<?= vc_e($latest['portable']['url'] ?? VC_GITHUB_RELEASES_URL) ?>">Portable ZIP</a>
         </div>
       </div>
 
-      <div class="vc-card">
-        <span class="vc-pill pink" style="margin-bottom:10px;">macOS (M1-M4 &amp; Intel)</span>
+      <div class="vc-card vc-os-install-card">
+        <span class="vc-pill pink" style="margin-bottom:10px;align-self:flex-start;">macOS (M1-M4 &amp; Intel)</span>
         <h3>Universal ZIP or Apple Silicon DMG</h3>
         <p class="vc-muted" style="font-size:0.89rem;margin:0 0 12px;">
           Unzip and right-click <code>Start Vice Custom.command</code> &rarr; <strong>Open</strong> once (sets up its own venv and auto-updates), or drag <code>Vice Custom.app</code> from the DMG. Click <strong>Allow</strong> when macOS asks for Local Network access.
         </p>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <div class="vc-os-install-actions">
           <?php if (!empty($latest['macos']['url'])): ?>
             <a class="vc-btn vc-btn-sm vc-btn-sunset" href="<?= vc_e($latest['macos']['url']) ?>">Universal ZIP</a>
           <?php endif; ?>
@@ -94,13 +94,13 @@ vc_render_head([
         </div>
       </div>
 
-      <div class="vc-card">
-        <span class="vc-pill green" style="margin-bottom:10px;">Linux x64 (openSUSE, Fedora, Ubuntu, Steam Deck)</span>
+      <div class="vc-card vc-os-install-card">
+        <span class="vc-pill green" style="margin-bottom:10px;align-self:flex-start;">Linux x64 (openSUSE, Fedora, Ubuntu, Steam Deck)</span>
         <h3>Universal glibc 2.31+ .tar.gz Bundle</h3>
         <p class="vc-muted" style="font-size:0.89rem;margin:0 0 12px;">
           Built for <strong>openSUSE Leap &amp; Tumbleweed, Fedora, Ubuntu, Debian, Mint, Arch &amp; SteamOS</strong>. Extract and run <code>./ViceCustom --open</code> (or <code>./install-desktop.sh</code>). For PS5 ports 1004-1006, run <code>./setup-ps5-ports.sh</code> (auto-configures <code>firewalld</code> on openSUSE/Fedora or <code>ufw</code> on Ubuntu/Debian).
         </p>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <div class="vc-os-install-actions">
           <?php if (!empty($latest['linux']['url'])): ?>
             <a class="vc-btn vc-btn-sm vc-btn-lagoon" href="<?= vc_e($latest['linux']['url']) ?>">Linux x64 tar.gz</a>
           <?php endif; ?>
@@ -149,7 +149,7 @@ vc_render_head([
           <div class="vc-asset-grid" style="margin:18px 0 6px;">
             <?php foreach (($rel['assets'] ?? []) as $asset): ?>
             <a class="vc-asset-card <?= str_ends_with(strtolower($asset['name']), 'setup.exe') ? 'primary' : '' ?>" href="<?= vc_e($asset['url']) ?>">
-              <strong style="font-size:0.92rem;word-break:break-all;"><?= vc_e($asset['name']) ?></strong>
+              <strong style="font-size:0.92rem;overflow-wrap:anywhere;"><?= vc_e($asset['name']) ?></strong>
               <div style="display:flex;justify-content:space-between;font-size:0.8rem;" class="vc-muted">
                 <span><?= vc_e(vc_format_bytes((int)$asset['size'])) ?></span>
                 <span><?= (int)$asset['downloads'] ?> dl</span>

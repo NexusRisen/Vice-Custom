@@ -76,7 +76,7 @@ vc_render_head([
           <span class="vc-pill" style="background:rgba(88,101,242,0.28);color:#dce1ff;margin-bottom:14px;">
             <span class="vc-dot"></span> <?= (int)($discord['online'] ?? 0) ?> online &middot; <?= (int)($discord['members'] ?? 0) ?> members
           </span>
-          <h2 style="font-family:'Archivo',sans-serif;font-size:1.8rem;margin:0 0 12px;">Join <?= vc_e($discord['name'] ?? 'Vice Customs') ?></h2>
+          <h2 style="font-family:'Archivo',sans-serif;font-size:1.8rem;margin:0 0 12px;">Join Vice Custom Discord</h2>
           <p class="vc-muted" style="margin:0 0 20px;">
             Hop in if your PS5 won't pair, you want to share custom garage builds or outfits, or you ran into a bug. Quick reminder: never attach an encrypted save file publicly since it holds your PlayStation account ID.
           </p>
@@ -139,7 +139,7 @@ vc_render_head([
         <button type="button" class="vc-tier-btn is-active" data-tip-amt="10">$10</button>
         <button type="button" class="vc-tier-btn" data-tip-amt="25">$25</button>
         <button type="button" class="vc-tier-btn" data-tip-amt="50">$50</button>
-        <input class="vc-input" type="number" min="1" max="500" placeholder="Custom $" data-tip-custom style="width:118px;padding:8px 12px;font-size:16px;">
+        <input id="vc-tip-custom" name="custom_tip" aria-label="Custom tip amount in USD" class="vc-input" type="number" min="1" max="500" placeholder="Custom $" data-tip-custom style="width:118px;padding:8px 12px;font-size:16px;">
       </div>
       <div data-tip-summary style="font-size:0.86rem;color:var(--gold);font-weight:700;margin-bottom:14px;">$10 USD one-time tip directly to NexusRisen</div>
       <div style="display:flex;flex-wrap:wrap;gap:10px;">

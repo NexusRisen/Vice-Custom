@@ -203,43 +203,43 @@ vc_render_head([
 
     <div class="vc-grid-2" style="margin-bottom:44px;">
       <figure class="vc-card" style="padding:14px;margin:0;">
-        <img class="vc-zoomable" src="/assets/screens/garage-studio.png?v=1129" alt="Vice Custom 3D Garage and Car Editor Studio showing Zorrusso supercar, Fuel, Condition, and Car Radio" style="width:100%;border-radius:12px;cursor:zoom-in;" loading="lazy">
+        <img class="vc-zoomable" src="/assets/screens/garage-studio.png?v=1129" width="1440" height="940" alt="Vice Custom 3D Garage and Car Editor Studio showing Zorrusso supercar, Fuel, Condition, and Car Radio" style="width:100%;height:auto;border-radius:12px;cursor:zoom-in;" loading="lazy" decoding="async">
         <figcaption class="vc-muted" style="font-size:0.86rem;margin-top:10px;"><strong>3D Garage &amp; Car Studio:</strong> Live 3D showroom, Leonida plates, Paint, Wheel Spacing/Stance, Fuel, Condition (Repair/Clean), and Car Radio.</figcaption>
       </figure>
       <figure class="vc-card" style="padding:14px;margin:0;">
-        <img class="vc-zoomable" src="/assets/screens/garage-fleet.png?v=1129" alt="Vice Custom Car Quick Actions Repair every car Full fuel Clean cars Bigger trunk and 25 Car Radio Stations" style="width:100%;border-radius:12px;cursor:zoom-in;" loading="lazy">
+        <img class="vc-zoomable" src="/assets/screens/garage-fleet.png?v=1129" width="1440" height="940" alt="Vice Custom Car Quick Actions Repair every car Full fuel Clean cars Bigger trunk and 25 Car Radio Stations" style="width:100%;height:auto;border-radius:12px;cursor:zoom-in;" loading="lazy" decoding="async">
         <figcaption class="vc-muted" style="font-size:0.86rem;margin-top:10px;"><strong>Car Quick Actions &amp; Radio:</strong> Repair every car, fill fuel, wash dirt, upgrade eligible trunks to 10 slots, and set any of 25 Leonida radio stations.</figcaption>
       </figure>
       <figure class="vc-card" style="padding:14px;margin:0;">
-        <img class="vc-zoomable" src="/assets/screens/trunk-editor.png?v=1129" alt="Vice Custom Car Trunk Editor with 0 to 10 slot capacity and Narcotics and Jewelry stash bags" style="width:100%;border-radius:12px;cursor:zoom-in;" loading="lazy">
+        <img class="vc-zoomable" src="/assets/screens/trunk-editor.png?v=1129" width="1440" height="940" alt="Vice Custom Car Trunk Editor with 0 to 10 slot capacity and Narcotics and Jewelry stash bags" style="width:100%;height:auto;border-radius:12px;cursor:zoom-in;" loading="lazy" decoding="async">
         <figcaption class="vc-muted" style="font-size:0.86rem;margin-top:10px;"><strong>Car Trunk Editor:</strong> Resize trunks safely up to 10 slots, pack Narcotics &amp; Jewelry stash bags with commodities up to x99, or load weapons.</figcaption>
       </figure>
       <figure class="vc-card" style="padding:14px;margin:0;">
-        <img class="vc-zoomable" src="/assets/screens/guns-consumables.png?v=1129" alt="Vice Custom Pocket Consumables with Zombix, Adrenaline, Cigarettes, Macizo Cigar, Driip Vape, Coke Baggie, and 0..max steppers" style="width:100%;border-radius:12px;cursor:zoom-in;" loading="lazy">
+        <img class="vc-zoomable" src="/assets/screens/guns-consumables.png?v=1129" width="1440" height="940" alt="Vice Custom Pocket Consumables with Zombix, Adrenaline, Cigarettes, Macizo Cigar, Driip Vape, Coke Baggie, and 0..max steppers" style="width:100%;height:auto;border-radius:12px;cursor:zoom-in;" loading="lazy" decoding="async">
         <figcaption class="vc-muted" style="font-size:0.86rem;margin-top:10px;"><strong>Pocket Consumables (0 to max):</strong> Official GTA VI in-game names (Zombix, Adrenaline, Coke Baggie, Driip Vape, Joint, Manifesticks) for Lucia &amp; Jason.</figcaption>
       </figure>
       <figure class="vc-card" style="padding:14px;margin:0;">
-        <img class="vc-zoomable" src="/assets/screens/world-map-regions.png?v=1129" alt="Vice Custom World Map 30 Leonida Map Regions unlocks" style="width:100%;border-radius:12px;cursor:zoom-in;" loading="lazy">
+        <img class="vc-zoomable" src="/assets/screens/world-map-regions.png?v=1129" width="1440" height="940" alt="Vice Custom World Map 30 Leonida Map Regions unlocks" style="width:100%;height:auto;border-radius:12px;cursor:zoom-in;" loading="lazy" decoding="async">
         <figcaption class="vc-muted" style="font-size:0.86rem;margin-top:10px;"><strong>Map: 30 Leonida Regions:</strong> Uncover individual Leonida regions one by one (plus Show all 52) alongside 44 Shop &amp; Place map discoveries.</figcaption>
       </figure>
       <figure class="vc-card" style="padding:14px;margin:0;">
-        <img class="vc-zoomable" src="/assets/screens/editor-money.png?v=1129" alt="Vice Custom Money and BuckMe Bank Accounts editor with Net Worth KPIs" style="width:100%;border-radius:12px;cursor:zoom-in;" loading="lazy">
+        <img class="vc-zoomable" src="/assets/screens/editor-money.png?v=1129" width="1440" height="920" alt="Vice Custom Money and BuckMe Bank Accounts editor with Net Worth KPIs" style="width:100%;height:auto;border-radius:12px;cursor:zoom-in;" loading="lazy" decoding="async">
         <figcaption class="vc-muted" style="font-size:0.86rem;margin-top:10px;"><strong>Money &amp; BuckMe:</strong> Net Worth KPIs, tier-safe BuckMe Checking &amp; Family Savings, Pocket Cash, Bed Stash, and Yasmani/Anonymous Pending Deposits.</figcaption>
       </figure>
       <figure class="vc-card" style="padding:14px;margin:0;">
-        <img class="vc-zoomable" src="/assets/screens/studio-editor.png?v=1129" alt="Vice Custom GTA 6 Save Editor main studio hub with PS5 Xbox switcher" style="width:100%;border-radius:12px;cursor:zoom-in;" loading="lazy">
+        <img class="vc-zoomable" src="/assets/screens/studio-editor.png?v=1129" width="1440" height="940" alt="Vice Custom GTA 6 Save Editor main studio hub with PS5 Xbox switcher" style="width:100%;height:auto;border-radius:12px;cursor:zoom-in;" loading="lazy" decoding="async">
         <figcaption class="vc-muted" style="font-size:0.86rem;margin-top:10px;"><strong>Main Save Studio:</strong> 1-click PS5/Xbox toggle, persistent Save/Download buttons, Community Showcase, and category hub.</figcaption>
       </figure>
       <figure class="vc-card" style="padding:14px;margin:0;">
-        <img class="vc-zoomable" src="/assets/screens/magazine-styles.png?v=1129" alt="GTA 6 WAiNK Magazine 28 special beards hairstyles and makeup unlock tool" style="width:100%;border-radius:12px;cursor:zoom-in;" loading="lazy">
+        <img class="vc-zoomable" src="/assets/screens/magazine-styles.png?v=1129" width="1440" height="940" alt="GTA 6 WAiNK Magazine 28 special beards hairstyles and makeup unlock tool" style="width:100%;height:auto;border-radius:12px;cursor:zoom-in;" loading="lazy" decoding="async">
         <figcaption class="vc-muted" style="font-size:0.86rem;margin-top:10px;"><strong>WAiNK Magazine Styles:</strong> Unlock all 28 special beards, hairstyles, and makeup for Jason and Lucia in one click.</figcaption>
       </figure>
       <figure class="vc-card" style="padding:14px;margin:0;">
-        <img class="vc-zoomable" src="/assets/screens/recent-saves.png?v=1129" alt="Vice Custom dated Recent Saves and Downloads backup manager" style="width:100%;border-radius:12px;cursor:zoom-in;" loading="lazy">
+        <img class="vc-zoomable" src="/assets/screens/recent-saves.png?v=1129" width="1440" height="900" alt="Vice Custom dated Recent Saves and Downloads backup manager" style="width:100%;height:auto;border-radius:12px;cursor:zoom-in;" loading="lazy" decoding="async">
         <figcaption class="vc-muted" style="font-size:0.86rem;margin-top:10px;"><strong>Recent Saves &amp; Downloads:</strong> Dated copies from every save and PS5/Xbox send with 1-click Edit again.</figcaption>
       </figure>
       <figure class="vc-card" style="padding:14px;margin:0;">
-        <img class="vc-zoomable" src="/assets/screens/streamer-mode.png?v=1129" alt="Vice Custom Streamer Mode privacy dialog blurring models and PSN Xbox IP addresses" style="width:100%;border-radius:12px;cursor:zoom-in;" loading="lazy">
+        <img class="vc-zoomable" src="/assets/screens/streamer-mode.png?v=1129" width="1440" height="900" alt="Vice Custom Streamer Mode privacy dialog blurring models and PSN Xbox IP addresses" style="width:100%;height:auto;border-radius:12px;cursor:zoom-in;" loading="lazy" decoding="async">
         <figcaption class="vc-muted" style="font-size:0.86rem;margin-top:10px;"><strong>Streamer Mode:</strong> Blurs undressed 3D models and hides PS5/Xbox IP addresses, account IDs, and logs.</figcaption>
       </figure>
     </div>

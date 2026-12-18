@@ -121,6 +121,10 @@ body {
   line-height: 1.6;
 }
 
+h1, h2 {
+  text-wrap: balance;
+}
+
 img {
   max-width: 100%;
   height: auto;
@@ -531,6 +535,7 @@ code, pre {
   padding: 3px 9px;
   border-radius: 999px;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .vc-hero h1 {
@@ -612,7 +617,7 @@ code, pre {
 
 .vc-hero-thumbs {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 8px;
   margin-top: 12px;
 }
@@ -829,6 +834,10 @@ code, pre {
   color: var(--text-muted);
   font-size: 0.78rem;
   display: block;
+}
+
+.vc-float-badge .vc-btn {
+  flex-shrink: 0;
 }
 
 /* ---------- Live Telemetry Strip ---------- */
@@ -1142,18 +1151,21 @@ code, pre {
 }
 
 .vc-check-list li {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
+  position: relative;
+  padding-left: 22px;
   color: var(--text-soft);
   font-size: 0.93rem;
+  line-height: 1.55;
+  overflow-wrap: break-word;
 }
 
 .vc-check-list li::before {
   content: '\2713';
+  position: absolute;
+  left: 0;
+  top: 0;
   color: var(--cyan);
   font-weight: 900;
-  flex-shrink: 0;
 }
 
 /* ---------- Competitor Comparison Matrix (Scroll-Safe on Phones) ---------- */
@@ -1325,6 +1337,25 @@ code, pre {
   gap: 6px;
 }
 
+.vc-md-hr {
+  border: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  margin: 16px 0;
+}
+
+.vc-os-install-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.vc-os-install-card .vc-os-install-actions {
+  margin-top: auto;
+  padding-top: 10px;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .vc-sha-box {
   background: rgba(4, 6, 16, 0.85);
   border: 1px solid rgba(255, 255, 255, 0.1);
@@ -1333,8 +1364,8 @@ code, pre {
   font-size: 0.74rem;
   color: #b7f5ff;
   overflow-x: auto;
-  white-space: pre-wrap;
-  word-break: break-all;
+  white-space: pre;
+  word-break: normal;
   margin: 10px 0 0;
   max-width: 100%;
 }
@@ -1801,7 +1832,14 @@ code, pre {
     padding: 8px 13px;
   }
   .vc-stats-strip {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .vc-stats-strip .vc-stat-tile {
+    padding: 14px 12px;
+  }
+  .vc-stats-strip .vc-stat-v {
+    font-size: 1.24rem;
   }
   .vc-showcase-frame,
   .vc-editor-shell {
@@ -1832,6 +1870,12 @@ code, pre {
 }
 
 @media (max-width: 920px) {
+  .vc-stats-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .vc-stats-strip > :last-child {
+    grid-column: 1 / -1;
+  }
   .vc-hero-grid {
     grid-template-columns: 1fr;
   }
@@ -2574,8 +2618,8 @@ code, pre {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 11px;
-  padding: 13px 15px;
+  gap: 9px;
+  padding: 12px 13px;
   border-radius: 15px;
   text-decoration: none;
   color: #fff;
@@ -2649,6 +2693,9 @@ code, pre {
 @media (max-width: 680px) {
   .vc-os-dl-bar {
     grid-template-columns: 1fr;
+  }
+  .vc-hero-thumbs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -2797,8 +2844,33 @@ code, pre {
   transition: filter 0.25s ease;
 }
 
-.vc-sc-detail-media.is-sensitive:hover img {
+.vc-sc-detail-media.is-sensitive:hover img,
+.vc-sc-detail-media.is-sensitive.is-revealed img {
   filter: none;
+}
+
+.vc-sc-sens-toggle {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 4;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(8, 12, 26, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+  transition: background 0.18s ease, border-color 0.18s ease;
+  white-space: nowrap;
+}
+
+.vc-sc-sens-toggle:hover {
+  background: rgba(16, 22, 48, 0.96);
+  border-color: var(--cyan);
 }
 
 /* GTA VI Explorer Visual Stages (Vehicles, Characters & Clothing Lookbooks) */
@@ -3025,6 +3097,24 @@ code, pre {
   overflow: hidden;
 }
 
+.vc-sc-stage.is-outfit.is-design-only {
+  display: block;
+  padding: 36px 10px 10px;
+}
+
+.vc-sc-stage.is-outfit.is-design-only .vc-sc-lb-grid {
+  width: 100%;
+  height: 100%;
+}
+
+.vc-sc-char-chip.is-float {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  bottom: auto;
+  z-index: 3;
+}
+
 .vc-sc-media .vc-sc-lb-tile img,
 .vc-sc-detail-media .vc-sc-lb-tile img,
 .vc-sc-stage .vc-sc-lb-tile img {
@@ -3058,8 +3148,59 @@ code, pre {
   width: 68px;
   height: 68px;
   object-fit: contain;
-  background: transparent;
-  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.5));
+}
+
+.vc-sc-swatch-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  padding: 6px;
+  text-align: center;
+  background: radial-gradient(circle at 50% 25%, rgba(255, 77, 166, 0.14), rgba(6, 10, 26, 0.85));
+}
+
+.vc-sc-swatch-tile.is-card {
+  width: 68px;
+  height: 68px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.vc-sc-swatch-dot {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  flex: 0 0 auto;
+}
+
+.vc-sc-swatch-slot {
+  font-style: normal;
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.62);
+  line-height: 1.1;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vc-sc-swatch-name {
+  font-size: 10px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.92);
+  line-height: 1.15;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .vc-sc-piece-card span {
@@ -3192,7 +3333,26 @@ code, pre {
   position: absolute;
   top: 10px;
   left: 10px;
+  z-index: 3;
+  background: rgba(8, 12, 24, 0.84) !important;
+  border: 1px solid rgba(255, 255, 255, 0.18);
   backdrop-filter: blur(12px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+
+.vc-sc-badge.cyan {
+  border-color: rgba(0, 240, 255, 0.45);
+  color: #7ef9ff;
+}
+
+.vc-sc-badge.pink {
+  border-color: rgba(255, 46, 147, 0.45);
+  color: #ffb2d8;
+}
+
+.vc-sc-badge.gold {
+  border-color: rgba(255, 209, 102, 0.45);
+  color: #ffe299;
 }
 
 .vc-sc-placeholder {
@@ -3377,11 +3537,19 @@ code, pre {
 }
 
 .vc-sc-detail-media {
+  position: relative;
   background: var(--glass-strong);
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: var(--radius-xl);
   overflow: hidden;
   box-shadow: var(--shadow-card);
+}
+
+@media (min-width: 901px) {
+  .vc-sc-detail-media {
+    position: sticky;
+    top: 96px;
+  }
 }
 
 .vc-sc-detail-media img {
@@ -3508,7 +3676,7 @@ code, pre {
 
 .vc-sc-spec-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 

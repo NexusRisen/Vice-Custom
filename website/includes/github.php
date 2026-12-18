@@ -339,6 +339,14 @@ function vc_render_release_markdown(string $md): string
             }
             continue;
         }
+        if (preg_match('/^[-*_]{3,}$/', $line)) {
+            if ($inList) {
+                $html[] = '</ul>';
+                $inList = false;
+            }
+            $html[] = '<hr class="vc-md-hr">';
+            continue;
+        }
         if (preg_match('/^#{1,4}\s+(.+)$/', $line, $m)) {
             if ($inList) {
                 $html[] = '</ul>';

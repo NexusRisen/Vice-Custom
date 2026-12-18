@@ -10,7 +10,7 @@ function vc_discord_stats(): array
 {
     $fallback = [
         'ok' => false,
-        'name' => 'Vice Customs',
+        'name' => 'Vice Custom',
         'code' => VC_DISCORD_INVITE_CODE,
         'url' => VC_DISCORD_URL,
         'members' => 33,
@@ -35,7 +35,7 @@ function vc_discord_stats(): array
         }
         return [
             'ok' => true,
-            'name' => (string)($guild['name'] ?? 'Vice Customs'),
+            'name' => (string)($guild['name'] ?? 'Vice Custom'),
             'code' => VC_DISCORD_INVITE_CODE,
             'url' => VC_DISCORD_URL,
             'members' => (int)($d['approximate_member_count'] ?? 0),
