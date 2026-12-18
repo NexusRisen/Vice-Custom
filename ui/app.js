@@ -6345,14 +6345,19 @@
   // the texts a search looks through for a variant: its colour (in both languages) and its family's mesh words
   // (the colour it looks too, Save Garage's nearest colour word to its swatch, and whose it is)
   const gg3Hay = id => { const v = gg3Of(id); if (!v) return []; return [gg3Colour(id), gg3Colour(id, true), v.looks, v.looks ? T(gg3Cap(v.looks)) : '', ...(v.fam.words || []), ...gg3Words(v.fam), v.fam.name, whoName(v.fam.who)]; };
-  // the picture beside a family follows the colour pointed at or focused (data-gg3-pic on a swatch: its thumbnail; the
-  // tile's .gg3-cur says its colour), so each colour can be seen before it is picked
+  // the picture beside a family follows the colour pointed at or focused (data-gg3-pic on a swatch: its thumbnail;
+  // data-gg3-rgb updates the colour-tinted icon tile when no render exists; .gg3-cur says its colour)
   for (const ev of ['pointerover', 'focusin']) document.addEventListener(ev, e => {
-    const sw = e.target?.closest?.('[data-gg3-pic]');
+    const sw = e.target?.closest?.('[data-gg3-pic], [data-gg3-rgb]');
     if (!sw) return;
-    const tile = sw.closest('[data-gg3]'), img = tile?.querySelector('img.gg3-img'), cur = tile?.querySelector('.gg3-cur');
-    const want = tb3Src(sw.dataset.gg3Pic);   // its zoomed copy once there is one (tb3)
+    const tile = sw.closest('[data-gg3]'), img = tile?.querySelector('img.gg3-img'), icEl = tile?.querySelector('.gg3-img.is-ic'), cur = tile?.querySelector('.gg3-cur');
+    const want = sw.dataset.gg3Pic ? tb3Src(sw.dataset.gg3Pic) : '';   // its zoomed copy once there is one (tb3)
     if (img && want && img.getAttribute('src') !== want) { delete img.dataset.tb3; img.classList.remove('tb3-zoom'); img.src = want; }
+    if (icEl && sw.dataset.gg3Rgb !== undefined) {
+      const col = sw.dataset.gg3Rgb;
+      if (col) { icEl.style.setProperty('--vc-gcol', col); icEl.classList.add('has-rgb'); }
+      else { icEl.style.removeProperty('--vc-gcol'); icEl.classList.remove('has-rgb'); }
+    }
     if (cur && sw.dataset.gg3Name) cur.textContent = sw.dataset.gg3Name;
   });
   let W3EC = null;                               // {who: [items]} for the manifest (or the catalogue) in use
@@ -6516,7 +6521,27 @@
   };
   const w3ePic = (who, id, cls) => { const u = w3eThumb(who, id), ext = u.startsWith('https://six.mics.dev/'), z = !ext && u && TB3.zoom.get(u);
     const sens = window.VCStreamer?.isSensitiveItem(vcGarmentMeta(who, id)) ? ' data-vc-sensitive="1"' : '';
-    return u ? `<img class="${cls}${z ? ' tb3-zoom' : ''}"${z ? ` style="--tb3-z:${z}"` : ''}${ext ? ' data-vc-ext="1"' : ' crossorigin="anonymous"'}${sens} src="${esc(u)}" alt="" loading="lazy" decoding="async">` : `<span class="${cls} is-ic" aria-hidden="true">${ic(wdGarmentIcon(id))}</span>`; };
+    if (u) return `<img class="${cls}${z ? ' tb3-zoom' : ''}"${z ? ` style="--tb3-z:${z}"` : ''}${ext ? ' data-vc-ext="1"' : ' crossorigin="anonymous"'}${sens} data-vc-gid="${esc(id)}" src="${esc(u)}" alt="" loading="lazy" decoding="async">`;
+    const rgb = gg3Of(id)?.rgb || '';
+    return `<span class="${cls} is-ic${rgb ? ' has-rgb' : ''}"${rgb ? ` style="--vc-gcol:${esc(rgb)}"` : ''}${sens} aria-hidden="true">${ic(wdGarmentIcon(id))}<i class="vc-gdot"></i></span>`; };
+  // Never leave a broken image icon if a remote garment/vehicle/rim thumbnail 404s
+  document.addEventListener('error', e => {
+    const img = e.target;
+    if (!(img instanceof HTMLImageElement)) return;
+    const gid = img.dataset.vcGid;
+    if (gid) {
+      const rgb = gg3Of(gid)?.rgb || '';
+      const span = document.createElement('span');
+      span.className = img.className.replace(/\btb3-zoom\b/g, '').trim() + ' is-ic' + (rgb ? ' has-rgb' : '');
+      if (rgb) span.style.setProperty('--vc-gcol', rgb);
+      if (img.dataset.vcSensitive) span.dataset.vcSensitive = '1';
+      span.setAttribute('aria-hidden', 'true');
+      span.innerHTML = ic(wdGarmentIcon(gid)) + '<i class="vc-gdot"></i>';
+      img.replaceWith(span);
+    } else if (img.dataset.vcExt === '1') {
+      img.style.display = 'none';
+    }
+  }, true);
   // a piece's status in an outfit (outfiteditor.py: UNOWNED and the evidence rules): 'ok'; 'add' (a catalogue item the
   // character lacks: saving adds it to the wardrobe); 'no' (won't show in the game: nothing shows the game giving it
   // to this character ('x'), or it isn't owned and can't be, outside the game outfit it comes with ('own')); 'allowed'
@@ -6734,7 +6759,7 @@
       const cname = y => gg3ColourLabel(y.id) || (y.name !== name ? y.name : '') || w3eTag(y.tag);
       const open = W3E.open.has(x.model), max = open ? 60 : 9, swx = k.xs.length > 1 ? k.xs : [];
       const sw = swx.length ? `<span class="w3e-sws gg3-sws" role="group" aria-label="${esc(`${T('Colours')}: ${name}`)}">${swx.slice(0, max).map(y => { const yon = worn.has(y.id), lab = cname(y) || y.name, nope = ['no', 'untested'].includes(w3eStatus(c, who, y.id, [...worn], allow).k);
-          return `<button type="button" class="w3e-sw gg3-sw${yon ? ' is-on' : ''}${nope ? ' is-x' : ''}${words.length && score.has(y) && !k.xs.every(z => score.has(z)) ? ' gg3-hit' : ''}${y.id === x.id ? ' is-cur' : ''}" style="--sw: ${esc(gg3Rgb(y.id, y))}" data-act="${yon ? 'oe-remove' : 'w3d-wear'}" data-id="${y.id}" data-gg3-pic="${esc(w3eThumb(who, y.id))}" data-gg3-name="${esc(lab)}" aria-pressed="${yon}" title="${esc(lab)}" aria-label="${esc(`${T(yon ? 'Remove' : 'Try on')} ${name}, ${lab}${nope ? ', ' + T('can’t be saved yet') : ''}`)}" ${readOnly ? 'disabled' : ''}></button>`; }).join('')}${swx.length > max ? `<button type="button" class="w3e-swmore gg3-more" data-act="w3e-colours" data-k="${esc(x.model)}" aria-label="${esc(`${T('Show all colours')}: ${name}`)}">+${nf.format(swx.length - max)}</button>` : ''}</span>` : '';
+          return `<button type="button" class="w3e-sw gg3-sw${yon ? ' is-on' : ''}${nope ? ' is-x' : ''}${words.length && score.has(y) && !k.xs.every(z => score.has(z)) ? ' gg3-hit' : ''}${y.id === x.id ? ' is-cur' : ''}" style="--sw: ${esc(gg3Rgb(y.id, y))}" data-act="${yon ? 'oe-remove' : 'w3d-wear'}" data-id="${y.id}" data-gg3-pic="${esc(w3eThumb(who, y.id))}" data-gg3-rgb="${esc(gg3Of(y.id)?.rgb || '')}" data-gg3-name="${esc(lab)}" aria-pressed="${yon}" title="${esc(lab)}" aria-label="${esc(`${T(yon ? 'Remove' : 'Try on')} ${name}, ${lab}${nope ? ', ' + T('can’t be saved yet') : ''}`)}" ${readOnly ? 'disabled' : ''}></button>`; }).join('')}${swx.length > max ? `<button type="button" class="w3e-swmore gg3-more" data-act="w3e-colours" data-k="${esc(x.model)}" aria-label="${esc(`${T('Show all colours')}: ${name}`)}">+${nf.format(swx.length - max)}</button>` : ''}</span>` : '';
       const sub = (swx.length ? T(`${nf.format(swx.length)} colours`) : m3 && x.model[0] === 'i' ? `${T(w3eKindName(who, x.id))}, ${T('no 3D preview')}` : cname(x) || T(w3eKindName(who, x.id)))
         + (x.similar ? `, ${T('similar model')}` : '');
       const mesh = gf ? gg3Words(gf) : [];
@@ -8345,7 +8370,7 @@
       const max = open || t.vs.slice(14).some(x => picked(x) || (words?.has(x.id) && !allHit)) ? t.vs.length : 14;
       const sw = t.vs.slice(0, max).map(x => {
         const o = own(x), p = picked(x), lab = cname(x) || x.name;
-        return `<li class="gg3-sw${p ? ' on' : ''}${o ? ' is-own' : ''}${words?.has(x.id) && !allHit ? ' gg3-hit' : ''}${x.id === cur.id ? ' is-cur' : ''}" data-gg3-pic="${esc(w3eThumb(who, x.id))}" data-gg3-name="${esc(lab)}">
+        return `<li class="gg3-sw${p ? ' on' : ''}${o ? ' is-own' : ''}${words?.has(x.id) && !allHit ? ' gg3-hit' : ''}${x.id === cur.id ? ' is-cur' : ''}" data-gg3-pic="${esc(w3eThumb(who, x.id))}" data-gg3-rgb="${esc(gg3Of(x.id)?.rgb || '')}" data-gg3-name="${esc(lab)}">
           <label title="${esc(o ? `${lab}: ${T('in the wardrobe already')}` : lab)}"><input type="checkbox" class="gg3-box" data-wd-item="${esc(x.id)}" data-wd-gun="" data-wd-kind="${esc(x.k)}" ${p || o ? 'checked' : ''} ${o ? 'disabled' : ''}>
             <span class="gg3-chip" style="--sw: ${esc(gg3Rgb(x.id))}" aria-hidden="true"></span><span class="vh">${esc(`${name}, ${lab}${o ? `, ${T('in the wardrobe already')}` : ''}`)}</span></label></li>`;
       }).join('') + (max < t.vs.length ? `<li class="gg3-sw"><button type="button" class="gg3-more" data-act="gg3-more" data-key="${esc(t.key)}" aria-label="${esc(`${T('Show all colours')}: ${name}`)}">+${nf.format(t.vs.length - max)}</button></li>` : '');
@@ -8413,7 +8438,7 @@
         const own = mineFam && c?._have?.has(id), canAdd = mineFam && gg3Can(e, code) && !own;
         const picked = canAdd && !!d.items[wdKey(who, id, '')];
         const why = !mineFam ? T(f.who === 'jason' ? 'Jason only' : 'Lucia only') : own ? T('in the wardrobe already') : !e ? T('Only in outfits: try it on in the Outfit editor') : '';
-        const pic = `data-gg3-pic="${esc(w3eThumb(f.who, id))}" data-gg3-name="${esc(l)}"`;
+        const pic = `data-gg3-pic="${esc(w3eThumb(f.who, id))}" data-gg3-rgb="${esc(gg3Of(id)?.rgb || '')}" data-gg3-name="${esc(l)}"`;
         if (canAdd) return `<li class="gg3-sw${picked ? ' on' : ''}${hit ? ' gg3-hit' : ''}${id === cur ? ' is-cur' : ''}" ${pic}><label title="${esc(l)}"><input type="checkbox" class="gg3-box" data-wd-item="${esc(id)}" data-wd-gun="" data-wd-kind="${esc(e.k)}" ${picked ? 'checked' : ''}>
           <span class="gg3-chip" style="--sw: ${esc(gg3Rgb(id))}" aria-hidden="true"></span><span class="vh">${esc(`${name}, ${l}`)}</span></label></li>`;
         return `<li class="gg3-sw is-own${own ? '' : ' is-na'}${hit ? ' gg3-hit' : ''}${id === cur ? ' is-cur' : ''}" ${pic} tabindex="0" title="${esc(`${l}: ${why}`)}"><span class="gg3-chip" style="--sw: ${esc(gg3Rgb(id))}" aria-hidden="true"></span><span class="vh">${esc(`${name}, ${l}, ${why}`)}</span></li>`;
@@ -9723,10 +9748,12 @@
     const m = /^garment_s01_([a-z]+)_(?:fr1|mr1)_\d{3}_\d{3}$/.exec(g.n || '');
     return m ? S.catalog?.types?.[m[1]] || ofData(S.slot)?.types?.[m[1]] || m[1] : null;
   }
-  // 1.53.0 redesign: up to four of an outfit's pieces as pictures (the garment pictures of the 3D assets), '' when none has one
+  // up to four of an outfit's pieces as pictures (renders when available, else colour-matched garment tiles)
   function wd3Mosaic(who, ids, max = 4) {
-    const pics = [...new Set(ids)].filter(id => w3eThumb(who, id)).slice(0, max);
-    return pics.length ? `<span class="wd3-mos n${pics.length}" aria-hidden="true">${pics.map(id => w3ePic(who, id, 'wd3-mos-img')).join('')}</span>` : '';
+    const uniq = [...new Set(ids)];
+    const pics = uniq.filter(id => w3eThumb(who, id)).slice(0, max);
+    const use = pics.length ? pics : uniq.slice(0, max);
+    return use.length ? `<span class="wd3-mos n${use.length}" aria-hidden="true">${use.map(id => w3ePic(who, id, 'wd3-mos-img')).join('')}</span>` : '';
   }
   // an outfit as a card: its box, its name (the game's) or number, where it was found and whether it was tested on a PS5,
   // a short list of its garments (the catalogue's names; costume pieces no save holds as an item are counted), what PS5
@@ -17779,7 +17806,8 @@
       for (const cat of data === M.D ? M.D.cats.filter(c => c.group !== 'spawns') : M.D.cats.filter(c => c.group === 'spawns')) {
         const P = data.pts[cat.id];
         if (!P) continue;
-        for (let i = 0; i < P.id.length && out.length < 30; i++) {
+        const n = P.id ? P.id.length : Math.floor((P.p?.length || 0) / 3);
+        for (let i = 0; i < n && out.length < 30; i++) {
           const title = mpTitle(P, i, cat), text = `${title} ${P.s?.[i] || ''} ${cat.name}`.toLowerCase();
           if (!words.every(w => text.includes(w)) || seen.has(cat.id + '|' + title)) continue;
           seen.add(cat.id + '|' + title);

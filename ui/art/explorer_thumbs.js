@@ -10,14 +10,18 @@ window.VCExplorerArt = (() => {
     piercinginvbrowlthoop: "piercinginvearlobeshoop", piercinginvbrowrthoop: "piercinginvearlobeshoop"};
   const STEM_RE = /(?:^|_)([a-z0-9]+_[fm][rb]1_\d{3})(?:_|$)/;
   const TYPE_RE = /^([a-z0-9]+)_([fm])[rb]1_\d{3}$/;
+  // six.mics.dev switched to its text-only edition (no game images hosted; all /explorer/assets/* return 404).
+  // Keep the index metadata (rimName, counts) but return "" for dead image URLs so the UI uses clean local fallbacks.
+  const IMAGES_LIVE = false;
   const expand = v => {
-    if (!v) return "";
+    if (!IMAGES_LIVE || !v) return "";
     const p = v.length > 2 && v[1] === ":" && PRE[v[0]] ? PRE[v[0]] + v.slice(2) : v;
     return DATA.base + p;
   };
   return {
     source: "https://six.mics.dev",
     rim: hash => {
+      if (!IMAGES_LIVE) return "";
       const r = DATA.rims[String(hash || "").toLowerCase()];
       return r ? DATA.base + "assets/wheels/thumbs/" + r + ".webp" : "";
     },

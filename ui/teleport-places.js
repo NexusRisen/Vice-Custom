@@ -130,7 +130,7 @@ export function createPlaces(ctl, opts = {}) {
       const P = ptsOf(cat);
       if (!P) continue;
       const img = mode === 'dot' ? null : sprite(cat, half * 2), dn = done.get(cat.id);
-      for (let i = 0, n = P.id.length; i < n; i++) {
+      for (let i = 0, n = P.id ? P.id.length : Math.floor((P.p?.length || 0) / 3); i < n; i++) {
         const [sx, sy] = ctl.project(P.p[3 * i], P.p[3 * i + 1]);
         if (!(sx > -pad && sy > -pad && sx < w + pad && sy < h + pad)) continue;
         const isDone = !!dn?.has(i);
