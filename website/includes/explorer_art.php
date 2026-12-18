@@ -346,11 +346,11 @@ function vc_explorer_outfit_media(array $item): array
                 $rgb1 = (string)($km[2] ?? '');
                 $rgb2 = (string)($km[3] ?? '');
             }
-            if ($url === '' && $pretty === '') {
+            $label = isset($pieceNames[$idx]) ? trim((string)$pieceNames[$idx]) : '';
+            if ($url === '' && $pretty === '' && $label === '') {
                 continue;
             }
             $seenKeys[$kh] = true;
-            $label = isset($pieceNames[$idx]) ? trim((string)$pieceNames[$idx]) : '';
             if ($label === '' && $pretty !== '') {
                 $label = $colour !== '' ? ($pretty . ' (' . $colour . ')') : $pretty;
             }
@@ -441,28 +441,28 @@ function vc_showcase_resolve_media(array $item): array
     }
 
     $outfit = vc_explorer_outfit_media($item);
-    // For outfits, prefer the clothing design piece grid over uploaded 3D snapshots
-    // (which often show the bare standard T-pose model when remote 3D garment meshes aren't loaded).
-    if (!empty($outfit['garments'])) {
-        return [
-            'mode'              => 'explorer_outfit',
-            'source'            => 'explorer',
-            'src'               => $outfit['primary_url'],
-            'abs_url'           => $outfit['primary_url'],
-            'fallback_url'      => $outfit['explorer_char_url'],
-            'avatar_url'        => $outfit['avatar_url'],
-            'explorer_char_url' => $outfit['explorer_char_url'],
-            'garments'          => $outfit['garments'],
-        ];
-    }
-
+    // Prefer the user's real Outfit Editor 3D screenshot when valid, while keeping
+    // the full garment piece breakdown in 'garments' for the detail panel and fallback.
     if ($hasUpload) {
         return [
             'mode'              => 'upload',
             'source'            => 'upload',
             'src'               => $tp,
             'abs_url'           => (defined('VC_BASE_URL') ? VC_BASE_URL : 'https://vicecustom.net') . $tp,
-            'fallback_url'      => $outfit['primary_url'],
+            'fallback_url'      => $outfit['avatar_url'],
+            'avatar_url'        => $outfit['avatar_url'],
+            'explorer_char_url' => $outfit['explorer_char_url'],
+            'garments'          => $outfit['garments'],
+        ];
+    }
+
+    if (!empty($outfit['garments'])) {
+        return [
+            'mode'              => 'explorer_outfit',
+            'source'            => 'explorer',
+            'src'               => $outfit['primary_url'],
+            'abs_url'           => $outfit['primary_url'],
+            'fallback_url'      => $outfit['avatar_url'],
             'avatar_url'        => $outfit['avatar_url'],
             'explorer_char_url' => $outfit['explorer_char_url'],
             'garments'          => $outfit['garments'],
