@@ -2,7 +2,7 @@
 # the additional terms in NOTICE. See LICENSE.
 """GarlicSaves client: decrypt, encrypt and transfer-key derivation, and the sign-in that gets this installation its
 worker key. Uses curl because Cloudflare blocks Python's own HTTP fingerprint."""
-import json, math, select, subprocess, tempfile, time, urllib.request, urllib.parse, shutil, os, re, socket, threading, unicodedata, uuid, zipfile
+import json, math, select, subprocess, sys, tempfile, time, urllib.request, urllib.parse, shutil, os, re, socket, threading, unicodedata, uuid, zipfile
 from pathlib import Path
 
 DEFAULT_SERVER = 'https://garlicsaves.com'
@@ -11,6 +11,20 @@ DEFAULT_SERVER = 'https://garlicsaves.com'
 # come from this environment variable instead.
 DEV_KEY_ENV = 'SAVEGARAGE_DEV_WORKER_KEY'
 NOWIN = 0x08000000 if os.name == 'nt' else 0
+
+
+def curl_env():
+    """Environment for packaged Linux curl calls: restore the pre-bundle LD_LIBRARY_PATH so system curl does not
+    pick up an older OpenSSL bundled inside PyInstaller's _internal directory. Returns None when unchanged."""
+    if sys.platform != 'linux' or not getattr(sys, 'frozen', False):
+        return None
+    env = dict(os.environ)
+    orig = env.get('LD_LIBRARY_PATH_ORIG')
+    if orig:
+        env['LD_LIBRARY_PATH'] = orig
+    else:
+        env.pop('LD_LIBRARY_PATH', None)
+    return env
 # GarlicSaves takes at most so many jobs a minute from each worker key. A rate limit that comes without a Retry-After is
 # taken to last this many seconds.
 RATE_WINDOW = 60
@@ -490,7 +504,7 @@ class Garlic:
         cmd += args
         try:
             r = subprocess.run(cmd, input=''.join(c + '\n' for c in conf).encode('utf-8'), capture_output=True,
-                               timeout=timeout + 5, creationflags=NOWIN)
+                               timeout=timeout + 5, creationflags=NOWIN, env=curl_env())
         except subprocess.TimeoutExpired:
             raise NetworkError('network: no answer in %g s' % timeout) from None
         if r.returncode != 0:
@@ -676,7 +690,7 @@ class Garlic:
             cmd = [self.curl, '-sS', '-m', '10', '-o', os.devnull, '-w', '%{http_code}']
             if self.proxy:
                 cmd += ['-x', self.proxy]
-            r = subprocess.run(cmd + [self.server + '/api/v1/stats'], stdin=subprocess.DEVNULL, capture_output=True, timeout=15, creationflags=NOWIN)
+            r = subprocess.run(cmd + [self.server + '/api/v1/stats'], stdin=subprocess.DEVNULL, capture_output=True, timeout=15, creationflags=NOWIN, env=curl_env())
             code = r.stdout.strip()
             if code == b'200':
                 return True

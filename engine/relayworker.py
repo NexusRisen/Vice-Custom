@@ -92,7 +92,7 @@ class RelayWorker:
                '-H', 'X-SG-Ver: ' + (self.version or '')[:16], '--data-binary', '@-',
                '-D', '-', '-o', '-', '-w', r'\n%{http_code}', self.url]
         try:
-            r = subprocess.run(cmd, input=body, capture_output=True, timeout=timeout + 10, creationflags=NOWIN)
+            r = subprocess.run(cmd, input=body, capture_output=True, timeout=timeout + 10, creationflags=NOWIN, env=garlic.curl_env())
         except (subprocess.SubprocessError, OSError) as e:
             raise garlic.NetworkError('relay: ' + type(e).__name__)
         if r.returncode != 0:
@@ -282,7 +282,7 @@ class RelayCrypto:
         cmd = [self.curl, '-q', '-sS', '-m', str(self.STATUS_TIMEOUT), '--connect-timeout', str(self.STATUS_TIMEOUT),
                '-H', 'Accept: application/json', '-o', '-', '-w', r'\n%{http_code}', self.status_url()]
         try:
-            r = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, timeout=self.STATUS_TIMEOUT + 5, creationflags=NOWIN)
+            r = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, timeout=self.STATUS_TIMEOUT + 5, creationflags=NOWIN, env=garlic.curl_env())
         except (subprocess.SubprocessError, OSError):
             return None
         out, _, code = r.stdout.rpartition(b'\n')
@@ -477,10 +477,11 @@ def retry_after(value):
 def run_stoppable(cmd, stdin, timeout, stop=None):
     """subprocess.run(cmd) with stdin, its output captured, ended at `timeout` seconds (subprocess.TimeoutExpired) or as
     soon as stop is set (the process is killed, garlic.Cancelled). Returns (stdout, stderr, return code)."""
+    env = garlic.curl_env()
     if stop is None:
-        r = subprocess.run(cmd, input=stdin, capture_output=True, timeout=timeout, creationflags=NOWIN)
+        r = subprocess.run(cmd, input=stdin, capture_output=True, timeout=timeout, creationflags=NOWIN, env=env)
         return r.stdout, r.stderr, r.returncode
-    p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=NOWIN)
+    p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=NOWIN, env=env)
     box = {}
 
     def talk():

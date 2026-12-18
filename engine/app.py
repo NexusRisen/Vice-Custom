@@ -3290,7 +3290,7 @@ def local_edit_files():
             except (OSError, ValueError):
                 saved = None
             entries.append({'id': f.parents[1].name, 'name': f.name, 'modified': int(f.stat().st_mtime),
-                            'platform': source if source in ('ps5', 'xbox', 'victory', 'whiplash') else None, 'savedAt': saved,
+                            'platform': source if source in ('ps5', 'xbox', 'victory', 'whiplash', 'vodka') else None, 'savedAt': saved,
                             'encrypted': (f.parents[1] / ENC_DIR / 'info.json').is_file()})
     return sorted(entries, key=lambda e: e['modified'], reverse=True)
 
@@ -4780,10 +4780,10 @@ def xbox_zip(data):
 import platforms
 
 PLATFORM_KEEP = 12
-PLATFORM_TARGETS = ('xbox', 'victory', 'whiplash', 'ps5-file', 'ps5-container')
+PLATFORM_TARGETS = ('xbox', 'victory', 'whiplash', 'vodka', 'ps5-file', 'ps5-container')
 PLATFORM_MODES = {'xbox': ('blobs',), 'victory': ('profile', 'alone', 'folder'), 'whiplash': ('backup', 'folder'),
-                  'ps5-file': ('file',), 'ps5-container': ('container',)}
-PLATFORM_NAMES = {'ps5': 'PS5', 'xbox': 'Xbox Series', 'victory': 'VIctory', 'whiplash': 'Whiplash'}
+                  'vodka': ('backup', 'folder'), 'ps5-file': ('file',), 'ps5-container': ('container',)}
+PLATFORM_NAMES = {'ps5': 'PS5', 'xbox': 'Xbox Series', 'victory': 'VIctory', 'whiplash': 'Whiplash', 'vodka': 'VODKA'}
 PLATFORM_README = {
     'victory': '''GTA VI story save for VIctory, made by Vice Custom {version}: {what}.
 
@@ -4820,6 +4820,16 @@ This is your backup of the game's 7952987A folder with that one save changed: {k
 4. Start the game and load the save. To go back, delete the new folder and give the old one its name again.
 
 A build with VIctory's F1 > IMPORT SAVE can import this zip instead: put it in the Saves folder beside the game.
+''',
+    'vodka': '''GTA VI story save for VODKA, made by Vice Custom {version}: {what}.
+
+EXPERIMENTAL: NOT TESTED ON VODKA YET.
+
+This is your backup of VODKA's 7952987A folder with that one save changed: {keeps}
+1. Close VODKA / GTA VI.
+2. Open %APPDATA%\\app.skuza.vodka\\data and rename the 7952987A folder (to 7952987A-before, for example) so you keep a backup.
+3. Extract the 7952987A folder from this zip into %APPDATA%\\app.skuza.vodka\\data.
+4. Start VODKA and load the save. To go back, delete the new folder and rename 7952987A-before back to 7952987A.
 ''',
     'xbox': '''GTA VI story save in the Xbox Series format, made by Vice Custom {version}: {what}.
 
@@ -5033,10 +5043,11 @@ def platform_export(body):
         keys = xbox_keys()
         if keys is None:
             raise Fail('xbox_keys_missing')
-        profile, _ = platform_base(body, src) if target in ('victory', 'whiplash') else (None, None)
+        profile, _ = platform_base(body, src) if target in ('victory', 'whiplash', 'vodka') else (None, None)
         if mode is None:
             mode = {'xbox': 'blobs', 'ps5-container': 'container', 'victory': 'profile' if profile is not None else None,
-                    'whiplash': 'backup' if profile is not None else 'folder'}[target]
+                    'whiplash': 'backup' if profile is not None else 'folder',
+                    'vodka': 'backup' if profile is not None else 'folder'}[target]
             if mode is None:
                 raise Fail('platform_need_profile')
         if mode in ('profile', 'backup') and profile is None:
@@ -5051,7 +5062,7 @@ def platform_export(body):
         asav = platforms.make_asav(jsav, keys, dest, version, container=container, original=jsav if unchanged else None,
                                    template=template, title=src['title'],
                                    percent=platform_percent(jsav) if container is None and template is None else None)
-        fresh = target in ('victory', 'whiplash') and not (unchanged and dest == src['slot'])
+        fresh = target in ('victory', 'whiplash', 'vodka') and not (unchanged and dest == src['slot'])
         if fresh:          # 1.52.0: an edited save dated now, so the game lists it as the newest (platforms.newest)
             asav = platforms.newest(asav, jsav, keys)
         h = xboxsave.parse_header(asav)
@@ -5075,6 +5086,11 @@ def platform_export(body):
             readme = PLATFORM_README['victory'].format(version=VERSION, what=what, keeps=keeps)
             data, summary = platforms.victory_import(asav, dest, jsav, keys, profile if mode == 'profile' else None, readme)
             name = 'Vice Custom - %s for VIctory.zip' % dest
+        elif target == 'vodka':
+            readme = PLATFORM_README['vodka'].format(version=VERSION, what=what,
+                                                     keeps='every other save, your profile and storage stay as they were in it.')
+            data, summary = platforms.whiplash_backup(asav, dest, jsav, keys, profile, readme)
+            name = 'Vice Custom - %s for VODKA.zip' % dest
         else:
             readme = PLATFORM_README['whiplash'].format(version=VERSION, what=what,
                                                          keeps='every other save, your profile and storage stay as they were in it.')
@@ -6372,8 +6388,9 @@ class H(BaseHTTPRequestHandler):
                             keys = body.get('keys') if 'keys' in body else [body.get('key')]
                             if not isinstance(keys, list) or not 1 <= len(keys) <= vehicleshare.MAX_CARS:
                                 raise _fl.FeatureError('bad_request')
-                            cars = [vehicleshare.export(b, k) for k in keys]
-                        out = {'cars': cars, 'experimental': True, 'tested': vehicleshare.TESTED,
+                            cars = [vehicleshare.export(b, k, storage=True) for k in keys]
+                        out = {'cars': cars, 'experimental': True,
+                               'tested': vehicleshare.TESTED and all(c.get('spot') is not None for c in cars),
                                'file': vehicleshare.build_file([dict(c['car'], label=c['label']) for c in cars]),
                                'fileExt': vehicleshare.FILE_EXT}
                         return self._send(200, out)

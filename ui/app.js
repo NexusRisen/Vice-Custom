@@ -441,7 +441,7 @@
     platform_bad_zip: 'Vice Custom won’t open this zip: it holds a link, an encrypted file or a name that could leave its folder.',
     platform_jsav_name: 'The name of this decrypted save doesn’t say which save it is. Rename it memory.dat or a SARC name, such as SARC0001, then open it again.',
     platform_json_only: 'This is save data as text. Open the decrypted save file instead.',
-    platform_not_a_profile: 'That holds no saves of VIctory or Whiplash. Choose the zip that F1, then EXPORT SAVE makes, or the game’s 7952987A folder or a zip of it.',
+    platform_not_a_profile: 'That holds no saves of VIctory, Whiplash or VODKA. Choose the zip that F1, then EXPORT SAVE makes, or the game’s 7952987A folder or a zip of it.',
     platform_need_profile: 'VIctory’s import replaces all your saves, so it needs the zip of them. Choose your zip, or choose This save only.',
     platform_bad_slot: 'Choose the slot of a story save.',
     xbox_keys_missing: 'This needs the key file. Set it up first.',
@@ -1780,7 +1780,7 @@
         <div class="local-recent" data-local-recent><p class="loading" role="status">Reading the saves on this computer…</p></div>
         <div class="file-pick"><span class="porthole" aria-hidden="true">${ic('pc')}</span>
           <div class="fp-text"><strong>Open a save file</strong>
-            <p class="note">A decrypted PS5 save, such as memory.dat or SARC0001, or a save from an Xbox, VIctory or Whiplash: a file, a folder or a zip, of up to ${nf.format(Math.round(platMax() / 1048576))} MB.</p></div>
+            <p class="note">A decrypted PS5 save, such as memory.dat or SARC0001, or a save from an Xbox, VIctory, Whiplash or VODKA: a file, a folder or a zip, of up to ${nf.format(Math.round(platMax() / 1048576))} MB.</p></div>
           <div class="row fp-acts"><label class="btn small file-btn">${ic('upload')}<span>Choose a file</span><input type="file" data-local-open ${busy}></label>
             <label class="btn small file-btn">${ic('upload')}<span>Choose a folder</span><input type="file" webkitdirectory data-local-folder ${busy}></label></div>
           <p class="vh" role="status" data-plat-live></p></div>
@@ -1795,7 +1795,7 @@
   const localFold = () => onThisComputer() ? `<details class="other-save" data-keep="localPick" ${S.keep.localPick ? 'open' : ''}><summary>${ic('chevron-down')}Open a save on this computer</summary>${openLocal(false)}</details>` : '';
   // the picker, also as a plain button beside the step's main action (1.53.0): under 1.52.0's fold alone, players didn't
   // find where to open a VIctory, Xbox or Whiplash save any more. It opens the fold and brings it into view.
-  const localButton = () => onThisComputer() ? `<button type="button" class="btn" data-act="open-local-pick" aria-describedby="olp-d">${ic('pc')}Open a save on this computer</button><span class="note olp-d" id="olp-d">A VIctory, Xbox or Whiplash save, a decrypted file, or an earlier download.</span>` : '';
+  const localButton = () => onThisComputer() ? `<button type="button" class="btn" data-act="open-local-pick" aria-describedby="olp-d">${ic('pc')}Open a save on this computer</button><span class="note olp-d" id="olp-d">A VIctory, Whiplash, VODKA or Xbox save, a decrypted file, or an earlier download.</span>` : '';
   // an edited file waiting for a download of its PS5 to go back in (Send to PS5, with no download open)
   const returnNote = () => `<div class="callout info return-note"><span><span>${slotLabel(returnFile.name)}</span>: <span>${S.state?.console ? 'Your save is ready to send to your PS5. Download from it below, or open an earlier download, then choose the save your file replaces.' : 'Your save is ready to send to your PS5. Find your PS5 below: a recent download from it that wasn’t sent back opens by itself.'}</span></span>
       <button class="link" type="button" data-act="return-cancel">Cancel</button></div>${journey('pick', otherPlatform(returnFrom) ? returnFrom : 'ps5', true)}`;
@@ -1911,14 +1911,14 @@
   // from the player's own cloud storage, downloaded with a read-only tool Save Garage links to and never runs. Xbox cloud
   // storage refuses uploads from other apps, so the only way back onto an Xbox is the experimental Xbox cloud transfer
   // (pull request #120), which works only where SGPlatformChoice.isSupported(): Windows, on the PC itself.
-  const PLAT = {ps5: 'PS5', xbox: 'Xbox Series', victory: 'VIctory', whiplash: 'Whiplash'};
-  const XBOX_FORMAT = ['xbox', 'victory', 'whiplash'];
+  const PLAT = {ps5: 'PS5', xbox: 'Xbox Series', victory: 'VIctory', whiplash: 'Whiplash', vodka: 'VODKA'};
+  const XBOX_FORMAT = ['xbox', 'victory', 'whiplash', 'vodka'];
   const XBOX_TOOL = 'https://github.com/ardax12/xbox-cloud-save-downloader';
   const KEYS_REPO = 'https://github.com/alfizari/GTA-6-Save-decrypt';
   const STORY_SLOTS = [...Array.from({length: 15}, (_, i) => 'SARC' + String(i).padStart(4, '0')), 'SARC0015'];
   const otherPlatform = p => !!p && p !== 'ps5';
   // a platform's name as a tag the translation leaves alone: a console, or a computer for the PC builds
-  const platTag = p => `<span class="plat-tag" data-no-i18n>${ic(p === 'victory' || p === 'whiplash' ? 'pc' : 'console')}${esc(PLAT[p] || p)}</span>`;
+  const platTag = p => `<span class="plat-tag" data-no-i18n>${ic(p === 'victory' || p === 'whiplash' || p === 'vodka' ? 'pc' : 'console')}${esc(PLAT[p] || p)}</span>`;
   // a story slot as the game numbers it: SARC0015 is the Autosave on every platform
   const slotText = slot => slot === 'SARC0015' ? 'Autosave' : /^SARC[0-9]{4}$/.test(slot || '') ? slotLabel(slot) : '';
   // what went wrong, in the page's words; a slot gone from the open download reads as what's open having changed
@@ -1926,7 +1926,7 @@
   function kindText(kind, platform) {
     return {jsav: 'A decrypted PS5 save', slayer: 'A PS5 save container', 'xbox-zip': 'Xbox save files', backup: 'A backup of the game’s 7952987A folder',
       'ps5-zip': 'A PS5 save folder', download: 'A save of a download from your PS5',
-      profile: platform === 'whiplash' ? 'A zip of Whiplash saves' : 'A zip of VIctory saves',
+      profile: platform === 'whiplash' ? 'A zip of Whiplash saves' : platform === 'vodka' ? 'A zip of VODKA saves' : 'A zip of VIctory saves',
       asav: platform === 'ps5' ? 'A PS5 save container' : platform === 'xbox' ? 'An Xbox save file' : 'A save file of a slot folder'}[kind] || 'Save files';
   }
   // the way back onto an Xbox, as it is for this page: on Windows (on the PC itself) the experimental Xbox cloud transfer,
@@ -2174,7 +2174,9 @@
                           ['alone', 'This save only', 'VIctory replaces all your saves with it.'],
                           ['folder', 'Only its slot folder', BY_HAND]],
                 whiplash: [['backup', 'Your backup, with this save in it', 'Everything else in the backup stays as it is.'],
-                           ['folder', 'Only its slot folder', BY_HAND]]};
+                           ['folder', 'Only its slot folder', BY_HAND]],
+                vodka: [['backup', 'Your VODKA 7952987A backup, with this save in it', 'Everything else in your 7952987A folder stays as it is.'],
+                        ['folder', 'Only its slot folder', BY_HAND]]};
   const platHow = P => (HOWS[P.dest] || []).some(([k]) => k === P.how) ? P.how : (HOWS[P.dest] || [[null]])[0][0];
   const platTarget = dest => dest === 'ps5' ? 'ps5-container' : dest;      // what /api/platform/export calls it
   function destBody(where) {
@@ -2234,6 +2236,7 @@
       ${how === 'alone' ? '<div class="callout">VIctory’s import replaces all your saves with what the zip holds. Use this only if you have no other saves on VIctory.</div>' : ''}
       ${slotPick}<ol class="how plat-steps">${steps.map(x => `<li><strong>${x}</strong></li>`).join('')}</ol>
       ${dest === 'whiplash' ? '<p class="note">Whiplash has no published way to import a save, so these are the steps by hand. A Whiplash build with F1, then IMPORT SAVE, takes the VIctory zip instead: choose VIctory above.</p>' : ''}
+      ${dest === 'vodka' ? '<p class="note">VODKA stores its saves in <code data-no-i18n>%APPDATA%\\app.skuza.vodka\\data\\7952987A</code>. Close VODKA before replacing or merging the <code>7952987A</code> folder, and keep a copy of your original folder first.</p>' : ''}
       ${unsaved}${keys}<div class="row">${go(how === 'folder' ? 'Download the folder' : dest === 'victory' ? 'Download the import zip' : 'Download the backup')}</div>${err}${done}`;
   }
   // what a download holds, with a link to get it again (a browser may hold back a download a page starts by itself)
@@ -2288,7 +2291,7 @@
     platBaseFile(where, got.zip, got.name);
   }
   // a save of the PS5 download, to play on an Xbox, VIctory or Whiplash
-  const downloadOut = () => `<details class="other-save plat-from-ps5" data-keep="platOut" ${S.keep.platOut ? 'open' : ''}><summary>${ic('chevron-down')}Use this save on an Xbox, VIctory or Whiplash</summary>
+  const downloadOut = () => `<details class="other-save plat-from-ps5" data-keep="platOut" ${S.keep.platOut ? 'open' : ''}><summary>${ic('chevron-down')}Use this save on an Xbox, VIctory, Whiplash or VODKA</summary>
       <section class="panel local-file plat-panel" aria-labelledby="po-h"><div class="lf-head"><h2 class="h3" id="po-h">Use this save on another platform</h2>${riskTag('platform')}</div>
         <p class="detail">Vice Custom writes this save for another platform, as it is saved here. Your PS5 and this download stay as they are.</p>
         <fieldset class="plat-dest"><legend>Where you’ll play it</legend><div class="plat-picks">${XBOX_FORMAT.map(d => destPick('download', d, platState('download').dest)).join('')}</div></fieldset>
@@ -10263,7 +10266,7 @@
   // the picks: cars to add (add), properties to give (give), plate and upgrade edits on parked cars by record id
   const GA_UP_LABELS = {turbo: 'Turbo', transmission: 'Transmission', nitrous: 'Nitrous'};
   const GA_UP_DETAIL = {turbo: 'Forced induction for stronger acceleration', transmission: 'Upgraded gearbox for quicker shifts', nitrous: 'Nitrous oxide boost system'};
-  const gaDraft = file => { const d = draftOf(file), g = d.garage || (d.garage = {add: {}, give: {}, plates: {}, upgrades: {}, remove: {}, replace: {}, untag: {}, untrack: {}, trunks: {}, stance: {}, fuel: {}, condition: {}, radios: {}, fleet: {}, moves: [], specs: {}, exp: false, seq: 0}); g.plates ||= {}; g.upgrades ||= {}; g.remove ||= {}; g.replace ||= {}; g.untag ||= {}; g.untrack ||= {}; g.trunks ||= {}; g.stance ||= {}; g.fuel ||= {}; g.condition ||= {}; g.radios ||= {}; g.fleet ||= {}; g.mods ||= {}; g.swaps ||= {}; g.sirens ||= {}; g.owners ||= {}; g.shared ||= {}; g.moves ||= []; return g; };
+  const gaDraft = file => { const d = draftOf(file), g = d.garage || (d.garage = {add: {}, give: {}, plates: {}, upgrades: {}, remove: {}, replace: {}, untag: {}, untrack: {}, trunks: {}, stance: {}, fuel: {}, condition: {}, radios: {}, fleet: {}, bulletproof: {}, moves: [], specs: {}, exp: false, seq: 0}); g.plates ||= {}; g.upgrades ||= {}; g.remove ||= {}; g.replace ||= {}; g.untag ||= {}; g.untrack ||= {}; g.trunks ||= {}; g.stance ||= {}; g.fuel ||= {}; g.condition ||= {}; g.radios ||= {}; g.fleet ||= {}; g.bulletproof ||= {}; g.mods ||= {}; g.swaps ||= {}; g.sirens ||= {}; g.owners ||= {}; g.shared ||= {}; g.moves ||= []; return g; };
   const gaUpCount = u => Object.values(u || {}).reduce((n, list) => n + (Array.isArray(list) ? list.length : 0), 0);
   // a roof light bar pick (garage.py LIGHTS AND SIREN): {bar: 8 hex digits, or null for none}; a character (OWNERS)
   // a LIGHTS AND SIREN choice (garage.py): any of bar (hex or null), livery and lights (hex), sound (true)
@@ -10278,7 +10281,7 @@
   const gaOwnerOk = x => x === 'jason' || x === 'lucia' ? x : '';
   const gaOwnerLabel = x => x === 'jason' ? 'Jason' : x === 'lucia' ? 'Lucia' : 'Shared';
   const gaFleetCount = fl => !fl || typeof fl !== 'object' ? 0 : ['repairAll', 'refuelAll', 'cleanAll', 'biggerTrunkAll'].filter(k => fl[k] === true).length + (fl.radioAll != null ? 1 : 0);
-  const gaCount = g => Object.keys(g?.add || {}).length + Object.keys(g?.give || {}).length + Object.keys(g?.plates || {}).length + gaUpCount(g?.upgrades) + Object.keys(g?.remove || {}).length + Object.keys(g?.replace || {}).length + Object.keys(g?.untag || {}).length + Object.keys(g?.untrack || {}).length + (g?.tracker ? 1 : 0) + Object.keys(g?.mods || {}).length + Object.keys(g?.swaps || {}).length + Object.keys(g?.sirens || {}).length + Object.keys(g?.owners || {}).length + Object.keys(g?.shared || {}).length + (g?.moves || []).length + Object.keys(g?.specs || {}).length + Object.keys(g?.trunks || {}).length + Object.keys(g?.stance || {}).length + Object.keys(g?.fuel || {}).length + Object.keys(g?.condition || {}).length + Object.keys(g?.radios || {}).length + gaFleetCount(g?.fleet);
+  const gaCount = g => Object.keys(g?.add || {}).length + Object.keys(g?.give || {}).length + Object.keys(g?.plates || {}).length + gaUpCount(g?.upgrades) + Object.keys(g?.remove || {}).length + Object.keys(g?.replace || {}).length + Object.keys(g?.untag || {}).length + Object.keys(g?.untrack || {}).length + (g?.tracker ? 1 : 0) + Object.keys(g?.mods || {}).length + Object.keys(g?.swaps || {}).length + Object.keys(g?.sirens || {}).length + Object.keys(g?.owners || {}).length + Object.keys(g?.shared || {}).length + (g?.moves || []).length + Object.keys(g?.specs || {}).length + Object.keys(g?.trunks || {}).length + Object.keys(g?.stance || {}).length + Object.keys(g?.fuel || {}).length + Object.keys(g?.condition || {}).length + Object.keys(g?.radios || {}).length + Object.keys(g?.bulletproof || {}).length + gaFleetCount(g?.fleet);
   // a pick's key: its spot (one car a spot), its edition car, or a car copied without a spot; uid keeps a pick's place and
   // its controls' ids while its spot changes
   const gaKey = a => a.edition ? 'e:' + a.model : a.spot ? 's:' + a.spot : 'a:' + a.model + ':' + a.uid;
@@ -10286,8 +10289,8 @@
   // a garage edit (saved earlier, or copied from another save) into a draft's picks. A copy has no spots: its cars wait for
   // the first free spot, and copying the same edit again adds no more of them
   function gaMerge(d, e, sameSave = false) {
-    const g = d.garage || (d.garage = {add: {}, give: {}, plates: {}, upgrades: {}, remove: {}, replace: {}, untag: {}, untrack: {}, trunks: {}, stance: {}, fuel: {}, condition: {}, radios: {}, fleet: {}, moves: [], specs: {}, exp: false, seq: 0}), had = {}, got = {};
-    g.plates ||= {}; g.upgrades ||= {}; g.remove ||= {}; g.replace ||= {}; g.untag ||= {}; g.untrack ||= {}; g.trunks ||= {}; g.stance ||= {}; g.fuel ||= {}; g.condition ||= {}; g.radios ||= {}; g.fleet ||= {}; g.mods ||= {}; g.swaps ||= {}; g.sirens ||= {}; g.owners ||= {}; g.shared ||= {}; g.moves ||= []; g.specs ||= {};
+    const g = d.garage || (d.garage = {add: {}, give: {}, plates: {}, upgrades: {}, remove: {}, replace: {}, untag: {}, untrack: {}, trunks: {}, stance: {}, fuel: {}, condition: {}, radios: {}, fleet: {}, bulletproof: {}, moves: [], specs: {}, exp: false, seq: 0}), had = {}, got = {};
+    g.plates ||= {}; g.upgrades ||= {}; g.remove ||= {}; g.replace ||= {}; g.untag ||= {}; g.untrack ||= {}; g.trunks ||= {}; g.stance ||= {}; g.fuel ||= {}; g.condition ||= {}; g.radios ||= {}; g.fleet ||= {}; g.bulletproof ||= {}; g.mods ||= {}; g.swaps ||= {}; g.sirens ||= {}; g.owners ||= {}; g.shared ||= {}; g.moves ||= []; g.specs ||= {};
     // These targets belong to the original save. Restore them when reopening that save only.
     if (sameSave) {
       // shared cars (vehicleshare.py): their spot or the car they replace is this save's; the engine checks the car again
@@ -10307,6 +10310,7 @@
       // a parked car on or off its police spec (garage.py POLICE SPEC, #155)
       for (const x of e.specs || []) if (/^[0-9a-f]{8}$/.test(String(x?.key)) && typeof x.police === 'boolean') g.specs[x.key] = x.police;
       for (const tr of e.trunks || []) if (/^[0-9a-f]{16}$/i.test(String(tr?.guid || ''))) g.trunks[String(tr.guid).toLowerCase()] = structuredClone(tr);
+      for (const bp of e.bulletproof || []) if (/^[0-9a-f]{8}$/i.test(String(bp?.key || '')) && (typeof bp.on === 'boolean' || bp.on === 'stack')) g.bulletproof[String(bp.key).toLowerCase()] = bp.on;
     }
     for (const a of Object.values(g.add)) if (!a.edition && !a.spot) had[a.model] = (had[a.model] || 0) + 1;
     for (const a of e.add || []) {
@@ -10424,13 +10428,14 @@
     const fuel = Object.entries(g.fuel || {}).filter(([, pct]) => typeof pct === 'number' && pct >= 0 && pct <= 100).map(([key, pct]) => ({key, pct: Math.round(pct)}));
     const condition = Object.entries(g.condition || {}).map(([key, c]) => ({key, ...(c?.repair ? {repair: true} : {}), ...(c?.refuel ? {refuel: true} : {}), ...(c?.clean ? {clean: true} : {})})).filter(c => c.repair || c.refuel || c.clean);
     const radios = Object.entries(g.radios || {}).filter(([id, st]) => /^[0-9a-f]{16}$/.test(id) && /^[0-9a-f]{8}$/.test(String(st || ''))).map(([guid, station]) => ({guid, station}));
+    const bulletproof = Object.entries(g.bulletproof || {}).filter(([, on]) => typeof on === 'boolean' || on === 'stack').map(([key, on]) => ({key, on}));
     const fleet = {};
     for (const bk of ['repairAll', 'refuelAll', 'cleanAll', 'biggerTrunkAll']) if (g.fleet?.[bk] === true) fleet[bk] = true;
     if (typeof g.fleet?.radioAll === 'string' && /^[0-9a-f]{8}$/.test(g.fleet.radioAll)) fleet.radioAll = g.fleet.radioAll;
     // shared cars (vehicleshare.py): experimental, so the edit says so; a car to replace that another pick takes out is left
     const shared = Object.values(g.shared || {}).filter(x => x.spot || (x.replace && !g.remove?.[x.replace] && !g.replace?.[x.replace]))
       .map(x => ({car: x.car, ...(x.spot ? {spot: x.spot} : {replace: x.replace}), ...(x.plate ? {plate: x.plate} : {}), ...(x.name ? {name: [...x.name]} : {})}));
-    return {...(shared.length ? {shared, experimental: true} : {}), ...(specs.length ? {specs} : {}), ...(trunks.length ? {trunks} : {}), ...(stance.length ? {stance} : {}), ...(fuel.length ? {fuel} : {}), ...(condition.length ? {condition} : {}), ...(radios.length ? {radios} : {}), ...(Object.keys(fleet).length ? {fleet} : {}), ...(mods.length ? {mods} : {}), ...(partSwaps.length ? {partSwaps} : {}), ...(sirens.length ? {sirens} : {}), ...(owners.length ? {owners} : {}), ...(moves.length ? {moves} : {}), ...(add.length ? {add} : {}), ...(give.length ? {properties: {give}} : {}), ...(plates.length ? {plates} : {}),
+    return {...(shared.length ? {shared, experimental: true} : {}), ...(specs.length ? {specs} : {}), ...(trunks.length ? {trunks} : {}), ...(stance.length ? {stance} : {}), ...(fuel.length ? {fuel} : {}), ...(condition.length ? {condition} : {}), ...(radios.length ? {radios} : {}), ...(bulletproof.length ? {bulletproof, experimental: true} : {}), ...(Object.keys(fleet).length ? {fleet} : {}), ...(mods.length ? {mods} : {}), ...(partSwaps.length ? {partSwaps} : {}), ...(sirens.length ? {sirens} : {}), ...(owners.length ? {owners} : {}), ...(moves.length ? {moves} : {}), ...(add.length ? {add} : {}), ...(give.length ? {properties: {give}} : {}), ...(plates.length ? {plates} : {}),
             ...(upgrades.length ? {upgrades} : {}), ...(remove.length ? {remove} : {}), ...(replace.length ? {replace} : {}),
             ...(untag.length ? {untag} : {}), ...(untrack.length ? {untrack} : {}), ...(g.tracker ? {tracker: true} : {}), ...(g.exp ? {experimental: true} : {})};
   }
@@ -10448,6 +10453,7 @@
     (e.fuel || []).map(x => [x.key, x.pct]).sort(),
     (e.condition || []).map(x => [x.key, !!x.repair, !!x.refuel, !!x.clean]).sort(),
     (e.radios || []).map(x => [x.guid, x.station]).sort(),
+    (e.bulletproof || []).map(x => [x.key, x.on]).sort(),
     e.fleet ? [!!e.fleet.repairAll, !!e.fleet.refuelAll, !!e.fleet.cleanAll, !!e.fleet.biggerTrunkAll, e.fleet.radioAll || ''] : [],
     (e.trunks || []).map(t => [t.guid, t.size ?? -1, (t.slots || []).map(sl => [sl.slotIndex, sl.item, sl.qty || 1, (sl.contents || []).map(c => [c.item, c.qty || 1])])]).sort()]) : '';
   // the save's data, indexed once: the properties by id, the models by id with their search text, in list order
@@ -10865,7 +10871,7 @@
     share_tracker: 'This car carries a tracker. Vice Custom never writes trackers, so it can’t go in.',
     share_wrong_part: 'This car has a part Vice Custom knows only on other models. The code may be damaged, or made for another car.',
     share_foreign_row: 'This car carries something that isn’t a car part, such as a gun, a garment or another vehicle, so it can’t be added.',
-    share_not_parked: 'Only a car parked in a garage spot can be shared. Park it in a garage in the game first.',
+    share_not_parked: 'Park this vehicle in a garage in the game before sharing it.',
     // the list's own reason for an edition car in its edition garage (the engine says share_not_parked, detail exclusive)
     share_edition_spot: 'An edition car in its edition garage isn’t shared.',
     share_no_record: 'This car has no parts record yet. Park it in the game once, then share it.',
@@ -11114,7 +11120,7 @@
     const cars = G.vehicles || [], ok = cars.filter(v => v.shareable && v.key);
     const rows = cars.map(v => {
       const label = X.byId.get(v.model)?.label || v.label || v.model;
-      const where = v.spotId ? (() => { const o = plan.spots.get(v.spotId); return o ? `${gaPropText(o.garage.prop)}${o.garage.ambient ? ` · ${T('Parking')}` : ''} · ${T(`Spot ${o.index + 1}`)}` : ''; })() : gaLooseWhere(v);
+      const where = v.where !== 'storage' && v.spotId ? (() => { const o = plan.spots.get(v.spotId); return o ? `${gaPropText(o.garage.prop)}${o.garage.ambient ? ` · ${T('Parking')}` : ''} · ${T(`Spot ${o.index + 1}`)}` : ''; })() : gaLooseWhere(v);
       const why = v.shareWhy === 'share_not_parked' && v.where === 'exclusive' ? 'share_edition_spot' : v.shareWhy;
       return `<li class="${v.shareable ? '' : 'is-off'}"><span class="nm" data-no-i18n>${esc(label)}</span>${v.plate ? ` <span class="ga-mini-plate" data-no-i18n dir="ltr">${esc(v.plate)}</span>` : ''}${v.appName ? ` <span class="ga-mod-chip is-name" data-no-i18n>${esc(v.appName)}</span>` : ''}
         <span class="w3e-fine">${typeof where === 'string' ? esc(where) : where}</span>
@@ -11123,10 +11129,10 @@
     return `<div class="group vsh"><div class="section-head"><h3>Import a shared car</h3>${riskTag('share')}
         <p>Paste a short Showcase code (<code>VV-XXXX-XXXX</code>), a Creator Code (<code>VC-XXXX-XXXX</code>), a raw <code>SGV1-</code> code, or open a vehicle file (.sgvehicle.json). You see the car and what Vice Custom’s checks say about it in this save before anything changes. It goes in with its parts, upgrades, plate and phone-app name, under new identities of this save.</p></div>
       ${input}${err}${prev}${pending}</div>
-      <div class="group vsh"><div class="section-head"><h3>Share your cars</h3>${riskTag('share')}
-        <p>A code holds a parked car’s model and configuration, every part (paint, rims, body kit, roof, lights…), its upgrades and mod rows, its plate and its name in the phone app. Never your save’s own identities, trackers or what is in the trunk.</p></div>
+      <div class="group vsh"><div class="section-head"><h3>Share your cars</h3>${riskTag(ok.some(v => v.where === 'storage') ? 'experimental' : 'share')}
+        <p>Share a parked, personal or phone-list vehicle with its own parts record. The code includes its saved build, plate and phone name. It leaves out identifiers, trackers and cargo.</p></div>
       ${ok.length > 1 ? `<div class="row"><button type="button" class="btn small" data-act="vsh-all">${ic('download')}<span>${esc(`Download all ${nf.format(ok.length)} as one file`)}</span></button></div>` : ''}
-      ${cars.length && !ok.length ? `<p class="note">${esc(T('None of these cars can be shared yet: only a car parked in a garage spot, with a parts record, can.'))}</p>` : ''}
+      ${cars.length && !ok.length ? `<p class="note">${esc(T('None of these vehicles can be shared yet.'))}</p>` : ''}
       ${cars.length ? `<ul class="vsh-list vsh-mine">${rows}</ul>` : '<p class="note">This save has no vehicles yet.</p>'}</div>`;
   }
   async function onVsh(a, b) {
@@ -11936,7 +11942,7 @@
   function ga3CarCount(file, v) {
     if (!v) return 0;
     const g = gaDraft(file), k = v.key;
-    return gaCarStagedCount(file, v) + (k && g.untrack[k] ? 1 : 0) + (k && geChangedN(file, k) ? 1 : 0) + (k && Object.keys(g.stance?.[k] || {}).length ? 1 : 0) + (k && k in (g.fuel || {}) ? 1 : 0) + (k && g.condition?.[k] ? 1 : 0) + (v.guid && v.guid in (g.radios || {}) ? 1 : 0);
+    return gaCarStagedCount(file, v) + (k && g.untrack[k] ? 1 : 0) + (k && geChangedN(file, k) ? 1 : 0) + (k && Object.keys(g.stance?.[k] || {}).length ? 1 : 0) + (k && k in (g.fuel || {}) ? 1 : 0) + (k && g.condition?.[k] ? 1 : 0) + (k && k in (g.bulletproof || {}) ? 1 : 0) + (v.guid && v.guid in (g.radios || {}) ? 1 : 0);
   }
   // before and after, for every change waiting on a parked car
   function ga3Diff(file, v) {
@@ -11959,6 +11965,11 @@
     if (sk?.sound) row('<span>Siren sound part</span>', '<span>None</span>', '<span>Added</span>');
     if (id in (g.owners || {})) row('<span>Registered to</span>', `<span>${esc(gaOwnerLabel(gaOwnerOk(v.owner)))}</span>`, `<span>${esc(gaOwnerLabel(gaOwnerOk(g.owners[id])))}</span>`);
     if (k && g.untrack[k]) row('<span>Tracker</span>', '<span>In the car</span>', '<span>Taken out</span>');
+    if (k && k in (g.bulletproof || {})) {
+      const bp = g.bulletproof[k], was = v.protectionStacked ? 'All 5 grades' : (v.protection || []).join(', ') || 'None';
+      const now = bp === 'stack' ? 'All 5 grades (stacked)' : bp ? 'Glass, run-flat tyres, body' : 'Removed';
+      row('<span>Bulletproof</span>', `<span>${esc(was)}</span>`, `<span>${esc(now)}</span>`);
+    }
     const mvTo = v.spotId && gaMoveSim(file).final.get(v.spotId);  // garage.py MOVING CARS: moved, or swapped by a move
     if (mvTo) {
       const P = gaIndex(G).props, at = id => { const sp = (G.spots || []).find(x => x.id === id); return sp ? `${gaPropIn(P.get(sp.property))} <span>${esc(`Spot ${sp.index + 1}`)}</span>` : ''; };
@@ -12455,7 +12466,7 @@
         const metaChips = [ownerTag, plateTag, noRecTag].filter(Boolean).join('');
         const act = !rid ? ''
           : rm ? `<div class="ga-car-acts"><button class="btn small" data-act="ga-rmloose" data-rid="${esc(rid)}" aria-describedby="${lid}-n">${ic('restore')}Keep this car</button></div>`
-          : `<div class="ga-car-acts ga3-acts">${geBtn(v.key ? 'v:' + v.key : 'm:' + m.model, m.label || m.name)}<button class="btn small quiet ga-danger" data-act="ga-rmloose" data-rid="${esc(rid)}" data-ident="${esc(rid)}" aria-describedby="${lid}-n">${ic('trash')}Remove</button></div>`;
+          : `<div class="ga-car-acts ga3-acts">${geBtn(v.key ? 'v:' + v.key : 'm:' + m.model, m.label || m.name)}${v.shareable && v.key ? vshMenu(v.key, m.label || m.name) : ''}<button class="btn small quiet ga-danger" data-act="ga-rmloose" data-rid="${esc(rid)}" data-ident="${esc(rid)}" aria-describedby="${lid}-n">${ic('trash')}Remove</button></div>`;
         const warn = rm && v.tracked ? '<p class="ga-loose-warn">The game has a character driving this car. If you still use it, switch cars in the game first.</p>' : '';
         const subLine = m.class ? `<span class="ga-vcard-sub">${esc(gaClass(m.class))}</span>` : '';
         return `<li class="ga-vcard ga3-car is-loose${rm ? ' is-removing' : ''}">
@@ -12744,10 +12755,27 @@
         </select></label></div>
       <p class="ga-mod-note">The game registers each car in a garage to Jason, to Lucia or to both. Not tested on a PS5: what the game does when this is changed isn’t known yet.</p></div>`;
   }
+  function gaBulletproofCtl(file, v) {
+    if (!v?.key || !v?.protectionEdit || !gaExpOn(file)) return '';
+    const g = gaDraft(file), k = v.key, have = v.protection || [], stacked = !!v.protectionStacked;
+    const baseState = stacked ? 'stack' : have.length === 3 ? true : false;
+    const cur = k in (g.bulletproof || {}) ? g.bulletproof[k] : baseState;
+    const isOn = cur === true || cur === 'stack';
+    const isStack = cur === 'stack';
+    const statusText = stacked ? 'Stacked (5 parts) in save' : have.length ? `In save: ${have.join(', ')}` : 'None fitted';
+    return `<div class="ga-mod-sec"><div class="ga-mod-sec-head"><span class="ga-mod-sec-title">Make Bulletproof ${riskTag('experimental')}</span><span class="ga-mod-ro">${esc(statusText)}</span></div>
+      <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:6px 0;">
+        <label class="toggle" for="ga-bp-${esc(k)}"><input type="checkbox" role="switch" id="ga-bp-${esc(k)}" data-ga-bp="${esc(k)}" ${isOn ? 'checked' : ''}><span class="track" aria-hidden="true"></span> Bulletproof windows, run-flat tyres &amp; body</label>
+        ${isOn ? `<label class="toggle" for="ga-bps-${esc(k)}"><input type="checkbox" role="switch" id="ga-bps-${esc(k)}" data-ga-bp-stack="${esc(k)}" ${isStack ? 'checked' : ''}><span class="track" aria-hidden="true"></span> Stack both grades (5 parts)</label>` : ''}
+      </div>
+      <p class="ga-mod-note">Adds bulletproof glass, run-flat tyres, and body armour to this vehicle’s record (PS5-tested). Stacking fits all 5 armour parts for maximum strength; turning off removes all protection.</p></div>`;
+  }
   function gaCustomizePanel(file, v, o, sid) {
     const k = v.key ? esc(v.key) : '', g = gaDraft(file), secs = [];
     const upHtml = gaUpgradeCtl(file, v, sid);
     if (upHtml) secs.push(upHtml);
+    const bpHtml = gaBulletproofCtl(file, v);
+    if (bpHtml) secs.push(bpHtml);
     const ownerHtml = gaOwnerCtl(file, v);
     if (ownerHtml) secs.push(ownerHtml);
     const sirenHtml = gaSirenCtl(file, v);
@@ -13955,7 +13983,7 @@
     paint: ['respray_ext_trim1', 'respray_ext_bumper_f', 'respray_ext_bumper_r', 'respray_ext_bonnet', 'respray_ext_mirrors', 'respray_ext_roof', 'respray_ext_spoiler_body', 'respray_ext_bedliner', 'respray_eng_exh_tips', 'respray_int_stitching', 'respray_wheel_brake_caliper'],
     wheels: ['rims', 'wheel_rim_size', 'tyres', 'respray_wheel_brake_caliper'],
     body: ['livery', 'bumper_f', 'bumper_r', 'splitter', 'diffuser', 'spoiler', 'grille', 'bonnet', 'bonnet_catches', 'skirts', 'wing_l', 'wing_r', 'mirrors', 'body_kit', 'chassis', 'exhaust', 'truckbed_accessories', 'respray_ext_bedliner'],
-    lights: ['light_tint_front', 'exhaust_vfx'],
+    lights: ['light_tint_front', 'light_tint_rear', 'exhaust_vfx'],
     interior: ['roof', 'roof_attachments', 'aerials', 'respray_int_stitching', 'respray_ext_roof', 'respray_ext_trim1'],
     plate: ['plate_front_rear', 'plate_base', 'plate_position'],
     more: ['engine', 'transmission', 'boost', 'intakes', 'roof_attachments'],
@@ -15165,6 +15193,14 @@
     } else if (d.gaArmed !== undefined) {            // the call armed (garage.py ARMED BUILDS; experimental)
       const a = g.add[d.gaArmed];
       if (a) { if (el.checked && gaExpOn(s.file) && gaArmedOk(gaIndex(G), a)) a.armed = true; else delete a.armed; }
+    } else if (d.gaBp !== undefined || d.gaBpStack !== undefined) {
+      if (!gaExpOn(s.file)) return;
+      const k = d.gaBp ?? d.gaBpStack, v = (G.vehicles || []).find(x => x.key === k);
+      if (!v?.protectionEdit) return;
+      const have = v.protection || [], base = v.protectionStacked ? 'stack' : have.length === 3 ? true : false;
+      const next = d.gaBpStack !== undefined ? (el.checked ? 'stack' : true) : el.checked;
+      if (next === base && !(base === false && have.length > 0 && next === false)) delete g.bulletproof[k];
+      else g.bulletproof[k] = next;
     } else if (d.gaMove !== undefined) {             // a parked car into another spot (garage.py MOVING CARS)
       g.moves = (g.moves || []).filter(m => m.key !== d.gaMove);
       if (el.value) g.moves.push({key: d.gaMove, to: el.value});
@@ -15400,7 +15436,7 @@
       else if (a.edition && (G.editionCars || []).find(e => e.model === a.model)?.experimental) delete g.add[k];
     }
     for (const [spot, r] of Object.entries(g.replace || {})) { const m = X.byId.get(r.model); if (gaBare(m) || gaPickExp(X, r) || (m && m.tag === 'garage_unseen' && !m.special && !r.police)) delete g.replace[spot]; }
-    g.mods = {}; g.swaps = {}; g.stance = {}; g.sirens = {}; g.owners = {}; g.moves = [];
+    g.mods = {}; g.swaps = {}; g.stance = {}; g.sirens = {}; g.owners = {}; g.bulletproof = {}; g.moves = [];
     for (const [k, on] of Object.entries(g.specs || {})) if (on && !(G.vehicles || []).find(v => v.key === k)?.specTested) delete g.specs[k];
     gaExpSet(false);
     gaTidy(file);
@@ -15441,6 +15477,7 @@
     ...(g.fleet?.biggerTrunkAll ? [{label: 'Fleet: Bigger trunk', value: '', newValue: '10 slots (eligible cars)'}] : []),
     ...(g.fleet?.radioAll ? [{label: 'Fleet: Car radio (all cars)', value: '', newValue: (G.radioStations || []).find(x => x.id === g.fleet.radioAll)?.label || g.fleet.radioAll}] : []),
     ...Object.entries(g.swaps || {}).filter(([, m]) => m && Object.keys(m).length).map(([k, m]) => { const v = (G.vehicles || []).find(x => x.key === k); return {label: `Parts from other cars (experimental): ${v ? name(v.model) : k}`, value: '', newValue: `${Object.keys(m).length} slot${Object.keys(m).length === 1 ? '' : 's'}`}; }),
+    ...Object.entries(g.bulletproof || {}).map(([k, on]) => { const v = (G.vehicles || []).find(x => x.key === k); return {label: `Make Bulletproof (experimental): ${v ? name(v.model) : k}`, value: (v?.protection || []).join(', ') || 'none', newValue: on === 'stack' ? 'all 5 grades (stacked)' : on ? 'glass, run-flat tyres, body' : 'removed'}; }),
     ...Object.entries(g.owners || {}).map(([k, ow]) => { const v = (G.vehicles || []).find(x => x.key === k || gaLooseId(x) === k); return {label: `Registered to: ${v ? name(v.model) : k}`, value: gaOwnerLabel(v?.owner), newValue: gaOwnerLabel(ow)}; }),
     ...[...gaMoveSim(file).final].map(([from, to]) => { const v = (G.vehicles || []).find(x => x.spotId === from);
       return {label: `Vehicle moved (experimental): ${v ? name(v.model) : from}`, value: gaSpotWords(file, from), newValue: gaSpotWords(file, to)}; }),
@@ -19308,14 +19345,14 @@
     ['Switch to Xbox Series X|S mode', ['Console'], 'xbox series cloud switch console platform', {plat: 'xbox'}],
     ['Find my PS5', ['Connect'], 'connect console ip address network search', {view: 'connect'}],
     ['Type the PS5’s IP address instead', ['Connect'], 'ip address manual network connection status not found', {view: 'connect', open: 'ipFold'}],
-    ['Open a save on this computer', ['Download'], 'victory whiplash xbox pc file folder zip decrypted memory.dat sarc import local offline earlier downloads backup', {view: 'download', open: 'localPick', find: 'Open a save on this computer'}],
+    ['Open a save on this computer', ['Download'], 'victory whiplash vodka xbox pc file folder zip decrypted memory.dat sarc import local offline earlier downloads backup', {view: 'download', open: 'localPick', find: 'Open a save on this computer'}],
     ['Sign in & Save Backend', ['Sign in'], 'garlicsaves login account code sign out donor api key priority gsp', {view: 'signin'}],
     ['Secondary Failback & Local Exploited PS5 Worker', ['Sign in'], 'failback fallback backup provider local ps5 worker garlic-local-worker.elf lan jailbroken offline 9022 9023', {view: 'signin', find: 'Secondary Failback'}],
     ['Pair', ['Pair'], 'pairing vice custom pairing data transfer ps5', {view: 'pair'}],
     ['Allow Vice Custom through Windows Firewall', ['Pair'], 'firewall windows ports 1004 1005 1006 ce-112025-1 private network blocked python avast', {view: 'pair', find: 'Windows Firewall'}],
     ['Download save', ['Download'], 'download get save from ps5 power button', {view: 'download'}],
     ['Use an earlier download again if the saves on the PS5 look unchanged', ['Download', 'Advanced options'], 'reuse earlier download skip copying', {view: 'download', open: 'dlAdvanced'}],
-    ['Use this save on an Xbox, VIctory or Whiplash', [W_EDIT], 'export xbox victory whiplash convert pc other platform', {tab: 'overview', open: 'platOut', find: 'Use this save on an Xbox, VIctory or Whiplash'}],
+    ['Use this save on an Xbox, VIctory, Whiplash or VODKA', [W_EDIT], 'export xbox victory whiplash vodka convert pc other platform', {tab: 'overview', open: 'platOut', find: 'Use this save on an Xbox, VIctory, Whiplash or VODKA'}],
     ['Send back', ['Send back'], 'upload send to ps5 transfer return', {view: 'send'}],
     ['If sending fails', ['Send back'], 'ipv4 ipv6 replace without deleting overwrite stuck 0%', {view: 'send', open: 'sendAdvanced', find: 'If sending fails'}],
     ['Send to another account on this PS5', ['Send back'], 'other user account profile resign copy progress', {view: 'send', find: 'Send to another account on this PS5'}],
@@ -23125,7 +23162,7 @@
     if (el.dataset.gaSpot !== undefined || el.dataset.gaRecord !== undefined || el.dataset.gaPolice !== undefined || el.dataset.gaGive !== undefined || el.dataset.gaExp !== undefined
         || el.dataset.gaSeen !== undefined || el.dataset.gaUp !== undefined || el.dataset.gaTracker !== undefined || el.dataset.gaSirenBar !== undefined || el.dataset.gaSirenLivery !== undefined
         || el.dataset.gaSirenLights !== undefined || el.dataset.gaSirenSound !== undefined || el.dataset.gaOwner !== undefined || el.dataset.gaPickOwner !== undefined
-        || el.dataset.gaCall !== undefined || el.dataset.gaCallSlot !== undefined || el.dataset.gaArmed !== undefined || el.dataset.gaMove !== undefined || el.dataset.gaPspec !== undefined) onGarage(el);
+        || el.dataset.gaCall !== undefined || el.dataset.gaCallSlot !== undefined || el.dataset.gaArmed !== undefined || el.dataset.gaMove !== undefined || el.dataset.gaPspec !== undefined || el.dataset.gaBp !== undefined || el.dataset.gaBpStack !== undefined) onGarage(el);
     if (el.dataset.stacks && el.type === 'checkbox') onStacks(el);
     if (el.dataset.pendingFrom) onPendingFrom(el);
     if (el.dataset.edit && el.type === 'checkbox') onEdit(el);

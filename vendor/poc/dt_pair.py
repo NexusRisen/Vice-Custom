@@ -139,6 +139,20 @@ def choose_local_ipv4(ps5_ip):
     return choose_bind_ip(local_candidates(), ps5_ip, routed)
 
 
+def _recv_discovery(sock, default_ip, pinned):
+    if hasattr(sock, "recvmsg") and hasattr(socket, "IP_PKTINFO"):
+        pkt, anc, _, addr = sock.recvmsg(4096, 1024)
+        if not pinned:
+            for lvl, ctype, cdata in anc:
+                if lvl == socket.IPPROTO_IP and ctype == socket.IP_PKTINFO and len(cdata) >= 12:
+                    dst = socket.inet_ntoa(cdata[8:12])
+                    if dst and not dst.startswith(("0.", "127.", "255.")):
+                        return pkt, addr, dst
+        return pkt, addr, default_ip
+    pkt, addr = sock.recvfrom(4096)
+    return pkt, addr, default_ip
+
+
 def discovery_reply(command, bind_ip, system_version, command_port):
     common = (
         b"HTTP/1.1 200 Ok\n"
@@ -270,9 +284,13 @@ def pair(options, discovery_port=1006, command_port=1004, bind_ip=None):
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as discovery, \
          socket.socket(socket.AF_INET, socket.SOCK_STREAM) as command:
         discovery.bind(("0.0.0.0", discovery_port))
-        # macOS lets a normal user bind ports below 1024 only on the wildcard
-        # address. The accept loop below already drops non-PS5 peers.
-        command.bind(("0.0.0.0" if sys.platform == "darwin" else bind_ip, command_port))
+        if hasattr(socket, "IP_PKTINFO"):
+            try:
+                discovery.setsockopt(socket.IPPROTO_IP, socket.IP_PKTINFO, 1)
+            except OSError:
+                pass
+        # Listen on all interfaces unless bindIp is pinned; accept loop below drops non-PS5 peers.
+        command.bind((bind_ip if options.get("bindIp") else "0.0.0.0", command_port))
         command.listen(1)
         drop_privileges_from_environment()
         emit("status", message="Pairing listener ready. Select Vice Custom Pairing on the PS5.")
@@ -287,10 +305,10 @@ def pair(options, discovery_port=1006, command_port=1004, bind_ip=None):
             )
             for ready in readable:
                 if ready is discovery:
-                    packet, address = discovery.recvfrom(4096)
+                    packet, address, reply_ip = _recv_discovery(discovery, bind_ip, options.get("bindIp"))
                     if address[0] != ps5_ip:
                         continue
-                    reply = discovery_reply(packet.split(b" ", 1)[0], bind_ip, system_version, command_port)
+                    reply = discovery_reply(packet.split(b" ", 1)[0], reply_ip, system_version, command_port)
                     if reply is not None:
                         discovery.sendto(reply, address)
                 else:

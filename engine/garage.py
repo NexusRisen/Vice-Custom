@@ -1795,6 +1795,14 @@ def _drop_plate_words(raw):
     return record_drop_words(raw, gpl.PLATE_TEXT_WORDS)
 
 
+def _vehicle_key_counts(v):
+    refs = Counter()
+    for inv in v['invs']:
+        obj = (inv.get(K_VEH) or {}) if isinstance(inv, dict) else {}
+        refs.update(x & M32 for x in (obj.get(V_KEY) or {}).get('$data', []) if isinstance(x, int) and x & M32)
+    return refs
+
+
 def _plates(v, recs):
     """{row GUID: {key, index, plate, why, offset, old}} for every vehicle of inventory 0: the plate the save holds for
     a car parked in a garage spot (plate: its text, or None), and why it can't be changed (why: None when it can). why:
@@ -1810,10 +1818,7 @@ def _plates(v, recs):
     for i, rec in enumerate(recs):
         if isinstance(rec, dict) and isinstance(rec.get(K_REC_ID), int):
             by_id.setdefault(rec[K_REC_ID] & M32, []).append(i)
-    refs = Counter()
-    for inv in v['invs']:
-        obj = (inv.get(K_VEH) or {}) if isinstance(inv, dict) else {}
-        refs.update(x & M32 for x in (obj.get(V_KEY) or {}).get('$data', []) if isinstance(x, int) and x & M32)
+    refs = _vehicle_key_counts(v)
     out = {}
     for r in v['vehicles']:
         key = r['cols'][V_KEY] & M32
@@ -2051,10 +2056,10 @@ def _car_mods(v, recs, cars=None):
         if words is None or m is None or not m['name'] or _record_model(raw) != m['hash']:
             st['why'] = 'layout'
             continue
+        st['words'] = list(words)                       # protection also works without a shop slot
         if not gmods.slots(m['hash']):
             st['why'] = 'no_slots'
             continue
-        st['words'] = list(words)
         kids = v['kids'].get(r['guid'], ())
         for slot, ws in _slot_words(m['hash'], words).items():
             sh = J('slotid_vmod_%s_base_%s' % (m['name'], slot))
@@ -2102,6 +2107,62 @@ def _mod_changes(st, want):
     return words, remove, add, changes
 
 
+# Bulletproof vehicle armour parts (preferred grade first; preserves existing grade when present).
+PROTECTION = {'glass': (0xb8f23806,), 'tyres': (0x701436fd, 0x814a5969), 'body': (0xf9951ee2, 0x06f8b9a9)}
+PROTECTION_WORDS = frozenset(w for group in PROTECTION.values() for w in group)
+
+
+def _protection(words):
+    return [name for name, group in PROTECTION.items() if any(w in words for w in group)]
+
+
+def _protection_stacked(words):
+    return bool(words) and PROTECTION_WORDS.issubset(words) and \
+        sum(w in PROTECTION_WORDS for w in words) == len(PROTECTION_WORDS)
+
+
+def _protection_ok(words):
+    return bool(words) and (sum(w in PROTECTION_WORDS for w in words) == len(_protection(words))
+                            or _protection_stacked(words))
+
+
+def _protection_label(words):
+    if _protection_stacked(words):
+        return 'glass, both tyre and body grades (5 parts)'
+    return ', '.join(_protection(words)) or 'none'
+
+
+def _protection_words(words, on):
+    if not _protection_ok(words):
+        raise fl.FeatureError('mod_slot_locked')
+    if not on:
+        return [w for w in words if w not in PROTECTION_WORDS]
+    if on is True and _protection_stacked(words):
+        drop = {next(w for w in reversed(words) if w in group)
+                for group in PROTECTION.values() if len(group) > 1}
+        return [w for w in words if w not in drop]
+    have = _protection(words)
+    result = list(words) + [group[0] for name, group in PROTECTION.items() if name not in have]
+    if on == 'stack':
+        result.extend(w for group in PROTECTION.values() for w in group if w not in result)
+    return result
+
+
+def _build_protection(d):
+    parts = _protection(_build_words(d)) if d else []
+    return {'protection': parts} if parts else {}
+
+
+def _check_bulletproof(on, exp, pairs):
+    if type(on) is not bool and on != 'stack':
+        raise fl.FeatureError('bad_request')
+    if not exp:
+        raise fl.FeatureError('experimental_only')
+    if any(w in PROTECTION_WORDS for _, w in pairs):
+        raise fl.FeatureError('mod_slot_locked')
+    return on
+
+
 def _plan_mods(req, v, state):
     """The parked cars whose mods to change: [{guid, row, state, words, remove, add, changes}]. Each is named by record
     id: stale_item (no car has it), record_shared (two rows have it), read_only (a car whose mods the editor can't
@@ -2115,6 +2176,14 @@ def _plan_mods(req, v, state):
             raise fl.FeatureError('record_shared')
         r = hits[0]
         st = state[r['guid']]
+        if 'bulletproof' in e:
+            if st['why'] not in (None, 'no_slots') or st['model'] in HELD_BACK:
+                raise fl.FeatureError('read_only')
+            words = _protection_words(st['words'], e['bulletproof'])
+            if words != st['words']:
+                plan.append({'guid': r['guid'], 'row': r, 'state': st, 'words': words, 'remove': [], 'add': [],
+                             'changes': [], 'want': {}, 'swap': set(), 'bulletproof': e['bulletproof']})
+            continue
         if st['why'] is not None:
             raise fl.FeatureError('read_only')
         want = _check_mods(st['model'], e['set'])
@@ -2190,7 +2259,8 @@ def _apply_mods(b, req):
         r2, st2 = v2['by_guid'].get(r['guid']), after.get(r['guid'])
         gone = {k['guid'] for k in p['remove']}
         changed_slots = {x[0] for x in p['changes']}
-        if r2 is None or st2 is None or st2['why'] is not None or list(st2['words']) != list(p['words']) or \
+        allowed = (None, 'no_slots') if 'bulletproof' in p else (None,)
+        if r2 is None or st2 is None or st2['why'] not in allowed or list(st2['words']) != list(p['words']) or \
                 {k: x for k, x in r2['cols'].items() if k != P} != {k: x for k, x in r['cols'].items() if k != P} or \
                 r2['parent_guid'] != r['parent_guid']:
             raise fl.FeatureError('verify_failed')
@@ -2216,6 +2286,12 @@ def _apply_mods(b, req):
         place = '%s, spot %d' % (property_label(prop0['item']), SPOT_INDEX[r['slot']] + 1) \
             if prop0 is not None and r['slot'] in SPOT_INDEX else 'personal vehicle'
         mh = p['state']['model']
+        if 'bulletproof' in p:
+            log.append({'what': 'garage', 'step': 'mods', 'model': fl.hexid(mh), 'key': p['state']['key'],
+                        'label': 'Make Bulletproof (experimental): %s (%s)' % (model_label(mh), place),
+                        'from': _protection_label(p['state']['words']),
+                        'to': _protection_label(p['words']), 'experimental': True, 'tested': False})
+            continue
         swapped = [sl for sl, _, _ in p['changes'] if sl in p['swap']]
         log.append({'what': 'garage', 'step': 'mods', 'model': fl.hexid(mh), 'key': p['state']['key'],
                     'label': '%s (experimental): %s (%s)' % (
@@ -3249,7 +3325,7 @@ def _choice(choice):
         raise fl.FeatureError('not_supported_yet')
     if set(choice) - {'add', 'properties', 'plates', 'upgrades', 'remove', 'replace', 'untag', 'untrack', 'tracker', 'experimental',
                       'autosave', 'mods', 'partSwaps', 'sirens', 'owners', 'shared', 'moves', 'specs', 'trunks', 'stance', 'fuel',
-                      'condition', 'radios', 'fleet'}:
+                      'condition', 'radios', 'fleet', 'bulletproof'}:
         raise fl.FeatureError('bad_request')
     # untrack: the record ids of parked cars whose tracker to take out (REMOVE TRACKER, _plan_untrack)
     untrack_raw = choice.get('untrack')
@@ -3360,6 +3436,19 @@ def _choice(choice):
         e['swap'] = pairs
     if mods and not exp:
         raise fl.FeatureError('experimental_only')
+    bp = choice.get('bulletproof', [])
+    if not isinstance(bp, list):
+        raise fl.FeatureError('bad_request')
+    protection = []
+    for x in bp:
+        if not isinstance(x, dict) or set(x) != {'key', 'on'}:
+            raise fl.FeatureError('bad_request')
+        key = _hexid(x['key'], 'bad_request')
+        if not key or any(e['key'] == key for e in protection):
+            raise fl.FeatureError('bad_request')
+        mod = next((e for e in mods if e['key'] == key), {})
+        on = _check_bulletproof(x['on'], exp, mod.get('set', []) + mod.get('swap', []))
+        protection.append({'key': key, 'bulletproof': on})
     # sirens: the roof light bar of parked police cars (LIGHTS AND SIREN in the module notes), EXPERIMENTAL only
     sirens_raw = choice.get('sirens')
     sirens_raw = [] if sirens_raw is None else sirens_raw
@@ -3441,7 +3530,7 @@ def _choice(choice):
             raise fl.FeatureError('bad_request')
         if set(a) & UPGRADE_KEYS_ADD:
             raise fl.FeatureError('not_supported_yet')
-        if 'model' not in a or set(a) - {'model', 'spot', 'record', 'edition', 'trunk', 'plate', 'police', 'variant', 'standout', 'mods', 'siren', 'owner', 'slotModel', 'policeSpec', 'armed', 'trunkEdit'}:
+        if 'model' not in a or set(a) - {'model', 'spot', 'record', 'edition', 'trunk', 'plate', 'police', 'variant', 'standout', 'mods', 'siren', 'owner', 'slotModel', 'policeSpec', 'armed', 'trunkEdit', 'bulletproof'}:
             raise fl.FeatureError('bad_request')
         mh = _hexid(a['model'], 'bad_request')
         if mh not in MODELS:
@@ -3577,6 +3666,10 @@ def _choice(choice):
             pick.update(standout=_standout_build(mh, preset, recipe), record='donor')
             if plate is None and (mh, preset) in standout.PLATES:
                 pick['plate'] = plate_bytes(standout.PLATES[mh, preset])
+        if 'bulletproof' in a:
+            if _record_mode(pick) != 'donor':
+                raise fl.FeatureError('mod_no_record')
+            pick['bulletproof'] = _check_bulletproof(a['bulletproof'], exp, amods)
         out.append(pick)
     # remove: cars to take out of the save (a record id or a spot id each). replace: a car to take out and a model to
     # put in the freed spot (the add path fills it). A car named more than once, by remove or replace, is one target.
@@ -3809,7 +3902,7 @@ def _choice(choice):
     return {'add': out, 'give': gives, 'ledger': ledger, 'experimental': exp, 'autosave': autosave, 'plates': edits,
             'upgrades': upgrades, 'remove': remove, 'replace': replace, 'untag': untag, 'untrack': untrack, 'tracker': tracker,
             'mods': mods, 'sirens': sirens, 'owners': owners, 'moves': moves, 'specs': specs, 'trunks': trunks,
-            'stance': stance, 'fuel': fuel, 'condition': condition, 'radios': radios, 'fleet': fleet}
+            'stance': stance, 'fuel': fuel, 'condition': condition, 'radios': radios, 'fleet': fleet, 'bulletproof': protection}
 
 
 def _variant_of(a, mh, police, exp):
@@ -4494,10 +4587,7 @@ def _car_trackers(v, recs):
     for i, rec in enumerate(recs):
         if isinstance(rec, dict) and isinstance(rec.get(K_REC_ID), int):
             by_id.setdefault(rec[K_REC_ID] & M32, []).append(i)
-    refs = Counter()
-    for inv in v['invs']:
-        obj = (inv.get(K_VEH) or {}) if isinstance(inv, dict) else {}
-        refs.update(x & M32 for x in (obj.get(V_KEY) or {}).get('$data', []) if isinstance(x, int) and x & M32)
+    refs = _vehicle_key_counts(v)
     by_item = {m['item']: m for m in MODELS.values()}
     out = {}
     for r in v['vehicles']:
@@ -4675,6 +4765,8 @@ def _build(v, ctx, gives, adds, upgrades=()):
             if a['mode'] == 'donor':
                 key = _fresh32('sgarage/record/%08x/%d' % (mh, block[0] & M32), key_taken)
                 d = _donor(mh, True)
+                if 'bulletproof' in a:
+                    d = dict(d, bulletproof=a['bulletproof'])
                 records.append((key, d, a['plate']))
             rows.append(_vehicle_row(block[0], v['exclusive']['guid'], MODELS[mh]['item'], e['slot'], SPOT[0], e['serial'], key,
                                      e['delivered_bits'] if key else 0, e['garage'], e['delivered_preset'] if key else 0))
@@ -4715,6 +4807,8 @@ def _build(v, ctx, gives, adds, upgrades=()):
         key = 0
         if a['mode'] == 'donor':
             key = _fresh32('sgarage/record/%08x/%d' % (mh, block[0] & M32), key_taken)
+            if 'bulletproof' in a:
+                rec_src = dict(rec_src, bulletproof=a['bulletproof'])
             records.append((key, rec_src, a['plate']))
         if sh:
             root = _vehicle_row(block[0], gguid, MODELS[mh]['item'], SPOT[k], SPOT[k], serial, key, PARKED_BITS, g['pid'], preset)
@@ -4865,6 +4959,8 @@ def _record_raw_bytes(d, plate=None, footer=DEFAULT_FOOTER, key=None):
         p = record_plate(raw)
         if p is None or p[0] != 'garage' or p[2] != plate or set(record_words(raw) or ()) & gpl.PLATE_TEXT_WORDS:
             raise fl.FeatureError('verify_failed')
+    if 'bulletproof' in d:
+        raw, crc = record_set_words(raw, _protection_words(record_words(raw), d['bulletproof']))
     if not WRITE_TRACKERS and set(record_words(raw) or ()) & set(TRACKER_WORDS):
         raise fl.FeatureError('verify_failed')          # TRACKERS: no record Save Garage writes carries a tracker word
     return raw, crc
@@ -6082,6 +6178,9 @@ def _apply_main(b, req):
     if req['mods']:                                     # the mods of parked cars (MODS; EXPERIMENTAL), in place
         b, mlog = _apply_mods(b, req)
         log += mlog
+    if req.get('bulletproof'):
+        b, blog = _apply_mods(b, {'mods': req['bulletproof']})
+        log += blog
     if req.get('stance'):                               # wheel spacing, width, camber, size & suspension height
         b, stlog = _apply_stance(b, req)
         log += stlog
@@ -6206,6 +6305,11 @@ def _apply_main(b, req):
         by_key = {r[K_REC_ID] & M32: r for r in new[len(old):]}
         for o in objects:
             a = o.get('add')
+            if a and 'bulletproof' in a and o['key']:
+                got_bp = record_words(bytes(by_key[o['key']][K_REC_BYTES]['$data']))
+                if not _protection_ok(got_bp) or _protection(got_bp) != (list(PROTECTION) if a['bulletproof'] else []) or \
+                        _protection_stacked(got_bp) != (a['bulletproof'] == 'stack'):
+                    raise fl.FeatureError('verify_failed')
             if not a or not a.get('mods') or not o['key']:
                 continue
             got = record_words(bytes(by_key[o['key']][K_REC_BYTES]['$data'])) or ()
@@ -6544,13 +6648,21 @@ def read(b):
                 if police_of is not None else model_label(mh) if mh is not None else fl.hexid(r['item'])
             pvar = _police_variant(r, recs_list, rec_by_id)
             move_why = _move_why(v, r, main_garage, recs_list, rec_by_id)
+            rk = r['cols'][V_KEY] & M32
+            rraw = _record_raw(recs_list[rec_by_id[rk][0]]) if rk and rk in rec_by_id and len(rec_by_id[rk]) == 1 else None
             # SHARED CARS: why a car can't be shared (vehicleshare.export refuses the same), None when it can
             share_why = 'share_not_parked' if where != 'garage' or spot_id is None else \
                 'read_only' if ':ambient' in spot_id or modded else 'vehicle_active' if tracked else \
                 'share_no_record' if not (cars.get(r['guid']) or {}).get('key') else \
                 'model_held_back' if mh_inv in HELD_BACK else 'share_edition_car' if mh_inv in EDITIONS else None
-            rk = r['cols'][V_KEY] & M32
-            rraw = _record_raw(recs_list[rec_by_id[rk][0]]) if rk and rk in rec_by_id and len(rec_by_id[rk]) == 1 else None
+            if storage in ('personal', 'pool'):
+                import vehicleshare
+                if not rk:
+                    share_why = 'share_no_record'
+                elif key_uses.get(rk, 0) != 1 or len(rec_by_id.get(rk, ())) > 1:
+                    share_why = 'record_shared'
+                else:
+                    share_why = vehicleshare.storage_refusal(v, r, rraw)
             unshared_raw = rraw if rraw is not None and key_uses.get(rk, 0) == 1 else None
             rfuel = _read_fuel(unshared_raw) if unshared_raw is not None else {'pct': 100, 'editable': False}
             rtlvs = record_tlvs(rraw) if rraw is not None else None
@@ -6606,6 +6718,10 @@ def read(b):
                              'modEdit': r['guid'] in car_mods and car_mods[r['guid']]['why'] is None,
                              'modWhy': (car_mods.get(r['guid']) or {'why': 'layout'})['why'],
                              'mods': _mods_view(car_mods.get(r['guid'])),
+                             'protection': _protection(rwords) if rwords else None,
+                             'protectionStacked': _protection_stacked(rwords),
+                             'protectionEdit': _protection_ok(rwords) and mh_inv not in HELD_BACK
+                             and (car_mods.get(r['guid']) or {}).get('why', 'layout') in (None, 'no_slots'),
                              'sirenEdit': r['guid'] in car_sirens and car_sirens[r['guid']]['why'] is None,
                              'sirenWhy': (car_sirens.get(r['guid']) or {'why': 'layout'})['why'],
                              'siren': _siren_view(car_sirens.get(r['guid'])),

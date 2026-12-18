@@ -123,10 +123,6 @@ BAG_KINDS = {
                 'Another scuba air tank on a harness, a second model for Jason’s body that only passers-by wear', _TANK, True),
     'tank_l0': ('Air tank backpack', 'backpacktank_fr1_000', 'backpacktank_fr1_000_regular_ws00_full',
                 'The scuba air tank on its harness, the model of Lucia’s own (1f0413a1) in another colour', _TANK, True),
-    'strap_j0': ('Backpack strap harness', 'bagstrapbackpack_mr1_000', 'bagstrapbackpack_mr1_000_regular_ws00_full',
-                 'Wearable backpack strap harness for Jason’s body', ['backpack', 'bag', 'bags', 'strap', 'bag strap', 'rucksack'], False),
-    'strap_l0': ('Backpack strap harness', 'bagstrapbackpack_fr1_000', 'bagstrapbackpack_fr1_000_regular_ws00_full',
-                 'Wearable backpack strap harness for Lucia’s body', ['backpack', 'bag', 'bags', 'strap', 'bag strap', 'rucksack'], False),
 }
 
 
@@ -500,12 +496,6 @@ PIECES = [
     _bag('4dae84cd', 'jason', 'tank_j0', 'black', worn=['Chart Friend']),
     _bag('846ee34e', 'jason', 'tank_j0', 'green'),
     _bag('0d04898d', 'jason', 'tank_j1', None, internal='garment_backpacktank_mr1_001_002_001'),
-    _bag('bb535be5', 'jason', 'strap_j0', None),
-    _p('e03a9f4b', 'jason', 'tops', 'Coast Guard Rain Coat / Poncho (Blue)', 'coatrain_mr1_000',
-       'coatrain_mr1_000_loose_o_hu_full',
-       'The National Coast Guard (NCG) dark navy hooded rain coat / poncho for Jason’s body',
-       ['coast guard', 'ncg', 'rain coat', 'raincoat', 'poncho', 'coat', 'jacket', 'blue', 'uniform'],
-       colour='blue', rgb='#202836'),
     # ---------------------------------------------------------------- bags: Lucia (fr1)
     _bag('f50ee0e8', 'lucia', 'waist_l1', 'white'),
     _bag('1b069848', 'lucia', 'waist_l1', 'black'),
@@ -543,7 +533,6 @@ PIECES = [
     _bag('be75df73', 'lucia', 'tank_l0', 'black'),
     _bag('2d717649', 'lucia', 'tank_l0', 'green'),
     _bag('99de687d', 'lucia', 'tank_l0', 'silver'),
-    _bag('7bfefc6d', 'lucia', 'strap_l0', None),
     # ---------------------------------------------------------------- masks (MASKS above): the PS5's dropped ids, Jason
     _drop('07d365ef', 'jason', 'novelty12_j', 1),
     _drop('4ffd3a23', 'jason', 'wolf_j', 1),

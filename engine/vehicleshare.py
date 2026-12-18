@@ -580,10 +580,9 @@ def read(body):
 
 
 # ---------------------------------------------------------------- export: a parked car of a save
-def export(b, key, parking=False):
-    """The parked car with SaveKey `key` (8 hex or an int) of save `b` as a shared car: {'car', 'code', 'label',
-    'plate', 'appName', 'length', 'plainLength', 'base', 'dropped'}. Refuses (FeatureError) as under REFUSED.
-    parking: read a car in a safehouse's parking too (the tests read back a car imported there)."""
+def export(b, key, parking=False, *, storage=False):
+    """The parked (or personal/phone-list when storage=True) car with SaveKey `key` (8 hex or an int) of save `b`
+    as a shared car. Refuses (FeatureError) as under REFUSED."""
     k = g._hexid(key, 'bad_request')
     if not k:
         raise _err('bad_request')
@@ -603,9 +602,12 @@ def export(b, key, parking=False):
     row = rows[0]
     main_garage = {(x['pid'], x['ambient']) for x in g._garages(v)}
     where, spot = g._locate_vehicle(v, row, main_garage)
-    if where != 'garage' or spot is None:
+    stored = storage and where == 'storage'
+    if stored and g._vehicle_key_counts(v)[k] != 1:
+        raise _err('record_shared')
+    if not stored and (where != 'garage' or spot is None):
         raise _err('share_not_parked', where)
-    if spot[1] and not parking:
+    if spot and spot[1] and not parking:
         raise _err('read_only', 'parking')            # a story car in a safehouse's parking (as garage._plates)
     try:
         tracked = g._tracked_serials(json.loads(s.text(g.SEC_TRACK)))
@@ -613,18 +615,34 @@ def export(b, key, parking=False):
         tracked = set()
     except (ValueError, TypeError):
         raise _err('read_only')
-    if (row['cols'][g.V_SERIAL] & M32) in tracked:
+    if not stored and (row['cols'][g.V_SERIAL] & M32) in tracked:
         raise _err('vehicle_active')
     hits = [rec for rec in recs if isinstance(rec, dict) and isinstance(rec.get(g.K_REC_ID), int) and rec[g.K_REC_ID] & M32 == k]
     if len(hits) > 1:
         raise _err('record_shared')
     raw = g._record_raw(hits[0]) if hits else None
+    car, dropped, p8 = _share_parts(v, row, raw, stored)
+    mh = int(car['model'], 16)
+    cols = row['cols']
+    code = encode(car)
+    plain = encode(car, use_base=False)
+    return {'car': car, 'code': code, 'key': _h(k), 'model': _h(mh), 'label': g.model_label(mh),
+            'plate': g.plate_text(p8), 'appName': vn.text(cols[g.V_B3], cols[g.V_A5]), 'length': len(code),
+            'tablesLength': len(plain), 'plainLength': plain_length(car), 'base': _code_base(code), 'dropped': dropped,
+            'spot': g._spot_id(*spot) if spot else None, 'summary': summary(car)}
+
+
+def _share_parts(v, row, raw, stored):
+    if stored:
+        parent = v['by_guid'].get(row['parent_guid'])
+        if not parent or parent['item'] not in (g.VEHICLE_STORAGE_PERSONAL, g.VEHICLE_STORAGE_POOL) or row['cols'][g.V_IMPOUND]:
+            raise _err('share_not_parked')
     if raw is None:
         raise _err('share_no_record')
     mh = g._record_model(raw)
     m = g.MODELS.get(mh)
     if m is None or m['item'] != row['item']:
-        raise _err('read_only', 'model')
+        raise _err('share_unsupported' if stored else 'read_only', 'model')
     if mh in g.HELD_BACK:
         raise _err('model_held_back')
     if mh in g.EDITIONS:
@@ -671,16 +689,22 @@ def export(b, key, parking=False):
     if any(x != '00000000' and int(x, 16) not in vn.BY_HASH for x in car['name']):
         car['name'] = ['00000000', '00000000']          # a name value the game's lists don't have: not shared
     car = check_car(car, 'share_unsupported')
-    code = encode(car)
-    plain = encode(car, use_base=False)
-    return {'car': car, 'code': code, 'key': _h(k), 'model': _h(mh), 'label': g.model_label(mh),
-            'plate': g.plate_text(plate[2]), 'appName': vn.text(cols[g.V_B3], cols[g.V_A5]), 'length': len(code),
-            'tablesLength': len(plain), 'plainLength': plain_length(car), 'base': _code_base(code), 'dropped': dropped,
-            'spot': g._spot_id(*spot), 'summary': summary(car)}
+    if stored:
+        catalogue_check(car)
+    return car, dropped, plate[2]
+
+
+def storage_refusal(v, row, raw):
+    """Use the same stored-build checks as export without encoding a code."""
+    try:
+        _share_parts(v, row, raw, True)
+    except fl.FeatureError as e:
+        return str(e)
+    return None
 
 
 def export_with_edit(b, key, edit=None):
-    """Export parked car `key`, optionally applying unsaved Mod Shop / Plate / Upgrade / Siren edits in memory first."""
+    """Export parked or stored car `key`, optionally applying unsaved Mod Shop / Plate / Upgrade / Siren edits in memory first."""
     if isinstance(edit, dict) and edit:
         k = _h(g._hexid(key, 'bad_request'))
         sub = {'experimental': True}
@@ -692,7 +716,7 @@ def export_with_edit(b, key, edit=None):
                     sub[field] = hit
         if len(sub) > 1:
             b, _ = g.apply(b, sub)
-    return export(b, key)
+    return export(b, key, storage=True)
 
 
 def export_build(b, spec):

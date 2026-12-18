@@ -69,8 +69,8 @@ SETTINGS = 'SettingsProfileSettings'
 STORY_RE = re.compile(r'SARC[0-9]{4}')
 CONTAINER_RE = re.compile(r'(.+)~([0-9a-f]{16})')
 VERSION_RE = re.compile(r'v([1-9][0-9]{0,15})')
-PLATFORMS = ('ps5', 'xbox', 'victory', 'whiplash')
-XBOX_FORMAT = ('victory', 'whiplash', 'xbox')      # the platforms that keep the Xbox format
+PLATFORMS = ('ps5', 'xbox', 'victory', 'whiplash', 'vodka')
+XBOX_FORMAT = ('victory', 'whiplash', 'vodka', 'xbox')      # the platforms that keep the Xbox format
 MAX_UPLOAD = 64 * 1024 * 1024                      # one upload: a file, or a zip of a profile or backup
 MAX_UNPACKED = 96 * 1024 * 1024                    # what the entries of a zip that are read may unpack to, together
 MAX_ENTRIES = 4096
@@ -373,8 +373,8 @@ def _jsav_name(name):
 def _hint(text):
     """A platform a name or path speaks of, if any."""
     t = (text or '').lower()
-    for word, platform in (('whiplash', 'whiplash'), ('victory', 'victory'), ('xbox', 'xbox'), ('save game data', 'xbox'),
-                           ('ppsa', 'ps5'), ('sdimg_', 'ps5'), ('ps5', 'ps5')):
+    for word, platform in (('vodka', 'vodka'), ('whiplash', 'whiplash'), ('victory', 'victory'), ('xbox', 'xbox'),
+                           ('save game data', 'xbox'), ('ppsa', 'ps5'), ('sdimg_', 'ps5'), ('ps5', 'ps5')):
         if word in t:
             return platform
     return None
@@ -468,7 +468,7 @@ def _inspect_zip(name, data):
             any(_is_container_part(x) for x in p) for p, i in members):
         profile = read_profile(z, members)
         backup = TITLE_ID.lower() in profile['wrapper'].lower()
-        platform = hint if hint in ('victory', 'whiplash') else ('whiplash' if backup else 'victory')
+        platform = hint if hint in ('victory', 'whiplash', 'vodka') else ('whiplash' if backup else 'victory')
         saves = []
         for s in profile_saves(profile):
             if s['header'] is not None:

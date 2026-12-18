@@ -83,6 +83,8 @@ def _table():
         put(h, 'collectible', label='Collectible card: ' + label)
     for h, item in c2.CARD_ITEM.items():
         put(item, 'item', label='Collectible card: ' + c2.CARD_LABEL[h])
+    for h, t in c2.MAGAZINE_BOOK_TITLES.items():
+        put(h, 'collectible', label='Book: ' + t)
     for h, n in savekeys.KEY_NAMES.items():
         put(h, 'key', name=n)
     for h, n in savekeys.SECTION_NAMES.items():
