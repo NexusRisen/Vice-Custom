@@ -5749,8 +5749,9 @@ LISTS = {
         '20d4dd0a31ca7ef5fb581211'
     ),
     'wheel_rim_size': (
-        '07ebdfb61a8104d41c0387811dc5eed730f7ca293459b82d50caf167633f15f7638896e27f8f4e9789c9630b9bee07589bf86b3aabf42764'
-        'bae3c59bc25ab7fec58a5a90cc31e837d31fd988d750fe1dde9bf080df8e8ef0e37716cde6ba1cefe7aa82a1f0a5b11ef5a93b31'
+        '07ebdfb60ba6ff8c162595651a8104d41c0387811dc5eed727e7b8e930f7ca293459b82d44d3f1e150caf167633f15f7638896e27f8f4e97'
+        '89c9630b8c23007a9bee07589bf86b3a9d3aa3919d9923729ec8a5c5abf42764aefc4714af5ac6f5bae3c59bc25ab7fec58a5a90cc31e837'
+        'd31fd988d750fe1dde9bf080df8e8ef0e37716cde6ba1cefe7aa82a1e9a63b7ff0a5b11ef5a93b31f84058bffb7cdf2c'
     ),
 }
 ITEMS = (
@@ -7093,9 +7094,10 @@ LOOSE = {
         '02d7328a8fc983fc'
     ),
     'wheel_rim_size': (
-        '07ebdfb60bc33da21a8104d41c0387811dc5eed7263d836e2d7d91fa30f7ca293459b82d384827833ecc349749914a1550caf16753f75b3d'
-        '5be2eeb85d72e100633f15f7638896e27f8f4e978284384a89c9630b9bee07589bf86b3aabf42764bae3c59bc25ab7fec58a5a90cc31e837'
-        'd31fd988d750fe1dde9bf080df8e8ef0e095674fe37716cde6ba1cefe7aa82a1f0a5b11ef5a93b31f8d7a4fb'
+        '07ebdfb60ba6ff8c0bc33da2162595651a8104d41c0387811dc5eed7263d836e2d7d91fa27e7b8e930f7ca293459b82d384827833ecc3497'
+        '44d3f1e149914a1550caf16753f75b3d5be2eeb85d72e100633f15f7638896e27f8f4e978284384a89c9630b8c23007a9bee07589bf86b3a'
+        '9d3aa3919d9923729ec8a5c5abf42764aefc4714af5ac6f5bae3c59bc25ab7fec58a5a90cc31e837d31fd988d750fe1dde9bf080df8e8ef0'
+        'e095674fe37716cde6ba1cefe7aa82a1e9a63b7ff0a5b11ef5a93b31f84058bffb7cdf2cf8d7a4fb'
     ),
     'wing_mirrors': (
         '92514aa7bcbd9f97eab1ea41'
@@ -8444,8 +8446,21 @@ NAMES = {
     'Sizing: 25': 'df8e8ef0',
     'Sizing: 26': 'f0a5b11e',
     'Sizing: 27': '30f7ca29',
+    'Sizing: 28 (Experimental)': '44d3f1e1',
+    'Sizing: 29 (Experimental)': '9d992372',
     'Sizing: 3': 'e7aa82a1',
+    'Sizing: 30 (Experimental)': 'af5ac6f5',
+    'Sizing: 31 (Experimental)': 'f84058bf',
+    'Sizing: 32 (Experimental)': '0ba6ff8c',
+    'Sizing: 33 (Experimental)': '8c23007a',
+    'Sizing: 34 (Experimental)': '9ec8a5c5',
+    'Sizing: 35 (Experimental)': 'e9a63b7f',
+    'Sizing: 36 (Experimental)': 'fb7cdf2c',
+    'Sizing: 37 (Experimental)': '9d3aa391',
+    'Sizing: 38 (Experimental)': 'aefc4714',
+    'Sizing: 39 (Experimental)': '16259565',
     'Sizing: 4': 'c25ab7fe',
+    'Sizing: 40 (Experimental)': '27e7b8e9',
     'Sizing: 5': '9bf86b3a',
     'Sizing: 6': 'de9bf080',
     'Sizing: 7': '3459b82d',
