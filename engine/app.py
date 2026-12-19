@@ -65,7 +65,7 @@ elif os.name == 'nt':
     GT_DIR = Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
 else:
     GT_DIR = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'garlic-transfer'
-VERSION = '1.1.64'
+VERSION = '1.1.65'
 PORT = int(os.environ.get('SAVEGARAGE_PORT', '7283'))          # 7283 spells SAVE on a phone keypad
 # The UI listens on this computer only unless SAVEGARAGE_HOST says otherwise. SAVEGARAGE_ALLOW lists the client
 # networks that may use the UI and API (default: this computer). The Host and Origin checks below also accept
@@ -564,12 +564,16 @@ def log(msg):
         del JOB['log'][:-200]
 
 
+PS5_KEY_TIMEOUT = 30        # seconds before the PS5 gives up waiting for transfer keys during a send-back
+
+
 def key_line(msg):
     """The transfer-key relay's line for the job log. A key that came too late or not at all during a send-back also
-    marks the job (keyBusy), for the Send back step's note (issue #48): the PS5 gives up after about 30 seconds and can
-    show NW-102254-4 while GarlicSaves' key service is busy. The first file that moves clears it."""
+    marks the job (keyBusy), for the Send back step's note: the PS5 gives up after about 30 seconds and can
+    show NW-102254-4 while the key service is busy. The first file that moves clears it."""
     log(msg)
-    if msg.startswith('Key service:') and not msg.startswith('Key service: answered in'):
+    late = re.match(r'Key service: answered in ([0-9.]+) s', msg)
+    if msg.startswith('Key service:') and (not late or float(late.group(1)) > PS5_KEY_TIMEOUT):
         with LOCK:
             if JOB.get('kind') == 'upload' and JOB.get('status') == 'running':
                 JOB['keyBusy'] = True
@@ -4015,6 +4019,37 @@ def job_recover(name, selection_id, data):
     stage('ready_to_upload')
 
 
+STASH_SKIP = ('upload', 'uploaded', 'send-ready', 'snapshot-sent')
+
+
+def stash_edits():
+    """Send the originals, keep my edits: copy the open download, its edits included, to a new download folder
+    of this PS5 (sessions/<now>, never sent back), so putting its originals back (POST /api/restore) and
+    sending them loses nothing: the copy can be opened later from the downloads list and sent with its edits."""
+    with LOCK:
+        if JOB['status'] == 'running' or STATE.get('localEdit'):
+            raise Fail('busy')
+        sess = STATE.get('session')
+        if not sess or not STATE.get('console') or not any(x.get('modified') for x in STATE.get('slots') or []):
+            raise Fail('bad_slot')
+        src = Path(sess)
+        if src.parent.name != 'sessions':          # a recovered copy: its download folder
+            src = source_snapshot(src)
+        root = console_dir() / 'sessions'
+        t = time.time()
+        while True:
+            name = time.strftime('%Y%m%d-%H%M%S', time.localtime(t))
+            if not (root / name).exists():
+                break
+            t += 1
+    shutil.copytree(src, root / name, ignore=lambda d, names: [n for n in names if Path(d) == src and n in STASH_SKIP])
+    (root / name / 'stashed-from.txt').write_text(src.name, 'ascii')
+    with LOCK:
+        CACHE.clear()
+    log('Your edits are kept in a copy of this download (%s). Open it from the downloads list to send them later.' % name)
+    return {'id': name}
+
+
 def job_restore(slot_file=None):
     """Put the original saves back into the transfer library (then send as usual to restore). slot_file: only that
     save's original, and only its edits forgotten; the other saves keep theirs (job.slotFile names it)."""
@@ -6129,6 +6164,8 @@ class H(BaseHTTPRequestHandler):
                 open_decrypted(entry['name'], saved.read_bytes(), (kept or {}).get('info', {}).get('title') or enc_title(enc) or '',
                                kept, saved_at=entry['savedAt'], encrypted=enc if entry['encrypted'] else None)
                 return self._send(200, public_state())
+            if path == '/api/stash-edits':
+                return self._send(200, stash_edits())
             if path == '/api/open-history':
                 name = body.get('session')
                 with LOCK:

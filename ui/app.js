@@ -19030,6 +19030,7 @@
         ${st.slots.some(slot => slot.recovered) ? '<div class="callout info">Saves that hold your file from this computer keep their own mission titles on the PS5.</div>' : ''}
         ${st.slots.some(slot => slot.modified && slot.cloudRisk) ? `<div class="callout cloud-risk">${esc(CLOUD_RISK)}</div>` : ''}
         <div class="row st3-go"><button class="btn primary" data-act="upload" ${(S.deleted || S.overwrite) && !running() ? '' : 'disabled'}>${ic('send', 1)}Send save to PS5</button>
+          ${st.slots.some(x => x.modified) && !st.localEdit ? `<button class="btn" data-act="stash-originals" ${running() ? 'disabled' : ''}>${ic('restore')}Send the originals, keep my edits</button>` : ''}
           <button class="btn danger" data-act="restore" ${running() ? 'disabled' : ''}>${ic('restore')}Undo all edits</button></div>
         ${S.deleted || S.overwrite || running() ? '' : '<p class="note st3-why">Tick “I deleted the GTA VI save on my PS5” above first.</p>'}
         ${running() ? '' : st3Time(JOB_TIME.upload)}
@@ -20265,8 +20266,11 @@
   // PS5; upload_save_on_ps5 is the close after the PS5 read the save list, upload_overwrite_rejected the same with the
   // experimental replace option on
   const NO_FILES = ['upload_no_files_yet', 'upload_no_files_unsupported', 'upload_save_on_ps5', 'upload_overwrite_rejected'];
-  function uploadNoFilesHelp(hint) {
+  function uploadNoFilesHelp(hint, keysLate = false) {
     if (!NO_FILES.includes(hint)) return '';
+    if (hint === 'upload_no_files_yet' && keysLate) return `<div class="callout warn no-files" role="alert"><strong class="no-files-title">The PS5 gave up waiting for its transfer keys</strong>
+      <div>${esc('The key service took too long to send the keys, so the PS5 stopped before any file. This is not about a save left on the PS5: there is nothing to delete.')}</div>
+      <div>${esc('The PS5 tries again by itself while Data Transfer stays open. If it keeps stopping, cancel and send again when the queue is shorter. Your save is safe on this computer.')}</div></div>`;
     const lead = hint === 'upload_overwrite_rejected'
       ? 'The PS5 read the save list and stopped without taking the save, likely because the existing GTA VI save is still on the PS5.'
       : hint === 'upload_save_on_ps5'
@@ -20307,6 +20311,54 @@
   // how long a running job usually takes, in plain words, in its job box (1.53.0, st3)
   const JOB_TIME = {pair: 'Pairing waits up to 5 minutes for you.', download: 'Usually a few minutes. Keep this page open.',
     upload: 'Usually a few minutes. Keep this page open until it says Done.'};
+  // Tab title progress and optional browser notifications while a job runs
+  const ALERT_STAGES = ['need_power', 'choose_account', 'waiting_console', 'pair_waiting_console', 'pair_key_retry'];
+  const ALERT_SHORT = {key_rate_wait: 'Waiting for key service limit', key_gate: 'Waiting for key service', console_connected: 'PS5 connected'};
+  const ALERT_TITLE = 'Vice Custom';
+  const JA = {last: null, seenEnd: '', on: null, watching: false};
+  const canAlert = () => typeof Notification !== 'undefined' && window.isSecureContext !== false;
+  const alertsOn = () => {
+    if (JA.on == null) { try { JA.on = localStorage.getItem('vc.jobAlerts') === '1'; } catch { JA.on = false; } }
+    return JA.on && canAlert() && Notification.permission === 'granted';
+  };
+  function jobAlertText(job) {
+    if (!job?.kind || !['running', 'done', 'error'].includes(job.status)) return '';
+    if (job.status === 'done') return 'Done';
+    if (job.status === 'error') return 'Didn’t work';
+    const p = job.progress;
+    if (p?.total) return `File ${p.files} of ${p.total}`;
+    return ALERT_SHORT[job.stage] || STAGE[job.stage] || 'Working';
+  }
+  function jobAlerts(job) {
+    if (!JA.watching) {
+      JA.watching = true;
+      document.addEventListener('visibilitychange', () => { if (!document.hidden && S.state) jobAlerts(S.state.job || {}); });
+    }
+    const text = jobAlertText(job), ended = job.status === 'done' || job.status === 'error';
+    const endKey = ended ? `${job.id ?? ''}|${job.status}` : '';
+    if (ended && !document.hidden) JA.seenEnd = endKey;
+    const title = text && (!ended || JA.seenEnd !== endKey) ? `${T(text)} · ${ALERT_TITLE}` : ALERT_TITLE;
+    if (document.title !== title) document.title = title;
+    const key = text ? `${job.id ?? ''}|${job.status}|${job.stage}` : '';
+    const first = JA.last == null;
+    if (key === JA.last) return;
+    JA.last = key;
+    if (first || !key || !document.hidden || !alertsOn()) return;
+    if (!ended && !ALERT_STAGES.includes(job.stage)) return;
+    try {
+      const n = new Notification(ALERT_TITLE, {body: T(text), tag: 'vc-job'});
+      n.onclick = () => { window.focus(); n.close(); };
+    } catch { /* browser only supports ServiceWorker notifications; tab title still updates */ }
+  }
+  const jobAlertsBtn = job => job.status !== 'running' || !canAlert() || Notification.permission === 'denied' ? ''
+    : alertsOn() ? '<div class="row job-alerts"><span class="detail">You’ll get a notification when this needs you or is done.</span> <button class="link" type="button" data-act="job-alerts" data-on="0">Turn off</button></div>'
+    : '<div class="row job-alerts"><button class="link" type="button" data-act="job-alerts" data-on="1">Notify me when this needs me or is done</button></div>';
+  async function jobAlertsSet(on) {
+    if (on && canAlert() && Notification.permission === 'default') { try { await Notification.requestPermission(); } catch { /* dismissed */ } }
+    JA.on = on && canAlert() && Notification.permission === 'granted';
+    try { localStorage.setItem('vc.jobAlerts', JA.on ? '1' : '0'); } catch { /* private mode */ }
+    renderJob();
+  }
   function renderJob() {
     const st = S.state;
     if (!st) return;
@@ -20321,11 +20373,11 @@
         const stage = STAGE[job.stage] || job.stage || '';
         if (job.status === 'running') {
           const p = job.progress, est = job.estimate;
-          // a save's time left (state.job.estimate, 1.53.0: from this computer's recent saves) fills the bar as far as it
+          // a save's time left (state.job.estimate: from this computer's recent saves) fills the bar as far as it
           // has got, never all the way; past the usual time it says so instead
           const pct = p && p.total ? Math.round(100 * p.files / p.total)
             : est && !est.late && job.elapsed != null ? Math.min(95, Math.round(100 * job.elapsed / Math.max(1, job.elapsed + est.seconds))) : null;
-          html = `<div class="job"><div class="stage">${esc(stage)}</div>
+          html = `<div class="job pl-job">${pipeHead(job, stage)}
             ${JOB_TIME[job.kind] ? st3Time(JOB_TIME[job.kind]) : ''}
             ${p ? `<div class="detail">${p.total ? `File ${p.files} of ${p.total}` : `${p.files} files so far`}</div>` : ''}
             ${est ? `<div class="detail eta">${est.late ? '<span>Taking longer than usual</span>' : `<span>About ${ago(est.seconds)} to go</span> <small>Estimated from your recent saves</small>`}</div>` : ''}
@@ -20341,15 +20393,17 @@
               <div>${NO_POWER_WHY}</div><div class="row">${helpLink('send', 'no-power', 'More help')}</div></div>` : ''}
             ${uploadNetworkHelp(job.hint)}
             ${backupNote(job)}
-            ${job.kind === 'upload' && job.keyBusy ? `<div class="callout"><div>GarlicSaves’ key service is slow or busy right now, so the PS5 may give up and show NW-102254-4. Nothing is wrong with your PS5 or Vice Custom.</div>
+            ${job.kind === 'upload' && job.keyBusy ? `<div class="callout"><div>The key service is slow or busy right now, so the PS5 may give up and show NW-102254-4. Nothing is wrong with your PS5 or Vice Custom.</div>
               <div>Keep this page open, wait a few minutes, then pick Vice Custom on the PS5 again. Show details lists each try.</div></div>` : ''}
-            ${uploadNoFilesHelp(job.hint)}
+            ${uploadNoFilesHelp(job.hint, !!job.keyBusy)}
+            ${jobAlertsBtn(job)}
             ${['waiting_receipts', 'waiting_console', 'pair_waiting_console', 'connecting', 'key_retry', 'key_rate_wait', 'need_power', 'choose_account'].includes(job.stage) ? '<div class="row"><button class="link" data-act="cancel">Cancel</button></div>' : ''}
             ${logBlock(job)}</div>`;
         } else if (job.status === 'error') {
-          html = jobProblem({...job.error, slot: job.error?.slot || job.slotFile, log: job.log || []}, job.kind, 'job|' + (job.id ?? '') + '|' + (job.error?.code || ''));
+          html = (STAGES[job.kind] ? `<div class="job pl-job pl-job-failed">${pipeHead(job, '')}${stageList(job)}</div>` : '')
+            + jobProblem({...job.error, slot: job.error?.slot || job.slotFile, log: job.log || []}, job.kind, 'job|' + (job.id ?? '') + '|' + (job.error?.code || ''));
         } else if (job.status === 'done') {
-          html = `<div class="job ok"><div class="stage">${esc(stage)}</div>${backupNote(job)}</div>`;
+          html = `<div class="job ok pl-job">${pipeHead(job, stage)}${stageList(job)}${backupNote(job)}</div>`;
         }
       }
       if (box.dataset.html !== html) {           // only real changes: the page translates what it shows, and keeps focus
@@ -20359,6 +20413,7 @@
         const k = box.querySelector('[data-pb-key]')?.dataset.pbKey; if (k) pbReveal(box, k);
       }
     }
+    jobAlerts(job);
     renderStall();
   }
 
@@ -20374,12 +20429,40 @@
   // waiting_receipts: the PS5 closed its side before the last files were confirmed, still part of sending (PR #32)
   const STAGE_AT = {key_retry: 'connecting', key_rate_wait: 'connecting', choose_account: 'reading_list', resigning: 'preparing', resign_check: 'preparing',
     waiting_receipts: 'transferring'};
+  // Job steps rendered as a connected pipeline with per-step status icons
+  const PIPE_ICON = {
+    passed: '<path d="M4.8 8.3l2.1 2.1 4.3-4.6"/>',
+    running: '<path class="arc" d="M8 2.5a5.5 5.5 0 0 1 0 11z"/>',
+    pending: '<path d="M6.3 5.3v5.4M9.7 5.3v5.4"/>',
+    failed: '<path d="M5.6 5.6l4.8 4.8M10.4 5.6l-4.8 4.8"/>',
+    created: ''};
+  const PIPE_WORD = {passed: 'Passed', running: 'Running', pending: 'Waiting in line', failed: 'Failed', created: 'Not started'};
+  const PIPE_KIND = {pair: 'Pairing', download: 'Download', upload: 'Send back', patch: 'Save edits',
+    recover: 'Recover', repack: 'Repack', 'enc-open': 'Open encrypted save', 'enc-export': 'Export encrypted save', redecrypt: 'Decrypt again'};
+  const PIPE_WAITS = ['key_queue_wait', 'line_wait', 'key_gate', 'key_rate_wait', 'key_retry', 'pair_key_retry'];
+  const pipeIcon = st => `<span class="pl-pi pl-pi-${st}" aria-hidden="true"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.6"/>${PIPE_ICON[st]}</svg></span>`;
+  const pipeStateOf = job => job.status === 'error' ? 'failed' : job.status === 'done' ? 'passed'
+    : job.queue || PIPE_WAITS.includes(job.stage) ? 'pending' : 'running';
+  function pipeHead(job, stage) {
+    const st = pipeStateOf(job);
+    return `<div class="pl-head"><span class="pl-badge pl-b-${st}">${pipeIcon(st)}<span>${esc(PIPE_WORD[st])}</span></span>
+      ${PIPE_KIND[job.kind] ? `<span class="pl-kind">${esc(PIPE_KIND[job.kind])}</span>` : ''}
+      ${job.status === 'running' && job.elapsed != null ? `<span class="pl-time m">${esc(ago(job.elapsed))}</span>` : ''}
+      ${stage ? `<div class="stage">${esc(stage)}</div>` : ''}</div>`;
+  }
   function stageList(job) {
-    const list = STAGES[job.kind], at = list ? list.indexOf(STAGE_AT[job.stage] || job.stage) : -1;
+    const list = STAGES[job.kind];
+    if (!list) return '';
+    let at = list.indexOf(STAGE_AT[job.stage] || job.stage);
+    if (job.status === 'done') at = list.length;
     if (at < 0) return '';
-    // the step under way with how long it has taken so far (state.job.stageElapsed), so a long wait doesn't look frozen
-    const took = i => i === at && job.status === 'running' && job.stageElapsed != null ? ` <span class="m">${esc(ago(job.stageElapsed))}</span>` : '';
-    return `<ol class="stages">${list.map((k, i) => `<li${i < at ? ' class="done"' : i === at ? ' aria-current="step"' : ''}>${esc(STAGE[k])}${took(i)}</li>`).join('')}</ol>`;
+    const now = pipeStateOf(job);
+    const took = i => i === at && job.status === 'running' && job.stageElapsed != null ? `<span class="m">${esc(ago(job.stageElapsed))}</span>` : '';
+    const stOf = i => i < at ? 'passed' : i === at ? now : 'created';
+    return `<ol class="stages pl-pipe" aria-label="${esc(T('Steps'))}">${list.map((k, i) => {
+      const st = stOf(i);
+      return `<li class="pl-st pl-st-${st}${i < at ? ' done' : i > at ? ' next' : ''}"${i === at ? ' aria-current="step"' : ''} title="${esc(T(PIPE_WORD[st]))}">${pipeIcon(st)}<span class="pl-st-n">${esc(STAGE[k])}</span>${took(i)}</li>`;
+    }).join('')}</ol>`;
   }
 
   // which service is working on a save's decrypt, encrypt or re-sign (state.job.crypto, 1.51.0), for how long, and its
@@ -21180,6 +21263,7 @@
     if (a === 'retry-decrypt') { act('/api/retry-decrypt'); return; }
     if (a === 'choose-account') { act('/api/choose-account', {owner: b.dataset.owner, ...(b.dataset.title ? {title: b.dataset.title} : {})}); return; }
     if (a === 'cancel') { act('/api/cancel'); return; }
+    if (a === 'job-alerts') { jobAlertsSet(b.dataset.on === '1'); return; }
     if (a === 'update-check') {                 // checks now, and the prompt shows what it finds
       if (!updDlg) openUpdate(false, b);
       S.updErr = null;
@@ -21238,8 +21322,22 @@
       })();
       return;
     }
+    if (a === 'stash-originals') {
+      if (running() || !confirm(T('Send the saves as they were downloaded? Vice Custom first keeps a copy of this download with your edits, so you can open it and send them later.'))) return;
+      b.disabled = true;
+      api('/api/stash-edits', {}).then(() => {
+        toast(T('Your edits are kept in a copy of this download. Putting the originals back to send…'), 'ok');
+        S.manualView = 'send';
+        act('/api/restore', {selectionId: S.state.selectionId}, () => { S.drafts = {}; });
+      }, e => { b.disabled = false; problemNear(b, {code: e.code || 'internal', detail: e.detail || ''}); });
+      return;
+    }
     if (a === 'restore') {
-      if (confirm(T('Put the original saves back? Every edit you saved here is undone. You still need to send the save to the PS5 afterwards.'))) act('/api/restore', {selectionId: S.state.selectionId}, () => { S.drafts = {}; });
+      if (!confirm(T('Put the original saves back? Every edit you saved here is undone. You still need to send the save to the PS5 afterwards.'))) return;
+      const undo = () => act('/api/restore', {selectionId: S.state.selectionId}, () => { S.drafts = {}; });
+      if ((S.state.slots || []).some(x => x.modified) && !S.state.localEdit)
+        api('/api/stash-edits', {}).then(() => { toast(T('A copy with your edits is kept in your downloads.'), 'ok'); undo(); }, undo);
+      else undo();
       return;
     }
     if (a === 'oe-goto' || a === 'oe-allow-goto') {   // from a refused save: that outfit, open in the Outfit editor (1.52.0), its allow switch on (1.54.0)
