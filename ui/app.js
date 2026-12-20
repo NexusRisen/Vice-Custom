@@ -5408,6 +5408,45 @@
     const again = Q3 ? Q3.lost(q) : false;
     return {again, msg: again ? M3D_WHY.lost : M3D_ERR.lost};
   }
+  // Adaptive 4-Tier GPU / No-GPU Engine selector (Auto, No-GPU Studio 2D, Light 3D, Balanced 3D, Ultra 3D)
+  const VC_ENGINE_OPTS = [
+    ['auto', 'Auto (Best for PC)'],
+    ['studio2d', 'No-GPU Studio (2D)'],
+    ['3d-light', 'Light 3D (Integrated GPU)'],
+    ['3d-balanced', 'Balanced 3D'],
+    ['3d-ultra', 'Ultra 3D (Dedicated GPU)'],
+  ];
+  const vcEngineInfo = () => Q3?.resolveEngine ? Q3.resolveEngine() : {mode: 'auto', active: 'studio2d', is3d: false, quality: 'simple', useRoom: false, useStudioBackdrop: true, label: 'No-GPU Studio (2D)', activeLabel: 'No-GPU Studio (2D)', hw: {gpuLabel: 'Auto', can3d: true}};
+  const vcEngineSel = (cls = 'm3d-opt') => {
+    const info = vcEngineInfo();
+    const hwTip = info.hw?.gpuLabel ? `${info.hw.gpuLabel} — ${info.hw.reason || info.activeLabel}` : info.activeLabel;
+    return `<label class="${cls} vc-eng-sel" title="${esc(hwTip)}" data-no-i18n><span>Engine</span> <select data-vc-engine>${VC_ENGINE_OPTS.map(([v, l]) => `<option value="${v}"${info.mode === v ? ' selected' : ''}${v !== 'studio2d' && v !== 'auto' && !info.hw?.can3d ? ' disabled' : ''}>${esc(v === 'auto' ? `Auto · ${info.activeLabel}` : l)}</option>`).join('')}</select></label><span class="vc-gpu-pill" title="${esc(hwTip)}" data-no-i18n>${esc(info.hw?.gpuLabel || info.activeLabel)}</span>`;
+  };
+  function vcPickEngine(mode, el) {
+    if (!Q3?.chooseEngine) return;
+    Q3.chooseEngine(mode);
+    const info = vcEngineInfo();
+    GE.mode = info.is3d ? '3d' : 'studio';
+    W3.mode = info.is3d ? '3d' : 'studio';
+    if (info.is3d) S.ga.ge.want = true;
+    const fk = el ? focusKey(el) : null;
+    for (const [V, want] of [[GE, S.ga.ge], [GP, S.ga.pol]]) {
+      V.fail = '';
+      if (V.busy) { V.ctl?.abort(); V.ctl = null; V.busy = false; }
+      if (V.viewer && !info.is3d) { V.viewer.dispose(); V.viewer = null; V.el?.remove(); V.el = null; V.key = ''; }
+      if (info.is3d) want.want = true;
+    }
+    if (W3.viewer) { W3.ctl?.abort(); W3.ctl = null; W3.viewer.dispose(); W3.viewer = null; W3.who = ''; W3.base = ''; W3.redo = info.is3d && !!W3.run; }
+    if (W3.failed === 'lost') W3.failed = '';
+    if (viewFor(S.state || {}) === 'edit') { S.mainKey = ''; renderMain(); }
+    if (fk) { try { main.querySelector(fk)?.focus({preventScroll: true}); } catch { /* not a selector */ } }
+  }
+  const VC_PACKS = {loaded: false, data: null};
+  function vcLoadPacks() {
+    if (VC_PACKS.loaded || !window.VCStudio?.loadPacksManifest) return;
+    VC_PACKS.loaded = true;
+    window.VCStudio.loadPacksManifest().then(d => { VC_PACKS.data = d; if (S.tab === 'garage' && S.ga.sub === 'studio') geRefresh(); });
+  }
   // a pick from a 3D quality menu: remembered, and every view on the page takes it (a load under way stops first)
   function m3dPick(q, el) {
     Q3?.choose(q);
@@ -5714,7 +5753,7 @@
   // Keep on). One live view at a time: its element (and WebGL context) moves into whichever preview the page drew last
   // (w3dMount, after every drawing), and is disposed of as soon as no preview is shown. A piece the assets have no
   // model of is listed as such; with no assets, or no WebGL, the preview is the body-slot picture and list as before.
-  const W3 = {hidden: new Set(), host: null, viewer: null, who: '', base: '', key: '', want: null, run: null, ctl: null, framed: false, lit: null, pose: '', poses: {},
+  const W3 = {hidden: new Set(), host: null, viewer: null, studio: null, studioSlot: null, mode: vcEngineInfo().is3d ? '3d' : 'studio', rig: 'studio', pedestal: true, backdrop3d: true, who: '', base: '', key: '', want: null, run: null, ctl: null, framed: false, lit: null, pose: '', poses: {},
     lights: 'studio', failed: '', broken: new Set(), loading: 0, done: 0, quality: ''};
   // the body shapes offered: the character's own (the story's), then the named shapes the assets carry
   const W3_POSES = [['named_thin', 'Thin'], ['named_regular', 'Average'], ['named_midmuscle', 'Toned'], ['named_muscle', 'Muscular'], ['named_heavy', 'Heavy']];
@@ -5977,12 +6016,70 @@
       }).catch(e => console.info('Body preview:', e?.name || e));
     }
   }
+  function w3StudioPayload(ph) {
+    const who = ph.dataset.w3dWho === 'jason' ? 'jason' : 'lucia';
+    const allIds = (ph.dataset.w3dIds || '').split(',').filter(Boolean);
+    const visIds = allIds.filter(id => !W3.hidden.has(id));
+    const s = slotOf(S.slot);
+    const d = s ? draftOf(s.file) : null;
+    const cl = s ? S.items[s.file]?.charLooks : null;
+    const stagedLook = d?.charLooks?.[who];
+    const nowId = cl?.chars?.[who]?.now || '';
+    const activePid = stagedLook?.preset && stagedLook.preset !== 'own' ? stagedLook.preset : (stagedLook?.preset === 'own' ? '' : nowId);
+    const presetObj = activePid && window.VCNpcSwap?.findLookPreset ? window.VCNpcSwap.findLookPreset(cl, who, activePid) : null;
+    const sliderCount = Object.keys(stagedLook?.shape || {}).length || Object.keys(cl?.chars?.[who]?.sliders || {}).filter(k => Math.abs(cl.chars[who].sliders[k] || 0) > 0.001).length;
+    const isNude = !!(window.VCStreamer && window.VCStreamer.isOutfitNude(who, visIds, ph.dataset.w3dLook || '', id => vcGarmentMeta(who, id), {loading: false}));
+    const keyParts = String(ph.dataset.w3dKey || '').split(':');
+    const editable = keyParts[0] === 'oe' && keyParts[2] && keyParts[2] !== 'current';
+    return {
+      who,
+      title: ph.dataset.w3dTitle || `${whoName(who)} Outfit`,
+      editable,
+      isNude,
+      sliderCount,
+      npcLook: presetObj ? {id: presetObj.id, name: presetObj.name || activePid, skin: stagedLook?.skin || ''} : null,
+      items: visIds.map(id => ({
+        id,
+        name: w3eNice(w3dName(id, who), who, id),
+        cat: w3eKindName(who, id),
+        imgUrl: w3eThumb(who, id),
+        lit: id === W3.lit,
+      })),
+    };
+  }
   // after every drawing: the live view into the preview it belongs to (or the first), or gone when there is none
   function w3dMount() {
     const holders = $$('[data-w3d-host]');
     if (!holders.length) { w3dClose(); return; }
     const ph = holders.find(h => h.dataset.w3dKey === W3.key) || holders[0];
     for (const h of holders) h.classList.toggle('is-idle', h !== ph);
+    const slot = ph.querySelector('.opv-3d-slot');
+    const useStudio = !!(window.VCStudio && W3.mode !== '3d');
+    if (useStudio && slot) {
+      if (W3.viewer) { W3.ctl?.abort(); W3.viewer.dispose(); W3.host?.remove(); Object.assign(W3, {host: null, viewer: null, ctl: null, want: null, loading: 0, done: 0}); }
+      if (!W3.studio || W3.studioSlot !== slot) {
+        W3.studio?.dispose();
+        W3.studioSlot = slot;
+        W3.studio = window.VCStudio.mountOutfit(slot, {
+          onRemoveItem: id => {
+            const btn = document.querySelector(`[data-act="oe-remove"][data-id="${CSS.escape(id)}"]`);
+            if (btn) btn.click();
+          },
+        });
+      }
+      W3.key = ph.dataset.w3dKey;
+      W3.studio.setLightMode(W3.lights);
+      W3.studio.setStudioRig?.(W3.rig || 'studio');
+      const data = w3StudioPayload(ph);
+      W3.studio.update(data);
+      ph.classList.add('is-studio');
+      ph.dataset.vcNude = data.isNude ? '1' : '0';
+      const msg = ph.querySelector('.opv-3d-msg');
+      if (msg) { msg.classList.remove('is-err'); msg.textContent = ''; }
+      return;
+    }
+    ph.classList.remove('is-studio');
+    if (W3.studio) { W3.studio.dispose(); W3.studio = null; W3.studioSlot = null; }
     if (!W3.host) {
       const host = W3.host = document.createElement('div');
       host.className = 'opv-3d-view';
@@ -5998,7 +6095,6 @@
       });
       host.addEventListener('sg-3d-lost', e => w3dLost(e.detail?.quality));
     }
-    const slot = ph.querySelector('.opv-3d-slot');
     if (W3.host.parentNode !== slot) slot.append(W3.host);
     W3.key = ph.dataset.w3dKey;
     W3.host.setAttribute('aria-label', `${T('3D model')}: ${whoName(ph.dataset.w3dWho)}${ph.dataset.w3dTitle ? ', ' + ph.dataset.w3dTitle : ''}`);
@@ -6009,7 +6105,8 @@
     W3.ctl?.abort();
     W3.viewer?.dispose();
     W3.host?.remove();
-    Object.assign(W3, {host: null, viewer: null, who: '', base: '', key: '', want: null, ctl: null, framed: false, loading: 0, done: 0});
+    W3.studio?.dispose();
+    Object.assign(W3, {host: null, viewer: null, studio: null, studioSlot: null, who: '', base: '', key: '', want: null, ctl: null, framed: false, loading: 0, done: 0});
     W3.broken.clear();
   }
   function w3dView(what, dir = 1) {
@@ -6069,9 +6166,29 @@
     const L = m3dLost(q || W3.viewer?.quality);
     W3.ctl?.abort(); W3.ctl = null;
     W3.viewer?.dispose(); W3.viewer = null; W3.who = ''; W3.base = ''; W3.loading = W3.done = 0;
+    if (!L.again && window.VCStudio) {
+      Q3?.fallbackToNoGpu?.('lost');
+      W3.mode = 'studio';
+      W3.failed = '';
+      W3.redo = false;
+      toast('Switched to No-GPU Boutique Studio (2D) automatically so you can keep editing smoothly.', 'ok');
+      S.mainKey = ''; renderMain();
+      return;
+    }
     W3.failed = L.again ? '' : 'lost';
     W3.redo = L.again && !!W3.run;
     S.mainKey = ''; renderMain();
+  }
+  function w3dBackdropUrl() {
+    if (!W3.backdrop3d || !window.VCStudio) return '';
+    const sc = window.VCStudio.getBoutiqueScene?.() || 'boutique_luxury';
+    return sc && sc !== 'plain' ? `/api/studio/scene/scenes/${sc}.webp` : '';
+  }
+  function w3dSyncCharPack() {
+    if (W3.viewer?.setCharacterPack) {
+      W3.viewer.setCharacterPack({rig: W3.rig || 'studio', pedestal: !!W3.pedestal, backdropUrl: w3dBackdropUrl()});
+    }
+    W3.studio?.setStudioRig?.(W3.rig || 'studio');
   }
   async function w3dViewer() {
     if (W3.viewer?.renderer && W3.quality === m3dQuality()) return W3.viewer;
@@ -6121,6 +6238,7 @@
     v.cull(false);
     v.highlight(W3.lit, false);
     if (!W3.framed) { v.frame(); W3.framed = true; } else v.render();
+    w3dSyncCharPack();
   }
   async function w3dPose(name, draw = true) {
     const C = w3dChar(W3.who), url = name && C?.poses[name];
@@ -6147,6 +6265,10 @@
     else if (a === 'w3d-reset') w3dView('reset');
     else if (a === 'w3d-here') { if (W3.failed === 'lost') W3.failed = ''; W3.key = b.dataset.key; w3dMount(); W3.host?.focus({preventScroll: true}); }
     else if (a === 'w3d-wear' || a === 'w3d-off') w3dDress(a, b);
+    else if (a === 'w3d-mode') {
+      W3.mode = b.dataset.mode === '3d' ? '3d' : 'studio';
+      wdRender(true);
+    }
     else if (a === 'w3d-cam') W3.viewer?.preset(b.dataset.k);
     else if (a === 'w3d-eye') {
       const id = b.dataset.id;
@@ -6159,7 +6281,10 @@
   async function w3dChange(el) {
     const k = el.dataset.w3d;
     if (k === 'q') return;
-    if (k === 'lights') { W3.lights = el.value === 'room' ? 'room' : 'studio'; W3.viewer?.setLights(W3.lights); return; }
+    if (k === 'lights') { W3.lights = el.value === 'room' ? 'room' : 'studio'; W3.viewer?.setLights(W3.lights); W3.studio?.setLightMode?.(W3.lights); return; }
+    if (k === 'rig') { W3.rig = el.value || 'studio'; w3dSyncCharPack(); return; }
+    if (k === 'pedestal') { W3.pedestal = !!el.checked; w3dSyncCharPack(); return; }
+    if (k === 'backdrop3d') { W3.backdrop3d = !!el.checked; w3dSyncCharPack(); return; }
     if (k === 'pose') {
       W3.pose = W3_POSES.some(([p]) => p === el.value) ? el.value : '';
       try { await w3dPose(W3.pose); } catch { toast(M3D_ERR.offline, 'error'); }
@@ -6705,24 +6830,31 @@
   const W3E_HINT = 'sg-w3e-drag-hint';
   const w3eHintSeen = () => { try { return localStorage.getItem(W3E_HINT) === '1'; } catch { return true; } };
   function w3eStage(who, key, ids, title, look) {
-    const C = w3dChar(who), poses = W3_POSES.filter(([k]) => C.poses[k]);
+    const C = w3dChar(who), poses = W3_POSES.filter(([k]) => C?.poses?.[k]);
     const cams = [['reset', 'Full body', 'user'], ['face', 'Face', 'focus'], ['torso', 'Top', 'shirt'], ['legs', 'Legs', 'pants'], ['feet', 'Shoes', 'shoe']];
-    return `<section class="w3e-view opv-3d" data-w3d-host data-w3d-key="${esc(key)}" data-w3d-who="${who}" data-w3d-ids="${esc(ids.join(','))}" data-w3d-look="${esc(look || '')}" data-w3d-title="${esc(title || '')}" aria-label="${esc(T('3D model'))}">
+    const inStudio = !!(window.VCStudio && W3.mode !== '3d');
+    const can3d = w3dReady(who);
+    return `<section class="w3e-view opv-3d${inStudio ? ' is-studio' : ''}" data-w3d-host data-w3d-key="${esc(key)}" data-w3d-who="${who}" data-w3d-ids="${esc(ids.join(','))}" data-w3d-look="${esc(look || '')}" data-w3d-title="${esc(title || '')}" aria-label="${esc(inStudio ? 'Vice Custom Boutique Studio' : T('3D model'))}">
       <div class="opv-3d-slot" data-morph-own></div>
-      <div class="w3e-skel" aria-hidden="true"><span></span></div>
+      ${inStudio ? '' : `<div class="w3e-skel" aria-hidden="true"><span></span></div>
       ${w3eHintSeen() ? '' : `<p class="w3e-hint" aria-hidden="true">${ic('refresh')}<span>Drag to turn ${esc(whoName(who))} around</span></p>`}
       <button type="button" class="btn small opv-3d-idle" data-act="w3d-here" data-key="${esc(key)}">${ic('eye')}<span>Show in 3D</span></button>
       <div class="w3e-cams" role="group" aria-label="${esc(T('Camera'))}">${cams.map(([k, l, i]) => `<button type="button" data-act="w3d-cam" data-k="${k}">${ic(i)}<span>${esc(l)}</span></button>`).join('')}
         <button type="button" class="is-turn" data-act="w3d-turn" data-dir="-1" aria-label="${esc(T('Turn left'))}" title="${esc(T('Turn left'))}"><span aria-hidden="true">⟲</span></button>
-        <button type="button" class="is-turn" data-act="w3d-turn" data-dir="1" aria-label="${esc(T('Turn right'))}" title="${esc(T('Turn right'))}"><span aria-hidden="true">⟳</span></button></div>
+        <button type="button" class="is-turn" data-act="w3d-turn" data-dir="1" aria-label="${esc(T('Turn right'))}" title="${esc(T('Turn right'))}"><span aria-hidden="true">⟳</span></button></div>`}
       <p class="opv-3d-msg" role="status" aria-live="polite"></p>
-      <details class="w3e-viewset"${W3.pose ? ' open' : ''}><summary>${ic('sliders')}<span>View settings</span></summary><div class="opv-3d-opts w3e-opts">
-        ${poses.length ? `<label class="ga-sel"><span>Body shape</span><select data-w3d="pose"><option value="">${esc(T('Story default'))}</option>${poses.map(([k, l]) => `<option value="${k}" ${W3.pose === k ? 'selected' : ''}>${esc(T(l))}</option>`).join('')}</select></label>` : ''}
-        ${m3dQualitySel('ga-sel')}
+      <details class="w3e-viewset"${W3.pose ? ' open' : ''}><summary>${ic('sliders')}<span>Studio, Engine &amp; Add-On Pack</span></summary><div class="opv-3d-opts w3e-opts">
+        ${vcEngineSel('ga-sel')}
+        ${can3d ? `<div class="vc-eng-switch" role="group" aria-label="Viewer engine"><button type="button" class="btn small ${inStudio ? 'primary' : 'quiet'}" data-act="w3d-mode" data-mode="studio">Boutique 2D</button><button type="button" class="btn small ${!inStudio ? 'primary' : 'quiet'}" data-act="w3d-mode" data-mode="3d">3D Mesh</button></div>` : ''}
+        ${!inStudio && poses.length ? `<label class="ga-sel"><span>Body shape</span><select data-w3d="pose"><option value="">${esc(T('Story default'))}</option>${poses.map(([k, l]) => `<option value="${k}" ${W3.pose === k ? 'selected' : ''}>${esc(T(l))}</option>`).join('')}</select></label>` : ''}
+        ${!inStudio ? m3dQualitySel('ga-sel') : ''}
         <label class="ga-sel"><span>Lighting</span><select data-w3d="lights"><option value="studio" ${W3.lights === 'studio' ? 'selected' : ''}>${esc(T('Studio lights'))}</option><option value="room" ${W3.lights === 'room' ? 'selected' : ''}>${esc(T('Soft room light'))}</option></select></label>
+        <label class="ga-sel" data-no-i18n><span>Studio Rig</span><select data-w3d="rig">${(window.VCStudio?.CHARACTER_RIGS || [{id: 'studio', name: 'Clean Studio'}]).map(r => `<option value="${esc(r.id)}"${(W3.rig || 'studio') === r.id ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select></label>
+        ${!inStudio ? `<label class="toggle small" data-no-i18n><input type="checkbox" role="switch" data-w3d="pedestal" ${W3.pedestal ? 'checked' : ''}><span class="track" aria-hidden="true"></span> 3D Pedestal Ring</label>
+        <label class="toggle small" data-no-i18n><input type="checkbox" role="switch" data-w3d="backdrop3d" ${W3.backdrop3d ? 'checked' : ''}><span class="track" aria-hidden="true"></span> Boutique Backdrop</label>` : ''}
         <label class="toggle small" data-no-i18n><input type="checkbox" role="switch" data-vc-streamer-quick ${window.VCStreamer?.isOn() ? 'checked' : ''}><span class="track" aria-hidden="true"></span> Streamer Mode (blur nude)</label></div>
-        ${W3.pose ? '<p class="note">Body shapes are approximate: some clothes don’t follow them exactly.</p>' : ''}</details>
-      ${look ? `<p class="note w3e-look">${esc(T('The game’s own look for this outfit, in high detail.'))}</p>` : ''}
+        ${!inStudio && W3.pose ? '<p class="note">Body shapes are approximate: some clothes don’t follow them exactly.</p>' : ''}</details>
+      ${!inStudio && look ? `<p class="note w3e-look">${esc(T('The game’s own look for this outfit, in high detail.'))}</p>` : ''}
     </section>`;
   }
   // "What you're wearing": one row per piece. In an outfit slot the picture is a button that takes the piece off (with
@@ -9119,9 +9251,10 @@
       ${sel === 'current'
         ? `<button type="button" class="btn small primary" data-act="oe-from-current" ${curEmpties.length && curHas ? '' : 'disabled'}>${ic('plus')}<span>Copy to Outfit slot to edit</span></button>`
         : `<button type="button" class="btn small primary" data-act="oe-save" ${n && !blockTop?.length && !running() ? '' : 'disabled'}>${ic('save')}<span>Save outfit to save</span></button>`}
-      <button type="button" class="btn small primary" data-act="osh-publish" data-key="oe:${who}:${esc(sel)}" ${canShareSel ? '' : 'disabled'}>${ic('sparkles')}<span>Publish online (VO- code)</span></button>
+      <button type="button" class="btn small primary" data-act="osh-publish" data-key="oe:${who}:${esc(sel)}" ${canShareSel ? '' : 'disabled'}>${ic('sparkles')}<span>Publish Outfit (VO-)</span></button>
+      <button type="button" class="btn small quiet" data-act="avatar-publish" data-who="${who}" data-key="oe:${who}:${esc(sel)}">${ic('user')}<span>Publish Avatar (VA-)</span></button>
       <button type="button" class="btn small quiet" data-act="osh-copy" data-key="oe:${who}:${esc(sel)}" ${canShareSel ? '' : 'disabled'}>${ic('copy')}<span>Copy code</span></button>
-      <button type="button" class="btn small quiet" data-act="osh-open">${ic('upload')}<span>Import code (VO- / VC- / SG1-)</span></button>
+      <button type="button" class="btn small quiet" data-act="osh-open">${ic('upload')}<span>Import code</span></button>
       <button type="button" class="btn small quiet" data-act="showcase-open">${ic('grid')}<span>Showcase</span></button>
       <span class="vc-sc-strip-note">${sel === 'current' ? 'Pick Outfit 1-10 above to customize and inject into your save.' : 'Edits inject into this outfit slot when you click Save.'}</span>
     </div>`;
@@ -9147,7 +9280,7 @@
         <div class="w3e-adv-body"><div class="w3e-adv-sec"><h5>Codes</h5><p class="w3e-fine">${esc('Each piece has a code (a hash) that other tools use. Tap one to copy it.')}</p>
           <ul class="w3e-codes">${[...(cur.kits || []).map(k => k.id), ...cur.wornElsewhere].map(id => `<li><span data-no-i18n>${esc(name(id))}</span>${oeHash(id)}</li>`).join('')}</ul></div></div></details>`;
       o = w3eHtml(s, who, c, 'current', {kits: (cur.kits || []).map(k => [k.id, k.state]), ids: [...(cur.kits || []).map(k => k.id), ...elsewhere],
-        title: `What ${whoName(who)} has on`, rows, wearExtra, adv, imp, top: oeHasMask(s.file, cur.kits) ? maskTipNote() : '', stage: ready ? '' : flatStage(`What ${whoName(who)} has on`, null)});
+        title: `What ${whoName(who)} has on`, rows, wearExtra, adv, imp, top: oeHasMask(s.file, cur.kits) ? maskTipNote() : '', stage: (ready || window.VCStudio) ? '' : flatStage(`What ${whoName(who)} has on`, null)});
     } else {
       const t = oeNow(s.file, who, c, sel), kits = t ? t.kits : [], i = c.slots.findIndex(x => x.slot === sel);
       const labels = c.labels.map(l => `<option value="${l.hash}" ${t && t.label === l.hash ? 'selected' : ''}>${esc(l.name || '0x' + l.hash.toUpperCase())}</option>`).join('');
@@ -9223,7 +9356,7 @@
         </div></details>`;
       o = w3eHtml(s, who, c, sel, {kits, ids: kits.map(k => k[0]), title: x.name || `Outfit ${i + 1}`, rows, top, save, adv, allow: !!t?.allowUnwritten, imp,
         diff: edited ? {gone: [...origIds].filter(id => !kits.some(k => k[0] === id))} : null,
-        stage: ready ? '' : flatStage(x.name || `Outfit ${i + 1}`, slotArt)});
+        stage: (ready || window.VCStudio) ? '' : flatStage(x.name || `Outfit ${i + 1}`, slotArt)});
     }
     return head + o;
   }
@@ -9633,7 +9766,7 @@
         const ackSw = odd.length || oddLab ? `<div class="w3e-note"><div>${odd.length ? `<p><span>${esc(T('Worn in a way this save hasn’t shown for them yet:'))}</span> <strong data-no-i18n>${esc(odd.map(nm).join(', '))}</strong>.</p>` : ''}
             <p class="w3e-fine">${esc(T(`To save it as it was shared, turn this on. It counts for all of ${whoName(who)}’s outfits.`))}</p>
             <label class="toggle exp-switch"><input type="checkbox" role="switch" data-osh="ack"><span class="track" aria-hidden="true"></span> <span>Also save untested ways of wearing a piece and untested names</span>${expMark()}</label></div></div>` : '';
-        const stage = w3dReady(who) ? w3eStage(who, `osh:${who}`, ids, o.name || lab || 'Outfit', '') : '';
+        const stage = (w3dReady(who) || window.VCStudio) ? w3eStage(who, `osh:${who}`, ids, o.name || lab || 'Outfit', '') : '';
         prev = `${many}<div class="osh-prev" id="osh-msg" tabindex="-1" aria-labelledby="osh-prev-h">
           <h5 id="osh-prev-h">${esc(T('Preview'))}: <span data-no-i18n>${esc(o.name || lab || 'Outfit')}</span></h5>
           <p class="w3e-fine osh-facts"><span>${esc(o.kits.length === 1 ? '1 piece' : `${nf.format(o.kits.length)} pieces`)}</span> <span aria-hidden="true">·</span> <span>Name in the game:</span> <span data-no-i18n>${esc(lab || '0x' + fo.label.toUpperCase())}</span>${fo.flag ? ` <span aria-hidden="true">·</span> <span>Flag</span> <span data-no-i18n>${nf.format(fo.flag)}</span>` : ''}</p>
@@ -9667,14 +9800,20 @@
           const pieceNames = x.t.kits.map(([id]) => oshPieceName(x.who, id)).filter(Boolean);
           const sensitive = x.t.kits.some(([id]) => window.VCStreamer?.isSensitiveItem?.(vcGarmentMeta(x.who, id)));
           const canvas = document.querySelector('.w3e-stage canvas, [data-w3d-host] canvas');
+          const snap = W3.studio ? await W3.studio.captureSnapshot().catch(() => '') : '';
           window.VCShowcase?.openPublish({
             kind: 'outfit',
             payload: code,
             character: x.who,
             defaultTitle: x.name || `${whoName(x.who)} Custom Outfit`,
             defaultTags: `${x.who}, outfit`,
-            meta: {piece_count: x.t.kits.length, piece_names: pieceNames},
-            thumbCanvas: canvas,
+            meta: {
+              piece_count: x.t.kits.length,
+              piece_names: pieceNames,
+              studio_scene: window.VCStudio?.getBoutiqueScene?.() || '',
+            },
+            thumbDataUrl: snap,
+            thumbCanvas: snap ? null : canvas,
             isSensitive: sensitive,
           }, b);
         } else if (a === 'osh-copy') oshClip(SH.encode(x.who, x.t.kits, x.t.label, x.t.flag || 0));
@@ -13623,8 +13762,8 @@
   function gpSirenOpts(vw, pre, busy) {
     if (!vw?.hasSirens) return '';
     const sel = (k, list, cur) => `<select data-${pre}-sel="${k}" ${busy ? 'disabled' : ''}>${list.map(([id, lab]) => `<option value="${id}"${cur === id ? ' selected' : ''}>${esc(T(lab))}</option>`).join('')}</select>`;
-    return `<label class="m3d-opt">Light pattern ${sel('pattern', [['patrol', 'Red and blue'], ['amber', 'Amber'], ['steady', 'Steady (no flashing)']], vw.sirens.pattern || 'patrol')}</label>
-      <label class="m3d-opt">Siren sound ${sel('audio', [['off', 'Off'], ['wail', 'Wail'], ['yelp', 'Yelp']], vw.sirens.audio || 'off')}</label>
+    return `<label class="m3d-opt">Light pattern ${sel('pattern', [['patrol', 'Red and blue'], ['state', 'State Trooper Blue'], ['ems', 'Fire / EMS Red & White'], ['amber', 'Amber'], ['steady', 'Steady (no flashing)']], vw.sirens.pattern || 'patrol')}</label>
+      <label class="m3d-opt">Siren sound ${sel('audio', [['off', 'Off'], ['wail', 'Wail'], ['yelp', 'Yelp'], ['phaser', 'Phaser']], vw.sirens.audio || 'off')}</label>
       <p class="note m3d-flash">${esc(T(matchMedia('(prefers-reduced-motion: reduce)').matches ? 'The light bar stays lit without flashing, as your system asks for reduced motion.' : 'Flashing lights: the light bar flashes while it is on. Pick Steady to keep it lit without flashing.'))}</p>`;
   }
   function gpEditor(s, plan = gaPlan(s.file)) {
@@ -13905,7 +14044,62 @@
   // can take come from the engine (the game's own mod slots of the model, one part per slot; read()["mods"] for the
   // save's cars, /api/garage/mods for a model being added); what they look like comes from the assets (garage3d.js).
   // Paint is shown only: it isn't written. Writing mods and liveries is EXPERIMENTAL and not tested on a PS5.
-  const GE = {viewer: null, el: null, key: '', fail: '', busy: false, ctl: null, msg: '', err: false, cat: {}, catWait: {}, names: {}, groups: {}};
+  const GE = {viewer: null, el: null, studio: null, studioHost: null, mode: vcEngineInfo().is3d ? '3d' : 'studio', key: '', fail: '', busy: false, ctl: null, msg: '', err: false, cat: {}, catWait: {}, names: {}, groups: {}};
+  function geIsPoliceCar(s, car, src = null) {
+    if (!car) return false;
+    if (car.kind === 'add' && car.a?.police) return true;
+    if (src?.gv?.configs?.[src.cfg]?.emergency) return true;
+    const G = s && S.garage[s.file], X = G ? gaIndex(G) : null;
+    const mObj = X?.byId?.get(car.model);
+    return !!(window.VCStudio?.isPoliceVehicle?.(car.label || '', mObj?.name || car.name || '', mObj?.class || ''));
+  }
+  function gePoliceState(s, car, src = null) {
+    const E = S.ga.ge;
+    const saved = (E.police ||= {})[car?.id];
+    const autoPol = geIsPoliceCar(s, car, src);
+    if (saved) return {...saved, autoDetected: autoPol};
+    return {
+      on: autoPol,
+      bar: autoPol ? 'valor_vbar' : 'valor_vbar',
+      pushbar: autoPol,
+      spotlights: false,
+      antennas: false,
+      wigwag: autoPol,
+      pattern: 'patrol',
+      audio: 'off',
+      autoDetected: autoPol,
+    };
+  }
+  function geAddonPayload(s, car, src = null) {
+    const E = S.ga.ge;
+    const pol = gePoliceState(s, car, src);
+    const underglow = E.underglow?.[car.id] !== undefined ? E.underglow[car.id] : (window.VCStudio?.getUnderglow?.() || '');
+    const headlights = (E.headlights ||= {})[car.id] || '';
+    const flame = (E.flame ||= {})[car.id] || '';
+    const customId = (E.customAddon ||= {})[car.id] || '';
+    const customItem = customId ? (VC_PACKS.data?.customItems || []).find(x => x.id === customId) : null;
+    return {
+      police: pol,
+      underglow,
+      headlights,
+      flame,
+      customUrl: customItem?.url || '',
+      customAnchor: customItem?.anchor || 'roof',
+    };
+  }
+  function geSyncAddons(s, car) {
+    if (!s || !car) return;
+    const payload = geAddonPayload(s, car, geSource(car));
+    if (GE.studio && GE.mode !== '3d') {
+      GE.studio.setUnderglow?.(payload.underglow);
+      GE.studio.setHeadlights?.(payload.headlights);
+      GE.studio.setExhaustFlame?.(payload.flame);
+      GE.studio.setPolicePack?.(payload.police);
+    }
+    if (GE.viewer && GE.mode === '3d') {
+      GE.viewer.setAddonPack?.(payload);
+    }
+  }
   const GE_SLOT = {bumper_f: 'Front bumper', bumper_r: 'Rear bumper', spoiler: 'Spoiler', bonnet: 'Hood', exhaust: 'Exhaust',
     skirts: 'Side skirts', splitter: 'Splitter', grille: 'Grille', roof: 'Roof', roof_attachments: 'Roof rack', aerials: 'Aerials',
     intakes: 'Intakes', body_kit: 'Body kit', bonnet_catches: 'Hood catches', chassis: 'Chassis', rims: 'Wheels', livery: 'Livery',
@@ -14359,17 +14553,21 @@
       layout: 'This car’s record doesn’t look the way Vice Custom expects, so its mods are left alone.', no_slots: 'The game has no mod slots for this model.'}[car.v.modWhy] || 'This car’s mods are preview-only.')
       : car.kind === 'add' && !canWrite ? 'A car added without a record has no parts to change. Pick the car record for it under Add a car.' : '';
     const picks = gePicks(s.file, car), swaps = geSwaps(s.file, car), view = slots ? geView(s.file, car, slots) : {};
-    const dis = loaded && !GE.busy ? '' : 'disabled';
+    const studioOn = !!(window.VCStudio && GE.mode !== '3d');
+    const dis = (studioOn || (loaded && !GE.busy)) ? '' : 'disabled';
     const host = (() => { try { return new URL(S.models3d?.assets?.base || '').host; } catch { return ''; } })();
     const cfgs = src.gv ? Object.keys(src.gv.configs) : [];
     const sw = src.gv && G3D_MOD_SYNC ? G3D_MOD_SYNC.swatches(src.gv, src.cfg) : [];
     const paintMode = ['primary', 'secondary', 'tertiary', 'finishes'].includes(E.paintMode) ? E.paintMode : 'primary';
-    const paintPrimary = E.paint[car.id] || (src.gv ? src.gv.configs[src.cfg]?.paint : '#8b3dff');
+    const paintPrimary = E.paint[car.id] || (src.gv ? src.gv.configs[src.cfg]?.paint : '');
     const paintSec = E.paintSec?.[car.id] || '#1c1e22';
     const paintTert = E.paintTert?.[car.id] || '#a8adb5';
-    const activePaint = paintMode === 'secondary' ? paintSec : paintMode === 'tertiary' ? paintTert : paintPrimary;
+    const activePaint = paintMode === 'secondary' ? paintSec : paintMode === 'tertiary' ? paintTert : (paintPrimary || '#8b3dff');
+    const curUnderglow = E.underglow?.[car.id] !== undefined ? E.underglow[car.id] : (window.VCStudio?.getUnderglow?.() || '');
     const asm = src.gv && G3D_MOD_SYNC ? geAsm(src, view, slots ? geForeign(s.file, car) : {}, tier) : null;
-    const srcNote = src.gv ? `<span>${esc(T('Model from Vice Custom 3D assets'))}</span> <span data-no-i18n>(${esc(host)})</span>.`
+    const srcNote = studioOn
+      ? `<span data-no-i18n>Vice Custom Mod Shop Studio · Streamed from <strong>vicecustom.net</strong> (360° interactive turntable + live paint, underglow &amp; stance).</span>`
+      : src.gv ? `<span>${esc(T('Model from Vice Custom 3D assets'))}</span> <span data-no-i18n>(${esc(host)})</span>.`
       : src.one ? (src.from === 'six' ? `<span data-no-i18n>Model from GTA VI Explorer (${outLink('https://six.mics.dev', 'six.mics.dev')} by Mic Scripts, used with permission).</span>` : `<span>${esc(T('Model from Vice Custom 3D assets'))}</span> <span data-no-i18n>(${esc(host)})</span>.`)
       : src.wait ? '<span>Looking for a 3D model…</span>' : '<span>No 3D model yet.</span>';
 
@@ -14629,10 +14827,14 @@
           ${paintMode === 'finishes'
             ? `${expHint}<p class="ge-fine">Per-part finishes write directly to the vehicle save record (experimental, not tested on a PS5 yet).</p>
                <div class="vc-insp-rows">${finSlots.length ? finSlots.map(sl => drillRow(geSlotLabel(sl), partName(sl, curOf(sl)), sl.slot, Object.prototype.hasOwnProperty.call(picks, sl.slot))).join('') : '<p class="note">This vehicle has no per-part finish slots.</p>'}</div>`
-            : `<div class="vc-paint-search"><span class="search">${ic('search')}<input type="search" data-ge-paint-q placeholder="Search colours..." value="${esc(E.paintQ || '')}" aria-label="Search colours"></span></div>
+            : `<div class="vc-insp-grp vc-style-presets">
+                 <div class="vc-insp-gh-row"><h5 class="vc-insp-gh">STUDIO LOOK PRESETS</h5><span class="vc-preview-pill">1-Click Mood</span></div>
+                 <div class="vc-preset-row">${(window.VCStudio?.CAR_STYLE_PRESETS || []).map(p => `<button type="button" class="vc-preset-chip" data-act="ge-style-preset" data-preset-id="${esc(p.id)}">${esc(p.name)}</button>`).join('')}</div>
+               </div>
+               <div class="vc-paint-search"><span class="search">${ic('search')}<input type="search" data-ge-paint-q placeholder="Search colours..." value="${esc(E.paintQ || '')}" aria-label="Search colours"></span></div>
                <div class="vc-paint-cur">
                  <span>${esc(paintMode === 'secondary' ? 'Secondary paint' : paintMode === 'tertiary' ? 'Tertiary paint' : 'Primary paint')}</span>
-                 <span class="vc-paint-cur-val"><i style="--sw:${esc(activePaint)}"></i><b>${esc(gePaintNameOf(activePaint))}</b><span class="vc-preview-pill">3D preview</span></span>
+                 <span class="vc-paint-cur-val"><i style="--sw:${esc(activePaint)}"></i><b>${esc(paintPrimary ? gePaintNameOf(activePaint) : 'Original Render')}</b>${paintPrimary ? '<button type="button" class="link" data-act="ge-paint-clear">Reset</button>' : '<span class="vc-preview-pill">Studio preview</span>'}</span>
                </div>
                <div id="ge-paint-grid">${gePaintGridHtml(E, car, sw, activePaint, dis)}</div>`}`;
       } else if (rail === 'wheels') {
@@ -14660,11 +14862,62 @@
         inspBody = `${expHint}${why ? `<p class="ge-fine">${esc(T(why))}</p>` : ''}
           <div class="vc-insp-rows">${!slots ? '<p class="note">Loading mod slots…</p>' : bodySlots.length ? bodySlots.map(sl => drillRow(geSlotLabel(sl), partName(sl, curOf(sl)), sl.slot, Object.prototype.hasOwnProperty.call(picks, sl.slot) || !!swaps[sl.slot])).join('') : '<p class="note">No bodywork slots listed for this model.</p>'}</div>`;
       } else if (rail === 'lights') {
+        vcLoadPacks();
         const lightSlots = (slots || []).filter(sl => GE_RAIL_SLOTS.lights.includes(sl.slot));
+        const polSt = gePoliceState(s, car, src);
+        const curHl = (E.headlights ||= {})[car.id] || '';
+        const curFl = (E.flame ||= {})[car.id] || '';
+        const curCustom = (E.customAddon ||= {})[car.id] || '';
+        const customItems = VC_PACKS.data?.customItems || [];
+        const polBars = window.VCStudio?.POLICE_BARS || [];
+        const polPats = window.VCStudio?.POLICE_PATTERNS || [];
+        const hlSwatches = window.VCStudio?.HEADLIGHT_SWATCHES || [];
+        const flSwatches = window.VCStudio?.FLAME_SWATCHES || [];
         inspBody = `${expHint}
-          ${lightSlots.length ? `<div class="vc-insp-grp"><h5 class="vc-insp-gh">LIGHTS &amp; FLAMES</h5><div class="vc-insp-rows">${lightSlots.map(sl => drillRow(geSlotLabel(sl), partName(sl, curOf(sl)), sl.slot, Object.prototype.hasOwnProperty.call(picks, sl.slot))).join('')}</div></div>` : ''}
+          <div class="vc-insp-grp vc-addon-card${polSt.on ? ' is-active' : ''}">
+            <div class="vc-insp-gh-row">
+              <h5 class="vc-insp-gh">POLICE &amp; EMERGENCY PACK</h5>
+              ${polSt.autoDetected ? '<span class="vc-preview-pill is-pol">Police Unit</span>' : '<span class="vc-preview-pill">3D + 2D Pack</span>'}
+            </div>
+            <div class="vc-addon-row">
+              <button type="button" class="btn small ${polSt.on ? 'primary' : 'quiet'}" data-act="ge-pol-toggle" aria-pressed="${polSt.on}">${ic('sparkles')}<span>${polSt.on ? 'Emergency Lights: ON' : 'Enable Police Pack'}</span></button>
+            </div>
+            <div class="vc-addon-grid">
+              <label class="vc-addon-lbl"><span>Lightbar style</span>
+                <select data-ge-sel="pol-bar">${polBars.map(x => `<option value="${esc(x.id)}"${polSt.bar === x.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
+              </label>
+              <label class="vc-addon-lbl"><span>Flash pattern</span>
+                <select data-ge-sel="pol-pat">${polPats.map(x => `<option value="${esc(x.id)}"${polSt.pattern === x.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
+              </label>
+              <label class="vc-addon-lbl"><span>Siren audio</span>
+                <select data-ge-sel="pol-audio">${[['off', 'Off'], ['wail', 'Wail'], ['yelp', 'Yelp'], ['phaser', 'Phaser']].map(([id, nm]) => `<option value="${id}"${polSt.audio === id ? ' selected' : ''}>${esc(nm)}</option>`).join('')}</select>
+              </label>
+            </div>
+            <div class="vc-preset-row vc-addon-toggles" role="group" aria-label="Police vehicle accessories">
+              <button type="button" class="vc-preset-chip${polSt.pushbar ? ' is-on' : ''}" data-act="ge-pol-opt" data-opt="pushbar" aria-pressed="${polSt.pushbar}">PIT Pushbar</button>
+              <button type="button" class="vc-preset-chip${polSt.spotlights ? ' is-on' : ''}" data-act="ge-pol-opt" data-opt="spotlights" aria-pressed="${polSt.spotlights}">A-Pillar Spotlights</button>
+              <button type="button" class="vc-preset-chip${polSt.antennas ? ' is-on' : ''}" data-act="ge-pol-opt" data-opt="antennas" aria-pressed="${polSt.antennas}">Antennas &amp; ALPR</button>
+              <button type="button" class="vc-preset-chip${polSt.wigwag ? ' is-on' : ''}" data-act="ge-pol-opt" data-opt="wigwag" aria-pressed="${polSt.wigwag}">Headlight Wig-Wags</button>
+            </div>
+            <p class="ge-fine">Mounts real 3D GLB police lightbars &amp; gear in 3D mode (or animated strobes in No-GPU 2D Studio). Streams from vicecustom.net/assets3d/packs/.</p>
+          </div>
+          ${lightSlots.length ? `<div class="vc-insp-grp"><h5 class="vc-insp-gh">SAVE LIGHTS &amp; FLAMES</h5><div class="vc-insp-rows">${lightSlots.map(sl => drillRow(geSlotLabel(sl), partName(sl, curOf(sl)), sl.slot, Object.prototype.hasOwnProperty.call(picks, sl.slot))).join('')}</div></div>` : ''}
           <div class="vc-insp-grp">
-            <div class="vc-insp-gh-row"><h5 class="vc-insp-gh">WINDOW TINT</h5><span class="vc-preview-pill">3D preview</span></div>
+            <div class="vc-insp-gh-row"><h5 class="vc-insp-gh">HEADLIGHTS &amp; DRLS</h5><span class="vc-preview-pill">3D + 2D</span></div>
+            <div class="vc-ug-swatches" role="radiogroup" aria-label="Headlight colour">${hlSwatches.map(sw => `<button type="button" class="vc-ug-btn${curHl === sw.hex ? ' is-on' : ''}${!sw.hex ? ' is-off' : ''}" role="radio" aria-checked="${curHl === sw.hex}" data-act="ge-headlights" data-rgb="${esc(sw.hex)}" title="${esc(sw.name)}" style="--ug:${esc(sw.hex || '#334155')}"><span>${esc(sw.hex ? '' : 'Off')}</span></button>`).join('')}</div>
+          </div>
+          <div class="vc-insp-grp">
+            <div class="vc-insp-gh-row"><h5 class="vc-insp-gh">NEON UNDERGLOW</h5><span class="vc-preview-pill">3D + 2D</span></div>
+            <div class="vc-ug-swatches" role="radiogroup" aria-label="Neon underglow colour">${(window.VCStudio?.UNDERGLOW_SWATCHES || []).map(ug => `<button type="button" class="vc-ug-btn${curUnderglow === ug.hex ? ' is-on' : ''}${!ug.hex ? ' is-off' : ''}" role="radio" aria-checked="${curUnderglow === ug.hex}" data-act="ge-underglow" data-rgb="${esc(ug.hex)}" title="${esc(ug.name)}" style="--ug:${esc(ug.hex || '#334155')}"><span>${esc(ug.hex ? '' : 'Off')}</span></button>`).join('')}</div>
+          </div>
+          <div class="vc-insp-grp">
+            <div class="vc-insp-gh-row"><h5 class="vc-insp-gh">EXHAUST FLAME PREVIEW</h5><span class="vc-preview-pill">3D + 2D</span></div>
+            <div class="vc-ug-swatches" role="radiogroup" aria-label="Exhaust flame preview">${flSwatches.map(fl => `<button type="button" class="vc-ug-btn${curFl === fl.hex ? ' is-on' : ''}${!fl.hex ? ' is-off' : ''}" role="radio" aria-checked="${curFl === fl.hex}" data-act="ge-flame" data-rgb="${esc(fl.hex)}" title="${esc(fl.name)}" style="--ug:${esc(fl.hex || '#334155')}"><span>${esc(fl.hex ? '' : 'Off')}</span></button>`).join('')}</div>
+          </div>
+          ${customItems.length ? `<div class="vc-insp-grp"><div class="vc-insp-gh-row"><h5 class="vc-insp-gh">CUSTOM LOCAL .GLB PACKS</h5><span class="vc-preview-pill">${customItems.length} found</span></div>
+            <select class="vc-radio-sel" data-ge-sel="custom-addon" aria-label="Custom 3D add-on prop"><option value="">None</option>${customItems.map(ci => `<option value="${esc(ci.id)}"${curCustom === ci.id ? ' selected' : ''}>${esc(ci.name)} (${esc(ci.anchor)})</option>`).join('')}</select></div>` : ''}
+          <div class="vc-insp-grp">
+            <div class="vc-insp-gh-row"><h5 class="vc-insp-gh">WINDOW TINT</h5><span class="vc-preview-pill">3D + 2D</span></div>
             <div class="ge-chips" role="radiogroup" aria-label="Window tint">${GE_TINTS.map((t, i) => `<button type="button" class="ge-chip" role="radio" aria-checked="${(E.tint[car.id] || 0) === i}" data-act="ge-tint" data-tint="${i}" ${dis}>${esc(T(t))}</button>`).join('')}</div>
           </div>`;
       } else if (rail === 'interior') {
@@ -14792,9 +15045,9 @@
             </div>
           </div>
 
-          <div class="gp-stage-wrap ge-view vc-stage-canvas-wrap${E.lightMode === 'room' ? ' is-night' : ''}">
-            <div class="gp-stage m3d-stage" data-ge3d-host data-morph-own data-no-i18n tabindex="0" role="img" aria-roledescription="${esc(T('3D model'))}" aria-label="${esc(`${T('3D model')}: ${car.label}`)}" aria-describedby="ge-keys"></div>
-            ${loaded || E.want ? '' : `<div class="gp-poster vc-studio-poster">
+          <div class="gp-stage-wrap ge-view vc-stage-canvas-wrap${E.lightMode === 'room' ? ' is-night' : ''}${studioOn ? ' is-studio' : ''}">
+            <div class="gp-stage m3d-stage" data-ge3d-host data-morph-own data-no-i18n tabindex="0" role="img" aria-roledescription="${esc(studioOn ? '360° Mod Shop Studio' : T('3D model'))}" aria-label="${esc(`${studioOn ? 'Mod Shop Studio' : T('3D model')}: ${car.label}`)}" aria-describedby="ge-keys"></div>
+            ${studioOn || loaded || E.want ? '' : `<div class="gp-poster vc-studio-poster">
               <div class="vc-poster-art">${gaPicImg(car.kind === 'add' ? gaPickModel(mObj, car.a) : mObj, car.v)}</div>
               <div class="vc-poster-cta">${src.gv || src.one ? `<button type="button" class="btn primary" data-act="ge-load">${ic('eye')}Load 3D showroom</button>
                 <p class="note">${esc(`About ${M3D_MB(asm?.bytes || src.one?.size || 0)} MB`)}</p>` : `<p class="note">${srcNote}</p>`}</div>
@@ -14804,10 +15057,10 @@
           <div class="vc-stage-ctrls" role="group" aria-label="Showroom camera and lighting">
             <button type="button" class="vc-stage-cbtn${E.lightMode === 'room' ? ' is-on' : ''}" data-act="ge-light-toggle" title="Toggle Day / Night showroom lighting" aria-pressed="${E.lightMode === 'room'}">${ic('moon')}</button>
             <button type="button" class="vc-stage-cbtn" data-act="ge-3d" data-do="reset" ${dis} title="Reset camera view">${ic('focus')}</button>
-            <button type="button" class="vc-stage-cbtn${vw?.spin ? ' is-on' : ''}" data-act="ge-spin" aria-pressed="${!!vw?.spin}" ${dis} title="Turntable spin">${ic('refresh')}</button>
+            <button type="button" class="vc-stage-cbtn${(studioOn ? GE.studio?.spin : vw?.spin) ? ' is-on' : ''}" data-act="ge-spin" aria-pressed="${!!(studioOn ? GE.studio?.spin : vw?.spin)}" ${dis} title="Turntable spin">${ic('refresh')}</button>
             <button type="button" class="vc-stage-cbtn" data-act="ge-3d" data-do="in" ${dis} title="Zoom in">${ic('plus')}</button>
             <button type="button" class="vc-stage-cbtn" data-act="ge-3d" data-do="out" ${dis} title="Zoom out">${ic('minus')}</button>
-            ${vw?.hasSirens ? `<button type="button" class="vc-stage-cbtn${vw.sirens.on ? ' is-on' : ''}" data-act="ge-lights" aria-pressed="${!!vw.sirens.on}" ${dis} title="Light bar">${ic('sparkles')}</button>` : ''}
+            ${(gePoliceState(s, car, src).on || geIsPoliceCar(s, car, src) || (!studioOn && vw?.hasSirens)) ? `<button type="button" class="vc-stage-cbtn${(studioOn ? gePoliceState(s, car, src).on : (vw?.sirens?.on || gePoliceState(s, car, src).on)) ? ' is-on' : ''}" data-act="ge-lights" aria-pressed="${!!(studioOn ? gePoliceState(s, car, src).on : (vw?.sirens?.on || gePoliceState(s, car, src).on))}" ${dis} title="Toggle Police Lights">${ic('sparkles')}</button>` : ''}
           </div>
 
           <div class="vc-studio-dock">
@@ -14824,8 +15077,10 @@
           <div class="vc-stage-foot">
             <p class="m3d-msg ge-msg${GE.err ? ' is-err' : ''}" role="status" aria-live="polite">${esc(GE.msg)}</p>
             <div class="m3d-opts gp-opts">
-              ${m3dQualitySel()}
-              ${!src.gv && src.from === 'six' ? sixGarageSel(GE.busy) : ''}
+              ${vcEngineSel()}
+              ${(src.gv || src.one || window.VCMmHq?.status()?.have?.cars) ? `<div class="vc-eng-switch" role="group" aria-label="Garage viewer mode"><button type="button" class="btn small ${studioOn ? 'primary' : 'quiet'}" data-act="ge-engine-mode" data-mode="studio">Studio 2D</button><button type="button" class="btn small ${!studioOn ? 'primary' : 'quiet'}" data-act="ge-engine-mode" data-mode="3d">3D Mesh</button></div>` : ''}
+              ${!studioOn ? m3dQualitySel() : ''}
+              ${!studioOn && !src.gv && src.from === 'six' ? sixGarageSel(GE.busy) : ''}
               ${onThisComputer() ? `<button type="button" class="btn small quiet" data-act="mm-hq-open">${ic('upload')}Import 3D models${window.VCMmHq?.status()?.have?.cars ? ` (${window.VCMmHq.status().have.cars})` : ''}</button>` : ''}
               ${window.VCMmHq?.status()?.have?.cars ? `<button type="button" class="btn small${window.VCMmHq.isEnabled() ? ' primary' : ' quiet'}" data-act="mm-hq-toggle" aria-pressed="${window.VCMmHq.isEnabled()}">${window.VCMmHq.isEnabled() ? 'HQ models: On' : 'HQ models: Off'}</button>` : ''}
               ${cfgs.length > 1 ? `<label class="m3d-opt">Look <select data-ge-sel="cfg" ${GE.busy ? 'disabled' : ''}>${cfgs.map(c => `<option value="${esc(c)}"${c === src.cfg ? ' selected' : ''}>${esc(T(`Game configuration ${c}`))}${src.gv.configs[c].emergency ? ' · ' + esc(T('Police or emergency')) : ''}</option>`).join('')}</select></label>` : ''}
@@ -14845,19 +15100,81 @@
       </div>
     </div>`;
   }
+  function geStudioPayload(s, car) {
+    const G = s && S.garage[s.file], E = S.ga.ge, X = G ? gaIndex(G) : null, g = s ? gaDraft(s.file) : null;
+    const mObj = X?.byId?.get(car.model) || {model: car.model, label: car.label};
+    const pv = car.kind === 'car' ? car.v : null;
+    const art = mObj ? gaArt(mObj) : null;
+    const picks = s ? gePicks(s.file, car) : {};
+    const slots = s ? (geSlots(s.file, car.model) || []) : [];
+    const modSummary = [];
+    for (const [k, part] of Object.entries(picks)) {
+      if (part) {
+        const sl = slots.find(x => x.slot === k);
+        modSummary.push(sl ? geSlotLabel(sl) : k);
+      }
+    }
+    const carOwnerId = pv ? (pv.key || gaLooseId(pv)) : '';
+    const baseOwner = car.kind === 'car' ? gaOwnerOk(pv?.owner) : '';
+    const curOwner = car.kind === 'car' ? (carOwnerId && carOwnerId in (g?.owners || {}) ? gaOwnerOk(g.owners[carOwnerId]) : baseOwner)
+      : car.kind === 'add' ? gaOwnerOk(car.a?.owner) : '';
+    const plate = pv ? (g?.plates?.[pv.key]?.to || pv.plate || '') : (car.a?.plate || '');
+    const suspAll = pv ? geStanceVal(s.file, pv, 'suspension_all') : 0;
+    const paintHex = E.paint[car.id] || '';
+    const addon = geAddonPayload(s, car);
+    return {
+      carId: car.id,
+      modelHash: car.model,
+      modelSlug: mObj?.name || '',
+      label: car.label || mObj?.label || 'Vehicle',
+      fallbackImg: art ? `art/vehicles/${art[1]}` : '',
+      paintHex,
+      paintName: paintHex ? gePaintNameOf(paintHex) : '',
+      tint: E.tint[car.id] || 0,
+      lightMode: E.lightMode || 'studio',
+      underglow: addon.underglow,
+      headlights: addon.headlights,
+      flame: addon.flame,
+      police: addon.police,
+      stanceDrop: suspAll,
+      plate,
+      ownerLabel: gaOwnerLabel(curOwner),
+      modSummary,
+    };
+  }
   // after a redraw: the kept canvas into the new drawing, and the car loaded if asked for (closed when not shown)
   async function geMount() {
     const host = main.querySelector('[data-ge3d-host]');
     if (!host) { geClose(); return; }
-    if (!G3D_MOD_SYNC) { try { G3D_MOD_SYNC = await g3dModule(); } catch { return; } gaRender(); return; }
+    const s = slotOf(S.slot), G = s && S.garage[s.file];
+    if (!G) return;
     const E = S.ga.ge;
+    const car = geCars(s, gaPlan(s.file)).find(c => c.id === E.sel);
+    if (!car) return;
+
+    if (window.VCStudio && GE.mode !== '3d') {
+      if (GE.viewer) geDrop();
+      if (!GE.studio || GE.studioHost !== host) {
+        if (GE.studio && GE.studio.root && GE.studio.root.parentNode !== host) {
+          host.innerHTML = '';
+          host.append(GE.studio.root);
+          GE.studioHost = host;
+          GE.studio._resize?.();
+        } else if (!GE.studio) {
+          GE.studioHost = host;
+          GE.studio = window.VCStudio.mountCar(host, {});
+        }
+      }
+      GE.msg = ''; GE.err = false;
+      GE.studio.update(geStudioPayload(s, car));
+      return;
+    }
+
+    if (GE.studio) { GE.studio.dispose(); GE.studio = null; GE.studioHost = null; }
+    if (!G3D_MOD_SYNC) { try { G3D_MOD_SYNC = await g3dModule(); } catch { return; } gaRender(); return; }
     if (!E.want && gpAuto() && !GE.viewer) E.want = true;
     if (GE.el && GE.el.parentNode !== host) host.append(GE.el);
     if (!E.want) return;
-    const s = slotOf(S.slot), G = s && S.garage[s.file];
-    if (!G) return;
-    const car = geCars(s, gaPlan(s.file)).find(c => c.id === E.sel);
-    if (!car) return;
     const src = geSource(car);
     if (src.wait || src.none) return;
     const slots = geSlots(s.file, car.model) || [];
@@ -14904,6 +15221,12 @@
       if (paint) GE.viewer.setPaint(paint);
       GE.viewer.setWindowTint?.(S.ga.ge.tint[car.id] || 0);
       GE.viewer.setLights?.(S.ga.ge.lightMode === 'room' ? 'room' : 'studio');
+      // Light 3D (iGPU) uses our lightweight streamed garage backdrop behind the 3D WebGL canvas (saves ~80% VRAM!)
+      const eng = vcEngineInfo();
+      const scId = window.VCStudio?.getGarageScene?.() || 'garage_vice_neon';
+      GE.viewer.setBackdropImage?.(q === 'simple' && eng.useStudioBackdrop && scId !== 'plain' ? `/api/studio/scene/scenes/${scId}.webp?v=2` : '');
+      const sNow = slotOf(S.slot);
+      if (sNow) GE.viewer.setAddonPack?.(geAddonPayload(sNow, car, src));
       if (same && GE.viewer.spin) GE.viewer.setSpin(false);
       GE.key = key; GE.fail = ''; GE.msg = '';
       drawn = true; m3dDrawn(done);
@@ -14923,6 +15246,15 @@
     const L = m3dLost(q || GE.viewer?.quality);
     GE.ctl?.abort(); GE.ctl = null; GE.busy = false;
     geDrop(); GE.key = ''; GE.fail = '';
+    if (!L.again && window.VCStudio) {
+      Q3?.fallbackToNoGpu?.('lost');
+      GE.mode = 'studio';
+      GE.msg = ''; GE.err = false;
+      S.ga.ge.want = false;
+      toast('Switched to No-GPU Studio (2D) automatically so you can keep editing smoothly.', 'ok');
+      geRefresh();
+      return;
+    }
     GE.msg = L.again ? '' : L.msg; GE.err = !L.again;
     S.ga.ge.want = L.again;
     geRefresh();
@@ -14946,6 +15278,7 @@
       morph(old, neu);
       const host = old.querySelector('[data-ge3d-host]');
       if (GE.el && host && GE.el.parentNode !== host) host.append(GE.el);
+      if (GE.studio?.root && host && GE.studio.root.parentNode !== host) { host.innerHTML = ''; host.append(GE.studio.root); GE.studioHost = host; }
       const sameInsp = !!prevInsp && prevInsp === (old.dataset.geInsp || '');
       const d2 = old.querySelector('#ge-dock-track');
       if (d2) { if (d2.scrollLeft !== dockX) d2.scrollLeft = dockX; if (d2.scrollTop !== dockY) d2.scrollTop = dockY; }
@@ -14967,6 +15300,7 @@
   function geClose() {
     GE.ctl?.abort(); GE.ctl = null; GE.busy = false;
     GE.viewer?.dispose(); GE.viewer = null; GE.el?.remove(); GE.el = null; GE.key = ''; GE.fail = ''; GE.msg = ''; GE.err = false;
+    GE.studio?.dispose(); GE.studio = null; GE.studioHost = null;
     S.ga.ge.want = false;
   }
   function geCar() {
@@ -14982,7 +15316,62 @@
     if (a === 'ge-drill') { E.slot = b.dataset.drill || ''; E.optQ = ''; geRefresh(); return; }
     if (a === 'ge-drill-back') { E.slot = ''; E.optQ = ''; geRefresh(); return; }
     if (a === 'ge-paint-mode') { E.paintMode = b.dataset.mode || 'primary'; geRefresh(); return; }
-    if (a === 'ge-light-toggle') { E.lightMode = E.lightMode === 'room' ? 'studio' : 'room'; v?.setLights?.(E.lightMode); geRefresh(); return; }
+    if (a === 'ge-paint-clear') { delete E.paint[E.sel]; GE.studio?.update?.(geStudioPayload(s, geCar())); geRefresh(); return; }
+    if (a === 'ge-engine-mode') { GE.mode = b.dataset.mode === '3d' ? '3d' : 'studio'; if (GE.mode === '3d') E.want = true; geRefresh(); return; }
+    if (a === 'ge-underglow') {
+      const hex = b.dataset.rgb || '';
+      (E.underglow ||= {})[E.sel] = hex;
+      geSyncAddons(s, geCar());
+      geRefresh();
+      return;
+    }
+    if (a === 'ge-headlights') {
+      (E.headlights ||= {})[E.sel] = b.dataset.rgb || '';
+      geSyncAddons(s, geCar());
+      geRefresh();
+      return;
+    }
+    if (a === 'ge-flame') {
+      (E.flame ||= {})[E.sel] = b.dataset.rgb || '';
+      geSyncAddons(s, geCar());
+      geRefresh();
+      return;
+    }
+    if (a === 'ge-pol-toggle') {
+      const car = geCar();
+      if (!car) return;
+      const cur = gePoliceState(s, car);
+      (E.police ||= {})[car.id] = {...cur, on: !cur.on};
+      geSyncAddons(s, car);
+      geRefresh();
+      return;
+    }
+    if (a === 'ge-pol-opt') {
+      const car = geCar(), opt = b.dataset.opt;
+      if (!car || !['pushbar', 'spotlights', 'antennas', 'wigwag'].includes(opt)) return;
+      const cur = gePoliceState(s, car);
+      const next = {...cur, [opt]: !cur[opt]};
+      if (next[opt]) next.on = true;
+      (E.police ||= {})[car.id] = next;
+      geSyncAddons(s, car);
+      geRefresh();
+      return;
+    }
+    if (a === 'ge-style-preset') {
+      const p = (window.VCStudio?.CAR_STYLE_PRESETS || []).find(x => x.id === b.dataset.presetId);
+      if (!p) return;
+      if (p.paint) E.paint[E.sel] = p.paint; else delete E.paint[E.sel];
+      if (p.secondary) (E.paintSec ||= {})[E.sel] = p.secondary;
+      E.tint[E.sel] = p.tint || 0;
+      (E.underglow ||= {})[E.sel] = p.underglow || '';
+      if (p.scene) GE.studio?.setScene?.(p.scene);
+      v?.setPaint?.(p.paint || '#8b3dff');
+      v?.setWindowTint?.(p.tint || 0);
+      geSyncAddons(s, geCar());
+      geRefresh();
+      return;
+    }
+    if (a === 'ge-light-toggle') { E.lightMode = E.lightMode === 'room' ? 'studio' : 'room'; v?.setLights?.(E.lightMode); GE.studio?.setLightMode?.(E.lightMode); geRefresh(); return; }
     if (a === 'ge-dock-scroll') { const tr = $('#ge-dock-track'); if (tr) tr.scrollBy({left: (+b.dataset.dir || 1) * 260, behavior: motionOK() ? 'smooth' : 'auto'}); return; }
     if (a === 'ge-open-trunk') {
       const car = geCar();
@@ -15128,6 +15517,7 @@
         const art = mObj ? gaArt(mObj) : null;
         const sm = c.summary || {};
         const canvas = document.querySelector('[data-ge3d-host] canvas');
+        const snap = GE.studio ? GE.studio.captureSnapshot() : '';
         window.VCShowcase?.openPublish({
           kind: 'vehicle',
           payload: c.code,
@@ -15142,8 +15532,12 @@
             mod_count: Number(sm.words || 0),
             upgrades: Array.isArray(sm.upgrades) ? sm.upgrades : [],
             parts: [...(sm.parts || []), ...(sm.installed || [])].slice(0, 14),
+            studio_scene: window.VCStudio?.getGarageScene?.() || '',
+            paint_hex: E.paint[car.id] || '',
+            underglow: E.underglow?.[car.id] ?? window.VCStudio?.getUnderglow?.() ?? '',
           },
-          thumbCanvas: canvas,
+          thumbDataUrl: snap,
+          thumbCanvas: snap ? null : canvas,
           thumbImgSrc: art ? `art/vehicles/${art[1]}` : '',
         }, b);
       })();
@@ -15166,10 +15560,33 @@
       $(`.ge-sw[data-rgb="${CSS.escape(b.dataset.rgb)}"]`)?.focus({preventScroll: true});
       return;
     }
+    if (a === 'ge-lights') {
+      const car = geCar();
+      if (car) {
+        const cur = gePoliceState(s, car);
+        const nextOn = GE.studio && GE.mode !== '3d' ? !cur.on : !(v?.sirens?.on || cur.on);
+        (E.police ||= {})[car.id] = {...cur, on: nextOn};
+        geSyncAddons(s, car);
+        if (v && GE.mode === '3d') v.setSirens(nextOn);
+        geRefresh();
+        return;
+      }
+      if (v) { v.setSirens(!v.sirens.on); geRefresh(); }
+      return;
+    }
+    if (GE.studio && GE.mode !== '3d') {
+      if (a === 'ge-3d') {
+        const d = b.dataset.do;
+        if (d === 'reset') GE.studio.resetView();
+        else if (d === 'in') GE.studio.zoomBy(0.12);
+        else if (d === 'out') GE.studio.zoomBy(-0.12);
+        return;
+      }
+      if (a === 'ge-spin') { GE.studio.setSpin(!GE.studio.spin); geRefresh(); return; }
+    }
     if (!v) return;
     if (a === 'ge-3d') { geTurn(b.dataset.do); return; }
     if (a === 'ge-spin') { v.setSpin(!v.spin); geRefresh(); return; }
-    if (a === 'ge-lights') { v.setSirens(!v.sirens.on); geRefresh(); return; }
   }
   function geStanceInput(el, commit = false) {
     const s = slotOf(S.slot), car = geCar(), ax = el.dataset.geStance;
@@ -15243,6 +15660,27 @@
     }
     else if (d.geSel === 'pattern' && GE.viewer) { GE.viewer.setSirenPattern(el.value); geRefresh(); return; }
     else if (d.geSel === 'audio' && GE.viewer) { GE.viewer.setSirenAudio(el.value); geRefresh(); return; }
+    else if (d.geSel === 'pol-bar' || d.geSel === 'pol-pat' || d.geSel === 'pol-audio') {
+      const car = geCar();
+      if (!car) return;
+      const cur = gePoliceState(s, car);
+      const next = {...cur, on: true};
+      if (d.geSel === 'pol-bar') next.bar = el.value;
+      else if (d.geSel === 'pol-pat') next.pattern = el.value;
+      else if (d.geSel === 'pol-audio') next.audio = el.value;
+      (E.police ||= {})[car.id] = next;
+      geSyncAddons(s, car);
+      geRefresh();
+      return;
+    }
+    else if (d.geSel === 'custom-addon') {
+      const car = geCar();
+      if (!car) return;
+      (E.customAddon ||= {})[car.id] = el.value || '';
+      geSyncAddons(s, car);
+      geRefresh();
+      return;
+    }
     else if (d.geSirenBar !== undefined || d.geSirenLivery !== undefined || d.geSirenLights !== undefined || d.geSirenSound !== undefined) {
       // the lights and siren of a police car being added (LIGHTS AND SIREN)
       const car = geCar();
@@ -17141,10 +17579,10 @@
   // a number cell of the World tab: what = skills | relationship | a bar, who = lucia | jason (none for the relationship);
   // range: the range the game allows, said under the field; slider: a slider beside it
   function worldCell(o) {
-    const {what, who, label, min, max, step, value, init, was, changed, extra = '', bar, range = true} = o, id = `w-${what}-${who || 'both'}`;
+    const {what, who, label, min, max, step, sliderStep = step === 'any' ? 1 : step, value, init, was, changed, extra = '', bar, range = true} = o, id = `w-${what}-${who || 'both'}`;
     return `<div class="cell narrow ${bar != null ? 'pp3-slide' : ''} ${changed ? 'changed' : ''}"><label for="${id}">${esc(label)}</label><span class="with-unit"><input id="${id}" type="number" min="${min}" max="${max}" step="${step}"
       value="${esc(value)}" data-world="${what}" ${who ? `data-who="${who}"` : ''} data-init="${esc(init)}" data-was="${esc(was)}">${extra}</span>
-      ${bar != null ? pp3Slider(id, min, max, step, value, label) : ''}${range ? `<span class="pp3-range-note">${esc(`${nf.format(min)} to ${nf.format(max)}`)}</span>` : ''}<span class="was">${changed ? 'was ' + esc(was) : ''}</span></div>`;
+      ${bar != null ? pp3Slider(id, min, max, sliderStep, value, label) : ''}${range ? `<span class="pp3-range-note">${esc(`${nf.format(min)} to ${nf.format(max)}`)}</span>` : ''}<span class="was">${changed ? 'was ' + esc(was) : ''}</span></div>`;
   }
 
   // ---- Leonida Map & Shop Discoveries Studio (fog.py + discovery.py: 2 fog modes + all 44 shop & place kinds)
@@ -18102,12 +18540,12 @@
   // relationship (player.py, levels.py, growth.py)
   const barPct = (v, max) => Math.max(0, Math.min(100, (Number(v) || 0) / (max || 100) * 100)).toFixed(1);
   function characterGroups(s) {
-    const P = S.world[s.file].player, L = S.world[s.file].levels, G = S.world[s.file].growth, d = draftOf(s.file).world;
+    const P = S.world[s.file].player, L = S.world[s.file].levels, G = S.world[s.file].growth, CS = S.world[s.file].charstate, d = draftOf(s.file).world;
     if (!P) return '<div class="group"><div class="section-head"><h3>Jason and Lucia</h3></div><div class="callout">This part of the save can’t be read yet.</div></div>';
     const who = P.characters.some(c => c.key === S.pp3Who) ? S.pp3Who : P.characters[0]?.key;
     // a phone shows one character at a time: this switch picks which (wider screens show both and hide it)
     const sw = P.characters.length > 1 ? `<div class="pp3-switch" role="group" aria-label="Lucia or Jason">${P.characters.map(c => `<button type="button" class="pp3-sw" data-act="pp3-who" data-who="${c.key}" aria-pressed="${who === c.key}" aria-controls="who-${c.key}">${person(c.key === 'jason' ? 'jason' : 'lucia', c.name)}<span class="tag" data-count="world-${c.key}"></span></button>`).join('')}</div>` : '';
-    return `${sw}<div class="pp3-duo" data-show="${esc(who || '')}">${P.characters.map(c => characterGroup(P, c, d[c.key] || {}, L, d.levels?.[c.key] || {}, G, d.growth?.[c.key] || {})).join('')}</div>`;
+    return `${sw}<div class="pp3-duo" data-show="${esc(who || '')}">${P.characters.map(c => characterGroup(P, c, d[c.key] || {}, L, d.levels?.[c.key] || {}, G, d.growth?.[c.key] || {}, CS, d.charstate || {})).join('')}</div>`;
   }
   // one character's World edits waiting, for the Edits waiting tag on the switch and the column (renderCounts)
   const worldWho = (w, who) => Object.keys(w?.[who] || {}).length + Object.keys(w?.levels?.[who] || {}).length + Object.keys(w?.growth?.[who] || {}).length + Object.keys(w?.charstate?.[who] || {}).length;
@@ -18210,7 +18648,56 @@
       `How long each bar is. ${G.max} is the longest the game gives.`);
   }
 
-  function characterGroup(P, c, dc, L, dl, G, dg) {
+  function hygSummaryText(hc, dcCs) {
+    const effDirt = dcCs?.dirtiness ?? hc.dirtiness ?? 0;
+    const effSkin = dcCs?.dirtinessSkin ?? hc.dirtinessSkin ?? 0;
+    const effSweat = dcCs?.sweatScale ?? hc.sweatScale ?? 0;
+    const hasStage = Object.keys(dcCs || {}).length > 0;
+    return hasStage
+      ? `Mud ${nf2.format(effDirt)}, skin ${nf2.format(effSkin)}, sweat ${nf2.format(effSweat)}% (saved: ${nf2.format(hc.dirtiness ?? 0)} / ${nf2.format(hc.dirtinessSkin ?? 0)} / ${nf2.format(hc.sweatScale ?? 0)}%).`
+      : `Mud ${nf2.format(effDirt)}, skin ${nf2.format(effSkin)}, sweat ${nf2.format(effSweat)}%.`;
+  }
+  function csDirtyEff(CS, dcs) {
+    if (!CS?.hasRpg || dcs?.clearDirt) return false;
+    return (CS.characters || []).some(hc => {
+      const dc = dcs?.[hc.key] || {};
+      return (dc.dirtiness ?? hc.dirtiness ?? 0) > 0
+        || (dc.dirtinessSkin ?? hc.dirtinessSkin ?? 0) > 0
+        || (dc.sweatScale ?? hc.sweatScale ?? 0) > 0;
+    });
+  }
+  function syncCharStateUi(file, who) {
+    const CS = S.world[file]?.charstate, dcs = draftOf(file).world?.charstate || {};
+    const hc = CS?.hasRpg ? (CS.characters || []).find(x => x.key === who) : null;
+    if (hc) {
+      const dcCs = dcs[who] || {};
+      const effZero = (dcCs.dirtiness ?? hc.dirtiness ?? 0) === 0
+        && (dcCs.dirtinessSkin ?? hc.dirtinessSkin ?? 0) === 0
+        && (dcCs.sweatScale ?? hc.sweatScale ?? 0) === 0;
+      const hasStage = Object.keys(dcCs).length > 0;
+      const lineEl = $(`[data-cs-line="${who}"]`);
+      if (lineEl) lineEl.textContent = hygSummaryText(hc, dcCs);
+      const cleanBtn = $(`[data-cs-acts="${who}"] [data-act="world-fill"][data-what="cs-clean-who"]`);
+      if (cleanBtn) {
+        cleanBtn.disabled = effZero;
+        cleanBtn.textContent = effZero ? (hasStage ? 'All at 0' : 'Already spotless') : 'Set all to 0';
+      }
+      const undoBtn = $(`[data-cs-acts="${who}"] [data-act="world-undo"][data-what="cs-clean-who"]`);
+      if (undoBtn) undoBtn.hidden = !hasStage;
+    }
+    const allBtn = $('[data-act="world-fill"][data-what="cs-clearDirt"]');
+    if (allBtn && CS) {
+      const effDirty = csDirtyEff(CS, dcs);
+      allBtn.disabled = !effDirty;
+      allBtn.textContent = effDirty ? 'Clear dirt & sweat' : (CS.dirtyAny ? 'All at 0' : 'Already spotless');
+      const allLine = $('[data-cs-clear-line]');
+      if (allLine) allLine.textContent = effDirty
+        ? (CS.dirtyAny ? 'Dirt or sweat buildup found on Jason or Lucia.' : 'Non-zero dirt or sweat staged on Jason or Lucia.')
+        : (CS.dirtyAny ? 'Both characters are staged to 0.' : 'Both characters are already spotless.');
+    }
+  }
+
+  function characterGroup(P, c, dc, L, dl, G, dg, CS = null, dcs = {}) {
     const pending = (what, text) => pp3Waiting(text, `data-act="world-undo" data-what="${what}" data-who="${c.key}"`);
     const key = c.key === 'jason' ? 'jason' : 'lucia';
     // body and skills first, then the meter and attribute skills, the criminal profile and the vest
@@ -18253,13 +18740,12 @@
           `Now ${nf2.format(V.armour)} of ${nf.format(armMax)}.`);
       }
     }
-    const CS = S.slot ? S.world[S.slot]?.charstate : null;
-    const dcs = S.slot ? (draftOf(S.slot).world?.charstate || {}) : {};
     const hc = CS?.hasRpg ? (CS.characters || []).find(x => x.key === c.key) : null;
     if (hc && (hc.dirtiness != null || hc.dirtinessSkin != null || hc.sweatScale != null)) {
       const dcCs = dcs[c.key] || {};
       const dirtMax = CS.dirtMax ?? 3000, sweatMax = CS.sweatMax ?? 100;
-      const hygHelp = `Adjust ${c.name}’s saved mud and grime (0 to ${nf.format(dirtMax)}), direct skin mud and blood grime (0 to ${nf.format(dirtMax)}), and tropical sweat scale (0% to ${nf.format(sweatMax)}%).`;
+      const kinds = hc.kinds || {};
+      const hygHelp = `Adjust ${c.name}’s saved RPGData mud and grime (0 to ${nf.format(dirtMax)}), direct skin grime (0 to ${nf.format(dirtMax)}), and sweat scale (0% to ${nf.format(sweatMax)}%). Setting these to 0 cleans saved grime/sweat counters. Note: thick visible mud clumps and blood splatters on consoles come from projected body decals (clearable under Character Clean-Up below), and raised RPG dirt values may not visibly coat swapped NPC bodies or reset on safehouse spawn.`;
       let hygCtl;
       if (dcs.clearDirt) {
         hygCtl = pp3Waiting('Will be set to 0 by Clear character dirt & sweat.', 'data-act="world-undo" data-what="cs-clearDirt"');
@@ -18267,22 +18753,28 @@
         const hCells = [];
         if (hc.dirtiness != null) {
           const val = dcCs.dirtiness ?? hc.dirtiness;
-          hCells.push(worldCell({what: 'cs_dirtiness', who: c.key, label: 'Mud & grime', min: 0, max: dirtMax, step: 1, value: val, init: hc.dirtiness, was: nf2.format(hc.dirtiness), changed: dcCs.dirtiness != null, bar: barPct(val, dirtMax)}));
+          const step = kinds.dirtiness === 'float' ? 'any' : 1;
+          hCells.push(worldCell({what: 'cs_dirtiness', who: c.key, label: 'Mud & grime', min: 0, max: dirtMax, step, sliderStep: 1, value: val, init: hc.dirtiness, was: nf2.format(hc.dirtiness), changed: dcCs.dirtiness != null, bar: barPct(val, dirtMax)}));
         }
         if (hc.dirtinessSkin != null) {
           const val = dcCs.dirtinessSkin ?? hc.dirtinessSkin;
-          hCells.push(worldCell({what: 'cs_dirtinessSkin', who: c.key, label: 'Skin grime', min: 0, max: dirtMax, step: 1, value: val, init: hc.dirtinessSkin, was: nf2.format(hc.dirtinessSkin), changed: dcCs.dirtinessSkin != null, bar: barPct(val, dirtMax)}));
+          const step = kinds.dirtinessSkin === 'float' ? 'any' : 1;
+          hCells.push(worldCell({what: 'cs_dirtinessSkin', who: c.key, label: 'Skin grime', min: 0, max: dirtMax, step, sliderStep: 1, value: val, init: hc.dirtinessSkin, was: nf2.format(hc.dirtinessSkin), changed: dcCs.dirtinessSkin != null, bar: barPct(val, dirtMax)}));
         }
         if (hc.sweatScale != null) {
           const val = dcCs.sweatScale ?? hc.sweatScale;
-          hCells.push(worldCell({what: 'cs_sweatScale', who: c.key, label: 'Sweat (%)', min: 0, max: sweatMax, step: 1, value: val, init: hc.sweatScale, was: `${nf2.format(hc.sweatScale)}%`, changed: dcCs.sweatScale != null, bar: barPct(val, sweatMax)}));
+          const step = kinds.sweatScale === 'int' ? 1 : 'any';
+          hCells.push(worldCell({what: 'cs_sweatScale', who: c.key, label: 'Sweat (%)', min: 0, max: sweatMax, step, sliderStep: 1, value: val, init: hc.sweatScale, was: `${nf2.format(hc.sweatScale)}%`, changed: dcCs.sweatScale != null, bar: barPct(val, sweatMax)}));
         }
-        const cleanNow = (hc.dirtiness || 0) === 0 && (hc.dirtinessSkin || 0) === 0 && (hc.sweatScale || 0) === 0;
+        const effZero = (dcCs.dirtiness ?? hc.dirtiness ?? 0) === 0
+          && (dcCs.dirtinessSkin ?? hc.dirtinessSkin ?? 0) === 0
+          && (dcCs.sweatScale ?? hc.sweatScale ?? 0) === 0;
         const hasStage = Object.keys(dcCs).length > 0;
-        hygCtl = `<div class="caps-bars">${hCells.join('')}</div><div class="world-acts"><button type="button" class="btn small" data-act="world-fill" data-what="cs-clean-who" data-who="${c.key}" ${cleanNow && !hasStage ? 'disabled' : ''}>${cleanNow && !hasStage ? 'Already spotless' : 'Set all to 0'}</button>${hasStage ? ` <button type="button" class="btn small quiet" data-act="world-undo" data-what="cs-clean-who" data-who="${c.key}">Undo</button>` : ''}</div>`;
+        const zeroLabel = effZero ? (hasStage ? 'All at 0' : 'Already spotless') : 'Set all to 0';
+        hygCtl = `<div class="caps-bars" data-cs-hyg="${c.key}">${hCells.join('')}</div><div class="world-acts" data-cs-acts="${c.key}"><button type="button" class="btn small" data-act="world-fill" data-what="cs-clean-who" data-who="${c.key}" ${effZero ? 'disabled' : ''}>${zeroLabel}</button><button type="button" class="btn small quiet" data-act="world-undo" data-what="cs-clean-who" data-who="${c.key}" ${hasStage ? '' : 'hidden'}>Undo</button></div>`;
       }
       rows += worldField('Dirt, grime & sweat', CS.risk?.hygiene || 'experimental', hygHelp, hygCtl,
-        `Mud ${nf2.format(hc.dirtiness ?? 0)}, skin ${nf2.format(hc.dirtinessSkin ?? 0)}, sweat ${nf2.format(hc.sweatScale ?? 0)}%.`);
+        `<span data-cs-line="${c.key}">${esc(hygSummaryText(hc, dcs.clearDirt ? {} : dcCs))}</span>`);
     }
     // put the vest on in the save: writes the two marks a worn vest has (EquippedFlags and the vest in the outfit worn now)
     // so the armour shows without a wardrobe visit. Experimental, and offered only when the vest is off and has a wardrobe
@@ -18377,11 +18869,16 @@
     const cards = [];
     if (CS && !CS.problem) {
       if (CS.hasRpg) {
+        const effDirty = csDirtyEff(CS, dcs);
+        const clearLbl = effDirty ? 'Clear dirt & sweat' : (CS.dirtyAny ? 'All at 0' : 'Already spotless');
+        const clearLine = effDirty
+          ? (CS.dirtyAny ? 'Dirt or sweat buildup found on Jason or Lucia.' : 'Non-zero dirt or sweat staged on Jason or Lucia.')
+          : (CS.dirtyAny ? 'Both characters are staged to 0.' : 'Both characters are already spotless.');
         cards.push(worldField('Clear character dirt & sweat', CS.risk?.hygiene || 'experimental',
           'Sets mud and grime, skin grime, and sweat to zero for both Jason and Lucia at once. To pick a nonzero value instead, leave this off and use each character’s Dirt, grime & sweat card above.',
           dcs.clearDirt ? pp3Waiting('Dirt, skin grime & sweat will be cleared to 0.', 'data-act="world-undo" data-what="cs-clearDirt"')
-            : `<button type="button" class="btn small" data-act="world-fill" data-what="cs-clearDirt" ${CS.dirtyAny ? '' : 'disabled'}>${CS.dirtyAny ? 'Clear dirt & sweat' : 'Already spotless'}</button>`,
-          CS.dirtyAny ? 'Dirt or sweat buildup found on Jason or Lucia.' : 'Both characters are already spotless.'));
+            : `<button type="button" class="btn small" data-act="world-fill" data-what="cs-clearDirt" ${effDirty ? '' : 'disabled'}>${clearLbl}</button>`,
+          `<span data-cs-clear-line>${esc(clearLine)}</span>`));
         cards.push(worldField('Dry soaked clothes & neaten messy hair', CS.risk?.wetness || 'experimental',
           'Zeroes saved rain wetness, clothes wetness, hair wetness, and hair messiness values across both Jason and Lucia.',
           dcs.dryAndNeaten ? pp3Waiting('Clothes wetness & messy hair will be cleared to 0.', 'data-act="world-undo" data-what="cs-dryAndNeaten"')
@@ -18614,15 +19111,17 @@
     } else if ((what === 'cs_dirtiness' || what === 'cs_dirtinessSkin' || what === 'cs_sweatScale') && w.charstate?.characters) {
       const who = el.dataset.who, field = what.slice(3), hc = w.charstate.characters.find(x => x.key === who);
       if (!hc || hc[field] == null) return;
-      const ok = el.value.trim() !== '' && Number.isFinite(v) && v >= Number(el.min) && v <= Number(el.max);
+      const whole = el.step === '1';
+      const ok = el.value.trim() !== '' && Number.isFinite(v) && (!whole || Number.isInteger(v)) && v >= Number(el.min) && v <= Number(el.max);
       el.setAttribute('aria-invalid', ok ? 'false' : 'true');
       const same = Math.abs(v - hc[field]) < 1e-4;
       const cs = d.charstate || {}, ch = cs[who] || {};
       if (!ok || same) delete ch[field];
-      else { delete cs.clearDirt; ch[field] = v; }
+      else { delete cs.clearDirt; ch[field] = whole ? Math.round(v) : v; }
       if (Object.keys(ch).length) cs[who] = ch; else delete cs[who];
       if (Object.keys(cs).length) d.charstate = cs; else delete d.charstate;
       mark(el.closest('.cell'), ok && !same, el);
+      syncCharStateUi(s.file, who);
     } else if (LEVELS.includes(what) && w.levels?.characters) {
       // the page shows levels from 1, the save and the drafts hold them from 0
       const who = el.dataset.who, x = w.levels.characters.find(c => c.key === who)?.levels?.[what];
@@ -19559,7 +20058,7 @@
     fixInventory: 'Wardrobe and gear', storyHair: 'Wardrobe and gear', tattoos: 'Wardrobe and gear', barber: 'Barber', charLooks: 'NPC Swap', npcDress: 'Outfit editor (Dress NPC)', npcWear: 'NPC chains & clothes', eyeColour: 'Eye colour', magazineStyles: 'Magazine styles', fixVariants: 'Weapon variants', giveTools: 'Give tools early', consumables: 'Consumables',
     missingAmmo: 'Ammo', ammo: 'Ammo', money: 'Money', stats: 'Stats', raw: 'Save data', outfits: 'Saved outfits',
     outfitEditor: 'Outfit editor', equip: 'Equip item by hash', 'completion.missedEvents': 'Missed events',
-    'completion.storyFixes': 'Story fixes', 'completion.hideoutWatches': 'Hideout watch repair', 'completion.heistPrep': 'Heist prep', 'world.radio': 'Radio tracks & stations', 'world.contacts': 'Phone contacts', 'world.phone': 'Phone customization', 'world.worldstate': 'World resets & unlocks', 'world.npcswap': 'NPC Swap', 'completion.cheats': 'Cheats', 'completion.sidemissions': 'Record optional tasks', 'world.teleport': 'Teleport', 'world.fog': 'Map',
+    'completion.storyFixes': 'Story fixes', 'completion.hideoutWatches': 'Hideout watch repair', 'completion.heistPrep': 'Heist prep', 'world.radio': 'Radio tracks & stations', 'world.contacts': 'Phone contacts', 'world.phone': 'Phone customization', 'world.charstate': 'Character dirt, grime & sweat', 'world.worldstate': 'World resets & unlocks', 'world.npcswap': 'NPC Swap', 'completion.cheats': 'Cheats', 'completion.sidemissions': 'Record optional tasks', 'world.teleport': 'Teleport', 'world.fog': 'Map',
     'world.levels': 'Strength, cardio and focus', 'world.growth': 'Health, stamina, melee and focus bars'};
   function badRequestMessage(part, field) {
     const p = String(part);
@@ -21365,6 +21864,7 @@
       return;
     }
     if (a === 'showcase-open') { window.VCShowcase?.open(b); return; }
+    if (a === 'avatar-publish') { publishAvatar(b.dataset.who, b.dataset.key || '', b); return; }
     if (a === 'themes-open') { window.VCThemes?.open(b); return; }
     if (a === 'mm-hq-open') { window.VCMmHq?.openDialog(() => { GE.key = ''; geRefresh(); }); return; }
     if (a === 'mm-hq-toggle') { window.VCMmHq?.toggleUse(); GE.key = ''; geRefresh(); return; }
@@ -22724,9 +23224,12 @@
       } else if (['cs-clearDirt', 'cs-dryAndNeaten', 'cs-healScars', 'cs-scrubCheats', 'cs-wipeRecords'].includes(what)) {
         const flag = what.slice(3), cs = d.charstate || {};
         if (a === 'world-undo') delete cs[flag];
-        else {
+        else if (flag === 'clearDirt') {
+          delete cs.lucia; delete cs.jason;
+          if (w.charstate?.dirtyAny) cs.clearDirt = true;
+          else delete cs.clearDirt;
+        } else {
           cs[flag] = true;
-          if (flag === 'clearDirt') { delete cs.lucia; delete cs.jason; }
         }
         if (Object.keys(cs).length) d.charstate = cs; else delete d.charstate;
       } else if (what === 'health') d.health = w.healthMax;
@@ -23418,6 +23921,7 @@
       if (box) { box.innerHTML = firewallHTML(); box.querySelector('[data-fw-public]')?.focus(); }
       return;
     }
+    if (el.dataset.vcEngine !== undefined) { vcPickEngine(el.value, el); return; } // Adaptive GPU / No-GPU Engine tier
     if (el.dataset.m3q !== undefined) { m3dPick(el.value, el); return; }   // a 3D quality menu (every 3D view, Help)
     if (el.dataset.w3d !== undefined) { w3dChange(el); return; }        // the 3D outfit view's body shape and light
     if (el.dataset.w3e !== undefined) { w3eChange(el); return; }        // the 3D editor's outfit, sort and filters
@@ -23693,6 +24197,107 @@
     },
   });
 
+  async function publishAvatar(whoArg, keyArg, triggerBtn) {
+    const s = slotOf(S.slot);
+    if (!s || !window.VCAvatarShare || !window.VCShowcase) return;
+    const who = (whoArg === 'jason' || whoArg === 'lucia') ? whoArg : (S.wd.who === 'jason' ? 'jason' : 'lucia');
+    const d = draftOf(s.file);
+    const cl = S.items[s.file]?.charLooks;
+    const staged = d.charLooks?.[who] || {};
+    const nowId = cl?.chars?.[who]?.now || '';
+    const preset = staged.preset && staged.preset !== 'own' ? staged.preset : (staged.preset === 'own' ? '' : nowId);
+    const presetObj = preset && window.VCNpcSwap?.findLookPreset ? window.VCNpcSwap.findLookPreset(cl, who, preset) : null;
+    const shape = {};
+    const rawShape = staged.shape || cl?.chars?.[who]?.sliders || {};
+    for (const [k, v] of Object.entries(rawShape)) {
+      if (typeof v === 'number' && Number.isFinite(v) && Math.abs(v) > 0.001) shape[k] = Math.round(v * 1000) / 1000;
+    }
+
+    // Include active outfit code when available
+    let outfitCode = '', outfitIds = [], outfitTitle = '';
+    const x = keyArg ? oshResolve(keyArg) : oshResolve(`oe:${who}:${oeSel(s.file, who, oeChar(s.file, who) || {slots: []})}`);
+    if (oshCan(x) && window.SGOutfitShare) {
+      try {
+        outfitCode = window.SGOutfitShare.encode(x.who, x.t.kits, x.t.label, x.t.flag || 0);
+        outfitIds = x.t.kits.map(k => k[0]);
+        outfitTitle = x.name || '';
+      } catch {}
+    }
+
+    if (!preset && !Object.keys(shape).length && !outfitCode) {
+      toast('Select an NPC Look, adjust Body Sliders, or equip an Outfit first to publish an Avatar.', 'error');
+      return;
+    }
+
+    const scene = window.VCStudio?.getBoutiqueScene?.() || 'boutique_luxury';
+    let payload;
+    try {
+      payload = window.VCAvatarShare.encode({
+        character: who,
+        preset,
+        presetName: presetObj?.name || '',
+        parts: staged.parts || presetObj?.parts || (preset ? ['face', 'hair', 'body'] : []),
+        skin: staged.skin || '',
+        complexion: staged.complexion || '',
+        hairFrom: staged.hairFrom || '',
+        shape,
+        outfitCode,
+        scene,
+      });
+    } catch (e) {
+      toast(`Could not pack Avatar code (${e?.message || 'invalid build'}).`, 'error');
+      return;
+    }
+
+    // Capture crisp Boutique Lookbook snapshot
+    let snap = '';
+    if (W3.studio && W3.studio.state?.who === who) {
+      snap = await W3.studio.captureSnapshot().catch(() => '');
+    } else if (window.VCStudio) {
+      const tmp = document.createElement('div');
+      tmp.style.cssText = 'position:fixed;left:-9999px;top:-9999px;width:640px;height:360px;';
+      document.body.appendChild(tmp);
+      const st = window.VCStudio.mountOutfit(tmp, {});
+      st.update({
+        who,
+        title: presetObj?.name ? `${presetObj.name} (${whoName(who)})` : (outfitTitle || `${whoName(who)} Avatar`),
+        sliderCount: Object.keys(shape).length,
+        npcLook: presetObj ? {id: presetObj.id, name: presetObj.name, skin: staged.skin || ''} : null,
+        items: outfitIds.slice(0, 6).map(id => ({id, name: w3eNice(w3dName(id, who), who, id), cat: w3eKindName(who, id), imgUrl: w3eThumb(who, id)})),
+      });
+      snap = await st.captureSnapshot().catch(() => '');
+      st.dispose();
+      tmp.remove();
+    }
+
+    const pieceNames = outfitIds.map(id => oshPieceName(who, id)).filter(Boolean);
+    const sensitive = outfitIds.some(id => window.VCStreamer?.isSensitiveItem?.(vcGarmentMeta(who, id)));
+    const title = presetObj?.name
+      ? `${presetObj.name}${outfitTitle && outfitTitle !== 'Outfit' ? ' · ' + outfitTitle : ''}`
+      : (outfitTitle ? `${whoName(who)} · ${outfitTitle}` : `${whoName(who)} Custom Avatar`);
+
+    window.VCShowcase.openPublish({
+      kind: 'avatar',
+      payload,
+      character: who,
+      defaultTitle: title,
+      defaultTags: [who, 'avatar', preset ? 'npcswap' : '', Object.keys(shape).length ? 'sliders' : ''].filter(Boolean).join(', '),
+      meta: {
+        npc_preset: preset,
+        npc_name: presetObj?.name || whoName(who),
+        skin: staged.skin || '',
+        complexion: staged.complexion || '',
+        hair_from: staged.hairFrom || '',
+        slider_count: Object.keys(shape).length,
+        piece_count: outfitIds.length,
+        piece_names: pieceNames,
+        studio_scene: scene,
+      },
+      thumbDataUrl: snap,
+      isSensitive: sensitive,
+    }, triggerBtn);
+  }
+
   window.VCShowcase?.bind({
     api,
     toast,
@@ -23713,6 +24318,49 @@
       OSH.text = item.share_code || item.payload;
       await oshRead(s.file, who, 'code', item.payload);
       $('#osh-msg')?.scrollIntoView({block: 'nearest', behavior: motionOK() ? 'smooth' : 'auto'});
+    },
+    onImportAvatar: async (item) => {
+      const s = slotOf(S.slot);
+      if (!s || !window.VCAvatarShare) return;
+      let spec;
+      try { spec = window.VCAvatarShare.decode(item.payload); }
+      catch (e) { toast(`Invalid avatar code (${e?.message || 'checksum'}).`, 'error'); return; }
+      const who = spec.character === 'jason' ? 'jason' : 'lucia';
+      S.manualView = 'edit';
+      S.tab = 'wardrobe';
+      S.wd.who = who;
+      S.wd.sub = spec.preset || Object.keys(spec.shape || {}).length ? 'npcswap' : 'editor';
+      if (window.VCNpcSwap?.state) window.VCNpcSwap.state.lookWho = who;
+      S.mainKey = '';
+      renderMain();
+      await loadItems(s.file);
+      const d = draftOf(s.file);
+      if (spec.preset || Object.keys(spec.shape || {}).length) {
+        d.charLooks ||= {};
+        const entry = {};
+        if (spec.preset) {
+          entry.preset = spec.preset;
+          entry.parts = spec.parts?.length ? spec.parts : ['face', 'hair', 'body'];
+          if (spec.skin) entry.skin = spec.skin;
+          if (spec.complexion) entry.complexion = spec.complexion;
+          if (spec.hairFrom) entry.hairFrom = spec.hairFrom;
+        }
+        if (Object.keys(spec.shape || {}).length) entry.shape = spec.shape;
+        d.charLooks[who] = entry;
+        if (!wdExp()) wdExpSet(true);
+        renderPending(); renderCounts();
+      }
+      if (spec.scene && window.VCStudio) {
+        try { localStorage.setItem('vc-studio-boutique-scene', spec.scene); } catch {}
+      }
+      if (spec.outfitCode) {
+        if (OSH.file !== s.file) oshReset(s.file);
+        OSH.open = !spec.preset;
+        OSH.text = spec.outfitCode;
+        if (!spec.preset) await oshRead(s.file, who, 'code', spec.outfitCode);
+      }
+      wdRender(true);
+      toast(`Imported Avatar "${item.title || spec.presetName || whoName(who)}" for ${whoName(who)}. Press Save edits to apply!`, 'ok');
     },
     onImportVehicle: async (item) => {
       const s = slotOf(S.slot);

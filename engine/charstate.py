@@ -215,18 +215,51 @@ def _count_array(t, span):
     return len(fl.elements(t, span[0]))
 
 
-def _find_pers_player_arrays(t):
-    """Walk PersChars JSON to find non-empty/present clearable array spans inside Jason's and Lucia's entries only."""
+def _find_pers_player_edits(t):
+    """Walk PersChars JSON to find clearable player-owned array edits for Jason and Lucia only.
+
+    Supports both:
+      1. Real GTA VI PS5/Xbox flat top-level arrays under PersChars ($0xcb9a5ac1 PackedDecalArray,
+         $0x11aa129d ReviveInfos, $0x24447d1b DeathInfos, $0x80f2b967 ProjDecalDataList) where each
+         record carries $0xbdd63bb7 (persCharName) or another owner hash: only Jason/Lucia records
+         are removed, keeping story NPC records byte-for-byte intact.
+      2. Nested per-character objects keyed by Jason/Lucia whose arrays are cleared wholesale while
+         story NPC objects are left untouched.
+
+    Returns [(key, span, player_count, replacement_bytes)].
+    """
     found = []
+
+    def _elem_is_player(es):
+        if t[es] != ord('{'):
+            return False
+        for ek, evs, eve in fl.members(t, es):
+            if ek in PERS_NAME_KEYS and _is_player_pers_id(t, (evs, eve)):
+                return True
+        return False
 
     def walk_node(start, in_player):
         c = t[start]
         if c == ord('{'):
-            m = _spans(t, start)
-            is_player = in_player or any(k in m and _is_player_pers_id(t, m[k]) for k in PERS_NAME_KEYS)
-            for k, (vs, ve) in m.items():
-                if is_player and k in PERS_CLEAR_KEYS and t[vs] == ord('['):
-                    found.append((k, (vs, ve), len(fl.elements(t, vs))))
+            members = fl.members(t, start)
+            has_owner_key = any(k in PERS_NAME_KEYS for k, _, _ in members)
+            is_player = in_player or any(k in PERS_NAME_KEYS and _is_player_pers_id(t, (vs, ve)) for k, vs, ve in members)
+            if has_owner_key and not is_player:
+                return
+            for k, vs, ve in members:
+                if k in PERS_CLEAR_KEYS and t[vs] == ord('['):
+                    elems = fl.elements(t, vs)
+                    if is_player:
+                        found.append((k, (vs, ve), len(elems), b'[]'))
+                    else:
+                        kept = []
+                        player_cnt = 0
+                        for es, ee in elems:
+                            if _elem_is_player(es):
+                                player_cnt += 1
+                            else:
+                                kept.append(t[es:ee])
+                        found.append((k, (vs, ve), player_cnt, b'[' + b','.join(kept) + b']'))
                 elif t[vs] in (ord('{'), ord('[')):
                     walk_node(vs, is_player)
         elif c == ord('['):
@@ -246,8 +279,7 @@ def _find_key_spans(t, sec_hash, target_key):
     def walk_node(start):
         c = t[start]
         if c == ord('{'):
-            m = _spans(t, start)
-            for k, (vs, ve) in m.items():
+            for k, vs, ve in fl.members(t, start):
                 if k == target_key and t[vs] not in (ord('{'), ord('[')):
                     found.append(((vs, ve), t[vs:ve]))
                 elif t[vs] in (ord('{'), ord('[')):
@@ -323,6 +355,11 @@ def read(b):
                     'dirtiness': round(float(rpg[K_DIRT][2]), 2) if K_DIRT in rpg else None,
                     'dirtinessSkin': round(float(rpg[K_DIRT_SKIN][2]), 2) if K_DIRT_SKIN in rpg else None,
                     'sweatScale': _sweat_to_pct(sw[1], sw[2]) if sw else None,
+                    'kinds': {
+                        'dirtiness': rpg[K_DIRT][1] if K_DIRT in rpg else None,
+                        'dirtinessSkin': rpg[K_DIRT_SKIN][1] if K_DIRT_SKIN in rpg else None,
+                        'sweatScale': sw[1] if sw else None,
+                    },
                     'wetnessWhole': round(float(rpg[K_WET_WHOLE][2]), 4) if K_WET_WHOLE in rpg else None,
                     'wetnessRain': round(float(rpg[K_WET_RAIN][2]), 4) if K_WET_RAIN in rpg else None,
                     'wetnessHair': round(float(rpg[K_WET_HAIR][2]), 4) if K_WET_HAIR in rpg else None,
@@ -336,9 +373,9 @@ def read(b):
     has_pers = False
     if _has_section(s, PERS):
         try:
-            arrs = _find_pers_player_arrays(s.text(PERS))
+            arrs = _find_pers_player_edits(s.text(PERS))
             has_pers = bool(arrs)
-            for k, _, cnt in arrs:
+            for k, _, cnt, _ in arrs:
                 if k in (K_PACKED_DECALS, K_PROJ_DECALS):
                     pers_decals += cnt
                 elif k == K_DEATH_INFOS:
@@ -490,6 +527,7 @@ def apply(b, choice):
     log = []
 
     # 1. PlayerAppearance (0x9653b39d): hygiene, wetness/hair messiness, and ProjDecalDataList
+    expected_hygiene = {}
     need_looks = bool(
         want.get('clearDirt') or want.get('dryAndNeaten') or want.get('healScars')
         or want.get('lucia') or want.get('jason')
@@ -524,16 +562,18 @@ def apply(b, choice):
                     span, kind, val, tok = rpg[k]
                     if field == 'sweatScale':
                         target = _pct_to_sweat(kind, val, cw[field])
-                        old_disp, new_disp = _sweat_to_pct(kind, val), cw[field]
+                        old_disp = _sweat_to_pct(kind, val)
+                        new_disp = float(int(round(target))) if kind == 'int' else round(float(cw[field]), 2)
                         lbl = 'Sweat & wetness (%s)' % name
                     elif field == 'dirtiness':
-                        target = cw[field]
-                        old_disp, new_disp = round(float(val), 2), target
+                        target = float(int(round(cw[field]))) if kind == 'int' else cw[field]
+                        old_disp, new_disp = round(float(val), 2), round(float(target), 2)
                         lbl = 'Mud & grime (%s)' % name
                     else:
-                        target = cw[field]
-                        old_disp, new_disp = round(float(val), 2), target
+                        target = float(int(round(cw[field]))) if kind == 'int' else cw[field]
+                        old_disp, new_disp = round(float(val), 2), round(float(target), 2)
                         lbl = 'Skin grime (%s)' % name
+                    expected_hygiene[(who, field)] = new_disp
                     new_tok = _fmt_like(kind, target)
                     if new_tok != tok:
                         swaps.append((span, tok, new_tok))
@@ -566,12 +606,12 @@ def apply(b, choice):
     # 2. PersChars (0x56e4cf96): PackedDecalArray, DeathInfos, ReviveInfos on Jason & Lucia only
     if want.get('healScars') and _has_section(s, PERS):
         pt = s.text(PERS)
-        arrs = _find_pers_player_arrays(pt)
+        arrs = _find_pers_player_edits(pt)
         swaps = []
         cleared_records = 0
-        for _, span, cnt in arrs:
+        for _, span, cnt, repl in arrs:
             if cnt:
-                swaps.append((span, pt[span[0]:span[1]], b'[]'))
+                swaps.append((span, pt[span[0]:span[1]], repl))
                 cleared_records += cnt
         if swaps:
             s.set_text(PERS, _apply_swaps(pt, swaps))
@@ -621,6 +661,12 @@ def apply(b, choice):
     out = s.build()
     # Read-back verification
     after = read(out)
+    if expected_hygiene:
+        after_by_key = {c['key']: c for c in after['characters']}
+        for (who, field), exp_val in expected_hygiene.items():
+            got = after_by_key.get(who, {}).get(field)
+            if got is None or abs(float(got) - float(exp_val)) > 0.05:
+                raise fl.FeatureError('verify_failed')
     if want.get('clearDirt') and after['dirtyAny']:
         raise fl.FeatureError('verify_failed')
     if want.get('dryAndNeaten') and after['wetAny']:

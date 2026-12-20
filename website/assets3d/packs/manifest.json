@@ -1,0 +1,224 @@
+{
+  "format": "vice-custom-packs/1",
+  "version": 2,
+  "updated": "2026-12-20",
+  "baseUrl": "https://vicecustom.net/assets3d/packs/",
+  "packs": [
+    {
+      "id": "police_emergency",
+      "name": "Police & Emergency Pack",
+      "category": "vehicle",
+      "tagline": "LED roof lightbars, PIT pushbars, A-pillar spotlights, ALPR antennas & wig-wag strobes",
+      "supports": [
+        "3d",
+        "studio2d"
+      ],
+      "autoDetect": [
+        "police",
+        "pol",
+        "sheriff",
+        "trooper",
+        "interceptor",
+        "cruiser",
+        "fbi",
+        "fib",
+        "riot",
+        "ambulance",
+        "firetruk",
+        "lifeguard",
+        "pranger"
+      ],
+      "items": [
+        {
+          "id": "valor_vbar",
+          "slot": "lightbar",
+          "name": "Valor V-Bar LED",
+          "file": "glb/police_lightbar_valor.glb",
+          "bytes": 20132,
+          "anchor": "roof"
+        },
+        {
+          "id": "slim_led",
+          "slot": "lightbar",
+          "name": "Slim Legacy LED",
+          "file": "glb/police_lightbar_slim.glb",
+          "bytes": 12108,
+          "anchor": "roof"
+        },
+        {
+          "id": "classic_beacon",
+          "slot": "lightbar",
+          "name": "Classic Vice Aero",
+          "file": "glb/police_lightbar_classic.glb",
+          "bytes": 8208,
+          "anchor": "roof"
+        },
+        {
+          "id": "visor_undercover",
+          "slot": "lightbar",
+          "name": "Undercover Visor & Grille",
+          "file": "",
+          "bytes": 0,
+          "anchor": "visor"
+        },
+        {
+          "id": "pushbar",
+          "slot": "front_guard",
+          "name": "PIT Pushbar + Grille LEDs",
+          "file": "glb/police_pushbar.glb",
+          "bytes": 29940,
+          "anchor": "front_bumper"
+        },
+        {
+          "id": "spotlights",
+          "slot": "pillars",
+          "name": "A-Pillar Spotlights",
+          "file": "glb/police_spotlight.glb",
+          "bytes": 12204,
+          "anchor": "a_pillar"
+        },
+        {
+          "id": "antennas",
+          "slot": "roof_rear",
+          "name": "Comms Antennas & ALPR",
+          "file": "glb/police_antennas.glb",
+          "bytes": 15684,
+          "anchor": "roof_rear"
+        }
+      ],
+      "patterns": [
+        {
+          "id": "patrol",
+          "name": "Red & Blue Patrol"
+        },
+        {
+          "id": "state",
+          "name": "State Trooper Blue"
+        },
+        {
+          "id": "ems",
+          "name": "Fire / EMS Red & White"
+        },
+        {
+          "id": "amber",
+          "name": "Amber Tow / Security"
+        },
+        {
+          "id": "steady",
+          "name": "Steady Burn (No Flash)"
+        }
+      ]
+    },
+    {
+      "id": "vehicle_lighting",
+      "name": "Vehicle Lighting & VFX Pack",
+      "category": "vehicle",
+      "tagline": "Xenon/Neon headlights, real 3D & 2D neon underglow, and exhaust flame previews",
+      "supports": [
+        "3d",
+        "studio2d"
+      ],
+      "headlights": [
+        {
+          "id": "",
+          "name": "Off",
+          "hex": ""
+        },
+        {
+          "id": "#e8f4ff",
+          "name": "Xenon White",
+          "hex": "#e8f4ff"
+        },
+        {
+          "id": "#38bdf8",
+          "name": "Ice Blue",
+          "hex": "#38bdf8"
+        },
+        {
+          "id": "#ff2f92",
+          "name": "Vice Pink",
+          "hex": "#ff2f92"
+        },
+        {
+          "id": "#facc15",
+          "name": "GT Yellow",
+          "hex": "#facc15"
+        }
+      ],
+      "flames": [
+        {
+          "id": "",
+          "name": "Off",
+          "hex": ""
+        },
+        {
+          "id": "#38bdf8",
+          "name": "Nitro Blue",
+          "hex": "#38bdf8"
+        },
+        {
+          "id": "#ff2f92",
+          "name": "Vice Pink",
+          "hex": "#ff2f92"
+        },
+        {
+          "id": "#f97316",
+          "name": "Solar Orange",
+          "hex": "#f97316"
+        },
+        {
+          "id": "#a855f7",
+          "name": "Ultraviolet",
+          "hex": "#a855f7"
+        }
+      ]
+    },
+    {
+      "id": "character_studio",
+      "name": "Character & Boutique Studio Pack",
+      "category": "character",
+      "tagline": "Illuminated 3D showroom pedestal, boutique lighting rigs & streamed backdrops for Light 3D",
+      "supports": [
+        "3d",
+        "studio2d"
+      ],
+      "items": [
+        {
+          "id": "studio_pedestal",
+          "slot": "floor",
+          "name": "Neon Turntable Pedestal",
+          "file": "glb/studio_pedestal.glb",
+          "bytes": 20144,
+          "anchor": "floor"
+        }
+      ],
+      "rigs": [
+        {
+          "id": "studio",
+          "name": "Clean Studio",
+          "accent": "#60a5fa"
+        },
+        {
+          "id": "vice_neon",
+          "name": "Vice Neon Rim",
+          "accent": "#ff2f92"
+        },
+        {
+          "id": "luxury_gold",
+          "name": "Luxury Boutique Gold",
+          "accent": "#e8c488"
+        },
+        {
+          "id": "editorial",
+          "name": "Editorial Contrast",
+          "accent": "#e2e8f0"
+        },
+        {
+          "id": "club_night",
+          "name": "Midnight Club",
+          "accent": "#a855f7"
+        }
+      ]
+    }
+  ]
+}

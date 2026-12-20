@@ -59,7 +59,7 @@ function vc_db(): PDO
  */
 function vc_db_ensure_schema(PDO $pdo, bool $force = false): void
 {
-    $marker = VC_CACHE_DIR . DIRECTORY_SEPARATOR . 'showcase_schema_v1.ok';
+    $marker = VC_CACHE_DIR . DIRECTORY_SEPARATOR . 'showcase_schema_v2.ok';
     if (!$force && is_file($marker)) {
         return;
     }
@@ -82,7 +82,7 @@ function vc_db_ensure_schema(PDO $pdo, bool $force = false): void
             id INT UNSIGNED NOT NULL AUTO_INCREMENT,
             share_code VARCHAR(16) NOT NULL,
             creator_id INT UNSIGNED NOT NULL,
-            kind ENUM('outfit', 'vehicle') NOT NULL,
+            kind ENUM('outfit', 'vehicle', 'avatar') NOT NULL,
             character_name VARCHAR(16) NOT NULL DEFAULT '',
             title VARCHAR(80) NOT NULL,
             description VARCHAR(280) NOT NULL DEFAULT '',
@@ -136,6 +136,13 @@ function vc_db_ensure_schema(PDO $pdo, bool $force = false): void
 
     foreach ($statements as $sql) {
         $pdo->exec($sql);
+    }
+
+    // Idempotent v2 schema migration: add 'avatar' kind to existing vc_shares tables
+    try {
+        $pdo->exec("ALTER TABLE vc_shares MODIFY COLUMN kind ENUM('outfit', 'vehicle', 'avatar') NOT NULL");
+    } catch (Throwable $e) {
+        // Already upgraded or restricted; safe to ignore when CREATE TABLE already created it
     }
 
     if (!is_dir(VC_CACHE_DIR)) {

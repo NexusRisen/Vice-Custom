@@ -27,7 +27,7 @@ DEFAULT_API = 'https://vicecustom.net/api/showcase.php'
 SHOWCASE_WEB = 'https://vicecustom.net/showcase'
 CREATOR_KEY = 'showcaseCreator'
 NOWIN = 0x08000000 if os.name == 'nt' else 0
-SHORT_CODE_RE = re.compile(r'^(VO|VV|VC)-?([A-Za-z0-9]{4})-?([A-Za-z0-9]{4})$', re.I)
+SHORT_CODE_RE = re.compile(r'^(VO|VV|VA|VC)-?([A-Za-z0-9]{4})-?([A-Za-z0-9]{4})$', re.I)
 
 
 def api_url(cfg=None):
@@ -187,7 +187,7 @@ def browse(cfg, params=None):
 def lookup(cfg, raw_code, count_download=False):
     code = normalize_code(raw_code)
     if not code:
-        return {'ok': False, 'error': 'Enter a valid code like VO-XXXX-XXXX, VV-XXXX-XXXX, or VC-XXXX-XXXX.'}
+        return {'ok': False, 'error': 'Enter a valid code like VO-XXXX-XXXX, VV-XXXX-XXXX, VA-XXXX-XXXX, or VC-XXXX-XXXX.'}
     qs = {'action': 'lookup', 'code': code}
     if count_download:
         qs['count'] = '1'
@@ -230,8 +230,14 @@ def publish(cfg, save_cfg, body):
             vehicleshare.decode(raw_payload)
         except Exception as e:
             return {'ok': False, 'error': 'Vehicle code did not pass local check (%s).' % e}
+    elif kind == 'avatar':
+        import avatarshare
+        try:
+            avatarshare.decode(raw_payload)
+        except Exception as e:
+            return {'ok': False, 'error': 'Avatar code did not pass local check (%s).' % e}
     else:
-        return {'ok': False, 'error': 'Share kind must be outfit or vehicle.'}
+        return {'ok': False, 'error': 'Share kind must be outfit, vehicle, or avatar.'}
 
     stored = _stored_creator(cfg)
     req_body = {

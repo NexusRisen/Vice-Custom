@@ -280,7 +280,7 @@ function vc_explorer_outfit_media(array $item): array
     $char = strtolower(trim((string)($item['character'] ?? '')));
     if ($char !== 'lucia' && $char !== 'jason') {
         $payload = (string)($item['payload'] ?? '');
-        if (str_starts_with($payload, 'SG1-J-')) {
+        if (str_starts_with($payload, 'SG1-J-') || str_starts_with($payload, 'SGA1-J-')) {
             $char = 'jason';
         } else {
             $char = 'lucia';
@@ -296,11 +296,19 @@ function vc_explorer_outfit_media(array $item): array
     $garmentHashes = is_array($meta['garments'] ?? null) ? $meta['garments'] : [];
     $pieceNames = is_array($meta['piece_names'] ?? null) ? $meta['piece_names'] : [];
 
-    // Decode garment kit hashes straight from SG1- payload if meta did not store them
-    if (empty($garmentHashes) && !empty($item['payload']) && function_exists('vc_validate_outfit_payload')) {
-        $parsed = vc_validate_outfit_payload((string)$item['payload']);
-        if (!empty($parsed['ok']) && !empty($parsed['garments'])) {
-            $garmentHashes = $parsed['garments'];
+    // Decode garment kit hashes straight from SG1- or SGA1- payload if meta did not store them
+    if (empty($garmentHashes) && !empty($item['payload'])) {
+        $pl = (string)$item['payload'];
+        if (str_starts_with($pl, 'SGA1-') && function_exists('vc_validate_avatar_payload')) {
+            $parsed = vc_validate_avatar_payload($pl);
+            if (!empty($parsed['ok']) && !empty($parsed['garments'])) {
+                $garmentHashes = $parsed['garments'];
+            }
+        } elseif (function_exists('vc_validate_outfit_payload')) {
+            $parsed = vc_validate_outfit_payload($pl);
+            if (!empty($parsed['ok']) && !empty($parsed['garments'])) {
+                $garmentHashes = $parsed['garments'];
+            }
         }
     }
 
@@ -344,6 +352,42 @@ function vc_explorer_outfit_media(array $item): array
                 $rgb2 = (string)($km[3] ?? '');
             }
             $label = isset($pieceNames[$idx]) ? trim((string)$pieceNames[$idx]) : '';
+            // If hash wasn't directly matched to a known model (no kmeta), let multilingual piece_name keywords
+            // refine generic category fallbacks (e.g. "OP-Maske" -> surgical mask instead of a baseball cap).
+            if ($label !== '' && ($url === '' || $km === null)) {
+                $ll = strtolower($label);
+                $gSfx = $char === 'jason' ? ':m' : ':f';
+                $typesMap = is_array($gd['types'] ?? null) ? $gd['types'] : [];
+                $catsMap = is_array($gd['cats'] ?? null) ? $gd['cats'] : [];
+                $kwRules = [
+                    'op-maske' => 'maskssurgical', 'surgical mask' => 'maskssurgical', 'medical mask' => 'maskssurgical',
+                    'balaclava' => 'wrapbalaclava', 'ski mask' => 'wrapbalaclava', 'sturmhaube' => 'wrapbalaclava',
+                    'gas mask' => 'masksgas', 'gasmaske' => 'masksgas', 'respirator' => 'masksrespirator',
+                    'maske' => 'maskssurgical', 'masque' => 'maskssurgical', 'mascara' => 'maskssurgical', 'mask' => 'masksnovelty',
+                    'bikini top' => 'brabikini', 'bikini bottom' => 'undiesgstring', 'thong' => 'undiesgstring',
+                    'bikini' => 'brabikini', 'bra' => 'brabikini', 'lingerie' => 'lingerieteddy',
+                    'dress' => 'dresssun', 'jacket' => 'jacketbomber', 'hoodie' => 'hoodiepullover',
+                    'jeans' => 'pantsjeans', 'shorts' => 'shortscasual', 'pants' => 'pantsjeans', 'skirt' => 'skirtmini',
+                    'sneakers' => 'shoessneakers', 'boots' => 'bootscasual', 'heels' => 'shoescourts', 'shoes' => 'shoessneakers',
+                    'cap' => 'hatcapcasual', 'hat' => 'hatcapcasual', 'glasses' => 'shadesaviators', 'shades' => 'shadesaviators',
+                    'chain' => 'necklacechain', 'necklace' => 'necklacechain', 'watch' => 'watchcasual',
+                    't-shirt' => 'tshirtcrewneck', 'shirt' => 'shirtcasual', 'tank' => 'tanktopcasual',
+                ];
+                foreach ($kwRules as $kw => $tpKey) {
+                    if (str_contains($ll, $kw)) {
+                        $tIdx = $typesMap[$tpKey . $gSfx] ?? $typesMap[$tpKey . ($char === 'jason' ? ':f' : ':m')] ?? null;
+                        if ($tIdx !== null && isset($paths[(int)$tIdx])) {
+                            $compact = (string)$paths[(int)$tIdx];
+                            $url = vc_explorer_expand($compact);
+                            break;
+                        }
+                    }
+                }
+                if ($url === '' && isset($catsMap['tops' . $gSfx]) && isset($paths[(int)$catsMap['tops' . $gSfx]])) {
+                    $compact = (string)$paths[(int)$catsMap['tops' . $gSfx]];
+                    $url = vc_explorer_expand($compact);
+                }
+            }
             if ($url === '' && $pretty === '' && $label === '') {
                 continue;
             }
@@ -393,13 +437,32 @@ function vc_explorer_outfit_media(array $item): array
         }
     }
 
+    $portraitUrl = (string)($cInfo['portrait'] ?? ('/assets/art/' . $char . '-portrait-1200.webp'));
     return [
         'character'         => $char,
         'avatar_url'        => $avatarUrl,
+        'portrait_url'      => $portraitUrl,
         'explorer_char_url' => $explorerCharUrl,
         'garments'          => $cleanGarments,
         'primary_url'       => $primaryUrl,
     ];
+}
+
+/**
+ * Derive a 16-frame 360° transparent RGBA spin sheet URL for a vehicle render URL when available.
+ */
+function vc_explorer_vehicle_spin_url(string $vehUrl): string
+{
+    if (!preg_match('#/img/renders/vehicles/([a-z0-9._-]+?)(?:_t)?\.webp$#i', $vehUrl, $m)) {
+        return '';
+    }
+    $slug = strtolower($m[1]);
+    $vd = vc_explorer_vehicles_data();
+    $spins = is_array($vd['v_spin'] ?? null) ? $vd['v_spin'] : [];
+    if (!empty($spins[$slug])) {
+        return 'https://six.mics.dev/img/renders/vehicles/' . rawurlencode($slug) . '_spin.webp';
+    }
+    return '';
 }
 
 /**
@@ -413,6 +476,7 @@ function vc_showcase_resolve_media(array $item): array
 
     if ($isCar) {
         $vehUrl = vc_explorer_vehicle_url($item);
+        $spinUrl = vc_explorer_vehicle_spin_url($vehUrl);
         if ($hasUpload) {
             return [
                 'mode'              => 'upload',
@@ -420,7 +484,10 @@ function vc_showcase_resolve_media(array $item): array
                 'src'               => $tp,
                 'abs_url'           => (defined('VC_BASE_URL') ? VC_BASE_URL : 'https://vicecustom.net') . $tp,
                 'fallback_url'      => $vehUrl,
+                'vehicle_url'       => $vehUrl,
+                'vehicle_spin_url'  => $spinUrl,
                 'avatar_url'        => '',
+                'portrait_url'      => '',
                 'explorer_char_url' => '',
                 'garments'          => [],
             ];
@@ -431,15 +498,18 @@ function vc_showcase_resolve_media(array $item): array
             'src'               => $vehUrl,
             'abs_url'           => $vehUrl,
             'fallback_url'      => $vehUrl,
+            'vehicle_url'       => $vehUrl,
+            'vehicle_spin_url'  => $spinUrl,
             'avatar_url'        => '',
+            'portrait_url'      => '',
             'explorer_char_url' => '',
             'garments'          => [],
         ];
     }
 
     $outfit = vc_explorer_outfit_media($item);
-    // Prefer the user's real Outfit Editor 3D screenshot when valid, while keeping
-    // the full garment piece breakdown in 'garments' for the detail panel and fallback.
+    // Prefer the user's real Studio / custom screenshot when valid, while keeping
+    // the full garment piece breakdown & portrait for Boutique Studio View and fallback.
     if ($hasUpload) {
         return [
             'mode'              => 'upload',
@@ -447,7 +517,10 @@ function vc_showcase_resolve_media(array $item): array
             'src'               => $tp,
             'abs_url'           => (defined('VC_BASE_URL') ? VC_BASE_URL : 'https://vicecustom.net') . $tp,
             'fallback_url'      => $outfit['avatar_url'],
+            'vehicle_url'       => '',
+            'vehicle_spin_url'  => '',
             'avatar_url'        => $outfit['avatar_url'],
+            'portrait_url'      => $outfit['portrait_url'],
             'explorer_char_url' => $outfit['explorer_char_url'],
             'garments'          => $outfit['garments'],
         ];
@@ -460,7 +533,10 @@ function vc_showcase_resolve_media(array $item): array
             'src'               => $outfit['primary_url'],
             'abs_url'           => $outfit['primary_url'],
             'fallback_url'      => $outfit['avatar_url'],
+            'vehicle_url'       => '',
+            'vehicle_spin_url'  => '',
             'avatar_url'        => $outfit['avatar_url'],
+            'portrait_url'      => $outfit['portrait_url'],
             'explorer_char_url' => $outfit['explorer_char_url'],
             'garments'          => $outfit['garments'],
         ];
@@ -472,7 +548,10 @@ function vc_showcase_resolve_media(array $item): array
         'src'               => $outfit['primary_url'],
         'abs_url'           => $outfit['primary_url'],
         'fallback_url'      => $outfit['explorer_char_url'],
+        'vehicle_url'       => '',
+        'vehicle_spin_url'  => '',
         'avatar_url'        => $outfit['avatar_url'],
+        'portrait_url'      => $outfit['portrait_url'],
         'explorer_char_url' => $outfit['explorer_char_url'],
         'garments'          => $outfit['garments'],
     ];

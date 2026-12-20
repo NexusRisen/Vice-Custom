@@ -661,33 +661,37 @@ vc_render_head([
       <div class="vc-card glow-pink" style="padding:32px;">
         <div class="vc-grid-2" style="align-items:center;">
           <div>
-            <div class="vc-kicker pink">Community Showcase &amp; Share Codes</div>
+            <div class="vc-kicker pink">Community Showcase &amp; Custom Studios</div>
             <h2 style="font-family:'Archivo',sans-serif;font-size:clamp(1.7rem,3.2vw,2.5rem);line-height:1.08;margin:0 0 12px;">
-              Share Outfits &amp; Modded Cars with Short Codes
+              Share Characters, Avatars, Outfits &amp; Modded Cars
             </h2>
             <p class="vc-muted" style="margin:0 0 18px;font-size:0.98rem;">
-              Upload a Lucia or Jason outfit (<code>VO-XXXX-XXXX</code>) or a modded garage car with its paint, rims, upgrades, and plate (<code>VV-XXXX-XXXX</code>) straight from Vice Custom — and choose whether imported cars belong to <strong>Shared, Jason, or Lucia</strong>. You also get a permanent Creator Code (<code>VC-XXXX-XXXX</code>) so anyone can pull up everything you've shared.
+              Capture your build inside our streamed <strong>Mod Shop &amp; Boutique Studios</strong> (or upload a PS5/Xbox photo) and publish custom <strong>Characters &amp; Avatars</strong> (<code>VA-</code>), <strong>Lucia &amp; Jason outfits</strong> (<code>VO-</code>), and <strong>modded vehicles</strong> (<code>VV-</code>) with your permanent Creator Code (<code>VC-</code>).
             </p>
             <div style="display:flex;flex-wrap:wrap;gap:10px;">
               <a class="vc-btn vc-btn-sunset" href="/showcase">Open Community Showcase</a>
-              <a class="vc-btn vc-btn-glass" href="<?= vc_e($installerUrl) ?>">Get Vice Custom v<?= vc_e($version) ?></a>
+              <a class="vc-btn vc-btn-glass" href="/showcase?kind=avatar">Browse Avatars</a>
             </div>
           </div>
           <div style="display:grid;gap:12px;">
             <form class="vc-sc-lookup-form" action="/showcase" method="get">
-              <input type="text" name="lookup" placeholder="Enter VO-..., VV-..., or Creator VC-... code" autocomplete="off">
+              <input type="text" name="lookup" placeholder="Enter VO-..., VA-..., VV-..., or Creator VC-... code" autocomplete="off">
               <button type="submit" class="vc-btn vc-btn-lagoon">Look Up</button>
             </form>
-            <div class="vc-grid-3" style="gap:10px;">
-              <div class="vc-stat-tile" style="padding:14px;">
+            <div class="vc-grid-4" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;">
+              <div class="vc-stat-tile" style="padding:12px;">
+                <div class="vc-stat-k">Avatars</div>
+                <div class="vc-stat-v"><?= number_format((int)($scStats['total_avatars'] ?? 0)) ?></div>
+              </div>
+              <div class="vc-stat-tile" style="padding:12px;">
                 <div class="vc-stat-k">Outfits</div>
                 <div class="vc-stat-v"><?= number_format((int)($scStats['total_outfits'] ?? 0)) ?></div>
               </div>
-              <div class="vc-stat-tile" style="padding:14px;">
+              <div class="vc-stat-tile" style="padding:12px;">
                 <div class="vc-stat-k">Modded Cars</div>
                 <div class="vc-stat-v"><?= number_format((int)($scStats['total_vehicles'] ?? 0)) ?></div>
               </div>
-              <div class="vc-stat-tile" style="padding:14px;">
+              <div class="vc-stat-tile" style="padding:12px;">
                 <div class="vc-stat-k">Creators</div>
                 <div class="vc-stat-v"><?= number_format((int)($scStats['active_creators'] ?? 0)) ?></div>
               </div>
@@ -698,75 +702,114 @@ vc_render_head([
           $scFeatured = function_exists('vc_explorer_featured_previews') ? vc_explorer_featured_previews() : ['chars' => [], 'vehicles' => []];
           $scLive = [];
           try {
-              $scBrowse = vc_showcase_browse(['limit' => 2, 'sort' => 'trending']);
+              $scBrowse = vc_showcase_browse(['limit' => 4, 'sort' => 'trending']);
               $scLive = is_array($scBrowse['items'] ?? null) ? $scBrowse['items'] : [];
           } catch (Throwable $e) {
               $scLive = [];
           }
+          $shownLive = 0;
         ?>
         <div class="vc-home-sc-strip">
-          <?php foreach (['lucia', 'jason'] as $who): ?>
-            <?php $ch = $scFeatured['chars'][$who] ?? null; if (!$ch) continue; ?>
-            <a class="vc-sc-preview-card is-<?= vc_e($who) ?>" href="/showcase?kind=outfit&amp;character=<?= vc_e($who) ?>">
-              <div class="vc-sc-stage is-outfit is-<?= vc_e($who) ?> has-pieces is-design-only">
+          <?php foreach ($scLive as $liveIt): ?>
+            <?php
+              if ($shownLive >= 4) break;
+              $lKind = (string)($liveIt['kind'] ?? 'outfit');
+              $lIsCar = $lKind === 'vehicle';
+              $lIsAv = $lKind === 'avatar';
+              $lCreated = !empty($liveIt['created_at']) ? strtotime((string)$liveIt['created_at'] . ' UTC') : 0;
+              $lMeta = is_array($liveIt['meta'] ?? null) ? $liveIt['meta'] : [];
+              $lLegacy = (($liveIt['thumb_source'] ?? '') === 'upload') && empty($lMeta['studio_scene']) && $lCreated > 0 && $lCreated < strtotime('2026-12-20 05:00:00 UTC');
+              $lMedia = vc_showcase_resolve_media($liveIt);
+              $liveThumb = $lLegacy
+                ? ($lIsCar ? (string)($lMedia['vehicle_url'] ?? '') : (string)($lMedia['garments'][0]['url'] ?? $lMedia['portrait_url'] ?? ''))
+                : (string)($liveIt['thumb_url'] ?? '');
+              if ($liveThumb === '') continue;
+              $shownLive++;
+              $lPlate = trim((string)($lMeta['plate'] ?? ''));
+              $lBadge = $lIsCar ? 'Modded Car' : ($lIsAv ? 'Character / Avatar' : 'Custom Outfit');
+              $lBg = $lLegacy ? ($lIsCar ? '/studio/scenes/garage_vice_neon.webp?v=2' : '/studio/scenes/boutique_luxury.webp') : '';
+            ?>
+            <a class="vc-sc-preview-card <?= $lIsCar ? 'is-car' : 'is-' . vc_e((string)($liveIt['character'] ?: 'lucia')) ?>" href="/code/<?= rawurlencode((string)$liveIt['share_code']) ?>">
+              <div class="vc-sc-stage <?= $lIsCar ? 'is-car' : 'is-outfit' ?><?= $lBg !== '' ? ' has-studio-bg' : '' ?>"<?= $lBg !== '' ? ' style="background-image:url(\'' . vc_e($lBg) . '\');background-size:cover;background-position:center;background-repeat:no-repeat;"' : '' ?>>
                 <div class="vc-sc-stage-glow" aria-hidden="true"></div>
-                <span class="vc-sc-char-chip is-float">
-                  <img src="<?= vc_e((string)$ch['avatar_url']) ?>" alt="<?= vc_e($ch['name']) ?>" width="22" height="22" loading="lazy">
-                  <span><?= vc_e($ch['name']) ?></span>
-                </span>
-                <div class="vc-sc-lb-grid count-<?= min(4, count($ch['clothes'])) ?>">
-                  <?php foreach (array_slice($ch['clothes'], 0, 4) as $cu): ?>
-                    <div class="vc-sc-lb-tile" data-piece-name="<?= vc_e($ch['name'] . ' Outfit Piece') ?>" data-piece-slot="Clothing">
-                      <img src="<?= vc_e((string)$cu) ?>" alt="<?= vc_e($ch['name']) ?> GTA 6 clothing" referrerpolicy="no-referrer" loading="lazy" decoding="async">
-                    </div>
-                  <?php endforeach; ?>
-                </div>
-              </div>
-              <div class="vc-sc-preview-foot">
-                <strong><?= vc_e($ch['name']) ?> Outfits</strong>
-                <span class="vc-muted">Browse &amp; share <code>VO-</code> outfit codes</span>
-              </div>
-            </a>
-          <?php endforeach; ?>
-
-          <?php
-            $shownVehs = 0;
-            foreach ($scLive as $liveIt):
-                if (($liveIt['kind'] ?? '') !== 'vehicle' || $shownVehs >= 1) continue;
-                $shownVehs++;
-                $liveThumb = (string)($liveIt['thumb_url'] ?? '');
-                $livePlate = trim((string)($liveIt['meta']['plate'] ?? ''));
-          ?>
-            <a class="vc-sc-preview-card is-car" href="/code/<?= rawurlencode((string)$liveIt['share_code']) ?>">
-              <div class="vc-sc-stage is-car">
-                <div class="vc-sc-stage-glow" aria-hidden="true"></div>
-                <?php if ($liveThumb !== ''): ?>
-                  <img src="<?= vc_e($liveThumb) ?>" alt="<?= vc_e((string)$liveIt['title']) ?>" class="vc-sc-car-img" referrerpolicy="no-referrer" loading="lazy" decoding="async">
+                <?php if ($lIsCar && $lLegacy): ?>
+                  <div class="vc-sc-car-stack">
+                    <img src="<?= vc_e($liveThumb) ?>" alt="" class="vc-sc-car-shadow is-wide" referrerpolicy="no-referrer" loading="lazy" decoding="async" aria-hidden="true">
+                    <img src="<?= vc_e($liveThumb) ?>" alt="" class="vc-sc-car-shadow is-ao" referrerpolicy="no-referrer" loading="lazy" decoding="async" aria-hidden="true">
+                    <img src="<?= vc_e($liveThumb) ?>" alt="<?= vc_e((string)$liveIt['title']) ?>" class="vc-sc-car-img" referrerpolicy="no-referrer" loading="lazy" decoding="async">
+                  </div>
+                <?php else: ?>
+                  <img src="<?= vc_e($liveThumb) ?>" alt="<?= vc_e((string)$liveIt['title']) ?>" class="<?= (!$lLegacy && ($liveIt['thumb_source'] ?? '') === 'upload') ? 'vc-sc-upload-img' : 'vc-sc-car-img' ?>" referrerpolicy="no-referrer" loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:<?= (!$lLegacy && ($liveIt['thumb_source'] ?? '') === 'upload') ? 'cover' : 'contain' ?>;background:transparent;">
                 <?php endif; ?>
-                <?php if ($livePlate !== ''): ?>
-                  <span class="vc-sc-plate-float"><?= vc_e($livePlate) ?></span>
+                <?php if ($lPlate !== ''): ?>
+                  <span class="vc-sc-plate-float"><?= vc_e($lPlate) ?></span>
                 <?php endif; ?>
               </div>
               <div class="vc-sc-preview-foot">
                 <strong><?= vc_e((string)$liveIt['title']) ?></strong>
-                <span class="vc-muted">Live code <code><?= vc_e((string)$liveIt['share_code']) ?></code></span>
+                <span class="vc-muted"><?= vc_e($lBadge) ?> &middot; <code><?= vc_e((string)$liveIt['share_code']) ?></code></span>
               </div>
             </a>
           <?php endforeach; ?>
 
-          <?php foreach (array_slice($scFeatured['vehicles'] ?? [], 0, max(1, 2 - $shownVehs)) as $fv): ?>
-            <a class="vc-sc-preview-card is-car" href="/showcase?kind=vehicle">
-              <div class="vc-sc-stage is-car">
-                <div class="vc-sc-stage-glow" aria-hidden="true"></div>
-                <img src="<?= vc_e((string)$fv['url']) ?>" alt="<?= vc_e((string)$fv['label']) ?> GTA 6 vehicle" class="vc-sc-car-img" referrerpolicy="no-referrer" loading="lazy" decoding="async">
-                <span class="vc-sc-plate-float">VIC  CUS</span>
-              </div>
-              <div class="vc-sc-preview-foot">
-                <strong><?= vc_e((string)$fv['label']) ?></strong>
-                <span class="vc-muted"><?= vc_e((string)$fv['class']) ?> &middot; <code>VV-</code> car builds</span>
-              </div>
-            </a>
-          <?php endforeach; ?>
+          <?php if ($shownLive < 4): ?>
+            <?php foreach (['lucia', 'jason'] as $who): ?>
+              <?php if ($shownLive >= 4) break; $ch = $scFeatured['chars'][$who] ?? null; if (!$ch) continue; $shownLive++; ?>
+              <a class="vc-sc-preview-card is-<?= vc_e($who) ?>" href="/showcase?kind=outfit&amp;character=<?= vc_e($who) ?>">
+                <div class="vc-sc-stage is-outfit is-<?= vc_e($who) ?> has-pieces is-design-only">
+                  <div class="vc-sc-stage-glow" aria-hidden="true"></div>
+                  <span class="vc-sc-char-chip is-float">
+                    <img src="<?= vc_e((string)$ch['avatar_url']) ?>" alt="<?= vc_e($ch['name']) ?>" width="22" height="22" loading="lazy">
+                    <span><?= vc_e($ch['name']) ?></span>
+                  </span>
+                  <div class="vc-sc-lb-grid count-<?= min(4, count($ch['clothes'])) ?>">
+                    <?php foreach (array_slice($ch['clothes'], 0, 4) as $cu): ?>
+                      <div class="vc-sc-lb-tile" data-piece-name="<?= vc_e($ch['name'] . ' Outfit Piece') ?>" data-piece-slot="Clothing">
+                        <img src="<?= vc_e((string)$cu) ?>" alt="<?= vc_e($ch['name']) ?> GTA 6 clothing" referrerpolicy="no-referrer" loading="lazy" decoding="async">
+                      </div>
+                    <?php endforeach; ?>
+                  </div>
+                </div>
+                <div class="vc-sc-preview-foot">
+                  <strong><?= vc_e($ch['name']) ?> Outfits &amp; Avatars</strong>
+                  <span class="vc-muted">Browse <code>VO-</code> &amp; <code>VA-</code> codes</span>
+                </div>
+              </a>
+            <?php endforeach; ?>
+
+            <?php if ($shownLive < 4): ?>
+              <?php $shownLive++; ?>
+              <a class="vc-sc-preview-card is-lucia" href="/showcase?kind=avatar">
+                <div class="vc-sc-stage is-outfit" style="background:url('/studio/scenes/thumbs/boutique_luxury.webp') center/cover no-repeat;">
+                  <div class="vc-sc-stage-glow" aria-hidden="true"></div>
+                  <span class="vc-sc-char-chip is-float"><span>Boutique Studio</span></span>
+                </div>
+                <div class="vc-sc-preview-foot">
+                  <strong>Custom Characters &amp; Avatars</strong>
+                  <span class="vc-muted">NPC Swap + Body Sliders &middot; <code>VA-</code></span>
+                </div>
+              </a>
+            <?php endif; ?>
+
+            <?php foreach (array_slice($scFeatured['vehicles'] ?? [], 0, max(0, 4 - $shownLive)) as $fv): ?>
+              <?php $shownLive++; ?>
+              <a class="vc-sc-preview-card is-car" href="/showcase?kind=vehicle">
+                <div class="vc-sc-stage is-car has-studio-bg" style="background:url('/studio/scenes/garage_vice_neon.webp?v=2') center/cover no-repeat;">
+                  <div class="vc-sc-stage-glow" aria-hidden="true"></div>
+                  <div class="vc-sc-car-stack">
+                    <img src="<?= vc_e((string)$fv['url']) ?>" alt="" class="vc-sc-car-shadow is-wide" referrerpolicy="no-referrer" loading="lazy" decoding="async" aria-hidden="true">
+                    <img src="<?= vc_e((string)$fv['url']) ?>" alt="" class="vc-sc-car-shadow is-ao" referrerpolicy="no-referrer" loading="lazy" decoding="async" aria-hidden="true">
+                    <img src="<?= vc_e((string)$fv['url']) ?>" alt="<?= vc_e((string)$fv['label']) ?> GTA 6 vehicle" class="vc-sc-car-img" referrerpolicy="no-referrer" loading="lazy" decoding="async">
+                  </div>
+                  <span class="vc-sc-plate-float">VIC  CUS</span>
+                </div>
+                <div class="vc-sc-preview-foot">
+                  <strong><?= vc_e((string)$fv['label']) ?></strong>
+                  <span class="vc-muted"><?= vc_e((string)$fv['class']) ?> &middot; <code>VV-</code> car builds</span>
+                </div>
+              </a>
+            <?php endforeach; ?>
+          <?php endif; ?>
         </div>
       </div>
     </div>

@@ -13,7 +13,7 @@ require_once __DIR__ . '/explorer_art.php';
 // Unambiguous alphabet: excludes 0/O, 1/I/L so players never misread codes on stream or Discord
 define('VC_CODE_ALPHABET', 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789');
 define('VC_UPLOAD_DIR', dirname(__DIR__) . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'showcase');
-define('VC_MAX_THUMB_BYTES', 200 * 1024); // 200 KB max decoded thumbnail
+define('VC_MAX_THUMB_BYTES', 400 * 1024); // 400 KB max decoded thumbnail (Studio snapshots & PS5/Xbox screenshots)
 define('VC_REPORT_HIDE_THRESHOLD', 5);
 
 /**
@@ -84,7 +84,7 @@ function vc_normalize_short_code(string $input): ?string
         return null;
     }
     $prefix = substr($clean, 0, 2);
-    if (!in_array($prefix, ['VO', 'VV', 'VC'], true)) {
+    if (!in_array($prefix, ['VO', 'VV', 'VA', 'VC'], true)) {
         return null;
     }
     $body = substr($clean, 2);
@@ -289,6 +289,103 @@ function vc_validate_vehicle_payload(string $rawCode): array
 }
 
 /**
+ * Validate an SGA1-L-... / SGA1-J-... Character / Avatar share code with full JSON & CRC-32 verification.
+ *
+ * @return array{ok:bool, error?:string, payload?:string, character?:string, npc_preset?:string, npc_name?:string, skin?:string, complexion?:string, hair_from?:string, slider_count?:int, piece_count?:int, garments?:string[], studio_scene?:string}
+ */
+function vc_validate_avatar_payload(string $rawCode): array
+{
+    $code = preg_replace('/\s+/', '', trim($rawCode)) ?? '';
+    if ($code === '') {
+        return ['ok' => false, 'error' => 'Avatar code is empty.'];
+    }
+    if (strlen($code) > 3200) {
+        return ['ok' => false, 'error' => 'Avatar code is too long (max 3,200 characters).'];
+    }
+    if (!preg_match('/^SGA1-([LJ])-([A-Za-z0-9_-]+)$/', $code, $m)) {
+        return ['ok' => false, 'error' => 'Avatar code must start with SGA1-L- (Lucia) or SGA1-J- (Jason).'];
+    }
+
+    $letter = $m[1];
+    $raw = vc_b64url_decode($m[2]);
+    if ($raw === null || strlen($raw) < 6) {
+        return ['ok' => false, 'error' => 'Avatar code could not be decoded.'];
+    }
+    $canon = rtrim(strtr(base64_encode($raw), '+/', '-_'), '=');
+    if ($canon !== $m[2]) {
+        return ['ok' => false, 'error' => 'Avatar code encoding is non-canonical.'];
+    }
+
+    $body = substr($raw, 0, -4);
+    $crcPacked = substr($raw, -4);
+    $expectedCrc = unpack('N', $crcPacked)[1] ?? -1;
+    $actualCrc = crc32('SGA1' . $letter . $body) & 0xFFFFFFFF;
+    if ((int)$expectedCrc !== (int)$actualCrc) {
+        return ['ok' => false, 'error' => 'Avatar code checksum failed. Copy the full code again.'];
+    }
+
+    $obj = json_decode($body, true);
+    if (!is_array($obj) || ($obj['v'] ?? null) !== 1) {
+        return ['ok' => false, 'error' => 'Avatar code schema is invalid.'];
+    }
+    $allowed = ['v', 'p', 'pn', 'pts', 'sk', 'cx', 'hr', 'sh', 'oc', 'sc'];
+    foreach (array_keys($obj) as $k) {
+        if (!in_array((string)$k, $allowed, true)) {
+            return ['ok' => false, 'error' => 'Avatar code contains an unknown field.'];
+        }
+    }
+
+    $character = $letter === 'L' ? 'lucia' : 'jason';
+    $preset = is_string($obj['p'] ?? null) ? trim($obj['p']) : '';
+    if ($preset !== '' && !preg_match('/^[a-zA-Z0-9_-]{1,80}$/', $preset)) {
+        return ['ok' => false, 'error' => 'Invalid NPC preset in avatar code.'];
+    }
+    $shape = is_array($obj['sh'] ?? null) ? $obj['sh'] : [];
+    if (count($shape) > 40) {
+        return ['ok' => false, 'error' => 'Avatar code has too many body sliders.'];
+    }
+    foreach ($shape as $sk => $sv) {
+        if (!preg_match('/^[a-zA-Z0-9_]{1,48}$/', (string)$sk) || (!is_int($sv) && !is_float($sv)) || $sv < -2.5 || $sv > 2.5) {
+            return ['ok' => false, 'error' => 'Avatar body slider value is out of range.'];
+        }
+    }
+
+    $garments = [];
+    $pieceCount = 0;
+    $outfitCode = is_string($obj['oc'] ?? null) ? trim($obj['oc']) : '';
+    if ($outfitCode !== '') {
+        $op = vc_validate_outfit_payload($outfitCode);
+        if (!$op['ok']) {
+            return ['ok' => false, 'error' => 'Bundled outfit in avatar code failed verification.'];
+        }
+        if (($op['character'] ?? '') !== $character) {
+            return ['ok' => false, 'error' => 'Bundled outfit character does not match avatar character.'];
+        }
+        $garments = $op['garments'] ?? [];
+        $pieceCount = (int)($op['piece_count'] ?? 0);
+    }
+
+    if ($preset === '' && empty($shape) && $outfitCode === '') {
+        return ['ok' => false, 'error' => 'Avatar build is empty.'];
+    }
+
+    return [
+        'ok'           => true,
+        'payload'      => $code,
+        'character'    => $character,
+        'npc_preset'   => $preset,
+        'npc_name'     => vc_clean_text((string)($obj['pn'] ?? ''), 60),
+        'skin'         => vc_clean_text((string)($obj['sk'] ?? ''), 32),
+        'complexion'   => vc_clean_text((string)($obj['cx'] ?? ''), 40),
+        'hair_from'    => vc_clean_text((string)($obj['hr'] ?? ''), 80),
+        'slider_count' => count($shape),
+        'piece_count'  => $pieceCount,
+        'garments'     => $garments,
+        'studio_scene' => vc_clean_text((string)($obj['sc'] ?? ''), 48),
+    ];
+}
+
+/**
  * Sanitize & persist an optional base64 WebP/PNG preview thumbnail safely.
  * Re-encodes via GD to strip any EXIF/polyglot data and cap dimensions cleanly.
  */
@@ -326,7 +423,7 @@ function vc_save_thumbnail(string $shareCode, string $dataUri): string
         if ($src !== false) {
             $w = imagesx($src);
             $h = imagesy($src);
-            $maxDim = 640;
+            $maxDim = 800;
             $dst = $src;
             if ($w > $maxDim || $h > $maxDim) {
                 $scale = min($maxDim / $w, $maxDim / $h);
@@ -391,10 +488,35 @@ function vc_clean_meta(string $kind, $meta, array $parsed): array
             }
         }
         return [
-            'piece_count' => (int)($parsed['piece_count'] ?? 0),
-            'label_hash'  => (string)($parsed['label_hash'] ?? ''),
-            'garments'    => array_slice($parsed['garments'] ?? [], 0, 60),
-            'piece_names' => $pieceNames,
+            'piece_count'  => (int)($parsed['piece_count'] ?? 0),
+            'label_hash'   => (string)($parsed['label_hash'] ?? ''),
+            'garments'     => array_slice($parsed['garments'] ?? [], 0, 60),
+            'piece_names'  => $pieceNames,
+            'studio_scene' => vc_clean_text((string)($m['studio_scene'] ?? ''), 48),
+        ];
+    }
+
+    if ($kind === 'avatar') {
+        $pieceNames = [];
+        if (is_array($m['piece_names'] ?? null)) {
+            foreach (array_slice($m['piece_names'], 0, 24) as $pn) {
+                $c = vc_clean_text((string)$pn, 64);
+                if ($c !== '') {
+                    $pieceNames[] = $c;
+                }
+            }
+        }
+        return [
+            'npc_preset'   => (string)($parsed['npc_preset'] ?? ''),
+            'npc_name'     => vc_clean_text((string)($m['npc_name'] ?? $parsed['npc_name'] ?? ''), 60),
+            'skin'         => (string)($parsed['skin'] ?? ''),
+            'complexion'   => (string)($parsed['complexion'] ?? ''),
+            'hair_from'    => (string)($parsed['hair_from'] ?? ''),
+            'slider_count' => (int)($parsed['slider_count'] ?? 0),
+            'piece_count'  => (int)($parsed['piece_count'] ?? 0),
+            'garments'     => array_slice($parsed['garments'] ?? [], 0, 60),
+            'piece_names'  => $pieceNames,
+            'studio_scene' => vc_clean_text((string)($m['studio_scene'] ?? $parsed['studio_scene'] ?? ''), 48),
         ];
     }
 
@@ -428,6 +550,7 @@ function vc_clean_meta(string $kind, $meta, array $parsed): array
         'mod_count'     => max(0, min(999, (int)($m['mod_count'] ?? 0))),
         'upgrades'      => $upgrades,
         'parts'         => $parts,
+        'studio_scene'  => vc_clean_text((string)($m['studio_scene'] ?? ''), 48),
     ];
 }
 
@@ -567,8 +690,8 @@ function vc_showcase_publish(array $input): array
     }
 
     $kind = strtolower(trim((string)($input['kind'] ?? '')));
-    if (!in_array($kind, ['outfit', 'vehicle'], true)) {
-        return ['ok' => false, 'status' => 400, 'error' => 'Share kind must be outfit or vehicle.'];
+    if (!in_array($kind, ['outfit', 'vehicle', 'avatar'], true)) {
+        return ['ok' => false, 'status' => 400, 'error' => 'Share kind must be outfit, vehicle, or avatar.'];
     }
 
     $title = vc_clean_text((string)($input['title'] ?? ''), 80);
@@ -587,6 +710,13 @@ function vc_showcase_publish(array $input): array
         }
         $character = (string)$parsed['character'];
         $prefix = 'VO';
+    } elseif ($kind === 'avatar') {
+        $parsed = vc_validate_avatar_payload($rawPayload);
+        if (!$parsed['ok']) {
+            return ['ok' => false, 'status' => 400, 'error' => $parsed['error']];
+        }
+        $character = (string)$parsed['character'];
+        $prefix = 'VA';
     } else {
         $parsed = vc_validate_vehicle_payload($rawPayload);
         if (!$parsed['ok']) {
@@ -697,7 +827,7 @@ function vc_showcase_lookup(string $rawCode, bool $countDownload = false): array
 {
     $code = vc_normalize_short_code($rawCode);
     if ($code === null) {
-        return ['ok' => false, 'status' => 400, 'error' => 'Enter a valid code like VO-XXXX-XXXX (outfit), VV-XXXX-XXXX (vehicle), or VC-XXXX-XXXX (creator).'];
+        return ['ok' => false, 'status' => 400, 'error' => 'Enter a valid code like VO-XXXX-XXXX (outfit), VV-XXXX-XXXX (vehicle), VA-XXXX-XXXX (character/avatar), or VC-XXXX-XXXX (creator).'];
     }
 
     $pdo = vc_db();
@@ -728,12 +858,15 @@ function vc_showcase_lookup(string $rawCode, bool $countDownload = false): array
         $totalLikes = 0;
         $outfitCount = 0;
         $vehicleCount = 0;
+        $avatarCount = 0;
         foreach ($rows as $r) {
             $items[] = vc_format_share_row($r, true, !empty($r['liked_me']));
             $totalDownloads += (int)$r['downloads'];
             $totalLikes += (int)$r['likes'];
             if ($r['kind'] === 'outfit') {
                 $outfitCount++;
+            } elseif ($r['kind'] === 'avatar') {
+                $avatarCount++;
             } else {
                 $vehicleCount++;
             }
@@ -750,6 +883,7 @@ function vc_showcase_lookup(string $rawCode, bool $countDownload = false): array
                 'total_shares'    => count($items),
                 'outfit_count'    => $outfitCount,
                 'vehicle_count'   => $vehicleCount,
+                'avatar_count'    => $avatarCount,
                 'total_downloads' => $totalDownloads,
                 'total_likes'     => $totalLikes,
                 'url'             => VC_BASE_URL . '/creator/' . rawurlencode((string)$creator['creator_code']),
@@ -804,7 +938,7 @@ function vc_showcase_browse(array $params = []): array
     $where = ["s.status = 'active'"];
     $args = [];
 
-    if (in_array($kind, ['outfit', 'vehicle'], true)) {
+    if (in_array($kind, ['outfit', 'vehicle', 'avatar'], true)) {
         $where[] = 's.kind = ?';
         $args[] = $kind;
     }
@@ -885,6 +1019,7 @@ function vc_showcase_stats(): array
                 COUNT(*) AS total_shares,
                 SUM(CASE WHEN kind = 'outfit' THEN 1 ELSE 0 END) AS total_outfits,
                 SUM(CASE WHEN kind = 'vehicle' THEN 1 ELSE 0 END) AS total_vehicles,
+                SUM(CASE WHEN kind = 'avatar' THEN 1 ELSE 0 END) AS total_avatars,
                 COALESCE(SUM(downloads), 0) AS total_downloads,
                 COALESCE(SUM(likes), 0) AS total_likes,
                 COUNT(DISTINCT creator_id) AS active_creators
@@ -895,6 +1030,7 @@ function vc_showcase_stats(): array
             'total_shares'    => (int)($row['total_shares'] ?? 0),
             'total_outfits'   => (int)($row['total_outfits'] ?? 0),
             'total_vehicles'  => (int)($row['total_vehicles'] ?? 0),
+            'total_avatars'   => (int)($row['total_avatars'] ?? 0),
             'total_downloads' => (int)($row['total_downloads'] ?? 0),
             'total_likes'     => (int)($row['total_likes'] ?? 0),
             'active_creators' => (int)($row['active_creators'] ?? 0),
@@ -905,6 +1041,7 @@ function vc_showcase_stats(): array
             'total_shares'    => 0,
             'total_outfits'   => 0,
             'total_vehicles'  => 0,
+            'total_avatars'   => 0,
             'total_downloads' => 0,
             'total_likes'     => 0,
             'active_creators' => 0,

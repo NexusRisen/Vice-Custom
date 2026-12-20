@@ -1,0 +1,15 @@
+# Vice Custom assets3d & Add-On Packs
+<IfModule mod_mime.c>
+  AddType model/gltf-binary .glb
+  AddType application/json .json
+</IfModule>
+<IfModule mod_headers.c>
+  Header set Access-Control-Allow-Origin "*"
+  Header set Access-Control-Allow-Methods "GET, HEAD, OPTIONS"
+  <FilesMatch "\.(glb|webp)$">
+    Header set Cache-Control "public, max-age=604800"
+  </FilesMatch>
+  <FilesMatch "manifest\.json$">
+    Header set Cache-Control "public, max-age=300"
+  </FilesMatch>
+</IfModule>

@@ -296,6 +296,69 @@ class CharStateApplyTests(unittest.TestCase):
         # Idempotent
         self.assertEqual(charstate.apply(out, {'healScars': True}), (out, []))
 
+    def test_heal_scars_real_flat_perschars_layout_preserves_npcs(self):
+        """Real PS5/Xbox PersChars stores flat top-level PackedDecalArray/DeathInfos/ReviveInfos
+        with $0xbdd63bb7 (persCharName) as uint32 on each record."""
+        base = build_save()
+        s = fl.Save(base)
+        flat_pers = synth.code_section(charstate.PERS, {
+            charstate.K_PACKED_DECALS: [
+                {'$0xbdd63bb7': fl.joaat('player_lucia'), '$0x54dc6dce': {'$data': '0x45e9b93e'}},
+                {'$0xbdd63bb7': fl.joaat('player_jason'), '$0x54dc6dce': {'$data': '0x616d7045'}},
+                {'$0xbdd63bb7': fl.joaat('npc_raul_bautista'), '$0x54dc6dce': {'$data': '0x11223344'}},
+            ],
+            charstate.K_REVIVE_INFOS: [
+                {'$0xbdd63bb7': fl.joaat('player_jason'), 't': 10},
+                {'$0xbdd63bb7': fl.joaat('npc_raul_bautista'), 't': 20},
+            ],
+            charstate.K_DEATH_INFOS: [],
+        })
+        s.set_text(charstate.PERS, flat_pers)
+        b = s.build()
+
+        info = charstate.read(b)
+        self.assertTrue(info['hasPers'])
+        self.assertEqual(info['scars']['persDecals'], 2)
+        self.assertEqual(info['scars']['revives'], 1)
+        self.assertEqual(info['scars']['deaths'], 0)
+        self.assertEqual(info['scars']['projDecals'], 3)
+        self.assertEqual(info['scars']['total'], 6)
+
+        out, log = charstate.apply(b, {'healScars': True})
+        self.assertEqual(len(log), 2)
+        after = charstate.read(out)
+        self.assertEqual(after['scars']['total'], 0)
+        pers_after = fl.payload(fl.Save(out).text(charstate.PERS), charstate.PERS)
+        self.assertEqual(pers_after[charstate.K_PACKED_DECALS], [
+            {'$0xbdd63bb7': fl.joaat('npc_raul_bautista'), '$0x54dc6dce': {'$data': '0x11223344'}},
+        ])
+        self.assertEqual(pers_after[charstate.K_REVIVE_INFOS], [
+            {'$0xbdd63bb7': fl.joaat('npc_raul_bautista'), 't': 20},
+        ])
+        self.assertEqual(charstate.apply(out, {'healScars': True}), (out, []))
+
+    def test_int_hygiene_rounding_and_kinds_metadata(self):
+        b = build_save()
+        info = {c['key']: c for c in charstate.read(b)['characters']}
+        self.assertEqual(info['jason']['kinds']['dirtiness'], 'int')
+        self.assertEqual(info['lucia']['kinds']['dirtiness'], 'float')
+        self.assertEqual(info['lucia']['kinds']['sweatScale'], 'float')
+        out, log = charstate.apply(b, {'jason': {'dirtiness': 1500.6}})
+        self.assertEqual(log[0]['to'], 1501.0)
+        after = {c['key']: c for c in charstate.read(out)['characters']}
+        self.assertEqual(after['jason']['dirtiness'], 1501.0)
+
+    def test_scrub_cheats_tolerates_duplicate_keys_in_unrelated_objects(self):
+        b = build_save()
+        s = fl.Save(b)
+        sv_raw = b'{"$0x7a47cb05":{"$0x765fb4e3":{"$0x11111111":{"$0x063fa3f2":1,"$0x063fa3f2":2},"$0xa3808255":true}}}'
+        s.set_text(0x765fb4e3, sv_raw)
+        b2 = s.build()
+        info = charstate.read(b2)
+        self.assertTrue(info['cheats']['tainted'])
+        out, _ = charstate.apply(b2, {'scrubCheats': True})
+        self.assertFalse(charstate.read(out)['cheats']['tainted'])
+
     def test_scrub_cheats_clears_stats_and_money_cheated_flags(self):
         b = build_save()
         out, log = charstate.apply(b, {'scrubCheats': True})
@@ -496,6 +559,10 @@ class IntegrationTests(unittest.TestCase):
             "what: 'cs_dirtinessSkin'",
             "what: 'cs_sweatScale'",
             "what: 'armour'",
+            'function syncCharStateUi(',
+            'data-cs-acts=',
+            'data-cs-line=',
+            "'world.charstate':",
         ):
             self.assertIn(marker, js, marker)
         s = js.index('  function charStateGroup(s) {')

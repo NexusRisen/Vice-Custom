@@ -36,6 +36,10 @@
     return box;
   };
   document.querySelectorAll('.vc-sc-stage img, .vc-sc-upload-img, .vc-sc-piece-card img, .vc-sc-lb-tile img').forEach((img) => {
+    if (img.classList.contains('vc-sc-car-shadow') || img.classList.contains('vc-ws-still-shadow')) {
+      img.addEventListener('error', () => { img.style.display = 'none'; });
+      return;
+    }
     const recover = () => {
       const step = Number(img.dataset.fbStep || '0');
       const fb = img.getAttribute('data-fallback-src') || '';
@@ -129,7 +133,7 @@
         copyBtn.textContent = 'Copied!';
         setTimeout(() => { copyBtn.textContent = orig; }, 1600);
         showToast('Copied ' + code + ' - paste it in Vice Custom Showcase or Import!');
-        if (!copyBtn.hasAttribute('data-no-dl') && (code.startsWith('VO-') || code.startsWith('VV-'))) {
+        if (!copyBtn.hasAttribute('data-no-dl') && (code.startsWith('VO-') || code.startsWith('VV-') || code.startsWith('VA-'))) {
           fetch('/api/showcase.php?action=download', {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
@@ -201,6 +205,133 @@
       } catch {
         showToast('Network error sending report.');
       }
+    }
+  });
+
+  // ---- Interactive Web Studio (Mod Shop 360° Turntable & Boutique Scene Switcher) ----
+  document.querySelectorAll('[data-web-studio]').forEach((studio) => {
+    const stage = studio.querySelector('[data-ws-stage]');
+    const panes = studio.querySelectorAll('[data-ws-pane]');
+    const modeBtns = studio.querySelectorAll('[data-ws-mode]');
+    const sceneBtns = studio.querySelectorAll('[data-ws-scene]');
+
+    modeBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mode = btn.getAttribute('data-ws-mode') || 'studio';
+        studio.setAttribute('data-ws-active', mode);
+        modeBtns.forEach((b) => {
+          const on = b.getAttribute('data-ws-mode') === mode;
+          b.classList.toggle('is-on', on);
+          b.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        panes.forEach((p) => {
+          p.hidden = p.getAttribute('data-ws-pane') !== mode;
+        });
+      });
+    });
+
+    sceneBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const url = btn.getAttribute('data-ws-scene') || '';
+        if (stage && url) stage.style.backgroundImage = `url("${url}")`;
+        sceneBtns.forEach((b) => b.classList.toggle('is-on', b === btn));
+      });
+    });
+
+    // 16-frame 360° transparent RGBA vehicle turntable (CSS sprite strip — zero CORS issues)
+    const carBox = studio.querySelector('[data-ws-spin]');
+    if (carBox) {
+      const spinUrl = carBox.getAttribute('data-ws-spin') || '';
+      const sprite = carBox.querySelector('[data-ws-sprite]');
+      const shadows = carBox.querySelectorAll('[data-ws-shadow]');
+      const hint = studio.querySelector('[data-ws-hint]');
+      const frameBtns = studio.querySelectorAll('[data-ws-frame]');
+      const autoBtn = studio.querySelector('[data-ws-autospin]');
+      const FRAMES = 16;
+      let frame = 0;
+      let ready = false;
+      let dragging = false;
+      let startX = 0;
+      let startFrame = 0;
+      let autoOn = false;
+      let raf = 0;
+      let lastT = 0;
+
+      const applyFrame = () => {
+        if (!ready || !sprite) return;
+        const idx = ((Math.round(frame) % FRAMES) + FRAMES) % FRAMES;
+        const pos = `${(idx / (FRAMES - 1)) * 100}% 0%`;
+        sprite.style.backgroundPosition = pos;
+        shadows.forEach((sh) => { sh.style.backgroundPosition = pos; });
+        frameBtns.forEach((b) => {
+          const target = Number(b.getAttribute('data-ws-frame') || '0');
+          const d = Math.min(Math.abs(idx - target), FRAMES - Math.abs(idx - target));
+          b.classList.toggle('is-on', d <= 1);
+        });
+      };
+
+      const tick = (now) => {
+        if (!autoOn) { raf = 0; return; }
+        const dt = lastT ? Math.min(0.05, (now - lastT) / 1000) : 0.016;
+        lastT = now;
+        if (!dragging) {
+          frame = (frame + dt * 4.2) % FRAMES;
+          applyFrame();
+        }
+        raf = requestAnimationFrame(tick);
+      };
+
+      const pre = new Image();
+      pre.referrerPolicy = 'no-referrer';
+      pre.onload = () => {
+        if (!pre.naturalWidth || !sprite) return;
+        ready = true;
+        const bgUrl = `url("${spinUrl}")`;
+        sprite.style.backgroundImage = bgUrl;
+        shadows.forEach((sh) => { sh.style.backgroundImage = bgUrl; });
+        carBox.classList.add('is-spin-ready');
+        applyFrame();
+      };
+      pre.src = spinUrl;
+
+      carBox.addEventListener('pointerdown', (e) => {
+        if (!ready || e.button !== 0) return;
+        dragging = true;
+        autoOn = false;
+        autoBtn?.classList.remove('is-on');
+        startX = e.clientX;
+        startFrame = frame;
+        carBox.classList.add('is-dragging');
+        carBox.setPointerCapture?.(e.pointerId);
+        if (hint) hint.classList.add('is-fade');
+      });
+      carBox.addEventListener('pointermove', (e) => {
+        if (!dragging) return;
+        frame = startFrame - (e.clientX - startX) / 24;
+        applyFrame();
+      });
+      const stopDrag = () => {
+        dragging = false;
+        carBox.classList.remove('is-dragging');
+      };
+      carBox.addEventListener('pointerup', stopDrag);
+      carBox.addEventListener('pointercancel', stopDrag);
+
+      frameBtns.forEach((b) => {
+        b.addEventListener('click', () => {
+          autoOn = false;
+          autoBtn?.classList.remove('is-on');
+          frame = Number(b.getAttribute('data-ws-frame') || '0');
+          applyFrame();
+        });
+      });
+      autoBtn?.addEventListener('click', () => {
+        if (!ready) return;
+        autoOn = !autoOn;
+        autoBtn.classList.toggle('is-on', autoOn);
+        lastT = 0;
+        if (autoOn && !raf) raf = requestAnimationFrame(tick);
+      });
     }
   });
 })();

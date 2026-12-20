@@ -334,6 +334,10 @@ export class Viewer {
     this.setLights(lights, false);
     this.root = new THREE.Group();
     this.scene.add(this.root);
+    this.charPackGrp = new THREE.Group();
+    this.scene.add(this.charPackGrp);
+    this._charPackJob = 0;
+    this._charPackCfg = null;
     this.controls = new OrbitControls(this.camera, renderer.domElement);
     this.controls.enableDamping = false;
     this.controls.enablePan = false;
@@ -419,8 +423,82 @@ export class Viewer {
 
   clear() {
     for (const c of [...this.root.children]) { this.root.remove(c); disposeTree(c); }
+    if (this.charPackGrp) {
+      this._charPackJob++;
+      for (const c of [...this.charPackGrp.children]) { this.charPackGrp.remove(c); disposeTree(c); }
+    }
     this.slots.clear(); this.parts.clear();
     this.base = null; this.vehicle = null; this.lit = null;
+  }
+
+  // Lightweight streamed studio backdrop behind transparent WebGL canvas (zero VRAM — great for Light/Balanced 3D)
+  setBackdropImage(url = '') {
+    if (!this.host) return;
+    const clean = String(url || '').trim();
+    if (clean && /^(?:\/api\/studio\/scene\/|\/studio\/scenes\/)/.test(clean)) {
+      this.host.style.backgroundImage = `url("${clean}")`;
+      this.host.style.backgroundSize = 'cover';
+      this.host.style.backgroundPosition = 'center';
+      this.host.style.backgroundRepeat = 'no-repeat';
+      if (this.scene && !(this.bd?.on || this.sixGar?.on)) this.scene.background = null;
+    } else {
+      this.host.style.backgroundImage = '';
+    }
+    this.render();
+  }
+
+  // Studio lighting moods for Characters & Vehicles (Character & Boutique Studio Pack)
+  setStudioRig(rig = 'studio') {
+    const RIGS = {
+      studio:      {key: [0xfff4e8, 2.2], fill: [0xdfe8ff, 0.7], rim: [0xc8d6ff, 1.4], env: 0.9},
+      vice_neon:   {key: [0xfff0f8, 1.9], fill: [0x22d3ee, 1.05], rim: [0xff2f92, 2.2], env: 0.75},
+      luxury_gold: {key: [0xffe4b8, 2.3], fill: [0xffd2a6, 0.65], rim: [0xf6c978, 1.8], env: 0.95},
+      editorial:   {key: [0xffffff, 2.5], fill: [0xb8c7e0, 0.45], rim: [0xe2e8f0, 2.1], env: 0.72},
+      club_night:  {key: [0xd8b4fe, 1.5], fill: [0x06b6d4, 0.95], rim: [0xec4899, 2.4], env: 0.55},
+    };
+    const r = RIGS[rig] || RIGS.studio;
+    this._studioRig = rig;
+    if (this.key) { this.key.color.setHex(r.key[0]); this.key.intensity = this.vehicle ? r.key[1] * 0.55 : r.key[1]; }
+    if (this.fill) { this.fill.color.setHex(r.fill[0]); this.fill.intensity = this.vehicle ? r.fill[1] * 0.55 : r.fill[1]; }
+    if (this.rim) { this.rim.color.setHex(r.rim[0]); this.rim.intensity = this.vehicle ? r.rim[1] * 0.55 : r.rim[1]; }
+    if (this.scene && !(this.bd?.on || this.sixGar?.on)) this.scene.environmentIntensity = r.env;
+    this.render();
+  }
+
+  // Mount Character & Boutique Studio Pack (3D neon turntable pedestal + lighting rig + streamed backdrop)
+  async setCharacterPack(cfg = {}) {
+    this._charPackCfg = cfg || {};
+    if (cfg.rig) this.setStudioRig(cfg.rig);
+    if ('backdropUrl' in cfg) this.setBackdropImage(cfg.backdropUrl || '');
+    if (!this.charPackGrp) return;
+    const job = ++this._charPackJob;
+    for (const c of [...this.charPackGrp.children]) { this.charPackGrp.remove(c); disposeTree(c); }
+    if (!cfg.pedestal) { this.render(); return; }
+    try {
+      const obj = await this.open({url: '/api/assets3d/packs/file/glb/studio_pedestal.glb?v=2', meshopt: false});
+      if (job !== this._charPackJob || !this.renderer || this.disposing) { disposeTree(obj); return; }
+      const ringCol = colourOf(cfg.pedestalColor || ({vice_neon: '#ff2f92', luxury_gold: '#e8c488', editorial: '#e2e8f0', club_night: '#a855f7'}[cfg.rig] || '#38bdf8'));
+      obj.traverse(o => {
+        if (!o.isMesh) return;
+        o.receiveShadow = true;
+        for (const m of [].concat(o.material || [])) {
+          if (/pedestal_ring_glow/i.test(matName(m)) && ringCol) {
+            if (m.color) m.color.copy(ringCol);
+            if (m.emissive) { m.emissive.copy(ringCol); m.emissiveIntensity = 2.6; }
+          }
+        }
+      });
+      if (this.root.children.length) {
+        this.root.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(this.root, true);
+        if (!box.isEmpty()) {
+          const c = box.getCenter(new THREE.Vector3());
+          obj.position.set(c.x, box.min.y, c.z);
+        }
+      }
+      this.charPackGrp.add(obj);
+      this.render();
+    } catch { /* pedestal optional */ }
   }
 
   async show(src, opts) {
@@ -1297,6 +1375,14 @@ export class Showroom extends Viewer {
     this.spin = !REDUCED();
     this.sirens = {on: false, pattern: 'patrol', audio: 'off', ac: null, osc: null, lfo: null, gain: null, meshes: [], lights: [], t0: 0};
     this.sixGar = {on: false, activeId: '', spec: null, cache: new Map(), job: 0, saved: null};
+    this.addons = {
+      grp: new THREE.Group(), job: 0, cfg: {},
+      ugMesh: null, ugLight: null,
+      hlGrp: new THREE.Group(), flameGrp: new THREE.Group(),
+      wigwagMeshes: [], wigwagLights: [],
+      extraSirenMeshes: [], extraSirenLights: [],
+    };
+    this.scene.add(this.addons.grp);
     this.mirror = null;
     this.raf = 0;
     this.controls.autoRotateSpeed = 1.2;
@@ -1860,7 +1946,295 @@ export class Showroom extends Viewer {
     }
     this.sixGaragePlace();
     this.bdSchedule();
+    if (this.addons?.cfg && Object.keys(this.addons.cfg).length) this.setAddonPack(this.addons.cfg);
     this.render();
+  }
+
+  // Measure the active vehicle's exact bounds and raycast down to find the real roof surface Y & width
+  _carMetrics() {
+    const car = this.vehicle?.root;
+    if (!car) return null;
+    car.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(car, true);
+    if (box.isEmpty()) return null;
+    const size = box.getSize(new THREE.Vector3());
+    const center = box.getCenter(new THREE.Vector3());
+    let roofY = box.max.y - size.y * 0.04;
+    let roofZ = center.z - size.z * 0.02;
+    try {
+      const rc = new THREE.Raycaster();
+      const down = new THREE.Vector3(0, -1, 0);
+      const targets = [];
+      car.traverse(o => { if (o.isMesh && o.visible && !o.userData.sixWheelPart) targets.push(o); });
+      let bestY = -Infinity;
+      for (const dz of [-0.08, 0.0, 0.08, -0.14]) {
+        const z = center.z + size.z * dz;
+        rc.set(new THREE.Vector3(center.x, box.max.y + 0.5, z), down);
+        const hit = rc.intersectObjects(targets, false)[0];
+        if (hit && hit.point.y > bestY && hit.point.y >= box.min.y + size.y * 0.65) {
+          bestY = hit.point.y;
+          roofZ = z;
+        }
+      }
+      if (bestY > -Infinity) roofY = bestY;
+    } catch { /* fallback to bounding box roof estimate */ }
+    return {box, size, center, roofY, roofZ};
+  }
+
+  _clearAddonGroup() {
+    const A = this.addons;
+    if (!A) return;
+    for (const l of [...A.extraSirenLights, ...A.wigwagLights, ...(A.ugLight ? [A.ugLight] : [])]) {
+      l.parent?.remove(l); l.dispose?.();
+    }
+    for (const c of [...A.grp.children]) { A.grp.remove(c); disposeTree(c); }
+    A.ugMesh = null; A.ugLight = null;
+    A.wigwagMeshes = []; A.wigwagLights = [];
+    A.extraSirenMeshes = []; A.extraSirenLights = [];
+  }
+
+  // Mount Vice Custom Add-On Packs onto the live 3D vehicle (Police lightbars, pushbar, spotlights,
+  // antennas, wig-wags, 3D neon underglow, headlights/taillights, exhaust flames, and custom .glb props).
+  async setAddonPack(cfg = {}) {
+    const A = this.addons;
+    if (!A || !this.renderer) return;
+    A.cfg = cfg || {};
+    const job = ++A.job;
+    this._clearAddonGroup();
+    const M = this._carMetrics();
+    if (!M) { this.render(); return; }
+    const {box, size, center, roofY, roofZ} = M;
+
+    // 1. Real 3D Neon Underglow (radial glow disc + subtle under-chassis PointLight)
+    const ugHex = String(cfg.underglow || '').trim();
+    const ugCol = ugHex ? colourOf(ugHex) : null;
+    if (ugCol) {
+      const hexStr = '#' + ugCol.getHexString();
+      const r = Math.round(ugCol.r * 255), g = Math.round(ugCol.g * 255), b = Math.round(ugCol.b * 255);
+      const tex = radial([[0, `rgba(${r},${g},${b},0.85)`], [0.48, `rgba(${r},${g},${b},0.35)`], [1, `rgba(${r},${g},${b},0)`]]);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const ugGeo = new THREE.PlaneGeometry(size.x * 1.48, size.z * 1.18);
+      const ugMat = new THREE.MeshBasicMaterial({map: tex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false});
+      const ugMesh = new THREE.Mesh(ugGeo, ugMat);
+      ugMesh.rotation.x = -Math.PI / 2;
+      ugMesh.position.set(center.x, box.min.y + 0.008, center.z);
+      ugMesh.renderOrder = 2;
+      A.grp.add(ugMesh);
+      A.ugMesh = ugMesh;
+      const ugL = new THREE.PointLight(hexStr, 2.2, Math.max(size.x, size.z) * 1.25, 2);
+      ugL.position.set(center.x, box.min.y + 0.16, center.z);
+      A.grp.add(ugL);
+      A.ugLight = ugL;
+    }
+
+    // 2. Real 3D Headlights / DRLs + Red Taillights
+    const hlHex = String(cfg.headlights || '').trim();
+    const hlCol = hlHex ? colourOf(hlHex) : null;
+    if (hlCol) {
+      const hlY = box.min.y + size.y * 0.42;
+      const hlX = size.x * 0.34;
+      const frontZ = box.min.z - 0.02;
+      const rearZ = box.max.z + 0.02;
+      for (const sx of [-hlX, hlX]) {
+        const bulb = new THREE.Mesh(
+          new THREE.SphereGeometry(Math.max(0.055, size.x * 0.036), 14, 12),
+          new THREE.MeshBasicMaterial({color: hlCol, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false})
+        );
+        bulb.position.set(center.x + sx, hlY, frontZ);
+        A.grp.add(bulb);
+        const coneGeo = new THREE.ConeGeometry(size.x * 0.22, size.z * 0.58, 18, 1, true);
+        coneGeo.rotateX(-Math.PI / 2);
+        const coneMat = new THREE.MeshBasicMaterial({color: hlCol, transparent: true, opacity: 0.14, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide});
+        const cone = new THREE.Mesh(coneGeo, coneMat);
+        cone.position.set(center.x + sx, hlY - 0.06, frontZ - size.z * 0.30);
+        A.grp.add(cone);
+        // Subtle red rear taillight glow
+        const tail = new THREE.Mesh(
+          new THREE.BoxGeometry(size.x * 0.14, size.y * 0.055, 0.03),
+          new THREE.MeshBasicMaterial({color: 0xff1e2d, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false})
+        );
+        tail.position.set(center.x + sx, box.min.y + size.y * 0.48, rearZ);
+        A.grp.add(tail);
+      }
+      const fl = new THREE.PointLight(hlCol, 2.4, size.z * 1.4, 2);
+      fl.position.set(center.x, hlY, frontZ - 0.35);
+      A.grp.add(fl);
+    }
+
+    // 3. Real 3D Exhaust Flame Preview (twin rear exhaust jet cones)
+    const flHex = String(cfg.flame || '').trim();
+    const flCol = flHex ? colourOf(flHex) : null;
+    if (flCol) {
+      const exY = box.min.y + size.y * 0.17;
+      const exX = size.x * 0.27;
+      const rearZ = box.max.z + 0.03;
+      for (const sx of [-exX, exX]) {
+        const outerGeo = new THREE.ConeGeometry(0.065, 0.52, 16, 1, true);
+        outerGeo.rotateX(Math.PI / 2);
+        const outer = new THREE.Mesh(outerGeo, new THREE.MeshBasicMaterial({color: flCol, transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide}));
+        outer.position.set(center.x + sx, exY, rearZ + 0.25);
+        const coreGeo = new THREE.ConeGeometry(0.032, 0.32, 12);
+        coreGeo.rotateX(Math.PI / 2);
+        const core = new THREE.Mesh(coreGeo, new THREE.MeshBasicMaterial({color: 0xffffff, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending, depthWrite: false}));
+        core.position.set(center.x + sx, exY, rearZ + 0.16);
+        A.grp.add(outer, core);
+      }
+      const rl = new THREE.PointLight(flCol, 2.6, size.z * 0.8, 2);
+      rl.position.set(center.x, exY + 0.05, rearZ + 0.35);
+      A.grp.add(rl);
+    }
+
+    // 4. Police & Emergency 3D Add-On Pack (streamed .glb assets + undercover visor/grille + wig-wags)
+    const pol = cfg.police && typeof cfg.police === 'object' ? cfg.police : null;
+    const loads = [];
+    const registerSirenMeshes = (obj) => {
+      obj.traverse(o => {
+        if (!o.isMesh) return;
+        o.castShadow = true;
+        const n = (o.name || '') + ' ' + [].concat(o.material || []).map(matName).join(' ');
+        if (/siren_l|siren_r|siren_c/i.test(n)) {
+          const side = /siren_r/i.test(n) ? 1 : /siren_c/i.test(n) ? 2 : 0;
+          for (const m of [].concat(o.material || [])) {
+            if (m.emissive) m.userData.sgEmissive = {c: m.emissive.clone(), i: m.emissiveIntensity ?? 1};
+          }
+          A.extraSirenMeshes.push({o, side});
+        }
+      });
+    };
+
+    if (pol?.on) {
+      const bar = pol.bar || 'valor_vbar';
+      const barMap = {
+        valor_vbar: '/api/assets3d/packs/file/glb/police_lightbar_valor.glb?v=2',
+        slim_led: '/api/assets3d/packs/file/glb/police_lightbar_slim.glb?v=2',
+        classic_beacon: '/api/assets3d/packs/file/glb/police_lightbar_classic.glb?v=2',
+      };
+      if (barMap[bar]) {
+        loads.push(this.open({url: barMap[bar], meshopt: false}).then(obj => {
+          const wScale = THREE.MathUtils.clamp((size.x * 0.64) / 1.18, 0.72, 1.35);
+          obj.scale.setScalar(wScale);
+          obj.position.set(center.x, roofY - 0.012, roofZ);
+          registerSirenMeshes(obj);
+          return obj;
+        }).catch(() => null));
+      } else if (bar === 'visor_undercover') {
+        // Interior windshield visor bar + front grille pods + rear deck LED bar (stealth unmarked unit)
+        const ug = new THREE.Group();
+        const mkPod = (name, x, y, z, w, h, d, col) => {
+          const m = new THREE.Mesh(
+            new THREE.BoxGeometry(w, h, d),
+            new THREE.MeshStandardMaterial({color: col, emissive: col, emissiveIntensity: 1.5, roughness: 0.15, metalness: 0.1})
+          );
+          m.name = name;
+          m.position.set(x, y, z);
+          return m;
+        };
+        const vz = center.z - size.z * 0.18, vy = roofY - size.y * 0.08;
+        ug.add(mkPod('siren_l_visor', center.x - size.x * 0.16, vy, vz, size.x * 0.20, 0.036, 0.045, 0xff2020));
+        ug.add(mkPod('siren_r_visor', center.x + size.x * 0.16, vy, vz, size.x * 0.20, 0.036, 0.045, 0x2050ff));
+        const gz = box.min.z - 0.015, gy = box.min.y + size.y * 0.34;
+        ug.add(mkPod('siren_l_grille', center.x - size.x * 0.15, gy, gz, 0.13, 0.035, 0.03, 0xff2020));
+        ug.add(mkPod('siren_r_grille', center.x + size.x * 0.15, gy, gz, 0.13, 0.035, 0.03, 0x2050ff));
+        const rz = center.z + size.z * 0.26, ry = roofY - size.y * 0.10;
+        ug.add(mkPod('siren_l_deck', center.x - size.x * 0.15, ry, rz, size.x * 0.20, 0.034, 0.04, 0xff2020));
+        ug.add(mkPod('siren_r_deck', center.x + size.x * 0.15, ry, rz, size.x * 0.20, 0.034, 0.04, 0x2050ff));
+        registerSirenMeshes(ug);
+        loads.push(Promise.resolve(ug));
+      }
+
+      if (pol.pushbar) {
+        loads.push(this.open({url: '/api/assets3d/packs/file/glb/police_pushbar.glb?v=2', meshopt: false}).then(obj => {
+          const pScale = THREE.MathUtils.clamp((size.x * 0.56) / 0.80, 0.72, 1.35);
+          obj.scale.setScalar(pScale);
+          obj.position.set(center.x, box.min.y + size.y * 0.11, box.min.z - 0.04);
+          registerSirenMeshes(obj);
+          return obj;
+        }).catch(() => null));
+      }
+
+      if (pol.spotlights) {
+        loads.push(this.open({url: '/api/assets3d/packs/file/glb/police_spotlight.glb?v=2', meshopt: false}).then(obj => {
+          const grp = new THREE.Group();
+          const left = obj;
+          const right = obj.clone(true);
+          const sy = roofY - size.y * 0.19;
+          const sz = center.z - size.z * 0.16;
+          left.position.set(center.x - size.x * 0.44, sy, sz);
+          right.position.set(center.x + size.x * 0.44, sy, sz);
+          right.scale.x = -1;
+          grp.add(left, right);
+          return grp;
+        }).catch(() => null));
+      }
+
+      if (pol.antennas) {
+        loads.push(this.open({url: '/api/assets3d/packs/file/glb/police_antennas.glb?v=2', meshopt: false}).then(obj => {
+          const aScale = THREE.MathUtils.clamp(size.x / 1.85, 0.75, 1.25);
+          obj.scale.setScalar(aScale);
+          obj.position.set(center.x, roofY - 0.015, roofZ + size.z * 0.16);
+          return obj;
+        }).catch(() => null));
+      }
+
+      if (pol.wigwag) {
+        const wy = box.min.y + size.y * 0.42;
+        const wx = size.x * 0.34;
+        const wz = box.min.z - 0.025;
+        for (const [side, sx] of [[0, -wx], [1, wx]]) {
+          const orb = new THREE.Mesh(
+            new THREE.SphereGeometry(Math.max(0.065, size.x * 0.042), 14, 12),
+            new THREE.MeshBasicMaterial({color: 0xffffff, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false})
+          );
+          orb.position.set(center.x + sx, wy, wz);
+          A.grp.add(orb);
+          A.wigwagMeshes.push({o: orb, side});
+        }
+      }
+    }
+
+    // 5. Optional User-Dropped Custom .glb Prop (/api/assets3d/packs/file/custom/<slug>.glb)
+    if (cfg.customUrl && /^\/api\/assets3d\/packs\/file\/custom\/[a-z0-9_-]+\.glb$/i.test(cfg.customUrl)) {
+      loads.push(this.open({url: cfg.customUrl, meshopt: false}).then(obj => {
+        const anchor = cfg.customAnchor || 'roof';
+        if (anchor === 'front_bumper') obj.position.set(center.x, box.min.y + size.y * 0.18, box.min.z - 0.06);
+        else if (anchor === 'rear_bumper') obj.position.set(center.x, box.min.y + size.y * 0.22, box.max.z + 0.06);
+        else if (anchor === 'floor') obj.position.set(center.x, box.min.y, center.z);
+        else obj.position.set(center.x, roofY, roofZ);
+        registerSirenMeshes(obj);
+        return obj;
+      }).catch(() => null));
+    }
+
+    const built = await Promise.all(loads);
+    if (job !== A.job || !this.renderer || this.disposing) {
+      for (const b of built) if (b) disposeTree(b);
+      return;
+    }
+    for (const b of built) if (b) A.grp.add(b);
+
+    // Dynamic red/blue/amber emergency PointLights reflecting onto roof paint & garage floor
+    if (A.extraSirenMeshes.length || A.wigwagMeshes.length) {
+      const top = roofY + 0.34, w = size.x * 0.38;
+      for (const [col, dx] of [[0xff2020, -w], [0x2050ff, w]]) {
+        const l = new THREE.PointLight(col, 0, Math.max(size.x, size.z) * 1.9, 2);
+        l.position.set(center.x + dx, top, roofZ);
+        A.grp.add(l);
+        A.extraSirenLights.push(l);
+      }
+    }
+
+    if (pol?.on) {
+      if (pol.pattern) this.sirens.pattern = pol.pattern;
+      this.sirens.on = (this.sirens.meshes.length + A.extraSirenMeshes.length + A.wigwagMeshes.length) > 0;
+      this.sirens.t0 = performance.now();
+      this.lightUp(this.sirens.on ? 0 : -1);
+      if (pol.audio !== undefined) this.setSirenAudio(pol.audio);
+      this.tick();
+    } else if (!this.sirens.meshes.length) {
+      this.setSirens(false);
+    } else {
+      this.render();
+    }
   }
 
   // light bar lamps: the meshes of the files marked siren (the parts only this police or emergency configuration has)
@@ -1894,10 +2268,10 @@ export class Showroom extends Viewer {
     }
     if (S.on) this.setSirens(true);
   }
-  get hasSirens() { return this.sirens.meshes.length > 0; }
+  get hasSirens() { return (this.sirens.meshes.length + (this.addons?.extraSirenMeshes?.length || 0) + (this.addons?.wigwagMeshes?.length || 0)) > 0; }
   setSirens(on) {
     const S = this.sirens;
-    S.on = !!on && S.meshes.length > 0;
+    S.on = !!on && this.hasSirens;
     S.t0 = performance.now();
     this.lightUp(S.on ? 0 : -1);
     if (!S.on) this.setSirenAudio('off');
@@ -1905,7 +2279,7 @@ export class Showroom extends Viewer {
     return S.on;
   }
   setSirenPattern(pattern) {
-    const ok = ['patrol', 'amber', 'steady'];
+    const ok = ['patrol', 'state', 'ems', 'amber', 'steady'];
     this.sirens.pattern = ok.includes(pattern) ? pattern : 'patrol';
     this.sirens.t0 = performance.now();
     if (this.sirens.on) { this.lightUp(0); this.tick(); }
@@ -1913,7 +2287,7 @@ export class Showroom extends Viewer {
   }
   setSirenAudio(mode) {
     const S = this.sirens;
-    const ok = ['off', 'wail', 'yelp'];
+    const ok = ['off', 'wail', 'yelp', 'phaser'];
     const m = ok.includes(mode) && S.on ? mode : 'off';
     if (S.osc) { try { S.osc.stop(); S.osc.disconnect(); } catch {} S.osc = null; }
     if (S.lfo) { try { S.lfo.stop(); S.lfo.disconnect(); } catch {} S.lfo = null; }
@@ -1928,7 +2302,11 @@ export class Showroom extends Viewer {
       const filter = S.ac.createBiquadFilter(), gain = S.ac.createGain();
       osc.type = 'sawtooth';
       filter.type = 'bandpass'; filter.frequency.value = 1150; filter.Q.value = 1.6;
-      const cfg = m === 'wail' ? {base: 950, span: 380, rate: 0.28, wave: 'sine'} : {base: 1050, span: 420, rate: 2.6, wave: 'sine'};
+      const cfg = m === 'wail'
+        ? {base: 950, span: 380, rate: 0.28, wave: 'sine'}
+        : m === 'phaser'
+          ? {base: 1120, span: 440, rate: 7.5, wave: 'sawtooth'}
+          : {base: 1050, span: 420, rate: 2.6, wave: 'sine'};
       osc.frequency.value = cfg.base;
       lfo.type = cfg.wave; lfo.frequency.value = cfg.rate; lfoGain.gain.value = cfg.span;
       gain.gain.value = 0.045;
@@ -1940,22 +2318,41 @@ export class Showroom extends Viewer {
     return S.audio;
   }
   // phase -1: off (the lamps as the file has them); otherwise the left side lit in even phases, the right in odd ones
-  // (red and blue, or both amber), both steady with reduced motion or the 'steady' pattern
+  // across stock sirens + Police Add-On Pack lightbars, pushbar grille strobes, and headlight wig-wags
   lightUp(phase) {
     const S = this.sirens, pat = S.pattern || 'patrol', steady = REDUCED() || pat === 'steady';
-    const colors = pat === 'amber' ? [0xff9800, 0xffd166] : [0xff2020, 0x2050ff];
-    for (const {o, side} of S.meshes) for (const m of [].concat(o.material)) {
+    const PALETTES = {
+      patrol: [0xff2020, 0x2050ff, 0xffffff],
+      state:  [0x1d4ed8, 0xe0f2fe, 0x38bdf8],
+      ems:    [0xff1e2d, 0xffffff, 0xff4040],
+      amber:  [0xff9800, 0xffd166, 0xfff3c4],
+      steady: [0xff2020, 0x2050ff, 0xffffff],
+    };
+    const colors = PALETTES[pat] || PALETTES.patrol;
+    const allMeshes = [...S.meshes, ...(this.addons?.extraSirenMeshes || [])];
+    for (const {o, side} of allMeshes) for (const m of [].concat(o.material)) {
       if (!m.emissive) continue;
       if (phase === -1) { const e = m.userData.sgEmissive; if (e) { m.emissive.copy(e.c); m.emissiveIntensity = e.i; } continue; }
-      const lit = steady || (phase % 2) === side;
-      m.emissive.set(colors[side]);
-      m.emissiveIntensity = lit ? 6 : 0.15;
+      const lit = steady || (side === 2 ? true : (phase % 2) === side);
+      const col = colors[side] ?? colors[0];
+      m.emissive.set(col);
+      if (m.color) m.color.set(col);
+      m.emissiveIntensity = lit ? 6.5 : 0.14;
     }
-    S.lights.forEach((l, i) => {
+    const allLights = [...S.lights, ...(this.addons?.extraSirenLights || [])];
+    allLights.forEach((l, i) => {
+      const side = i % 2;
       if (phase < 0) { l.intensity = 0; return; }
-      l.color.set(colors[i]);
-      l.intensity = (steady || (phase % 2) === i) ? 4 : 0;
+      l.color.set(colors[side]);
+      l.intensity = (steady || (phase % 2) === side) ? 4.4 : 0;
     });
+    for (const {o, side} of (this.addons?.wigwagMeshes || [])) {
+      const m = o.material;
+      if (!m) continue;
+      if (phase < 0) { m.opacity = 0; continue; }
+      const lit = steady || (phase % 2) !== side;
+      m.opacity = lit ? 0.92 : 0.08;
+    }
   }
   setSpin(on, byUser = false) {
     this.spin = !!on;
@@ -2038,6 +2435,7 @@ export class Showroom extends Viewer {
   }
   clear() {
     if (this.sirens) this.setSirenAudio('off');
+    if (this.addons) { this.addons.job++; this._clearAddonGroup(); }
     if (this.mirror) { this.floor.remove(this.mirror); this.mirror = null; }
     for (const l of this.sirens?.lights || []) l.parent?.remove(l);
     if (this.sirens) { this.sirens.meshes = []; this.sirens.lights = []; }
@@ -2050,6 +2448,7 @@ export class Showroom extends Viewer {
     this.raf = 0;
     document.removeEventListener('visibilitychange', this.vis);
     this.clear();
+    if (this.addons?.grp) { this.scene.remove(this.addons.grp); }
     if (this.sixGar) {
       this.sixGar.job++;
       for (const entry of this.sixGar.cache.values()) {

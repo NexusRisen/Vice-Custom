@@ -1,0 +1,172 @@
+{
+  "format": "vice-custom-studio/1",
+  "version": 2,
+  "updated": "2026-12-20",
+  "baseUrl": "https://vicecustom.net/studio/",
+  "garages": [
+    {
+      "id": "garage_vice_neon",
+      "name": "Vice Neon Mod Shop",
+      "tagline": "Midnight Miami custom bay with neon softbox lighting",
+      "file": "scenes/garage_vice_neon.webp",
+      "thumb": "scenes/thumbs/garage_vice_neon.webp",
+      "default": true,
+      "lighting": {
+        "theme": "dark",
+        "accent": "#ff2f92",
+        "accent2": "#00e5ff",
+        "floorY": 0.94,
+        "carScale": 0.88,
+        "shadowAlpha": 0.84,
+        "reflectionAlpha": 0.0,
+        "ambientTint": "rgba(18, 12, 34, 0.14)"
+      }
+    },
+    {
+      "id": "garage_ocean_customs",
+      "name": "Ocean Beach Customs",
+      "tagline": "Golden-hour coastal workshop overlooking Vice palms",
+      "file": "scenes/garage_ocean_customs.webp",
+      "thumb": "scenes/thumbs/garage_ocean_customs.webp",
+      "lighting": {
+        "theme": "warm",
+        "accent": "#ff9e53",
+        "accent2": "#ff5e9c",
+        "floorY": 0.94,
+        "carScale": 0.88,
+        "shadowAlpha": 0.78,
+        "reflectionAlpha": 0.0,
+        "ambientTint": "rgba(255, 178, 112, 0.08)"
+      }
+    },
+    {
+      "id": "garage_drift_bay",
+      "name": "Underground Drift Bay",
+      "tagline": "Raw concrete tuning dungeon with wet-look floor",
+      "file": "scenes/garage_drift_bay.webp",
+      "thumb": "scenes/thumbs/garage_drift_bay.webp",
+      "lighting": {
+        "theme": "dark",
+        "accent": "#ffb347",
+        "accent2": "#67d7ff",
+        "floorY": 0.94,
+        "carScale": 0.88,
+        "shadowAlpha": 0.86,
+        "reflectionAlpha": 0.0,
+        "ambientTint": "rgba(14, 14, 18, 0.16)"
+      }
+    },
+    {
+      "id": "garage_penthouse",
+      "name": "Vice Penthouse Showroom",
+      "tagline": "High-rise glass marble gallery over the Vice skyline",
+      "file": "scenes/garage_penthouse.webp",
+      "thumb": "scenes/thumbs/garage_penthouse.webp",
+      "lighting": {
+        "theme": "dark",
+        "accent": "#58a6ff",
+        "accent2": "#f2c179",
+        "floorY": 0.94,
+        "carScale": 0.87,
+        "shadowAlpha": 0.82,
+        "reflectionAlpha": 0.0,
+        "ambientTint": "rgba(18, 28, 56, 0.12)"
+      }
+    },
+    {
+      "id": "garage_hangar",
+      "name": "Leonida Airfield Hangar",
+      "tagline": "Wide-body supercar hangar opening to a Florida dusk runway",
+      "file": "scenes/garage_hangar.webp",
+      "thumb": "scenes/thumbs/garage_hangar.webp",
+      "lighting": {
+        "theme": "dark",
+        "accent": "#c084fc",
+        "accent2": "#fb923c",
+        "floorY": 0.94,
+        "carScale": 0.92,
+        "shadowAlpha": 0.80,
+        "reflectionAlpha": 0.0,
+        "ambientTint": "rgba(32, 22, 48, 0.12)"
+      }
+    }
+  ],
+  "boutiques": [
+    {
+      "id": "boutique_luxury",
+      "name": "Vice Luxury Boutique",
+      "tagline": "Ocean Drive travertine & champagne-gold designer house",
+      "file": "scenes/boutique_luxury.webp",
+      "thumb": "scenes/thumbs/boutique_luxury.webp",
+      "default": true,
+      "lighting": {
+        "theme": "warm",
+        "accent": "#e8c488",
+        "accent2": "#ff87b2",
+        "floorY": 0.80,
+        "shadowAlpha": 0.45,
+        "ambientTint": "rgba(255, 236, 206, 0.08)"
+      }
+    },
+    {
+      "id": "boutique_penthouse",
+      "name": "Y-Hotel Walk-In Closet",
+      "tagline": "Dark walnut penthouse dressing suite with warm LED rails",
+      "file": "scenes/boutique_penthouse.webp",
+      "thumb": "scenes/thumbs/boutique_penthouse.webp",
+      "lighting": {
+        "theme": "warm",
+        "accent": "#f0b775",
+        "accent2": "#38bdf8",
+        "floorY": 0.80,
+        "shadowAlpha": 0.55,
+        "ambientTint": "rgba(38, 24, 14, 0.16)"
+      }
+    },
+    {
+      "id": "boutique_streetwear",
+      "name": "Ocean Beach Streetwear",
+      "tagline": "Concrete concept sneaker & drip store with neon trim",
+      "file": "scenes/boutique_streetwear.webp",
+      "thumb": "scenes/thumbs/boutique_streetwear.webp",
+      "lighting": {
+        "theme": "dark",
+        "accent": "#ff4da6",
+        "accent2": "#22d3ee",
+        "floorY": 0.80,
+        "shadowAlpha": 0.62,
+        "ambientTint": "rgba(18, 22, 30, 0.18)"
+      }
+    },
+    {
+      "id": "boutique_neon_lounge",
+      "name": "Neon Fitting Lounge",
+      "tagline": "Late-night VIP styling lounge with smoked mirrors",
+      "file": "scenes/boutique_neon_lounge.webp",
+      "thumb": "scenes/thumbs/boutique_neon_lounge.webp",
+      "lighting": {
+        "theme": "dark",
+        "accent": "#ec4899",
+        "accent2": "#06b6d4",
+        "floorY": 0.82,
+        "shadowAlpha": 0.70,
+        "ambientTint": "rgba(24, 10, 34, 0.22)"
+      }
+    },
+    {
+      "id": "boutique_photo_studio",
+      "name": "Editorial Photo Studio",
+      "tagline": "Clean deep-charcoal cyclorama for showcase portraits",
+      "file": "scenes/boutique_photo_studio.webp",
+      "thumb": "scenes/thumbs/boutique_photo_studio.webp",
+      "lighting": {
+        "theme": "dark",
+        "accent": "#94a3b8",
+        "accent2": "#38bdf8",
+        "floorY": 0.82,
+        "shadowAlpha": 0.64,
+        "ambientTint": "rgba(8, 12, 20, 0.16)"
+      }
+    }
+  ]
+}

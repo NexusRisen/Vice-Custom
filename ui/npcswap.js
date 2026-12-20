@@ -723,7 +723,7 @@
       stagedBar = `<div class="vc-cl-staged">
         <div class="vc-cl-staged-h">
           <span>Staged for <strong>${whoName}</strong>: <strong data-no-i18n>${esc(activePreset.name)}</strong>${activePreset.tested ? ' <span class="vc-npc-pill is-ok">Proven on PS5/Xbox</span>' : activePreset.playerConfirmed ? ` <span class="vc-npc-pill is-ok">${esc(activePreset.playerConfirmed.label || 'Confirmed by players')}</span>` : ''}</span>
-          <button type="button" class="btn small quiet" data-act="npc-look-clear" data-who="${who}">Clear</button>
+          <span class="row"><button type="button" class="btn small primary" data-act="avatar-publish" data-who="${who}">${ic('sparkles')}<span>Publish Avatar (VA-)</span></button><button type="button" class="btn small quiet" data-act="npc-look-clear" data-who="${who}">Clear</button></span>
         </div>
         ${availParts.length > 1 && !activePreset.whole ? `<div class="vc-cl-parts">
           <span class="vc-cl-parts-lbl">Parts to swap:</span>
@@ -744,7 +744,7 @@
       stagedBar = `<div class="vc-cl-staged">
         <div class="vc-cl-staged-h">
           <span>Active NPC look on <strong>${whoName}</strong>: <strong data-no-i18n>${esc(nowLabel(charLooks, chars[who].now, who))}</strong></span>
-          ${activeInSavePreset && !activeInSavePreset.whole ? `<button type="button" class="btn small" data-act="npc-look-pick" data-who="${who}" data-preset="${esc(activeInSavePreset.id)}">Customize Body Skin &amp; Hair</button>` : ''}
+          <span class="row"><button type="button" class="btn small primary" data-act="avatar-publish" data-who="${who}">${ic('sparkles')}<span>Publish Avatar (VA-)</span></button>${activeInSavePreset && !activeInSavePreset.whole ? `<button type="button" class="btn small" data-act="npc-look-pick" data-who="${who}" data-preset="${esc(activeInSavePreset.id)}">Customize Body Skin &amp; Hair</button>` : ''}</span>
         </div>
         <div class="vc-cl-customizer">${renderDressBox()}</div>
       </div>`;

@@ -5172,3 +5172,561 @@ button.gg3-sw.gg3-hit, li.gg3-sw.gg3-hit .gg3-chip { outline: 2px dotted var(--s
   .bs-regions { margin-block: .25rem; }
   .bs-angles { padding-inline: .25rem; }
 }
+
+
+/* =========================================================================
+   Vice Custom Hybrid 360° Mod Shop & Boutique Outfit Studio Engine
+   ========================================================================= */
+.vc-carstudio {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 410px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #080b18;
+  user-select: none;
+}
+.vc-cs-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: pan-y;
+}
+.vc-cs-canvas.is-dragging { cursor: grabbing; }
+.vc-cs-hud-tr {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 184px;
+  pointer-events: none;
+}
+.vc-cs-sbox {
+  background: rgba(8, 12, 26, 0.72);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 11px;
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.vc-cs-srow {
+  display: grid;
+  grid-template-columns: 52px 1fr 22px;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: rgba(226, 232, 240, 0.85);
+}
+.vc-cs-srow b { text-align: right; color: #fff; font-weight: 700; font-variant-numeric: tabular-nums; }
+.vc-cs-sbar {
+  height: 5px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+.vc-cs-sbar i {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #ff2f92, #00e5ff);
+}
+.vc-cs-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+.vc-cs-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #f8fafc;
+  background: rgba(9, 13, 28, 0.76);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 99px;
+  padding: 3px 9px;
+}
+.vc-cs-chip i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; box-shadow: 0 0 6px currentColor; }
+.vc-cs-chip.is-owner { border-color: rgba(255, 47, 146, 0.55); background: rgba(255, 47, 146, 0.22); }
+
+.vc-cs-drag-pill {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  padding: 4px 12px;
+  border-radius: 99px;
+  background: rgba(8, 12, 26, 0.64);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: rgba(241, 245, 249, 0.88);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+  transition: opacity 0.35s ease;
+}
+.vc-cs-drag-pill.is-fade { opacity: 0.45; }
+
+.vc-cs-angles {
+  position: absolute;
+  bottom: 62px;
+  right: 14px;
+  z-index: 6;
+  display: flex;
+  gap: 4px;
+  background: rgba(8, 12, 26, 0.70);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 99px;
+  padding: 3px;
+}
+.vc-cs-ang {
+  border: 0;
+  background: transparent;
+  color: rgba(226, 232, 240, 0.78);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 9px;
+  border-radius: 99px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.vc-cs-ang:hover { color: #fff; background: rgba(255, 255, 255, 0.10); }
+.vc-cs-ang.is-on { color: #090d1b; background: #fff; }
+
+.vc-cs-scenes, .vc-os-scenes {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.vc-cs-scenes::-webkit-scrollbar, .vc-os-scenes::-webkit-scrollbar { display: none; }
+.vc-cs-scenes {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 10px;
+  z-index: 6;
+  padding: 5px 6px;
+  background: rgba(7, 10, 22, 0.74);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+}
+.vc-cs-scbtn, .vc-os-scbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex: 0 0 auto;
+  padding: 3px 9px 3px 3px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(226, 232, 240, 0.88);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, transform 0.12s;
+}
+.vc-cs-scbtn:hover, .vc-os-scbtn:hover {
+  border-color: rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.11);
+}
+.vc-cs-scbtn.is-on, .vc-os-scbtn.is-on {
+  border-color: #ff2f92;
+  background: rgba(255, 47, 146, 0.22);
+  color: #fff;
+  box-shadow: 0 0 12px rgba(255, 47, 146, 0.28);
+}
+.vc-cs-scbtn img, .vc-os-scbtn img, .vc-cs-scplain {
+  width: 44px;
+  height: 25px;
+  border-radius: 5px;
+  object-fit: cover;
+  display: block;
+}
+.vc-cs-scplain {
+  background: radial-gradient(circle at 50% 45%, #232c48, #080b16);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+/* Underglow Swatches & Hybrid Engine Switch */
+.vc-ug-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding-top: 4px;
+}
+.vc-ug-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 99px;
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  background: var(--ug, #ff2f92);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 10px color-mix(in srgb, var(--ug, #ff2f92) 45%, transparent);
+  transition: transform 0.14s, border-color 0.14s;
+}
+.vc-ug-btn.is-off { background: rgba(15, 23, 42, 0.85); box-shadow: none; width: auto; padding: 0 10px; }
+.vc-ug-btn:hover { transform: scale(1.08); }
+.vc-ug-btn.is-on { border-color: #fff; box-shadow: 0 0 0 2px rgba(255, 47, 146, 0.65), 0 0 14px var(--ug, #ff2f92); }
+.vc-eng-switch {
+  display: inline-flex;
+  gap: 4px;
+  padding: 2px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+}
+
+/* =========================================================================
+   Boutique Outfit & Avatar Studio (Wardrobe → Outfit Editor)
+   ========================================================================= */
+.w3e-view.is-studio .opv-3d-slot {
+  min-height: 0;
+  height: auto;
+  aspect-ratio: auto;
+}
+.vc-outfitstudio {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+.vc-os-stage {
+  position: relative;
+  width: 100%;
+  min-height: 370px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #090d1c;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+}
+.vc-os-bg {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  transition: background-image 0.25s ease, filter 0.25s ease;
+}
+.vc-outfitstudio.is-dim .vc-os-bg { filter: brightness(0.62) saturate(1.1); }
+.vc-os-vignette {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(8, 11, 24, 0.34) 0%, rgba(8, 11, 24, 0.14) 45%, rgba(8, 11, 24, 0.78) 100%);
+  pointer-events: none;
+}
+.vc-os-layout {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 176px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  padding: 14px 12px;
+  min-height: 370px;
+}
+@media (max-width: 720px) {
+  .vc-os-layout { grid-template-columns: 1fr; }
+  .vc-os-hero { order: -1; }
+}
+.vc-os-rack {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+.vc-os-tile {
+  position: relative;
+  display: grid;
+  grid-template-columns: 50px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 5px 24px 5px 6px;
+  border-radius: 10px;
+  background: rgba(9, 13, 28, 0.76);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  cursor: pointer;
+  transition: transform 0.14s, border-color 0.14s, background 0.14s;
+}
+.vc-os-tile:hover {
+  transform: translateY(-1px);
+  border-color: rgba(255, 47, 146, 0.65);
+  background: rgba(15, 20, 42, 0.88);
+}
+.vc-os-tile.is-lit {
+  border-color: #00e5ff;
+  box-shadow: 0 0 0 1px rgba(0, 229, 255, 0.4);
+}
+.vc-os-tile-pic {
+  width: 50px;
+  height: 44px;
+  border-radius: 7px;
+  background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.10), rgba(0, 0, 0, 0.30));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.vc-os-tile-pic img { width: 100%; height: 100%; object-fit: contain; }
+.vc-os-tile-fb { font-size: 10px; font-weight: 700; color: rgba(226, 232, 240, 0.7); text-transform: uppercase; }
+.vc-os-tile-meta { display: flex; flex-direction: column; min-width: 0; }
+.vc-os-tile-nm {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vc-os-tile-meta small {
+  font-size: 10px;
+  color: rgba(203, 213, 225, 0.74);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vc-os-tile-rm {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 0;
+  background: rgba(255, 255, 255, 0.10);
+  color: rgba(241, 245, 249, 0.82);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+.vc-os-tile-rm:hover { background: #ef4444; color: #fff; }
+
+.vc-os-hero { display: flex; justify-content: center; }
+.vc-os-hero-frame {
+  position: relative;
+  width: 174px;
+  height: 318px;
+  border-radius: 16px;
+  overflow: hidden;
+  background: rgba(9, 13, 28, 0.74);
+  border: 1.5px solid rgba(244, 114, 182, 0.55);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+}
+.vc-os-hero-frame.is-jason { border-color: rgba(56, 189, 248, 0.55); }
+.vc-os-hero-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 15%;
+  display: block;
+}
+.vc-os-hero-cap {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: 28px 10px 10px;
+  background: linear-gradient(180deg, transparent 0%, rgba(7, 10, 22, 0.92) 55%);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.vc-os-hero-eyebrow {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgba(226, 232, 240, 0.76);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vc-os-hero-cap strong {
+  font-size: 15px;
+  color: #fff;
+  line-height: 1.15;
+}
+.vc-os-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+.vc-os-pill {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #f8fafc;
+}
+.vc-os-pill.is-npc { background: rgba(255, 47, 146, 0.34); border: 1px solid rgba(255, 47, 146, 0.6); }
+.vc-os-pill.is-cnt { background: rgba(0, 229, 255, 0.22); }
+
+.vc-os-scenes {
+  padding: 5px;
+  background: rgba(9, 13, 28, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: 11px;
+}
+
+/* 360° Garment Turntable Inspector Popover */
+.vc-os-inspector {
+  position: absolute;
+  inset: 14px;
+  z-index: 9;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 12px;
+  border-radius: 13px;
+  background: rgba(8, 11, 24, 0.94);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.20);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+}
+.vc-os-inspector[hidden] { display: none; }
+.vc-os-insp-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.vc-os-insp-head strong { color: #fff; font-size: 14px; }
+.vc-os-insp-head span { color: rgba(203, 213, 225, 0.78); font-size: 11.5px; margin-right: auto; }
+.vc-os-insp-close {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font-size: 16px;
+  cursor: pointer;
+}
+.vc-os-insp-cv {
+  width: 100%;
+  max-height: 230px;
+  object-fit: contain;
+  border-radius: 10px;
+  cursor: grab;
+  margin: 6px 0;
+}
+.vc-os-insp-acts {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+/* Community Showcase Avatar badge & Custom Photo Upload UI */
+.vc-sc-mbadge.is-avatar {
+  background: linear-gradient(135deg, #a855f7, #ec4899);
+  color: #fff;
+}
+.vc-sc-upload-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+.vc-sc-file-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.vc-sc-file-lbl input[type="file"] { display: none; }
+
+/* Adaptive GPU / No-GPU Engine Badge & Add-On Pack Controls */
+.vc-gpu-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 700;
+  color: rgba(226, 232, 240, 0.88);
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.34);
+  max-width: 220px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vc-addon-card {
+  padding: 10px 11px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.vc-addon-card.is-active {
+  border-color: rgba(56, 189, 248, 0.52);
+  box-shadow: inset 0 0 0 1px rgba(255, 47, 146, 0.20);
+}
+.vc-preview-pill.is-pol {
+  background: linear-gradient(135deg, rgba(239, 68, 68, 0.28), rgba(59, 130, 246, 0.34));
+  border-color: rgba(96, 165, 250, 0.55);
+  color: #f8fafc;
+}
+.vc-addon-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 8px;
+}
+.vc-addon-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 7px;
+  margin-bottom: 8px;
+}
+.vc-addon-lbl {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: rgba(226, 232, 240, 0.82);
+}
+.vc-addon-lbl select {
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(8, 12, 26, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #f8fafc;
+  font-size: 12px;
+}
+.vc-addon-toggles .vc-preset-chip.is-on {
+  background: linear-gradient(135deg, rgba(255, 47, 146, 0.34), rgba(56, 189, 248, 0.34));
+  border-color: rgba(56, 189, 248, 0.72);
+  color: #fff;
+}
+.vc-os-rig {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  transition: background 0.28s ease;
+}

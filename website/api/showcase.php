@@ -6,8 +6,8 @@ declare(strict_types=1);
  *
  * GET  /api/showcase.php?action=health
  * GET  /api/showcase.php?action=stats
- * GET  /api/showcase.php?action=browse&kind=all|outfit|vehicle&character=lucia|jason&q=...&sort=trending|newest|downloads|likes&page=1
- * GET  /api/showcase.php?action=lookup&code=VO-XXXX-XXXX|VV-XXXX-XXXX|VC-XXXX-XXXX[&count=1]
+ * GET  /api/showcase.php?action=browse&kind=all|outfit|vehicle|avatar&character=lucia|jason&q=...&sort=trending|newest|downloads|likes&page=1
+ * GET  /api/showcase.php?action=lookup&code=VO-XXXX-XXXX|VV-XXXX-XXXX|VA-XXXX-XXXX|VC-XXXX-XXXX[&count=1]
  * POST /api/showcase.php?action=publish  (JSON body)
  * POST /api/showcase.php?action=profile  (JSON body)
  * POST /api/showcase.php?action=like     (JSON body: {"code": "VO-..."})
@@ -35,8 +35,8 @@ function vc_api_body(): array
     if ($raw === false || trim($raw) === '') {
         return $_POST ?: [];
     }
-    if (strlen($raw) > 512 * 1024) {
-        vc_api_send(['ok' => false, 'error' => 'Request body is too large (max 512 KB).'], 413);
+    if (strlen($raw) > 768 * 1024) {
+        vc_api_send(['ok' => false, 'error' => 'Request body is too large (max 768 KB).'], 413);
     }
     $decoded = json_decode($raw, true);
     if (!is_array($decoded)) {

@@ -12,6 +12,8 @@ import money, garlic, savedit, updater, slotreuse, savetimes, gtatitles, drafts,
 import winfirewall
 import assetcache
 import models3d
+import packs3d
+import studio
 
 MAX_RECOVERY = 32 * 1024 * 1024
 
@@ -66,7 +68,7 @@ elif os.name == 'nt':
     GT_DIR = Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
 else:
     GT_DIR = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'garlic-transfer'
-VERSION = '1.1.69'
+VERSION = '1.1.70'
 PORT = int(os.environ.get('SAVEGARAGE_PORT', '7283'))          # 7283 spells SAVE on a phone keypad
 # The UI listens on this computer only unless SAVEGARAGE_HOST says otherwise. SAVEGARAGE_ALLOW lists the client
 # networks that may use the UI and API (default: this computer). The Host and Origin checks below also accept
@@ -5884,6 +5886,49 @@ class H(BaseHTTPRequestHandler):
             return self._send(404, {'error': 'not_found'})
         if path == '/api/models3d':                    # 3D: Vice Custom static assets + allowlisted GTA VI Explorer catalog
             return self._send(200, models3d.index(CFG, self._models_cache_base() if assetcache.enabled(CFG) else None))
+        if path == '/api/assets3d/packs/manifest':  # Streamed Vice Custom Add-On Packs + optional local custom-packs/
+            force = (parse_qs(url.query).get('force') or [''])[0] == '1'
+            return self._send(200, packs3d.manifest(
+                CFG,
+                cache_root=DATA / 'packs-cache',
+                custom_dir=DATA / 'custom-packs',
+                proxy=G.proxy or '',
+                force=force,
+            ))
+        if path.startswith('/api/assets3d/packs/file/'):  # Verified GLB from official Add-On Packs or local custom-packs/
+            rel = unquote(path[len('/api/assets3d/packs/file/'):])
+            pk_ver = (parse_qs(url.query).get('v') or [None])[0]
+            raw_pk, ctype_pk = packs3d.pack_file_bytes(
+                CFG, rel,
+                cache_root=DATA / 'packs-cache',
+                custom_dir=DATA / 'custom-packs',
+                proxy=G.proxy or '',
+                version=pk_ver,
+            )
+            if not raw_pk:
+                return self._send(404, {'error': 'not_found'})
+            return self._send(200, raw=raw_pk, ctype=ctype_pk,
+                              headers={'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, max-age=86400'})
+        if path == '/api/studio/manifest':             # Vice Custom Studio scenes streamed from vicecustom.net/studio/ (cached)
+            force = (parse_qs(url.query).get('force') or [''])[0] == '1'
+            return self._send(200, studio.manifest(CFG, cache_root=DATA / 'studio-cache', proxy=G.proxy or '', force=force))
+        if path == '/api/studio/vehicles':             # Cached vehicle 360 spin + stats index
+            return self._send(200, cached(('studio_vehicles',), lambda: studio.vehicle_catalog(cache_root=DATA / 'studio-cache', proxy=G.proxy or '')))
+        if path.startswith('/api/studio/scene/'):      # Streamed & cached Mod Shop / Boutique studio scene image
+            rel = unquote(path[len('/api/studio/scene/'):])
+            sc_ver = (parse_qs(url.query).get('v') or [None])[0]
+            raw_sc, ctype_sc = studio.scene_bytes(CFG, rel, cache_root=DATA / 'studio-cache', proxy=G.proxy or '', version=sc_ver)
+            if not raw_sc:
+                return self._send(404, {'error': 'not_found'})
+            return self._send(200, raw=raw_sc, ctype=ctype_sc,
+                              headers={'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, max-age=86400'})
+        if path == '/api/studio/img':                  # Same-origin cached proxy for RGBA vehicle/spin/garment renders
+            rel = (parse_qs(url.query).get('f') or [''])[0]
+            raw_im, ctype_im = studio.render_image_bytes(rel, cache_root=DATA / 'studio-cache', proxy=G.proxy or '')
+            if not raw_im:
+                return self._send(404, {'error': 'not_found'})
+            return self._send(200, raw=raw_im, ctype=ctype_im,
+                              headers={'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, max-age=604800'})
         if path.startswith(assetcache.PREFIX):         # local on-disk 3D models cache (config.json models3d.cache: true)
             return self._models_cache(unquote(path[len(assetcache.PREFIX):]))
         if path == '/api/models3d/file':               # one allowlisted GTA VI Explorer .glb fetched on demand and verified
