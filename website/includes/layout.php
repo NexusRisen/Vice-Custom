@@ -18,11 +18,11 @@ function vc_render_head(array $opts = []): void
 
     $title = $opts['title'] ?? (VC_SITE_NAME . ' - Free GTA 6 & GTA VI Save Editor for Windows, macOS, Linux, PS5 & Xbox');
     $desc  = $opts['description'] ?? 'Vice Custom is a free GTA 6 and GTA VI story save editor for Windows, macOS (Apple Silicon & Intel), and Linux / Steam Deck. Edits PS5, Xbox Series X|S, VIctory, and Whiplash saves safely on your computer.';
-    $keywords = $opts['keywords'] ?? 'GTA 6 save editor, GTA VI save editor, Vice Custom, PS5 GTA 6 save editor, Xbox GTA 6 save editor, macOS GTA 6 save editor, Mac GTA VI save editor, Linux GTA 6 save editor, openSUSE GTA 6 save editor, Steam Deck GTA 6 save editor, Save Garage alternative';
+    $keywords = $opts['keywords'] ?? 'GTA 6 save editor, GTA VI save editor, Vice Custom, PS5 GTA 6 save editor, Xbox GTA 6 save editor, GTA 6 NPC swap, GTA 6 body sliders, macOS GTA 6 save editor, Linux GTA 6 save editor, Steam Deck GTA 6 save editor';
     $path  = $opts['path'] ?? '/';
     $canonical = VC_BASE_URL . $path;
     $ogType = $opts['og_type'] ?? 'website';
-    $ogImg = $opts['og_image'] ?? (VC_BASE_URL . '/assets/screens/og-card.png?v=1129');
+    $ogImg = $opts['og_image'] ?? (VC_BASE_URL . '/assets/screens/og-card.png?v=1167');
     $ogImgW = (int)($opts['og_image_width'] ?? 1200);
     $ogImgH = (int)($opts['og_image_height'] ?? 630);
     $ogImgAlt = $opts['og_image_alt'] ?? 'Vice Custom GTA 6 and GTA VI Save Editor for PS5, Xbox Series X|S, and PC';

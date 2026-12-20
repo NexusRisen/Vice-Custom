@@ -24,7 +24,7 @@ $schema = json_encode([
             '@type' => 'HowTo',
             'name' => 'How to Edit a GTA 6 / GTA VI Save on Xbox Series X|S with Vice Custom',
             'description' => 'Guide to syncing, editing, backing up, and uploading GTA 6 (GTA VI) Xbox Series X|S cloud saves, VIctory export ZIPs, and Whiplash saves in Vice Custom.',
-            'image' => VC_BASE_URL . '/assets/screens/console-connect.png?v=1129',
+            'image' => VC_BASE_URL . '/assets/screens/console-connect.png?v=1167',
             'totalTime' => 'PT8M',
             'tool' => [
                 ['@type' => 'HowToTool', 'name' => 'Vice Custom Windows App (v' . $version . ')'],
@@ -97,7 +97,7 @@ vc_render_head([
     'title' => 'Xbox Series X|S, VIctory & Whiplash GTA 6 Save Editor Guide | Vice Custom',
     'description' => 'Edit GTA 6 and GTA VI story saves on Xbox Series X|S via Xbox Cloud, plus VIctory F1 ZIPs and Whiplash 7952987A backups. Switch between Xbox and PS5 in 1 click inside Vice Custom.',
     'keywords' => 'Xbox GTA 6 save editor, Xbox Series X GTA VI save editor, GTA 6 Xbox cloud save editor, VIctory save editor, Whiplash save editor, GTA 6 PC save editor, Vice Custom Xbox',
-    'og_image' => VC_BASE_URL . '/assets/screens/console-connect.png?v=1129',
+    'og_image' => VC_BASE_URL . '/assets/screens/console-connect.png?v=1167',
     'og_image_width' => 1440,
     'og_image_height' => 900,
     'og_image_alt' => 'Vice Custom Xbox Series X|S and PS5 GTA 6 Save Editor',
@@ -112,12 +112,12 @@ vc_render_head([
 
     <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:20px;margin-bottom:32px;">
       <div style="max-width:760px;">
-        <div class="vc-kicker" style="color:var(--green);">Xbox Series X|S &middot; VIctory &middot; Whiplash</div>
+        <div class="vc-kicker" style="color:var(--green);">Xbox Series X|S &middot; VODKA &middot; VIctory &middot; Whiplash</div>
         <h1 style="font-family:'Archivo',sans-serif;font-size:clamp(2.05rem,4.2vw,3.15rem);line-height:1.06;margin:0 0 12px;">
           Xbox &amp; PC <span class="vc-text-sunset">GTA 6 Save Editor</span>
         </h1>
         <p class="vc-muted" style="margin:0;font-size:1.01rem;">
-          Sync and edit <strong>Xbox Series X|S</strong> GTA 6 (GTA VI) story saves straight through the official Windows Xbox app, or load <strong>VIctory F1 ZIPs</strong>, <strong>Whiplash <code>7952987A</code></strong> backups, and decrypted <code>JSAV</code> files locally.
+          Sync and edit <strong>Xbox Series X|S</strong> GTA 6 (GTA VI) story saves straight through the official Windows Xbox app, or load <strong>VODKA</strong>, <strong>VIctory F1 ZIPs</strong>, <strong>Whiplash <code>7952987A</code></strong> backups, and decrypted <code>JSAV</code> files locally.
         </p>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:10px;">

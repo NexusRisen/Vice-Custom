@@ -32,7 +32,7 @@ $schema = json_encode([
             'url' => VC_BASE_URL . '/gta-6-save-editor',
             'downloadUrl' => $installerUrl,
             'license' => 'https://www.gnu.org/licenses/gpl-3.0.en.html',
-            'image' => VC_BASE_URL . '/assets/screens/og-card.png?v=1129',
+            'image' => VC_BASE_URL . '/assets/screens/og-card.png?v=1167',
             'offers' => ['@type' => 'Offer', 'price' => '0', 'priceCurrency' => 'USD'],
         ],
         [
@@ -43,7 +43,7 @@ $schema = json_encode([
                     'name' => 'What can I edit with Vice Custom GTA 6 Save Editor?',
                     'acceptedAnswer' => [
                         '@type' => 'Answer',
-                        'text' => 'You can edit Lucia and Jason cash, BuckMe Checking and Family Savings, 330+ garage vehicles, 23 police/emergency cars, 54 standout builds, custom license plates, 3D Mod Shop parts, 28 WAiNK Magazine beards/hairstyles/makeup, outfits, weapons, ammo, consumables, all 62 story cheats, 100% completion checklists, stats, 6 Criminal Profiles, and map teleport coordinates.',
+                        'text' => 'You can edit Lucia and Jason cash, BuckMe Checking, Family Savings, Safehouse Bed Stash, 330+ garage vehicles, Bulletproof Vehicles (stackable 5-part armour), 57 police/emergency looks with Police Spec, 55 standout builds, custom license plates, 3D Mod Shop parts, 1,300+ NPC Swap looks, 35 PS5-tested Body Sliders with live 3D preview, 28 WAiNK Magazine styles, outfits, weapons, ammo, consumables (Manifesticks up to 10, Flare Gun 6), all 62 story cheats, 100% completion checklists, stats, 6 Criminal Profiles, and an interactive Teleport Map with 1,764 POIs.',
                     ],
                 ],
                 [
@@ -99,7 +99,7 @@ vc_render_head([
           GTA 6 &amp; GTA VI <span class="vc-text-sunset">Save Editor</span>
         </h1>
         <p class="vc-muted" style="margin:0;font-size:1.02rem;">
-          Vice Custom is a free, open-source story save editor for <strong>Grand Theft Auto VI (GTA 6)</strong> on <strong>PS5, Xbox Series X|S, VIctory, and Whiplash</strong>. Runs natively on <strong>Windows, macOS (Apple Silicon &amp; Intel), and Linux (openSUSE, Fedora, Ubuntu, Steam Deck)</strong> so encrypted console saves stay in the right format with automatic backups.
+          Vice Custom is a free, open-source story save editor for <strong>Grand Theft Auto VI (GTA 6)</strong> on <strong>PS5, Xbox Series X|S, VODKA, VIctory, and Whiplash</strong>. Runs natively on <strong>Windows, macOS (Apple Silicon &amp; Intel), and Linux (openSUSE, Fedora, Ubuntu, Steam Deck)</strong> so encrypted console saves stay in the right format with automatic backups.
         </p>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:10px;">
@@ -147,54 +147,54 @@ vc_render_head([
     <div class="vc-grid-2" style="margin-bottom:40px;">
       <article class="vc-card">
         <span class="vc-pill gold" style="margin-bottom:10px;">Tested on PS5 &amp; Xbox</span>
-        <h3>Money, BuckMe Checking &amp; Family Savings</h3>
+        <h3>Money, BuckMe Checking, Family Savings &amp; Bed Stash</h3>
         <p class="vc-muted" style="font-size:0.93rem;">
-          Edit Lucia and Jason's pocket cash (up to $20,000), BuckMe Checking (matched to your account tier boxes, up to $2,000,000 spendable on Premium), Family Savings (up to $2,000,000), and pending BuckMe payouts. Vice Custom keeps the bank ledger and stat mirrors aligned so balances stay spendable after reload.
+          Edit Lucia and Jason's pocket cash (up to $20,000), BuckMe Checking (matched to your account tier boxes, up to $2,000,000 spendable on Premium), Family Savings (up to $2,000,000), Safehouse Bed Stash ($20,000 without touching mailbox payouts), and pending BuckMe payouts. Vice Custom keeps the bank ledger and stat mirrors aligned so balances stay spendable after reload.
         </p>
       </article>
 
       <article class="vc-card">
-        <span class="vc-pill pink" style="margin-bottom:10px;">330+ Models + 3D Studio &amp; Trunks</span>
-        <h3>Garage Studio, Fleet Tools, Radio &amp; Car Trunks</h3>
+        <span class="vc-pill pink" style="margin-bottom:10px;">330+ Models + Bulletproof &amp; Police Spec</span>
+        <h3>3D Garage Studio, Bulletproof Armour, Rim Sizing &amp; Trunks</h3>
         <p class="vc-muted" style="font-size:0.93rem;">
-          Add cars across owned garages (tracker-free), customize paint, wheel spacing, stance, plates, and parts in 3D, pack Car Trunks (0-10 slots with Narcotics &amp; Jewelry stash bags), or use 1-click Fleet Actions to <strong>Repair every car</strong>, fill <strong>Full fuel</strong>, <strong>Clean cars</strong>, upgrade <strong>Bigger trunks</strong>, and tune all cars to any of <strong>25 Leonida radio stations</strong>.
+          Add cars across owned garages (tracker-free), toggle <strong>Bulletproof Vehicles</strong> (stackable 5-part glass, tyres, and body armour), add police-look vehicles directly on their <strong>Police Spec</strong>, test <strong>Experimental Rim Sizing (28-40)</strong>, customize paint, stance, plates, and parts in 3D, pack Car Trunks (0-10 slots), or use 1-click Fleet Actions and <strong>25 Leonida radio stations</strong>.
         </p>
       </article>
 
       <article class="vc-card">
-        <span class="vc-pill gold" style="margin-bottom:10px;">28 Unlocks &middot; Barber &amp; Salon</span>
-        <h3>28 WAiNK Magazine Beards, Hairstyles &amp; Makeup</h3>
+        <span class="vc-pill pink" style="margin-bottom:10px;">1,300+ Swappable Looks + Live 3D Sliders</span>
+        <h3>NPC Swap, Custom Skin/Hair/Complexion &amp; 35 Body Sliders</h3>
         <p class="vc-muted" style="font-size:0.93rem;">
-          Skip hunting down every WAiNK magazine around Leonida. Unlock all 28 magazine-exclusive barber and salon styles directly in your save's native unlock arrays: Jason's 6 beards (including the Cowboy Horseshoe Mustache), Jason's 7 hairstyles, Lucia's 7 hairstyles, and Lucia's 8 makeup styles.
+          Swap Lucia (513 female looks) and Jason (792 male looks) in the same save — including PS5/Xbox-proven cast looks (Mandy, Vicki with full torso/tattoos, Valentina, Sexyy Red, Nicole, Niko Bellic, Mud Park Party Trailer Girl), custom Skin Tone, Hair Swap, Face Complexion, Wear-It-Now outfits, and <strong>35 PS5-tested Body Sliders</strong> with a live 3D preview and render-cache sync.
         </p>
       </article>
 
       <article class="vc-card">
-        <span class="vc-pill cyan" style="margin-bottom:10px;">Consumables, Weapons &amp; 30 Map Regions</span>
-        <h3>Pocket Consumables, Guns, 30 Map Regions &amp; 100%</h3>
+        <span class="vc-pill cyan" style="margin-bottom:10px;">1,764 POIs, Consumables &amp; 30 Map Regions</span>
+        <h3>Teleport Map (1,764 POIs), Consumables &amp; 100% Completion</h3>
         <p class="vc-muted" style="font-size:0.93rem;">
-          Dial exact 0..max amounts for official GTA VI consumables (<strong>Zombix</strong>, <strong>Adrenaline</strong>, <strong>Cigarettes</strong>, <strong>Macizo Cigar</strong>, <strong>Driip Vape</strong>, <strong>Coke Baggie</strong>, <strong>Joint</strong>, and Manifesticks), add or remove weapons across wheel, armory, and trunks, reveal any of <strong>30 individual Leonida Map Regions</strong> plus <strong>44 shop types</strong>, and track your <strong>100% completion</strong>.
+          Drop pins anywhere on the interactive <strong>Leonida Teleport Map</strong> (1,764 searchable POIs, 114 landmarks, Skyfall +1,000 m, HALO Jump), dial PS5-verified pocket consumables (<strong>Zombix</strong>, <strong>Adrenaline</strong>, <strong>Cigarettes</strong>, <strong>Coke Baggie</strong>, <strong>Joint</strong>, and <strong>Manifesticks 0-10</strong> + Flare Gun 6), unlock all <strong>28 WAiNK Magazine styles</strong>, reveal <strong>30 Leonida Map Regions</strong>, and track <strong>100% completion</strong>.
         </p>
       </article>
 
       <article class="vc-card">
         <span class="vc-pill green" style="margin-bottom:10px;">Never Lose Progress</span>
-        <h3>Persistent Save Button &amp; Dated Recent Saves</h3>
+        <h3>Persistent Save Button, Edit Backups &amp; Dated Recent Saves</h3>
         <p class="vc-muted" style="font-size:0.93rem;">
-          Don't have time to finish every edit in one sitting? Click <strong>Save file to Recent</strong> or <strong>Save &amp; Download file</strong> anytime to keep a dated copy in <strong>Recent Saves</strong> and <code>Downloads/Vice Custom Saves</code> with the exact <code>SARCxxxx</code> / <code>memory.dat</code> filename, then pick right back up with <strong>Edit again</strong>.
+          Don't have time to finish every edit in one sitting? Click <strong>Save file to Recent</strong> or <strong>Save &amp; Download file</strong> anytime to keep a dated copy in <strong>Recent Saves</strong> and <code>Downloads/Vice Custom Saves</code> with the exact <code>SARCxxxx</code> / <code>memory.dat</code> filename, automatic edit backups, and live pipeline progress with tab title alerts.
         </p>
       </article>
 
       <article class="vc-card">
-        <span class="vc-pill pink" style="margin-bottom:10px;">Desktop App Privacy</span>
-        <h3>Streamer Mode &amp; 1-Click PS5 | Xbox Switcher</h3>
+        <span class="vc-pill pink" style="margin-bottom:10px;">Desktop App Privacy &amp; Themes</span>
+        <h3>Dark Colour Themes, Streamer Mode &amp; PS5 | Xbox Switcher</h3>
         <p class="vc-muted" style="font-size:0.93rem;">
-          Streaming on Twitch, Kick, or YouTube? Flip on <strong>Streamer Mode</strong> to blur undressed 3D models and swimwear thumbnails while masking PS5/Xbox LAN IPs, console names, PSN Account IDs, Xbox XUIDs, and local paths. Play on both consoles? Toggle <strong>PS5 | Xbox</strong> straight from the top bar on any screen.
+          Pick from custom <strong>Dark Colour Themes</strong>, flip on <strong>Streamer Mode</strong> to blur undressed 3D models and mask PS5/Xbox LAN IPs, PSN Account IDs, Xbox XUIDs, and local paths, and toggle <strong>PS5 | Xbox</strong> straight from the top bar on any screen.
         </p>
       </article>
     </div>
 
-    <!-- Real v1.1.29 Screenshots Gallery -->
+    <!-- Real v1.1.67 Screenshots Gallery -->
     <div class="vc-sec-head">
       <div class="vc-kicker gold">Real Screenshots</div>
       <h2>Inside Vice Custom v<?= vc_e($version) ?></h2>
@@ -203,43 +203,51 @@ vc_render_head([
 
     <div class="vc-grid-2" style="margin-bottom:44px;">
       <figure class="vc-card" style="padding:14px;margin:0;">
-        <img class="vc-zoomable" src="/assets/screens/garage-studio.png?v=1129" width="1440" height="940" alt="Vice Custom 3D Garage and Car Editor Studio showing Zorrusso supercar, Fuel, Condition, and Car Radio" style="width:100%;height:auto;border-radius:12px;cursor:zoom-in;" loading="lazy" decoding="async">
-        <figcaption class="vc-muted" style="font-size:0.86rem;margin-top:10px;"><strong>3D Garage &amp; Car Studio:</strong> Live 3D showroom, Leonida plates, Paint, Wheel Spacing/Stance, Fuel, Condition (Repair/Clean), and Car Radio.</figcaption>
+        <img class="vc-zoomable" src="/assets/screens/garage-studio.png?v=1167" width="1440" height="940" alt="Vice Custom 3D Garage and Car Editor Studio showing Zorrusso supercar, Fuel, Condition, and Car Radio" style="width:100%;height:auto;border-radius:12px;cursor:zoom-in;" loading="lazy" decoding="async">
+        <figcaption class="vc-muted" style="font-size:0.86rem;margin-top:10px;"><strong>3D Garage &amp; Car Studio:</strong> Live 3D showroom, Leonida plates, Paint, Bulletproof Armour, Wheel Spacing/Stance, Rim Sizing, Fuel, Condition, and Car Radio.</figcaption>
       </figure>
       <figure class="vc-card" style="padding:14px;margin:0;">
-        <img class="vc-zoomable" src="/assets/screens/garage-fleet.png?v=1129" width="1440" height="940" alt="Vice Custom Car Quick Actions Repair every car Full fuel Clean cars Bigger trunk and 25 Car Radio Stations" style="width:100%;height:auto;border-radius:12px;cursor:zoom-in;" loading="lazy" decoding="async">
+        <img class="vc-zoomable" src="/assets/screens/npc-swap.png?v=1167" width="1440" height="940" alt="Vice Custom NPC Swap for Lucia and Jason with 1,300+ looks, ethnicity filters, and skin tone controls" style="width:100%;height:auto;border-radius:12px;cursor:zoom-in;" loading="lazy" decoding="async">
+        <figcaption class="vc-muted" style="font-size:0.86rem;margin-top:10px;"><strong>1,300+ NPC Swap Looks:</strong> Swap Lucia (513 looks) &amp; Jason (792 looks) with PS5/Xbox-proven cast looks, custom Skin Tone, Hair Swap, and Face Complexion.</figcaption>
+      </figure>
+      <figure class="vc-card" style="padding:14px;margin:0;">
+        <img class="vc-zoomable" src="/assets/screens/body-sliders.png?v=1167" width="1440" height="940" alt="Vice Custom 35 PS5-tested Body Sliders with Live 3D Mannequin Preview" style="width:100%;height:auto;border-radius:12px;cursor:zoom-in;" loading="lazy" decoding="async">
+        <figcaption class="vc-muted" style="font-size:0.86rem;margin-top:10px;"><strong>Live 3D Body Sliders:</strong> 35 PS5-tested body-shape controls with live 3D preview, camera angles, and automatic render-cache sync.</figcaption>
+      </figure>
+      <figure class="vc-card" style="padding:14px;margin:0;">
+        <img class="vc-zoomable" src="/assets/screens/teleport-map.png?v=1167" width="1440" height="940" alt="Vice Custom Interactive Leonida Teleport Map with 1,764 POIs, 114 landmarks, and Skyfall/HALO Jump" style="width:100%;height:auto;border-radius:12px;cursor:zoom-in;" loading="lazy" decoding="async">
+        <figcaption class="vc-muted" style="font-size:0.86rem;margin-top:10px;"><strong>Interactive Teleport Map:</strong> 1,764 searchable Leonida POIs, 114 verified landmarks, live X/Y/Z coordinates, and Skyfall / HALO Jump drops.</figcaption>
+      </figure>
+      <figure class="vc-card" style="padding:14px;margin:0;">
+        <img class="vc-zoomable" src="/assets/screens/garage-fleet.png?v=1167" width="1440" height="940" alt="Vice Custom Car Quick Actions Repair every car Full fuel Clean cars Bigger trunk and 25 Car Radio Stations" style="width:100%;height:auto;border-radius:12px;cursor:zoom-in;" loading="lazy" decoding="async">
         <figcaption class="vc-muted" style="font-size:0.86rem;margin-top:10px;"><strong>Car Quick Actions &amp; Radio:</strong> Repair every car, fill fuel, wash dirt, upgrade eligible trunks to 10 slots, and set any of 25 Leonida radio stations.</figcaption>
       </figure>
       <figure class="vc-card" style="padding:14px;margin:0;">
-        <img class="vc-zoomable" src="/assets/screens/trunk-editor.png?v=1129" width="1440" height="940" alt="Vice Custom Car Trunk Editor with 0 to 10 slot capacity and Narcotics and Jewelry stash bags" style="width:100%;height:auto;border-radius:12px;cursor:zoom-in;" loading="lazy" decoding="async">
+        <img class="vc-zoomable" src="/assets/screens/trunk-editor.png?v=1167" width="1440" height="940" alt="Vice Custom Car Trunk Editor with 0 to 10 slot capacity and Narcotics and Jewelry stash bags" style="width:100%;height:auto;border-radius:12px;cursor:zoom-in;" loading="lazy" decoding="async">
         <figcaption class="vc-muted" style="font-size:0.86rem;margin-top:10px;"><strong>Car Trunk Editor:</strong> Resize trunks safely up to 10 slots, pack Narcotics &amp; Jewelry stash bags with commodities up to x99, or load weapons.</figcaption>
       </figure>
       <figure class="vc-card" style="padding:14px;margin:0;">
-        <img class="vc-zoomable" src="/assets/screens/guns-consumables.png?v=1129" width="1440" height="940" alt="Vice Custom Pocket Consumables with Zombix, Adrenaline, Cigarettes, Macizo Cigar, Driip Vape, Coke Baggie, and 0..max steppers" style="width:100%;height:auto;border-radius:12px;cursor:zoom-in;" loading="lazy" decoding="async">
-        <figcaption class="vc-muted" style="font-size:0.86rem;margin-top:10px;"><strong>Pocket Consumables (0 to max):</strong> Official GTA VI in-game names (Zombix, Adrenaline, Coke Baggie, Driip Vape, Joint, Manifesticks) for Lucia &amp; Jason.</figcaption>
+        <img class="vc-zoomable" src="/assets/screens/guns-consumables.png?v=1167" width="1440" height="940" alt="Vice Custom Pocket Consumables with Zombix, Adrenaline, Cigarettes, Macizo Cigar, Driip Vape, Coke Baggie, and 0..max steppers" style="width:100%;height:auto;border-radius:12px;cursor:zoom-in;" loading="lazy" decoding="async">
+        <figcaption class="vc-muted" style="font-size:0.86rem;margin-top:10px;"><strong>Pocket Consumables (0 to max):</strong> Official GTA VI in-game names (Zombix, Adrenaline, Coke Baggie, Driip Vape, Joint, Manifesticks 0-10) for Lucia &amp; Jason.</figcaption>
       </figure>
       <figure class="vc-card" style="padding:14px;margin:0;">
-        <img class="vc-zoomable" src="/assets/screens/world-map-regions.png?v=1129" width="1440" height="940" alt="Vice Custom World Map 30 Leonida Map Regions unlocks" style="width:100%;height:auto;border-radius:12px;cursor:zoom-in;" loading="lazy" decoding="async">
+        <img class="vc-zoomable" src="/assets/screens/world-map-regions.png?v=1167" width="1440" height="940" alt="Vice Custom World Map 30 Leonida Map Regions unlocks" style="width:100%;height:auto;border-radius:12px;cursor:zoom-in;" loading="lazy" decoding="async">
         <figcaption class="vc-muted" style="font-size:0.86rem;margin-top:10px;"><strong>Map: 30 Leonida Regions:</strong> Uncover individual Leonida regions one by one (plus Show all 52) alongside 44 Shop &amp; Place map discoveries.</figcaption>
       </figure>
       <figure class="vc-card" style="padding:14px;margin:0;">
-        <img class="vc-zoomable" src="/assets/screens/editor-money.png?v=1129" width="1440" height="920" alt="Vice Custom Money and BuckMe Bank Accounts editor with Net Worth KPIs" style="width:100%;height:auto;border-radius:12px;cursor:zoom-in;" loading="lazy" decoding="async">
-        <figcaption class="vc-muted" style="font-size:0.86rem;margin-top:10px;"><strong>Money &amp; BuckMe:</strong> Net Worth KPIs, tier-safe BuckMe Checking &amp; Family Savings, Pocket Cash, Bed Stash, and Yasmani/Anonymous Pending Deposits.</figcaption>
+        <img class="vc-zoomable" src="/assets/screens/editor-money.png?v=1167" width="1440" height="920" alt="Vice Custom Money and BuckMe Bank Accounts editor with Net Worth KPIs" style="width:100%;height:auto;border-radius:12px;cursor:zoom-in;" loading="lazy" decoding="async">
+        <figcaption class="vc-muted" style="font-size:0.86rem;margin-top:10px;"><strong>Money &amp; BuckMe:</strong> Net Worth KPIs, tier-safe BuckMe Checking &amp; Family Savings, Pocket Cash, Safehouse Bed Stash ($20,000), and Yasmani/Anonymous Pending Deposits.</figcaption>
       </figure>
       <figure class="vc-card" style="padding:14px;margin:0;">
-        <img class="vc-zoomable" src="/assets/screens/studio-editor.png?v=1129" width="1440" height="940" alt="Vice Custom GTA 6 Save Editor main studio hub with PS5 Xbox switcher" style="width:100%;height:auto;border-radius:12px;cursor:zoom-in;" loading="lazy" decoding="async">
-        <figcaption class="vc-muted" style="font-size:0.86rem;margin-top:10px;"><strong>Main Save Studio:</strong> 1-click PS5/Xbox toggle, persistent Save/Download buttons, Community Showcase, and category hub.</figcaption>
+        <img class="vc-zoomable" src="/assets/screens/studio-editor.png?v=1167" width="1440" height="940" alt="Vice Custom GTA 6 Save Editor main studio hub with PS5 Xbox switcher" style="width:100%;height:auto;border-radius:12px;cursor:zoom-in;" loading="lazy" decoding="async">
+        <figcaption class="vc-muted" style="font-size:0.86rem;margin-top:10px;"><strong>Main Save Studio:</strong> 1-click PS5/Xbox toggle, Dark Colour Themes, persistent Save/Download buttons, Community Showcase, and category hub.</figcaption>
       </figure>
       <figure class="vc-card" style="padding:14px;margin:0;">
-        <img class="vc-zoomable" src="/assets/screens/magazine-styles.png?v=1129" width="1440" height="940" alt="GTA 6 WAiNK Magazine 28 special beards hairstyles and makeup unlock tool" style="width:100%;height:auto;border-radius:12px;cursor:zoom-in;" loading="lazy" decoding="async">
+        <img class="vc-zoomable" src="/assets/screens/magazine-styles.png?v=1167" width="1440" height="940" alt="GTA 6 WAiNK Magazine 28 special beards hairstyles and makeup unlock tool" style="width:100%;height:auto;border-radius:12px;cursor:zoom-in;" loading="lazy" decoding="async">
         <figcaption class="vc-muted" style="font-size:0.86rem;margin-top:10px;"><strong>WAiNK Magazine Styles:</strong> Unlock all 28 special beards, hairstyles, and makeup for Jason and Lucia in one click.</figcaption>
       </figure>
       <figure class="vc-card" style="padding:14px;margin:0;">
-        <img class="vc-zoomable" src="/assets/screens/recent-saves.png?v=1129" width="1440" height="900" alt="Vice Custom dated Recent Saves and Downloads backup manager" style="width:100%;height:auto;border-radius:12px;cursor:zoom-in;" loading="lazy" decoding="async">
-        <figcaption class="vc-muted" style="font-size:0.86rem;margin-top:10px;"><strong>Recent Saves &amp; Downloads:</strong> Dated copies from every save and PS5/Xbox send with 1-click Edit again.</figcaption>
-      </figure>
-      <figure class="vc-card" style="padding:14px;margin:0;">
-        <img class="vc-zoomable" src="/assets/screens/streamer-mode.png?v=1129" width="1440" height="900" alt="Vice Custom Streamer Mode privacy dialog blurring models and PSN Xbox IP addresses" style="width:100%;height:auto;border-radius:12px;cursor:zoom-in;" loading="lazy" decoding="async">
+        <img class="vc-zoomable" src="/assets/screens/streamer-mode.png?v=1167" width="1440" height="900" alt="Vice Custom Streamer Mode privacy dialog blurring models and PSN Xbox IP addresses" style="width:100%;height:auto;border-radius:12px;cursor:zoom-in;" loading="lazy" decoding="async">
         <figcaption class="vc-muted" style="font-size:0.86rem;margin-top:10px;"><strong>Streamer Mode:</strong> Blurs undressed 3D models and hides PS5/Xbox IP addresses, account IDs, and logs.</figcaption>
       </figure>
     </div>

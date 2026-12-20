@@ -58,7 +58,7 @@ $schema = json_encode([
             'alternateName' => ['GTA 6 Save Editor', 'GTA VI Save Editor', 'Vice Custom'],
             'url' => VC_BASE_URL . '/',
             'publisher' => ['@id' => VC_BASE_URL . '/#organization'],
-            'description' => 'Vice Custom is a free, open-source GTA 6 and GTA VI story save editor for PS5, Xbox Series X|S, VIctory, and Whiplash saves on Windows, macOS, and Linux.',
+            'description' => 'Vice Custom is a free, open-source GTA 6 and GTA VI story save editor for PS5, Xbox Series X|S, VODKA, VIctory, and Whiplash saves on Windows, macOS, and Linux.',
         ],
         [
             '@type' => 'SoftwareApplication',
@@ -71,7 +71,6 @@ $schema = json_encode([
                 'Vice Custom GTA VI Save Editor',
                 'PS5 GTA 6 Save Editor',
                 'Xbox GTA 6 Save Editor',
-                'Save Garage Alternative',
             ],
             'operatingSystem' => 'Windows 10, Windows 11, macOS, Linux',
             'applicationCategory' => 'UtilitiesApplication',
@@ -82,31 +81,36 @@ $schema = json_encode([
             'downloadUrl' => $installerUrl,
             'releaseNotes' => VC_BASE_URL . '/releases.php',
             'softwareHelp' => VC_BASE_URL . '/support.php',
-            'image' => VC_BASE_URL . '/assets/screens/og-card.png?v=1129',
+            'image' => VC_BASE_URL . '/assets/screens/og-card.png?v=1167',
             'screenshot' => [
-                VC_BASE_URL . '/assets/screens/studio-editor.png?v=1129',
-                VC_BASE_URL . '/assets/screens/garage-studio.png?v=1129',
-                VC_BASE_URL . '/assets/screens/garage-fleet.png?v=1129',
-                VC_BASE_URL . '/assets/screens/trunk-editor.png?v=1129',
-                VC_BASE_URL . '/assets/screens/guns-consumables.png?v=1129',
-                VC_BASE_URL . '/assets/screens/world-map-regions.png?v=1129',
-                VC_BASE_URL . '/assets/screens/editor-money.png?v=1129',
-                VC_BASE_URL . '/assets/screens/console-connect.png?v=1129',
-                VC_BASE_URL . '/assets/screens/magazine-styles.png?v=1129',
-                VC_BASE_URL . '/assets/screens/recent-saves.png?v=1129',
-                VC_BASE_URL . '/assets/screens/streamer-mode.png?v=1129',
+                VC_BASE_URL . '/assets/screens/garage-studio.png?v=1167',
+                VC_BASE_URL . '/assets/screens/npc-swap.png?v=1167',
+                VC_BASE_URL . '/assets/screens/body-sliders.png?v=1167',
+                VC_BASE_URL . '/assets/screens/teleport-map.png?v=1167',
+                VC_BASE_URL . '/assets/screens/studio-editor.png?v=1167',
+                VC_BASE_URL . '/assets/screens/garage-fleet.png?v=1167',
+                VC_BASE_URL . '/assets/screens/trunk-editor.png?v=1167',
+                VC_BASE_URL . '/assets/screens/guns-consumables.png?v=1167',
+                VC_BASE_URL . '/assets/screens/world-map-regions.png?v=1167',
+                VC_BASE_URL . '/assets/screens/editor-money.png?v=1167',
+                VC_BASE_URL . '/assets/screens/console-connect.png?v=1167',
+                VC_BASE_URL . '/assets/screens/magazine-styles.png?v=1167',
+                VC_BASE_URL . '/assets/screens/recent-saves.png?v=1167',
+                VC_BASE_URL . '/assets/screens/streamer-mode.png?v=1167',
             ],
             'featureList' => [
-                'GTA 6 and GTA VI story save editing for PS5, Xbox Series X|S, VIctory, and Whiplash',
-                '3D Garage & Car Editor Studio with Paint, Wheel Spacing/Stance, Condition, and 25 Car Radio Stations',
-                'Car Quick Actions: Repair every car, Full fuel, Clean cars, Bigger 10-slot trunks, and Fleet Radio',
-                'Car Trunk Editor for 0 to 10 slots, Narcotics and Jewelry stash bags, commodities, weapons, and consumables',
-                'Pocket Consumables with official GTA VI names (Zombix, Adrenaline, Cigarettes, Macizo Cigar, Driip Vape, Coke Baggie, Joint) and 0..max controls',
+                'GTA 6 and GTA VI story save editing for PS5, Xbox Series X|S, VODKA, VIctory, and Whiplash',
+                '1,300+ NPC Swap looks for Lucia and Jason (Mud Park Party, Vicki, Mandy, Valentina, Niko) with Skin Tone, Hair Swap, and Face Complexion controls',
+                '35 PS5-tested Body Sliders with Live 3D Body Preview and automatic worn/render-cache reconciliation',
+                '3D Garage & Car Studio with Bulletproof Vehicles (stackable 5-part armour), Police Spec options, Experimental Rim Sizing (28-40), Stance, Condition, and 25 Car Radio Stations',
+                'Interactive 2D/3D Leonida Teleport Map with 1,764 POIs, 114 named landmarks, Skyfall (+1,000 m), and HALO Jump',
+                'Car Quick Actions (Repair, Full fuel, Clean, 10-slot trunks, Fleet Radio) and Car Trunk Editor for Stash Bags & commodities',
+                'Pocket Consumables with PS5-verified caps (Zombix 5, Adrenaline 3, Cigarettes 40, Manifesticks 10, Flare Gun 6) and 0..max controls',
                 '30 individual Leonida Map Region unlocks plus 44 Shop and Place map discoveries',
-                'Lucia and Jason cash, BuckMe Checking, Family Savings, and Yasmani/Anonymous Pending Deposits',
-                '28 WAiNK Magazine beards, hairstyles, and makeup unlocks plus Community Showcase Share Codes',
-                '1-click PS5 and Xbox console switcher, Streamer Mode privacy blur, and dated Recent Saves',
-                'Native builds for Windows, macOS (Apple Silicon & Intel), and Linux / openSUSE / Steam Deck',
+                'Lucia and Jason cash, BuckMe Checking, Family Savings, Safehouse Bed Stash ($20,000 preserving mailbox cash), and Yasmani/Anonymous Pending Deposits',
+                '28 WAiNK Magazine beards, hairstyles, and makeup unlocks plus Community Showcase Share Codes (VO-, VV-, VC-)',
+                '1-click PS5 and Xbox console switcher, Dark Colour Themes, Streamer Mode privacy blur, and dated Recent Saves',
+                'Native Ed25519-signed builds for Windows, macOS (Apple Silicon & Intel), and Linux / openSUSE / Steam Deck',
             ],
             'offers' => [
                 '@type' => 'Offer',
@@ -132,10 +136,10 @@ $schema = json_encode([
                 ],
                 [
                     '@type' => 'Question',
-                    'name' => 'How is Vice Custom different from Save Garage?',
+                    'name' => 'Does Vice Custom include NPC Swap, 3D Body Sliders, and a Teleport Map?',
                     'acceptedAnswer' => [
                         '@type' => 'Answer',
-                        'text' => 'Vice Custom started from NotHGM\'s open-source Save Garage, and changed some of its layout and workflow. Both have Windows, macOS and Linux builds, PS5 and Xbox support, magazine styles, a live GarlicSaves queue view and a Discord. Vice Custom adds a PS5/Xbox toggle on every screen, Streamer Mode and a dated Recent Saves list, with support at discord.gg/vicecustom.',
+                        'text' => 'Yes. Vice Custom includes 1,300+ NPC Swap looks for Lucia and Jason (including PS5/Xbox-proven cast looks, custom skin tones, hair swaps, and face complexions), 35 PS5-tested Body Sliders with a live 3D mannequin preview, and an interactive Leonida Teleport Map with 1,764 POIs, 114 landmarks, and Skyfall/HALO jumps.',
                     ],
                 ],
                 [
@@ -173,8 +177,8 @@ vc_render_head([
     'active' => 'home',
     'path' => '/',
     'title' => 'Vice Custom v' . $version . ' - Free GTA 6 & GTA VI Save Editor (Windows, macOS, Linux, PS5 & Xbox)',
-    'description' => 'Download Vice Custom v' . $version . ' for Windows, macOS (Apple Silicon & Intel), and Linux (openSUSE, Fedora, Ubuntu, Steam Deck). Free GTA 6 & GTA VI story save editor for PS5, Xbox Series X|S, VIctory, and Whiplash.',
-    'keywords' => 'GTA 6 save editor, GTA VI save editor, GTA 6 save editor PS5, GTA 6 save editor Xbox, GTA 6 save editor Mac, macOS GTA 6 save editor, Linux GTA 6 save editor, openSUSE GTA 6 save editor, Steam Deck GTA 6 save editor, Vice Custom, Save Garage alternative',
+    'description' => 'Download Vice Custom v' . $version . ' for Windows, macOS (Apple Silicon & Intel), and Linux (openSUSE, Fedora, Ubuntu, Steam Deck). Free GTA 6 & GTA VI story save editor for PS5, Xbox Series X|S, VODKA, VIctory, and Whiplash with 3D Garage Studio, 1,300+ NPC Swap, 3D Body Sliders, and 1,764 Teleport POIs.',
+    'keywords' => 'GTA 6 save editor, GTA VI save editor, GTA 6 save editor PS5, GTA 6 save editor Xbox, GTA 6 NPC swap, GTA 6 body sliders, GTA 6 save editor Mac, macOS GTA 6 save editor, Linux GTA 6 save editor, Steam Deck GTA 6 save editor, Vice Custom',
     'schema' => $schema,
 ]);
 ?>
@@ -201,7 +205,7 @@ vc_render_head([
           </h1>
 
           <p class="vc-hero-lead">
-            Free, open-source <strong>GTA 6 / GTA VI story save editor</strong> and Save Garage alternative for <strong>PS5, Xbox Series X|S, VIctory, and Whiplash</strong>. Runs natively on <strong>Windows, macOS (Apple Silicon &amp; Intel), and Linux (openSUSE, Fedora, Ubuntu, Steam Deck)</strong> with automatic backups and direct console transfers.
+            Free, open-source <strong>GTA 6 / GTA VI story save editor</strong> for <strong>PS5, Xbox Series X|S, VODKA, VIctory, and Whiplash</strong>. Features a <strong>3D Garage Studio</strong>, <strong>1,300+ NPC Swap &amp; Live 3D Body Sliders</strong>, <strong>1,764 Teleport Map POIs</strong>, and <strong>Bulletproof Vehicles</strong> — natively on <strong>Windows, macOS, and Linux / Steam Deck</strong>.
           </p>
 
           <div class="vc-os-dl-bar" role="group" aria-label="Download Vice Custom for Windows, macOS, or Linux">
@@ -256,36 +260,36 @@ vc_render_head([
               <span id="vc-hero-win-title">ViceCustom.exe &middot; v<?= vc_e($version) ?> &middot; Save Studio</span>
               <span class="vc-pill green">Live Build</span>
             </div>
-            <img id="vc-hero-preview-img" class="vc-window-img" src="/assets/screens/garage-studio.png?v=1129" alt="Vice Custom GTA 6 Save Editor 3D Garage and Car Studio with paint, condition, radio, and plates" width="1440" height="940" style="transition:opacity 0.2s ease;">
+            <img id="vc-hero-preview-img" class="vc-window-img" src="/assets/screens/garage-studio.png?v=1167" alt="Vice Custom GTA 6 Save Editor 3D Garage and Car Studio with paint, condition, radio, and plates" width="1440" height="940" style="transition:opacity 0.2s ease;">
           </div>
 
           <div class="vc-hero-thumbs" role="group" aria-label="Switch preview screenshot">
             <button type="button" class="vc-hero-thumb is-active" data-hero-thumb
-              data-img="/assets/screens/garage-studio.png?v=1129"
+              data-img="/assets/screens/garage-studio.png?v=1167"
               data-alt="Vice Custom 3D Garage and Car Editor Studio"
               data-label="ViceCustom.exe · v<?= vc_e($version) ?> · 3D Garage Studio">3D Garage</button>
             <button type="button" class="vc-hero-thumb" data-hero-thumb
-              data-img="/assets/screens/garage-fleet.png?v=1129"
-              data-alt="Vice Custom Car Quick Actions and 25 Leonida Radio Stations"
-              data-label="ViceCustom.exe · v<?= vc_e($version) ?> · Fleet &amp; Radio">Fleet &amp; Radio</button>
+              data-img="/assets/screens/npc-swap.png?v=1167"
+              data-alt="Vice Custom 1,300+ NPC Swap for Lucia and Jason with Mud Park Party, Vicki, Mandy, and skin tone controls"
+              data-label="ViceCustom.exe · v<?= vc_e($version) ?> · 1,300+ NPC Swap">NPC Swap</button>
             <button type="button" class="vc-hero-thumb" data-hero-thumb
-              data-img="/assets/screens/guns-consumables.png?v=1129"
-              data-alt="Vice Custom GTA 6 Pocket Consumables with Zombix, Adrenaline, Coke Baggie, and 0..max steppers"
-              data-label="ViceCustom.exe · v<?= vc_e($version) ?> · Consumables">Consumables</button>
+              data-img="/assets/screens/body-sliders.png?v=1167"
+              data-alt="Vice Custom 35 PS5-tested Body Sliders with Live 3D Body Preview"
+              data-label="ViceCustom.exe · v<?= vc_e($version) ?> · 3D Body Sliders">3D Body Sliders</button>
             <button type="button" class="vc-hero-thumb" data-hero-thumb
-              data-img="/assets/screens/world-map-regions.png?v=1129"
-              data-alt="Vice Custom 30 Leonida Map Region Unlocks"
-              data-label="ViceCustom.exe · v<?= vc_e($version) ?> · 30 Map Regions">Map Regions</button>
+              data-img="/assets/screens/teleport-map.png?v=1167"
+              data-alt="Vice Custom Interactive Leonida Teleport Map with 1,764 POIs and 114 landmarks"
+              data-label="ViceCustom.exe · v<?= vc_e($version) ?> · Teleport Map (1,764 POIs)">Teleport Map</button>
             <button type="button" class="vc-hero-thumb" data-hero-thumb
-              data-img="/assets/screens/studio-editor.png?v=1129"
+              data-img="/assets/screens/studio-editor.png?v=1167"
               data-alt="Vice Custom GTA 6 Save Editor main hub"
               data-label="ViceCustom.exe · v<?= vc_e($version) ?> · Save Studio">Save Studio</button>
           </div>
 
           <div class="vc-float-badge">
             <div>
-              <strong>1-click PS5 / Xbox switcher &amp; real Windows app.</strong>
-              <small>No .bat scripts, dated Recent Saves, Streamer Mode, and signed auto-updates</small>
+              <strong>1,300+ NPC Swaps, 3D Body Sliders &amp; 1-click PS5 / Xbox switcher.</strong>
+              <small>Dark Colour Themes, Bulletproof Vehicles, Streamer Mode, and signed auto-updates</small>
             </div>
             <a class="vc-btn vc-btn-sm vc-btn-lagoon" href="#releases">What's new</a>
           </div>
@@ -327,22 +331,22 @@ vc_render_head([
   <div class="vc-marquee-bar" aria-hidden="true">
     <div class="vc-marquee-track">
       <span class="vc-marquee-item"><i></i>GTA 6 &amp; GTA VI Save Editor</span>
-      <span class="vc-marquee-item"><i></i>PS5 Wi-Fi Data Transfer</span>
-      <span class="vc-marquee-item"><i></i>Xbox Series X|S Cloud</span>
-      <span class="vc-marquee-item"><i></i>VIctory &amp; Whiplash PC</span>
-      <span class="vc-marquee-item"><i></i>BuckMe Checking &amp; Savings</span>
+      <span class="vc-marquee-item"><i></i>1,300+ NPC Swap Looks</span>
+      <span class="vc-marquee-item"><i></i>Live 3D Body Sliders</span>
+      <span class="vc-marquee-item"><i></i>1,764 Teleport Map POIs</span>
+      <span class="vc-marquee-item"><i></i>Bulletproof Vehicles &amp; Police Spec</span>
+      <span class="vc-marquee-item"><i></i>PS5 · Xbox · VODKA · VIctory</span>
       <span class="vc-marquee-item"><i></i>28 WAiNK Magazine Styles</span>
-      <span class="vc-marquee-item"><i></i>Streamer Mode Privacy</span>
-      <span class="vc-marquee-item"><i></i>Dated Recent Saves</span>
+      <span class="vc-marquee-item"><i></i>Dark Colour Themes &amp; Streamer Mode</span>
       <span class="vc-marquee-item"><i></i>Windows · macOS · Linux</span>
       <span class="vc-marquee-item"><i></i>GTA 6 &amp; GTA VI Save Editor</span>
-      <span class="vc-marquee-item"><i></i>PS5 Wi-Fi Data Transfer</span>
-      <span class="vc-marquee-item"><i></i>Xbox Series X|S Cloud</span>
-      <span class="vc-marquee-item"><i></i>VIctory &amp; Whiplash PC</span>
-      <span class="vc-marquee-item"><i></i>BuckMe Checking &amp; Savings</span>
+      <span class="vc-marquee-item"><i></i>1,300+ NPC Swap Looks</span>
+      <span class="vc-marquee-item"><i></i>Live 3D Body Sliders</span>
+      <span class="vc-marquee-item"><i></i>1,764 Teleport Map POIs</span>
+      <span class="vc-marquee-item"><i></i>Bulletproof Vehicles &amp; Police Spec</span>
+      <span class="vc-marquee-item"><i></i>PS5 · Xbox · VODKA · VIctory</span>
       <span class="vc-marquee-item"><i></i>28 WAiNK Magazine Styles</span>
-      <span class="vc-marquee-item"><i></i>Streamer Mode Privacy</span>
-      <span class="vc-marquee-item"><i></i>Dated Recent Saves</span>
+      <span class="vc-marquee-item"><i></i>Dark Colour Themes &amp; Streamer Mode</span>
       <span class="vc-marquee-item"><i></i>Windows · macOS · Linux</span>
     </div>
   </div>
@@ -430,23 +434,47 @@ vc_render_head([
 
       <div class="vc-showcase-tabs vc-reveal" role="tablist">
         <button class="vc-tab-btn is-active" type="button" data-showcase-tab
-          data-img="/assets/screens/garage-studio.png?v=1129"
+          data-img="/assets/screens/garage-studio.png?v=1167"
           data-badge="3D Garage &amp; Car Studio"
-          data-title="Live 3D car showroom, Paint, Stance, Condition &amp; Car Radio"
-          data-desc="Spin any garage car in 3D, dial wheel spacing and suspension stance, set exact Tag-5 fuel, repair or wash street vehicles, pick any of 25 Leonida radio stations, and customize plates and body parts."
-          data-bullets="3D preview for 330+ vehicles, 23 police/emergency looks, and 55 standouts|Per-car Fuel slider, Condition repair/clean toggles, and Car Radio station picker|Wheel spacing, camber, width, and suspension kits with proven bounds|Custom Leonida license plates with automatic plate_text override cleanup">
+          data-title="Live 3D car showroom, Bulletproof Armour, Rim Sizing, Stance &amp; Police Spec"
+          data-desc="Spin any garage car in 3D, stack bulletproof glass, run-flat tyres, and body armour, add police-look vehicles directly on their police spec, test experimental rim sizes (28-40), dial wheel spacing/stance, and customize plates and radio."
+          data-bullets="3D preview for 330+ vehicles, 57 police/emergency looks (with Police Spec option), and personal cars|PS5-tested Bulletproof Vehicles (stackable 5-part armour) &amp; Experimental Rim Sizing 28-40|Per-car Fuel slider, Condition repair/clean toggles, and 25 Leonida Car Radio stations|Custom Leonida license plates with automatic plate_text override cleanup &amp; HQ 3D model importer">
           3D Car Studio
         </button>
         <button class="vc-tab-btn" type="button" data-showcase-tab
-          data-img="/assets/screens/garage-fleet.png?v=1129"
+          data-img="/assets/screens/npc-swap.png?v=1167"
+          data-badge="1,300+ NPC Swap Looks"
+          data-title="Swap Lucia (513 looks) &amp; Jason (792 looks) in the same save"
+          data-desc="Swap Lucia and Jason into PS5/Xbox-proven characters (Mandy, Vicki, Valentina, Sexyy Red, Nicole, Niko Bellic, Mud Park Party Trailer Girl) or 1,000+ Leonida residents with matched body skin, custom Skin Tone, Hair Swap, Face Complexion, and Wear-It-Now outfits."
+          data-bullets="513 female looks for Lucia &amp; 792 male looks for Jason with ethnicity filters and instant search|Vicki's full body &amp; tattoos render cleanly without Lucia's tanned torso overlap|Mix any preset's Face, Hair, Skin Tone, Face Complexion, and Wear-It-Now clothes|One-click Restore back to Lucia &amp; Jason's original look anytime">
+          NPC Swap
+        </button>
+        <button class="vc-tab-btn" type="button" data-showcase-tab
+          data-img="/assets/screens/body-sliders.png?v=1167"
+          data-badge="Live 3D Body Sliders (Tested on PS5)"
+          data-title="35 named body-shape sliders with interactive 3D mannequin preview"
+          data-desc="Dial chest, belly, hips, butt, waist, arms, legs, back, and neck controls with real-time 3D visual feedback, camera angle presets (Front, Side, Back, Face, Full Body), and automatic worn/render-cache synchronization."
+          data-bullets="35 named GTA VI body-shape controls organized by body region (Tested on PS5)|Live interactive 3D mannequin preview with camera presets and Before/After comparison|Works standalone on Lucia/Jason or layered cleanly on top of any NPC Swap look|Reconciles stale shape-control entries in both the worn record and render cache automatically">
+          3D Body Sliders
+        </button>
+        <button class="vc-tab-btn" type="button" data-showcase-tab
+          data-img="/assets/screens/teleport-map.png?v=1167"
+          data-badge="Interactive Leonida Teleport Map"
+          data-title="1,764 searchable POIs, 114 landmarks &amp; Skyfall / HALO Jump drops"
+          data-desc="Drop a pin anywhere across Leonida, search 1,764 collectibles, stunts, shops, and hidden spots, pick from 114 verified named landmarks, or launch into a Skyfall (+1,000 m) or HALO Jump (2,500 m ceiling)."
+          data-bullets="Interactive Leonida map showing your current area, live X/Y/Z coordinates, and destination pin|1,764 searchable places on the map plus 114 one-click verified named landmarks|Street level, Lowest level, and Upper floor/roof elevation presets|One-click Skyfall (+1,000 m), HALO Jump (2,500 m), and Map Waypoint teleport">
+          Teleport Map
+        </button>
+        <button class="vc-tab-btn" type="button" data-showcase-tab
+          data-img="/assets/screens/garage-fleet.png?v=1167"
           data-badge="Car Quick Actions &amp; 25 Radio Stations"
           data-title="Repair every car, Full fuel, Clean cars, Bigger trunk &amp; Fleet Radio"
           data-desc="Fix your whole garage in one shot. Repair active damage and dollar repair bills, top off fuel tanks, wash away dirt, safely upgrade eligible cars to 10-slot trunks, or tune every car to your favorite GTA 6 radio station."
-          data-bullets="Repair every car (active damage tags + RepairCosts cleared across all vehicles)|Full fuel (100%) and Clean cars (0% dirt) on active street records|Bigger trunk safely upgrades eligible native-trunk cars to 10 slots (skips bikes)|All 19 featured Leonida stations (V-Rock, Emotion 98.3, Flash FM, Media Player) + 6 bonus stations">
+          data-bullets="Repair every car (active damage tags + RepairCosts cleared across all vehicles)|Full fuel (100%) and Clean cars (0% dirt) on active street records|Bigger trunk safely upgrades eligible native-trunk cars to 10 slots (skips bikes)|All 19 featured Leonida stations (V-Rock, Emotion 98.3, Flash FM, Media Player) + 7 bonus stations">
           Fleet &amp; Radio
         </button>
         <button class="vc-tab-btn" type="button" data-showcase-tab
-          data-img="/assets/screens/trunk-editor.png?v=1129"
+          data-img="/assets/screens/trunk-editor.png?v=1167"
           data-badge="Car Trunk Editor"
           data-title="Resize trunks (0-10 slots) and pack Stash Bags &amp; items safely"
           data-desc="Upgrade any eligible vehicle up to a 10-slot trunk, pack Narcotics and Jewelry stash bags with Cocaine, Crystal, Weed, Lean, or Marked Bills up to x99 per stack, or load weapons and consumables straight into your car."
@@ -454,15 +482,15 @@ vc_render_head([
           Trunk Editor
         </button>
         <button class="vc-tab-btn" type="button" data-showcase-tab
-          data-img="/assets/screens/guns-consumables.png?v=1129"
+          data-img="/assets/screens/guns-consumables.png?v=1167"
           data-badge="Guns, Ammo &amp; Pocket Consumables"
-          data-title="Official GTA VI in-game consumables (0 to max) &amp; unified Armory"
-          data-desc="Dial exact quantities from 0 to pouch max or hit Max for Lucia and Jason: Zombix (Health pills), Adrenaline (Orange vial), Cigarettes, Macizo Cigar, Driip Vape, Coke Baggie, Joint, and both Manifesticks, plus 5 experimental catalog items."
-          data-bullets="Uses exact GTA VI in-game names and verified catalog_sp pouch limits|Set any amount from 0 to max (0 cleanly drops the pocket row) or Fill all in 1 click|Unified Guns, Ammo &amp; Consumables studio shows wheel, armory, and trunk weapons|Optional Experimental drawer for Trauma Kit, First Aid Kit, Energy Bar, and Pet items">
+          data-title="Official GTA VI in-game consumables (0 to max) &amp; PS5-verified caps"
+          data-desc="Dial exact quantities from 0 to pouch max or hit Max for Lucia and Jason: Zombix (0-5), Adrenaline (0-3), Cigarettes (0-40), Macizo Cigar (0-3), Driip Vape (0-3), Coke Baggie (0-5), Joint (0-3), and Vitality &amp; Pure Manifesticks (0-10), plus Flare Gun ammo (6)."
+          data-bullets="Uses exact GTA VI in-game names and PS5-verified pouch limits (Manifesticks up to 10)|Set any amount from 0 to max (0 cleanly drops the pocket row) or Fill all in 1 click|Unified Guns, Ammo &amp; Consumables studio shows wheel, armory, and trunk weapons|Optional Experimental drawer for Trauma Kit, First Aid Kit, Energy Bar, and Pet items">
           Consumables
         </button>
         <button class="vc-tab-btn" type="button" data-showcase-tab
-          data-img="/assets/screens/world-map-regions.png?v=1129"
+          data-img="/assets/screens/world-map-regions.png?v=1167"
           data-badge="30 Leonida Map Regions + 44 Shops"
           data-title="Reveal individual Leonida map regions &amp; shop markers"
           data-desc="Clear the fog over the whole state of Leonida, leave Southwind covered for The Goodtime State trophy, or pick any of the 30 individual regions (from Abismo Key to Vice City International Airport) alongside all 44 shop and place types."
@@ -470,39 +498,39 @@ vc_render_head([
           30 Map Regions
         </button>
         <button class="vc-tab-btn" type="button" data-showcase-tab
-          data-img="/assets/screens/editor-money.png?v=1129"
+          data-img="/assets/screens/editor-money.png?v=1167"
           data-badge="Money &amp; BuckMe"
-          data-title="BuckMe Checking, Family Savings, Cash &amp; Yasmani Pending Payouts"
-          data-desc="Clean Money dashboard with live Net Worth summary, BuckMe Checking and Family Savings ledgers, pocket wallets, safehouse bed stash, and BuckMe Pending Deposits that can arrive from Anonymous or Yasmani."
-          data-bullets="Respects BuckMe tier limits so edited cash stays 100% spendable in game|Updates checking ledger, savings ledger, and stat mirrors together|Pending Deposits support Anonymous or Yasmani's real game payout hashes|Sticky Save file and Download buttons right on every editor tab">
+          data-title="BuckMe Checking, Family Savings, Bed Stash &amp; Yasmani Pending Payouts"
+          data-desc="Clean Money dashboard with live Net Worth summary, BuckMe Checking and Family Savings ledgers, pocket wallets, safehouse bed stash ($20,000 without touching mailbox cash), and BuckMe Pending Deposits from Anonymous or Yasmani."
+          data-bullets="Respects BuckMe tier limits so edited cash stays 100% spendable in game|Safehouse Bed Stash edits only Jason's stash box, leaving uncollected mailbox payouts intact|Pending Deposits support Anonymous or Yasmani's real game payout hashes|Sticky Save file and Download buttons right on every editor tab">
           Money &amp; BuckMe
         </button>
         <button class="vc-tab-btn" type="button" data-showcase-tab
-          data-img="/assets/screens/studio-editor.png?v=1129"
+          data-img="/assets/screens/studio-editor.png?v=1167"
           data-badge="Save Studio &amp; Overview"
-          data-title="Clean home hub, 1-click PS5 / Xbox switcher &amp; Quick Boosts"
-          data-desc="Switch between PS5 and Xbox from the top bar, jump into any category card, check net worth at a glance, save dated copies mid-session, or open the Community Showcase for outfit and vehicle share codes."
-          data-bullets="1-click PS5 | Xbox switcher visible on every screen on Windows|Save to Recent &amp; Save &amp; Download buttons always one click away|Built-in Community Showcase for VO-... outfit and VV-... vehicle share codes|Edits only the exact values you change and keeps automatic original backups">
+          data-title="Clean home hub, Dark Themes, 1-click PS5 / Xbox switcher &amp; Quick Boosts"
+          data-desc="Switch between PS5 and Xbox from the top bar, customize Dark Colour Themes, jump into any category card, check net worth at a glance, save dated copies mid-session, or open the Community Showcase for outfit and vehicle share codes."
+          data-bullets="1-click PS5 | Xbox switcher &amp; Dark Colour Themes right in the header|Save to Recent &amp; Save &amp; Download buttons always one click away|Built-in Community Showcase for VO-... outfit and VV-... vehicle share codes|Edits only the exact values you change and keeps automatic original backups">
           Save Studio
         </button>
         <button class="vc-tab-btn" type="button" data-showcase-tab
-          data-img="/assets/screens/magazine-styles.png?v=1129"
+          data-img="/assets/screens/magazine-styles.png?v=1167"
           data-badge="28 WAiNK Magazine Styles"
           data-title="Special Beards, Hairstyles &amp; Makeup Unlocks"
           data-desc="Unlock all 28 WAiNK magazine-scan styles directly in your save's barber and salon unlock lists (Jason's 6 beards including the Cowboy Horseshoe Mustache, Jason's 7 hairstyles, Lucia's 7 hairstyles, and Lucia's 8 makeup styles)."
-          data-bullets="Works across PS5, Xbox Series X|S, VIctory, and Whiplash saves|Pick individual styles or unlock all 28 in one click|Writes directly to GTA 6's native barber &amp; salon unlock arrays|Reversible anytime with automatic backup copies">
+          data-bullets="Works across PS5, Xbox Series X|S, VODKA, VIctory, and Whiplash saves|Pick individual styles or unlock all 28 in one click|Writes directly to GTA 6's native barber &amp; salon unlock arrays|Reversible anytime with automatic backup copies">
           WAiNK Styles
         </button>
         <button class="vc-tab-btn" type="button" data-showcase-tab
-          data-img="/assets/screens/console-connect.png?v=1129"
+          data-img="/assets/screens/console-connect.png?v=1167"
           data-badge="PS5, Xbox &amp; PC"
-          data-title="PS5 &amp; Xbox connect without the guesswork"
-          data-desc="Pair your PS5 once, see how busy GarlicSaves is before clicking Download, fix Windows Firewall in one click, or switch straight to Xbox Series X|S, VIctory, and Whiplash saves."
-          data-bullets="1-click Windows Firewall rule setup that works even on standard accounts|Shows live GarlicSaves queue count and workers online right in the header|Switch freely between PS5 Data Transfer and Xbox Cloud anytime|One button to save and send straight back to PS5 or Xbox">
+          data-title="PS5 &amp; Xbox connect with live queue status &amp; multi-NIC LAN pairing"
+          data-desc="Pair your PS5 once (automatically filtering virtual and link-local adapters), see live Free &amp; Priority GarlicSaves queue status before downloading, fix Windows Firewall in one click, or switch straight to Xbox Series X|S, VODKA, VIctory, and Whiplash."
+          data-bullets="1-click Windows Firewall rule setup and smart multi-NIC LAN pairing for PS5|Live Free &amp; Priority GarlicSaves queue telemetry with automatic backup failover retry|Switch freely between PS5 Data Transfer and Xbox Cloud anytime|Built-in Streamer Mode privacy toggle right on the connect screen">
           PS5 &amp; Xbox
         </button>
         <button class="vc-tab-btn" type="button" data-showcase-tab
-          data-img="/assets/screens/recent-saves.png?v=1129"
+          data-img="/assets/screens/recent-saves.png?v=1167"
           data-badge="Recent Saves &amp; Downloads"
           data-title="Dated Recent Saves &amp; Downloads archive"
           data-desc="Stop editing mid-session and come back later without losing track of files. Every saved copy and every PS5/Xbox transfer automatically saves into a dated folder with a summary of your edits."
@@ -510,7 +538,7 @@ vc_render_head([
           Recent Saves
         </button>
         <button class="vc-tab-btn" type="button" data-showcase-tab
-          data-img="/assets/screens/streamer-mode.png?v=1129"
+          data-img="/assets/screens/streamer-mode.png?v=1167"
           data-badge="Streamer Mode (Desktop App)"
           data-title="Safe for live streams and screenshots"
           data-desc="Flip on Streamer Mode from the top bar to blur undressed 3D character previews and swimwear/underwear thumbnails while masking PS5/Xbox LAN IPs, console names, PSN Account IDs, XUIDs, and local paths."
@@ -521,19 +549,19 @@ vc_render_head([
 
       <div class="vc-showcase-frame vc-reveal">
         <div class="vc-showcase-media">
-          <img id="vc-showcase-img" src="/assets/screens/garage-studio.png?v=1129" alt="Vice Custom GTA 6 Save Editor 3D Garage and Car Studio screen">
+          <img id="vc-showcase-img" src="/assets/screens/garage-studio.png?v=1167" alt="Vice Custom GTA 6 Save Editor 3D Garage and Car Studio screen">
           <span class="vc-zoom-hint">Click to zoom</span>
         </div>
         <div class="vc-showcase-info">
           <div>
             <span id="vc-showcase-badge" class="vc-pill pink" style="margin-bottom:14px;">3D Garage &amp; Car Studio</span>
-            <h3 id="vc-showcase-title" style="font-family:'Archivo',sans-serif;font-size:1.5rem;margin:0 0 12px;">Live 3D car showroom, Paint, Stance, Condition &amp; Car Radio</h3>
-            <p id="vc-showcase-desc" class="vc-muted" style="margin:0;">Spin any garage car in 3D, dial wheel spacing and suspension stance, set exact Tag-5 fuel, repair or wash street vehicles, pick any of 25 Leonida radio stations, and customize plates and body parts.</p>
+            <h3 id="vc-showcase-title" style="font-family:'Archivo',sans-serif;font-size:1.5rem;margin:0 0 12px;">Live 3D car showroom, Bulletproof Armour, Rim Sizing, Stance &amp; Police Spec</h3>
+            <p id="vc-showcase-desc" class="vc-muted" style="margin:0;">Spin any garage car in 3D, stack bulletproof glass, run-flat tyres, and body armour, add police-look vehicles directly on their police spec, test experimental rim sizes (28-40), dial wheel spacing/stance, and customize plates and radio.</p>
             <ul id="vc-showcase-bullets" class="vc-check-list">
-              <li>3D preview for 330+ vehicles, 23 police/emergency looks, and 55 standouts</li>
-              <li>Per-car Fuel slider, Condition repair/clean toggles, and Car Radio station picker</li>
-              <li>Wheel spacing, camber, width, and suspension kits with proven bounds</li>
-              <li>Custom Leonida license plates with automatic plate_text override cleanup</li>
+              <li>3D preview for 330+ vehicles, 57 police/emergency looks (with Police Spec option), and personal cars</li>
+              <li>PS5-tested Bulletproof Vehicles (stackable 5-part armour) &amp; Experimental Rim Sizing 28-40</li>
+              <li>Per-car Fuel slider, Condition repair/clean toggles, and 25 Leonida Car Radio stations</li>
+              <li>Custom Leonida license plates with automatic plate_text override cleanup &amp; HQ 3D model importer</li>
             </ul>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:10px;padding-top:10px;">
@@ -977,12 +1005,12 @@ vc_render_head([
           <p>Yes. Vice Custom edits GTA 6 (GTA VI) story saves for <a href="/ps5-gta-6-save-editor">PS5 over home Wi-Fi Data Transfer</a>, <a href="/xbox-gta-6-save-editor">Xbox Series X|S via the Windows Xbox app</a>, VIctory, and Whiplash. You can switch between PS5 and Xbox anytime from the top bar.</p>
         </details>
         <details>
-          <summary>Why use Vice Custom instead of Save Garage?</summary>
-          <p>Vice Custom builds on Save Garage's open-source GPL v3 code, and changes some of its layout and workflow. Save Garage already has a Windows installer, a macOS app notarised by Apple, a Linux build, magazine styles, a live GarlicSaves queue view, a one-click Windows Firewall fix and its own Discord. Vice Custom adds a PS5/Xbox toggle on every screen, Streamer Mode and a dated Recent Saves list, with support at discord.gg/vicecustom.</p>
+          <summary>What can I customize with NPC Swap and Body Sliders?</summary>
+          <p>Vice Custom includes <strong>1,300+ swappable looks</strong> (513 female looks for Lucia and 792 male looks for Jason), including PS5/Xbox-proven cast looks like Mandy, Vicki, Valentina, Sexyy Red, Nicole, Niko Bellic, and the Trailer Mud Park Party Girl — plus custom Skin Tone, Hair Swap, Face Complexion, and Wear-It-Now outfits. Pair any look with <strong>35 PS5-tested Body Sliders</strong> and a live interactive 3D body preview.</p>
         </details>
         <details>
-          <summary>Will I lose my Save Garage PS5 pairing or backups if I switch?</summary>
-          <p>Nope. The first time you open Vice Custom, it copies over your existing Save Garage pairings and backups automatically and leaves your original Save Garage folder untouched.</p>
+          <summary>Does Vice Custom support VODKA, VIctory, and Whiplash PC saves too?</summary>
+          <p>Yes. Alongside retail PS5 Wi-Fi Data Transfer and Xbox Series X|S Cloud sync, you can open local <strong>VODKA</strong>, <strong>VIctory F1 ZIPs</strong>, <strong>Whiplash</strong> backups, and decrypted <code>JSAV</code> save files directly in the app with automatic original backups.</p>
         </details>
         <details>
           <summary>Why does Vice Custom run as a desktop app instead of a website save editor?</summary>

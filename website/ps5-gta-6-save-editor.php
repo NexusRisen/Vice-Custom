@@ -26,7 +26,7 @@ $schema = json_encode([
             '@type' => 'HowTo',
             'name' => 'How to Edit a GTA 6 / GTA VI Story Save on PS5 with Vice Custom',
             'description' => 'Step-by-step guide to downloading, editing, and sending back a GTA 6 (GTA VI) PlayStation 5 story save over home Wi-Fi using Vice Custom and GarlicSaves.',
-            'image' => VC_BASE_URL . '/assets/screens/console-connect.png?v=1129',
+            'image' => VC_BASE_URL . '/assets/screens/console-connect.png?v=1167',
             'totalTime' => 'PT10M',
             'tool' => [
                 ['@type' => 'HowToTool', 'name' => 'Vice Custom Windows App (v' . $version . ')'],
@@ -104,7 +104,7 @@ vc_render_head([
     'title' => 'PS5 GTA 6 & GTA VI Save Editor - Wi-Fi Transfer Guide & Free App | Vice Custom',
     'description' => 'Step-by-step PS5 GTA 6 / GTA VI save editor guide for retail and jailbroken PlayStation 5 consoles. Learn Wi-Fi Data Transfer, GarlicSaves queue tips, Windows Firewall setup, and fixes for CE-112025-1, CE-120064-3, and NW-102248-7.',
     'keywords' => 'PS5 GTA 6 save editor, PS5 GTA VI save editor, GTA 6 PS5 save transfer, edit GTA 6 save on PS5, PS5 Data Transfer save editor, GarlicSaves PS5 GTA 6, CE-120064-3 GTA 6, CE-112025-1 fix',
-    'og_image' => VC_BASE_URL . '/assets/screens/console-connect.png?v=1129',
+    'og_image' => VC_BASE_URL . '/assets/screens/console-connect.png?v=1167',
     'og_image_width' => 1440,
     'og_image_height' => 900,
     'og_image_alt' => 'Vice Custom PS5 GTA 6 Save Editor Console Connect screen',
@@ -137,7 +137,7 @@ vc_render_head([
     <!-- Live Queue + Preview -->
     <div class="vc-grid-2" style="margin-bottom:38px;align-items:center;">
       <div class="vc-card" style="padding:14px;">
-        <img class="vc-zoomable" src="/assets/screens/console-connect.png?v=1129" width="1440" height="900" alt="Vice Custom PS5 and Xbox Series console connect screen" style="width:100%;height:auto;border-radius:12px;cursor:zoom-in;">
+        <img class="vc-zoomable" src="/assets/screens/console-connect.png?v=1167" width="1440" height="900" alt="Vice Custom PS5 and Xbox Series console connect screen" style="width:100%;height:auto;border-radius:12px;cursor:zoom-in;">
       </div>
       <div class="vc-card glow-cyan">
         <span class="vc-pill cyan" style="margin-bottom:10px;">Live PS5 Key Queue</span>
