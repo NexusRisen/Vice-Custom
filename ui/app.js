@@ -17354,18 +17354,23 @@
   // 'read' | 'delivered'} for a post event and {noPawsClause: true}, and change no 100% line.
   const ME_HELP = {collab1010: 'A Chapter 3 side task: photograph five murals, enter the code 1010 at the garage behind Slator Towing, and win a one-off ’95 Grotti Cheetah and its garage.',
                    noPawsClause: 'A night-time encounter from Chapter 3 on: give Chase, a man in a fox costume, a ride away from the police on Miramar Drive in Crosstown. You get the Furry DW-9 or cash, and the Furverts’ hideout.',
+                   calebManure: 'A Chapter 2 random encounter on the road between the Starlet Motel and Frogswater (Kelly County): help Caleb spray manure on his ex-boss’s house to unlock the Stanley Engines Cap.',
                    badDriver: 'A Chapter 4 task: find Felipe at the bar in Millport before Power Play.'};
   // events re-offered and then played to the end on a PS5 (issue #68: sk666 got the car and the garage)
   const ME_TESTED = {collab1010: 'Tested on a PS5 to the end: after the re-offer, sk666 finished the task and got the car and the garage.'};
   // the game's own name for an event, where the save keys it by its text hash
-  const ME_NAME = {noPawsClause: '“No Paws Clause” is the game’s own name for this encounter (text hash 4e808b50).'};
+  const ME_NAME = {noPawsClause: '“No Paws Clause” is the game’s own name for this encounter (text hash 4e808b50).',
+                   calebManure: 'Internal interactive event ID: ie_duit (0xa6d20d03).'};
   // an event re-offered by removing the records the game wrote when it was missed (status 'experimental'): what the
   // edit changes, and what may happen in the game
   const ME_EXP = {noPawsClause: ['Re-offering it puts back what the save held before you met Chase: it removes the five flags the game wrote when the police killed him and the three records that mark the encounter as over, and restores the one that waits for it. Nothing else in the save changes: the news article and the furry account’s post stay.',
                                  'The encounter may come back at night on Miramar Drive in Crosstown. Whether it does, and whether the reward is given again, is unknown.',
-                                 'Found with dewrano’s saves from before and after the encounter. Not tested on a PS5 yet.']};
+                                 'Found with dewrano’s saves from before and after the encounter. Not tested on a PS5 yet.'],
+                  calebManure: ['Re-offering it clears the completion record (0xb0dbc094), persistent flags (0x59de65b4, 0x24943497) and ScriptFlow done nodes (0x14c0dfb8, 0xf4c9f095), and restores the two ScriptFlow waiting nodes (0x14c0dfb8, 0x6099b811) from before the encounter.',
+                                'Drive between the Starlet Motel and Frogswater in Kelly County. Whether it spawns after Chapter 2 is still unverified on console — keep a backup save.']};
   const ME_NO_FIX = 'There is no fix from the save yet. A later version of Vice Custom may add one.';
-  const ME_AGAIN = {noPawsClause: 'Re-offered already in this save: the records that mark the encounter as over are cleared.'};
+  const ME_AGAIN = {noPawsClause: 'Re-offered already in this save: the records that mark the encounter as over are cleared.',
+                    calebManure: 'Re-offered already in this save: the Caleb encounter flags are cleared and the waiting flow nodes are restored.'};
   const ME_STATE = {not_reached: 'The post hasn’t appeared in this save yet, so there’s nothing to re-offer.',
                     opened: 'This post is already marked read in this save.',
                     done: 'Done in this save.', done_likely: 'Probably done in this save.', missed: 'Missed in this save.',

@@ -151,11 +151,24 @@ NP_RESCUED_TAG = 0x0308b043                       # ContentTags: Chase was rescu
 NP_FLOW_DONE = [0x7393ef18, 0xed699cde]           # ScriptFlow done list: the encounter's node, its "killed" node
 NP_FLOW_WAIT = 0xa3cc9723                         # ScriptFlow active list: the node waiting for the encounter
 NP_FLOW_WAIT_ROW = b'{"$0xe30a73b2":%d,"$0xfd24cf9c":1,"$0x7c27f103":0}' % (NP_FLOW_WAIT - (1 << 32))   # as the game writes it
+# Caleb's Manure Revenge (ie_duit, 0xa6d20d03): Chapter 2 random encounter on the road between Starlet Motel and
+# Frogswater (Kelly County). Exact save markers isolated from a real Xbox before/after save pair (SARC0001 -> SARC0015):
+#   * ScriptFlow (d9851844): active waiting nodes 0x14c0dfb8 & 0x6099b811 removed; done nodes 0x14c0dfb8 & 0xf4c9f095 added
+#   * ScriptGameCompletion (5299e475): completion record 0xb0dbc094 added
+#   * ScriptContentPersistent (c5c89169): bool 0x59de65b4 & int 0x24943497 added
+CM_BOOL = 0x59de65b4
+CM_INT = 0x24943497
+CM_COMP_REC = 0xb0dbc094
+CM_FLOW_DONE = [0x14c0dfb8, 0xf4c9f095]
+CM_FLOW_WAIT = [0x14c0dfb8, 0x6099b811]
+CM_EMPTY = {'ints': [], 'bools': [], 'comp': [], 'flowDone': [], 'flowWait': []}
 MISSABLES = [
     {'key': 'noPawsClause', 'name': 'No Paws Clause', 'chapter': 3, 'kind': 'encounter', 'label': 0x4e808b50,
      'missed': [('bools', NP_BOOLS), ('article', 0xed837404)],
      'done': [('int', NP_MET), ('post', 0x43eb0f17)], 'doneGrade': 'confirmed',          # met Chase, not killed
      'reoffer': 'experimental'},
+    {'key': 'calebManure', 'name': "Caleb's Manure Revenge", 'chapter': 2, 'kind': 'encounter', 'label': 0xa6d20d03,
+     'closed': 2, 'reoffer': 'experimental'},
     {'key': 'badDriver', 'name': 'Bad Driver!', 'chapter': 4, 'kind': 'task',
      'done': [('record', 0x0aabbf63)], 'closed': 4, 'doneGrade': 'confirmed'},
 ]
@@ -469,14 +482,18 @@ def read(b):
                        'chapterWindow': ev['chapter']})
     articles, records, gp = _articles(s), _records(s), _globals(s)
     for m in MISSABLES:
-        state, evidence = _missable_state(m, ch, articles, post_ids, records, gp)
+        if m['key'] == 'calebManure':
+            state, evidence = _caleb_state(s, ch, records, gp)
+        else:
+            state, evidence = _missable_state(m, ch, articles, post_ids, records, gp)
         ev = {'key': m['key'], 'name': m['name'], 'kind': m['kind'], 'state': state,
               'evidence': list(evidence) if evidence else None, 'canReoffer': False, 'status': None,
               'reason': 'edit_unknown', 'chapterWindow': m['chapter']}
         if m.get('label') is not None:
             ev['label'] = fl.hexid(m['label'])                # the game's text key for its name
         if m.get('reoffer'):
-            ev.update(_nopaws_info(s, state), status=m['reoffer'])
+            info = _caleb_info(s, state) if m['key'] == 'calebManure' else _nopaws_info(s, state)
+            ev.update(info, status=m['reoffer'])
         events.append(ev)
     return {'feature': FEATURE, 'events': events, 'values': dict(MODES), 'default': DEFAULT_MODE, 'risk': 'tested',
             'chapter': list(ch) if ch else None}
@@ -498,14 +515,14 @@ def apply(b, choice):
     choice = choice or {}
     if not isinstance(choice, dict):
         raise fl.FeatureError('bad_request')
-    wanted, nopaws = {}, False
+    wanted, reoffers = {}, set()
     for key, val in choice.items():
         if not val:
             continue
         if key in REOFFER_MISSABLES:
             if val is not True and val != 'remove':
                 raise fl.FeatureError('bad_request')
-            nopaws = True
+            reoffers.add(key)
             continue
         if key in MISSABLE_KEYS:
             raise fl.FeatureError('not_reofferable')      # detected only: no known edit brings it back
@@ -518,8 +535,11 @@ def apply(b, choice):
     log = []
     if wanted:
         b, log = _apply_posts(b, wanted)
-    if nopaws:
+    if 'noPawsClause' in reoffers:
         b, more = _apply_nopaws(b)
+        log += more
+    if 'calebManure' in reoffers:
+        b, more = _apply_caleb(b)
         log += more
     return b, log
 
@@ -757,4 +777,193 @@ def _apply_nopaws(b):
     keys, back = _plan_keys(plan)
     return out, [{'what': 'missed_event', 'event': 'noPawsClause', 'label': 'Re-offer: No Paws Clause',
                   'name': 'No Paws Clause', 'mode': 'remove', 'sections': [fl.hexid(x) for x in new],
+                  'removed': keys, 'restored': back, 'experimental': True}]
+
+
+# ---------------------------------------------------------------- Caleb's Manure Revenge (ie_duit, experimental)
+def _caleb_state(s, ch=None, records=None, gp=None):
+    """(state, evidence) of Caleb's Manure Revenge (ie_duit) in a parsed save."""
+    if ch is None:
+        ch = chapter(s)
+    if records is None:
+        records = _records(s)
+    if gp is None:
+        gp = _globals(s)
+    flow = _flow(s)
+    flow_active = set(flow[0]) if flow else set()
+    flow_done = set(flow[1]) if flow else set()
+    if records is not None and CM_COMP_REC in records:
+        return 'missed', ('record', fl.hexid(CM_COMP_REC))
+    if any(h in flow_done for h in CM_FLOW_DONE):
+        hit = next(h for h in CM_FLOW_DONE if h in flow_done)
+        return 'missed', ('flow', fl.hexid(hit))
+    if gp is not None and CM_BOOL in gp[0]:
+        return 'missed', ('bool', fl.hexid(CM_BOOL))
+    if all(h in flow_active for h in CM_FLOW_WAIT):
+        return 'open', None
+    if ch is None:
+        return 'unknown', None
+    cur, done = ch
+    if cur is not None and cur < 2 and done < 2:
+        return 'not_reached', None
+    if done >= 2 or (cur is not None and cur > 2):
+        return 'missed', ('chapter', '2')
+    return 'open', None
+
+
+def _caleb_plan(s):
+    """What the Caleb's Manure Revenge re-offer changes in this parsed save."""
+    gp = _globals(s)
+    flow = _flow(s)
+    if gp is None or flow is None:
+        raise fl.FeatureError('event_layout')
+    bools, ints = gp
+    act, done, rows = flow
+    if any(done.count(h) > 1 for h in CM_FLOW_DONE) or any(len(rows.get(h, ())) > 1 for h in CM_FLOW_WAIT):
+        raise fl.FeatureError('event_layout')
+    recs = _records(s) or set()
+    return {
+        'ints': [CM_INT] if CM_INT in ints else [],
+        'bools': [CM_BOOL] if CM_BOOL in bools else [],
+        'comp': [CM_COMP_REC] if CM_COMP_REC in recs else [],
+        'flowDone': [h for h in CM_FLOW_DONE if h in done],
+        'flowWait': [h for h in CM_FLOW_WAIT if h not in act],
+    }
+
+
+def _caleb_plan_keys(plan):
+    keys = [fl.hexid(h) for h in plan['ints'] + plan['bools'] + plan['comp'] + plan['flowDone']]
+    back = [fl.hexid(h) for h in plan['flowWait']]
+    return keys, back
+
+
+def _caleb_info(s, state):
+    if state != 'missed':
+        return {'canReoffer': False, 'alreadyOn': False, 'reason': 'not_missed'}
+    try:
+        plan = _caleb_plan(s)
+    except fl.FeatureError:
+        return {'canReoffer': False, 'alreadyOn': False, 'reason': 'layout_changed'}
+    keys, back = _caleb_plan_keys(plan)
+    todo = bool(keys or back)
+    return {'canReoffer': todo, 'alreadyOn': not todo, 'reason': None if todo else 'nothing_to_remove',
+            'remove': keys, 'restore': back}
+
+
+def _cm_comp(before, rec_id):
+    """ScriptGameCompletion text with completion record `rec_id` removed."""
+    import json
+    try:
+        arr_s, _ = fl.walk(before, SCRIPT, fl.key(SEC_COMPLETION), INNER, K_RECORDS)
+        arr_e = fl.value_end(before, arr_s)
+        els = fl.elements(before, arr_s)
+    except (fl.FeatureError, ValueError, IndexError, KeyError, TypeError):
+        raise fl.FeatureError('event_layout')
+    keep = []
+    removed = 0
+    for a, z in els:
+        try:
+            rid = _id(json.loads(before[a:z]).get(K_RECORD_ID))
+        except (ValueError, TypeError, AttributeError):
+            raise fl.FeatureError('event_layout')
+        if rid == rec_id:
+            removed += 1
+        else:
+            keep.append(before[a:z])
+    if removed != 1:
+        raise fl.FeatureError('event_layout')
+    t = _rewrite(before, [((arr_s, arr_e), keep)])
+    exp = json.loads(before)
+    recs = exp[SCRIPT][fl.key(SEC_COMPLETION)][INNER][K_RECORDS]
+    exp[SCRIPT][fl.key(SEC_COMPLETION)][INNER][K_RECORDS] = [
+        r for r in recs if _id(r.get(K_RECORD_ID)) != rec_id
+    ]
+    if json.loads(t) != exp:
+        raise fl.FeatureError('verify_failed')
+    return t
+
+
+def _cm_flow(before, plan):
+    """ScriptFlow text with Caleb's done nodes removed and waiting nodes restored in sorted order."""
+    import json
+    try:
+        obj, _ = fl.walk(before, SCRIPT, fl.key(SEC_FLOW), INNER, K_FLOW)
+        lists = {}
+        for k in (K_FLOW_ACTIVE, K_FLOW_DONE):
+            span = fl.member(before, obj, k)
+            els = fl.elements(before, span[0])
+            ids = [json.loads(before[x:y])[K_FLOW_ID] for x, y in els]
+            if not _compact(before, span, els) or any(not isinstance(i, int) or isinstance(i, bool) for i in ids) \
+                    or ids != sorted(set(ids)):
+                raise fl.FeatureError('event_layout')
+            lists[k] = (span, els, ids)
+    except (fl.FeatureError, ValueError, IndexError, KeyError, TypeError):
+        raise fl.FeatureError('event_layout')
+    edits = []
+    rm = {_signed(h) for h in plan['flowDone']}
+    if rm:
+        span, els, ids = lists[K_FLOW_DONE]
+        keep = [before[x:y] for (x, y), i in zip(els, ids) if i not in rm]
+        if len(keep) != len(els) - len(rm) or not keep:
+            raise fl.FeatureError('event_layout')
+        edits.append((span, keep))
+    waits = sorted(_signed(h) for h in plan['flowWait'])
+    if waits:
+        span, els, ids = lists[K_FLOW_ACTIVE]
+        if any(w in ids for w in waits):
+            raise fl.FeatureError('event_layout')
+        pairs = list(zip(ids, [before[x:y] for x, y in els]))
+        for w in waits:
+            row = b'{"$0xe30a73b2":%d,"$0xfd24cf9c":1,"$0x7c27f103":0}' % w
+            pairs.append((w, row))
+        pairs.sort(key=lambda x: x[0])
+        edits.append((span, [r for _, r in pairs]))
+    t = _rewrite(before, edits)
+    exp = json.loads(before)
+    f = exp[SCRIPT][fl.key(SEC_FLOW)][INNER][K_FLOW]
+    f[K_FLOW_DONE] = [e for e in f[K_FLOW_DONE] if e[K_FLOW_ID] not in rm]
+    if waits:
+        act = list(f[K_FLOW_ACTIVE])
+        for w in waits:
+            act.append({K_FLOW_ID: w, '$0xfd24cf9c': 1, '$0x7c27f103': 0})
+        act.sort(key=lambda e: e[K_FLOW_ID])
+        f[K_FLOW_ACTIVE] = act
+    if json.loads(t) != exp:
+        raise fl.FeatureError('verify_failed')
+    return t
+
+
+def _apply_caleb(b):
+    """Re-offer Caleb's Manure Revenge (ie_duit, experimental): clears completion record 0xb0dbc094,
+    persistent flags 0x59de65b4 / 0x24943497, ScriptFlow done nodes 0x14c0dfb8 / 0xf4c9f095, and restores
+    waiting nodes 0x14c0dfb8 & 0x6099b811 into ScriptFlow's active list."""
+    s = fl.Save(b)
+    state, _ = _caleb_state(s)
+    if state != 'missed':
+        raise fl.FeatureError('event_not_missed')
+    plan = _caleb_plan(s)
+    if plan == CM_EMPTY:
+        return b, []
+    new = {}
+    if plan['ints'] or plan['bools']:
+        new[SEC_SCP] = _np_scp(s.text(SEC_SCP), plan)
+    if plan['comp']:
+        new[SEC_COMPLETION] = _cm_comp(s.text(SEC_COMPLETION), CM_COMP_REC)
+    if plan['flowDone'] or plan['flowWait']:
+        new[SEC_FLOW] = _cm_flow(s.text(SEC_FLOW), plan)
+    for sec, t in new.items():
+        s.set_text(sec, t)
+    out = s.build()
+    s2, s0 = fl.Save(out), fl.Save(b)
+    if [e[0] for e in s2.ents] != [e[0] for e in s0.ents] or \
+            any(x != (new[e[0]] if e[0] in new else y) for e, x, y in zip(s2.ents, s2.secs, s0.secs)):
+        raise fl.FeatureError('verify_failed')
+    try:
+        if _caleb_plan(s2) != CM_EMPTY:
+            raise fl.FeatureError('verify_failed')
+    except fl.FeatureError:
+        raise fl.FeatureError('verify_failed')
+    keys, back = _caleb_plan_keys(plan)
+    return out, [{'what': 'missed_event', 'event': 'calebManure', 'label': "Re-offer: Caleb's Manure Revenge",
+                  'name': "Caleb's Manure Revenge", 'mode': 'remove', 'sections': [fl.hexid(x) for x in new],
                   'removed': keys, 'restored': back, 'experimental': True}]
