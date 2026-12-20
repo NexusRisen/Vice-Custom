@@ -58,7 +58,7 @@ PEDS = (
     ('42931b0a', 'cs_dj_tipdollaz', 'DJ Tipdollaz', 'story', 'mr1', 'peds/cs_dj_tipdollaz.glb?v=hq1', 'thumbs_hq/pd_cs_dj_tipdollaz_f5.webp', 2755876, True),
     ('746c70fb', 'cs_abe_gonzales', 'Abe Gonzales', 'story', 'mr1', 'street_peds/746c70fb_0.glb?v=nrm1', 'thumbs_hq/sp_746c70fb_0_f3.webp', 1274128, False),
     ('76841acb', 'cs_abel', 'Abel', 'story', 'mr1', 'street_peds/76841acb_0.glb?v=nrm1', 'thumbs_hq/sp_76841acb_0_f3.webp', 1146836, False),
-    ('fd5ad2ed', 'u_m_m_tower_able_00', 'Able (Tower)', 'story', 'mo1', 'glb/characters_0024_u_m_m_tower_able_00_head_mo1_afr_000_m_full.glb?v=hq1', 'thumbs_hq/characters_0024_u_m_m_tower_able_00_head_mo1_afr_000_m_full_f5.webp', 455132, False),
+    ('fd5ad2ed', 'u_m_m_tower_able_00', 'Able (Xeno / Tower)', 'story', 'mo1', 'glb/characters_0024_u_m_m_tower_able_00_head_mo1_afr_000_m_full.glb?v=hq1', 'thumbs_hq/characters_0024_u_m_m_tower_able_00_head_mo1_afr_000_m_full_f5.webp', 455132, True),
     ('573740fd', 'cs_alex', 'Alex', 'story', 'mr1', '', '', 0, False),
     ('d0a92ead', 'cs_ali', 'Ali', 'story', 'fr1', 'glb/characters_0049_cs_ali_head_fr1_afr_000_m_full.glb?v=hq1', 'thumbs_hq/characters_0049_cs_ali_head_fr1_afr_000_m_full_f3.webp', 448208, False),
     ('9d54c408', 'cs_alicia', 'Alicia', 'story', 'fr1', '', '', 0, False),
