@@ -21,10 +21,10 @@ $schema = json_encode([
     'mainEntity' => [
         [
             '@type' => 'Question',
-            'name' => 'Why did my PS5 GTA 6 save download fail when the GarlicSaves queue hit 0?',
+            'name' => 'Why did my PS5 GTA 6 save download fail when the GarlicSaves queue hit 0 or say late transfer keys?',
             'acceptedAnswer' => [
                 '@type' => 'Answer',
-                'text' => 'Sony PS5 firmware closes port 1004 if the Data Transfer handshake sits idle for 30 to 60 seconds. If GarlicSaves free queue takes over 2 minutes during rush hour, try again when the queue drops below 25, use a Priority key, or point to a local jailbroken PS5.',
+                'text' => 'Sony PS5 firmware closes port 1004 if the Data Transfer handshake sits idle for 30 to 60 seconds. When keys arrive late, Vice Custom tells you directly that nothing needs to be deleted on your PS5. Try again when the queue drops below 25, toggle a Priority Donor key, or point to a Local Exploited PS5 Worker.',
             ],
         ],
         [
@@ -32,7 +32,7 @@ $schema = json_encode([
             'name' => 'How do I fix WinError 10054 or CE-112025-1 when connecting PS5 to Vice Custom?',
             'acceptedAnswer' => [
                 '@type' => 'Answer',
-                'text' => 'Put your PC and PS5 on the same home Wi-Fi or router (no VPN or guest network), set your Windows network profile to Private, and click Allow Vice Custom through Windows Firewall inside the app to open TCP 1004-1005 and UDP 1006.',
+                'text' => 'Put your PC and PS5 on the same home Wi-Fi or router (no VPN or guest network), set your Windows network profile to Private, and click Allow Vice Custom through Windows Firewall inside the app to open TCP 1004-1005 and UDP 1006. Virtual adapters (WSL, VMware, link-local) are skipped automatically.',
             ],
         ],
         [
@@ -40,7 +40,23 @@ $schema = json_encode([
             'name' => 'How do I fix CE-120064-3 when sending an edited GTA 6 save back to PS5?',
             'acceptedAnswer' => [
                 '@type' => 'Answer',
-                'text' => 'PS5 Data Transfer will not overwrite an existing GTA VI save on console storage. Delete your current GTA VI save under PS5 Settings -> Saved Data (PS5) -> Console Storage first, then open Data Transfer again without pressing the PS5 power button.',
+                'text' => 'PS5 Data Transfer will not overwrite an existing GTA VI save on console storage. First verify you have a backup copy in PS Plus cloud, USB, or Vice Custom (never delete your only save), delete your current GTA VI save under PS5 Settings -> Saved Data (PS5) -> Console Storage, then open Data Transfer again without pressing the PS5 power button.',
+            ],
+        ],
+        [
+            '@type' => 'Question',
+            'name' => 'Why does Vice Custom warn about wardrobe edits during Chapter 5 ("Bird in the Hand")?',
+            'acceptedAnswer' => [
+                '@type' => 'Answer',
+                'text' => 'Changing outfits during Chapter 5 ("Bird in the Hand") can block scripted mission progression in GTA VI. Vice Custom automatically warns you on Chapter 5 saves so you can finish the chapter before changing outfits.',
+            ],
+        ],
+        [
+            '@type' => 'Question',
+            'name' => 'Can I open Vice Custom from my phone/tablet or cache 3D models locally on disk?',
+            'acceptedAnswer' => [
+                '@type' => 'Answer',
+                'text' => 'Yes. Click Open on another device in the footer to scan an offline local SVG QR code from any phone or tablet on your home Wi-Fi. To keep 3D vehicle and wardrobe models cached on disk for faster repeat loads and offline viewing, add "models3d": {"cache": true} to config.json.',
             ],
         ],
     ],
@@ -52,7 +68,7 @@ vc_render_head([
     'active' => 'support',
     'path' => '/support.php',
     'title' => 'GTA 6 & GTA VI Save Editor Help, PS5 Fixes & Discord Support - Vice Custom',
-    'description' => 'Get help with Vice Custom GTA 6 / GTA VI Save Editor on discord.gg/vicecustom, check live GarlicSaves queue status, and fix PS5 CE-112025-1, CE-120064-3, and WinError 10054 Firewall issues.',
+    'description' => 'Get help with Vice Custom GTA 6 / GTA VI Save Editor on discord.gg/vicecustom, check live GarlicSaves queue status, and fix PS5 CE-112025-1, CE-120064-3, late transfer keys, Chapter 5 wardrobe warnings, and WinError 10054 Firewall issues.',
     'keywords' => 'GTA 6 save editor help, Vice Custom Discord, PS5 CE-112025-1 fix, CE-120064-3 GTA 6, GarlicSaves queue status, GTA VI save editor troubleshooting',
     'breadcrumbs' => $breadcrumbs,
     'schema' => $schema,
@@ -111,16 +127,28 @@ vc_render_head([
     <!-- Common Fixes -->
     <div class="vc-grid-3" style="margin-bottom:38px;">
       <div class="vc-card">
-        <h3>Download failed right when queue hit 0</h3>
-        <p>Sony's PS5 firmware closes port 1004 if the handshake sits idle too long (~30-60s). When GarlicSaves takes 2+ minutes in rush hour, your PS5 hangs up before the key arrives. Try again when the queue drops, use Priority, or point to a local jailbroken PS5.</p>
+        <h3>Download failed / Late transfer keys</h3>
+        <p>Sony's PS5 firmware closes port 1004 if the handshake sits idle (~30-60s). When GarlicSaves keys arrive late, Vice Custom tells you directly that <strong>nothing needs to be deleted on your PS5</strong>. Retry when the queue drops, toggle Priority, or point to a Local Exploited PS5 Worker.</p>
       </div>
       <div class="vc-card">
-        <h3>WinError 10054 or Firewall block</h3>
-        <p>Make sure your PC and PS5 are on the same home Wi-Fi or router, click <strong>Allow Vice Custom through Windows Firewall</strong> inside the app (opens TCP 1004-1005 &amp; UDP 1006), and leave your PS5 awake on the home screen.</p>
+        <h3>WinError 10054, Firewall &amp; Multi-NIC pairing</h3>
+        <p>Put your PC and PS5 on the same home Wi-Fi/router (virtual WSL, VMware, and link-local adapters are skipped automatically), click <strong>Allow Vice Custom through Windows Firewall</strong> inside the app (TCP 1004-1005 &amp; UDP 1006), and leave your PS5 awake on the home screen.</p>
       </div>
       <div class="vc-card">
         <h3>macOS &amp; Linux (openSUSE, Ubuntu, Fedora) PS5 setup</h3>
         <p><strong>macOS:</strong> Right-click <code>Start Vice Custom.command</code> &rarr; <strong>Open</strong> once and allow Local Network access. <strong>Linux / openSUSE / Steam Deck:</strong> run <code>./setup-ps5-ports.sh</code> (configures <code>sysctl</code> + <code>firewall-cmd</code> on openSUSE/Fedora or <code>ufw</code> on Ubuntu/Debian). See our <a href="/ps5-gta-6-save-editor">PS5 Guide</a>.</p>
+      </div>
+      <div class="vc-card">
+        <h3>Don't delete your only PS5 save &amp; Hardened Undo</h3>
+        <p>PS5 Data Transfer requires deleting the current slot on Console Storage before Send Back — always make sure you have a safe backup copy first (PS Plus cloud, USB, or Vice Custom). If you ever undo, hardened <strong>Send the originals, keep my edits</strong> verifies the backup copy before touching your edited save.</p>
+      </div>
+      <div class="vc-card">
+        <h3>Chapter 5 ("Bird in the Hand") wardrobe warning</h3>
+        <p>Changing Lucia's or Jason's outfit during Chapter 5 ("Bird in the Hand") can stall a mission trigger in-game. Vice Custom flags Chapter 5 saves automatically so you can finish that chapter first — and also includes <strong>Stuck Story Missions</strong> recovery if you hit a progression lock.</p>
+      </div>
+      <div class="vc-card">
+        <h3>Phone/Tablet LAN QR &amp; On-Disk 3D Cache</h3>
+        <p>Use the offline SVG QR code in the footer (<strong>Open on another device</strong>) to edit from your phone or tablet on home Wi-Fi, or approve GarlicSaves sign-in by QR. For faster repeat 3D views &amp; offline browsing, add <code>"models3d": {"cache": true}</code> to <code>config.json</code>.</p>
       </div>
     </div>
 

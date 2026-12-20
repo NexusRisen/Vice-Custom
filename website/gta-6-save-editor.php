@@ -43,7 +43,7 @@ $schema = json_encode([
                     'name' => 'What can I edit with Vice Custom GTA 6 Save Editor?',
                     'acceptedAnswer' => [
                         '@type' => 'Answer',
-                        'text' => 'You can edit Lucia and Jason cash, BuckMe Checking, Family Savings, Safehouse Bed Stash, 330+ garage vehicles, Bulletproof Vehicles (stackable 5-part armour), 57 police/emergency looks with Police Spec, 55 standout builds, custom license plates, 3D Mod Shop parts, 1,300+ NPC Swap looks, 35 PS5-tested Body Sliders with live 3D preview, 28 WAiNK Magazine styles, outfits, weapons, ammo, consumables (Manifesticks up to 10, Flare Gun 6), all 62 story cheats, 100% completion checklists, stats, 6 Criminal Profiles, and an interactive Teleport Map with 1,764 POIs.',
+                        'text' => 'You can edit Lucia and Jason cash, BuckMe Checking, Family Savings, Safehouse Bed Stash, 330+ garage vehicles with Shared/Jason/Lucia ownership, Bulletproof Vehicles (stackable 5-part armour), 57 police/emergency looks with Police Spec, 55 standout builds, custom license plates, 3D Mod Shop parts, 1,300+ NPC Swap looks, 35 PS5-tested Body Sliders with live 3D preview, Experimental curated NPC chains & clothes and Eye Colour swaps with render-cache data, 28 WAiNK Magazine styles, outfits, weapons, ammo, consumables (Manifesticks up to 10, Flare Gun 6), all 62 story cheats, 100% completion checklists, stats, 6 Criminal Profiles, and an interactive Teleport Map with 1,764 POIs.',
                     ],
                 ],
                 [
@@ -51,7 +51,7 @@ $schema = json_encode([
                     'name' => 'Does Vice Custom work on GTA 6 Online or Story Mode?',
                     'acceptedAnswer' => [
                         '@type' => 'Answer',
-                        'text' => 'Story Mode only. Vice Custom edits your local single-player story saves for PS5, Xbox Series X|S, VIctory, and Whiplash, and never touches online accounts.',
+                        'text' => 'Story Mode only. Vice Custom edits your local single-player story saves for PS5, Xbox Series X|S, VODKA, VIctory, and Whiplash, and never touches online accounts.',
                     ],
                 ],
                 [
@@ -67,7 +67,7 @@ $schema = json_encode([
                     'name' => 'Does Vice Custom have a Streamer Mode for Twitch and YouTube?',
                     'acceptedAnswer' => [
                         '@type' => 'Answer',
-                        'text' => 'Yes. Turning on Streamer Mode in the Windows app blurs undressed 3D character previews and swimwear/underwear thumbnails, and masks PS5/Xbox IP addresses, console names, PSN Account IDs, Xbox Gamertags/XUIDs, and local file paths.',
+                        'text' => 'Yes. Turning on Streamer Mode in the Vice Custom desktop app (Windows, macOS, and Linux) blurs undressed 3D character previews and swimwear/underwear thumbnails, and masks PS5/Xbox IP addresses, console names, PSN Account IDs, Xbox Gamertags/XUIDs, and local file paths.',
                     ],
                 ],
             ],
@@ -81,8 +81,8 @@ vc_render_head([
     'active' => 'guides',
     'path' => '/gta-6-save-editor',
     'title' => 'GTA 6 & GTA VI Save Editor (PS5, Xbox Series & PC) - Free Download | Vice Custom',
-    'description' => 'Complete guide to Vice Custom, the free open-source GTA 6 & GTA VI story save editor for Windows, macOS, and Linux (openSUSE, Fedora, Ubuntu, Steam Deck). Edit PS5, Xbox Series X|S, VIctory, and Whiplash saves: money, BuckMe, 330+ cars, custom plates, 28 WAiNK Magazine styles, and 100% completion.',
-    'keywords' => 'GTA 6 save editor, GTA VI save editor, Grand Theft Auto 6 save editor, GTA 6 money editor, GTA 6 garage editor, macOS GTA 6 save editor, Linux GTA 6 save editor, Steam Deck GTA 6 save editor, GTA 6 WAiNK magazine beards hairstyles, GTA VI PS5 save editor, GTA 6 Xbox save editor',
+    'description' => 'Complete guide to Vice Custom, the free open-source GTA 6 & GTA VI story save editor for Windows, macOS, and Linux (openSUSE, Fedora, Ubuntu, Steam Deck). Edit PS5, Xbox Series X|S, VODKA, VIctory, and Whiplash saves: money, BuckMe, 330+ cars with Jason/Lucia ownership, 1,300+ NPC Swap, 3D Body Sliders, NPC chains, Eye Colour, 28 WAiNK styles, and 100% completion.',
+    'keywords' => 'GTA 6 save editor, GTA VI save editor, Grand Theft Auto 6 save editor, GTA 6 money editor, GTA 6 garage editor, GTA 6 Jason Lucia car owner, GTA 6 eye colour, GTA 6 NPC chains, macOS GTA 6 save editor, Linux GTA 6 save editor, Steam Deck GTA 6 save editor, GTA 6 WAiNK magazine beards hairstyles, GTA VI PS5 save editor, GTA 6 Xbox save editor',
     'breadcrumbs' => $breadcrumbs,
     'schema' => $schema,
 ]);
@@ -122,8 +122,8 @@ vc_render_head([
       <a class="vc-guide-card" href="/xbox-gta-6-save-editor">
         <div>
           <span class="vc-pill green">Xbox Series &amp; PC</span>
-          <h3>Xbox Cloud, VIctory &amp; Whiplash</h3>
-          <p>Switch to Xbox in 1 click from the top bar, edit cloud slots via the Windows Xbox app, or load VIctory/Whiplash files.</p>
+          <h3>Xbox Cloud, VODKA, VIctory &amp; Whiplash</h3>
+          <p>Switch to Xbox in 1 click from the top bar, edit cloud slots via the Windows Xbox app, or load VODKA, VIctory &amp; Whiplash files.</p>
         </div>
         <span class="vc-guide-link">Read Xbox &amp; PC Guide &rarr;</span>
       </a>
@@ -154,10 +154,10 @@ vc_render_head([
       </article>
 
       <article class="vc-card">
-        <span class="vc-pill pink" style="margin-bottom:10px;">330+ Models + Bulletproof &amp; Police Spec</span>
-        <h3>3D Garage Studio, Bulletproof Armour, Rim Sizing &amp; Trunks</h3>
+        <span class="vc-pill pink" style="margin-bottom:10px;">330+ Models + Jason / Lucia Ownership</span>
+        <h3>3D Garage Studio, Car Ownership, Bulletproof Armour &amp; Trunks</h3>
         <p class="vc-muted" style="font-size:0.93rem;">
-          Add cars across owned garages (tracker-free), toggle <strong>Bulletproof Vehicles</strong> (stackable 5-part glass, tyres, and body armour), add police-look vehicles directly on their <strong>Police Spec</strong>, test <strong>Experimental Rim Sizing (28-40)</strong>, customize paint, stance, plates, and parts in 3D, pack Car Trunks (0-10 slots), or use 1-click Fleet Actions and <strong>25 Leonida radio stations</strong>.
+          Assign <strong>Shared, Jason, or Lucia</strong> ownership on any newly made, replaced, imported (<code>VV-</code> / <code>SGV1-</code>), police, standout, special, or parked garage car. Toggle <strong>Bulletproof Vehicles</strong> (stackable 5-part glass, tyres, and body armour), add police-look vehicles directly on their <strong>Police Spec</strong>, test <strong>Experimental Rim Sizing (28-40)</strong>, customize paint, stance, plates, and parts in 3D, pack Car Trunks (0-10 slots), or use 1-click Fleet Actions and <strong>25 Leonida radio stations</strong>.
         </p>
       </article>
 
@@ -165,7 +165,15 @@ vc_render_head([
         <span class="vc-pill pink" style="margin-bottom:10px;">1,300+ Swappable Looks + Live 3D Sliders</span>
         <h3>NPC Swap, Custom Skin/Hair/Complexion &amp; 35 Body Sliders</h3>
         <p class="vc-muted" style="font-size:0.93rem;">
-          Swap Lucia (513 female looks) and Jason (792 male looks) in the same save — including PS5/Xbox-proven cast looks (Mandy, Vicki with full torso/tattoos, Valentina, Sexyy Red, Nicole, Niko Bellic, Mud Park Party Trailer Girl), custom Skin Tone, Hair Swap, Face Complexion, Wear-It-Now outfits, and <strong>35 PS5-tested Body Sliders</strong> with a live 3D preview and render-cache sync.
+          Swap Lucia (513 female looks) and Jason (792 male looks) in the same save — including PS5/Xbox-proven cast looks (Mandy, Vicki with full torso/tattoos, Valentina, Sexyy Red, Nicole, Niko Bellic, Mud Park Party Trailer Girl), custom Skin Tone, Hair Swap, Face Complexion, Wear-It-Now outfits, and <strong>35 PS5-tested Body Sliders</strong> with a live 3D preview and automatic worn/render-cache sync.
+        </p>
+      </article>
+
+      <article class="vc-card">
+        <span class="vc-pill gold" style="margin-bottom:10px;">Experimental + Barber / Salon Unlocks</span>
+        <h3>NPC Chains &amp; Clothes, Eye Colour &amp; 28 WAiNK Styles</h3>
+        <p class="vc-muted" style="font-size:0.93rem;">
+          Equip 11 curated NPC-only pieces (Experimental) directly on the active outfit with their <code>0xcabbe057</code> render-cache entries placed only in empty slots (Jason: Chrome Hearts pants, Kodak's bracelet, S4S, Boobie Ike's &amp; Gold chains; Lucia: Roxy Gold/Silver, Bae-Luxe, Sexyy Red's &amp; pendant chains, Police officer badge). Swap <strong>Eye Colour</strong> (Experimental — Lucia's PS5-confirmed Blue eye kit + Lucia &amp; Jason own-eye revert kits), unlock all <strong>28 WAiNK Magazine styles</strong>, and stay protected with automatic <strong>Chapter 5 ("Bird in the Hand")</strong> wardrobe warnings.
         </p>
       </article>
 
@@ -173,15 +181,23 @@ vc_render_head([
         <span class="vc-pill cyan" style="margin-bottom:10px;">1,764 POIs, Consumables &amp; 30 Map Regions</span>
         <h3>Teleport Map (1,764 POIs), Consumables &amp; 100% Completion</h3>
         <p class="vc-muted" style="font-size:0.93rem;">
-          Drop pins anywhere on the interactive <strong>Leonida Teleport Map</strong> (1,764 searchable POIs, 114 landmarks, Skyfall +1,000 m, HALO Jump), dial PS5-verified pocket consumables (<strong>Zombix</strong>, <strong>Adrenaline</strong>, <strong>Cigarettes</strong>, <strong>Coke Baggie</strong>, <strong>Joint</strong>, and <strong>Manifesticks 0-10</strong> + Flare Gun 6), unlock all <strong>28 WAiNK Magazine styles</strong>, reveal <strong>30 Leonida Map Regions</strong>, and track <strong>100% completion</strong>.
+          Drop pins anywhere on the interactive <strong>Leonida Teleport Map</strong> (1,764 searchable POIs, 114 landmarks, Skyfall +1,000 m, HALO Jump), dial PS5-verified pocket consumables (<strong>Zombix</strong>, <strong>Adrenaline</strong>, <strong>Cigarettes</strong>, <strong>Coke Baggie</strong>, <strong>Joint</strong>, and <strong>Manifesticks 0-10</strong> + Flare Gun 6), reveal <strong>30 Leonida Map Regions</strong> + 44 shops, recover Stuck Story Missions, preserve Endgame Relationship locks, and track <strong>100% completion</strong>.
+        </p>
+      </article>
+
+      <article class="vc-card">
+        <span class="vc-pill cyan" style="margin-bottom:10px;">Offline SVG QR + Optional Local Disk Cache</span>
+        <h3>Phone/Tablet LAN QR Codes &amp; On-Disk 3D Model Cache</h3>
+        <p class="vc-muted" style="font-size:0.93rem;">
+          Scan offline inline SVG QR codes right from Vice Custom (zero third-party QR APIs) to approve GarlicSaves sign-in on your phone or open the Vice Custom editor from a phone/tablet on your home Wi-Fi. Enable optional on-disk 3D model caching (<code>"models3d": {"cache": true}</code> in <code>config.json</code>, HTTPS-pinned) so repeat 3D Studio &amp; Wardrobe loads open instantly and keep working offline.
         </p>
       </article>
 
       <article class="vc-card">
         <span class="vc-pill green" style="margin-bottom:10px;">Never Lose Progress</span>
-        <h3>Persistent Save Button, Edit Backups &amp; Dated Recent Saves</h3>
+        <h3>Hardened Backups, Live Transfer Pipeline &amp; Dated Recent Saves</h3>
         <p class="vc-muted" style="font-size:0.93rem;">
-          Don't have time to finish every edit in one sitting? Click <strong>Save file to Recent</strong> or <strong>Save &amp; Download file</strong> anytime to keep a dated copy in <strong>Recent Saves</strong> and <code>Downloads/Vice Custom Saves</code> with the exact <code>SARCxxxx</code> / <code>memory.dat</code> filename, automatic edit backups, and live pipeline progress with tab title alerts.
+          Click <strong>Save file to Recent</strong> or <strong>Save &amp; Download file</strong> anytime to keep a dated copy in <strong>Recent Saves</strong> and <code>Downloads/Vice Custom Saves</code> with exact <code>SARCxxxx</code> / <code>memory.dat</code> names. Includes hardened <strong>Send the originals, keep my edits</strong> rollback, a bold <strong>Don't delete your only copy</strong> Send-Back safety guard, and a live segmented transfer pipeline (<code>GarlicSaves &rarr; Backup</code> / <code>Your PS5</code>) with tab-title alerts and late transfer-keys detection.
         </p>
       </article>
 
@@ -204,7 +220,7 @@ vc_render_head([
     <div class="vc-grid-2" style="margin-bottom:44px;">
       <figure class="vc-card" style="padding:14px;margin:0;">
         <img class="vc-zoomable" src="/assets/screens/garage-studio.png?v=1167" width="1440" height="940" alt="Vice Custom 3D Garage and Car Editor Studio showing Zorrusso supercar, Fuel, Condition, and Car Radio" style="width:100%;height:auto;border-radius:12px;cursor:zoom-in;" loading="lazy" decoding="async">
-        <figcaption class="vc-muted" style="font-size:0.86rem;margin-top:10px;"><strong>3D Garage &amp; Car Studio:</strong> Live 3D showroom, Leonida plates, Paint, Bulletproof Armour, Wheel Spacing/Stance, Rim Sizing, Fuel, Condition, and Car Radio.</figcaption>
+        <figcaption class="vc-muted" style="font-size:0.86rem;margin-top:10px;"><strong>3D Garage &amp; Car Studio:</strong> Live 3D showroom, Shared / Jason / Lucia ownership, Leonida plates, Paint, Bulletproof Armour, Wheel Spacing/Stance, Rim Sizing, Fuel, Condition, and Car Radio.</figcaption>
       </figure>
       <figure class="vc-card" style="padding:14px;margin:0;">
         <img class="vc-zoomable" src="/assets/screens/npc-swap.png?v=1167" width="1440" height="940" alt="Vice Custom NPC Swap for Lucia and Jason with 1,300+ looks, ethnicity filters, and skin tone controls" style="width:100%;height:auto;border-radius:12px;cursor:zoom-in;" loading="lazy" decoding="async">
@@ -261,11 +277,15 @@ vc_render_head([
       <div class="vc-faq">
         <details open>
           <summary>Is Vice Custom for GTA 6 Story Mode only?</summary>
-          <p>Yes. Vice Custom only edits single-player story saves for PS5, Xbox Series X|S, VIctory, and Whiplash. Online accounts and multiplayer data are never touched.</p>
+          <p>Yes. Vice Custom only edits single-player story saves for PS5, Xbox Series X|S, VODKA, VIctory, and Whiplash. Online accounts and multiplayer data are never touched.</p>
         </details>
         <details>
           <summary>Should I edit my Autosave or a Manual Save slot?</summary>
           <p>Always prefer a <strong>Manual Save</strong> slot (<code>SARC0000</code> to <code>SARC0014</code>). GTA 6 overwrites the Autosave frequently and enforces a tight ~2 MiB cap on Autosave, whereas manual saves give you much more headroom and stay safe.</p>
+        </details>
+        <details>
+          <summary>Why does Vice Custom show a warning during Chapter 5 ("Bird in the Hand")?</summary>
+          <p>Changing Lucia's or Jason's outfit during Chapter 5 ("Bird in the Hand") can block a scripted mission trigger in-game. Vice Custom automatically warns you before applying wardrobe changes on Chapter 5 saves so you can finish the chapter first or keep a backup.</p>
         </details>
         <details>
           <summary>How is Vice Custom related to Save Garage?</summary>

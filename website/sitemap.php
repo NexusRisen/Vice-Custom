@@ -69,7 +69,7 @@ $pages = [
         'changefreq' => 'weekly',
         'priority' => '0.92',
         'images' => [
-            ['loc' => VC_BASE_URL . '/assets/screens/console-connect.png', 'title' => 'Xbox Series X|S, VIctory, and Whiplash GTA 6 Save Editor'],
+            ['loc' => VC_BASE_URL . '/assets/screens/console-connect.png', 'title' => 'Xbox Series X|S, VODKA, VIctory, and Whiplash GTA 6 Save Editor'],
         ],
     ],
     [

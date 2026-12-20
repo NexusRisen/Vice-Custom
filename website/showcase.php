@@ -526,9 +526,9 @@ function vc_render_showcase_card(array $item): void
             <div class="vc-sc-howto">
               <h4>How to add this to your save</h4>
               <ol>
-                <li>Open <strong>Vice Custom</strong> on Windows, Mac, or Linux and load your PS5, Xbox, or PC save.</li>
+                <li>Open <strong>Vice Custom</strong> on Windows, Mac, or Linux and load your PS5, Xbox, VODKA, VIctory, or Whiplash save.</li>
                 <li>Click <strong>Showcase</strong> at the top (or open <?= $isCar ? '<strong>Garage &rarr; Share &amp; import</strong>' : '<strong>Wardrobe &rarr; Outfit Editor &rarr; Import</strong>' ?>).</li>
-                <li>Paste <code><?= vc_e($code) ?></code>, check the 3D preview, and save it back to your console.</li>
+                <li>Paste <code><?= vc_e($code) ?></code><?= $isCar ? ', choose whether it belongs to <strong>Shared, Jason, or Lucia</strong>, check the 3D preview,' : ', check the 3D preview,' ?> and save it back to your console.</li>
               </ol>
               <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;">
                 <a class="vc-btn vc-btn-sm vc-btn-sunset" href="<?= vc_e($installerUrl) ?>">Download Vice Custom v<?= vc_e($version) ?></a>
@@ -608,7 +608,7 @@ function vc_render_showcase_card(array $item): void
             <span class="vc-kicker">Player-Made Outfits &amp; Modded Cars</span>
             <h1>Community <span class="vc-text-sunset">Showcase</span></h1>
             <p class="vc-hero-lead" style="max-width:680px;">
-              Browse custom <strong>Lucia &amp; Jason outfits</strong> and <strong>modded cars</strong> shared by other Vice Custom users. Copy any short <code>VO-</code>, <code>VV-</code>, or Creator <code>VC-</code> code and paste it into the desktop app to drop it right into your PS5, Xbox, or PC save.
+              Browse custom <strong>Lucia &amp; Jason outfits</strong> and <strong>modded cars</strong> shared by other Vice Custom users. Copy any short <code>VO-</code>, <code>VV-</code>, or Creator <code>VC-</code> code and paste it into the desktop app to drop it right into your PS5, Xbox, VODKA, VIctory, or Whiplash save — and pick <strong>Shared, Jason, or Lucia</strong> ownership for any imported car.
             </p>
           </div>
           <div class="vc-sc-mini-stats">
@@ -823,8 +823,8 @@ function vc_render_showcase_card(array $item): void
           </div>
           <div class="vc-card">
             <span class="vc-pill green">Checked First</span>
-            <h3 style="margin-top:12px;">Preview Before You Save</h3>
-            <p>Vice Custom checks every code against your save and lets you view the outfit or car in 3D before changing anything. Your save files stay right on your own computer.</p>
+            <h3 style="margin-top:12px;">Preview &amp; Pick Owner Before Saving</h3>
+            <p>Vice Custom checks every code against your save, lets you view the outfit or car in 3D, and lets you assign imported <code>VV-</code> cars to <strong>Shared, Jason, or Lucia</strong> before changing anything. Your save files stay right on your own computer.</p>
           </div>
         </div>
       <?php endif; ?>

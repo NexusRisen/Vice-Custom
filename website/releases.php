@@ -37,7 +37,7 @@ vc_render_head([
     'active' => 'releases',
     'path' => '/releases.php',
     'title' => 'Download GTA 6 & GTA VI Save Editor v' . $version . ' (Windows, macOS & Linux) - Vice Custom',
-    'description' => 'Download Vice Custom v' . $version . ' for Windows (Setup.exe & Portable ZIP), macOS (Apple Silicon & Intel ZIP / DMG), and Linux x64 / Steam Deck (.tar.gz). Ed25519 signed with SHA-256 checksums.',
+    'description' => 'Download Vice Custom v' . $version . ' for Windows (Setup.exe & Portable ZIP), macOS (Apple Silicon & Intel ZIP / DMG), and Linux x64 / Steam Deck (.tar.gz). Free GTA 6 & GTA VI save editor for PS5, Xbox Series X|S, VODKA, VIctory, and Whiplash, Ed25519 signed with SHA-256 checksums.',
     'keywords' => 'GTA 6 save editor download, GTA VI save editor download, Vice Custom Mac download, Vice Custom Linux download, Steam Deck GTA 6 save editor, ViceCustom Setup.exe',
     'breadcrumbs' => $breadcrumbs,
     'schema' => $schema,
@@ -54,7 +54,7 @@ vc_render_head([
           GTA 6 Save Editor <span class="vc-text-sunset">Downloads</span>
         </h1>
         <p class="vc-muted" style="margin:0;max-width:690px;">
-          Every official Vice Custom build for <strong>Windows, macOS (Apple Silicon &amp; Intel), and Linux / Steam Deck</strong> is published on <a href="<?= vc_e(VC_GITHUB_URL) ?>" target="_blank" rel="noopener noreferrer">NexusRisen/Vice-Custom</a> and signed with our Ed25519 release key.
+          Every official Vice Custom build for <strong>Windows, macOS (Apple Silicon &amp; Intel), and Linux / Steam Deck</strong> is published on <a href="<?= vc_e(VC_GITHUB_URL) ?>" target="_blank" rel="noopener noreferrer">NexusRisen/Vice-Custom</a> and signed with our Ed25519 release key. Works with <strong>PS5, Xbox Series X|S, VODKA, VIctory, and Whiplash</strong> saves, with offline phone/tablet LAN QR codes and optional on-disk 3D model caching.
         </p>
       </div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;">
@@ -70,7 +70,7 @@ vc_render_head([
         <span class="vc-pill gold" style="margin-bottom:10px;align-self:flex-start;">Windows 10 &amp; 11</span>
         <h3>Setup.exe or Portable ZIP</h3>
         <p class="vc-muted" style="font-size:0.89rem;margin:0 0 12px;">
-          Run <code>ViceCustom-<?= vc_e($version) ?>-Setup.exe</code> for Start Menu &amp; Desktop shortcuts (no admin needed), or unzip the portable ZIP and launch <code>ViceCustom.exe</code>. Supports both PS5 Wi-Fi and Xbox Cloud sync.
+          Run <code>ViceCustom-<?= vc_e($version) ?>-Setup.exe</code> for Start Menu &amp; Desktop shortcuts (no admin needed), or unzip the portable ZIP and launch <code>ViceCustom.exe</code>. Supports PS5 Wi-Fi Data Transfer, Xbox Cloud sync, VODKA, VIctory, and Whiplash.
         </p>
         <div class="vc-os-install-actions">
           <a class="vc-btn vc-btn-sm vc-btn-sunset" href="<?= vc_e($latest['installer']['url'] ?? VC_GITHUB_RELEASES_URL) ?>">Setup.exe</a>

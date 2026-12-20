@@ -29,46 +29,46 @@ $schema = json_encode([
             'image' => VC_BASE_URL . '/assets/screens/console-connect.png?v=1167',
             'totalTime' => 'PT10M',
             'tool' => [
-                ['@type' => 'HowToTool', 'name' => 'Vice Custom Windows App (v' . $version . ')'],
+                ['@type' => 'HowToTool', 'name' => 'Vice Custom Desktop App for Windows, macOS, or Linux (v' . $version . ')'],
                 ['@type' => 'HowToTool', 'name' => 'PlayStation 5 with GTA VI on the same home Wi-Fi or LAN'],
-                ['@type' => 'HowToTool', 'name' => 'Free GarlicSaves account'],
+                ['@type' => 'HowToTool', 'name' => 'Free GarlicSaves account (with optional Priority Donor key)'],
             ],
             'step' => [
                 [
                     '@type' => 'HowToStep',
                     'position' => 1,
-                    'name' => 'Install Vice Custom and allow Windows Firewall',
-                    'text' => 'Install ViceCustom Setup.exe on your Windows PC on the same home network as your PS5. Click Allow in Windows Firewall so TCP ports 1004-1005 and UDP port 1006 are open on Private networks.',
+                    'name' => 'Install Vice Custom and allow Firewall ports',
+                    'text' => 'Install Vice Custom on your Windows, macOS, or Linux computer on the same home network as your PS5. Allow TCP ports 1004-1005 and UDP port 1006 on Private networks (1-click in Windows or ./setup-ps5-ports.sh on Linux).',
                 ],
                 [
                     '@type' => 'HowToStep',
                     'position' => 2,
-                    'name' => 'Connect your PS5 and sign in to GarlicSaves',
-                    'text' => 'Click Find my PS5 (or enter your PS5 LAN IP), then complete the one-time GarlicSaves device code sign-in in your browser.',
+                    'name' => 'Connect your PS5 and sign in to GarlicSaves (QR supported)',
+                    'text' => 'Click Find my PS5 (or enter your PS5 LAN IP), then complete the one-time GarlicSaves Free sign-in in your browser or by scanning the built-in offline QR code on your phone.',
                 ],
                 [
                     '@type' => 'HowToStep',
                     'position' => 3,
                     'name' => 'Pair your PS5 once via Data Transfer',
-                    'text' => 'Click Start pairing in Vice Custom, then on your PS5 open Settings -> System -> System Software -> Data Transfer and pick the Vice Custom pairing entry.',
+                    'text' => 'Click Start pairing in Vice Custom (virtual/WSL/VMware and link-local adapters are skipped automatically), then on your PS5 open Settings -> System -> System Software -> Data Transfer and pick Vice Custom.',
                 ],
                 [
                     '@type' => 'HowToStep',
                     'position' => 4,
                     'name' => 'Download your GTA 6 save from PS5',
-                    'text' => 'Make a manual save inside GTA VI, return to the PS5 home screen, click Download save in Vice Custom, and hold your PS5 power button for 1 second until it beeps when prompted.',
+                    'text' => 'Make a manual save inside GTA VI, return to the PS5 home screen, click Download save in Vice Custom, and hold your PS5 power button for 1 second until it beeps when prompted. Watch progress on the live segmented transfer pipeline.',
                 ],
                 [
                     '@type' => 'HowToStep',
                     'position' => 5,
                     'name' => 'Edit your save and archive a backup',
-                    'text' => 'Change money, BuckMe balances, garage cars, custom plates, 28 WAiNK Magazine styles, outfits, weapons, or completion. Use Save file to Recent anytime to store a dated copy.',
+                    'text' => 'Edit money, BuckMe balances, garage cars (assignable to Shared, Jason, or Lucia), custom plates, NPC Swap, 3D Body Sliders, NPC chains & eye colour, 28 WAiNK Magazine styles, outfits, weapons, or completion. Use Save file to Recent anytime to store a dated copy.',
                 ],
                 [
                     '@type' => 'HowToStep',
                     'position' => 6,
-                    'name' => 'Delete the old PS5 save and Send Back',
-                    'text' => 'Delete the current GTA VI save on PS5 Console Storage (PS5 Data Transfer will not overwrite an existing save), click Save & Send to PS5, then start Data Transfer on PS5 without pressing the PS5 power button.',
+                    'name' => 'Keep a backup, delete the old PS5 save, and Send Back',
+                    'text' => 'Confirm you have a backup copy (in PS Plus cloud, USB, or Vice Custom), delete the current GTA VI save on PS5 Console Storage (PS5 Data Transfer will not overwrite an existing save), click Save & Send to PS5, then start Data Transfer on PS5 without pressing the PS5 power button.',
                 ],
             ],
         ],
@@ -177,39 +177,39 @@ vc_render_head([
           <p>Put your PC and PS5 on the same Wi-Fi/router (no VPN or guest Wi-Fi). Open Vice Custom, make sure <strong>PS5</strong> is selected in the top bar, allow Windows Firewall in 1 click, and click <strong>Find my PS5</strong>.</p>
         </div>
       </div>
-        <div class="vc-step-card">
+      <div class="vc-step-card">
         <div class="vc-step-num">2</div>
         <div>
-          <h3>GarlicSaves Free Sign-In (Once)</h3>
-          <p>Click <strong>Sign in to GarlicSaves (Free)</strong> and approve the device code in your browser. Vice Custom uses Free by default and lets you optionally toggle a $5/mo Priority Donor key anytime in 1 click without losing your Free sign-in.</p>
+          <h3>GarlicSaves Free Sign-In (QR Ready)</h3>
+          <p>Click <strong>Sign in to GarlicSaves (Free)</strong> and approve the device code in your browser — or scan the built-in <strong>offline SVG QR code</strong> straight from your phone. Optionally toggle a $5/mo Priority Donor key anytime in 1 click without losing your Free sign-in.</p>
         </div>
       </div>
       <div class="vc-step-card">
         <div class="vc-step-num">3</div>
         <div>
           <h3>Pair Your PS5 (Once)</h3>
-          <p>Click <strong>Start pairing</strong>. On your PS5 go to <strong>Settings &rarr; System &rarr; System Software &rarr; Data Transfer</strong> and choose Vice Custom. Seeing "cannot transfer data" is normal and means pairing worked.</p>
+          <p>Click <strong>Start pairing</strong> (Vice Custom automatically skips WSL, VMware, and link-local NICs). On your PS5 go to <strong>Settings &rarr; System &rarr; System Software &rarr; Data Transfer</strong> and choose Vice Custom. Seeing "cannot transfer data" is normal and means pairing worked.</p>
         </div>
       </div>
       <div class="vc-step-card">
         <div class="vc-step-num">4</div>
         <div>
-          <h3>Download Your Save</h3>
-          <p>Make a <strong>Manual Save</strong> inside GTA 6, exit back to the PS5 home screen, and click <strong>Download save</strong>. When prompted, hold your PS5 power button for ~1 second and release after the beep.</p>
+          <h3>Download &amp; Live Pipeline</h3>
+          <p>Make a <strong>Manual Save</strong> inside GTA 6, exit back to the PS5 home screen, and click <strong>Download save</strong>. Hold your PS5 power button ~1 second when prompted and track progress on the live segmented rail (<code>GarlicSaves &rarr; Backup</code> / <code>Your PS5</code>) with tab-title &amp; desktop alerts.</p>
         </div>
       </div>
       <div class="vc-step-card">
         <div class="vc-step-num">5</div>
         <div>
           <h3>Edit &amp; Archive Backups</h3>
-          <p>Edit money, BuckMe, garages, plates, 28 WAiNK Magazine styles, outfits, weapons, or completion. Click <strong>Save file to Recent</strong> anytime to keep a dated copy in Downloads and resume later.</p>
+          <p>Edit money, BuckMe, garage cars (assignable to <strong>Shared, Jason, or Lucia</strong>), plates, NPC Swap, 3D Body Sliders, NPC chains &amp; eye colour, 28 WAiNK styles, weapons, or completion. Click <strong>Save file to Recent</strong> anytime to store a dated copy.</p>
         </div>
       </div>
       <div class="vc-step-card">
         <div class="vc-step-num">6</div>
         <div>
-          <h3>Delete Old Save &amp; Send Back</h3>
-          <p>On PS5, delete the GTA VI save under <strong>Saved Data (PS5) &rarr; Console Storage</strong> first. Click <strong>Save &amp; Send to PS5</strong>, open Data Transfer on PS5, and <strong>do NOT press the PS5 power button</strong>.</p>
+          <h3>Keep a Backup, Delete Slot &amp; Send Back</h3>
+          <p><strong>Don't delete your only copy:</strong> verify you have a backup in PS Plus, USB, or Vice Custom first. Then delete GTA VI under <strong>Saved Data (PS5) &rarr; Console Storage</strong>, click <strong>Save &amp; Send to PS5</strong>, start Data Transfer on PS5, and <strong>do NOT press the PS5 power button</strong>.</p>
         </div>
       </div>
     </div>
@@ -231,15 +231,23 @@ vc_render_head([
         <tbody>
           <tr>
             <td><strong>CE-112025-1 / PS5 can't find PC</strong></td>
-            <td>Windows Firewall or a VPN/guest Wi-Fi is blocking discovery. Set your Windows network to <strong>Private</strong>, disable any VPN, and click <strong>Allow in Windows Firewall</strong> inside Vice Custom.</td>
+            <td>Windows Firewall or a VPN/guest Wi-Fi is blocking discovery. Set your Windows network to <strong>Private</strong>, disable any VPN, and click <strong>Allow in Windows Firewall</strong> inside Vice Custom (virtual WSL, VMware, and link-local adapters are skipped automatically).</td>
           </tr>
           <tr>
             <td><strong>CE-120064-3 / Nothing to transfer</strong></td>
-            <td>A GTA VI save is still on PS5 Console Storage. Delete it under PS5 Saved Data first, then open Data Transfer again.</td>
+            <td>A GTA VI save is still on PS5 Console Storage. Make sure you have a safe backup copy first, delete it under PS5 Saved Data, then open Data Transfer again. If you ever need to undo, hardened <strong>Send the originals, keep my edits</strong> restores your original save cleanly.</td>
           </tr>
           <tr>
             <td><strong>PS5 goes into Rest Mode on Send Back</strong></td>
             <td>Never press your PS5's power button during Send Back! Only Download needs the power button; Vice Custom handles the Send Back handshake automatically.</td>
+          </tr>
+          <tr>
+            <td><strong>"No files came back" / Late transfer keys</strong></td>
+            <td>If GarlicSaves keys arrive after your PS5 closed the idle transfer window, Vice Custom detects <strong>late transfer keys</strong> and tells you directly — <strong>nothing needs to be deleted on your PS5</strong>. Wait until the queue is shorter (or toggle Priority / Local Exploited PS5 Worker) and retry Download.</td>
+          </tr>
+          <tr>
+            <td><strong>Chapter 5 ("Bird in the Hand") wardrobe warning</strong></td>
+            <td>Editing Lucia's or Jason's outfit during Chapter 5 ("Bird in the Hand") can block mission progression in GTA 6. Vice Custom automatically warns you on Chapter 5 saves so you can finish that chapter before changing outfits.</td>
           </tr>
           <tr>
             <td><strong>NW-102248-7 / NW-102264-5</strong></td>

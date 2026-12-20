@@ -17,8 +17,8 @@ function vc_render_head(array $opts = []): void
     $active = $opts['active'] ?? 'home';
 
     $title = $opts['title'] ?? (VC_SITE_NAME . ' - Free GTA 6 & GTA VI Save Editor for Windows, macOS, Linux, PS5 & Xbox');
-    $desc  = $opts['description'] ?? 'Vice Custom is a free GTA 6 and GTA VI story save editor for Windows, macOS (Apple Silicon & Intel), and Linux / Steam Deck. Edits PS5, Xbox Series X|S, VIctory, and Whiplash saves safely on your computer.';
-    $keywords = $opts['keywords'] ?? 'GTA 6 save editor, GTA VI save editor, Vice Custom, PS5 GTA 6 save editor, Xbox GTA 6 save editor, GTA 6 NPC swap, GTA 6 body sliders, macOS GTA 6 save editor, Linux GTA 6 save editor, Steam Deck GTA 6 save editor';
+    $desc  = $opts['description'] ?? 'Vice Custom is a free GTA 6 and GTA VI story save editor for Windows, macOS (Apple Silicon & Intel), and Linux / Steam Deck. Edits PS5, Xbox Series X|S, VODKA, VIctory, and Whiplash saves safely on your computer.';
+    $keywords = $opts['keywords'] ?? 'GTA 6 save editor, GTA VI save editor, Vice Custom, PS5 GTA 6 save editor, Xbox GTA 6 save editor, GTA 6 NPC swap, GTA 6 body sliders, GTA 6 Jason Lucia car owner, GTA 6 eye colour, macOS GTA 6 save editor, Linux GTA 6 save editor, Steam Deck GTA 6 save editor';
     $path  = $opts['path'] ?? '/';
     $canonical = VC_BASE_URL . $path;
     $ogType = $opts['og_type'] ?? 'website';
@@ -221,7 +221,7 @@ function vc_render_footer(array $gh = [], string $active = ''): void
             </span>
           </a>
           <p class="vc-muted" style="max-width:340px;font-size:0.9rem;margin:0 0 14px;">
-            Free, open-source GTA 6 and GTA VI story save editor for PS5, Xbox Series X|S, VIctory, and Whiplash saves. Runs natively on Windows, macOS, and Linux / Steam Deck.
+            Free, open-source GTA 6 and GTA VI story save editor for PS5, Xbox Series X|S, VODKA, VIctory, and Whiplash saves. Runs natively on Windows, macOS, and Linux / Steam Deck.
           </p>
           <div style="display:flex;flex-wrap:wrap;gap:8px;">
             <span class="vc-pill pink">v<?= vc_e($version) ?> Live</span>

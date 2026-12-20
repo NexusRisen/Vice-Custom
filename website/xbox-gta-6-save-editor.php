@@ -14,7 +14,7 @@ $linuxUrl = $latest['linux']['url'] ?? VC_GITHUB_RELEASES_URL;
 $breadcrumbs = [
     ['name' => 'Home', 'url' => '/'],
     ['name' => 'GTA 6 Save Editor', 'url' => '/gta-6-save-editor'],
-    ['name' => 'Xbox Series, VIctory & Whiplash Guide', 'url' => '/xbox-gta-6-save-editor'],
+    ['name' => 'Xbox Series, VODKA, VIctory & Whiplash Guide', 'url' => '/xbox-gta-6-save-editor'],
 ];
 
 $schema = json_encode([
@@ -23,11 +23,11 @@ $schema = json_encode([
         [
             '@type' => 'HowTo',
             'name' => 'How to Edit a GTA 6 / GTA VI Save on Xbox Series X|S with Vice Custom',
-            'description' => 'Guide to syncing, editing, backing up, and uploading GTA 6 (GTA VI) Xbox Series X|S cloud saves, VIctory export ZIPs, and Whiplash saves in Vice Custom.',
+            'description' => 'Guide to syncing, editing, backing up, and uploading GTA 6 (GTA VI) Xbox Series X|S cloud saves, VODKA saves, VIctory export ZIPs, and Whiplash saves in Vice Custom.',
             'image' => VC_BASE_URL . '/assets/screens/console-connect.png?v=1167',
             'totalTime' => 'PT8M',
             'tool' => [
-                ['@type' => 'HowToTool', 'name' => 'Vice Custom Windows App (v' . $version . ')'],
+                ['@type' => 'HowToTool', 'name' => 'Vice Custom Desktop App (v' . $version . ')'],
                 ['@type' => 'HowToTool', 'name' => 'Windows Xbox app signed in to your Xbox account'],
             ],
             'step' => [
@@ -53,7 +53,7 @@ $schema = json_encode([
                     '@type' => 'HowToStep',
                     'position' => 4,
                     'name' => 'Edit and send back to Xbox Cloud',
-                    'text' => 'Make your edits (money, BuckMe, custom plates, 28 WAiNK Magazine styles, outfits, weapons, completion) and click Save & Send to Xbox. Vice Custom backs up your originals first, uploads only changed slots, verifies readback, and archives a dated copy in Recent Saves.',
+                    'text' => 'Make your edits (money, BuckMe, garage cars assignable to Shared/Jason/Lucia, custom plates, NPC Swap, 3D Body Sliders, NPC chains & eye colour, 28 WAiNK Magazine styles, outfits, weapons, completion) and click Save & Send to Xbox. Vice Custom backs up your originals first, uploads only changed slots, verifies readback, and archives a dated copy in Recent Saves.',
                 ],
             ],
         ],
@@ -73,15 +73,15 @@ $schema = json_encode([
                     'name' => 'Can I switch between PS5 and Xbox saves in the same Vice Custom app?',
                     'acceptedAnswer' => [
                         '@type' => 'Answer',
-                        'text' => 'Yes. Vice Custom v1.1.12+ includes a permanent PS5 | Xbox toggle in the top bar on every screen on Windows so you can switch consoles anytime.',
+                        'text' => 'Yes. Vice Custom includes a permanent PS5 | Xbox toggle in the top bar on every screen on Windows so you can switch consoles anytime.',
                     ],
                 ],
                 [
                     '@type' => 'Question',
-                    'name' => 'Does Vice Custom also support VIctory and Whiplash GTA 6 saves?',
+                    'name' => 'Does Vice Custom also support VODKA, VIctory, and Whiplash GTA 6 saves?',
                     'acceptedAnswer' => [
                         '@type' => 'Answer',
-                        'text' => 'Yes. Click Open a save on this computer in the Vice Custom desktop app to open VIctory F1 export ZIPs, Whiplash 7952987A backups, Xbox folders, or decrypted JSAV files cleanly.',
+                        'text' => 'Yes. Click Open a save on this computer in the Vice Custom desktop app (Windows, macOS, or Linux) to open VODKA saves, VIctory F1 export ZIPs, Whiplash 7952987A backups, Xbox folders, or decrypted JSAV files cleanly.',
                     ],
                 ],
             ],
@@ -94,9 +94,9 @@ vc_render_head([
     'discord' => $discord,
     'active' => 'guides',
     'path' => '/xbox-gta-6-save-editor',
-    'title' => 'Xbox Series X|S, VIctory & Whiplash GTA 6 Save Editor Guide | Vice Custom',
-    'description' => 'Edit GTA 6 and GTA VI story saves on Xbox Series X|S via Xbox Cloud, plus VIctory F1 ZIPs and Whiplash 7952987A backups. Switch between Xbox and PS5 in 1 click inside Vice Custom.',
-    'keywords' => 'Xbox GTA 6 save editor, Xbox Series X GTA VI save editor, GTA 6 Xbox cloud save editor, VIctory save editor, Whiplash save editor, GTA 6 PC save editor, Vice Custom Xbox',
+    'title' => 'Xbox Series X|S, VODKA, VIctory & Whiplash GTA 6 Save Editor Guide | Vice Custom',
+    'description' => 'Edit GTA 6 and GTA VI story saves on Xbox Series X|S via Xbox Cloud, plus VODKA saves, VIctory F1 ZIPs, and Whiplash 7952987A backups. Switch between Xbox and PS5 in 1 click inside Vice Custom.',
+    'keywords' => 'Xbox GTA 6 save editor, Xbox Series X GTA VI save editor, GTA 6 Xbox cloud save editor, VODKA save editor, VIctory save editor, Whiplash save editor, GTA 6 PC save editor, Vice Custom Xbox',
     'og_image' => VC_BASE_URL . '/assets/screens/console-connect.png?v=1167',
     'og_image_width' => 1440,
     'og_image_height' => 900,
@@ -160,7 +160,7 @@ vc_render_head([
         <div class="vc-step-num">4</div>
         <div>
           <h3>Edit, Send Back &amp; Keep Dated Backups</h3>
-          <p>Edit money, BuckMe, custom plates, 28 WAiNK Magazine styles, outfits, and completion, then click <strong>Save &amp; Send to Xbox</strong>. Vice Custom backs up your originals first, verifies readback, and archives a dated copy in <strong>Recent Saves</strong>.</p>
+          <p>Edit money, BuckMe, garage cars (assignable to <strong>Shared, Jason, or Lucia</strong>), plates, NPC Swap, 3D Body Sliders, NPC chains &amp; eye colour, 28 WAiNK styles, outfits, and completion, then click <strong>Save &amp; Send to Xbox</strong>. Vice Custom backs up your originals first, verifies readback, and archives a dated copy in <strong>Recent Saves</strong>.</p>
         </div>
       </div>
     </div>
@@ -180,11 +180,11 @@ vc_render_head([
 
       <article class="vc-card">
         <span class="vc-pill pink" style="margin-bottom:10px;">Local Files &amp; PC Formats</span>
-        <h3>VIctory, Whiplash &amp; Decrypted JSAV</h3>
+        <h3>VODKA, VIctory, Whiplash &amp; Decrypted JSAV</h3>
         <ul class="vc-check-list" style="margin-top:10px;">
-          <li>Click <strong>Open a save on this computer</strong> in Vice Custom to load VIctory F1 export ZIPs, Whiplash <code>7952987A</code> backups, Xbox folders, or decrypted <code>SARCxxxx</code> / <code>memory.dat</code> files.</li>
+          <li>Click <strong>Open a save on this computer</strong> in Vice Custom (Windows, macOS, or Linux) to load <strong>VODKA</strong> saves, <strong>VIctory F1</strong> export ZIPs, <strong>Whiplash <code>7952987A</code></strong> backups, Xbox folders, or decrypted <code>SARCxxxx</code> / <code>memory.dat</code> files.</li>
           <li>Vice Custom does not bundle copyrighted game keys; clicking <strong>Download the key file</strong> fetches and fingerprint-checks <code>gta6_save_tool.py</code> safely.</li>
-          <li>Every edit writes in the native save format with automatic original backups and dated Recent Saves in Downloads.</li>
+          <li>Every edit writes in the native save format with automatic original backups, hardened undo rollback, optional on-disk 3D model caching, offline LAN QR access from a phone/tablet, and dated Recent Saves in Downloads.</li>
         </ul>
       </article>
     </div>
