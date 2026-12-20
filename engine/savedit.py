@@ -479,6 +479,12 @@ def apply(b, edits):
         import outfits                               # after the Wardrobe items, so it adds only the garments still missing
         b, olog = _step('outfits', outfits.apply, b, saved_outfits)
         log += olog
+    if edits.get('clearTrunkOutfits'):               # Save Garage #645/#643: clear stuck vehicle trunk outfit slots (0xe20d2759)
+        import outfits
+        val = edits['clearTrunkOutfits']
+        who = val if val in ('lucia', 'jason') else (val.get('who') if isinstance(val, dict) else None)
+        b, tlog = _step('outfits', outfits.clear_trunk_assignments, b, who)
+        log += tlog
     if edits.get('equip'):                           # equip/unequip an item by hash (equip.py, experimental); after the items and
         import equip                                 # outfits, so an item added above is there to be worn
         b, elog = _step('equip', equip.apply, b, edits['equip'], evidence=looks0)

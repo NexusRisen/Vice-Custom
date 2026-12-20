@@ -68,7 +68,7 @@ elif os.name == 'nt':
     GT_DIR = Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
 else:
     GT_DIR = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'garlic-transfer'
-VERSION = '1.1.72'
+VERSION = '1.1.73'
 PORT = int(os.environ.get('SAVEGARAGE_PORT', '7283'))          # 7283 spells SAVE on a phone keypad
 # The UI listens on this computer only unless SAVEGARAGE_HOST says otherwise. SAVEGARAGE_ALLOW lists the client
 # networks that may use the UI and API (default: this computer). The Host and Origin checks below also accept
@@ -1849,7 +1849,7 @@ def is_ps5_session():
 def completion_readers(b, parts=None):
     """(key, reader) for every part of the Completion tab. The checklist comes last: run in order with parts = the dict
     the results go into, it checks each line against the other parts' items (itemsAgree) without reading them again."""
-    import compendium, discovery, challenges, gyms, activities, checklist, tasks, gangs, robberies, fencing, activities2, hoops, vehicles_compendium, socialposts, storyfixes, sidemissions, hideoutwatches, heistprep
+    import compendium, discovery, challenges, gyms, activities, checklist, tasks, gangs, robberies, fencing, activities2, hoops, vehicles_compendium, socialposts, storyfixes, sidemissions, hideoutwatches, heistprep, houserepairs
     import collectibles2 as collectibles
     readers = [('stunts', lambda: savedit.stunts(savedit.section(b, money.SEC_STAT))), ('compendium', lambda: compendium.read(b)),
                ('discovery', lambda: discovery.read(b)), ('challenges', lambda: challenges.read(b)), ('gyms', lambda: gyms.read(b)),
@@ -1858,6 +1858,7 @@ def completion_readers(b, parts=None):
                ('activities2', lambda: activities2.read(b)), ('hoops', lambda: hoops.read(b)), ('vehicles', lambda: vehicles_compendium.read(b)),
                ('collectibles', lambda: collectibles.read(b)), ('missedEvents', lambda: socialposts.read(b)), ('storyFixes', lambda: storyfixes.read(b)),
                ('hideoutWatches', lambda: hideoutwatches.read(b)), ('heistPrep', lambda: heistprep.read(b)),
+               ('houseRepairs', lambda: houserepairs.read(b)),
                ('cheats', lambda: challenges.read_cheats(b)),
                ('sidemissions', lambda: sidemissions.read(b))]
     readers.append(('checklist', lambda: checklist.read(b, parts=parts)))
@@ -1984,6 +1985,11 @@ def slot_items(slot):
         try:
             import outfits
             out['outfits'], out['errors'] = outfits.read(b), {}
+            try:
+                out['trunkOutfits'] = outfits.trunk_assignments(b)
+            except Exception as te:
+                out['trunkOutfits'] = None
+                out['errors']['trunkOutfits'] = repr(te)[:200]
         except Exception as e:                  # a save this can't read leaves the rest of the section working
             out['outfits'], out['errors'] = None, {'outfits': repr(e)[:200]}
         try:                                    # an inventory that breaks a rule: what is wrong and what can be repaired
@@ -3148,18 +3154,21 @@ def patch_prepare(slot_file, edits):
     return {'slot': slot, 'mod': mod, 'edits': edits, 'plog': plog, 'dated': dated}
 
 
-def date_edited(mod, name):
+def date_edited(mod, name, source_chives=None):
     """1.52.0: an edited save sent back to the PS5 dated now (encsave.newer_chives on mod/chives.dat, the template whose
-    header the encrypt copies: title, slot, time). Until 1.52.0 a send-back kept the time of the save it was made from, so
-    the game took the edited save as older than any save it wrote after it: Continue loaded a newer, unedited save, and
-    the game's next autosave went over an edited Autosave (presidentsdaughter, scaryie and others on 1.51.0: "changes
-    aren't appearing", outfits and piercing removal). The encrypted-file export (encsave.build_workspace) and the
-    VIctory export (platforms.newest) date an edited save the same way. Only the container's time and header checksum
-    change; a chives.dat without a container that checks out is left as it is, and said in the log. Returns the new
-    time, or None."""
+    header the encrypt copies: title, slot, time). When `source_chives` bytes are provided (Save Garage #661: moving
+    a save into another slot), its title, list param and percent are carried into mod/chives.dat (and param.sfo if
+    present) while preserving the target slot name, autosave flag, index and ACCOUNT_ID. Returns the new time, or None."""
     path = mod / 'chives.dat'
     try:
-        out, when = encsave.newer_chives(path.read_bytes())
+        raw = path.read_bytes()
+        if source_chives is not None:
+            raw, meta = encsave.carry_chives_meta(raw, source_chives)
+            sfo_path = mod / 'sce_sys' / 'param.sfo'
+            if sfo_path.is_file():
+                sfo_path.write_bytes(encsave.with_sfo_meta(
+                    sfo_path.read_bytes(), title=meta['title'], list_param=meta['listParam']))
+        out, when = encsave.newer_chives(raw)
     except (OSError, encsave.EncSaveError) as e:
         log('Could not date the edited save %s now (%s); it keeps the time of the save it came from.'
             % (name, getattr(e, 'detail', None) or type(e).__name__))

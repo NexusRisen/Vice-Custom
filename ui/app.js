@@ -3784,6 +3784,7 @@
                            ...(consCount(d.consumables) ? {consumables: JSON.parse(JSON.stringify(d.consumables))} : {}),
                            ...(consCount(d.missingAmmo) ? {missingAmmo: JSON.parse(JSON.stringify(d.missingAmmo))} : {}),
                            ...(ofCount(d.outfits) ? {outfits: ofEdit(d.outfits)} : {}),
+                           ...(d.clearTrunkOutfits ? {clearTrunkOutfits: d.clearTrunkOutfits} : {}),
                            ...(eqCount(d.equip) ? {equip: JSON.parse(JSON.stringify(d.equip))} : {}),
                            ...(oeCount(d.outfitEditor) ? {outfitEditor: oeEdit(d.outfitEditor)} : {})});
   // the Completion parts the 100% checklist counts, one change each
@@ -3855,7 +3856,7 @@
   const editCount = (d, file) => Object.keys(d.money).length + Object.keys(d.ammo).length + Object.keys(d.stats).length + worldCount(d.world)
                          + Object.keys(d.raw || {}).length + compCount(d.completion, file) + gunCount(d.guns) + wdCount(d.items) + rmCount(d.removeItems) + rcCount(d.removeClothes) + (d.fixVariants ? 1 : 0) + gtCount(d.giveTools) + gaCount(d.garage)
                          + shCount(d.storyHair) + ttCount(d.tattoos) + bbCount(d.barber) + clCount(d.charLooks) + ndCount(d.npcDress) + nwCount(d.npcWear) + ecCount(d.eyeColour) + msCount(d.magazineStyles) + fiCount(d.fixInventory)
-                         + consCount(d.consumables) + consCount(d.missingAmmo) + ofCount(d.outfits) + eqCount(d.equip) + oeCount(d.outfitEditor);
+                         + consCount(d.consumables) + consCount(d.missingAmmo) + ofCount(d.outfits) + (d.clearTrunkOutfits ? 1 : 0) + eqCount(d.equip) + oeCount(d.outfitEditor);
   const stable = v => v && typeof v === 'object' && !Array.isArray(v) ? `{${Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + stable(v[k])).join(',')}}` : JSON.stringify(v);
   const worldKey = w => stable(w || {});
   const mapListKey = m => Object.fromEntries(Object.entries(m || {}).filter(([, v]) => Array.isArray(v) && v.length).map(([k, v]) => [k, [...v].sort()]));
@@ -10350,6 +10351,19 @@
         <span class="ga-bar" aria-hidden="true"><span class="${projFree === 0 ? 'is-warn' : 'is-cool'}" style="width:${pct}%"></span></span></div>
       ${c.over ? `<div class="callout of-over" role="status">All ${nf.format(c.inUse)} outfit slots are in use, but the game shows ${nf.format(lim)}, so one of these outfits may not show.</div>` : ''}
       ${ofUnknownNote(c)}
+      ${(() => {
+        const tr = S.items[s.file]?.trunkOutfits;
+        if (!tr?.supported || !tr.occupied) return '';
+        const staged = !!draftOf(s.file).clearTrunkOutfits;
+        const w = c.key || c.character || S.wd?.who || 'lucia';
+        const bc = tr.byCharacter?.[w];
+        const cnt = bc?.occupied > 0 ? bc.occupied : tr.occupied;
+        const target = bc?.occupied > 0 ? w : 'all';
+        return `<div class="callout of-trunk-fix${staged ? ' is-on' : ''}" role="status">
+          <p><strong>${nf.format(cnt)} vehicle trunk outfit slot${cnt === 1 ? '' : 's'} occupied</strong> (${nf.format(tr.occupied)} total in save). If your trunk shows occupied slots you cannot remove in game, clear them back to 0 without touching your 10 saved wardrobe outfits.</p>
+          <button type="button" class="btn small${staged ? ' danger' : ''}" data-act="of-clear-trunk" data-who="${esc(target)}">${staged ? 'Undo clear trunk slots' : `Clear ${target === 'all' ? 'all' : (target === 'lucia' ? 'Lucia’s' : 'Jason’s')} trunk outfit slots`}</button>
+        </div>`;
+      })()}
       ${c.leftovers ? `<p class="note of-leftovers">${c.leftovers === 1 ? 'One outfit slot holds a name but no garments: the game emptied it and doesn’t list it.'
         : esc(`${nf.format(c.leftovers)} outfit slots hold a name but no garments: the game emptied them and doesn’t list them.`)} Vice Custom counts these as empty and may put an outfit there (not tested on a PS5 yet).</p>` : ''}
       ${viewBar}
@@ -10497,6 +10511,20 @@
   // Adding picks the outfits listed first, as many as there are empty slots, and keeps any clears/replaces already chosen;
   // Clear picks drops that character's picks and replaces, and keeps the slots removed under Your outfit slots
   async function onOutfits(a, b) {
+    if (a === 'of-clear-trunk') {
+      const s = slotOf(S.slot);
+      if (!s) return;
+      const d = draftOf(s.file), w = b.dataset.who || 'all';
+      if (d.clearTrunkOutfits) {
+        delete d.clearTrunkOutfits;
+        toast('Trunk outfit slot clear undone.');
+      } else {
+        d.clearTrunkOutfits = (w === 'lucia' || w === 'jason') ? w : true;
+        toast('Trunk outfit slots will be cleared when you save.', 'ok');
+      }
+      wdRender(true);
+      return;
+    }
     if (a === 'of-preview') {
       const id = b.dataset.id;
       if (!id) return;
@@ -17599,6 +17627,15 @@
         ${cp3Fold('compWatches', S.keep.compWatches ?? (hw?.offered || hwKeys), 'Gang hideout watches', !hw || hw.problem ? '' : hw.offered || hwKeys ? 'A repair is offered for this save' : 'No repair needed for this save', `${hideoutWatches(s)}`, hwPick)}
         ${C.collectibles ? cp3Fold('compCollExp', S.keep.compCollExp ?? cePick, 'Card sets and Wyman’s shells', ceOk ? 'An undo is offered for this save' : '', collectibleExperiments(s), cePick) : ''}
         ${cp3Fold('compHeists', S.keep.compHeists ?? hpOk, 'Heist prep', !hp || hp.problem ? '' : hpOk ? 'Cell towers can be added in this save' : 'Read only for this save', heistPrep(s), !!d.heistPrep?.towers)}
+        ${(() => {
+          const hr = C.houseRepairs;
+          if (!hr?.supported) return '';
+          const bag = hr.punchingBag?.installed === true ? 'Installed' : hr.punchingBag?.installed === false ? 'Not hung yet' : 'Unknown';
+          const snk = hr.snake ? (hr.snake.isBlocked ? `Cooldown (${nf.format(Math.ceil((hr.snake.timeLeftMs || 0) / 60000))} min left)` : 'Ready to feed') : 'Not recorded';
+          const body = `<div class="group"><ul class="cp3-list">${hr.repairs.map(r => `<li><span class="nm">${esc(r.label)}</span> <span class="badge ${r.completed ? 'ok' : ''}">${r.completed ? 'Done' : 'Not done'}</span></li>`).join('')}</ul>
+            <p class="note">Punching bag: <strong>${esc(bag)}</strong> · Dolores the snake: <strong>${esc(snk)}</strong> · Task ID <code>${esc(hr.taskId)}</code> (read-only)</p></div>`;
+          return cp3Fold('compHouseRepairs', S.keep.compHouseRepairs ?? false, 'Jason’s house repairs (Key Lento)', `${nf.format(hr.completed)} / ${nf.format(hr.total)} done`, body, false);
+        })()}
         </div></section>`;
   }
 
@@ -20046,7 +20083,7 @@
     const n = {money: Object.keys(d.money).length, ammo: Object.keys(d.ammo).length + gunCount(d.guns) + consCount(d.missingAmmo) + consCount(d.consumables), consumables: consCount(d.consumables), stats: 0, all: 0};
     const feat = new Set((S.detail[S.slot]?.featured || []).flatMap(f => f.entries.map(e => `${e.group}:${e.row}`)));
     const stunt = S.stuntKeys[S.slot] || new Set();
-    n.completion = compCount(d.completion, S.slot); n.world = worldCount(d.world) - (d.world?.teleport ? 1 : 0) - (d.world?.npcswap ? 1 : 0); n.teleport = d.world?.teleport ? 1 : 0; n.data = Object.keys(d.raw || {}).length; n.wardrobe = wdCount(d.items) + rmCount(d.removeItems) + rcCount(d.removeClothes) + ofCount(d.outfits) + eqCount(d.equip) + oeCount(d.outfitEditor) + (d.fixVariants ? 1 : 0) + gtCount(d.giveTools) + fiCount(d.fixInventory); n.garage = gaCount(d.garage);
+    n.completion = compCount(d.completion, S.slot); n.world = worldCount(d.world) - (d.world?.teleport ? 1 : 0) - (d.world?.npcswap ? 1 : 0); n.teleport = d.world?.teleport ? 1 : 0; n.data = Object.keys(d.raw || {}).length; n.wardrobe = wdCount(d.items) + rmCount(d.removeItems) + rcCount(d.removeClothes) + ofCount(d.outfits) + (d.clearTrunkOutfits ? 1 : 0) + eqCount(d.equip) + oeCount(d.outfitEditor) + (d.fixVariants ? 1 : 0) + gtCount(d.giveTools) + fiCount(d.fixInventory); n.garage = gaCount(d.garage);
     n.wardrobe += shCount(d.storyHair) + ttCount(d.tattoos) + bbCount(d.barber) + clCount(d.charLooks) + ndCount(d.npcDress) + nwCount(d.npcWear) + ecCount(d.eyeColour) + msCount(d.magazineStyles) + (d.world?.npcswap ? 1 : 0);   // storyhair, tattoos, barber, NPC Swap, NPC dress/wear, eye colour, magazine styles
     n['world-lucia'] = worldWho(d.world, 'lucia'); n['world-jason'] = worldWho(d.world, 'jason');   // the Lucia and Jason columns (1.53.0)
     for (const k of Object.keys(d.stats)) n[stunt.has(k) ? 'completion' : feat.has(k) ? 'stats' : 'all']++;

@@ -241,6 +241,85 @@ def newer_chives(chives, now=None):
     return bytes(out), when
 
 
+# ---------------------------------------------------------------- carrying slot metadata on move (Save Garage #661)
+_AUTOSAVE_PREFIX = '(Autosave) '
+_TITLE_LEN = xboxsave.OFF_SLOT - xboxsave.OFF_TITLE  # 0x100 bytes (128 UTF-16LE code units)
+
+
+def _strip_autosave_prefix(title, src_autosave, dst_autosave):
+    """Drop the '(Autosave) ' prefix when an autosave's title moves into a manual slot."""
+    if src_autosave and not dst_autosave and title.startswith(_AUTOSAVE_PREFIX):
+        return title[len(_AUTOSAVE_PREFIX):]
+    return title
+
+
+def carry_header_meta(target_asav, source_asav, now=None):
+    """Return (new_target_asav, meta) with source_asav's title (0x28), list param (0x154) and percent (0x158) written
+    into target_asav while keeping target_asav's slot name (0x128), autosave flag (0x150) and slot index (0x15C).
+    When an autosave moves into a manual slot, the leading '(Autosave) ' prefix is stripped from the title.
+    The header checksum (0x160) is recomputed and verified; optional `now` also advances the timestamp (0x20)."""
+    try:
+        dst = xboxsave.parse_header(target_asav)
+        src = xboxsave.parse_header(source_asav)
+    except xboxsave.XboxSaveError as e:
+        raise EncSaveError('enc_bad_template', e.detail) from None
+    if not dst.checksum_ok or not src.checksum_ok:
+        raise EncSaveError('enc_bad_checksum', 'the header checksum of the save does not match')
+    title = _strip_autosave_prefix(src.title, src.autosave, dst.autosave)
+    encoded_title = title.encode('utf-16-le')[:_TITLE_LEN - 2]
+    b = bytearray(target_asav)
+    b[xboxsave.OFF_TITLE:xboxsave.OFF_SLOT] = encoded_title.ljust(_TITLE_LEN, b'\0')
+    b[xboxsave.OFF_LIST:xboxsave.OFF_LIST + 4] = source_asav[xboxsave.OFF_LIST:xboxsave.OFF_LIST + 4]
+    b[xboxsave.OFF_PERCENT:xboxsave.OFF_PERCENT + 4] = source_asav[xboxsave.OFF_PERCENT:xboxsave.OFF_PERCENT + 4]
+    if now is not None:
+        when = max(int(now), dst.time + 1)
+        struct.pack_into('<Q', b, xboxsave.OFF_TIME, when)
+    struct.pack_into('<I', b, xboxsave.OFF_CHECKSUM, xboxsave.header_checksum(bytes(b)))
+    back = xboxsave.parse_header(bytes(b))
+    if not back.checksum_ok or back.slot != dst.slot or back.autosave != dst.autosave or back.index != dst.index:
+        raise EncSaveError('enc_bad_checksum', 'the updated header does not check out')
+    list_param = struct.unpack_from('<I', b, xboxsave.OFF_LIST)[0]
+    return bytes(b), {'title': back.title, 'listParam': list_param, 'percent': back.percent}
+
+
+def carry_chives_meta(target_chives, source_chives, now=None):
+    """Same as carry_header_meta, operating on SLAYER1-wrapped chives.dat files. Returns (new_chives, meta)."""
+    dst_where = _slayer_asav(target_chives)
+    src_where = _slayer_asav(source_chives)
+    if dst_where is None or dst_where[1] < xboxsave.HDR:
+        raise EncSaveError('enc_no_template', 'target chives.dat holds no save container')
+    if src_where is None or src_where[1] < xboxsave.HDR:
+        raise EncSaveError('enc_no_template', 'source chives.dat holds no save container')
+    ds = dst_where[0]
+    ss = src_where[0]
+    head, meta = carry_header_meta(target_chives[ds:ds + xboxsave.HDR], source_chives[ss:ss + xboxsave.HDR], now=now)
+    out = bytearray(target_chives)
+    out[ds:ds + xboxsave.HDR] = head
+    return bytes(out), meta
+
+
+def with_sfo_meta(sfo, title=None, list_param=None):
+    """Return param.sfo with SUBTITLE and/or SAVEDATA_LIST_PARAM updated in place (same byte length, ACCOUNT_ID untouched).
+    Raises EncSaveError('enc_bad_sfo') if param.sfo cannot be parsed."""
+    entries = _sfo_entries(sfo)
+    out = bytearray(sfo)
+    for i, (key, fmt, ln, at) in enumerate(entries):
+        if key == 'SUBTITLE' and title is not None and fmt == SFO_UTF8:
+            # Read max length from index table entry (offset 20 + 16*i + 8)
+            max_ln = struct.unpack_from('<I', sfo, 20 + 16 * i + 8)[0]
+            enc = title.encode('utf-8')[:max(0, max_ln - 1)] + b'\0'
+            out[at:at + max_ln] = enc.ljust(max_ln, b'\0')
+            struct.pack_into('<I', out, 20 + 16 * i + 4, len(enc))
+        elif key == 'SAVEDATA_LIST_PARAM' and list_param is not None and fmt != SFO_UTF8 and ln == 4:
+            if isinstance(list_param, (bytes, bytearray)):
+                if len(list_param) != 4:
+                    raise EncSaveError('enc_bad_sfo', 'SAVEDATA_LIST_PARAM must be 4 bytes')
+                out[at:at + 4] = bytes(list_param)
+            else:
+                struct.pack_into('<I', out, at, int(list_param) & 0xffffffff)
+    return bytes(out)
+
+
 # ---------------------------------------------------------------- room for the re-pack (cloud download, CE-100028-1)
 # GarlicSaves packs the edited JSAV back into the save file of the template in chives.dat. Every re-encrypted manual
 # save seen on the owner's PS5 (Nov-Dec 2026) follows one rule: when the packed container fits the template's file it is

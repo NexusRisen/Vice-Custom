@@ -847,3 +847,140 @@ def apply(b, choice):
                         **({'bytes': len(t2) - len(t)} if first else {})})
             first = False
     return out, log + log_kept
+
+
+# ---------------------------------------------------------------- vehicle trunk outfit assignments (Save Garage #645 / #643)
+# Controlled A->B->C->D->E console comparisons identified ScriptOutfits (0xe20d2759) as holding vehicle trunk outfit
+# assignments under $0x24d043f2 -> $0xe20d2759 -> $0x45a134ec -> $0x49c1a68a.
+# Each record has:
+#   $0x3e226822  character identifier (player_jason / player_lucia)
+#   $0x91e5dfe8  assignment category
+#   $0x063fa3f2  outfit assignment reference (0 = empty, non-zero = assigned)
+# Clearing non-zero references back to 0 restores a stuck trunk counter (e.g. 2/5 invisible slots -> 0/5) without
+# touching the 10 saved wardrobe outfits in PlayerAppearance.
+TRUNK_SEC = 0xe20d2759
+TRUNK_PATH = (fl.CODE, fl.key(TRUNK_SEC), '$0x45a134ec', '$0x49c1a68a')
+K_TRUNK_CHAR = '$0x3e226822'
+K_TRUNK_CAT = '$0x91e5dfe8'
+K_TRUNK_REF = '$0x063fa3f2'
+_TRUNK_CHAR_MAP = {h: who for who, h in ENTRIES}
+
+
+def _trunk_val(raw):
+    """Parse an int or {'$data': '0x...'} field value to (int_value, is_zero, zero_bytes)."""
+    s = raw.strip()
+    if s.startswith(b'{'):
+        m = re.fullmatch(rb'\{"\$data":"0x([0-9a-fA-F]+)"\}', s)
+        if not m:
+            return None, False, None
+        val = int(m.group(1), 16)
+        width = len(m.group(1))
+        return val, val == 0, b'{"$data":"0x' + (b'0' * width) + b'"}'
+    if re.fullmatch(rb'-?\d+', s):
+        val = int(s)
+        return val, val == 0, b'0'
+    if re.fullmatch(rb'"0x[0-9a-fA-F]+"', s):
+        val = int(s[3:-1], 16)
+        width = len(s) - 4
+        return val, val == 0, b'"0x' + (b'0' * width) + b'"'
+    return None, False, None
+
+
+def _trunk_records(t):
+    """Return list of dicts for $0x49c1a68a records in ScriptOutfits text t, or None if layout doesn't match."""
+    try:
+        arr_start, _ = fl.walk(t, *TRUNK_PATH)
+        elems = fl.elements(t, arr_start)
+    except (fl.FeatureError, ValueError, IndexError, KeyError, TypeError):
+        return None
+    recs = []
+    for idx, (ra, rz) in enumerate(elems):
+        try:
+            mem = fl.members(t, ra)
+        except (fl.FeatureError, ValueError, IndexError, TypeError):
+            return None
+        fields = {k: (va, vz) for k, va, vz in mem}
+        if K_TRUNK_CHAR not in fields or K_TRUNK_CAT not in fields or K_TRUNK_REF not in fields:
+            continue
+        c_val, _, _ = _trunk_val(t[fields[K_TRUNK_CHAR][0]:fields[K_TRUNK_CHAR][1]])
+        cat_val, _, _ = _trunk_val(t[fields[K_TRUNK_CAT][0]:fields[K_TRUNK_CAT][1]])
+        r_va, r_vz = fields[K_TRUNK_REF]
+        r_val, r_zero, r_zero_bytes = _trunk_val(t[r_va:r_vz])
+        if r_zero_bytes is None:
+            continue
+        who = _TRUNK_CHAR_MAP.get(c_val & 0xffffffff) if isinstance(c_val, int) else None
+        recs.append({
+            'index': idx,
+            'character': who,
+            'charRaw': c_val,
+            'category': cat_val,
+            'ref': r_val,
+            'occupied': not r_zero,
+            'span': (r_va, r_vz),
+            'zeroBytes': r_zero_bytes,
+        })
+    return recs
+
+
+def trunk_assignments(b):
+    """Read-only summary of ScriptOutfits (0xe20d2759) vehicle trunk outfit assignments for a save."""
+    s = fl.Save(b)
+    if TRUNK_SEC not in s.sections:
+        return {'supported': False, 'section': '%08x' % TRUNK_SEC, 'total': 0, 'occupied': 0, 'slots': [],
+                'byCharacter': {}}
+    recs = _trunk_records(s.text(TRUNK_SEC))
+    if recs is None:
+        return {'supported': False, 'section': '%08x' % TRUNK_SEC, 'total': 0, 'occupied': 0, 'slots': [],
+                'byCharacter': {}}
+    by_char = {}
+    for w, _ in ENTRIES:
+        wr = [r for r in recs if r['character'] == w]
+        by_char[w] = {'total': len(wr), 'occupied': sum(1 for r in wr if r['occupied'])}
+    return {
+        'supported': True,
+        'section': '%08x' % TRUNK_SEC,
+        'total': len(recs),
+        'occupied': sum(1 for r in recs if r['occupied']),
+        'slots': [{'index': r['index'], 'character': r['character'], 'category': r['category'],
+                   'ref': r['ref'], 'occupied': r['occupied']} for r in recs],
+        'byCharacter': by_char,
+    }
+
+
+def clear_trunk_assignments(b, who=None):
+    """Clear occupied vehicle trunk outfit assignments ($0x063fa3f2 -> 0) in ScriptOutfits (0xe20d2759).
+    If who is 'lucia' or 'jason', only that character's records are cleared; if None, all occupied records are cleared.
+    Saved wardrobe outfits in PlayerAppearance are never modified. Returns (new_bytes, log)."""
+    if who is not None and who not in ('lucia', 'jason'):
+        raise fl.FeatureError('bad_request', who)
+    s = fl.Save(b)
+    if TRUNK_SEC not in s.sections:
+        return b, []
+    t = s.text(TRUNK_SEC)
+    recs = _trunk_records(t)
+    if recs is None:
+        raise fl.FeatureError('outfits_layout', 'ScriptOutfits ($0xe20d2759) layout not recognized')
+    targets = [r for r in recs if r['occupied'] and (who is None or r['character'] == who)]
+    if not targets:
+        return b, []
+    t2 = t
+    for r in sorted(targets, key=lambda x: -x['span'][0]):
+        a, z = r['span']
+        t2 = t2[:a] + r['zeroBytes'] + t2[z:]
+    # Re-parse and verify only the targeted assignment references became zero.
+    recs2 = _trunk_records(t2)
+    if recs2 is None or len(recs2) != len(recs):
+        raise fl.FeatureError('verify_failed')
+    target_idx = {r['index'] for r in targets}
+    for old, new in zip(recs, recs2):
+        if old['index'] in target_idx:
+            if new['occupied']:
+                raise fl.FeatureError('verify_failed')
+        elif old['ref'] != new['ref']:
+            raise fl.FeatureError('verify_failed')
+    s.set_text(TRUNK_SEC, t2)
+    out = s.build()
+    label = ('Trunk outfit assignments cleared (%s)' % NAME[who]) if who else 'Trunk outfit assignments cleared'
+    return out, [{'what': 'trunkOutfits', 'label': label, 'from': len(targets), 'to': 0,
+                  **({'character': who} if who else {}),
+                  'clearedIndices': [r['index'] for r in targets], 'bytes': len(t2) - len(t)}]

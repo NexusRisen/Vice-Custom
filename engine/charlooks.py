@@ -2029,7 +2029,17 @@ def extras(t, who, choice):
             if len(entries) < CACHE_N:
                 why = 'short'
             else:
-                got = cache_for(blank, drawn + looked, who, arg[0] if kind == 'preset' else None)
+                # Save Garage #550 (confirmed on PS5): when 'body' is omitted from an NPC swap (e.g. Face + Hair
+                # over an existing look), keep any hands/feet body-skin render-cache entries already in the cache
+                # so the body skin doesn't revert to the player's own tone while the head changes.
+                keep_body_cache = []
+                if kind == 'preset' and 'body' not in arg[1]:
+                    have_c = {k for k, _ in drawn} | {k for k, _ in looked}
+                    for cid in ours:
+                        if cid in ALL_CACHE and ROLES.get(cid) in ('hands', 'feet') and cid not in have_c:
+                            keep_body_cache.append((cid, BASE))
+                            have_c.add(cid)
+                got = cache_for(blank, drawn + looked + keep_body_cache, who, arg[0] if kind == 'preset' else None)
                 if not any(k in ALL_CACHE for k in ours):                # first write: the way back must be exact
                     if cache_for(got, [x for x in new if x[0] not in ALL_CACHE], who) != entries:
                         why = 'layout'
