@@ -69,8 +69,18 @@ def is_virtual_adapter(name):
     return low.startswith(_VIRTUAL_ADAPTER_PREFIXES) or any(word in low for word in _VIRTUAL_ADAPTER_WORDS)
 
 
+def _advertisable(ip):
+    """Whether an IPv4 address can be given to the PS5 to connect back to: a real LAN address, not loopback (127.x),
+    link-local/APIPA (169.254.x), the unspecified 0.0.0.0, a multicast or a reserved one."""
+    try:
+        addr = ipaddress.IPv4Address(ip)
+    except (ipaddress.AddressValueError, ValueError):
+        return False
+    return not (addr.is_loopback or addr.is_link_local or addr.is_unspecified or addr.is_multicast or addr.is_reserved)
+
+
 def local_candidates():
-    """[(adapter name, IPv4 address, netmask)] this computer has, loopback left out; [] when interfaces can't be read."""
+    """[(adapter name, IPv4 address, netmask)] this computer has, loopback and link-local left out; [] when interfaces can't be read."""
     try:
         if os.environ.get("SAVEGARAGE_NETIFS") == "1" or sys.platform in ("android", "ios"):
             import netifs
@@ -83,17 +93,23 @@ def local_candidates():
     found = []
     for name, rows in groups.items():
         for a in rows:
-            if a.family == socket.AF_INET and a.address and not a.address.startswith("127."):
+            if a.family == socket.AF_INET and a.address and _advertisable(a.address):
                 found.append((name, a.address, a.netmask))
     return found
 
 
 def choose_bind_ip(candidates, ps5_ip, routed_ip):
-    """Pick the local IPv4 address to advertise to the PS5 for its connect-back, avoiding virtual adapters (WSL/VMware)."""
+    """Pick the local IPv4 address to advertise to the PS5 for its connect-back, avoiding virtual adapters (WSL/VMware)
+    and never advertising a loopback or link-local (169.254.x) address to a PS5 on a real LAN."""
     try:
         console = ipaddress.IPv4Address(ps5_ip)
     except (ipaddress.AddressValueError, ValueError):
         console = None
+    real_console = _advertisable(ps5_ip)
+    if routed_ip and real_console and not _advertisable(routed_ip):
+        routed_ip = None
+    if real_console:
+        candidates = [row for row in candidates if _advertisable(row[1])]
     on_subnet = []
     if console is not None:
         for name, ip, mask in candidates:
@@ -146,7 +162,7 @@ def _recv_discovery(sock, default_ip, pinned):
             for lvl, ctype, cdata in anc:
                 if lvl == socket.IPPROTO_IP and ctype == socket.IP_PKTINFO and len(cdata) >= 12:
                     dst = socket.inet_ntoa(cdata[8:12])
-                    if dst and not dst.startswith(("0.", "127.", "255.")):
+                    if dst and _advertisable(dst):
                         return pkt, addr, dst
         return pkt, addr, default_ip
     pkt, addr = sock.recvfrom(4096)

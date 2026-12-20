@@ -52,8 +52,8 @@ ITEM_LIMIT, ITEM_MAX = money.ITEM_LIMIT, money.ITEM_MAX
 
 # The ten ordinary ammo types with known full loads, in savedit.AMMO_TYPES order.
 STANDARD = tuple(t for t in savedit.AMMO_TYPES if t in savedit.AMMO_FULL)
-# 1.55.0: special types and the rounds each is added with (WHAT IS OFFERED); their full loads aren't known
-SPECIAL = {'launched_grenade': 12, 'special_flare': 5, 'special_stun': 12, 'launched_rpg': 5, 'speargun': 10}
+# Special ammo types and the PS5-verified pouch cap each is added with
+SPECIAL = {'launched_grenade': 12, 'special_flare': 6, 'special_stun': 12, 'launched_rpg': 5, 'speargun': 10}
 AMOUNT = dict({t: savedit.AMMO_FULL[t] for t in STANDARD}, **SPECIAL)
 ORDER = [savedit.AMMO_HASH[t] for t in STANDARD + tuple(SPECIAL)]
 BY_HASH = {savedit.AMMO_HASH[t]: t for t in AMOUNT}

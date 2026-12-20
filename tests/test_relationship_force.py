@@ -93,6 +93,21 @@ class RelationshipForce(unittest.TestCase):
             player.apply(save_bytes(), {'relationshipForce': 1})
         self.assertEqual(str(e.exception), 'bad_request')
 
+    def test_force_keeps_endgame_lock_when_already_maxed(self):
+        # Endgame save already at cap (100/100) and top level (4/4) with story lock: keep locked=True so it won't decay
+        b = save_bytes(value=100, cap=100, level=player.REL_FORCE_LEVEL, locked=True, disabled=False)
+        out, log = player.apply(b, {'relationshipForce': True})
+        self.assertEqual(log, [])
+        self.assertEqual(out, b)
+        R = player.read(out)['relationship']
+        self.assertEqual((R['value'], R['level'], R['locked'], R['disabled']), (100, player.REL_FORCE_LEVEL, True, False))
+        # Disabled even at max value/level still clears disabled
+        out_dis, log_dis = player.apply(save_bytes(value=100, cap=100, level=player.REL_FORCE_LEVEL, locked=True, disabled=True),
+                                        {'relationshipForce': True})
+        self.assertTrue(log_dis)
+        R2 = player.read(out_dis)['relationship']
+        self.assertEqual((R2['locked'], R2['disabled']), (False, False))
+
 
 if __name__ == '__main__':
     unittest.main()

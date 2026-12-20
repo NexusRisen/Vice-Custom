@@ -2090,9 +2090,15 @@ class FailoverGarlic:
                         raise failure(r)
                 now = time.monotonic()
                 backup, primary = runners.get('backup'), runners.get('primary')
+                # A backup hedge that finished busy (e.g. backup-first ended busy before GarlicSaves started) must not
+                # strand the save on GarlicSaves alone: once the early-hold cooldown passes, re-try the backup while
+                # GarlicSaves is still waiting/rate-limited.
+                backup_retry = (backup is not None and backup.outcome is not None
+                                and backup.early and isinstance(backup.outcome[1], self.RETRYABLE)
+                                and backup.checked is None and race['tries'] < self.BACKUP_TRIES)
                 if primary is None and now - t0 >= self.PRIMARY_DELAY:
                     start_primary()             # the backup is slow too: GarlicSaves gets the job as well
-                elif backup is None and primary is not None and primary.outcome is None and self._early_ok():
+                elif (backup is None or backup_retry) and primary is not None and primary.outcome is None and self._early_ok():
                     reason = hedge_reason(now, t0)
                     if reason is not None and gate(False):
                         start_backup(reason, early=True)

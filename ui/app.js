@@ -4014,14 +4014,14 @@
   function panelMoney(s) {
     const items = (s.items || []).filter(x => x.kind !== 'other');
     const name = x => ({bank: 'BuckMe Checking', pending: 'BuckMe Pending Deposits', savings: 'Family Savings', stash: 'Safehouse Bed Stash', cash: (x.inv === 0 ? 'Lucia' : 'Jason') + '’s Wallet'})[x.kind];
-    const subTag = x => ({bank: 'Shared checking account', pending: 'Queued incoming payouts', savings: 'Interest savings account', stash: `${nf.format(x.boxes || 10)} safehouse stash spots`, cash: 'Pocket cash'})[x.kind] || '';
+    const subTag = x => ({bank: 'Shared checking account', pending: 'Queued incoming payouts', savings: 'Interest savings account', stash: 'Safehouse bed stash', cash: 'Pocket cash'})[x.kind] || '';
     // a bank already past its own boxes (versions 1.26 to 1.30 put the rest in extra stacks); stuck money has its own fix
     const over = x => x.kind === 'bank' && !(x.stuck > 0) && x.value > x.max;
     // Family Savings boxes an older version put under the bank raise BuckMe's limit even when empty (issue #19)
     const extra = x => x.kind === 'bank' && x.foreignBoxes > 0;
     const help = x => ({savings: `Safe limit up to $${nf.format(x.max)}.`,
                         pending: `Up to $${nf.format(x.max)} split into $${nf.format(x.chunkSize || 0)} ledger chunks that pay out automatically as checking room opens up. Tested on PS5.`,
-                        stash: `Cash stashed under the bed across ${nf.format(x.boxes || 10)} boxes (up to $${nf.format(x.max)}). Not tested on PS5 yet.`,
+                        stash: `Cash stashed under the bed at the safehouse (up to $${nf.format(x.max)}). Leaves uncollected mailbox and other property cash untouched.`,
                         cash: `Wallet holds up to $${nf.format(x.max)}.`})[x.kind] || '';
     const stacksOpt = (x, key, on) => `<details class="mg3-over" data-keep="mg3Over-${x.kind}" ${on || S.keep['mg3Over-' + x.kind] ? 'open' : ''}><summary>${ic('chevron-down')}<span>Need more than $${nf.format(x.max)}?</span></summary>
       <div class="stacks-opt">
@@ -4643,7 +4643,7 @@
       return c.consumables.filter(x => (x.id in mine ? mine[x.id] : x.value) < x.max).length === 0;
     };
     const aboutFold = `<details class="wd3-fold" data-keep="mg3AboutCons" ${S.keep.mg3AboutCons ? 'open' : ''}><summary>${ic('chevron-down')}<span>How pocket consumables work</span></summary><div class="wd3-fold-body">
-            <p>Set exact pocket amounts (0 to pouch max) or hit Max for Lucia and Jason. Uses official GTA VI in-game names from catalog_sp: Zombix (health pills, 0-5), Adrenaline (orange vial, 0-3), Cigarettes (0-40), Macizo Cigar (0-3), Driip Vape (0-3), Coke Baggie (0-5), Joint (0-3), Vitality Manifestick (0-5), and Pure Manifestick (0-5).</p>
+            <p>Set exact pocket amounts (0 to pouch max) or hit Max for Lucia and Jason. Uses official GTA VI in-game names from catalog_sp: Zombix (health pills, 0-5), Adrenaline (orange vial, 0-3), Cigarettes (0-40), Macizo Cigar (0-3), Driip Vape (0-3), Coke Baggie (0-5), Joint (0-3), Vitality Manifestick (0-10), and Pure Manifestick (0-10).</p>
             <p>Adding an item a character does not carry yet takes 1 inventory slot; setting an owned item to 0 cleanly removes its pocket row. Five extra experimental pocket items from catalog_sp (Trauma Kit, First Aid Kit, Energy Bar, Veterinary Pills, Pet Snacks x10) are tucked under Experimental below and are never included in Fill all.</p>
           </div></details>`;
     const banner = embedded
@@ -12756,12 +12756,23 @@
   // only with Experimental on. Neon Tide's PS5 test of the same spec: no fuel at a gas station, no mods in a mod shop
   const GA_PSPEC_NOTE = 'The game treats it as a police vehicle: on a PS5 traffic made way for a Bison 1800 on its police spec when its siren was on. A police vehicle takes no fuel at a gas station and a mod shop won’t work on it, so switch it back before you customise it.';
   const GA_PSPEC_TESTED = 'Tested on a PS5 on a Bison 1800 (ALT-F4-sudo).';
+  const GA_SPEC_WHY = {
+    not_parked: 'Vice Custom switches the police spec on a car parked in one of your garage spots. Park it in a garage and save in the game, then you can switch it here.',
+    no_record: 'This car has no car record in the save yet. Take it out, park it in one of your garages and save in the game, then you can switch it here.',
+    shared: 'Another car shares this car’s record, so Vice Custom leaves its spec alone.',
+    layout: 'This car’s record uses a spec layout Vice Custom doesn’t rewrite directly.'};
   function gaSpecCtl(file, v) {
-    if (!v?.specEdit || !v.key) return '';
+    if (!v) return '';
+    const X = gaIndex(S.garage[file]), hasSpec = !!X.byId.get(v.model)?.policeSpec;
+    if (!v.specEdit || !v.key) {
+      if (!hasSpec || !v.specWhy || v.specWhy === 'no_police_spec') return '';
+      return `<div class="ga-mod-sec ga-spec-sec"><div class="ga-mod-sec-head"><span class="ga-mod-sec-title">Police spec for this car</span><span class="ga-mod-ro">Unavailable</span></div>
+        <p class="note">${esc(GA_SPEC_WHY[v.specWhy] || GA_SPEC_WHY.layout)}</p></div>`;
+    }
     const g = gaDraft(file), expOn = gaExpOn(file);
     const want = typeof g.specs?.[v.key] === 'boolean' ? g.specs[v.key] : !!v.policeSpec;
     const held = !want && !v.specTested && !expOn;      // switching it on needs Experimental unless a PS5 has shown it
-    return `<div class="ga-mod-sec ga-spec-sec"><div class="ga-mod-sec-head"><span class="ga-mod-sec-title">Police look for this car ${v.specTested ? '' : riskTag('experimental')}</span></div>
+    return `<div class="ga-mod-sec ga-spec-sec"><div class="ga-mod-sec-head"><span class="ga-mod-sec-title">Police spec for this car ${v.specTested ? '' : riskTag('experimental')}</span></div>
       <label class="toggle" for="ga-pspec-${esc(v.key)}"><input type="checkbox" role="switch" id="ga-pspec-${esc(v.key)}" data-ga-pspec="${esc(v.key)}" ${want ? 'checked' : ''} ${held ? 'disabled' : ''}><span class="track" aria-hidden="true"></span> Police spec</label>
       <p class="ga-mod-note">${esc(GA_PSPEC_NOTE)}</p>${v.specTested ? `<p class="ga-mod-note">${esc(GA_PSPEC_TESTED)}</p>` : ''}${held ? `<p class="ga-mod-note">${esc(T('Turn on Experimental at the top of this tab.'))}</p>` : ''}</div>`;
   }
@@ -12854,6 +12865,13 @@
       <option value="" ${a.police ? '' : 'selected'}>${esc(T('Standard'))}</option>
       <option value="police" ${a.police ? 'selected' : ''}>${esc(T('Police look'))}</option></select></label>`;
   }
+  function gaPickSpec(file, key, a, m) {
+    if (!a.police || !m?.policeSpec || a.edition || a.standout) return '';
+    const expOn = gaExpOn(file), held = !a.policeSpec && !m.policeSpecTested && !expOn;
+    const tag = m.policeSpecTested ? '' : ` ${riskTag('experimental')}`;
+    const title = held ? ` title="${esc(T('Turn on Experimental at the top of this tab.'))}"` : '';
+    return `<label class="ga-sel ga-call ga-pick-pspec" for="ga-ppspec-${a.uid}"${title}><input type="checkbox" id="ga-ppspec-${a.uid}" data-ga-pick-pspec="${esc(key)}"${a.policeSpec ? ' checked' : ''}${held ? ' disabled' : ''}><span>Also on the police spec${tag}</span></label>`;
+  }
   // an aircraft called with ScooterBrothers (garage.py AIRCRAFT CALLED WITH SCOOTERBROTHERS; experimental, tested on a
   // PS5 by a community tester, 1.53.0): it takes a road car's inventory slot, so the app lists and delivers it under that
   // car's name and the aircraft comes. Offered on a pick read() marks callable, with Experimental on: since 1.53.1 every
@@ -12911,7 +12929,7 @@
       const pickOwner = expOn && !a.edition ? `<label class="ga-sel" for="ga-pown-${a.uid}"><span>Registered to</span><select id="ga-pown-${a.uid}" data-ga-pick-owner="${esc(key)}"><option value=""${!a.owner ? ' selected' : ''}>Shared</option><option value="jason"${a.owner === 'jason' ? ' selected' : ''}>Jason</option><option value="lucia"${a.owner === 'lucia' ? ' selected' : ''}>Lucia</option></select></label>` : '';
       const call = so?.called ? gaCallSlotOnly(X, key, a) : gaCallOk(expOn, a, m, so) ? gaCallSelect(X, key, a) : '';
       return `<li>${gaPic(gaPickModel(m, a), 'ga-thumb', so?.look || so?.game || so?.called || so?.mission ? null : so)}<span class="ga-pick-nm"><span class="nm" data-no-i18n>${esc((so ? so.name : pv ? pv.label : a.police && m ? `Police ${m.label || m.name}` : m?.label || a.model) + (a.policeSpec ? ' (police spec)' : ''))}</span>${so && m ? `<span class="sub" data-no-i18n>${esc(m.label || m.name)}</span>` : m ? `<span class="sub">${esc(gaClass(m.class))}</span>` : ''}</span>
-        <span class="ga-pick-ctl">${gaSpotSelect(s.file, plan, key, a)}${pickOwner}${so || a.policeSpec ? '' : gaLookSelect(s.file, key, a, m)}${a.police || so || a.slotModel || a.policeSpec ? '' : gaRecordSelect(key, a, m)}${call}${gaPickPlate(key, a, so?.plate || GA_DONOR)}
+        <span class="ga-pick-ctl">${gaSpotSelect(s.file, plan, key, a)}${pickOwner}${so || (a.policeSpec && !a.police) ? '' : gaLookSelect(s.file, key, a, m)}${gaPickSpec(s.file, key, a, m)}${a.police || so || a.slotModel || a.policeSpec ? '' : gaRecordSelect(key, a, m)}${call}${gaPickPlate(key, a, so?.plate || GA_DONOR)}
         <button class="btn small quiet" data-act="ga-remove" data-key="${esc(key)}">Remove</button></span>${a.record === 'donor' ? gaPlateErr('ga-pplate-err-' + a.uid) : ''}${so?.called ? gaStandoutNotes(X, a) : call && a.slotModel ? gaCallNotes(X, a) : ''}${a.policeSpec ? `<p class="note ga-pspec-note">${esc(GA_PSPEC_NOTE)}</p>` : ''}</li>`;
     }).join('')}</ul>${gaAddNote(picks.some(([, a]) => a.police))}`;
   }
@@ -13277,6 +13295,7 @@
   const gpRowOf = (X, look) => look.policeSpec ? X.byId.get(look.model) || null
     : X.police.find(m => m.model === look.model && (look.variant ? m.variant === look.variant : !m.variant)) || null;
   const gpLookKey = look => look.policeSpec ? look.model + ':pspec' : look.model + ':police' + (look.variant ? ':' + look.variant : '');
+  const gpAddKey = a => a.police ? a.model + ':police' + (a.variant ? ':' + a.variant : '') : a.model + ':pspec';
   const gpOwnedKeys = G => {
     const set = new Set();
     for (const v of G.vehicles || []) {
@@ -13289,7 +13308,7 @@
   function gpMissing(file, mode = 'police', grp = '') {
     const G = S.garage[file], g = gaDraft(file), X = gaIndex(G), expOn = gaExpOn(file);
     const have = gpOwnedKeys(G);
-    for (const a of Object.values(g.add)) if (!a.edition && (a.police || a.policeSpec)) have.add(gaPickKey(a));
+    for (const a of Object.values(g.add)) if (!a.edition && (a.police || a.policeSpec)) have.add(gpAddKey(a));
     return gpLooks(G).filter(x => {
       if (x.experimental && !expOn) return false;
       if (!gpRowOf(X, x)) return false;
@@ -13395,7 +13414,7 @@
     if (!P.sel || !gpLook(G, P.sel)) P.sel = looks[0].id;
     const why = gaAddBlock(s.file, plan), can = !why;
     const n = {};
-    for (const a of Object.values(g.add)) if (!a.edition && (a.police || a.policeSpec)) n[gaPickKey(a)] = (n[gaPickKey(a)] || 0) + 1;
+    for (const a of Object.values(g.add)) if (!a.edition && (a.police || a.policeSpec)) { const pk = gpAddKey(a); n[pk] = (n[pk] || 0) + 1; }
     const counts = Object.fromEntries(GP_GROUPS.map(([k]) => [k, looks.filter(x => x.group === k).length]));
     const grp = GP_GROUPS.some(([k]) => k === P.group) ? P.group : '';
     const nav = `<div class="ga-prop-filters gp-groups" role="group" aria-label="Groups">${[['', 'All', looks.length], ...GP_GROUPS.map(([k, l]) => [k, l, counts[k]])].map(([k, l, c]) => `
@@ -15178,7 +15197,13 @@
       if (a) { a.record = el.value === 'donor' ? 'donor' : 'none'; if (a.record !== 'donor') delete a.plate; }   // a car without a record has no plate
     } else if (d.gaPolice !== undefined) {
       const a = g.add[d.gaPolice];
-      if (a) { if (el.value === 'police') { a.police = true; a.record = 'donor'; } else delete a.police; }   // a police look is its record
+      if (a) { if (el.value === 'police') { a.police = true; a.record = 'donor'; } else { delete a.police; delete a.policeSpec; } }   // a police look is its record
+    } else if (d.gaPickPspec !== undefined) {        // police-look add also on the model's police spec
+      const a = g.add[d.gaPickPspec], m = a && gaIndex(G).byId.get(a.model);
+      if (a && a.police && m?.policeSpec && !a.edition && !a.standout) {
+        if (el.checked && (m.policeSpecTested || gaExpOn(s.file))) { a.policeSpec = true; a.record = 'donor'; }
+        else if (!el.checked) delete a.policeSpec;
+      }
     } else if (d.gaGive !== undefined) gaGive(s.file, d.gaGive, el.checked);
     else if (d.gaExp !== undefined) { if (el.checked) gaExpSet(true); else gaExpOff(s.file); }
     else if (d.gaTracker !== undefined) { if (el.checked) g.tracker = true; else delete g.tracker; }   // garage.py TRACKER REMOVAL
@@ -15459,6 +15484,7 @@
       const m = !a.edition && X.byId.get(a.model);
       delete a.mods; delete a.siren; delete a.owner; delete a.slotModel; delete a.armed;   // experimental: mods and liveries (garage.py MODS), the roof
       // light bar (LIGHTS AND SIREN) and the character (OWNERS)
+      if (a.police && a.policeSpec && !m?.policeSpecTested) delete a.policeSpec;   // keep the police look, drop only the untested spec
       if (a.standout || /:ambient:/.test(a.spot || '') || (m && m.tag === 'garage_unseen' && !m.special && !a.police) || gaBare(m) || gaPickExp(X, a)) delete g.add[k];
       else if (a.edition && (G.editionCars || []).find(e => e.model === a.model)?.experimental) delete g.add[k];
     }
@@ -18108,10 +18134,15 @@
     const R = P.relationship || {};
     const lvl = P.relationshipForceLevel ?? 4;
     const raiseOn = !!(S.relRaiseCap?.[S.slot] || d.relationshipRaiseCap);
-    // when the story has locked or switched the relationship off, the value can't be set, but the override can max it out
-    const canForce = (R.problem === 'relationship_locked' || R.problem === 'relationship_disabled') && R.value != null;
+    // when the story has locked or switched the relationship off, the value can't be set, but the override can max it out —
+    // except an endgame save already maxed and story-locked, which should keep its lock so it doesn't decay in free roam
+    const alreadyMaxLocked = R.problem === 'relationship_locked' && !R.disabled && R.value != null && R.cap != null && R.value >= R.cap && (R.level ?? 0) >= lvl;
+    const canForce = (R.problem === 'relationship_locked' || R.problem === 'relationship_disabled') && R.value != null && !alreadyMaxLocked;
     let help, ctl = '';
-    if (R.problem) {
+    if (alreadyMaxLocked) {
+      help = `Now ${R.value} (level ${R.level}/${lvl}). Already at the maximum and story-locked so it stays maxed during free roam.`;
+      ctl = pp3Problem(`Already maxed at ${R.value} (${lvl}/${lvl}) and story-locked.`, 'Left locked so your relationship stays at max during free roam.');
+    } else if (R.problem) {
       help = (R.value != null ? `Now ${R.value}. ` : '') + (ERR['save_' + R.problem] || ERR.save_layout_changed);
       if (canForce) {
         help += ` Vice Custom can override that and max the relationship out to ${lvl}/${lvl}. Confirmed working on a PS5: it stays unlocked until the game re-locks it (replaying the final mission locks it back in).`;

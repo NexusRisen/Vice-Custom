@@ -81,7 +81,7 @@ class Read(unittest.TestCase):
     def test_states_and_ingame_names(self):
         b = save({ZOMBIX: 2, CIGARETTES: 40, CIGAR: 9, COKE: 1}, {ADRENALINE: 3})
         r = C.read(b)
-        self.assertEqual([x['max'] for x in r['characters'][0]['consumables']], [5, 3, 40, 3, 3, 5, 3, 5, 5])
+        self.assertEqual([x['max'] for x in r['characters'][0]['consumables']], [5, 3, 40, 3, 3, 5, 3, 10, 10])
         self.assertEqual([x['label'] for x in r['characters'][0]['consumables']],
                          ['Zombix', 'Adrenaline', 'Cigarettes', 'Macizo Cigar', 'Driip Vape', 'Coke Baggie',
                           'Joint', 'Vitality Manifestick', 'Pure Manifestick'])

@@ -154,5 +154,29 @@ class PairingPersistence(unittest.TestCase):
             self.assertEqual(post('/api/pair/forget')[1]['error'], 'no_console')
 
 
+class MultiNicLinkLocalFiltering(unittest.TestCase):
+    def test_advertisable_rejects_link_local_loopback_and_multicast(self):
+        vendor_dir = Path(__file__).resolve().parents[1] / 'vendor'
+        if str(vendor_dir) not in sys.path:
+            sys.path.insert(0, str(vendor_dir))
+        from poc import dt_pair
+
+        self.assertFalse(dt_pair._advertisable('169.254.12.34'))
+        self.assertFalse(dt_pair._advertisable('127.0.0.1'))
+        self.assertFalse(dt_pair._advertisable('0.0.0.0'))
+        self.assertFalse(dt_pair._advertisable('224.0.0.1'))
+        self.assertFalse(dt_pair._advertisable('not-an-ip'))
+        self.assertTrue(dt_pair._advertisable('192.168.1.50'))
+        self.assertTrue(dt_pair._advertisable('10.0.0.42'))
+
+        cands = [('APIPA', '169.254.12.34', '255.255.0.0'), ('Wi-Fi', '192.168.1.50', '255.255.255.0')]
+        ip, _ = dt_pair.choose_bind_ip(cands, '192.168.1.10', '169.254.12.34')
+        self.assertEqual(ip, '192.168.1.50')
+        ip2, _ = dt_pair.choose_bind_ip(cands, '10.0.0.5', '169.254.12.34')
+        self.assertEqual(ip2, '192.168.1.50')
+        with self.assertRaises(OSError):
+            dt_pair.choose_bind_ip([('APIPA', '169.254.12.34', '255.255.0.0')], '192.168.1.10', '169.254.12.34')
+
+
 if __name__ == '__main__':
     unittest.main()

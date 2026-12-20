@@ -62,9 +62,12 @@ PENDING_MAX_ENTRIES = 100                               # cap on queued ledger e
 # $420,680, matching Yasmani's fence payouts). EXPERIMENTAL, not tested on a console yet.
 PENDING_SENDERS = {'anonymous': (0, 0), 'yasmani': (0x72835a4a, 0x3a44e6c8)}
 CASH_MAX = 20000
-PROPERTY_STORAGE = joaat('property_storage')            # holds the safehouse bed-stash cash boxes (10 x $20,000)
-# The box under property_storage seen holding stashed cash in game-written PS5 saves; filled first when starting empty.
-STASH_PREFERRED_BOX = 0xf03af3b9
+PROPERTY_STORAGE = joaat('property_storage')            # holds property cash boxes (safehouse bed stash + per-sender mailboxes)
+# property_jason_safehouse_cash_storage: the one safehouse bed-stash cash box under property_storage ($20,000 max).
+# The other BOX_SLOT containers under property_storage are per-sender mailboxes and other property cash stores;
+# editing them overwrites uncollected mailbox payouts (issue #619).
+SAFEHOUSE_BOX = 0xf03af3b9
+STASH_PREFERRED_BOX = SAFEHOUSE_BOX                     # compatibility alias
 # The three large boxes (box item, money slot, capacity): Family Savings' third to fifth boxes, one numbered family with
 # its first two. Under checking they show in the BuckMe app but the game does not spend from them (issue #3).
 BIG_BOXES = ((0xa61b8949, joaat('slotid_currency_cash_400000'), 400000),
@@ -476,22 +479,34 @@ def _account(v, kind):
     return out
 
 
-def _stash(v):
-    """Safehouse bed-stash money boxes under property_storage: [{box, box_row, money_row or None, rows, qty, first,
-    cap}], or None when property_storage has no cash boxes. Game-written saves hold ten $20,000 boxes here (each taking
-    currency_cash at slotid_currency_cash_20000)."""
+def _stash_rows(v):
+    """Every currency_cash row under any BOX_SLOT child of property_storage (the safehouse bed stash plus the
+    per-sender mailbox and other-property cash boxes), so scan() keeps uncollected mailbox cash out of 'cash'/'other'."""
     if PROPERTY_STORAGE not in v['item']:
-        return None
-    out = []
+        return set()
+    rows = set()
     for r in _children(v, v['item'].index(PROPERTY_STORAGE)):
         if v['slot'][r] != BOX_SLOT:
+            continue
+        rows.update(c for c in _children(v, r) if v['item'][c] == MONEY_CAT)
+    return rows
+
+
+def _stash(v):
+    """Jason's safehouse bed-stash cash box (SAFEHOUSE_BOX = 0xf03af3b9) under property_storage: [{box, box_row,
+    money_row or None, rows, qty, first, cap}], or None when absent. Leaves the other BOX_SLOT containers under
+    property_storage (per-sender mailboxes / other properties) completely untouched."""
+    if PROPERTY_STORAGE not in v['item']:
+        return None
+    for r in _children(v, v['item'].index(PROPERTY_STORAGE)):
+        if v['slot'][r] != BOX_SLOT or v['item'][r] != SAFEHOUSE_BOX:
             continue
         rows = [c for c in _children(v, r) if v['item'][c] == MONEY_CAT]
         m = rows[0] if rows else None
         first = v['qty'][m] if m is not None else 0
-        out.append({'box': v['item'][r], 'box_row': r, 'money_row': m, 'rows': rows, 'qty': sum(v['qty'][c] for c in rows),
-                    'first': first, 'cap': max(CASH_MAX, first)})
-    return out or None
+        return [{'box': v['item'][r], 'box_row': r, 'money_row': m, 'rows': rows, 'qty': sum(v['qty'][c] for c in rows),
+                 'first': first, 'cap': max(CASH_MAX, first)}]
+    return None
 
 
 def _pending(v):
@@ -623,9 +638,9 @@ def scan(b):
                           # tested on a PS5 by NexusRisen (2 Dec 2026, 1.43): the queued money showed as pending in
                           # BuckMe and the game paid it into the account ("you get paid legit by an unknown employer")
                           'tested': True})
+        seen |= _stash_rows(v)
         sboxes = _stash(v)
         if sboxes:
-            seen |= {r for x in sboxes for r in x['rows']}
             srows = [x['money_row'] for x in sboxes if x['money_row'] is not None]
             items.append({'inv': n, 'idx': srows[0] if srows else sboxes[0]['box_row'],
                           'type': v['slot'][srows[0]] if srows else CASH_SLOT, 'kind': 'stash',
@@ -845,45 +860,32 @@ def _set_account(txt, nth, kind, target):
 
 
 def _set_stash(txt, nth, target):
-    """Set the safehouse bed stash total under property_storage to target: update existing money rows first, then fill
-    the remaining existing boxes (starting with the box seen used in game-written PS5 saves) up to $20,000 each. Never
-    adds new boxes under property_storage."""
+    """Set Jason's safehouse bed stash (SAFEHOUSE_BOX under property_storage) to target, up to its cap ($20,000, or
+    what its first row already holds if more). Never touches mailbox or other-property boxes under property_storage."""
     v = _inventory(txt, nth)
     boxes = _stash(v)
     if not boxes:
         raise SaveError('layout_changed')
-    if target > sum(x['cap'] for x in boxes):
+    box = boxes[0]
+    if target > box['cap']:
         raise SaveError('out_of_range')
-    ordered = ([x for x in boxes if x['money_row'] is not None]
-               + [x for x in boxes if x['money_row'] is None and x['box'] == STASH_PREFERRED_BOX]
-               + [x for x in boxes if x['money_row'] is None and x['box'] != STASH_PREFERRED_BOX])
-    need, rem = 0, target
-    for x in ordered:
-        amount = min(x['cap'], rem); rem -= amount
-        if amount and x['money_row'] is None:
-            need += 1
-    if v['items_n'] + need > ITEM_MAX:
+    if target and box['money_row'] is None and v['items_n'] + 1 > ITEM_MAX:
         raise SaveError('item_limit')
-    zero = {r: (v['qty'][r], 0) for x in boxes for r in x['rows'][1:] if v['qty'][r]}
+    zero = {r: (v['qty'][r], 0) for r in box['rows'][1:] if v['qty'][r]}
     if zero:
         txt = _set_many(txt, _qty_span(txt, nth), zero)
-    left = target
-    for x in ordered:
-        amount = min(x['cap'], left); left -= amount
-        v = _inventory(txt, nth)
-        cur = next((b for b in _stash(v) or () if b['box_row'] == x['box_row']), None)
-        if not cur:
-            raise SaveError('layout_changed')
-        if cur['money_row'] is not None:
-            if cur['first'] != amount:
-                txt = _set(txt, _qty_span(txt, nth), cur['money_row'], cur['first'], amount)
-            continue
-        if not amount:
-            continue
-        txt, box_idx = _parent_index(txt, nth, v['guid'][cur['box_row']])
-        txt, _, _ = _add_row(txt, nth, _inventory(txt, nth), box_idx, MONEY_CAT, CASH_SLOT, amount)
-    if left:
-        raise SaveError('out_of_range')
+    v = _inventory(txt, nth)
+    cur = (_stash(v) or [None])[0]
+    if not cur or cur['box_row'] != box['box_row']:
+        raise SaveError('layout_changed')
+    if cur['money_row'] is not None:
+        if cur['first'] != target:
+            txt = _set(txt, _qty_span(txt, nth), cur['money_row'], cur['first'], target)
+        return txt
+    if not target:
+        return txt
+    txt, box_idx = _parent_index(txt, nth, v['guid'][cur['box_row']])
+    txt, _, _ = _add_row(txt, nth, _inventory(txt, nth), box_idx, MONEY_CAT, CASH_SLOT, target)
     return txt
 
 

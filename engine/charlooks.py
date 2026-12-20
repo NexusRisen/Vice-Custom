@@ -426,6 +426,18 @@ EMPTY_ENTRY = (b'{"$0x65121749":{"$data":"0x00000000"},"$0x080eec39":{"$data":"0
                b'"$0x12f85293":[],"$0x9a289423":[]}')
 KEEP_ROLES = frozenset({'overlay', 'eyecaps', 'teeth', 'decal', 'tattoo'})   # her own kits of these roles stay (CW)
 KEEP_KITS = frozenset({'c4a50ff5', '776b20b8', '72c83830'})  # her upper-body skin and her two strand colours stay (CW)
+# Looks whose working save drops one of the player's own KEEP_KITS: Vicki drops Lucia's upper-body skin c4a50ff5 so
+# Vicki's torso and tattoos render instead of Lucia's tanned torso (unless ownSkin is explicitly turned on).
+DROP_OWN_KEEP = {('lucia', 'vicki'): frozenset({'c4a50ff5'})}
+_DROPPED_KEEP_ALL = {'lucia': frozenset(k for (w, _), ks in DROP_OWN_KEEP.items() if w == 'lucia' for k in ks),
+                     'jason': frozenset(k for (w, _), ks in DROP_OWN_KEEP.items() if w == 'jason' for k in ks)}
+
+
+def dropped_keep(who, preset):
+    """Player's own KEEP_KITS this look drops rather than keeping (empty when ownSkin is on)."""
+    if preset.get('ownSkin'):
+        return frozenset()
+    return DROP_OWN_KEEP.get((who, preset.get('id')), frozenset())
 # 1.59.0 (jasonlook, GitHub #331): what every other look keeps of the player's own, the way the working saves of each
 # character do (module docstring, THE PLAYER'S OWN SKIN STAYS): Lucia what her confirmed looks keep (KEEP_KITS); Jason
 # every hair colour kit of his own (his strand colours: the Hulk save keeps six, the Kodak and Raymond saves three and
@@ -560,7 +572,7 @@ LOOK_PIECES = {
                                   'into the outfit Jason has on, in place of a necklace he wears there. His other '
                                   'clothes stay. Not tested on a PS5 yet.',
                           'rest': 'Only the chain: Kodak’s T-shirt, shorts, sneakers, watch and rings are pieces only '
-                                  'he wears, and Save Garage can’t check the game’s drawing data for them, so Jason '
+                                  'he wears, and Vice Custom can’t check the game’s drawing data for them, so Jason '
                                   'keeps his own clothes. To change those with this look, use Wear it now with this '
                                   'look in the Outfit editor.'},
 }
@@ -1048,17 +1060,18 @@ def _brings(who, p):
 
 
 def keeps_own(who, kit, preset):
-    """Whether a look keeps this kit of the player's own in the look records (1.59.0, jasonlook; module docstring, THE
-    PLAYER'S OWN SKIN STAYS): the skin overlays, make-up, body decals and tattoos (KEEP_ROLES), the eye caps and teeth
-    unless the look brings its own, the colours of OWN_KEEP, and Jason's barber hair and beard colour unless the look
-    brings one. A kit the look itself holds goes in at the look's place, once. With 'ownSkin' (1.60.0, npcskin) every
-    skin kit of the player's own too (SKIN_ROLES: hands, feet, complexion)."""
+    """Whether a look keeps this kit of the player's own in the look records: the skin overlays, make-up, body decals
+    and tattoos (KEEP_ROLES), the eye caps, teeth and complexion unless the look brings its own (or customComplexion
+    explicitly strips it), the colours of OWN_KEEP (unless in dropped_keep), and Jason's barber hair and beard colour
+    unless the look brings one. With 'ownSkin' every skin kit of the player's own stays too (SKIN_ROLES)."""
     kits, roles, kinds = _brings(who, preset)
-    if kit in kits:
+    if kit in kits or kit in dropped_keep(who, preset):
         return False
     r = C.OWN[who].get(kit)
     if r in SKIN_ROLES and preset.get('ownSkin'):        # 1.60.0 (npcskin): the player's own skin stays (own_skin)
         return True
+    if r == 'complexion':                                # keep player's own complexion unless the look brings one (or 'none')
+        return 'complexion' not in roles and preset.get('customComplexion') != 'none'
     if r in OWN_ONE:
         return r not in roles
     if r in KEEP_ROLES or kit in OWN_KEEP[who]:
@@ -1069,10 +1082,12 @@ def keeps_own(who, kit, preset):
 
 def look_group(who, kit, preset):
     """group_of, but a look keeps the player's own skin the way the working saves do: a look confirmed by a working save
-    (CW) her own skin overlays, eye caps, teeth, make-up, tattoos, upper-body skin and strand colours (1.57.0, as it
-    was); since 1.59.0 every other look of another character too (keeps_own). 'own' and the story disguises (the
-    player's own pieces, their own overlays among them) put back every kit of their groups, as before."""
+    (CW) her own skin overlays, eye caps, teeth, make-up, tattoos, upper-body skin (unless in dropped_keep, e.g. Vicki)
+    and strand colours; every other look of another character via keeps_own. 'own' and the story disguises put back
+    every kit of their groups."""
     if preset.get('confirmed'):
+        if kit in dropped_keep(who, preset):
+            return group_of(who, kit)
         r = C.OWN[who].get(kit)
         if kit in KEEP_KITS or r in KEEP_ROLES:
             return None
@@ -1151,6 +1166,7 @@ def reskin(who, kits, preset, parts):
     out, done, put = [], set(), set()
     mine = preset.get('ownSkin')
     has = {C.OWN[who].get(k) for k, _ in kits if k not in OWN_KEEP[who]} if mine else set()
+    has_kits = {k for k, _ in kits} if mine else set()
     for k, s in kits:
         g = look_group(who, k, preset)
         # with 'ownSkin', a skin kit of the player's that another look replaces (hands, feet, complexion) stays, and
@@ -1165,6 +1181,8 @@ def reskin(who, kits, preset, parts):
                 out += [(x, y) for x, y in preset[gg]]
                 if mine:
                     out += [(x, BASE) for r, xs in skin_fill(who, gg).items() if r not in has for x in xs]
+                    out += [(x, BASE) for x in OWN_LOOK[who].get(gg, ())
+                            if x in _DROPPED_KEEP_ALL[who] and x not in has_kits]
             if not mark:
                 continue
         out.append((k, s))
@@ -1860,11 +1878,78 @@ CACHE_SKIP = {
               "again couldn't give it back byte for byte"}
 
 
+def _reconcile_shape_worn(kits, pick):
+    """Update or drop stale body-shape kits in worn (9d26590d) on layers overridden by slider pick."""
+    if not pick:
+        return kits
+    out, seen = [], set()
+    for k, s in kits:
+        layer = SHAPE_LAYER.get(k)
+        if layer in pick:
+            want = pick[layer]
+            if want == k:
+                out.append((k, s))
+                seen.add(k)
+            elif want and want in ALL_CACHE and want not in seen:
+                out.append((want, BASE))
+                seen.add(want)
+            continue
+        out.append((k, s))
+        seen.add(k)
+    return out
+
+
+def _reconcile_shape_cache(entries, pick):
+    """Update or clear stale body-shape entries in $0xcabbe057 on layers overridden by slider pick.
+    Fixed slots (0..CACHE_N-1) become ALL_CACHE[want] or EMPTY_ENTRY; trailing entries (>= CACHE_N) become
+    ALL_CACHE[want] or are removed so no trailing empty slots accumulate."""
+    if not pick:
+        return entries
+    try:
+        kids = [_kitid(e) for e in entries]
+    except fl.FeatureError:
+        return entries
+    present = set(kids)
+    out, added = [], set()
+    for i, (e, kid) in enumerate(zip(entries, kids)):
+        layer = SHAPE_LAYER.get(kid)
+        if layer in pick:
+            want = pick[layer]
+            if want == kid:
+                out.append(e)
+                added.add(kid)
+            elif want and want in ALL_CACHE and want not in present and want not in added:
+                out.append(ALL_CACHE[want])
+                added.add(want)
+            elif i < CACHE_N:
+                out.append(EMPTY_ENTRY)
+            continue
+        out.append(e)
+    return out
+
+
 def extras(t, who, choice):
     """[(start, end, new bytes)] for the worn record, the cache and the two outfit pointers, and what they become."""
     kind, arg, _size = choice[:3]
-    if kind == 'shape':                            # BODY SLIDERS alone: the look records only (no drawn piece changes)
-        return [], {}
+    pick = choice[4] if kind in ('preset', 'shape') and len(choice) > 4 else None
+    if kind == 'shape':                            # BODY SLIDERS alone: reconcile stale shape entries in worn + cache
+        if not pick:
+            return [], {}
+        st = worn_state(t, who)
+        out, info = [], {}
+        if st['kits'] is not None and st['kits'][1] is not None:
+            span, kits = st['kits']
+            new = _reconcile_shape_worn(kits, pick)
+            if new != kits:
+                out.append((span[0], span[1], _text(new)))
+                info['worn'] = new
+        if st['cache'] is not None:
+            cspan, entries = st['cache']
+            got = _reconcile_shape_cache(entries, pick)
+            if got != entries:
+                out.append((cspan[0], cspan[1], b'[' + b','.join(got) + b']'))
+                info['cache'] = got
+        return out, info
     st = worn_state(t, who)
     if kind == 'preset' and recipe_of(arg[0]):     # 1.60.0 (nikolook): a confirmed recipe, written whole
         return recipe_extras(t, who, arg[0], st)
@@ -1878,17 +1963,36 @@ def extras(t, who, choice):
     if kits is None:
         raise fl.FeatureError('looks_layout', '%08x' % WORN)
     new = worn_for(who, kits, choice)
+    if pick:
+        new = _reconcile_shape_worn(new, pick)
     if new != kits:
         out.append((span[0], span[1], _text(new)))
         info['worn'] = new
     # the worn record's pieces that take a cache entry: the look's, never the player's own facial hair (1.59.0: a
     # look's brows can be a barber beard's kit, a2793f3a among them, and the game writes no entry for his own)
     look_worn = {k for k, _ in arg[0].get('worn') or []} if kind == 'preset' else set()
+    if pick:
+        look_worn |= {k for k in pick.values() if k and k in ALL_CACHE}
     drawn = [x for x in new if x[0] in look_worn or not grooming(who, x[0])]
     looked = []                         # look kits that have a render-cache entry without being in worn (CW & cached complexions)
     if kind == 'preset' and arg[0].get('looked'):
         mine = {k: g for g in GROUPS for k, _ in arg[0][g]}
-        looked = [(k, BASE) for k in arg[0].get('looked') or [] if mine.get(k) in arg[1]]
+        raw_looked = [(k, BASE) for k in arg[0].get('looked') or [] if mine.get(k) in arg[1]]
+        if pick:
+            have_drawn = {k for k, _ in drawn}
+            seen_l = set()
+            for k, s in raw_looked:
+                layer = SHAPE_LAYER.get(k)
+                if layer in pick:
+                    want = pick[layer]
+                    if want == k:
+                        looked.append((k, s)); seen_l.add(k)
+                    elif want and want in ALL_CACHE and want not in have_drawn and want not in seen_l:
+                        looked.append((want, BASE)); seen_l.add(want)
+                    continue
+                looked.append((k, s)); seen_l.add(k)
+        else:
+            looked = raw_looked
     # 1.58.0 (looksfix): a render cache this can't change safely never fails the save (1.57.0 refused the whole edit,
     # looks_layout 'cache': scooter50kubov, PS5, Mandy and Valentina, on a fresh download too). The look, the worn
     # record and the pointers are written, the cache is left exactly as the game wrote it, and why goes into the log
@@ -1920,10 +2024,17 @@ def extras(t, who, choice):
                 if not any(k in ALL_CACHE for k in ours):                # first write: the way back must be exact
                     if cache_for(got, [x for x in new if x[0] not in ALL_CACHE], who) != entries:
                         why = 'layout'
+                if not why and pick:
+                    got = _reconcile_shape_cache(got, pick)
             if why:
                 if any(k in ALL_CACHE for k, _ in drawn):
                     info['cacheSkipped'] = why
             elif got != entries:
+                out.append((cspan[0], cspan[1], b'[' + b','.join(got) + b']'))
+                info['cache'] = got
+        elif pick:
+            got = _reconcile_shape_cache(entries, pick)
+            if got != entries:
                 out.append((cspan[0], cspan[1], b'[' + b','.join(got) + b']'))
                 info['cache'] = got
     elif any(k in ALL_CACHE for k, _ in drawn):
@@ -2203,12 +2314,13 @@ def read(b, lazy=False):
 
 
 MAKEUP_DECALS = frozenset({'bdee046e', 'a28df068'})
+BODY_DECALS = frozenset({'d7ecebfc'})
 
 
 def look_tattoos(who, recs):
-    """The tattoos & Mandy make-up decals (bdee046e/a28df068, GitHub #424) a look of another character put on the player."""
+    """The tattoos & stray NPC decals (bdee046e/a28df068/d7ecebfc) a look of another character put on the player."""
     return sorted({k for _, _, kits in recs for k, _ in kits or ()
-                   if (ROLES.get(k) == 'tattoo' or k in MAKEUP_DECALS) and k not in C.OWN[who]})
+                   if (ROLES.get(k) == 'tattoo' or k in MAKEUP_DECALS or k in BODY_DECALS) and k not in C.OWN[who]})
 
 
 # 1.60.0 (piercings): the shop's face piercings the character owns (barber.py PIERCINGS_MAX has why the page counts them)

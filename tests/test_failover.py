@@ -516,6 +516,22 @@ class SaveQueueFailover(unittest.TestCase):
         self.assertEqual(self.encrypt(router=router), B_IMAGE)
         self.assertEqual(router.fallback.calls, [('encrypt', 1), ('encrypt', None)])
 
+    def test_a_busy_early_hedge_retries_while_garlicsaves_stays_queued(self):
+        tries = iter([relayworker_busy(), None])
+
+        class Once(FakeBackup):
+            def encrypt(self, ws, account, out, on_status=None, **kw):
+                e = next(tries)
+                if e:
+                    self.calls.append(('encrypt', kw.get('busy_tries')))
+                    raise e
+                return super().encrypt(ws, account, out, **kw)
+        router = self.make(Once(state='idle'))
+        self.primary.set_queue_busy(True)                   # backup-first hits busy, GarlicSaves starts and stays queued
+        self.primary._json = Mock(return_value={'status': 'queued'})
+        self.assertEqual(self.encrypt(router=router), B_IMAGE)
+        self.assertEqual(router.fallback.calls, [('encrypt', 1), ('encrypt', 1)])
+
     def test_any_error_from_a_hedge_leaves_the_job_to_garlicsaves(self):
         self.backup.raise_on['decrypt'] = OSError('disk full')
         self.status = lambda: 'queued' if self.v() < 100 else 'done'

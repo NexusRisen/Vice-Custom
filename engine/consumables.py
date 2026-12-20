@@ -16,8 +16,8 @@ PROVEN POCKET CONSUMABLES (CONSUMABLES below, official GTA VI in-game names from
   * Driip Vape (consumable_pocket_vape_001, 0xdbeca8c0): pouch holds 3
   * Coke Baggie (0x86c4f67d): pouch holds 5
   * Joint (consumable_pocket_weed_420, 0xa1de5a95): pouch holds 3
-  * Vitality Manifestick (consumable_pocket_manifestick_001, 0x06210773): pouch holds 5
-  * Pure Manifestick (consumable_pocket_manifestick_002, 0x38586be1): pouch holds 5
+  * Vitality Manifestick (consumable_pocket_manifestick_001, 0x06210773): pouch holds 10
+  * Pure Manifestick (consumable_pocket_manifestick_002, 0x38586be1): pouch holds 10
 
 EXPERIMENTAL POCKET CONSUMABLES (EXPERIMENTAL below; never included in 'all')
   * Trauma Kit (consumable_pocket_trauma_kit_001, 0x5d2bdb2e): max 10
@@ -58,8 +58,8 @@ CONSUMABLES = (
     ('vape', J('consumable_pocket_vape_001'), 3),
     ('coke', 0x86c4f67d, 5),
     ('joint', J('consumable_pocket_weed_420'), 3),
-    ('manifestick', J('consumable_pocket_manifestick_001'), 5),
-    ('manifestick_pure', J('consumable_pocket_manifestick_002'), 5),
+    ('manifestick', J('consumable_pocket_manifestick_001'), 10),
+    ('manifestick_pure', J('consumable_pocket_manifestick_002'), 10),
 )
 
 # Pocket items in catalog_sp never seen in game-only saves; never included in 'all'

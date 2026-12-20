@@ -445,17 +445,11 @@ class CharLooksPortTests(unittest.TestCase):
         rd = L.read(b, lazy=True)
         lu_by_id = {p['id']: p for p in rd['presets']['lucia']}
         self.assertIn('mud_park_trailer', lu_by_id)
-        self.assertIn('mud_park_trailer_pale', lu_by_id)
         tm = lu_by_id['mud_park_trailer']
         self.assertEqual(tm['name'], 'Mud Park Party (Trailer Girl · Tanned)')
         self.assertEqual(tm['model'], '0x708499aa')
         self.assertEqual(tm['eth'], 'cau')
         self.assertFalse(tm['faceOnly'])
-        tmp = lu_by_id['mud_park_trailer_pale']
-        self.assertEqual(tmp['name'], 'Mud Park Party (Trailer Girl · Pale)')
-        self.assertEqual(tmp['model'], '0x708499aa')
-        self.assertEqual(tmp['eth'], 'cau')
-        self.assertFalse(tmp['faceOnly'])
 
         dp = next(x for x in L.dress_presets()['lucia'] if x['id'] == 'mud_trailer_girl')
         out, log = savedit.apply(b, {
@@ -472,34 +466,14 @@ class CharLooksPortTests(unittest.TestCase):
         st = L.worn_state(fl.Save(out).text(L.LOOKS), 'lucia')
         worn = {k for k, _ in st['kits'][1]}
         cache_ids = {L._kitid(e) for e in st['cache'][1]}
-        # Tanned Trailer Mud Girl: story-paletted 0x469caf38 (Palette 0xfcef23e3), eyes, lashes, Mud Park wavy hair, Warm Tan skin
-        for k in ('469caf38', 'f6ab3946', '363897d8', '0b8fe25c', '499da9b2', '09a9d095'):
+        # Tanned Trailer Mud Girl: story-paletted 0x469caf38 (Palette 0xfcef23e3), eyes, lashes, Mud Park wavy hair, Tan body skin
+        for k in ('469caf38', 'f6ab3946', '363897d8', '0b8fe25c', '48f70771', 'e1b598c9'):
             self.assertIn(k, worn)
             self.assertIn(k, cache_ids)
         head_cache = next(e for e in st['cache'][1] if L._kitid(e) == '469caf38')
         self.assertEqual(json.loads(head_cache)['$0x5ecf9331']['$data'], '0xfcef23e3')
 
-        # Pale Trailer Mud Girl (2nd model): ambient Variant #0 head 0x1993942f, same eyes/lashes/hair, Very Fair / Pale skin
-        pale_out, _ = savedit.apply(b, {
-            'charLooks': {
-                'experimental': True,
-                'lucia': {'preset': 'mud_park_trailer_pale', 'parts': ['face', 'hair', 'body']},
-            },
-            'npcDress': {
-                'experimental': True,
-                'lucia': {'kits': dp['kits']},
-            },
-        })
-        self.assertEqual(L.read(pale_out, lazy=True)['characters']['lucia']['now'], 'mud_park_trailer_pale')
-        pst = L.worn_state(fl.Save(pale_out).text(L.LOOKS), 'lucia')
-        pworn = {k for k, _ in pst['kits'][1]}
-        pcache_ids = {L._kitid(e) for e in pst['cache'][1]}
-        for k in ('1993942f', 'f6ab3946', '363897d8', '0b8fe25c', '0e906361', '322b75c7'):
-            self.assertIn(k, pworn)
-            self.assertIn(k, pcache_ids)
-        self.assertNotIn('469caf38', pworn)
-
-        # Verify now() cleanly distinguishes mud_park_trailer / mud_park_trailer_pale from belinda_harrington & countryclubstaffbar
+        # Verify now() cleanly distinguishes mud_park_trailer from belinda_harrington & countryclubstaffbar
         bel_out, _ = savedit.apply(b, {
             'charLooks': {'experimental': True, 'lucia': {'preset': 'belinda_harrington', 'parts': ['face', 'hair', 'body']}}
         })
@@ -509,20 +483,9 @@ class CharLooksPortTests(unittest.TestCase):
         })
         self.assertEqual(L.read(cc_out, lazy=True)['characters']['lucia']['now'], 's_f_x_aa_countryclubstaffbar_00')
 
-        # Switching from Pale (1993942f) to Tanned (469caf38) cleanly swaps head and body skin kits
-        upg_out, _ = savedit.apply(pale_out, {
-            'charLooks': {'experimental': True, 'lucia': {'preset': 'mud_park_trailer', 'parts': ['face', 'hair', 'body']}}
-        })
-        self.assertEqual(L.read(upg_out, lazy=True)['characters']['lucia']['now'], 'mud_park_trailer')
-        upg_worn = {k for k, _ in L.worn_state(fl.Save(upg_out).text(L.LOOKS), 'lucia')['kits'][1]}
-        self.assertIn('469caf38', upg_worn)
-        self.assertNotIn('1993942f', upg_worn)
-        self.assertIn('499da9b2', upg_worn)
-        self.assertNotIn('0e906361', upg_worn)
         # All 6 White US Flag bikini / stained cutoffs / cap / boots / wristband pieces worn
         for ck, _ in dp['kits']:
             self.assertIn(ck, worn)
-            self.assertIn(ck, pworn)
         # Idempotent re-apply
         out2, log2 = savedit.apply(out, {
             'charLooks': {
@@ -635,6 +598,98 @@ class CharLooksPortTests(unittest.TestCase):
             savedit.apply(b, {'charLooks': {'experimental': True, 'lucia': {'preset': 'own', 'complexion': 'val'}}})
         with self.assertRaises(fl.FeatureError):
             savedit.apply(b, {'charLooks': {'experimental': True, 'jason': {'preset': 'hitman', 'complexion': 'val'}}})
+
+    def test_vicki_drops_lucia_upper_body_and_decals_and_keeps_own_complexion(self):
+        b = _synthetic_save()
+        # Vicki drops Lucia's upper-body skin c4a50ff5 so Vicki's torso/tattoos show cleanly
+        out_v, _ = savedit.apply(b, {
+            'charLooks': {'experimental': True, 'lucia': {'preset': 'vicki', 'parts': ['face', 'hair', 'body']}}
+        })
+        tv = fl.Save(out_v).text(L.LOOKS)
+        r0_v = {k for k, _ in next(ks for sl, _, ks in L.records(tv, 'lucia') if sl == LOOK)}
+        self.assertNotIn('c4a50ff5', r0_v)
+        for extra in ('4f23a9d1', 'dd500b66', '1da907af'):
+            self.assertIn(extra, r0_v)
+        # Stray Mandy/Vicki body decal d7ecebfc is surfaced in lookTattoos
+        rd_v = L.read(out_v, lazy=True)
+        self.assertIn('d7ecebfc', rd_v['characters']['lucia']['lookTattoos'])
+        self.assertIn('bdee046e', rd_v['characters']['lucia']['lookTattoos'])
+
+        # Switching Vicki -> ownSkin restores Lucia's c4a50ff5 cleanly
+        out_vo, _ = savedit.apply(out_v, {
+            'charLooks': {'experimental': True, 'lucia': {'preset': 'vicki', 'parts': ['face', 'hair', 'body'], 'ownSkin': True}}
+        })
+        r0_vo = {k for k, _ in next(ks for sl, _, ks in L.records(fl.Save(out_vo).text(L.LOOKS), 'lucia') if sl == LOOK)}
+        self.assertIn('c4a50ff5', r0_vo)
+
+        # Restoring Vicki -> own puts c4a50ff5 back too
+        out_own, _ = savedit.apply(out_v, {
+            'charLooks': {'experimental': True, 'lucia': {'preset': 'own', 'parts': ['face', 'hair', 'body']}}
+        })
+        r0_own = {k for k, _ in next(ks for sl, _, ks in L.records(fl.Save(out_own).text(L.LOOKS), 'lucia') if sl == LOOK)}
+        self.assertIn('c4a50ff5', r0_own)
+
+        # A look without its own complexion (e.g. ambient/people swap on Jason) preserves Jason's own complexion 55a08b23
+        out_ppl, _ = savedit.apply(b, {
+            'charLooks': {'experimental': True, 'jason': {'preset': 'ped_c06c2c4d', 'parts': ['face', 'hair', 'body']}}
+        })
+        r0_ppl = {k for k, _ in next(ks for sl, _, ks in L.records(fl.Save(out_ppl).text(L.LOOKS), 'jason') if sl == LOOK)}
+        self.assertIn('55a08b23', r0_ppl)
+        # Explicit complexion='none' still strips Jason's own complexion 55a08b23
+        out_raw, _ = savedit.apply(b, {
+            'charLooks': {'experimental': True, 'jason': {'preset': 'ped_c06c2c4d', 'parts': ['face', 'hair', 'body'], 'complexion': 'none'}}
+        })
+        r0_raw = {k for k, _ in next(ks for sl, _, ks in L.records(fl.Save(out_raw).text(L.LOOKS), 'jason') if sl == LOOK)}
+        self.assertNotIn('55a08b23', r0_raw)
+
+    def test_body_sliders_reconcile_stale_worn_and_render_cache_entries(self):
+        b = _synthetic_save()
+        # Apply Vicki first (Vicki caches shape kit c16b785b on layer e6ddd8d7 in BOTH worn and $0xcabbe057)
+        out_v, _ = savedit.apply(b, {
+            'charLooks': {'experimental': True, 'lucia': {'preset': 'vicki', 'parts': ['face', 'hair', 'body']}}
+        })
+        tv = fl.Save(out_v).text(L.LOOKS)
+        st_v = L.worn_state(tv, 'lucia')
+        self.assertIn('c16b785b', {k for k, _ in st_v['kits'][1]})
+        self.assertIn('c16b785b', {L._kitid(e) for e in st_v['cache'][1]})
+
+        # 1) Standalone body slider clearing layer e6ddd8d7 must clear stale c16b785b from worn AND $0xcabbe057
+        out_clr, log_clr = savedit.apply(out_v, {
+            'charLooks': {'experimental': True, 'lucia': {'shape': {'e6ddd8d7': ''}}}
+        })
+        self.assertTrue(log_clr[0]['worn'])
+        self.assertTrue(log_clr[0]['cache'])
+        st_clr = L.worn_state(fl.Save(out_clr).text(L.LOOKS), 'lucia')
+        self.assertNotIn('c16b785b', {k for k, _ in st_clr['kits'][1]})
+        self.assertNotIn('c16b785b', {L._kitid(e) for e in st_clr['cache'][1]})
+        # Idempotent re-apply
+        out_clr2, log_clr2 = savedit.apply(out_clr, {
+            'charLooks': {'experimental': True, 'lucia': {'shape': {'e6ddd8d7': ''}}}
+        })
+        self.assertEqual((out_clr2, log_clr2), (out_clr, []))
+
+        # 2) Standalone body slider switching layer e6ddd8d7 to cached kit 1283a1ae updates worn AND $0xcabbe057
+        out_sw, _ = savedit.apply(out_v, {
+            'charLooks': {'experimental': True, 'lucia': {'shape': {'e6ddd8d7': '1283a1ae'}}}
+        })
+        st_sw = L.worn_state(fl.Save(out_sw).text(L.LOOKS), 'lucia')
+        self.assertIn('1283a1ae', {k for k, _ in st_sw['kits'][1]})
+        self.assertNotIn('c16b785b', {k for k, _ in st_sw['kits'][1]})
+        self.assertIn('1283a1ae', {L._kitid(e) for e in st_sw['cache'][1]})
+        self.assertNotIn('c16b785b', {L._kitid(e) for e in st_sw['cache'][1]})
+
+        # 3) Preset + shape override on Vicki (overriding both worn shape c16b785b and looked shape 9187134f)
+        out_ps, _ = savedit.apply(b, {
+            'charLooks': {'experimental': True, 'lucia': {
+                'preset': 'vicki', 'parts': ['face', 'hair', 'body'],
+                'shape': {'e6ddd8d7': '', 'e740422f': ''},
+            }}
+        })
+        st_ps = L.worn_state(fl.Save(out_ps).text(L.LOOKS), 'lucia')
+        self.assertNotIn('c16b785b', {k for k, _ in st_ps['kits'][1]})
+        cache_ps = {L._kitid(e) for e in st_ps['cache'][1]}
+        self.assertNotIn('c16b785b', cache_ps)
+        self.assertNotIn('9187134f', cache_ps)
 
 
 if __name__ == '__main__':
