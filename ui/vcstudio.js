@@ -361,6 +361,7 @@
       this.paintedCache = {key: '', canvas: null};
       this.shadowCache = {key: '', canvas: null};
       this.glowCache = {key: '', canvas: null};
+      this.metricsCache = new Map();
 
       this.police = {on: false, bar: 'valor_vbar', pushbar: false, spotlights: false, antennas: false, wigwag: false, pattern: 'patrol', audio: 'off'};
       this.headlights = '';
@@ -648,6 +649,7 @@
           pattern: this.state.police?.pattern || 'patrol',
           audio: this.state.police?.audio || 'off',
         };
+        if (!this._sirenT0) this._sirenT0 = performance.now();
         this._syncSirenAudio(this.police.on ? this.police.audio : 'off');
       }
       this.paintedCache = {key: '', canvas: null};
@@ -659,6 +661,7 @@
         this.stillImg = null;
         this.fallbackImg = null;
         this.vehMeta = null;
+        this.metricsCache.clear();
         this._renderStatsHud();
         await this._loadVehicleAssets(this.state);
       } else {
@@ -691,6 +694,7 @@
       this.paintedCache = {key: '', canvas: null};
       this.shadowCache = {key: '', canvas: null};
       this.glowCache = {key: '', canvas: null};
+      this.metricsCache.clear();
       this._draw();
 
       if (spinUrl) {
@@ -700,6 +704,7 @@
         this.paintedCache = {key: '', canvas: null};
         this.shadowCache = {key: '', canvas: null};
         this.glowCache = {key: '', canvas: null};
+        this.metricsCache.clear();
         if (this.hintEl) {
           this.hintEl.innerHTML = spin ? '<span>360° Turntable · Drag to spin</span>' : '<span>Studio View</span>';
         }
@@ -766,7 +771,7 @@
         }
         const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
         if (this.police?.on && !reduced && this.police.pattern !== 'steady' && document.visibilityState !== 'hidden') {
-          const ph = Math.floor((now - this._sirenT0) / 160) % 4 < 2 ? 0 : 1;
+          const ph = Math.floor((now - this._sirenT0) / 140) % 4;
           if (ph !== this._sirenPhase) {
             this._sirenPhase = ph;
             dirty = true;
@@ -776,6 +781,127 @@
         this.rafId = requestAnimationFrame(step);
       };
       this.rafId = requestAnimationFrame(step);
+    }
+
+    // Measure opaque vehicle alpha mask once per (carId, frame) to auto-fit roof lightbars, pushbar,
+    // spotlights, antennas, headlights, and exhaust flames onto any car silhouette (supercar -> SUV).
+    _measureFrame(src, sx, sy, sw, sh, key) {
+      if (this.metricsCache.has(key)) return this.metricsCache.get(key);
+      const mw = 160, mh = 90;
+      let res = null;
+      try {
+        const cv = document.createElement('canvas');
+        cv.width = mw; cv.height = mh;
+        const c = cv.getContext('2d', {willReadFrequently: true});
+        c.drawImage(src, sx, sy, sw, sh, 0, 0, mw, mh);
+        const data = c.getImageData(0, 0, mw, mh).data;
+        let minX = mw, maxX = 0, minY = mh, maxY = 0;
+        const colTop = new Float32Array(mw).fill(-1);
+        const colBot = new Float32Array(mw).fill(-1);
+        for (let x = 0; x < mw; x++) {
+          let top = mh, bot = -1;
+          for (let y = 0; y < mh; y++) {
+            if (data[(y * mw + x) * 4 + 3] >= 120) {
+              if (y < top) top = y;
+              if (y > bot) bot = y;
+            }
+          }
+          if (bot >= 0) {
+            colTop[x] = top / mh;
+            colBot[x] = (bot + 1) / mh;
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (top < minY) minY = top;
+            if (bot > maxY) maxY = bot;
+          }
+        }
+        if (maxX > minX && maxY > minY) {
+          res = {mw, mh, bx0: minX / mw, bx1: (maxX + 1) / mw, by0: minY / mh, by1: (maxY + 1) / mh, colTop, colBot};
+        }
+      } catch { res = null; }
+      if (this.metricsCache.size > 32) this.metricsCache.clear();
+      this.metricsCache.set(key, res);
+      return res;
+    }
+
+    // Calibrated 3D-to-2D vehicle projector locked to the 16-frame turntable yaw + measured roof/bumper bounds.
+    // Local car space: x in [-1, 1] (car right -> car left), y in [0, 1] (ground -> roof), z in [-1, 1] (rear -> front).
+    _makeCarProjector(m, fIdx, dx, dy, dw, dh) {
+      const theta = ((fIdx - 1.55) / SPIN_FRAMES) * Math.PI * 2;
+      const ct = Math.cos(theta), st = Math.sin(theta);
+      const pitch = 23.5 * Math.PI / 180;
+      const cp = Math.cos(pitch), sp = Math.sin(pitch);
+      const hw = 1.0, hl = 2.08, hh = 1.18;
+
+      let ux0 = Infinity, ux1 = -Infinity, uy0 = Infinity;
+      for (const cx of [-hw, hw]) {
+        for (const cy of [0, hh]) {
+          for (const cz of [-hl, hl]) {
+            const xc = cx * ct + cz * st;
+            const zc = -cx * st + cz * ct;
+            const yc = cy * cp - zc * sp;
+            const persp = 1 / (1 - zc * 0.075);
+            const px = xc * persp, py = -yc * persp;
+            if (px < ux0) ux0 = px;
+            if (px > ux1) ux1 = px;
+            if (py < uy0) uy0 = py;
+          }
+        }
+      }
+      const bx0 = dx + (m ? m.bx0 : 0.08) * dw;
+      const bx1 = dx + (m ? m.bx1 : 0.92) * dw;
+      const by0 = dy + (m ? m.by0 : 0.14) * dh;
+      const by1 = dy + (m ? m.by1 : 0.88) * dh;
+      const scale = ((bx1 - bx0) / Math.max(0.001, ux1 - ux0)) * 0.94;
+      const cxBox = (bx0 + bx1) * 0.5;
+      const uxMid = (ux0 + ux1) * 0.5;
+
+      const rawProj = (x, y, z) => {
+        const cx = x * hw, cy = y * hh, cz = z * hl;
+        const xc = cx * ct + cz * st;
+        const zc = -cx * st + cz * ct;
+        const yc = cy * cp - zc * sp;
+        const persp = 1 / (1 - zc * 0.075);
+        return [cxBox + (xc * persp - uxMid) * scale, (-yc * persp - uy0) * scale, zc, persp];
+      };
+
+      // Snap roof center directly onto the car's actual top opaque silhouette so bars never float
+      const [rx0, ry0Rel] = rawProj(0, 1.0, -0.02);
+      let realRoofY = by0;
+      if (m) {
+        const ci = Math.max(0, Math.min(m.mw - 1, Math.floor(((rx0 - dx) / dw) * m.mw)));
+        let bestTop = 1;
+        let found = false;
+        for (let k = Math.max(0, ci - 5); k <= Math.min(m.mw - 1, ci + 5); k++) {
+          if (m.colTop[k] >= 0 && m.colTop[k] < bestTop) { bestTop = m.colTop[k]; found = true; }
+        }
+        if (found) realRoofY = dy + bestTop * dh;
+      }
+      const yOffset = realRoofY - ry0Rel;
+
+      const [, gyF] = rawProj(0, 0, 0.88);
+      const [, gyR] = rawProj(0, 0, -0.88);
+      const projSpan = Math.max(12, (Math.max(gyF, gyR) + yOffset) - realRoofY);
+      const realSpan = Math.max(12, (by1 - realRoofY) * 0.96);
+      const hRatio = Math.max(0.58, Math.min(1.12, realSpan / projSpan));
+
+      const proj = (x, y, z) => {
+        const yAdj = 1.0 - (1.0 - y) * hRatio;
+        const [px, pyRel, zc, persp] = rawProj(x, yAdj, z);
+        return {x: px, y: pyRel + yOffset, z: zc, s: persp};
+      };
+
+      const botAtX = sx => {
+        if (!m) return by1;
+        const ci = Math.max(0, Math.min(m.mw - 1, Math.floor(((sx - dx) / dw) * m.mw)));
+        let best = -1;
+        for (let k = Math.max(0, ci - 3); k <= Math.min(m.mw - 1, ci + 3); k++) {
+          if (m.colBot[k] > best) best = m.colBot[k];
+        }
+        return best > 0 ? dy + best * dh : by1;
+      };
+
+      return {proj, theta, scale, frontVis: ct > -0.18, rearVis: ct < 0.28, by0, by1, realRoofY, botAtX};
     }
 
     _makeSilhouette(src, sx, sy, sw, sh, dw, dh, fillColor, cacheProp, key) {
@@ -942,16 +1068,16 @@
         ctx.drawImage(drawSource, drawSx, drawSy, drawSw, drawSh, dx, dy, dw, dh);
         ctx.restore();
 
-        // 3b. No-GPU 2D Add-On Pack Lighting & Police Emergency Overlays (work at 60 FPS with 0 VRAM!)
+        // 3b. Perspective-Accurate 3D-Projected Lighting & Police Emergency Pack (works at 60 FPS on GPU & No-GPU!)
         const drawBloom = (bx, by, br, hex, alpha = 0.85) => {
           const rgb = parseHex(hex);
-          if (!rgb) return;
+          if (!rgb || br <= 0.5) return;
           ctx.save();
           ctx.globalCompositeOperation = 'screen';
-          const grad = ctx.createRadialGradient(bx, by, br * 0.06, bx, by, br);
+          const grad = ctx.createRadialGradient(bx, by, br * 0.05, bx, by, br);
           grad.addColorStop(0, `rgba(255,255,255,${Math.min(1, alpha * 1.05)})`);
-          grad.addColorStop(0.28, `rgba(${rgb.r},${rgb.g},${rgb.b},${alpha})`);
-          grad.addColorStop(0.65, `rgba(${rgb.r},${rgb.g},${rgb.b},${alpha * 0.32})`);
+          grad.addColorStop(0.26, `rgba(${rgb.r},${rgb.g},${rgb.b},${alpha})`);
+          grad.addColorStop(0.62, `rgba(${rgb.r},${rgb.g},${rgb.b},${alpha * 0.30})`);
           grad.addColorStop(1, `rgba(${rgb.r},${rgb.g},${rgb.b},0)`);
           ctx.fillStyle = grad;
           ctx.beginPath();
@@ -960,88 +1086,316 @@
           ctx.restore();
         };
 
-        const fAng = useSpin ? (fIdx / SPIN_FRAMES) * Math.PI * 2 : 0;
-        const frontFacing = Math.cos(fAng - 0.35) > -0.35;
-        const rearFacing = Math.cos(fAng - 0.35) < 0.35;
+        const poly = (pts, fill, stroke, lw = 1) => {
+          ctx.beginPath();
+          pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+          ctx.closePath();
+          if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+          if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
+        };
 
-        if (this.headlights && frontFacing) {
-          drawBloom(dx + dw * 0.30, dy + dh * 0.67, dw * 0.11, this.headlights, isNight ? 0.92 : 0.72);
-          drawBloom(dx + dw * 0.56, dy + dh * 0.72, dw * 0.13, this.headlights, isNight ? 0.96 : 0.76);
+        const seg = (a, b, stroke, lw) => {
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = lw;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+        };
+
+        const needPack = !!(this.headlights || this.flame || this.police?.on);
+        const frameMetrics = needPack ? this._measureFrame(srcImg, sx, sy, sw, sh, `${st.carId}|${useSpin ? fIdx : 'still'}`) : null;
+        const P = needPack ? this._makeCarProjector(frameMetrics, useSpin ? fIdx : 0, dx, dy, dw, dh) : null;
+
+        if (this.headlights && P && P.frontVis) {
+          const hlL = P.proj(-0.56, 0.25, 0.94);
+          const hlR = P.proj(0.56, 0.25, 0.94);
+          const hlPool = P.proj(0, 0.0, 1.38);
+          if (hlL.z > -0.25) drawBloom(hlL.x, hlL.y, dw * 0.095 * hlL.s, this.headlights, isNight ? 0.94 : 0.74);
+          if (hlR.z > -0.25) drawBloom(hlR.x, hlR.y, dw * 0.095 * hlR.s, this.headlights, isNight ? 0.94 : 0.74);
           const hRgb = parseHex(this.headlights);
           if (hRgb) {
             ctx.save();
             ctx.globalCompositeOperation = 'screen';
-            const fpool = ctx.createRadialGradient(dx + dw * 0.36, dy + dh * 1.01, dw * 0.02, dx + dw * 0.36, dy + dh * 1.01, dw * 0.28);
-            fpool.addColorStop(0, `rgba(${hRgb.r},${hRgb.g},${hRgb.b},${isNight ? 0.42 : 0.24})`);
+            const fpool = ctx.createRadialGradient(hlPool.x, hlPool.y, dw * 0.02, hlPool.x, hlPool.y, dw * 0.26);
+            fpool.addColorStop(0, `rgba(${hRgb.r},${hRgb.g},${hRgb.b},${isNight ? 0.44 : 0.24})`);
             fpool.addColorStop(1, `rgba(${hRgb.r},${hRgb.g},${hRgb.b},0)`);
             ctx.fillStyle = fpool;
             ctx.beginPath();
-            ctx.ellipse(dx + dw * 0.36, dy + dh * 1.01, dw * 0.28, dh * 0.12, 0, 0, Math.PI * 2);
+            ctx.ellipse(hlPool.x, hlPool.y, dw * 0.26, dh * 0.11, 0, 0, Math.PI * 2);
             ctx.fill();
             ctx.restore();
           }
         }
 
-        if (this.flame) {
-          const exX = rearFacing ? (dx + dw * 0.52) : (dx + dw * 0.80);
-          const exY = rearFacing ? (dy + dh * 0.72) : (dy + dh * 0.56);
-          drawBloom(exX, exY, dw * 0.11, this.flame, 0.88);
-          drawBloom(exX + dw * 0.04, exY + dh * 0.02, dw * 0.075, this.flame, 0.78);
+        if (this.flame && P && P.rearVis) {
+          for (const sxE of [-0.28, 0.28]) {
+            const e0 = P.proj(sxE, 0.12, -1.03);
+            const e1 = P.proj(sxE, 0.12, -1.24);
+            if (e0.z > -0.35) {
+              drawBloom(e0.x, e0.y, dw * 0.068 * e0.s, this.flame, 0.92);
+              drawBloom(e1.x, e1.y, dw * 0.048 * e1.s, this.flame, 0.74);
+            }
+          }
         }
 
-        if (this.police?.on) {
+        if (this.police?.on && P) {
           const patObj = POLICE_PATTERNS.find(p => p.id === this.police.pattern) || POLICE_PATTERNS[0];
           const [colL, colR, colC] = patObj.colors;
           const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
           const steady = reduced || this.police.pattern === 'steady' || opts.snapshot;
-          const ph = this._sirenPhase || 0;
-          const leftOn = steady || ph === 0;
-          const rightOn = steady || ph === 1;
+          const ph = this._sirenPhase || 0; // 4-step pattern cycle (0..3)
+          const leftOn = steady || ph === 0 || ph === 1;
+          const rightOn = steady || ph === 2 || ph === 3;
+          const centerOn = steady || ph === 1 || ph === 3;
+          const dimL = 'rgba(72, 18, 26, 0.72)';
+          const dimR = 'rgba(18, 36, 92, 0.72)';
+          const lwScale = Math.max(1, dw / 620);
 
-          if (leftOn) drawBloom(dx + dw * 0.22, dy + dh * 0.92, dw * 0.32, colL, isNight ? 0.50 : 0.30);
-          if (rightOn) drawBloom(dx + dw * 0.76, dy + dh * 0.74, dw * 0.30, colR, isNight ? 0.50 : 0.30);
+          // Subtle garage floor & roof bounce reflection from active strobes
+          const flPoolL = P.proj(-1.15, 0.0, 0.10);
+          const flPoolR = P.proj(1.15, 0.0, 0.10);
+          if (leftOn) drawBloom(flPoolL.x, flPoolL.y, dw * 0.28, colL, isNight ? 0.36 : 0.20);
+          if (rightOn) drawBloom(flPoolR.x, flPoolR.y, dw * 0.28, colR, isNight ? 0.36 : 0.20);
 
-          if (this.police.bar !== 'none') {
-            const isVisor = this.police.bar === 'visor_undercover';
-            const barCx = dx + dw * (isVisor ? 0.45 : 0.49);
-            const barCy = dy + dh * (isVisor ? 0.37 : 0.25);
-            const barW = dw * (isVisor ? 0.18 : 0.23);
-            const barH = Math.max(5, dh * (this.police.bar === 'classic_beacon' ? 0.042 : 0.028));
+          // A. Antennas & ALPR (rear roof whip antennas + dual trunk decklid ALPR pods)
+          if (this.police.antennas) {
+            ctx.save();
+            for (const [ax, az, ah] of [[-0.22, -0.34, 0.28], [0.0, -0.38, 0.40], [0.22, -0.34, 0.26]]) {
+              const a0 = P.proj(ax, 0.90, az);
+              const a1 = P.proj(ax, 0.90 + ah, az);
+              ctx.fillStyle = '#141822';
+              ctx.beginPath();
+              ctx.ellipse(a0.x, a0.y, 3.2 * lwScale, 1.8 * lwScale, 0, 0, Math.PI * 2);
+              ctx.fill();
+              seg(a0, a1, 'rgba(24, 28, 38, 0.94)', Math.max(1.5, 2.0 * lwScale));
+              seg(a0, a1, 'rgba(165, 180, 204, 0.42)', Math.max(0.7, 0.8 * lwScale));
+            }
+            if (P.rearVis) {
+              for (const ax of [-0.34, 0.34]) {
+                const p0 = P.proj(ax - 0.055, 0.65, -0.66);
+                const p1 = P.proj(ax + 0.055, 0.65, -0.66);
+                const p2 = P.proj(ax + 0.055, 0.61, -0.68);
+                const p3 = P.proj(ax - 0.055, 0.61, -0.68);
+                poly([p0, p1, p2, p3], '#161b26', 'rgba(165, 180, 205, 0.55)', 1);
+                const lens = P.proj(ax, 0.63, -0.69);
+                ctx.fillStyle = 'rgba(56, 189, 248, 0.78)';
+                ctx.beginPath();
+                ctx.arc(lens.x, lens.y, 1.7 * lwScale, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
+            ctx.restore();
+          }
 
-            if (!isVisor) {
-              ctx.save();
-              ctx.translate(barCx, barCy);
-              ctx.rotate(-0.10);
-              ctx.fillStyle = 'rgba(14, 18, 28, 0.92)';
-              roundRectPath(ctx, -barW * 0.5, -barH * 0.5, barW, barH, barH * 0.45);
-              ctx.fill();
-              ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
-              ctx.lineWidth = 1;
-              ctx.stroke();
-              ctx.fillStyle = leftOn ? colL : 'rgba(120, 20, 28, 0.45)';
-              roundRectPath(ctx, -barW * 0.47, -barH * 0.38, barW * 0.41, barH * 0.76, 3);
-              ctx.fill();
-              ctx.fillStyle = rightOn ? colR : 'rgba(20, 45, 130, 0.45)';
-              roundRectPath(ctx, barW * 0.06, -barH * 0.38, barW * 0.41, barH * 0.76, 3);
-              ctx.fill();
-              ctx.restore();
+          // B. Roof Lightbar Hardware (clamped directly to measured car roof surface across all 16 angles)
+          const barStyle = this.police.bar || 'valor_vbar';
+          const rz = -0.02;
+          if (barStyle === 'valor_vbar' || barStyle === 'slim_led') {
+            const isValor = barStyle === 'valor_vbar';
+            const dzApex = isValor ? 0.032 : 0.0;
+            const dzWing = isValor ? -0.012 : 0.0;
+            const bY0 = 0.955, bY1 = isValor ? 1.006 : 0.996;
+            const halfW = 0.35;
+
+            ctx.save();
+            // Soft contact shadow cast onto roof beneath the lightbar
+            const shPts = [
+              P.proj(-halfW * 1.02, 0.942, rz + dzWing - 0.035),
+              P.proj(0, 0.942, rz + dzApex + 0.035),
+              P.proj(halfW * 1.02, 0.942, rz + dzWing - 0.035),
+              P.proj(0, 0.942, rz + dzWing - 0.065),
+            ];
+            poly(shPts, 'rgba(4, 7, 14, 0.48)', null);
+
+            // Anodized roof clamp feet
+            for (const fx of [-0.24, 0.24]) {
+              const fz = rz + (isValor ? -0.002 : 0);
+              seg(P.proj(fx, 0.935, fz), P.proj(fx, bY0 + 0.015, fz), '#12161f', Math.max(2.6, 3.6 * lwScale));
             }
 
-            if (leftOn) drawBloom(barCx - barW * 0.30, barCy + barH * 0.1, dw * (isVisor ? 0.11 : 0.16), colL, isNight ? 0.96 : 0.85);
-            if (rightOn) drawBloom(barCx + barW * 0.30, barCy - barH * 0.2, dw * (isVisor ? 0.11 : 0.16), colR, isNight ? 0.96 : 0.85);
-            if (steady || (leftOn && rightOn)) drawBloom(barCx, barCy, dw * 0.07, colC, 0.55);
+            // Left & right lens housings (sorted back-to-front by camera depth z)
+            const wingL = {
+              side: 0, on: leftOn, col: colL, dim: dimL,
+              z: P.proj(-halfW * 0.5, bY0, rz + (dzApex + dzWing) * 0.5).z,
+              pts: [
+                P.proj(-halfW, bY1, rz + dzWing),
+                P.proj(0, bY1, rz + dzApex),
+                P.proj(0, bY0, rz + dzApex),
+                P.proj(-halfW, bY0, rz + dzWing),
+              ],
+              mid: P.proj(-halfW * 0.56, (bY0 + bY1) * 0.5, rz + (dzApex + dzWing) * 0.5),
+            };
+            const wingR = {
+              side: 1, on: rightOn, col: colR, dim: dimR,
+              z: P.proj(halfW * 0.5, bY0, rz + (dzApex + dzWing) * 0.5).z,
+              pts: [
+                P.proj(0, bY1, rz + dzApex),
+                P.proj(halfW, bY1, rz + dzWing),
+                P.proj(halfW, bY0, rz + dzWing),
+                P.proj(0, bY0, rz + dzApex),
+              ],
+              mid: P.proj(halfW * 0.56, (bY0 + bY1) * 0.5, rz + (dzApex + dzWing) * 0.5),
+            };
+            const ordered = [wingL, wingR].sort((a, b) => a.z - b.z);
+            for (const wg of ordered) {
+              poly(wg.pts, wg.on ? wg.col : wg.dim, 'rgba(14, 18, 28, 0.95)', Math.max(1.2, 1.5 * lwScale));
+              // Inner bright LED filament strip when lit
+              if (wg.on) {
+                const i0 = {x: (wg.pts[0].x + wg.pts[3].x) * 0.5, y: (wg.pts[0].y + wg.pts[3].y) * 0.5};
+                const i1 = {x: (wg.pts[1].x + wg.pts[2].x) * 0.5, y: (wg.pts[1].y + wg.pts[2].y) * 0.5};
+                seg(i0, i1, 'rgba(255, 255, 255, 0.82)', Math.max(1.3, 2.0 * lwScale));
+              }
+            }
+            // Dark anodized aluminum top cap & endcaps
+            const capL = P.proj(-halfW * 1.02, bY1 + 0.008, rz + dzWing);
+            const capM = P.proj(0, bY1 + 0.008, rz + dzApex);
+            const capR = P.proj(halfW * 1.02, bY1 + 0.008, rz + dzWing);
+            seg(capL, capM, '#1a202c', Math.max(2.0, 2.8 * lwScale));
+            seg(capM, capR, '#1a202c', Math.max(2.0, 2.8 * lwScale));
+            seg(capL, capM, 'rgba(255,255,255,0.22)', Math.max(0.7, 0.9 * lwScale));
+            seg(capM, capR, 'rgba(255,255,255,0.22)', Math.max(0.7, 0.9 * lwScale));
+            ctx.restore();
+
+            // Realistic LED optical blooms + roof specular wash
+            const roofWash = P.proj(0, 0.94, rz + 0.06);
+            if (leftOn) {
+              drawBloom(wingL.mid.x, wingL.mid.y, dw * (isValor ? 0.115 : 0.10) * wingL.mid.s, colL, isNight ? 0.92 : 0.78);
+              drawBloom(roofWash.x, roofWash.y, dw * 0.13, colL, isNight ? 0.24 : 0.14);
+            }
+            if (rightOn) {
+              drawBloom(wingR.mid.x, wingR.mid.y, dw * (isValor ? 0.115 : 0.10) * wingR.mid.s, colR, isNight ? 0.92 : 0.78);
+              drawBloom(roofWash.x, roofWash.y, dw * 0.13, colR, isNight ? 0.24 : 0.14);
+            }
+            if (centerOn) {
+              const midPt = P.proj(0, (bY0 + bY1) * 0.5, rz + dzApex);
+              drawBloom(midPt.x, midPt.y, dw * 0.055 * midPt.s, colC, 0.62);
+            }
+          } else if (barStyle === 'classic_beacon') {
+            ctx.save();
+            // Retro aluminum roof crossbar + center chrome speaker + twin round beacon domes
+            seg(P.proj(-0.35, 0.955, rz), P.proj(0.35, 0.955, rz), '#1e2430', Math.max(3.5, 5.0 * lwScale));
+            seg(P.proj(-0.35, 0.962, rz), P.proj(0.35, 0.962, rz), 'rgba(210,220,235,0.55)', Math.max(1.2, 1.8 * lwScale));
+            const spk = P.proj(0, 0.995, rz);
+            ctx.fillStyle = '#c2ccd8';
+            ctx.strokeStyle = '#1d2430';
+            ctx.lineWidth = 1.2 * lwScale;
+            roundRectPath(ctx, spk.x - 6.5 * lwScale, spk.y - 5.2 * lwScale, 13 * lwScale, 9.0 * lwScale, 2.5 * lwScale);
+            ctx.fill(); ctx.stroke();
+
+            const domes = [
+              {p: P.proj(-0.23, 1.005, rz), on: leftOn, col: colL, dim: dimL},
+              {p: P.proj(0.23, 1.005, rz), on: rightOn, col: colR, dim: dimR},
+            ].sort((a, b) => a.p.z - b.p.z);
+            for (const dm of domes) {
+              const rx = Math.max(5.5, 9.5 * lwScale * dm.p.s);
+              const ry = Math.max(6.5, 10.5 * lwScale * dm.p.s);
+              ctx.fillStyle = dm.on ? dm.col : dm.dim;
+              ctx.strokeStyle = 'rgba(18, 22, 32, 0.92)';
+              ctx.lineWidth = 1.4 * lwScale;
+              ctx.beginPath();
+              ctx.ellipse(dm.p.x, dm.p.y, rx, ry, 0, Math.PI, 0);
+              ctx.lineTo(dm.p.x + rx, dm.p.y + 2.5 * lwScale);
+              ctx.lineTo(dm.p.x - rx, dm.p.y + 2.5 * lwScale);
+              ctx.closePath();
+              ctx.fill(); ctx.stroke();
+              if (dm.on) {
+                ctx.fillStyle = 'rgba(255,255,255,0.88)';
+                ctx.beginPath();
+                ctx.arc(dm.p.x, dm.p.y - ry * 0.25, rx * 0.36, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
+            ctx.restore();
+            for (const dm of domes) {
+              if (dm.on) drawBloom(dm.p.x, dm.p.y - 2 * lwScale, dw * 0.125 * dm.p.s, dm.col, isNight ? 0.94 : 0.80);
+            }
+          } else if (barStyle === 'visor_undercover') {
+            // Stealth unmarked unit: hidden upper-windshield visor LEDs + grille pods + rear decklid flashers
+            if (P.frontVis) {
+              const vL = P.proj(-0.22, 0.80, 0.28);
+              const vR = P.proj(0.22, 0.80, 0.28);
+              const gL = P.proj(-0.18, 0.20, 1.02);
+              const gR = P.proj(0.18, 0.20, 1.02);
+              if (leftOn) {
+                drawBloom(vL.x, vL.y, dw * 0.085 * vL.s, colL, isNight ? 0.92 : 0.78);
+                drawBloom(gL.x, gL.y, dw * 0.068 * gL.s, colL, 0.88);
+              }
+              if (rightOn) {
+                drawBloom(vR.x, vR.y, dw * 0.085 * vR.s, colR, isNight ? 0.92 : 0.78);
+                drawBloom(gR.x, gR.y, dw * 0.068 * gR.s, colR, 0.88);
+              }
+            }
+            if (P.rearVis) {
+              const dL = P.proj(-0.20, 0.72, -0.46);
+              const dR = P.proj(0.20, 0.72, -0.46);
+              if (leftOn) drawBloom(dL.x, dL.y, dw * 0.075 * dL.s, colL, 0.82);
+              if (rightOn) drawBloom(dR.x, dR.y, dw * 0.075 * dR.s, colR, 0.82);
+            }
           }
 
-          if (frontFacing && (this.police.pushbar || this.police.bar === 'visor_undercover')) {
-            if (leftOn) drawBloom(dx + dw * 0.35, dy + dh * 0.72, dw * 0.075, colL, 0.88);
-            if (rightOn) drawBloom(dx + dw * 0.49, dy + dh * 0.75, dw * 0.075, colR, 0.88);
+          // C. PIT Pushbar (matte-black tubular steel front ram bar with integrated grille LEDs)
+          if (this.police.pushbar && P.frontVis) {
+            ctx.save();
+            const pz = 1.08;
+            const clampB = pt => ({...pt, y: Math.min(pt.y, P.botAtX(pt.x) - 2 * lwScale)});
+            const upL0 = clampB(P.proj(-0.27, 0.06, pz));
+            const upL1 = P.proj(-0.27, 0.32, pz - 0.04);
+            const upR0 = clampB(P.proj(0.27, 0.06, pz));
+            const upR1 = P.proj(0.27, 0.32, pz - 0.04);
+            const barLoL = clampB(P.proj(-0.32, 0.14, pz - 0.01));
+            const barLoR = clampB(P.proj(0.32, 0.14, pz - 0.01));
+            const barHiL = P.proj(-0.31, 0.27, pz - 0.03);
+            const barHiR = P.proj(0.31, 0.27, pz - 0.03);
+
+            // Outer black steel tubes + subtle metallic edge highlight
+            for (const [a, b, w] of [[upL0, upL1, 5.2], [upR0, upR1, 5.2], [barLoL, barLoR, 4.2], [barHiL, barHiR, 4.2]]) {
+              seg(a, b, '#12151c', Math.max(3, w * lwScale));
+              seg(a, b, 'rgba(130, 144, 168, 0.45)', Math.max(1.1, w * 0.28 * lwScale));
+            }
+            ctx.restore();
+            const pbL = P.proj(-0.15, 0.27, pz - 0.02);
+            const pbR = P.proj(0.15, 0.27, pz - 0.02);
+            if (leftOn) drawBloom(pbL.x, pbL.y, dw * 0.060 * pbL.s, colL, 0.90);
+            if (rightOn) drawBloom(pbR.x, pbR.y, dw * 0.060 * pbR.s, colR, 0.90);
           }
-          if (frontFacing && this.police.wigwag) {
-            if (rightOn) drawBloom(dx + dw * 0.29, dy + dh * 0.67, dw * 0.11, '#ffffff', 0.92);
-            if (leftOn) drawBloom(dx + dw * 0.57, dy + dh * 0.72, dw * 0.12, '#ffffff', 0.94);
-          }
+
+          // D. A-Pillar Spotlights (Unity-style chrome/black housings + directional white beams)
           if (this.police.spotlights) {
-            drawBloom(dx + dw * 0.36, dy + dh * 0.38, dw * 0.065, '#e8f4ff', 0.76);
+            for (const sxS of [-0.74, 0.74]) {
+              const sp = P.proj(sxS, 0.56, 0.34);
+              const mount = P.proj(sxS * 0.86, 0.54, 0.31);
+              if (sp.z > -0.35) {
+                ctx.save();
+                seg(mount, sp, '#1c222e', Math.max(2.2, 3.0 * lwScale));
+                const r = Math.max(4.0, 5.6 * lwScale * sp.s);
+                ctx.fillStyle = '#141923';
+                ctx.strokeStyle = 'rgba(203, 213, 225, 0.88)';
+                ctx.lineWidth = Math.max(1.2, 1.5 * lwScale);
+                ctx.beginPath();
+                ctx.arc(sp.x, sp.y, r, 0, Math.PI * 2);
+                ctx.fill(); ctx.stroke();
+                if (P.frontVis) {
+                  ctx.fillStyle = '#f0f7ff';
+                  ctx.beginPath();
+                  ctx.arc(sp.x, sp.y, r * 0.52, 0, Math.PI * 2);
+                  ctx.fill();
+                }
+                ctx.restore();
+                if (P.frontVis) {
+                  drawBloom(sp.x, sp.y, dw * 0.072 * sp.s, '#e8f4ff', isNight ? 0.86 : 0.64);
+                }
+              }
+            }
+          }
+
+          // E. Headlight Wig-Wags (alternating bright high-beam pulses on exact left/right headlights)
+          if (this.police.wigwag && P.frontVis) {
+            const wwL = P.proj(-0.56, 0.25, 0.94);
+            const wwR = P.proj(0.56, 0.25, 0.94);
+            if (rightOn && wwL.z > -0.25) drawBloom(wwL.x, wwL.y, dw * 0.105 * wwL.s, '#ffffff', 0.94);
+            if (leftOn && wwR.z > -0.25) drawBloom(wwR.x, wwR.y, dw * 0.105 * wwR.s, '#ffffff', 0.94);
           }
         }
       } else {
@@ -1115,8 +1469,27 @@
   }
 
   // =========================================================================
-  // 2. VCOutfitStudio — Interactive Boutique Wardrobe & Avatar Stage
+  // 2. VCOutfitStudio — Interactive 360° In-Game Player Model Boutique Stage
   // =========================================================================
+  const CHAR_BASE_RENDER = {
+    lucia: 'clothes/fullbodysport_fr1_000_slim_ws00_full',
+    jason: 'clothes/fullbodysport_mr1_000_slim_ws00_full',
+  };
+  const OUTFIT_CAM_PRESETS = {
+    reset: {label: 'Full body', zoom: 1.0, focusY: 0.50},
+    face:  {label: 'Face',      zoom: 2.55, focusY: 0.12},
+    torso: {label: 'Top',       zoom: 1.82, focusY: 0.34},
+    legs:  {label: 'Legs',      zoom: 1.78, focusY: 0.68},
+    feet:  {label: 'Shoes',     zoom: 2.35, focusY: 0.90},
+  };
+  const POSE_SCALE_X = {
+    named_thin: 0.93,
+    named_regular: 1.0,
+    named_midmuscle: 1.03,
+    named_muscle: 1.07,
+    named_heavy: 1.12,
+  };
+
   class VCOutfitStudio {
     constructor(hostEl, callbacks = {}) {
       this.host = hostEl;
@@ -1126,18 +1499,36 @@
       this.lightMode = 'studio';
       this.studioRig = 'studio';
       this.state = null;
-      this.inspectId = '';       // garment id currently inspected in 360° turntable overlay
-      this.inspectFrame = 1;
-      this.inspectSpinImg = null;
-      this.inspectDragging = false;
-      this.inspectStartX = 0;
-      this.inspectStartFrame = 1;
+
+      // Live 360° character / focused-piece turntable state
+      this.focusItemId = '';     // '' => full head-to-toe character; item id => real 360° render of that garment on Lucia/Jason
+      this.frame = 0;            // 0..15.999
+      this.targetFrame = null;
+      this.autoSpin = false;
+      this.dragging = false;
+      this.dragStartX = 0;
+      this.dragStartFrame = 0;
+      this.camPreset = 'reset';
+      this.camZoom = 1.0;
+      this.targetZoom = 1.0;
+      this.camFocusY = 0.50;
+      this.targetFocusY = 0.50;
+
       this.bgImg = null;
+      this.spinImg = null;
+      this.stillImg = null;
+      this.fallbackImg = null;
+      this.loadedKey = '';
+      this.boundsCache = new Map();
+      this.loadJob = 0;
+      this.rafId = 0;
+      this.lastTs = 0;
       this.disposed = false;
 
       this._buildDom();
       this._bindEvents();
       this._initData();
+      this._startLoop();
     }
 
     _buildDom() {
@@ -1145,40 +1536,40 @@
       this.root.className = 'vc-outfitstudio';
       this.root.innerHTML = `
         <div class="vc-os-stage">
-          <div class="vc-os-bg" data-os-bg></div>
+          <canvas class="vc-os-cv" width="960" height="540" aria-label="Interactive 360 degree character boutique preview"></canvas>
           <div class="vc-os-rig" data-os-rig aria-hidden="true"></div>
-          <div class="vc-os-vignette"></div>
-          <div class="vc-os-layout">
-            <div class="vc-os-rack vc-os-rack--left" data-os-left></div>
-            <div class="vc-os-hero" data-os-hero></div>
-            <div class="vc-os-rack vc-os-rack--right" data-os-right></div>
+          <div class="vc-os-top-hud">
+            <div class="vc-os-identity" data-os-identity></div>
+            <div class="vc-os-mode-pills" data-os-focusbar></div>
           </div>
-          <div class="vc-os-inspector" data-os-inspector hidden>
-            <div class="vc-os-insp-head">
-              <strong data-os-insp-name></strong>
-              <span data-os-insp-sub>Drag to rotate 360°</span>
-              <button type="button" class="vc-os-insp-close" data-os-act="close-insp" aria-label="Close">×</button>
-            </div>
-            <canvas class="vc-os-insp-cv" width="440" height="248"></canvas>
-            <div class="vc-os-insp-acts">
-              <button type="button" class="btn small quiet" data-os-act="spin-step" data-dir="-1">⟲</button>
-              <button type="button" class="btn small quiet" data-os-act="spin-step" data-dir="1">⟳</button>
-              <button type="button" class="btn small danger" data-os-act="remove-insp" data-os-insp-rm>Take off</button>
+          <div class="vc-os-rack vc-os-rack--left" data-os-left></div>
+          <div class="vc-os-rack vc-os-rack--right" data-os-right></div>
+          <div class="vc-os-bot-hud">
+            <span class="vc-os-drag-hint">Drag to spin 360°</span>
+            <div class="vc-os-cam-bar" role="group" aria-label="Character camera focus">
+              <button type="button" class="vc-os-cambtn is-on" data-os-cam="reset">Full body</button>
+              <button type="button" class="vc-os-cambtn" data-os-cam="face">Face</button>
+              <button type="button" class="vc-os-cambtn" data-os-cam="torso">Top</button>
+              <button type="button" class="vc-os-cambtn" data-os-cam="legs">Legs</button>
+              <button type="button" class="vc-os-cambtn" data-os-cam="feet">Shoes</button>
+              <button type="button" class="vc-os-cambtn is-ico" data-os-act="spin-step" data-dir="-1" title="Turn left" aria-label="Turn left">⟲</button>
+              <button type="button" class="vc-os-cambtn is-ico" data-os-act="spin-step" data-dir="1" title="Turn right" aria-label="Turn right">⟳</button>
+              <button type="button" class="vc-os-cambtn is-ico" data-os-act="autospin" title="Auto-spin turntable" aria-pressed="false" aria-label="Auto-spin turntable">↻</button>
             </div>
           </div>
           ${window.VCStreamer ? window.VCStreamer.shieldHtml('Character is missing top or bottom outerwear and is blurred by Streamer Mode.') : ''}
         </div>
         <div class="vc-os-scenes" data-os-scenes role="group" aria-label="Boutique store backdrop"></div>
       `;
-      this.bgEl = this.root.querySelector('[data-os-bg]');
+      this.stageEl = this.root.querySelector('.vc-os-stage');
+      this.cv = this.root.querySelector('.vc-os-cv');
+      this.ctx = this.cv.getContext('2d');
       this.rigEl = this.root.querySelector('[data-os-rig]');
+      this.idEl = this.root.querySelector('[data-os-identity]');
+      this.focusBarEl = this.root.querySelector('[data-os-focusbar]');
       this.leftEl = this.root.querySelector('[data-os-left]');
-      this.heroEl = this.root.querySelector('[data-os-hero]');
       this.rightEl = this.root.querySelector('[data-os-right]');
       this.scenesEl = this.root.querySelector('[data-os-scenes]');
-      this.inspEl = this.root.querySelector('[data-os-inspector]');
-      this.inspCv = this.root.querySelector('.vc-os-insp-cv');
-      this.inspCtx = this.inspCv.getContext('2d');
       this.host.innerHTML = '';
       this.host.appendChild(this.root);
     }
@@ -1213,11 +1604,9 @@
 
     async _applyScene() {
       const sc = this._currentScene();
-      if (this.bgEl) {
-        this.bgEl.style.backgroundImage = sc.url ? `url("${sc.url}")` : 'none';
-        this.root.dataset.osTheme = sc.lighting?.theme || 'dark';
-      }
+      this.root.dataset.osTheme = sc.lighting?.theme || 'dark';
       this.bgImg = sc.url ? await loadImg(sc.url) : null;
+      this._draw();
     }
 
     setScene(sceneId) {
@@ -1232,6 +1621,47 @@
     setLightMode(mode) {
       this.lightMode = mode === 'room' ? 'room' : 'studio';
       this.root.classList.toggle('is-dim', this.lightMode === 'room');
+      this._draw();
+    }
+
+    setCameraPreset(preset = 'reset') {
+      const k = OUTFIT_CAM_PRESETS[preset] ? preset : 'reset';
+      this.camPreset = k;
+      this.targetZoom = OUTFIT_CAM_PRESETS[k].zoom;
+      this.targetFocusY = OUTFIT_CAM_PRESETS[k].focusY;
+      for (const b of this.root.querySelectorAll('[data-os-cam]')) {
+        b.classList.toggle('is-on', b.dataset.osCam === k);
+      }
+      this._draw();
+    }
+
+    stepSpin(dir = 1) {
+      this.autoSpin = false;
+      this._syncAutoSpinBtn();
+      const cur = Math.round(this.targetFrame != null ? this.targetFrame : this.frame);
+      this.targetFrame = cur + (dir >= 0 ? 2 : -2);
+    }
+
+    setZoom(factor = 1) {
+      this.targetZoom = Math.max(0.9, Math.min(3.0, this.targetZoom * factor));
+    }
+
+    focusItem(itemId = '') {
+      const items = this.state?.items || [];
+      const next = itemId && items.some(x => x.id === itemId && x.imgUrl) ? itemId : '';
+      if (this.focusItemId === next) return;
+      this.focusItemId = next;
+      if (next) this.setCameraPreset('reset');
+      this._syncRacksAndHud();
+      this._loadSubject();
+    }
+
+    _syncAutoSpinBtn() {
+      const b = this.root?.querySelector('[data-os-act="autospin"]');
+      if (b) {
+        b.classList.toggle('is-on', this.autoSpin);
+        b.setAttribute('aria-pressed', String(this.autoSpin));
+      }
     }
 
     _bindEvents() {
@@ -1242,161 +1672,448 @@
           this.setScene(scBtn.dataset.osScene);
           return;
         }
+        const camBtn = e.target.closest('[data-os-cam]');
+        if (camBtn) {
+          e.stopPropagation();
+          this.setCameraPreset(camBtn.dataset.osCam);
+          return;
+        }
+        const focBtn = e.target.closest('[data-os-focus]');
+        if (focBtn) {
+          e.stopPropagation();
+          this.focusItem(focBtn.dataset.osFocus === 'char' ? '' : focBtn.dataset.osFocus);
+          return;
+        }
         const tile = e.target.closest('[data-os-item]');
         if (tile) {
           const rm = e.target.closest('[data-os-rm]');
           if (rm) {
             e.stopPropagation();
+            if (this.focusItemId === tile.dataset.osItem) this.focusItemId = '';
             this.cb.onRemoveItem?.(tile.dataset.osItem);
             return;
           }
           e.stopPropagation();
-          this._openInspector(tile.dataset.osItem);
+          const id = tile.dataset.osItem;
+          this.focusItem(this.focusItemId === id ? '' : id);
           return;
         }
         const act = e.target.closest('[data-os-act]');
         if (act) {
           e.stopPropagation();
           const a = act.dataset.osAct;
-          if (a === 'close-insp') this._closeInspector();
-          else if (a === 'spin-step') {
-            this.inspectFrame = ((this.inspectFrame + Number(act.dataset.dir || 1)) % SPIN_FRAMES + SPIN_FRAMES) % SPIN_FRAMES;
-            this._drawInspector();
-          } else if (a === 'remove-insp' && this.inspectId) {
-            const id = this.inspectId;
-            this._closeInspector();
-            this.cb.onRemoveItem?.(id);
+          if (a === 'spin-step') this.stepSpin(Number(act.dataset.dir || 1));
+          else if (a === 'autospin') {
+            this.autoSpin = !this.autoSpin;
+            this.targetFrame = null;
+            this._syncAutoSpinBtn();
           }
         }
       });
 
-      this.inspCv.addEventListener('pointerdown', e => {
-        this.inspectDragging = true;
-        this.inspectStartX = e.clientX;
-        this.inspectStartFrame = this.inspectFrame;
-        this.inspCv.setPointerCapture?.(e.pointerId);
+      this.cv.addEventListener('pointerdown', e => {
+        if (e.button !== 0) return;
+        this.dragging = true;
+        this.autoSpin = false;
+        this.targetFrame = null;
+        this._syncAutoSpinBtn();
+        this.dragStartX = e.clientX;
+        this.dragStartFrame = this.frame;
+        this.cv.classList.add('is-dragging');
+        this.cv.setPointerCapture?.(e.pointerId);
       });
-      this.inspCv.addEventListener('pointermove', e => {
-        if (!this.inspectDragging) return;
-        const dx = e.clientX - this.inspectStartX;
-        this.inspectFrame = this.inspectStartFrame - dx / 18;
-        this._drawInspector();
+      this.cv.addEventListener('pointermove', e => {
+        if (!this.dragging) return;
+        const dx = e.clientX - this.dragStartX;
+        this.frame = this.dragStartFrame - dx / 24;
+        this._draw();
       });
-      const end = () => { this.inspectDragging = false; };
-      this.inspCv.addEventListener('pointerup', end);
-      this.inspCv.addEventListener('pointercancel', end);
+      const endDrag = () => {
+        if (!this.dragging) return;
+        this.dragging = false;
+        this.cv.classList.remove('is-dragging');
+      };
+      this.cv.addEventListener('pointerup', endDrag);
+      this.cv.addEventListener('pointercancel', endDrag);
+      this.cv.addEventListener('wheel', e => {
+        if (!e.ctrlKey && Math.abs(e.deltaY) < 4) return;
+        e.preventDefault();
+        this.setZoom(e.deltaY < 0 ? 1.12 : 0.89);
+      }, {passive: false});
     }
 
-    async _openInspector(itemId) {
-      const items = this.state?.items || [];
-      const it = items.find(x => x.id === itemId);
-      if (!it) return;
-      this.inspectId = itemId;
-      this.inspectFrame = 1;
-      this.inspectSpinImg = null;
-      this.root.querySelector('[data-os-insp-name]').textContent = it.name || 'Garment';
-      const rmBtn = this.root.querySelector('[data-os-insp-rm]');
-      if (rmBtn) rmBtn.hidden = !this.state?.editable;
-      this.inspEl.hidden = false;
+    _resolveSubject() {
+      const st = this.state || {};
+      const who = st.who === 'jason' ? 'jason' : 'lucia';
+      const items = Array.isArray(st.items) ? st.items : [];
+      // 1. Explicit focused garment chosen by user
+      if (this.focusItemId) {
+        const it = items.find(x => x.id === this.focusItemId && x.imgUrl);
+        if (it) {
+          return {
+            key: `item:${it.id}:${it.imgUrl}`,
+            spinUrl: proxySpinClothUrl(it.imgUrl),
+            stillUrl: proxyFullClothUrl(it.imgUrl),
+            fallbackUrl: proxyRenderUrl(it.imgUrl),
+            label: it.name || 'Garment',
+            isFullBody: /(?:fullbody|bodysuit|boilersuit|flightsuit|overalls|scuba)/i.test(it.imgUrl || ''),
+          };
+        }
+      }
+      // 2. If wearing a full-body outfit whose render shows head-to-toe character, use it automatically
+      const fullPiece = items.find(it => it.imgUrl && /(?:fullbodysport|fullbodyboilersuit|fullbodyflightsuit|fullbodyscuba)/i.test(it.imgUrl));
+      if (fullPiece) {
+        return {
+          key: `full:${fullPiece.id}:${fullPiece.imgUrl}`,
+          spinUrl: proxySpinClothUrl(fullPiece.imgUrl),
+          stillUrl: proxyFullClothUrl(fullPiece.imgUrl),
+          fallbackUrl: proxyRenderUrl(fullPiece.imgUrl),
+          label: fullPiece.name || (who === 'jason' ? 'Jason' : 'Lucia'),
+          isFullBody: true,
+        };
+      }
+      // 3. Default real in-game 360° head-to-toe Lucia / Jason model
+      const baseRel = CHAR_BASE_RENDER[who] || CHAR_BASE_RENDER.lucia;
+      return {
+        key: `base:${who}:${baseRel}`,
+        spinUrl: `/api/studio/img?f=${encodeURIComponent(baseRel + '_spin.webp')}`,
+        stillUrl: `/api/studio/img?f=${encodeURIComponent(baseRel + '.webp')}`,
+        fallbackUrl: st.portraitUrl || (who === 'jason' ? 'art/jason-portrait-1200.webp' : 'art/lucia-portrait-1200.webp'),
+        label: who === 'jason' ? 'Jason' : 'Lucia',
+        isFullBody: true,
+      };
+    }
 
-      const spinUrl = proxySpinClothUrl(it.imgUrl);
-      const stillUrl = proxyFullClothUrl(it.imgUrl);
-      const [spin, still] = await Promise.all([
-        spinUrl ? loadImg(spinUrl) : Promise.resolve(null),
-        stillUrl ? loadImg(stillUrl) : Promise.resolve(null),
+    async _loadSubject() {
+      const sub = this._resolveSubject();
+      if (sub.key === this.loadedKey && (this.spinImg || this.stillImg || this.fallbackImg)) {
+        this._draw();
+        return;
+      }
+      const job = ++this.loadJob;
+      this.loadedKey = sub.key;
+      const [still, spin] = await Promise.all([
+        sub.stillUrl ? loadImg(sub.stillUrl) : Promise.resolve(null),
+        sub.spinUrl ? loadImg(sub.spinUrl) : Promise.resolve(null),
       ]);
-      if (this.inspectId !== itemId || this.disposed) return;
-      this.inspectSpinImg = spin || still;
-      this.inspectIsSpin = !!spin;
-      this.root.querySelector('[data-os-insp-sub]').textContent = spin
-        ? `${it.cat || 'Garment'} · 360° Turntable (drag to spin)`
-        : `${it.cat || 'Garment'} · High-res render`;
-      this._drawInspector();
+      if (job !== this.loadJob || this.disposed) return;
+      this.stillImg = still;
+      this.spinImg = spin;
+      if (!still && !spin && sub.fallbackUrl) {
+        this.fallbackImg = await loadImg(sub.fallbackUrl);
+      } else {
+        this.fallbackImg = null;
+      }
+      if (job !== this.loadJob || this.disposed) return;
+      this._draw();
     }
 
-    _closeInspector() {
-      this.inspectId = '';
-      this.inspectSpinImg = null;
-      if (this.inspEl) this.inspEl.hidden = true;
+    _measureBounds(im, sx, sy, sw, sh, cacheKey) {
+      if (this.boundsCache.has(cacheKey)) return this.boundsCache.get(cacheKey);
+      const cw = 120, ch = 68;
+      if (!this._mCv) {
+        this._mCv = document.createElement('canvas');
+        this._mCv.width = cw;
+        this._mCv.height = ch;
+        this._mCtx = this._mCv.getContext('2d', {willReadFrequently: true});
+      }
+      const mctx = this._mCtx;
+      mctx.clearRect(0, 0, cw, ch);
+      mctx.drawImage(im, sx, sy, sw, sh, 0, 0, cw, ch);
+      let d;
+      try { d = mctx.getImageData(0, 0, cw, ch).data; } catch {
+        const fb = {minX: 0.30, maxX: 0.70, minY: 0.05, maxY: 0.94};
+        this.boundsCache.set(cacheKey, fb);
+        return fb;
+      }
+      let minX = cw, maxX = 0, minY = ch, maxY = 0, found = false;
+      for (let y = 0; y < ch; y++) {
+        for (let x = 0; x < cw; x++) {
+          if (d[(y * cw + x) * 4 + 3] > 28) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+            found = true;
+          }
+        }
+      }
+      const out = found
+        ? {minX: minX / cw, maxX: (maxX + 1) / cw, minY: minY / ch, maxY: (maxY + 1) / ch}
+        : {minX: 0.30, maxX: 0.70, minY: 0.05, maxY: 0.94};
+      if (this.boundsCache.size > 200) this.boundsCache.clear();
+      this.boundsCache.set(cacheKey, out);
+      return out;
     }
 
-    _drawInspector() {
-      const ctx = this.inspCtx;
-      const W = this.inspCv.width, H = this.inspCv.height;
+    _startLoop() {
+      const tick = ts => {
+        if (this.disposed) return;
+        const dt = this.lastTs ? Math.min(0.05, (ts - this.lastTs) / 1000) : 0.016;
+        this.lastTs = ts;
+        let dirty = false;
+        if (this.autoSpin && !this.dragging) {
+          this.frame = (this.frame + dt * 3.4) % SPIN_FRAMES;
+          dirty = true;
+        } else if (this.targetFrame != null && !this.dragging) {
+          const diff = this.targetFrame - this.frame;
+          if (Math.abs(diff) < 0.03) {
+            this.frame = ((this.targetFrame % SPIN_FRAMES) + SPIN_FRAMES) % SPIN_FRAMES;
+            this.targetFrame = null;
+          } else {
+            this.frame += diff * Math.min(1, dt * 11);
+          }
+          dirty = true;
+        }
+        if (Math.abs(this.targetZoom - this.camZoom) > 0.004) {
+          this.camZoom += (this.targetZoom - this.camZoom) * Math.min(1, dt * 10);
+          dirty = true;
+        } else if (this.camZoom !== this.targetZoom) {
+          this.camZoom = this.targetZoom;
+          dirty = true;
+        }
+        if (Math.abs(this.targetFocusY - this.camFocusY) > 0.002) {
+          this.camFocusY += (this.targetFocusY - this.camFocusY) * Math.min(1, dt * 10);
+          dirty = true;
+        } else if (this.camFocusY !== this.targetFocusY) {
+          this.camFocusY = this.targetFocusY;
+          dirty = true;
+        }
+        if (dirty) this._draw();
+        this.rafId = requestAnimationFrame(tick);
+      };
+      this.rafId = requestAnimationFrame(tick);
+    }
+
+    _drawTo(ctx, W, H) {
+      const st = this.state || {};
+      const who = st.who === 'jason' ? 'jason' : 'lucia';
+      const sc = this._currentScene();
+      const rig = CHARACTER_RIGS.find(x => x.id === this.studioRig) || CHARACTER_RIGS[0];
+      const accent = who === 'jason' ? '#38bdf8' : '#ff2f92';
+
+      // 1. Boutique backdrop
       ctx.clearRect(0, 0, W, H);
-      const g = ctx.createRadialGradient(W / 2, H / 2, 16, W / 2, H / 2, W * 0.56);
-      g.addColorStop(0, 'rgba(255,255,255,0.10)');
-      g.addColorStop(1, 'rgba(6,9,20,0.65)');
-      ctx.fillStyle = g;
+      const baseG = ctx.createLinearGradient(0, 0, 0, H);
+      baseG.addColorStop(0, '#120e24');
+      baseG.addColorStop(1, '#070a16');
+      ctx.fillStyle = baseG;
       ctx.fillRect(0, 0, W, H);
 
-      const im = this.inspectSpinImg;
-      if (!im || !im.naturalWidth) return;
-      let sx = 0, sy = 0, sw = im.naturalWidth, sh = im.naturalHeight;
-      if (this.inspectIsSpin) {
-        const fw = Math.round(im.naturalWidth / SPIN_FRAMES);
-        const f = ((Math.round(this.inspectFrame) % SPIN_FRAMES) + SPIN_FRAMES) % SPIN_FRAMES;
-        sx = f * fw;
-        sw = fw;
+      if (this.bgImg && this.bgImg.naturalWidth) {
+        ctx.save();
+        if (this.lightMode === 'room') ctx.filter = 'brightness(0.68) saturate(1.08)';
+        drawCover(ctx, this.bgImg, W, H, 0, 0, 1.03);
+        ctx.restore();
       }
-      const r = Math.min((W * 0.86) / sw, (H * 0.88) / sh);
-      const dw = sw * r, dh = sh * r;
-      ctx.drawImage(im, sx, sy, sw, sh, (W - dw) / 2, (H - dh) / 2, dw, dh);
+
+      // Subtle atmospheric boutique lighting & top/bottom readability vignette
+      const vig = ctx.createLinearGradient(0, 0, 0, H);
+      vig.addColorStop(0, 'rgba(6, 9, 20, 0.36)');
+      vig.addColorStop(0.28, 'rgba(6, 9, 20, 0.08)');
+      vig.addColorStop(0.75, 'rgba(6, 9, 20, 0.16)');
+      vig.addColorStop(1, 'rgba(6, 9, 20, 0.72)');
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, W, H);
+
+      // Soft studio key-light halo behind character
+      const halo = ctx.createRadialGradient(W * 0.5, H * 0.44, 18, W * 0.5, H * 0.48, H * 0.52);
+      halo.addColorStop(0, rig.id === 'luxury_gold' ? 'rgba(232,196,136,0.22)' : (who === 'jason' ? 'rgba(56,189,248,0.16)' : 'rgba(255,47,146,0.16)'));
+      halo.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = halo;
+      ctx.fillRect(0, 0, W, H);
+
+      // 2. Pick sharpest source frame (HD 960x540 .webp at hero front angle, 16-frame _spin.webp when rotated)
+      const fNorm = ((this.frame % SPIN_FRAMES) + SPIN_FRAMES) % SPIN_FRAMES;
+      const fIdx = Math.round(fNorm) % SPIN_FRAMES;
+      const useHdFront = !!(this.stillImg && this.stillImg.naturalWidth && !this.dragging && !this.autoSpin && (fNorm < 0.08 || fNorm > SPIN_FRAMES - 0.08));
+      let im = null, sx = 0, sy = 0, sw = 0, sh = 0, bKey = '';
+      if (useHdFront) {
+        im = this.stillImg;
+        sw = im.naturalWidth;
+        sh = im.naturalHeight;
+        bKey = `${this.loadedKey}:hd`;
+      } else if (this.spinImg && this.spinImg.naturalWidth) {
+        im = this.spinImg;
+        const fw = im.naturalWidth / SPIN_FRAMES;
+        sx = Math.round(fIdx * fw);
+        sw = Math.round(fw);
+        sh = im.naturalHeight;
+        bKey = `${this.loadedKey}:f${fIdx}`;
+      } else if (this.stillImg && this.stillImg.naturalWidth) {
+        im = this.stillImg;
+        sw = im.naturalWidth;
+        sh = im.naturalHeight;
+        bKey = `${this.loadedKey}:hd`;
+      } else if (this.fallbackImg && this.fallbackImg.naturalWidth) {
+        im = this.fallbackImg;
+        sw = im.naturalWidth;
+        sh = im.naturalHeight;
+        bKey = `${this.loadedKey}:fb`;
+      }
+
+      const floorY = H * (sc.lighting?.floorY ? Math.min(0.88, Math.max(0.78, sc.lighting.floorY + 0.06)) : 0.86);
+
+      // 3. Turntable pedestal disc & contact shadow on boutique floor (scales gently with zoom)
+      const zoom = this.camZoom;
+      const pedRx = 122 * Math.min(1.35, zoom);
+      const pedRy = 22 * Math.min(1.35, zoom);
+      if (zoom < 2.2) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 1 - (zoom - 1.3) * 1.1);
+        // Outer glow ring
+        ctx.beginPath();
+        ctx.ellipse(W * 0.5, floorY + 2, pedRx, pedRy, 0, 0, Math.PI * 2);
+        const pFill = ctx.createRadialGradient(W * 0.5, floorY + 2, 12, W * 0.5, floorY + 2, pedRx);
+        pFill.addColorStop(0, 'rgba(10, 14, 28, 0.62)');
+        pFill.addColorStop(0.75, 'rgba(10, 14, 28, 0.36)');
+        pFill.addColorStop(1, 'rgba(10, 14, 28, 0.0)');
+        ctx.fillStyle = pFill;
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.ellipse(W * 0.5, floorY + 2, pedRx * 0.88, pedRy * 0.86, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = accent;
+        ctx.globalAlpha *= 0.42;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      if (!im || !sw || !sh) return;
+
+      // 4. Measure real alpha bounds so character feet land precisely on floorY
+      const b = this._measureBounds(im, sx, sy, sw, sh, bKey);
+      const visW = Math.max(0.12, b.maxX - b.minX);
+      const visH = Math.max(0.20, b.maxY - b.minY);
+      const targetVisH = H * 0.77 * zoom;
+      const scaleY = targetVisH / (visH * sh);
+      const poseMul = POSE_SCALE_X[st.pose] || 1.0;
+      const scaleX = scaleY * poseMul;
+      const dw = sw * scaleX;
+      const dh = sh * scaleY;
+      const visCenterX = ((b.minX + b.maxX) * 0.5) * dw;
+      const dx = W * 0.5 - visCenterX;
+
+      // Vertical placement: at zoom=1 feet sit on floorY; when zoomed in, focusY centers cleanly on H*0.48
+      const baseDy = floorY - b.maxY * dh;
+      const focusPointY = (b.minY + visH * this.camFocusY) * dh;
+      const zoomDy = H * 0.48 - focusPointY;
+      const blend = Math.max(0, Math.min(1, (zoom - 1.0) / 0.65));
+      const dy = baseDy * (1 - blend) + zoomDy * blend;
+
+      // Soft contact shadow right under shoes
+      if (blend < 0.7) {
+        const feetW = Math.max(48, visW * dw * 0.42);
+        ctx.save();
+        ctx.globalAlpha = (1 - blend) * 0.62;
+        const shG = ctx.createRadialGradient(W * 0.5, floorY, 6, W * 0.5, floorY, feetW);
+        shG.addColorStop(0, 'rgba(0, 0, 0, 0.85)');
+        shG.addColorStop(0.55, 'rgba(0, 0, 0, 0.35)');
+        shG.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = shG;
+        ctx.beginPath();
+        ctx.ellipse(W * 0.5, floorY, feetW, 13, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Subtle polished boutique floor reflection under shoes
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, floorY, W, H - floorY);
+        ctx.clip();
+        ctx.translate(0, floorY * 2);
+        ctx.scale(1, -0.34);
+        ctx.globalAlpha = (1 - blend) * 0.16;
+        ctx.drawImage(im, sx, sy, sw, sh, dx, dy, dw, dh);
+        ctx.restore();
+      }
+
+      // 5. Draw the real 360° character / garment render cleanly
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      if (this.lightMode === 'room') ctx.filter = 'brightness(0.92) contrast(1.04)';
+      ctx.drawImage(im, sx, sy, sw, sh, dx, dy, dw, dh);
+      ctx.restore();
     }
 
-    update(st) {
-      this.state = st || {};
-      const who = this.state.who === 'jason' ? 'jason' : 'lucia';
-      const whoLabel = who === 'jason' ? 'Jason' : 'Lucia';
-      const items = Array.isArray(this.state.items) ? this.state.items : [];
-      const editable = !!this.state.editable;
-      const npc = this.state.npcLook || null;
-      const portrait = this.state.portraitUrl || (who === 'jason' ? 'art/jason-portrait-1200.webp' : 'art/lucia-portrait-1200.webp');
+    _draw() {
+      if (this.disposed || !this.ctx) return;
+      this._drawTo(this.ctx, this.cv.width, this.cv.height);
+    }
 
-      // Streamer Mode nude shield check
-      if (window.VCStreamer) {
-        this.root.dataset.vcNude = this.state.isNude ? '1' : '0';
+    _syncRacksAndHud() {
+      const st = this.state || {};
+      const who = st.who === 'jason' ? 'jason' : 'lucia';
+      const whoLabel = who === 'jason' ? 'Jason' : 'Lucia';
+      const items = Array.isArray(st.items) ? st.items : [];
+      const editable = !!st.editable;
+      const npc = st.npcLook || null;
+
+      const badges = [];
+      if (npc?.name) badges.push(`<span class="vc-os-pill is-npc">NPC: ${esc(npc.name)}</span>`);
+      if (npc?.skin && npc.skin !== 'auto') badges.push(`<span class="vc-os-pill">Skin: ${esc(npc.skin)}</span>`);
+      if (st.sliderCount > 0) badges.push(`<span class="vc-os-pill">${st.sliderCount} Body Sliders</span>`);
+      badges.push(`<span class="vc-os-pill is-cnt">${items.length} ${items.length === 1 ? 'piece' : 'pieces'}</span>`);
+
+      if (this.idEl) {
+        this.idEl.innerHTML = `
+          <span class="vc-os-hero-eyebrow">${esc(st.title || `${whoLabel} Outfit`)}</span>
+          <strong>${esc(npc?.name || whoLabel)}</strong>
+          <div class="vc-os-pills">${badges.join('')}</div>
+        `;
       }
 
-      // Split equipped pieces evenly onto left & right boutique glass racks (up to 4 per side visible + badge for overflow)
+      if (this.focusBarEl) {
+        const focused = this.focusItemId ? items.find(x => x.id === this.focusItemId) : null;
+        this.focusBarEl.innerHTML = `
+          <button type="button" class="vc-os-fpill${!focused ? ' is-on' : ''}" data-os-focus="char">360° ${esc(whoLabel)}</button>
+          ${focused ? `<button type="button" class="vc-os-fpill is-on is-piece" data-os-focus="${esc(focused.id)}" title="Inspecting 360° piece render">${esc(focused.name || 'Piece')}</button>` : ''}
+        `;
+      }
+
       const leftItems = [];
       const rightItems = [];
       items.slice(0, 8).forEach((it, idx) => (idx % 2 === 0 ? leftItems : rightItems).push(it));
 
       const renderTile = it => {
         const src = proxyRenderUrl(it.imgUrl);
-        return `<div class="vc-os-tile${it.lit ? ' is-lit' : ''}" data-os-item="${esc(it.id)}" title="${esc((it.name || 'Garment') + ' — Click for 360° spin')}">
+        const isFoc = this.focusItemId === it.id;
+        return `<div class="vc-os-tile${it.lit || isFoc ? ' is-lit' : ''}${isFoc ? ' is-focused' : ''}" data-os-item="${esc(it.id)}" title="${esc((it.name || 'Garment') + (isFoc ? ' — Click to return to full character' : ' — Click to inspect 360° on stage'))}">
           <div class="vc-os-tile-pic">
             ${src ? `<img src="${esc(src)}" alt="" loading="lazy" decoding="async">` : `<span class="vc-os-tile-fb">${esc((it.cat || 'Item').slice(0, 3))}</span>`}
           </div>
           <div class="vc-os-tile-meta">
             <span class="vc-os-tile-nm">${esc(it.name || 'Garment')}</span>
-            <small>${esc(it.cat || '')}</small>
+            <small>${esc(isFoc ? '360° On Stage' : (it.cat || ''))}</small>
           </div>
           ${editable ? `<button type="button" class="vc-os-tile-rm" data-os-rm="${esc(it.id)}" title="Take off" aria-label="Take off ${esc(it.name || '')}">×</button>` : ''}
         </div>`;
       };
 
-      this.leftEl.innerHTML = leftItems.map(renderTile).join('');
-      this.rightEl.innerHTML = rightItems.map(renderTile).join('');
+      if (this.leftEl) this.leftEl.innerHTML = leftItems.map(renderTile).join('');
+      if (this.rightEl) this.rightEl.innerHTML = rightItems.map(renderTile).join('');
+    }
 
-      const badges = [];
-      if (npc?.name) badges.push(`<span class="vc-os-pill is-npc">NPC: ${esc(npc.name)}</span>`);
-      if (npc?.skin && npc.skin !== 'auto') badges.push(`<span class="vc-os-pill">Skin: ${esc(npc.skin)}</span>`);
-      if (this.state.sliderCount > 0) badges.push(`<span class="vc-os-pill">${this.state.sliderCount} Body Sliders</span>`);
-      badges.push(`<span class="vc-os-pill is-cnt">${items.length} ${items.length === 1 ? 'piece' : 'pieces'}</span>`);
-      if (items.length > 8) badges.push(`<span class="vc-os-pill">+${items.length - 8} more</span>`);
-
-      this.heroEl.innerHTML = `
-        <div class="vc-os-hero-frame is-${who}">
-          <img class="vc-os-hero-img" src="${esc(portrait)}" alt="${esc(npc?.name || whoLabel)}" decoding="async">
-          <div class="vc-os-hero-cap">
-            <span class="vc-os-hero-eyebrow">${esc(this.state.title || `${whoLabel} Outfit`)}</span>
-            <strong>${esc(npc?.name || whoLabel)}</strong>
-            <div class="vc-os-pills">${badges.join('')}</div>
-          </div>
-        </div>
-      `;
+    update(st) {
+      const prevWho = this.state?.who;
+      this.state = st || {};
+      const items = Array.isArray(this.state.items) ? this.state.items : [];
+      if (prevWho && prevWho !== this.state.who) {
+        this.focusItemId = '';
+        this.frame = 0;
+        this.setCameraPreset('reset');
+      }
+      if (this.focusItemId && !items.some(x => x.id === this.focusItemId)) {
+        this.focusItemId = '';
+      }
+      if (window.VCStreamer) {
+        this.root.dataset.vcNude = this.state.isNude ? '1' : '0';
+      }
+      this._syncRacksAndHud();
+      this._loadSubject();
+      this._draw();
     }
 
     async captureSnapshot(width = 960, height = 540) {
@@ -1404,74 +2121,28 @@
       const who = st.who === 'jason' ? 'jason' : 'lucia';
       const sc = this._currentScene();
       const items = (st.items || []).slice(0, 6);
-      const portraitUrl = st.portraitUrl || (who === 'jason' ? 'art/jason-portrait-1200.webp' : 'art/lucia-portrait-1200.webp');
 
-      const [bg, heroIm, ...pieceIms] = await Promise.all([
-        sc.url ? loadImg(sc.url) : Promise.resolve(null),
-        loadImg(portraitUrl),
-        ...items.map(it => loadImg(proxyRenderUrl(it.imgUrl))),
-      ]);
+      if (!this.spinImg && !this.stillImg && !this.fallbackImg) await this._loadSubject();
+      const pieceIms = await Promise.all(items.map(it => loadImg(proxyRenderUrl(it.imgUrl))));
 
       const off = document.createElement('canvas');
       off.width = width;
       off.height = height;
       const ctx = off.getContext('2d');
 
-      // 1. Boutique backdrop
-      const grad = ctx.createLinearGradient(0, 0, 0, height);
-      grad.addColorStop(0, '#120d22');
-      grad.addColorStop(1, '#080b18');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, width, height);
-      if (bg) drawCover(ctx, bg, width, height, 0, 0, 1.04);
+      // 1. Render live Boutique 360° character stage cleanly
+      this._drawTo(ctx, width, height);
 
-      ctx.fillStyle = 'rgba(7, 10, 22, 0.34)';
-      ctx.fillRect(0, 0, width, height);
-
-      // Soft bottom readability gradient
-      const botG = ctx.createLinearGradient(0, height * 0.62, 0, height);
-      botG.addColorStop(0, 'rgba(6, 9, 20, 0)');
-      botG.addColorStop(1, 'rgba(6, 9, 20, 0.84)');
-      ctx.fillStyle = botG;
-      ctx.fillRect(0, height * 0.62, width, height * 0.38);
-
-      // 2. Center Character / Avatar Hero Card
-      const cardW = 280, cardH = 420;
-      const cardX = (width - cardW) / 2, cardY = 34;
-      ctx.save();
-      roundRectPath(ctx, cardX, cardY, cardW, cardH, 20);
-      ctx.fillStyle = 'rgba(10, 14, 30, 0.66)';
-      ctx.fill();
-      ctx.clip();
-      if (heroIm) {
-        const r = Math.max(cardW / heroIm.naturalWidth, cardH / heroIm.naturalHeight);
-        const dw = heroIm.naturalWidth * r, dh = heroIm.naturalHeight * r;
-        ctx.drawImage(heroIm, cardX + (cardW - dw) / 2, cardY + (cardH - dh) * 0.12, dw, dh);
-      }
-      const hFade = ctx.createLinearGradient(0, cardY + cardH * 0.58, 0, cardY + cardH);
-      hFade.addColorStop(0, 'rgba(8, 11, 24, 0)');
-      hFade.addColorStop(1, 'rgba(8, 11, 24, 0.90)');
-      ctx.fillStyle = hFade;
-      ctx.fillRect(cardX, cardY + cardH * 0.58, cardW, cardH * 0.42);
-      ctx.restore();
-
-      ctx.save();
-      roundRectPath(ctx, cardX, cardY, cardW, cardH, 20);
-      ctx.strokeStyle = who === 'jason' ? 'rgba(56, 189, 248, 0.65)' : 'rgba(244, 114, 182, 0.65)';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      ctx.restore();
-
-      // 3. Flanking Boutique Garment Cards (3 left, 3 right)
-      const tileW = 266, tileH = 122, gap = 16;
+      // 2. Flanking Boutique Garment Cards (3 left, 3 right)
+      const tileW = 248, tileH = 108, gap = 14;
       items.forEach((it, idx) => {
         const isLeft = idx % 2 === 0;
         const row = (idx / 2) | 0;
-        const tx = isLeft ? 34 : width - 34 - tileW;
-        const ty = 48 + row * (tileH + gap);
+        const tx = isLeft ? 28 : width - 28 - tileW;
+        const ty = 56 + row * (tileH + gap);
         ctx.save();
-        roundRectPath(ctx, tx, ty, tileW, tileH, 14);
-        ctx.fillStyle = 'rgba(11, 15, 32, 0.78)';
+        roundRectPath(ctx, tx, ty, tileW, tileH, 13);
+        ctx.fillStyle = 'rgba(11, 15, 32, 0.76)';
         ctx.fill();
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
         ctx.lineWidth = 1;
@@ -1479,23 +2150,23 @@
 
         const pim = pieceIms[idx];
         if (pim && pim.naturalWidth) {
-          const box = 104;
+          const box = 90;
           const r = Math.min(box / pim.naturalWidth, box / pim.naturalHeight);
           const dw = pim.naturalWidth * r, dh = pim.naturalHeight * r;
-          ctx.drawImage(pim, tx + 10 + (box - dw) / 2, ty + (tileH - dh) / 2, dw, dh);
+          ctx.drawImage(pim, tx + 9 + (box - dw) / 2, ty + (tileH - dh) / 2, dw, dh);
         }
 
         ctx.fillStyle = '#ffffff';
-        ctx.font = '700 14px Onest, system-ui, sans-serif';
+        ctx.font = '700 13.5px Onest, system-ui, sans-serif';
         ctx.textAlign = 'left';
-        ctx.fillText(String(it.name || 'Outfit Piece').slice(0, 18), tx + 122, ty + 54);
+        ctx.fillText(String(it.name || 'Outfit Piece').slice(0, 18), tx + 108, ty + 48);
         ctx.fillStyle = 'rgba(203, 213, 225, 0.78)';
-        ctx.font = '500 12px Onest, system-ui, sans-serif';
-        ctx.fillText(String(it.cat || 'Wardrobe').slice(0, 20), tx + 122, ty + 76);
+        ctx.font = '500 11.5px Onest, system-ui, sans-serif';
+        ctx.fillText(String(it.cat || 'Wardrobe').slice(0, 20), tx + 108, ty + 68);
         ctx.restore();
       });
 
-      // 4. Clean Editorial Title Bar
+      // 3. Clean Editorial Title Bar
       ctx.save();
       ctx.fillStyle = '#ffffff';
       ctx.font = '700 22px Archivo, Onest, system-ui, sans-serif';
@@ -1528,10 +2199,12 @@
         this.rigEl.style.background = r.overlay || '';
       }
       this.root?.style.setProperty('--vc-rig-accent', r.accent || '#60a5fa');
+      this._draw();
     }
 
     dispose() {
       this.disposed = true;
+      cancelAnimationFrame(this.rafId);
       this.root?.remove();
     }
   }

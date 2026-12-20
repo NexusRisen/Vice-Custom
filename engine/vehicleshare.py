@@ -704,11 +704,11 @@ def storage_refusal(v, row, raw):
 
 
 def export_with_edit(b, key, edit=None):
-    """Export parked or stored car `key`, optionally applying unsaved Mod Shop / Plate / Upgrade / Siren edits in memory first."""
+    """Export parked or stored car `key`, optionally applying unsaved Mod Shop / Plate / Upgrade / Siren / PoliceKit edits in memory first."""
     if isinstance(edit, dict) and edit:
         k = _h(g._hexid(key, 'bad_request'))
         sub = {'experimental': True}
-        for field in ('mods', 'partSwaps', 'sirens', 'plates', 'upgrades', 'specs'):
+        for field in ('mods', 'partSwaps', 'sirens', 'policeKit', 'plates', 'upgrades', 'specs'):
             rows = edit.get(field)
             if isinstance(rows, list):
                 hit = [x for x in rows if isinstance(x, dict) and str(x.get('key', '')).lower().lstrip('0x').zfill(8) == k]
@@ -739,6 +739,8 @@ def export_build(b, spec):
         add_spec['mods'] = {str(sk): (None if sv in (None, '') else str(sv)) for sk, sv in spec['mods'].items()}
     if isinstance(spec.get('siren'), dict) and spec['siren']:
         add_spec['siren'] = dict(spec['siren'])
+    if isinstance(spec.get('policeKit'), dict) and spec['policeKit']:
+        add_spec['policeKit'] = dict(spec['policeKit'])
     add_spec['record'] = 'donor'
 
     # Inspect current save's vehicle keys and free spots
@@ -800,18 +802,21 @@ def export_build(b, spec):
         # Fallback: add base vehicle first (auto record), then apply mods/siren in second pass
         mods_after = add_spec.pop('mods', None)
         siren_after = add_spec.pop('siren', None)
+        pkit_after = add_spec.pop('policeKit', None)
         add_spec['record'] = 'auto'
         b2, _ = g.apply(work_b, {'add': [add_spec], 'experimental': True})
         s_mid = fl.Save(b2)
         v_mid = g._view(s_mid.text(g.SEC_INV))
         new_ks = [r['cols'][g.V_KEY] & M32 for r in v_mid['vehicles'] if (r['cols'][g.V_KEY] & M32) not in before_keys]
-        if new_ks and (mods_after or siren_after):
+        if new_ks and (mods_after or siren_after or pkit_after):
             nk_hex = _h(new_ks[-1])
             patch2 = {'experimental': True}
             if mods_after:
                 patch2['mods'] = [{'key': nk_hex, 'set': mods_after}]
             if siren_after:
                 patch2['sirens'] = [{'key': nk_hex, **siren_after}]
+            if pkit_after:
+                patch2['policeKit'] = [{'key': nk_hex, **pkit_after}]
             try:
                 b2, _ = g.apply(b2, patch2)
             except fl.FeatureError:

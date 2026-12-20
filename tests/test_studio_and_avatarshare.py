@@ -50,6 +50,26 @@ class TestStudioBackend(unittest.TestCase):
             self.assertIsNone(raw)
             self.assertIsNone(ctype)
 
+    def test_wardrobe_boutique360_and_3d_figure_assets_and_wiring(self):
+        for rel in (
+            'clothes/fullbodysport_fr1_000_slim_ws00_full.webp',
+            'clothes/fullbodysport_fr1_000_slim_ws00_full_spin.webp',
+            'clothes/fullbodysport_mr1_000_slim_ws00_full.webp',
+            'clothes/fullbodysport_mr1_000_slim_ws00_full_spin.webp',
+        ):
+            self.assertIsNotNone(studio.RENDER_REL_RE.match(rel), f'RENDER_REL_RE rejected {rel}')
+        vcs = (ROOT / 'ui' / 'vcstudio.js').read_text(encoding='utf-8')
+        v3 = (ROOT / 'ui' / 'viewer3d.js').read_text(encoding='utf-8')
+        app = (ROOT / 'ui' / 'app.js').read_text(encoding='utf-8')
+        self.assertIn('CHAR_BASE_RENDER', vcs)
+        self.assertIn('fullbodysport_fr1_000_slim_ws00_full', vcs)
+        self.assertIn('fullbodysport_mr1_000_slim_ws00_full', vcs)
+        self.assertIn('loadProceduralFigure(', v3)
+        self.assertEqual(v3.count('loadProceduralFigure('), 1)
+        self.assertIn('w3dPieceSpecs(', app)
+        self.assertIn('Boutique 360', app)
+        self.assertIn('3D Player Figure', app)
+
 
 class TestAvatarShareParity(unittest.TestCase):
     def _sample_outfit(self, who='lucia'):
