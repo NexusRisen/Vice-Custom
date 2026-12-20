@@ -514,6 +514,14 @@ def apply(b, edits):
     if edits.get('npcDress'):                        # Dress an NPC look directly in worn outfit 9d26590d (npcdress.py)
         b, dlog = _step('npcDress', npcdress.apply, b, edits['npcDress'])
         log += dlog
+    if edits.get('npcWear'):                         # Wear curated NPC garments now with their render-cache entry
+        import npcwear                               # (npcwear.py, experimental): after npcDress
+        b, wlog = _step('npcWear', npcwear.apply, b, edits['npcWear'])
+        log += wlog
+    if edits.get('eyeColour'):                       # Swap worn eye kit in head-set look records with render-cache
+        import eyecolour                             # entry (eyecolour.py, experimental): holes-only
+        b, elog = _step('eyeColour', eyecolour.apply, b, edits['eyeColour'])
+        log += elog
     comp = edits.get('completion') or {}
     if comp:
         import compendium, discovery, challenges, gyms, activities, checklist, robberies, fencing, activities2, hoops, vehicles_compendium, socialposts, storyfixes, tasks, gangs, sidemissions, hideoutwatches, heistprep

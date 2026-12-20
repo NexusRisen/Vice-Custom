@@ -3488,8 +3488,6 @@ def _choice(choice):
             raise fl.FeatureError('bad_request')
         owner_seen.add(tid)
         owners.append({'kind': kind, 'val': val, 'owner': _owner_val(x['owner'])})
-    if owners and not exp:
-        raise fl.FeatureError('experimental_only')
     # specs: parked cars switched between their model's base spec and its police spec (POLICE SPEC, #155; the PS5-tested
     # models without experimental, _apply_specs)
     specs_raw = choice.get('specs')
@@ -3551,9 +3549,7 @@ def _choice(choice):
             raise fl.FeatureError('bad_request')
         aowner = _owner_val(a.get('owner'))
         if aowner:
-            # OWNERS: a character's registration on an added car, EXPERIMENTAL only, not on an edition car
-            if not exp:
-                raise fl.FeatureError('experimental_only')
+            # OWNERS: a character's registration on an added car (not on an edition car)
             if edition:
                 raise fl.FeatureError('bad_request')
         variant = _variant_of(a, mh, police, exp)
@@ -3688,7 +3684,7 @@ def _choice(choice):
         tids.add(tid)
         remove.append({'tid': tid, 'kind': kind, 'val': val})
     for x in replace_raw:
-        if not isinstance(x, dict) or 'key' not in x or 'model' not in x or set(x) - {'key', 'model', 'record', 'plate', 'police', 'variant'}:
+        if not isinstance(x, dict) or 'key' not in x or 'model' not in x or set(x) - {'key', 'model', 'record', 'plate', 'police', 'variant', 'owner'}:
             raise fl.FeatureError('bad_request')
         kind, val = _remove_ident(x['key'])
         tid = _target_id(kind, val)
@@ -3704,6 +3700,7 @@ def _choice(choice):
         police = x.get('police', False)
         if rec not in ('auto', 'donor', 'none') or not isinstance(police, bool) or (police and rec == 'none'):
             raise fl.FeatureError('bad_request')
+        rowner = _owner_val(x.get('owner'))
         # the replacement goes through the add path, with the add's checks: the police look (the "Police '19 Buffalo"
         # and "Police Tempesta" rows, 1.49.0: 1.48.0 dropped the look here and wrote the plain car) and the models only
         # experimental adds
@@ -3714,7 +3711,7 @@ def _choice(choice):
             raise fl.FeatureError('model_not_garageable')
         plate = plate_bytes(x['plate']) if x.get('plate') is not None else None
         replace.append({'tid': tid, 'target': {'kind': kind, 'val': val}, 'model': mh, 'record': rec, 'plate': plate,
-                        'police': police, 'variant': variant})
+                        'police': police, 'variant': variant, 'owner': rowner})
     # shared: cars from vehicle share codes or files (SHARED CARS; vehicleshare.py), EXPERIMENTAL only. Each is read
     # strictly and held against the catalogue here; it then goes in as an add (a free spot) or a replace (a car's spot)
     shared_raw = choice.get('shared')
@@ -3735,7 +3732,7 @@ def _choice(choice):
                     raise fl.FeatureError('bad_request')
                 tids.add(tid)
                 replace.append({'tid': tid, 'target': {'kind': rk, 'val': rv}, 'model': sh['model'], 'record': 'shared',
-                                'plate': sh['plate'], 'shared': sh})
+                                'plate': sh['plate'], 'owner': sh.get('owner', 0), 'shared': sh})
                 continue
             spot = None
             if kind == 'spot':
@@ -3744,7 +3741,7 @@ def _choice(choice):
                     raise fl.FeatureError('bad_spot')
                 spot = (int(m.group(1), 16), bool(m.group(2)), None if m.group(3) is None else int(m.group(3)))
             out.append({'model': sh['model'], 'edition': False, 'record': 'auto', 'spot': spot, 'plate': sh['plate'],
-                        'police': False, 'variant': None, 'mods': [], 'siren': None, 'owner': 0, 'shared': sh})
+                        'police': False, 'variant': None, 'mods': [], 'siren': None, 'owner': sh.get('owner', 0), 'shared': sh})
     # moves: parked cars into other spots of the garages the save owns (MOVING CARS in the module notes), EXPERIMENTAL
     moves_raw = choice.get('moves')
     moves_raw = [] if moves_raw is None else moves_raw
@@ -4811,7 +4808,7 @@ def _build(v, ctx, gives, adds, upgrades=()):
                 rec_src = dict(rec_src, bulletproof=a['bulletproof'])
             records.append((key, rec_src, a['plate']))
         if sh:
-            root = _vehicle_row(block[0], gguid, MODELS[mh]['item'], SPOT[k], SPOT[k], serial, key, PARKED_BITS, g['pid'], preset)
+            root = _vehicle_row(block[0], gguid, MODELS[mh]['item'], SPOT[k], SPOT[k], serial, key, PARKED_BITS, g['pid'], preset, owner=a.get('owner', 0))
             root.update({V_B3: _s32(sh['n1']), V_A5: _s32(sh['n2'])})
             rows.append(root)
             for idx, (item, slot_h, eq, qty) in enumerate(sh['rows'], 1):
@@ -5453,9 +5450,9 @@ def _replace_add(rep, spot, experimental):
         raise fl.FeatureError('experimental_only')      # a safehouse parking spot stays experimental
     if rep.get('shared'):                               # SHARED CARS: the shared car in the freed spot
         return {'model': rep['model'], 'edition': False, 'record': 'auto', 'spot': spot, 'plate': rep['plate'],
-                'police': False, 'variant': None, 'mods': [], 'siren': None, 'owner': 0, 'shared': rep['shared']}
+                'police': False, 'variant': None, 'mods': [], 'siren': None, 'owner': rep.get('owner', 0), 'shared': rep['shared']}
     return {'model': rep['model'], 'edition': False, 'record': rep['record'], 'spot': spot, 'plate': rep['plate'],
-            'police': rep.get('police', False), 'variant': rep.get('variant')}
+            'police': rep.get('police', False), 'variant': rep.get('variant'), 'owner': rep.get('owner', 0)}
 
 
 # ---------------------------------------------------------------- apply
@@ -6408,12 +6405,15 @@ def _apply_main(b, req):
             g = a['garage']
             name = vn.text(sh['n1'], sh['n2'])
             plate = plate_text(sh['plate'])
+            aow = a.get('owner', 0) & M32
+            aow_name = 'jason' if aow == OWNER_JASON else 'lucia' if aow == OWNER_LUCIA else None
             log.append({'what': 'garage', 'step': 'shared', 'model': fl.hexid(mh), 'key': fl.hexid(o['key']),
-                        'label': 'Shared car added: %s%s (%s%s, spot %d of %d), plate %s' % (
+                        'label': 'Shared car added: %s%s (%s%s, spot %d of %d), plate %s%s' % (
                             model_label(mh), ' "%s"' % name if name else '', property_label(g['pid']),
-                            ', parking' if g['ambient'] else '', a['k'] + 1, g['capacity'], plate or 'picked by the game'),
+                            ', parking' if g['ambient'] else '', a['k'] + 1, g['capacity'], plate or 'picked by the game',
+                            ', registered to %s' % OWNER_LABEL[aow] if aow_name else ''),
                         'from': '', 'to': 'added', 'spot': o['spot'], 'property': fl.hexid(g['pid']), 'record': 'shared',
-                        'plate': plate, 'appName': name, 'words': len(sh['build']['parts']), 'rows': len(o['rows']),
+                        'plate': plate, 'appName': name, 'owner': aow_name, 'words': len(sh['build']['parts']), 'rows': len(o['rows']),
                         'experimental': True, 'tested': True})
             continue
         so = a.get('standout')
@@ -6432,8 +6432,10 @@ def _apply_main(b, req):
                         'rows': len(o['rows'])})
         else:
             g = a['garage']
+            aow = a.get('owner', 0) & M32
+            aow_name = 'jason' if aow == OWNER_JASON else 'lucia' if aow == OWNER_LUCIA else None
             log.append({'what': 'garage', 'step': 'vehicle', 'model': fl.hexid(mh), 'name': m['name'], 'tag': m['tag'],
-                        'label': 'Vehicle added: %s%s (%s%s, spot %d of %d)' % (
+                        'label': 'Vehicle added: %s%s (%s%s, spot %d of %d)%s' % (
                             so['name'] if so else model_label(mh),
                             ((' (%s, police look)' % gpv.BY_KEY[a['variant']]['label']) if a.get('variant')
                              else ' (police look)' if a.get('police') else
@@ -6441,10 +6443,11 @@ def _apply_main(b, req):
                              if a.get('slot_model') else '')
                             + (' (police spec)' if a.get('police_spec') else ''),
                             property_label(g['pid']),
-                            ', parking' if g['ambient'] else '', a['k'] + 1, g['capacity']),
+                            ', parking' if g['ambient'] else '', a['k'] + 1, g['capacity'],
+                            ', registered to %s' % OWNER_LABEL[aow] if aow_name else ''),
                         'from': '', 'to': 'added', 'spot': o['spot'], 'property': fl.hexid(g['pid']), 'record': a['mode'],
                         'donor': rec, 'plate': plate, 'plateWordDropped': word, 'trunk': m['trunk'] or None,
-                        'rows': len(o['rows']), 'police': bool(a.get('police')),
+                        'rows': len(o['rows']), 'police': bool(a.get('police')), 'owner': aow_name,
                         'variant': fl.hexid(a['variant']) if a.get('variant') else None,
                         'mods': {sl: fl.hexid(w) if w is not None else None for sl, w in a['mods']} if a.get('mods') else None,
                         'standout': fl.hexid(so['key']) if so else None,
@@ -6496,10 +6499,11 @@ def _shared_rows(v, r):
 
 
 def _same_shared(v, ctx, row, sh):
-    """True when a parked vehicle row is the shared car already: its model, preset, app name, rows, record words and
-    plate as the share would write them (so applying the same edit again changes nothing)."""
+    """True when a parked vehicle row is the shared car already: its model, preset, owner, app name, rows, record words
+    and plate as the share would write them (so applying the same edit again changes nothing)."""
     c = row['cols']
     if row['item'] != MODELS[sh['model']]['item'] or c[V_PRESET] & M32 != sh['build']['preset'] or \
+            c[V_OWNER] != _s32(sh.get('owner', 0)) or \
             c[V_B3] & M32 != sh['n1'] or c[V_A5] & M32 != sh['n2'] or _shared_rows(v, row) != list(sh['rows']):
         return False
     entry = ctx['records'].get(c[V_KEY] & M32)
@@ -6510,9 +6514,9 @@ def _same_shared(v, ctx, row, sh):
 
 def _verify_shared(out, objects):
     """Every shared car reads back from the written save as the share asked: one vehicle row under its new SaveKey, of
-    the model's item, at the spot planned, PARKED_BITS, no owner, the preset and app name of the share, exactly the
-    share's rows under it (item, slot, equipped, quantity, in order, nothing under them), and one garage-form record of
-    the model and spec with exactly the share's words (less the plate_text words when a plate was written) and plate."""
+    the model's item, at the spot planned, PARKED_BITS, the chosen owner, the preset and app name of the share, exactly
+    the share's rows under it (item, slot, equipped, quantity, in order, nothing under them), and one garage-form record
+    of the model and spec with exactly the share's words (less the plate_text words when a plate was written) and plate."""
     s = fl.Save(out)
     v = _view(s.text(SEC_INV))
     recs = fl.payload(s.text(SEC_VEH), SEC_VEH)[K_RECORDS]
@@ -6528,7 +6532,7 @@ def _verify_shared(out, objects):
         p = record_plate(raw) if raw else None
         kids = sorted(v['kids'].get(r['guid'], ()), key=lambda x: x['guid'])
         if r['item'] != MODELS[mh]['item'] or r['slot'] != SPOT[a['k']] or c[V_PARK] & M32 != SPOT[a['k']] or \
-                c[V_PROP] & M32 != a['garage']['pid'] or c[V_BITS] != PARKED_BITS or c[V_OWNER] != 0 or \
+                c[V_PROP] & M32 != a['garage']['pid'] or c[V_BITS] != PARKED_BITS or c[V_OWNER] != _s32(a.get('owner', 0)) or \
                 c[V_PRESET] & M32 != sh['build']['preset'] or c[V_B3] & M32 != sh['n1'] or c[V_A5] & M32 != sh['n2'] or \
                 any(k['list'] != 1 or v['kids'].get(k['guid']) for k in kids) or _shared_rows(v, r) != list(sh['rows']) or \
                 p is None or p[0] != 'garage' or p[2] != sh['plate'] or \

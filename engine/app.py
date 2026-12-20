@@ -10,6 +10,7 @@ from urllib.parse import urlsplit, parse_qs, quote, unquote
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import money, garlic, savedit, updater, slotreuse, savetimes, gtatitles, drafts, recentsaves, showcase, backends
 import winfirewall
+import assetcache
 import models3d
 
 MAX_RECOVERY = 32 * 1024 * 1024
@@ -65,7 +66,7 @@ elif os.name == 'nt':
     GT_DIR = Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
 else:
     GT_DIR = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'garlic-transfer'
-VERSION = '1.1.67'
+VERSION = '1.1.68'
 PORT = int(os.environ.get('SAVEGARAGE_PORT', '7283'))          # 7283 spells SAVE on a phone keypad
 # The UI listens on this computer only unless SAVEGARAGE_HOST says otherwise. SAVEGARAGE_ALLOW lists the client
 # networks that may use the UI and API (default: this computer). The Host and Origin checks below also accept
@@ -2019,6 +2020,18 @@ def slot_items(slot):
         except Exception as e:
             out['charLooks'] = None
             out['errors']['charLooks'] = repr(e)[:200]
+        try:                                    # Curated NPC garments with render-cache entries (npcwear.py)
+            import npcwear
+            out['npcWear'] = npcwear.read(b)
+        except Exception as e:
+            out['npcWear'] = None
+            out['errors']['npcWear'] = repr(e)[:200]
+        try:                                    # Curated eye-colour kits with render-cache entries (eyecolour.py)
+            import eyecolour
+            out['eyeColour'] = eyecolour.read(b)
+        except Exception as e:
+            out['eyeColour'] = None
+            out['errors']['eyeColour'] = repr(e)[:200]
         return out
     return cached(('items', slot['file']), build)
 
@@ -2250,7 +2263,7 @@ def summarize(plog):
         elif w == 'ammo':
             out.append({'kind': 'ammo', 'label': '%s (%s)' % (x.get('label') or x['type'] + ' ammo', 'Lucia' if x['inv'] == 0 else 'Jason'),
                         'from': x['from'], 'to': x['to']})
-        elif w in ('world', 'raw', 'completion', 'guns', 'items', 'consumables', 'missing_ammo', 'outfits', 'equip', 'garage', 'storyhair', 'tattoos', 'barber', 'magazineStyles', 'charlooks', 'npcdress'):
+        elif w in ('world', 'raw', 'completion', 'guns', 'items', 'consumables', 'missing_ammo', 'outfits', 'equip', 'garage', 'storyhair', 'tattoos', 'barber', 'magazineStyles', 'charlooks', 'npcdress', 'npcwear', 'eyecolour'):
             label = str(x.get('label') or _completion_label(x))
             if w == 'completion' and x.get('step') == 'stat' and label in ('100% completion (overall figure)', '100% completion'):
                 # The feature modules and the final checklist refresh use different labels for the same figure.
@@ -2906,6 +2919,14 @@ def patch_edits(body):
         if not isinstance(body['npcDress'], dict):
             raise ValueError('npcDress must be an object')
         edits['npcDress'] = body['npcDress']
+    if body.get('npcWear'):                     # Curated NPC garments worn now with drawing data (npcwear.py)
+        if not isinstance(body['npcWear'], dict):
+            raise ValueError('npcWear must be an object')
+        edits['npcWear'] = body['npcWear']
+    if body.get('eyeColour'):                   # Curated eye-colour kits with drawing data (eyecolour.py)
+        if not isinstance(body['eyeColour'], dict):
+            raise ValueError('eyeColour must be an object')
+        edits['eyeColour'] = body['eyeColour']
     if body.get('garage'):                      # the Garage section's cars and properties (garage.py)
         if not isinstance(body['garage'], dict):
             raise ValueError('garage must be an object')
@@ -3533,8 +3554,10 @@ def crypto_kw(key, op, check=None):
         with LOCK:
             if JOB.get('status') != 'running':
                 return
+            svc = info.get('service') or 'garlic'
+            at = 'worker' if svc in ('worker', 'bothWorker') else ('backup' if svc in ('backup', 'both') else 'garlic')
             JOB.setdefault('crypto', {})[key] = {
-                'op': op, 'service': info.get('service') or 'garlic', 'status': info.get('status'),
+                'op': op, 'service': svc, 'at': at, 'status': info.get('status'),
                 'position': info.get('position'), 'eta': info.get('eta'), 'since': since}
     kw = {}
     fn = getattr(getattr(W, op, None), '__func__', None)     # only W's own job methods take these (not a stand-in)
@@ -4042,8 +4065,13 @@ def stash_edits():
             if not (root / name).exists():
                 break
             t += 1
-    shutil.copytree(src, root / name, ignore=lambda d, names: [n for n in names if Path(d) == src and n in STASH_SKIP])
-    (root / name / 'stashed-from.txt').write_text(src.name, 'ascii')
+    dest = root / name
+    try:
+        shutil.copytree(src, dest, ignore=lambda d, names: [n for n in names if Path(d) == src and n in STASH_SKIP])
+        (dest / 'stashed-from.txt').write_text(src.name, 'ascii')
+    except Exception:
+        shutil.rmtree(dest, ignore_errors=True)   # never leave a half-copied folder in the downloads list
+        raise
     with LOCK:
         CACHE.clear()
     log('Your edits are kept in a copy of this download (%s). Open it from the downloads list to send them later.' % name)
@@ -5622,6 +5650,28 @@ class H(BaseHTTPRequestHandler):
         self.send_header('Content-Length', '0')
         self.end_headers()
 
+    def _port(self):
+        """The port this server listens on (PORT, or the one a test server was given)."""
+        try:
+            return self.server.server_port
+        except AttributeError:
+            return PORT
+
+    def _models_cache_base(self):
+        """Local address for cached 3D models, matching the Host header already validated against OK_HOSTS."""
+        host = (self.headers.get('Host') or '').split(':')[0]
+        return 'http://%s:%d%s' % (host, self._port(), assetcache.PREFIX) if host in OK_HOSTS else None
+
+    def _models_cache(self, rel):
+        """GET /assets3d-local/<file>: serve a 3D asset from disk cache or fetch it over HTTPS into DATA/assets3d-cache."""
+        upstream = models3d.settings(CFG)['assetsBase']
+        if not assetcache.enabled(CFG) or not upstream.startswith('https://'):
+            return self._send(404, {'error': 'not_found'})
+        got = assetcache.get(DATA / 'assets3d-cache', rel, upstream, proxy=G.proxy or '')
+        if not got:
+            return self._send(404, {'error': 'not_found'})
+        return self._send(200, raw=got[0], ctype=got[1], headers={'Cache-Control': 'private, max-age=86400'})
+
     def do_GET(self):
         url = urlsplit(self.path)
         path = url.path
@@ -5833,10 +5883,13 @@ class H(BaseHTTPRequestHandler):
                 return self._send_bytes(200, target.read_bytes(), ctype)
             return self._send(404, {'error': 'not_found'})
         if path == '/api/models3d':                    # 3D: Vice Custom static assets + allowlisted GTA VI Explorer catalog
-            return self._send(200, models3d.index(CFG))
+            return self._send(200, models3d.index(CFG, self._models_cache_base() if assetcache.enabled(CFG) else None))
+        if path.startswith(assetcache.PREFIX):         # local on-disk 3D models cache (config.json models3d.cache: true)
+            return self._models_cache(unquote(path[len(assetcache.PREFIX):]))
         if path == '/api/models3d/file':               # one allowlisted GTA VI Explorer .glb fetched on demand and verified
             try:
-                data = models3d.six_file(CFG, (parse_qs(url.query).get('f') or [''])[0], proxy=G.proxy or '')
+                croot = (DATA / 'assets3d-cache') if assetcache.enabled(CFG) else None
+                data = models3d.six_file(CFG, (parse_qs(url.query).get('f') or [''])[0], proxy=G.proxy or '', cache_root=croot)
             except models3d.Refused as e:
                 code = {'models3d_off': 403, 'models3d_unknown': 404, 'models3d_too_large': 413, 'models3d_bad': 422}.get(e.code, 502)
                 return self._send(code, {'error': e.code})
@@ -5844,7 +5897,8 @@ class H(BaseHTTPRequestHandler):
                               headers={'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, max-age=604800'})
         if path == '/api/models3d/meta':               # one allowlisted GTA VI Explorer JSON (garage lights / stock mask)
             try:
-                data = models3d.six_meta(CFG, (parse_qs(url.query).get('f') or [''])[0], proxy=G.proxy or '')
+                croot = (DATA / 'assets3d-cache') if assetcache.enabled(CFG) else None
+                data = models3d.six_meta(CFG, (parse_qs(url.query).get('f') or [''])[0], proxy=G.proxy or '', cache_root=croot)
             except models3d.Refused as e:
                 code = {'models3d_off': 403, 'models3d_unknown': 404, 'models3d_too_large': 413, 'models3d_bad': 422}.get(e.code, 502)
                 return self._send(code, {'error': e.code})
@@ -6441,7 +6495,7 @@ class H(BaseHTTPRequestHandler):
                     target = body.get('target')
                     if target is not None and (not isinstance(target, dict) or len(cars) != 1):
                         raise _fl.FeatureError('bad_request')
-                    return self._send(200, {'cars': [vehicleshare.preview(b, c, target, body.get('plate'), body.get('name'))
+                    return self._send(200, {'cars': [vehicleshare.preview(b, c, target, body.get('plate'), body.get('name'), body.get('owner'))
                                                      for c in cars], 'experimental': True, 'tested': vehicleshare.TESTED})
                 except _fl.FeatureError as e:
                     return self._send(200, {'refused': str(e), 'detail': getattr(e, 'detail', None)})

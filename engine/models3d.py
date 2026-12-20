@@ -407,26 +407,32 @@ def _curl_get(url, proxy=''):
     return p.stdout
 
 
-def six_file(cfg, f, proxy='', get=None):
+def six_file(cfg, f, proxy='', get=None, cache_root=None):
     """Fetch one allowlisted GTA VI Explorer .glb on demand, validate with check_glb, and return bytes.
-    Rim, tuning-part, and garage meshes use EXT_meshopt_compression (decoded by the bundled plain-JS
-    MeshoptDecoder); base vehicle/garment GLBs under glb/ require uncompressed glTF (meshopt=False)."""
+    When cache_root is set, validated files are stored on disk so repeat views open immediately and work offline."""
     if not settings(cfg)['six']:
         raise Refused('models3d_off')
     url = six_url(f)
-    if not _INFLIGHT.acquire(timeout=60):
-        raise Refused('models3d_offline', 'busy')
-    try:
-        data = (get or _curl_get)(url, proxy)
-    finally:
-        _INFLIGHT.release()
-    if len(data) > MAX_BYTES:
-        raise Refused('models3d_too_large')
-    try:
-        check_glb(data, meshopt=f.startswith(('rims/', 'tuning/', 'garages/', 'customizer/', 'closet_game/', 'shopbd/', 'peds/', 'street_peds/')))
-    except Bad as e:
-        raise Refused('models3d_bad', str(e)) from None
-    return data
+
+    def produce():
+        if not _INFLIGHT.acquire(timeout=60):
+            raise Refused('models3d_offline', 'busy')
+        try:
+            data = (get or _curl_get)(url, proxy)
+        finally:
+            _INFLIGHT.release()
+        if len(data) > MAX_BYTES:
+            raise Refused('models3d_too_large')
+        try:
+            check_glb(data, meshopt=f.startswith(('rims/', 'tuning/', 'garages/', 'customizer/', 'closet_game/', 'shopbd/', 'peds/', 'street_peds/')))
+        except Bad as e:
+            raise Refused('models3d_bad', str(e)) from None
+        return data
+
+    if cache_root is not None:
+        import assetcache
+        return assetcache.cached_bytes(cache_root / 'six', f, produce, refresh_json=False)
+    return produce()
 
 
 def six_meta_url(f):
@@ -436,34 +442,49 @@ def six_meta_url(f):
     return SIX_BASE + f
 
 
-def six_meta(cfg, f, proxy='', get=None):
-    """Fetch one allowlisted GTA VI Explorer JSON metadata file on demand, validate JSON, and return bytes."""
+def six_meta(cfg, f, proxy='', get=None, cache_root=None):
+    """Fetch one allowlisted GTA VI Explorer JSON metadata file on demand, validate JSON, and return bytes.
+    When cache_root is set, validated metadata is cached on disk and refreshed weekly."""
     if not settings(cfg)['six']:
         raise Refused('models3d_off')
     url = six_meta_url(f)
-    if not _INFLIGHT.acquire(timeout=60):
-        raise Refused('models3d_offline', 'busy')
-    try:
-        data = (get or _curl_get)(url, proxy)
-    finally:
-        _INFLIGHT.release()
-    if len(data) > MAX_META_BYTES:
-        raise Refused('models3d_too_large')
-    try:
-        parsed = json.loads(data.decode('utf-8'))
-    except (UnicodeDecodeError, ValueError):
-        raise Refused('models3d_bad', 'invalid json') from None
-    if not isinstance(parsed, dict):
-        raise Refused('models3d_bad', 'expected json object')
-    return data
+
+    def produce():
+        if not _INFLIGHT.acquire(timeout=60):
+            raise Refused('models3d_offline', 'busy')
+        try:
+            data = (get or _curl_get)(url, proxy)
+        finally:
+            _INFLIGHT.release()
+        if len(data) > MAX_META_BYTES:
+            raise Refused('models3d_too_large')
+        try:
+            parsed = json.loads(data.decode('utf-8'))
+        except (UnicodeDecodeError, ValueError):
+            raise Refused('models3d_bad', 'invalid json') from None
+        if not isinstance(parsed, dict):
+            raise Refused('models3d_bad', 'expected json object')
+        return data
+
+    if cache_root is not None:
+        import assetcache
+        return assetcache.cached_bytes(cache_root / 'six', f, produce, refresh_json=True)
+    return produce()
 
 
-def index(cfg):
+LOCAL_BASE = re.compile(r'^http://[A-Za-z0-9.-]{1,253}(?::[0-9]{2,5})?/assets3d-local/$')
+
+
+def index(cfg, local_base=None):
     """GET /api/models3d: Vice Custom static 3D assets base + allowlisted GTA VI Explorer (six.mics.dev) models."""
     s = settings(cfg)
+    assets = {'base': s['assetsBase'], 'default': DEFAULT_ASSETS}
+    if local_base and s['assetsBase'].startswith('https://') and LOCAL_BASE.match(local_base):
+        assets['base'] = local_base
+        assets['cache'] = True
     return {
         'feature': FEATURE,
-        'assets': {'base': s['assetsBase'], 'default': DEFAULT_ASSETS},
+        'assets': assets,
         'six': {
             'on': s['six'],
             'origin': SIX_ORIGIN,

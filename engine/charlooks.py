@@ -577,6 +577,15 @@ LOOK_PIECES = {
                                   'look in the Outfit editor.'},
 }
 PIECE_KITS = frozenset(k for d in LOOK_PIECES.values() for k, _ in d['kits'])
+# Curated NPC-only wardrobe pieces a player can wear now on the outfit they have on, each with its own
+# 0xcabbe057 render-cache entry (npcwear.py, Experimental).
+NPC_WEAR_KITS = frozenset({
+    'c3eec7e4', '10591fb9', 'd59862c3',
+    'f3b237ff', '9a02f875', '9f6df893', '63bdda43',
+    'feaf853e', 'a1f5ca2e', 'cb5ba5db', '4d64dcd4',
+})
+# Curated eye-colour kits with offline-built 0xcabbe057 render-cache entries (eyecolour.py, Experimental).
+EYE_COLOUR_KITS = frozenset({'9b098d4e', 'cd0b9b15', '56fa904d', '7e8e71e1', '90355d25'})
 GEN_CACHE = {k: v.encode() for k, v in CC.entries().items()}
 # 1.59.0 (jasonlook): the game's own entries of a SAVE_LOOKS look's worn pieces, from its working save (charlooksworn
 # JASON, tools/gen_charlooksworn.py --jason): no rule of the built ones gives the Hulk save's head, brows or body decal

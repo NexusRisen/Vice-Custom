@@ -35,6 +35,7 @@
   <script defer src="mmhq.js"></script>
   <script defer src="npcswap.js"></script>
   <script defer src="backends.js"></script>
+  <script defer src="qr.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
@@ -180,6 +181,7 @@
           <span class="vc-foot-ver" id="version"></span>
         </span>
         <span class="foot-actions">
+          <details class="foot-qr" id="foot-qr" hidden><summary class="vc-foot-act"><svg class="icon" aria-hidden="true"><use href="#i-phone"/></svg><span>Open on another device</span></summary><div class="foot-qr-body"></div></details>
           <button class="vc-foot-act" type="button" data-act="go" data-view="help"><svg class="icon icon--flip" aria-hidden="true"><use href="#i-help"/></svg><span>Help</span></button>
           <button class="vc-foot-act" type="button" data-act="go" data-view="credits"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg><span>Credits</span></button>
           <button class="vc-foot-act vc-foot-quit" id="quit" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg><span>Quit Vice Custom</span></button>

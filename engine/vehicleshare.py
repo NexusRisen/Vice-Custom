@@ -969,7 +969,7 @@ def summary(car):
             'installed': [x for x in installed if x not in parts], 'upgrades': ups, 'trunk': trunk}
 
 
-def preview(b, car, target=None, plate=None, name=None):
+def preview(b, car, target=None, plate=None, name=None, owner=None):
     """A shared car held against this save: the catalogue's checks, the edition check, and with a target ({'spot': id}
     or {'replace': car}) a trial of the whole Garage edit (garage.apply, nothing kept). -> {'car', 'summary', 'check':
     {...} or None, 'refused': code or None, 'detail', 'trial': {'log'} or {'refused'} or None}."""
@@ -998,6 +998,8 @@ def preview(b, car, target=None, plate=None, name=None):
             entry['plate'] = plate
         if name is not None:
             entry['name'] = name
+        if owner is not None:
+            entry['owner'] = owner
         try:
             _, log = g.apply(b, {'shared': [entry], 'experimental': True})
             out['trial'] = {'log': log}
@@ -1009,13 +1011,15 @@ def preview(b, car, target=None, plate=None, name=None):
 # ---------------------------------------------------------------- the Garage edit (garage.apply "shared")
 def prepare(entry):
     """One "shared" entry of a Garage edit -> what garage.py writes: {'car', 'model', 'build', 'rows', 'n1', 'n2',
-    'plate' (8 bytes), 'keep_plate_words', 'target': ('spot', text) | ('replace', ident) | ('auto', None)}.
+    'plate' (8 bytes), 'keep_plate_words', 'owner' (0 | OWNER_JASON | OWNER_LUCIA),
+    'target': ('spot', text) | ('replace', ident) | ('auto', None)}.
     entry: {'code': text} or {'car': car dict}, and optionally 'spot' (a spot id) or 'replace' (a car, as garage's
-    replace names one), 'plate' (a plate the player writes, as for a plate edit: the record's plate_text words go) and
-    'name' ([8 hex, 8 hex], the app name, 00000000 for no word)."""
-    if not isinstance(entry, dict) or set(entry) - {'code', 'car', 'spot', 'replace', 'plate', 'name'} \
+    replace names one), 'plate' (a plate the player writes, as for a plate edit: the record's plate_text words go),
+    'name' ([8 hex, 8 hex], the app name, 00000000 for no word), and 'owner' ('jason' | 'lucia' | '' | None)."""
+    if not isinstance(entry, dict) or set(entry) - {'code', 'car', 'spot', 'replace', 'plate', 'name', 'owner'} \
             or ('code' in entry) == ('car' in entry) or ('spot' in entry and 'replace' in entry):
         raise _err('bad_request')
+    owner = g._owner_val(entry.get('owner'))
     car = decode(entry['code']) if 'code' in entry else check_car(entry['car'])
     if entry.get('name') is not None:
         car = check_car(dict(car, name=entry['name']))
@@ -1045,6 +1049,6 @@ def prepare(entry):
         target = ('spot', entry['spot'])
     else:
         target = ('auto', None)
-    return {'car': car, 'model': mh, 'build': build, 'plate': p8, 'keep_plate_words': keep,
+    return {'car': car, 'model': mh, 'build': build, 'plate': p8, 'keep_plate_words': keep, 'owner': owner,
             'rows': [(int(a, 16), int(s, 16), eq, q) for a, s, eq, q in car['rows']],
             'n1': int(car['name'][0], 16), 'n2': int(car['name'][1], 16), 'target': target}

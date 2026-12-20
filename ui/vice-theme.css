@@ -8603,7 +8603,8 @@ p, li, h1, h2, h3, h4, .task, .task-d, .task-t, .vc-boost-d, .wd3-view, .mg3-car
 }
 .ga-mod-chip.is-radio .i { width: 12px; height: 12px; }
 
-/* Garage Studio More tab: Condition & Car Radio cards */
+/* Garage Studio More tab: Owner, Condition & Car Radio cards */
+.vc-owner-card,
 .vc-cond-card,
 .vc-radio-card {
   display: grid;
@@ -8614,13 +8615,32 @@ p, li, h1, h2, h3, h4, .task, .task-d, .task-t, .vc-boost-d, .wd3-view, .mg3-car
   background: rgba(12, 18, 34, 0.78);
   margin-bottom: 0.75rem;
 }
+.vc-owner-card.is-dirty,
 .vc-cond-card.is-dirty,
 .vc-radio-card.is-dirty {
   border-color: rgba(38, 230, 216, 0.55);
   box-shadow: 0 0 18px -10px rgba(38, 230, 216, 0.55);
 }
+.vc-owner-card.is-ro,
 .vc-cond-card.is-ro {
   opacity: 0.82;
+}
+.vc-owner-btn.is-jason.is-on {
+  border-color: var(--sg-lagoon, #46ded6) !important;
+  background: rgba(70, 222, 214, 0.22) !important;
+  color: #ffffff !important;
+}
+.vc-owner-btn.is-lucia.is-on {
+  border-color: var(--sg-orchid, #c797fd) !important;
+  background: rgba(199, 151, 253, 0.22) !important;
+  color: #ffffff !important;
+}
+.ga-repl-owner,
+.vsh-pend-owner {
+  margin-left: auto;
+}
+.ga-special-owner-bar {
+  margin-top: 0.35rem;
 }
 .vc-cond-head {
   display: flex;
