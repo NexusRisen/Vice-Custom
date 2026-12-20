@@ -18,7 +18,7 @@ function vc_explorer_vehicles_data(): array
     }
     $path = __DIR__ . '/explorer_vehicles.json';
     if (!is_file($path)) {
-        $data = ['base' => 'https://six.mics.dev/explorer/', 'pre' => [], 'chars' => [], 'v_name' => [], 'v_hash' => [], 'v_label' => [], 'class_fallback' => [], 'featured_vehicles' => []];
+        $data = ['base' => 'https://six.mics.dev/', 'pre' => ['R' => 'img/renders/clothes/', 'V' => 'img/renders/vehicles/'], 'chars' => [], 'v_name' => [], 'v_hash' => [], 'v_label' => [], 'class_fallback' => [], 'featured_vehicles' => []];
         return $data;
     }
     $decoded = json_decode((string)@file_get_contents($path), true);
@@ -34,7 +34,7 @@ function vc_explorer_garments_data(): array
     }
     $path = __DIR__ . '/explorer_garments.json';
     if (!is_file($path)) {
-        $data = ['base' => 'https://six.mics.dev/explorer/', 'pre' => [], 'paths' => [], 'kits' => []];
+        $data = ['base' => 'https://six.mics.dev/', 'pre' => ['R' => 'img/renders/clothes/', 'V' => 'img/renders/vehicles/'], 'paths' => [], 'kits' => []];
         return $data;
     }
     $decoded = json_decode((string)@file_get_contents($path), true);
@@ -55,13 +55,10 @@ function vc_explorer_expand(string $compact): string
         return $compact;
     }
     $d = vc_explorer_vehicles_data();
-    $base = (string)($d['base'] ?? 'https://six.mics.dev/explorer/');
+    $base = (string)($d['base'] ?? 'https://six.mics.dev/');
     $pre  = is_array($d['pre'] ?? null) ? $d['pre'] : [
-        'H' => 'assets/thumbs_hq/',
-        'T' => 'assets/thumbs/',
-        'A' => 'assets/thumbs_all/',
-        'C' => 'assets/customizer/',
-        'W' => 'assets/wheels/thumbs/',
+        'R' => 'img/renders/clothes/',
+        'V' => 'img/renders/vehicles/',
     ];
     if (strlen($compact) >= 2 && $compact[1] === ':' && isset($pre[$compact[0]])) {
         return $base . $pre[$compact[0]] . substr($compact, 2);
@@ -293,7 +290,7 @@ function vc_explorer_outfit_media(array $item): array
     $charsMap = is_array($vd['chars'] ?? null) ? $vd['chars'] : [];
     $cInfo = is_array($charsMap[$char] ?? null) ? $charsMap[$char] : [];
     $avatarUrl = (string)($cInfo['avatar'] ?? ('/assets/art/' . $char . '-avatar-256.webp'));
-    $explorerCharUrl = vc_explorer_expand((string)($cInfo['explorer'] ?? ($char === 'jason' ? 'H:pd_cs_jason_f6.webp' : 'H:ped_cs_lucia_f6.webp')));
+    $explorerCharUrl = vc_explorer_expand((string)($cInfo['explorer'] ?? $avatarUrl));
 
     $meta = is_array($item['meta'] ?? null) ? $item['meta'] : [];
     $garmentHashes = is_array($meta['garments'] ?? null) ? $meta['garments'] : [];

@@ -6405,7 +6405,14 @@
     if (!sw) return;
     const tile = sw.closest('[data-gg3]'), img = tile?.querySelector('img.gg3-img'), icEl = tile?.querySelector('.gg3-img.is-ic'), cur = tile?.querySelector('.gg3-cur');
     const want = sw.dataset.gg3Pic ? tb3Src(sw.dataset.gg3Pic) : '';   // its zoomed copy once there is one (tb3)
-    if (img && want && img.getAttribute('src') !== want) { delete img.dataset.tb3; img.classList.remove('tb3-zoom'); img.src = want; }
+    if (img && want && img.getAttribute('src') !== want) {
+      const ext = want.startsWith('https://six.mics.dev/');
+      delete img.dataset.tb3;
+      img.classList.remove('tb3-zoom');
+      if (ext) { img.dataset.vcExt = '1'; img.removeAttribute('crossorigin'); img.referrerPolicy = 'no-referrer'; }
+      else { delete img.dataset.vcExt; img.crossOrigin = 'anonymous'; img.removeAttribute('referrerpolicy'); }
+      img.src = want;
+    }
     if (icEl && sw.dataset.gg3Rgb !== undefined) {
       const col = sw.dataset.gg3Rgb;
       if (col) { icEl.style.setProperty('--vc-gcol', col); icEl.classList.add('has-rgb'); }
@@ -6570,11 +6577,13 @@
       return tb3Src(new URL(`thumbs/${who}/${id}.webp`, S.models3d.assets.base).href);
     }
     const famKey = typeof gg3Of === 'function' ? gg3Of(id)?.fam?.key : '';
-    return window.VCExplorerArt?.garment(id, famKey, who) || '';
+    const item = WDX?.byId?.get(id);
+    const cat = item?.cat && item.cat !== 'cosmetics' && item.cat !== 'hair' && item.cat !== 'tattoos' ? item.cat : '';
+    return window.VCExplorerArt?.garment(id, famKey || item?.n || '', who, cat) || '';
   };
   const w3ePic = (who, id, cls) => { const u = w3eThumb(who, id), ext = u.startsWith('https://six.mics.dev/'), z = !ext && u && TB3.zoom.get(u);
     const sens = window.VCStreamer?.isSensitiveItem(vcGarmentMeta(who, id)) ? ' data-vc-sensitive="1"' : '';
-    if (u) return `<img class="${cls}${z ? ' tb3-zoom' : ''}"${z ? ` style="--tb3-z:${z}"` : ''}${ext ? ' data-vc-ext="1"' : ' crossorigin="anonymous"'}${sens} data-vc-gid="${esc(id)}" src="${esc(u)}" alt="" loading="lazy" decoding="async">`;
+    if (u) return `<img class="${cls}${z ? ' tb3-zoom' : ''}"${z ? ` style="--tb3-z:${z}"` : ''}${ext ? ' data-vc-ext="1" referrerpolicy="no-referrer"' : ' crossorigin="anonymous"'}${sens} data-vc-gid="${esc(id)}" src="${esc(u)}" alt="" loading="lazy" decoding="async">`;
     const rgb = gg3Of(id)?.rgb || '';
     return `<span class="${cls} is-ic${rgb ? ' has-rgb' : ''}"${rgb ? ` style="--vc-gcol:${esc(rgb)}"` : ''}${sens} aria-hidden="true">${ic(wdGarmentIcon(id))}<i class="vc-gdot"></i></span>`; };
   // Never leave a broken image icon if a remote garment/vehicle/rim thumbnail 404s
@@ -8302,7 +8311,7 @@
           const isWorn = wornSet.has(o.hash), isOn = staged.includes(o.hash);
           const tag = isWorn ? '<span class="ga-flag">Already worn</span>' : isOn ? '<span class="ga-flag new">Will wear</span>' : '';
           return `<button type="button" class="vc-nw-card${isOn ? ' is-on' : ''}${isWorn ? ' is-worn' : ''}" data-act="wd-nw-toggle" data-who="${who}" data-kit="${esc(o.hash)}" data-slot="${esc(o.slot || o.hash)}" aria-pressed="${isOn}" ${!expOn || isWorn ? 'disabled' : ''}>
-            <span class="vc-nw-meta"><strong>${esc(o.label)}</strong><small data-no-i18n>0x${esc(o.hash)}</small></span>${tag}</button>`;
+            <span class="vc-nw-left"><span class="vc-nw-pic">${w3ePic(who, o.hash, 'vc-nw-img')}</span><span class="vc-nw-meta"><strong>${esc(o.label)}</strong><small data-no-i18n>0x${esc(o.hash)}</small></span></span>${tag}</button>`;
         }).join('')}</div>`;
     return `<section class="group vc-nw-sec"><div class="section-head"><h3>NPC chains &amp; clothes (wear now)</h3>${riskTag('experimental')}
       <p>Adds curated NPC-only garments and chains directly to ${whoName(who)}’s active outfit together with their drawing data (render cache), placing entries only into empty cache slots so existing save data is never overwritten.</p>
@@ -8412,18 +8421,21 @@
       }).join('');
       return `<ul class="wd-wgrid">${cards}</ul>${more}`;
     }
-    const anyArt = cat === 'weapons' || shown.some(e => e.k === 'weapon_kit' && weaponArt(e.n, e.t));
+    const anyArt = cat === 'weapons' || shown.some(e => (e.k === 'weapon_kit' && weaponArt(e.n, e.t)) || (e.k !== 'weapon' && e.k !== 'weapon_kit' && w3eThumb(who, e.id)));
     const rows = shown.map(e => {
       const gun = cat === 'gear' ? W.gun : e.k === 'weapon_kit' ? e.g?.[0] : '';
       const on = !!d.items[wdKey(who, e.id, gun)] || (e.k === 'weapon' && ammoTab.has(e.id));
       const lock = e.k === 'weapon' && ammoTab.has(e.id);
       const name = e.k === 'weapon_kit' && e.b ? 'Standard kit, with its default parts' : e.name;
       const w = (e.k === 'weapon' || e.k === 'weapon_kit') ? weaponArt(e.n, e.t) : null;
+      const gPic = !w && w3eThumb(who, e.id) ? w3ePic(who, e.id, 'wd-row-img') : '';
       const thumb = w
         ? `<span class="pic"><img src="art/weapons/${esc(w[1])}" width="${w[2]}" height="${w[3]}" alt="" loading="lazy" decoding="async"></span>`
-        : anyArt
-          ? `<span class="pic is-ic"><span class="wd-ic-badge is-${esc(e.cat)}">${ic(wdItemIcon(e))}</span></span>`
-          : `<span class="wd-ic-badge is-${esc(e.cat)}" aria-hidden="true">${ic(wdItemIcon(e))}</span>`;
+        : gPic
+          ? `<span class="pic is-garment">${gPic}</span>`
+          : anyArt
+            ? `<span class="pic is-ic"><span class="wd-ic-badge is-${esc(e.cat)}">${ic(wdItemIcon(e))}</span></span>`
+            : `<span class="wd-ic-badge is-${esc(e.cat)}" aria-hidden="true">${ic(wdItemIcon(e))}</span>`;
       const zoom = w ? `<button type="button" class="pic-zoom wd-row-zoom" data-act="art-preview" data-kind="weapon" data-src="art/weapons/${esc(w[1])}" data-title="${esc(name)}" title="Preview" aria-label="${esc(T(`Preview ${name}`))}">${ic('zoom')}</button>` : '';
       const g3d = !w && (e.l === 4 || e.k === 'clothing' || e.k === 'piercing') ? gmLinkBtn(e.id, true) : '';
       const gNote = !w ? gmNote(e.id) : '';

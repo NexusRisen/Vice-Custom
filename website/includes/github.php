@@ -259,6 +259,19 @@ function vc_github_releases(bool $forceRefresh = false): array
         return $stale ?? $fallback;
     }
 
+    // Never let a lagging GitHub anonymous CDN edge response downgrade a newer release
+    // already cached from a signed webhook payload (explicit delete/unpublish refreshes pass $forceRefresh=true).
+    if (!$forceRefresh && $stale !== null) {
+        $staleVer = ltrim((string)($stale['latest']['version'] ?? ''), 'vV');
+        $freshVer = ltrim((string)($releases[0]['version'] ?? ''), 'vV');
+        if ($staleVer !== '' && $freshVer !== '' && version_compare($staleVer, $freshVer, '>')) {
+            $stale['checked_at'] = gmdate('c');
+            $stale['cache_mode'] = 'cdn_lag_guard';
+            vc_cache_write_raw($cacheKey, $stale, ['etag' => '']);
+            return $stale;
+        }
+    }
+
     $fresh = [
         'repo' => [
             'full_name' => (string)($repoRaw['full_name'] ?? (VC_GITHUB_OWNER . '/' . VC_GITHUB_REPO)),
