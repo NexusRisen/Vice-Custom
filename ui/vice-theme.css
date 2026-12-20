@@ -7374,13 +7374,13 @@ p, li, h1, h2, h3, h4, .task, .task-d, .task-t, .vc-boost-d, .wd3-view, .mg3-car
 }
 .vc-stage-overlay-top {
   position: absolute;
-  top: 1rem;
-  left: 1.15rem;
-  z-index: 6;
+  top: 0.9rem;
+  left: 1rem;
+  z-index: 8;
   pointer-events: none;
   display: grid;
-  gap: 0.25rem;
-  max-width: calc(100% - 2.3rem);
+  gap: 0.22rem;
+  max-width: 48%;
 }
 .vc-stage-eyebrow {
   font-size: 0.68rem;
@@ -7466,9 +7466,9 @@ p, li, h1, h2, h3, h4, .task, .task-d, .task-t, .vc-boost-d, .wd3-view, .mg3-car
 /* Bottom-Left Floating Lighting + Reset Controls */
 .vc-stage-ctrls {
   position: absolute;
-  left: 1rem;
-  bottom: 112px;
-  z-index: 7;
+  left: 14px;
+  bottom: 62px;
+  z-index: 8;
   display: inline-flex;
   align-items: center;
   gap: 0.32rem;
@@ -7477,6 +7477,9 @@ p, li, h1, h2, h3, h4, .task, .task-d, .task-t, .vc-boost-d, .wd3-view, .mg3-car
   background: rgba(11, 15, 26, 0.82);
   border: 1px solid rgba(255, 255, 255, 0.12);
   backdrop-filter: blur(12px);
+}
+.vc-stage-canvas-wrap:not(.is-studio) .vc-stage-ctrls {
+  bottom: 14px;
 }
 .vc-stage-cbtn {
   width: 34px;
@@ -8262,7 +8265,10 @@ p, li, h1, h2, h3, h4, .task, .task-d, .task-t, .vc-boost-d, .wd3-view, .mg3-car
     min-height: 340px !important;
   }
   .vc-stage-ctrls {
-    bottom: 98px;
+    bottom: 58px;
+  }
+  .vc-stage-canvas-wrap:not(.is-studio) .vc-stage-ctrls {
+    bottom: 10px;
   }
 }
 @media (max-width: 600px) {

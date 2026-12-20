@@ -5411,33 +5411,43 @@
   // Adaptive 4-Tier GPU / No-GPU Engine selector (Auto, No-GPU Studio 2D, Light 3D, Balanced 3D, Ultra 3D)
   const VC_ENGINE_OPTS = [
     ['auto', 'Auto (Best for PC)'],
-    ['studio2d', 'No-GPU Studio (2D)'],
-    ['3d-light', 'Light 3D (Integrated GPU)'],
-    ['3d-balanced', 'Balanced 3D'],
-    ['3d-ultra', 'Ultra 3D (Dedicated GPU)'],
+    ['studio2d', 'Vice Studio (360° / No-GPU)'],
+    ['3d-light', 'Light 3D Mesh (iGPU)'],
+    ['3d-balanced', 'Balanced 3D Mesh'],
+    ['3d-ultra', 'Ultra 3D Mesh (Dedicated GPU)'],
   ];
   const vcEngineInfo = () => Q3?.resolveEngine ? Q3.resolveEngine() : {mode: 'auto', active: 'studio2d', is3d: false, quality: 'simple', useRoom: false, useStudioBackdrop: true, label: 'No-GPU Studio (2D)', activeLabel: 'No-GPU Studio (2D)', hw: {gpuLabel: 'Auto', can3d: true}};
+  const vcHasLive3dHost = () => !!(S.models3d?.manifest?.web3d || window.VCMmHq?.status()?.have?.cars);
+  const vcAutoMode = () => {
+    const info = vcEngineInfo();
+    if (info.mode === 'studio2d') return 'studio';
+    if (info.mode !== 'auto') return info.is3d ? '3d' : 'studio';
+    // In Auto mode: use Vice Studio (360° Mod Shop / Boutique) unless local/custom web3d GLB meshes are installed
+    return (info.is3d && vcHasLive3dHost()) ? '3d' : 'studio';
+  };
   const vcEngineSel = (cls = 'm3d-opt') => {
     const info = vcEngineInfo();
     const hwTip = info.hw?.gpuLabel ? `${info.hw.gpuLabel} — ${info.hw.reason || info.activeLabel}` : info.activeLabel;
-    return `<label class="${cls} vc-eng-sel" title="${esc(hwTip)}" data-no-i18n><span>Engine</span> <select data-vc-engine>${VC_ENGINE_OPTS.map(([v, l]) => `<option value="${v}"${info.mode === v ? ' selected' : ''}${v !== 'studio2d' && v !== 'auto' && !info.hw?.can3d ? ' disabled' : ''}>${esc(v === 'auto' ? `Auto · ${info.activeLabel}` : l)}</option>`).join('')}</select></label><span class="vc-gpu-pill" title="${esc(hwTip)}" data-no-i18n>${esc(info.hw?.gpuLabel || info.activeLabel)}</span>`;
+    const autoLbl = info.hw?.is3d ? `Auto · GPU Studio (${info.hw.gpuLabel})` : 'Auto · No-GPU Studio';
+    return `<label class="${cls} vc-eng-sel" title="${esc(hwTip)}" data-no-i18n><span>Engine</span> <select data-vc-engine>${VC_ENGINE_OPTS.map(([v, l]) => `<option value="${v}"${info.mode === v ? ' selected' : ''}${v !== 'studio2d' && v !== 'auto' && !info.hw?.can3d ? ' disabled' : ''}>${esc(v === 'auto' ? autoLbl : l)}</option>`).join('')}</select></label><span class="vc-gpu-pill" title="${esc(hwTip)}" data-no-i18n>${esc(info.hw?.gpuLabel || info.activeLabel)}</span>`;
   };
   function vcPickEngine(mode, el) {
     if (!Q3?.chooseEngine) return;
     Q3.chooseEngine(mode);
     const info = vcEngineInfo();
-    GE.mode = info.is3d ? '3d' : 'studio';
-    W3.mode = info.is3d ? '3d' : 'studio';
-    if (info.is3d) S.ga.ge.want = true;
+    const want3d = mode === 'auto' ? (info.is3d && vcHasLive3dHost()) : info.is3d;
+    GE.mode = want3d ? '3d' : 'studio';
+    W3.mode = want3d ? '3d' : 'studio';
+    if (want3d) S.ga.ge.want = true;
     const fk = el ? focusKey(el) : null;
     for (const [V, want] of [[GE, S.ga.ge], [GP, S.ga.pol]]) {
       V.fail = '';
       if (V.busy) { V.ctl?.abort(); V.ctl = null; V.busy = false; }
-      if (V.viewer && !info.is3d) { V.viewer.dispose(); V.viewer = null; V.el?.remove(); V.el = null; V.key = ''; }
-      if (info.is3d) want.want = true;
+      if (V.viewer && !want3d) { V.viewer.dispose(); V.viewer = null; V.el?.remove(); V.el = null; V.key = ''; }
+      if (want3d) want.want = true;
     }
-    if (W3.viewer) { W3.ctl?.abort(); W3.ctl = null; W3.viewer.dispose(); W3.viewer = null; W3.who = ''; W3.base = ''; W3.redo = info.is3d && !!W3.run; }
-    if (W3.failed === 'lost') W3.failed = '';
+    if (W3.viewer) { W3.ctl?.abort(); W3.ctl = null; W3.viewer.dispose(); W3.viewer = null; W3.who = ''; W3.base = ''; W3.redo = want3d && !!W3.run; }
+    if (W3.failed === 'lost' || W3.failed === 'none') W3.failed = '';
     if (viewFor(S.state || {}) === 'edit') { S.mainKey = ''; renderMain(); }
     if (fk) { try { main.querySelector(fk)?.focus({preventScroll: true}); } catch { /* not a selector */ } }
   }
@@ -5753,7 +5763,7 @@
   // Keep on). One live view at a time: its element (and WebGL context) moves into whichever preview the page drew last
   // (w3dMount, after every drawing), and is disposed of as soon as no preview is shown. A piece the assets have no
   // model of is listed as such; with no assets, or no WebGL, the preview is the body-slot picture and list as before.
-  const W3 = {hidden: new Set(), host: null, viewer: null, studio: null, studioSlot: null, mode: vcEngineInfo().is3d ? '3d' : 'studio', rig: 'studio', pedestal: true, backdrop3d: true, who: '', base: '', key: '', want: null, run: null, ctl: null, framed: false, lit: null, pose: '', poses: {},
+  const W3 = {hidden: new Set(), host: null, viewer: null, studio: null, studioSlot: null, mode: 'studio', rig: 'studio', pedestal: true, backdrop3d: true, who: '', base: '', key: '', want: null, run: null, ctl: null, framed: false, lit: null, pose: '', poses: {},
     lights: 'studio', failed: '', broken: new Set(), loading: 0, done: 0, quality: ''};
   // the body shapes offered: the character's own (the story's), then the named shapes the assets carry
   const W3_POSES = [['named_thin', 'Thin'], ['named_regular', 'Average'], ['named_midmuscle', 'Toned'], ['named_muscle', 'Muscular'], ['named_heavy', 'Heavy']];
@@ -6148,6 +6158,14 @@
           done();
           if (e?.name === 'AbortError' || !W3.host || W3.failed === 'lost') break;
           W3.failed = e?.code && M3D_ERR[e.code] ? e.code : 'offline';
+          if (window.VCStudio && (W3.failed === 'none' || W3.failed === 'offline' || W3.failed === 'webgl' || W3.failed === 'module')) {
+            w3dClose();
+            W3.mode = 'studio';
+            W3.failed = '';
+            toast('3D character mesh unavailable — switched to Vice Custom Boutique Studio.', 'ok');
+            wdRender(true);
+            return;
+          }
           if (W3.failed === 'webgl' || W3.failed === 'module') { w3dClose(); S.mainKey = ''; renderMain(); return; }
         }
         W3.loading = W3.done = 0;
@@ -14044,7 +14062,7 @@
   // can take come from the engine (the game's own mod slots of the model, one part per slot; read()["mods"] for the
   // save's cars, /api/garage/mods for a model being added); what they look like comes from the assets (garage3d.js).
   // Paint is shown only: it isn't written. Writing mods and liveries is EXPERIMENTAL and not tested on a PS5.
-  const GE = {viewer: null, el: null, studio: null, studioHost: null, mode: vcEngineInfo().is3d ? '3d' : 'studio', key: '', fail: '', busy: false, ctl: null, msg: '', err: false, cat: {}, catWait: {}, names: {}, groups: {}};
+  const GE = {viewer: null, el: null, studio: null, studioHost: null, mode: 'studio', key: '', fail: '', busy: false, ctl: null, msg: '', err: false, cat: {}, catWait: {}, names: {}, groups: {}};
   function geIsPoliceCar(s, car, src = null) {
     if (!car) return false;
     if (car.kind === 'add' && car.a?.police) return true;
@@ -15052,15 +15070,14 @@
               <div class="vc-poster-cta">${src.gv || src.one ? `<button type="button" class="btn primary" data-act="ge-load">${ic('eye')}Load 3D showroom</button>
                 <p class="note">${esc(`About ${M3D_MB(asm?.bytes || src.one?.size || 0)} MB`)}</p>` : `<p class="note">${srcNote}</p>`}</div>
             </div>`}
-          </div>
-
-          <div class="vc-stage-ctrls" role="group" aria-label="Showroom camera and lighting">
-            <button type="button" class="vc-stage-cbtn${E.lightMode === 'room' ? ' is-on' : ''}" data-act="ge-light-toggle" title="Toggle Day / Night showroom lighting" aria-pressed="${E.lightMode === 'room'}">${ic('moon')}</button>
-            <button type="button" class="vc-stage-cbtn" data-act="ge-3d" data-do="reset" ${dis} title="Reset camera view">${ic('focus')}</button>
-            <button type="button" class="vc-stage-cbtn${(studioOn ? GE.studio?.spin : vw?.spin) ? ' is-on' : ''}" data-act="ge-spin" aria-pressed="${!!(studioOn ? GE.studio?.spin : vw?.spin)}" ${dis} title="Turntable spin">${ic('refresh')}</button>
-            <button type="button" class="vc-stage-cbtn" data-act="ge-3d" data-do="in" ${dis} title="Zoom in">${ic('plus')}</button>
-            <button type="button" class="vc-stage-cbtn" data-act="ge-3d" data-do="out" ${dis} title="Zoom out">${ic('minus')}</button>
-            ${(gePoliceState(s, car, src).on || geIsPoliceCar(s, car, src) || (!studioOn && vw?.hasSirens)) ? `<button type="button" class="vc-stage-cbtn${(studioOn ? gePoliceState(s, car, src).on : (vw?.sirens?.on || gePoliceState(s, car, src).on)) ? ' is-on' : ''}" data-act="ge-lights" aria-pressed="${!!(studioOn ? gePoliceState(s, car, src).on : (vw?.sirens?.on || gePoliceState(s, car, src).on))}" ${dis} title="Toggle Police Lights">${ic('sparkles')}</button>` : ''}
+            <div class="vc-stage-ctrls" role="group" aria-label="Showroom camera and lighting">
+              <button type="button" class="vc-stage-cbtn${E.lightMode === 'room' ? ' is-on' : ''}" data-act="ge-light-toggle" title="Toggle Day / Night showroom lighting" aria-pressed="${E.lightMode === 'room'}">${ic('moon')}</button>
+              <button type="button" class="vc-stage-cbtn" data-act="ge-3d" data-do="reset" ${dis} title="Reset camera view">${ic('focus')}</button>
+              <button type="button" class="vc-stage-cbtn${(studioOn ? GE.studio?.spin : vw?.spin) ? ' is-on' : ''}" data-act="ge-spin" aria-pressed="${!!(studioOn ? GE.studio?.spin : vw?.spin)}" ${dis} title="Turntable spin">${ic('refresh')}</button>
+              <button type="button" class="vc-stage-cbtn" data-act="ge-3d" data-do="in" ${dis} title="Zoom in">${ic('plus')}</button>
+              <button type="button" class="vc-stage-cbtn" data-act="ge-3d" data-do="out" ${dis} title="Zoom out">${ic('minus')}</button>
+              ${(gePoliceState(s, car, src).on || geIsPoliceCar(s, car, src) || (!studioOn && vw?.hasSirens)) ? `<button type="button" class="vc-stage-cbtn${(studioOn ? gePoliceState(s, car, src).on : (vw?.sirens?.on || gePoliceState(s, car, src).on)) ? ' is-on' : ''}" data-act="ge-lights" aria-pressed="${!!(studioOn ? gePoliceState(s, car, src).on : (vw?.sirens?.on || gePoliceState(s, car, src).on))}" ${dis} title="Toggle Police Lights">${ic('sparkles')}</button>` : ''}
+            </div>
           </div>
 
           <div class="vc-studio-dock">
@@ -15232,8 +15249,17 @@
       drawn = true; m3dDrawn(done);
     } catch (e) {
       if (ctl.signal.aborted || e?.name === 'AbortError') return;
-      GE.err = true; GE.msg = M3D_ERR[e?.code] || M3D_ERR.offline; GE.key = ''; GE.fail = key;
-      if (e?.code === 'webgl' || e?.code === 'module') geDrop();
+      // If remote 3D mesh is unavailable (404 / offline / webgl), switch seamlessly to Vice Custom 360° Studio
+      // instead of leaving an old car or blank screen behind!
+      if (window.VCStudio && (e?.code === 'none' || e?.code === 'offline' || e?.code === 'webgl' || e?.code === 'module')) {
+        geDrop();
+        GE.mode = 'studio';
+        GE.key = ''; GE.fail = ''; GE.err = false;
+        GE.msg = '3D mesh unavailable for this car — showing Vice Custom 360° Mod Shop Studio.';
+      } else {
+        GE.err = true; GE.msg = M3D_ERR[e?.code] || M3D_ERR.offline; GE.key = ''; GE.fail = key;
+        if (e?.code === 'webgl' || e?.code === 'module') geDrop();
+      }
     } finally {
       if (!drawn) done();
       if (GE.ctl === ctl) { GE.busy = false; GE.ctl = null; }

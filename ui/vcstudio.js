@@ -617,7 +617,9 @@
 
     _resize() {
       const rect = this.root.getBoundingClientRect();
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const eng = window.SGQuality3D?.resolveEngine?.();
+      const maxDpr = eng && !eng.hw?.is3d ? 1 : 2;
+      const dpr = Math.min(maxDpr, window.devicePixelRatio || 1);
       const w = Math.max(320, Math.round(rect.width * dpr));
       const h = Math.max(220, Math.round(rect.height * dpr));
       if (this.canvas.width !== w || this.canvas.height !== h) {
@@ -909,21 +911,24 @@
           ctx.restore();
         }
 
-        // True silhouette-derived dual-layer floor cast shadow (anchors front & rear tires at every 360° angle)
+        // True silhouette-derived floor cast shadow (dual-layer on GPU, single fast pass on No-GPU)
+        const noGpu = !!(window.SGQuality3D?.resolveEngine && !window.SGQuality3D.resolveEngine().hw?.is3d);
         const blkSil = this._makeSilhouette(srcImg, sx, sy, sw, sh, dw, dh, '#000000', 'shadowCache', frameTag);
-        // Layer A: Wide soft ambient floor shadow
-        ctx.save();
-        ctx.globalAlpha = shAlpha * 0.56;
-        ctx.filter = `blur(${Math.max(10, Math.round(W * 0.016))}px)`;
-        ctx.translate(dx + dw * 0.5 + dw * 0.012, dy + dh + dh * 0.062);
-        ctx.scale(1.03, 0.82);
-        ctx.drawImage(blkSil, -dw * 0.5, -dh, dw, dh);
-        ctx.restore();
+        if (!noGpu) {
+          // Layer A: Wide soft ambient floor shadow (GPU-accelerated)
+          ctx.save();
+          ctx.globalAlpha = shAlpha * 0.56;
+          ctx.filter = `blur(${Math.max(10, Math.round(W * 0.016))}px)`;
+          ctx.translate(dx + dw * 0.5 + dw * 0.012, dy + dh + dh * 0.062);
+          ctx.scale(1.03, 0.82);
+          ctx.drawImage(blkSil, -dw * 0.5, -dh, dw, dh);
+          ctx.restore();
+        }
 
         // Layer B: Tight dark contact AO shadow right beneath tires & side skirts
         ctx.save();
-        ctx.globalAlpha = shAlpha * 0.92;
-        ctx.filter = `blur(${Math.max(4, Math.round(W * 0.0055))}px)`;
+        ctx.globalAlpha = shAlpha * (noGpu ? 0.86 : 0.92);
+        ctx.filter = `blur(${Math.max(4, Math.round(W * (noGpu ? 0.008 : 0.0055)))}px)`;
         ctx.translate(dx + dw * 0.5 + dw * 0.005, dy + dh + dh * 0.036);
         ctx.scale(0.985, 0.84);
         ctx.drawImage(blkSil, -dw * 0.5, -dh, dw, dh);
