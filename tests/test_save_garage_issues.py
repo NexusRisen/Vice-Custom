@@ -246,6 +246,28 @@ class TestCharlooksBodyCacheKeep(unittest.TestCase):
             self.assertIn(k_hands, ids)
             self.assertIn(k_feet, ids)
 
+    def test_custom_skin_drops_lucia_tanned_torso(self):
+        p = charlooks.PRESETS[('lucia', 'mandy')]
+        for sk in ('pale', 'cau', 'asi', 'lat'):
+            p2 = charlooks.custom_skin(p, sk)
+            self.assertIn('c4a50ff5', charlooks.dropped_keep('lucia', p2))
+        p_own = charlooks.custom_skin(p, 'own')
+        self.assertNotIn('c4a50ff5', charlooks.dropped_keep('lucia', p_own))
+
+
+class TestEnsureDataDir(unittest.TestCase):
+    def test_recovers_when_file_blocks_data_dir(self):
+        import tempfile
+        import app as vc_app
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / 'ViceCustom'
+            p.write_text('stale file', encoding='utf-8')
+            vc_app._ensure_data_dir(p)
+            self.assertTrue(p.is_dir())
+            # Calling again on existing dir is a clean no-op
+            vc_app._ensure_data_dir(p)
+            self.assertTrue(p.is_dir())
+
 
 if __name__ == '__main__':
     unittest.main()

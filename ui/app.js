@@ -24204,20 +24204,23 @@
       wdRender(true);
       return;
     }
-    if ((el.hasAttribute('data-npc-look-part') || el.hasAttribute('data-npc-look-skin')) && window.VCNpcSwap) {
+    if ((el.hasAttribute('data-npc-look-part') || el.hasAttribute('data-npc-look-skin') || el.hasAttribute('data-npc-look-mandy-decals')) && window.VCNpcSwap) {
       const s = slotOf(S.slot);
       if (!s) return;
       const who = el.dataset.who === 'jason' ? 'jason' : 'lucia';
       const d = draftOf(s.file);
       const pick = d.charLooks?.[who];
       if (!pick) return;
-      if (el.hasAttribute('data-npc-look-skin')) {
+      if (el.hasAttribute('data-npc-look-mandy-decals')) {
+        if (el.checked) pick.omitMandyDecals = true; else delete pick.omitMandyDecals;
+      } else if (el.hasAttribute('data-npc-look-skin')) {
         if (el.checked) { pick.ownSkin = true; delete pick.skin; delete pick.complexion; } else delete pick.ownSkin;
       } else {
         const pt = el.getAttribute('data-npc-look-part');
         const cur = Array.isArray(pick.parts) ? [...pick.parts] : ['face', 'hair', 'body'];
         const next = el.checked ? [...new Set([...cur, pt])] : cur.filter(x => x !== pt);
         if (next.length) pick.parts = next; else el.checked = true;
+        if (!pick.parts?.includes('face')) delete pick.omitMandyDecals;
       }
       wdRender(true);
       return;

@@ -34,6 +34,20 @@ else:
 DATA = APP_SUPPORT / 'ViceCustom' if DESKTOP else ROOT / 'data'
 
 
+def _ensure_data_dir(path):
+    """Create `path` safely on Windows even if a junction/symlink already points to a directory or a stray file
+    blocks the path (Save Garage #678: FileExistsError [WinError 183] on DATA.mkdir)."""
+    if path.is_dir():
+        return
+    if path.exists() or path.is_symlink():
+        if path.is_symlink():
+            path.unlink()
+        else:
+            backup = path.with_name(f'{path.name}.bak-{int(time.time())}')
+            path.rename(backup)
+    path.mkdir(parents=True, exist_ok=True)
+
+
 def _migrate_legacy_data(dst, legacy):
     """One-time non-destructive copy of saves, drafts, backups, pairing and sign-in from legacy SaveGarage data."""
     marker = dst / '.migrated_from_savegarage'
@@ -68,7 +82,7 @@ elif os.name == 'nt':
     GT_DIR = Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
 else:
     GT_DIR = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'garlic-transfer'
-VERSION = '1.1.74'
+VERSION = '1.1.75'
 PORT = int(os.environ.get('SAVEGARAGE_PORT', '7283'))          # 7283 spells SAVE on a phone keypad
 # The UI listens on this computer only unless SAVEGARAGE_HOST says otherwise. SAVEGARAGE_ALLOW lists the client
 # networks that may use the UI and API (default: this computer). The Host and Origin checks below also accept
@@ -483,7 +497,7 @@ def save_config(remove=(), **changes):
         cur.update(changes)
         for k in remove:
             cur.pop(k, None)
-        DATA.mkdir(parents=True, exist_ok=True)
+        _ensure_data_dir(DATA)
         write_private(path, json.dumps(cur, indent=2))
         CFG.update(changes)
         for k in remove:
@@ -6735,7 +6749,7 @@ def main():
         if open_ui:
             open_browser(url)
         return
-    DATA.mkdir(parents=True, exist_ok=True)
+    _ensure_data_dir(DATA)
     load_signin()                               # and a config.json holding a sign-in that others could read is made private
     srv = ThreadingHTTPServer((BIND, PORT), H)
     SRV['s'] = srv

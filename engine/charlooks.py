@@ -428,7 +428,10 @@ KEEP_ROLES = frozenset({'overlay', 'eyecaps', 'teeth', 'decal', 'tattoo'})   # h
 KEEP_KITS = frozenset({'c4a50ff5', '776b20b8', '72c83830'})  # her upper-body skin and her two strand colours stay (CW)
 # Looks whose working save drops one of the player's own KEEP_KITS: Vicki drops Lucia's upper-body skin c4a50ff5 so
 # Vicki's torso and tattoos render instead of Lucia's tanned torso (unless ownSkin is explicitly turned on).
-DROP_OWN_KEEP = {('lucia', 'vicki'): frozenset({'c4a50ff5'})}
+DROP_OWN_KEEP = {
+    ('lucia', 'vicki'): frozenset({'c4a50ff5'}),
+    ('lucia', 'mud_park_trailer_pale'): frozenset({'c4a50ff5'}),
+}
 _DROPPED_KEEP_ALL = {'lucia': frozenset(k for (w, _), ks in DROP_OWN_KEEP.items() if w == 'lucia' for k in ks),
                      'jason': frozenset(k for (w, _), ks in DROP_OWN_KEEP.items() if w == 'jason' for k in ks)}
 
@@ -437,7 +440,12 @@ def dropped_keep(who, preset):
     """Player's own KEEP_KITS this look drops rather than keeping (empty when ownSkin is on)."""
     if preset.get('ownSkin'):
         return frozenset()
-    return DROP_OWN_KEEP.get((who, preset.get('id')), frozenset())
+    base = DROP_OWN_KEEP.get((who, preset.get('id')), frozenset())
+    # When a user explicitly picks a non-'own' custom body skin tone on Lucia (e.g. pale/cau/asi/lat/mea/afr/dark),
+    # also drop Lucia's own tanned upper-body skin (c4a50ff5) so the torso matches the chosen body skin tone.
+    if who == 'lucia' and preset.get('customSkin') and preset.get('customSkin') != 'own':
+        return base | frozenset({'c4a50ff5'})
+    return base
 # 1.59.0 (jasonlook, GitHub #331): what every other look keeps of the player's own, the way the working saves of each
 # character do (module docstring, THE PLAYER'S OWN SKIN STAYS): Lucia what her confirmed looks keep (KEEP_KITS); Jason
 # every hair colour kit of his own (his strand colours: the Hulk save keeps six, the Kodak and Raymond saves three and
@@ -752,14 +760,14 @@ COMPLEXION_OPTIONS = (
     ('auto',   'Auto (Look Default)'),
     ('none',   'None (Raw Face)'),
     ('vicki',  'Very Fair · Vicki ★'),
-    ('mandy',  'Fair · Mandy ★'),
     ('val',    'Warm Fair · Valentina ★'),
-    ('bailey', 'Light · Bailey'),
-    ('lat',    'Warm Tan · Lorena'),
-    ('tan',    'Golden Tan · Mia'),
-    ('lucia',  'Deep Warm · Lucia'),
-    ('afr',    'Deep · Jaylah'),
-    ('dark',   'Very Deep · Yolanda'),
+    ('lucia',  'Deep Warm · Lucia ★'),
+    ('mandy',  'Fair · Mandy (Uncached)'),
+    ('bailey', 'Light · Bailey (Uncached)'),
+    ('lat',    'Warm Tan · Lorena (Uncached)'),
+    ('tan',    'Golden Tan · Mia (Uncached)'),
+    ('afr',    'Deep · Jaylah (Uncached)'),
+    ('dark',   'Very Deep · Yolanda (Uncached)'),
 )
 VALID_COMPLEXIONS = frozenset(COMPLEXION_KITS)
 
@@ -928,11 +936,14 @@ def _presets():
             p = {**p, 'worn': worn_of(p), 'faceOnly': face_only(p)}
         out[(p['who'], p['id'])] = p
     # Hand-curated community-verified variant looks whose head & drawn kits already live in ALL_CACHE.
-    # Mud Park Party (Trailer Girl): Trailer 1 Mud Girl sculpt
+    # Mud Park Party (Trailer Girl): two head variants of the exact Trailer 1 Mud Girl sculpt
     # (head_fr1_cau_089_m_full / 0xd5e4f1ba, normal map 0x02234ec3b8c714b8, eyes f6ab3946, lashes 363897d8,
     # brows 59ba7f9e) with Mud Park (F) cached wavy hair 0b8fe25c:
-    #   story-cast head kit 0x469caf38 (Palette 0xfcef23e3, tanned/warm skin tone)
-    #   paired with verified Tan body skin (48f70771/e1b598c9).
+    #   1) mud_park_trailer (Tanned): story-cast head kit 0x469caf38 (Palette 0xfcef23e3, tanned/warm skin tone)
+    #      paired with verified Tan body skin (48f70771/e1b598c9).
+    #   2) mud_park_trailer_pale (Pale): ambient 0x708499aa Variant #0 head kit 0x1993942f (pale skin tone)
+    #      paired with Very Fair / Pale body skin (PS5/Xbox-proven Vicki 0e906361/322b75c7) + DROP_OWN_KEEP
+    #      dropping Lucia's tanned upper-body skin c4a50ff5 so torso matches head/arms/legs.
     _trailer_mud = {
         'id': 'mud_park_trailer',
         'who': 'lucia',
@@ -952,6 +963,25 @@ def _presets():
     _trailer_mud['worn'] = worn_of(_trailer_mud)
     _trailer_mud['faceOnly'] = face_only(_trailer_mud)
     out[('lucia', 'mud_park_trailer')] = _trailer_mud
+    _trailer_mud_pale = {
+        'id': 'mud_park_trailer_pale',
+        'who': 'lucia',
+        'fit': 'fr1',
+        'name': 'Mud Park Party (Trailer Girl · Pale)',
+        'about': 'Trailer 1 Mud Girl face — Pale / ambient Variant #0 head (head_fr1_cau_089_m_full / 0x1993942f) with Mud Park wavy hair, Very Fair / Pale body skin (0e906361/322b75c7), and Lucia’s tanned upper-body skin (c4a50ff5) dropped.',
+        'model': '0x708499aa',
+        'src': 'pick',
+        'gen': False,
+        'kind': 'cast',
+        'outfits': 1,
+        'face': [['f6ab3946', BASE], ['9a20772d', BASE], ['adb206b7', BASE], ['1993942f', BASE], ['363897d8', BASE], ['59ba7f9e', BASE]],
+        'hair': [['0b8fe25c', BASE], ['076fa456', BASE], ['a8f64e35', BASE]],
+        'body': [['0e906361', BASE], ['322b75c7', BASE]],
+        'outfit': [],
+    }
+    _trailer_mud_pale['worn'] = worn_of(_trailer_mud_pale)
+    _trailer_mud_pale['faceOnly'] = face_only(_trailer_mud_pale)
+    out[('lucia', 'mud_park_trailer_pale')] = _trailer_mud_pale
     gen = {(p['who'], p['id']): p for p in _npc()}
     for key, nk in RECIPE.items():                         # a confirmed recipe's look over the generated one (1.60.0)
         g, rg = gen.get(key), RECIPE_GROUPS[key]
@@ -1324,7 +1354,10 @@ def _text(kits):
 
 
 def _choice(who, c):
-    if not isinstance(c, dict) or set(c) - {'preset', 'parts', 'restore', 'shape', 'size', 'ownSkin', 'skin', 'hairFrom', 'complexion'} or ('preset' in c and 'restore' in c):
+    if not isinstance(c, dict) or set(c) - {'preset', 'parts', 'restore', 'shape', 'size', 'ownSkin', 'omitMandyDecals', 'skin', 'hairFrom', 'complexion'} or ('preset' in c and 'restore' in c):
+        raise fl.FeatureError('bad_request', who)
+    if 'omitMandyDecals' in c and (not isinstance(c['omitMandyDecals'], bool)
+                                    or (who, c.get('preset')) != ('lucia', 'mandy')):
         raise fl.FeatureError('bad_request', who)
     if 'ownSkin' in c and (not isinstance(c['ownSkin'], bool) or 'preset' not in c):     # 1.60.0 (npcskin)
         raise fl.FeatureError('bad_request', who)
@@ -1410,6 +1443,11 @@ def _choice(who, c):
         if not own_skin_strips(p):
             raise fl.FeatureError('bad_request', who)
         p = own_skin(p)               # (the parts stay the look's: a body of hands and feet only still gives hers back)
+    if c.get('omitMandyDecals'):
+        # Save Garage PR #670 (#424): leave out Mandy's two make-up decals (a28df068 / bdee046e, right-hand mark)
+        if 'face' not in parts:
+            raise fl.FeatureError('bad_request', who)
+        p = {**p, 'omitMandyDecals': True, 'face': [x for x in p['face'] if x[0] not in MAKEUP_DECALS]}
     return ('preset', (p, parts), None, None, shape)
 
 
@@ -2473,6 +2511,8 @@ def apply(b, choice):
                     'confirmed': bool(kind == 'preset' and arg[0].get('confirmed')),
                     'tested': bool(kind == 'preset' and proven(arg[0])),
                     'players': bool(kind == 'preset' and player_confirmed(arg[0])), 'experimental': True})
+        if kind == 'preset' and arg[0].get('omitMandyDecals'):
+            log[-1]['omitMandyDecals'] = True
         if kind == 'preset' and arg[0].get('ownSkin'):     # 1.60.0 (npcskin): the player's own skin kept
             log[-1]['ownSkin'] = True
         if kind == 'preset' and arg[0].get('customSkin'):

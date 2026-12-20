@@ -29,11 +29,11 @@
     'mud club': ['mud_park_trailer', 'trailer girl', 'mud park', 'mudpark', 'party redneck', 'swamp'],
     trailer: ['mud_park_trailer', 'trailer girl', 'mud park'],
     'trailer girl': ['mud_park_trailer', 'trailer girl', 'mud park'],
-    '1993942f': ['belinda_harrington', 's_f_x_aa_countryclubstaffbar_00'],
-    '0x1993942f': ['belinda_harrington', 's_f_x_aa_countryclubstaffbar_00'],
+    '1993942f': ['mud_park_trailer_pale', 'belinda_harrington', 's_f_x_aa_countryclubstaffbar_00'],
+    '0x1993942f': ['mud_park_trailer_pale', 'belinda_harrington', 's_f_x_aa_countryclubstaffbar_00'],
     '469caf38': ['mud_park_trailer', 'belinda_harrington'],
     '0x469caf38': ['mud_park_trailer', 'belinda_harrington'],
-    cau_089: ['mud_park_trailer', 'belinda_harrington', 's_f_x_aa_countryclubstaffbar_00'],
+    cau_089: ['mud_park_trailer', 'mud_park_trailer_pale', 'belinda_harrington', 's_f_x_aa_countryclubstaffbar_00'],
     thrillbilly: ['mud_park_trailer', 'trailer girl', 'mud park', 'mudpark', 'party redneck', 'swamp'],
     hulk: ['kyle_monster', 'farm monster'],
     niko: ['niko', 'hitman'],
@@ -607,11 +607,11 @@
     ];
     const complexionOpts = Array.isArray(charLooks?.complexions) && charLooks.complexions.length ? charLooks.complexions : [
       {id: 'auto', label: 'Auto (Look Default)'}, {id: 'none', label: 'None (Raw Face)'},
-      {id: 'vicki', label: 'Very Fair · Vicki ★'}, {id: 'mandy', label: 'Fair · Mandy ★'},
-      {id: 'val', label: 'Warm Fair · Valentina ★'}, {id: 'bailey', label: 'Light · Bailey'},
-      {id: 'lat', label: 'Warm Tan · Lorena'}, {id: 'tan', label: 'Golden Tan · Mia'},
-      {id: 'lucia', label: 'Deep Warm · Lucia'}, {id: 'afr', label: 'Deep · Jaylah'},
-      {id: 'dark', label: 'Very Deep · Yolanda'},
+      {id: 'vicki', label: 'Very Fair · Vicki ★'}, {id: 'val', label: 'Warm Fair · Valentina ★'},
+      {id: 'lucia', label: 'Deep Warm · Lucia ★'}, {id: 'mandy', label: 'Fair · Mandy (Uncached)'},
+      {id: 'bailey', label: 'Light · Bailey (Uncached)'}, {id: 'lat', label: 'Warm Tan · Lorena (Uncached)'},
+      {id: 'tan', label: 'Golden Tan · Mia (Uncached)'}, {id: 'afr', label: 'Deep · Jaylah (Uncached)'},
+      {id: 'dark', label: 'Very Deep · Yolanda (Uncached)'},
     ];
     const dressPresets = Array.isArray(charLooks?.dressPresets?.[who]) ? charLooks.dressPresets[who] : [];
     const stagedDress = npcDressDraft?.[who] || null;
@@ -663,6 +663,11 @@
       const trailerNote = activePreset.id === 'mud_park_trailer'
         ? `<div class="vc-cl-subnote vc-cl-pool-box">
             <div><strong>Trailer 1 Mud Girl · Tanned (<code>head_fr1_cau_089_m_full</code> · story-paletted <code>0x469caf38</code>):</strong> Uses GTA VI’s tanned / skin-paletted version of her exact face sculpt &amp; eyes, Mud Park long wavy hair &amp; verified Tan body skin (<code>48f70771</code> / <code>e1b598c9</code>). Click below to stage her exact White US Flag bikini, stained denim cutoffs, Mud Club cap, black logger boots &amp; wristband! <em>(Tip: walk/roll in the mud at Thrillbilly Mud Club in-game to coat her in real mud.)</em></div>
+            <div class="vc-cl-jump-row"><button type="button" class="btn small primary" data-act="npc-trailer-mud-full" data-who="lucia">Apply Full Trailer Outfit (US Flag Bikini &amp; Cutoffs)</button></div>
+          </div>`
+        : activePreset.id === 'mud_park_trailer_pale'
+        ? `<div class="vc-cl-subnote vc-cl-pool-box">
+            <div><strong>Trailer 1 Mud Girl · Pale (<code>head_fr1_cau_089_m_full</code> · ambient Variant #0 <code>0x1993942f</code>):</strong> Uses her natural pale face sculpt &amp; eyes underneath the in-game sunburn, Mud Park long wavy hair, Very Fair / Pale body skin (<code>0e906361</code> / <code>322b75c7</code>), and drops Lucia’s tanned upper-body skin (<code>c4a50ff5</code>) so the torso matches.</div>
             <div class="vc-cl-jump-row"><button type="button" class="btn small primary" data-act="npc-trailer-mud-full" data-who="lucia">Apply Full Trailer Outfit (US Flag Bikini &amp; Cutoffs)</button></div>
           </div>`
         : '';
@@ -728,6 +733,7 @@
         ${availParts.length > 1 && !activePreset.whole ? `<div class="vc-cl-parts">
           <span class="vc-cl-parts-lbl">Parts to swap:</span>
           ${availParts.map(pt => `<label class="vc-cl-chk"><input type="checkbox" data-npc-look-part="${pt}" data-who="${who}"${chosenParts.includes(pt) ? ' checked' : ''}><span>${pt === 'outfit' ? esc(outfitLabel) : PART_LABELS[pt]}</span></label>`).join('')}
+          ${who === 'lucia' && activePreset.id === 'mandy' && chosenParts.includes('face') ? `<label class="vc-cl-chk"><input type="checkbox" data-npc-look-mandy-decals data-who="lucia"${activePick.omitMandyDecals ? ' checked' : ''}><span>Leave out Mandy’s right-hand mark</span></label>` : ''}
         </div>` : ''}
         ${poolNote}
         ${customizerHtml}
