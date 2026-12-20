@@ -449,6 +449,13 @@
     xbox_keys_unknown: 'That file doesn’t hold the values Vice Custom checks for, so it wasn’t kept. Choose gta6_save_tool.py from alfizari’s GTA-6-Save-decrypt.',
     xbox_keys_download: 'The key file couldn’t be downloaded from GitHub. Check your internet connection, then try again, or load the file yourself.',
     xbox_verify_failed: 'The file Vice Custom wrote didn’t give your save back when it was read again, so it wasn’t kept. Try again.',
+    local_origin_game_running: 'Close GTA VI / VODKA / VIctory / Whiplash first so the game does not overwrite your edited save.',
+    local_origin_bad_path: 'Enter a valid 7952987A save folder path (or its parent data folder).',
+    local_origin_no_saves: 'That folder does not contain a GTA VI saves folder yet.',
+    local_origin_no_slot: 'That save slot was not found in the folder.',
+    local_origin_not_found: 'That origin folder was not found on this PC.',
+    local_origin_write_failed: 'Could not write the updated save version to the origin folder.',
+    local_origin_no_backup: 'That backup was not found.',
     // the PS5 asked for IPv6 data, psutil couldn't be loaded and Windows' own adapter list couldn't be read (PR #18)
     adapter_query_failed: 'Windows couldn’t list this computer’s network adapters. Unzip the whole Vice Custom download into a new folder and start it from there.',
     tool_failed: 'Save processing failed. Open the details below.',
@@ -1793,6 +1800,7 @@
           <div class="row fp-acts"><button type="button" class="btn small primary" data-act="recent-open">${ic('save')}Open Recent Saves</button>
             <button type="button" class="btn small quiet" data-act="recent-folder">Open Downloads folder</button></div></div>
         <div class="local-recent" data-local-recent><p class="loading" role="status">Reading the saves on this computer…</p></div>
+        <div class="file-pick local-origin-pick" data-local-origin-box data-no-i18n>${localOriginPickerHTML()}</div>
         <div class="file-pick"><span class="porthole" aria-hidden="true">${ic('pc')}</span>
           <div class="fp-text"><strong>Open a save file</strong>
             <p class="note">A decrypted PS5 save, such as memory.dat or SARC0001, or a save from an Xbox, VIctory, Whiplash or VODKA: a file, a folder or a zip, of up to ${nf.format(Math.round(platMax() / 1048576))} MB.</p></div>
@@ -1941,6 +1949,7 @@
   function kindText(kind, platform) {
     return {jsav: 'A decrypted PS5 save', slayer: 'A PS5 save container', 'xbox-zip': 'Xbox save files', backup: 'A backup of the game’s 7952987A folder',
       'ps5-zip': 'A PS5 save folder', download: 'A save of a download from your PS5',
+      'local-origin': platform === 'vodka' ? 'Opened directly from VODKA on this PC' : platform === 'victory' ? 'Opened directly from VIctory on this PC' : 'Opened directly from Whiplash on this PC',
       profile: platform === 'whiplash' ? 'A zip of Whiplash saves' : platform === 'vodka' ? 'A zip of VODKA saves' : 'A zip of VIctory saves',
       asav: platform === 'ps5' ? 'A PS5 save container' : platform === 'xbox' ? 'An Xbox save file' : 'A save file of a slot folder'}[kind] || 'Save files';
   }
@@ -1977,6 +1986,179 @@
     for (const el of $$('[data-keys]')) swap(el, keysBody());
     for (const el of $$('[data-keys-pill]')) swap(el, keysPill());
     for (const el of $$('[data-plat-out]')) swap(el, destBody(el.dataset.platOut));
+    for (const el of $$('[data-local-origin-box]')) swap(el, localOriginPickerHTML());
+    const curSlot = slotOf(S.slot);
+    if (curSlot) for (const el of $$('[data-origin-send]')) swap(el, localOriginSendHTML(curSlot));
+  }
+
+  // ---- Local PC origin direct connect & send-back (VODKA, VIctory, Whiplash) ----
+  let localOrigins = null, localOriginsAsked = false;
+  const LO = {busy: null, error: null, customPath: '', sendBusy: false, sendError: null, sendErrorDetail: '', sendResult: null, restoreBusy: false, restored: null, sel: null, mark: null};
+  function localOriginLoad(again, extraPath) {
+    if ((!again && localOriginsAsked && !extraPath) || !onThisComputer()) return;
+    localOriginsAsked = true;
+    LO.busy = 'scan'; LO.error = null;
+    if (extraPath) platRedraw();
+    const qs = extraPath ? '?' + new URLSearchParams({path: extraPath}) : '';
+    api('/api/local-origin/detect' + qs).then(d => {
+      localOrigins = d;
+      if (d && typeof d.keys === 'boolean' && platStatus) platStatus.keys = d.keys;
+      LO.busy = null;
+      platRedraw();
+    }).catch(e => {
+      LO.busy = null;
+      LO.error = e.code || 'request_failed';
+      localOriginsAsked = false;
+      platRedraw();
+    });
+  }
+  function localOriginSyncSession() {
+    const st = S.state;
+    const sel = st?.selectionId || '';
+    const mark = S.sig + '|' + JSON.stringify(slotOf(S.slot)?.applied || null);
+    if (LO.sel !== sel) {
+      LO.sel = sel; LO.mark = mark;
+      LO.sendBusy = false; LO.sendError = null; LO.sendErrorDetail = ''; LO.sendResult = null; LO.restoreBusy = false; LO.restored = null;
+    } else if (LO.mark !== mark) {
+      LO.mark = mark;
+      LO.sendResult = null; LO.sendError = null; LO.sendErrorDetail = ''; LO.restored = null;
+    }
+  }
+  function localOriginPickerHTML() {
+    if (!onThisComputer()) return '';
+    localOriginLoad(false);
+    const busy = running() || !!LO.busy;
+    const off = busy ? 'disabled' : '';
+    const procs = localOrigins?.runningProcesses || [];
+    const origins = localOrigins?.origins || [];
+    const needKeys = !keysReady() && !(localOrigins?.keys);
+    const procWarn = procs.length ? `<div class="callout" style="margin-top:8px"><strong>Game running:</strong> <code data-no-i18n>${esc(procs.join(', '))}</code>. You can inspect saves now, but close the game before sending edits back.</div>` : '';
+    const keysBox = needKeys ? `<div class="keys-in" style="margin-top:8px"><p class="keys-why">Decrypting VODKA, VIctory or Whiplash saves needs the key file (1-click setup).</p><div data-keys>${keysBody()}</div></div>` : '';
+    const originCards = !localOrigins
+      ? '<p class="loading" role="status" style="margin-top:8px">Scanning local VODKA / VIctory / Whiplash folders…</p>'
+      : origins.map(o => {
+          const badge = o.saves.length
+            ? `<span class="chip">${nf.format(o.saves.length)} ${o.saves.length === 1 ? 'save' : 'saves'}</span>`
+            : o.exists ? '<span class="chip">Folder found · no saves</span>' : '<span class="note">Not detected</span>';
+          const slotRows = o.saves.length ? `<ul class="plat-saves" style="margin-top:8px">${o.saves.map(sv => {
+            const title = sv.title ? missionName({subtitle: sv.title}) || sv.title : '';
+            const pct = sv.percent != null ? ` · ${sv.percent.toFixed(1)}%` : '';
+            const ver = sv.version != null ? ` · v${sv.version}` : '';
+            const canOpen = sv.supported && !needKeys && !busy;
+            return `<li style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--line)">
+              <div><strong>${esc(T(slotText(sv.slot)) || sv.slot)}</strong>${title ? ` <span>· ${esc(title)}</span>` : ''}<span class="note">${esc(pct + ver)}</span>${sv.why ? ` <span class="note">(${esc(platErr(sv.why))})</span>` : ''}</div>
+              <button type="button" class="btn small primary" data-act="origin-open" data-origin-plat="${esc(o.platform)}" data-origin-path="${esc(o.path)}" data-origin-slot="${esc(sv.slot)}" ${canOpen ? '' : 'disabled'}>${LO.busy === o.path + '|' + sv.slot ? ic('spinner') + 'Decrypting…' : 'Open &amp; Decrypt'}</button>
+            </li>`;
+          }).join('')}</ul>` : '';
+          return `<div style="margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg-soft,transparent)">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+              <div>${platTag(o.platform)} ${badge}</div>
+              <span class="note" style="word-break:break-all">${esc(o.path)}</span>
+            </div>
+            ${slotRows}
+          </div>`;
+        }).join('');
+    const err = LO.error ? problemCard(LO.error, {level: 3, ctx: {errText: platErr}}) : '';
+    return `<span class="porthole" aria-hidden="true">${ic('pc')}</span>
+      <div class="fp-text" style="width:100%">
+        <strong>VODKA / VIctory / Whiplash — Direct PC Folder (1-Click Decrypt &amp; Send Back)</strong>
+        <p class="note">Load &amp; decrypt a save straight from your local <code>7952987A</code> folder, edit it here, then send it right back as a new version with an automatic backup.</p>
+        ${procWarn}${keysBox}${originCards}${err}
+        <div class="row" style="margin-top:10px;gap:8px;align-items:center;flex-wrap:wrap">
+          <input type="text" data-origin-path-input value="${esc(LO.customPath)}" placeholder="Custom 7952987A or data folder path (e.g. Whiplash)" style="flex:1;min-width:220px" ${off}>
+          <button type="button" class="btn small" data-act="origin-scan" ${off}>Scan folder</button>
+          <button type="button" class="btn small quiet" data-act="origin-refresh" ${off}>Refresh</button>
+        </div>
+      </div>`;
+  }
+  async function localOriginOpen(plat, path, slot) {
+    if (LO.busy || running()) return;
+    LO.busy = path + '|' + slot; LO.error = null; platRedraw();
+    try {
+      const st = await api('/api/local-origin/open', {platform: plat, path, slot});
+      LO.busy = null;
+      S.mainKey = ''; onState(st);
+      toast(`Opened ${slotText(slot) || slot} from ${PLAT[plat] || plat}`);
+    } catch (e) {
+      LO.busy = null;
+      LO.error = e.code || 'request_failed';
+      if (e.code === 'xbox_keys_missing') platLoad(true);
+      platRedraw();
+    }
+  }
+  function localOriginSendHTML(s) {
+    const lo = S.state?.platform?.localOrigin;
+    if (!lo || !s) return '';
+    localOriginSyncSession();
+    const label = PLAT[lo.platform] || lo.label || lo.platform;
+    const busy = LO.sendBusy || LO.restoreBusy || running();
+    const isDirty = dirty(s);
+    const needKeys = !keysReady();
+    const nextVer = (lo.version || 0) + 1;
+    const errCard = LO.sendError ? `<div style="margin-top:8px">${problemCard({code: LO.sendError, detail: LO.sendErrorDetail}, {level: 3, ctx: {errText: platErr}})}${LO.sendError === 'local_origin_game_running' ? `<div class="row" style="margin-top:6px"><button type="button" class="btn small" data-act="origin-send-force" ${busy ? 'disabled' : ''}>Send anyway (game running)</button></div>` : ''}</div>` : '';
+    const doneCard = LO.sendResult ? `<div class="callout info" role="status" style="margin-top:10px">
+      <div><strong>Sent back to ${esc(label)}!</strong> Wrote <code>v${esc(String(LO.sendResult.version))}</code> for <strong>${esc(T(slotText(LO.sendResult.slot)) || LO.sendResult.slot)}</strong>.</div>
+      <div class="note" style="margin-top:4px;word-break:break-all">Origin: <code>${esc(LO.sendResult.writtenDir)}</code></div>
+      <div class="note" style="word-break:break-all">Automatic backup: <code>${esc(LO.sendResult.backupDir)}</code></div>
+      <div class="row" style="margin-top:8px"><button type="button" class="btn small quiet" data-act="origin-restore" data-backup-id="${esc(LO.sendResult.backupId)}" ${busy ? 'disabled' : ''}>${LO.restoreBusy ? ic('spinner') + 'Restoring…' : 'Undo / Restore previous version'}</button></div>
+    </div>` : '';
+    const restoredCard = LO.restored ? `<div class="callout info" role="status" style="margin-top:10px"><strong>Restored!</strong> Removed <code>v${esc(String(LO.restored.removedVersion))}</code>${LO.restored.restoredVersion ? ` — back on <code>v${esc(String(LO.restored.restoredVersion))}</code>` : ''}.</div>` : '';
+    return `<div style="margin-bottom:14px;padding:12px 14px;border:1px solid var(--accent,var(--line));border-radius:10px;background:var(--bg-soft,transparent)">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+        <strong>${platTag(lo.platform)} Send back to origin folder</strong>
+        <span class="chip">${esc(T(slotText(lo.slot)) || lo.slot)} · v${esc(String(lo.version || 1))} → v${esc(String(nextVer))}</span>
+      </div>
+      <p class="note" style="margin-top:6px;word-break:break-all">Folder: <code>${esc(lo.path)}</code></p>
+      <p class="note">Re-encrypts your saved edits, backs up your original slot automatically, and writes <code>v${esc(String(nextVer))}</code> straight back to ${esc(label)}.</p>
+      ${isDirty ? '<p class="note"><strong>Save your edits first</strong> so your latest changes are included.</p>' : ''}
+      ${needKeys ? `<div class="keys-in" style="margin-top:8px"><div data-keys>${keysBody()}</div></div>` : ''}
+      <div class="row" style="margin-top:10px">
+        <button type="button" class="btn primary" data-act="origin-send-back" ${busy || needKeys ? 'disabled' : ''}>${LO.sendBusy ? ic('spinner') + 'Sending back…' : ic('send', 1) + 'Send back to ' + esc(label)}</button>
+      </div>
+      ${errCard}${doneCard}${restoredCard}
+    </div>`;
+  }
+  async function localOriginSendBack(opts = {}) {
+    const st = S.state, s = slotOf(S.slot);
+    if (!st || !s || LO.sendBusy || running()) return;
+    if (dirty(s) && !confirm(T('Edits you haven’t saved yet are left out. Go on?'))) return;
+    const local = opts.where ? opts.where === 'local' : !!st.localEdit;
+    const body = {force: !!opts.force};
+    if (local) body.selectionId = st.selectionId; else body.file = s.file;
+    if (opts.path) body.path = opts.path;
+    if (opts.platform) body.platform = opts.platform;
+    if (opts.slot) body.slot = opts.slot;
+    LO.sendBusy = true; LO.sendError = null; LO.sendErrorDetail = ''; LO.sendResult = null; LO.restored = null;
+    platRedraw();
+    try {
+      const res = await api('/api/local-origin/send-back', body);
+      LO.sendResult = res;
+      if (st.platform?.localOrigin && res.version) st.platform.localOrigin.version = res.version;
+      toast(`Sent ${slotText(res.slot) || res.slot} back to ${res.label} (v${res.version})`);
+    } catch (e) {
+      LO.sendError = e.code || 'request_failed';
+      LO.sendErrorDetail = e.detail || '';
+      if (e.code === 'xbox_keys_missing') platLoad(true);
+    }
+    LO.sendBusy = false;
+    platRedraw();
+  }
+  async function localOriginRestore(backupId) {
+    if (!backupId || LO.restoreBusy || running()) return;
+    LO.restoreBusy = true; LO.sendError = null; LO.sendErrorDetail = '';
+    platRedraw();
+    try {
+      const res = await api('/api/local-origin/restore', {backupId});
+      LO.restored = res;
+      LO.sendResult = null;
+      if (S.state?.platform?.localOrigin && res.restoredVersion) S.state.platform.localOrigin.version = res.restoredVersion;
+      toast(`Restored previous version (removed v${res.removedVersion})`);
+    } catch (e) {
+      LO.sendError = e.code || 'request_failed';
+      LO.sendErrorDetail = e.detail || '';
+    }
+    LO.restoreBusy = false;
+    platRedraw();
   }
   // a short line for screen readers while a file is read or a save opens (the box itself is drawn again around it)
   function platSay(text) { for (const el of $$('[data-plat-live]')) el.textContent = text ? T(text) : ''; }
@@ -2252,6 +2434,19 @@
       ${slotPick}<ol class="how plat-steps">${steps.map(x => `<li><strong>${x}</strong></li>`).join('')}</ol>
       ${dest === 'whiplash' ? '<p class="note">Whiplash has no published way to import a save, so these are the steps by hand. A Whiplash build with F1, then IMPORT SAVE, takes the VIctory zip instead: choose VIctory above.</p>' : ''}
       ${dest === 'vodka' ? '<p class="note">VODKA stores its saves in <code data-no-i18n>%APPDATA%\\app.skuza.vodka\\data\\7952987A</code>. Close VODKA before replacing or merging the <code>7952987A</code> folder, and keep a copy of your original folder first.</p>' : ''}
+      ${(() => {
+        if (!onThisComputer() || !['vodka', 'victory', 'whiplash'].includes(dest)) return '';
+        localOriginLoad(false);
+        const match = (localOrigins?.origins || []).find(o => o.platform === dest && o.exists);
+        if (!match || (local && p?.localOrigin && p.localOrigin.path === match.path)) return '';
+        const dErr = LO.sendError ? `<div style="margin-top:8px">${problemCard({code: LO.sendError, detail: LO.sendErrorDetail}, {level: 3, ctx: {errText: platErr}})}</div>` : '';
+        const dDone = LO.sendResult && LO.sendResult.titleRoot === match.path ? `<div class="note" style="margin-top:8px"><strong>Sent!</strong> Wrote <code>v${esc(String(LO.sendResult.version))}</code> (${esc(LO.sendResult.slot)}). Backup: <code>${esc(LO.sendResult.backupDir)}</code> <button type="button" class="link" data-act="origin-restore" data-backup-id="${esc(LO.sendResult.backupId)}">Undo</button></div>` : '';
+        return `<div class="callout info" data-no-i18n style="margin:10px 0">
+          <div><strong>${esc(PLAT[dest])} folder detected on this PC:</strong> <code style="word-break:break-all">${esc(match.path)}</code></div>
+          <div class="row" style="margin-top:8px"><button type="button" class="btn small primary" data-act="origin-send-direct" data-where="${where}" data-origin-plat="${esc(dest)}" data-origin-path="${esc(match.path)}" data-origin-slot="${esc(slot)}" ${off || !keysReady() ? 'disabled' : ''}>${LO.sendBusy ? ic('spinner') + 'Sending…' : ic('send', 1) + 'Send directly to ' + esc(PLAT[dest]) + ' folder'}</button></div>
+          ${dErr}${dDone}
+        </div>`;
+      })()}
       ${unsaved}${keys}<div class="row">${go(how === 'folder' ? 'Download the folder' : dest === 'victory' ? 'Download the import zip' : 'Download the backup')}</div>${err}${done}`;
   }
   // what a download holds, with a link to get it again (a browser may hold back a download a page starts by itself)
@@ -2397,6 +2592,7 @@
       <summary class="lf-head"><h2 class="h3" id="lf-h">A save file on this computer</h2>${platTag(src)}${otherPlatform(src) ? riskTag('platform') : ''}<span class="lf-hint">Send, export or close</span>${ic('chevron-down')}</summary>
       <div class="lf-body">
       ${at ? `<p class="detail lf-from"><span>${kindText(p.kind, src)}</span>${p.fileName ? ` <span class="fn" data-no-i18n>${esc(p.fileName)}</span>` : ''}</p>` : ''}
+      <div data-origin-send data-no-i18n>${localOriginSendHTML(s)}</div>
       <p class="detail">${otherPlatform(src) ? 'You’re editing a copy on this computer. Save your edits, then choose where you’ll play it.' : 'You’re editing a decrypted copy, without the PS5.'}</p>
       ${S.state.encrypted ? `${encPanel(s)}<details class="other-save" data-keep="encOther" ${S.keep.encOther ? 'open' : ''}><summary>${ic('chevron-down')}Other ways to use this save</summary>` : ''}
       <fieldset class="plat-dest"><legend>Where you’ll play it</legend><div class="plat-picks">${['ps5', ...XBOX_FORMAT].map(d => destPick('local', d, platState('local').dest)).join('')}</div></fieldset>
@@ -22532,6 +22728,18 @@
     if (a === 'plat-send') { platOpenForSend(Number(b.dataset.save)); return; }
     if (a === 'keys-fetch' || a === 'keys-forget') { keysAction(a === 'keys-fetch' ? 'fetch' : 'forget'); return; }
     if (a === 'plat-export') { platExport(b.dataset.where); return; }
+    if (a === 'origin-open') { localOriginOpen(b.dataset.originPlat, b.dataset.originPath, b.dataset.originSlot); return; }
+    if (a === 'origin-scan') {
+      const inp = $('[data-origin-path-input]');
+      LO.customPath = (inp?.value || '').trim();
+      localOriginLoad(true, LO.customPath || undefined);
+      return;
+    }
+    if (a === 'origin-refresh') { localOriginLoad(true); return; }
+    if (a === 'origin-send-back') { localOriginSendBack({force: false}); return; }
+    if (a === 'origin-send-force') { localOriginSendBack({force: true}); return; }
+    if (a === 'origin-send-direct') { localOriginSendBack({where: b.dataset.where, platform: b.dataset.originPlat, path: b.dataset.originPath, slot: b.dataset.originSlot, force: false}); return; }
+    if (a === 'origin-restore') { localOriginRestore(b.dataset.backupId); return; }
     if (a === 'return-cancel') { returnFile = null; returnTarget = null; returnFrom = null; S.sendIntent = false; pickSay(null); S.mainKey = ''; renderMain(); renderPending(); return; }
     if (a === 'attach-local' && returnFile) {
       if (mustSignIn(S.state)) { goSignIn('edit'); return; }

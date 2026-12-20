@@ -82,7 +82,7 @@ elif os.name == 'nt':
     GT_DIR = Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
 else:
     GT_DIR = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'garlic-transfer'
-VERSION = '1.1.76'
+VERSION = '1.1.77'
 PORT = int(os.environ.get('SAVEGARAGE_PORT', '7283'))          # 7283 spells SAVE on a phone keypad
 # The UI listens on this computer only unless SAVEGARAGE_HOST says otherwise. SAVEGARAGE_ALLOW lists the client
 # networks that may use the UI and API (default: this computer). The Host and Origin checks below also accept
@@ -5206,6 +5206,145 @@ def platform_download(eid):
     return (d / 'file').read_bytes(), info
 
 
+# ---------------- Local PC origin connector: VODKA, VIctory, Whiplash ---------------------------------------------------
+# Direct read, decrypt, edit, and atomic send-back (v<N+1> with automatic backup and running-game check) for local PC
+# 7952987A XGameSave folders. Protected by H._local_only().
+import localorigin
+
+
+def local_origin_backup_root():
+    return DATA / 'backups' / 'local-pc'
+
+
+def local_origin_custom_paths():
+    raw = CFG.get('localOriginPaths')
+    if not isinstance(raw, list):
+        return []
+    out = []
+    for item in raw[:12]:
+        if isinstance(item, dict) and isinstance(item.get('path'), str):
+            out.append({'platform': item.get('platform'), 'path': item['path']})
+    return out
+
+
+def local_origin_remember(platform, path):
+    try:
+        root = str(localorigin.resolve_title_root(path))
+    except localorigin.OriginError:
+        return
+    defaults = {localorigin._norm_key(p) for _, p in localorigin.default_candidates()}
+    if localorigin._norm_key(root) in defaults:
+        return
+    cur = [x for x in local_origin_custom_paths() if localorigin._norm_key(x['path']) != localorigin._norm_key(root)]
+    cur.insert(0, {'platform': platform if platform in localorigin.LOCAL_PLATFORMS else None, 'path': root})
+    save_config(localOriginPaths=cur[:8])
+
+
+def local_origin_detect(extra_path=None, extra_platform=None):
+    custom = list(local_origin_custom_paths())
+    if extra_path:
+        custom.insert(0, {'platform': extra_platform, 'path': extra_path})
+        local_origin_remember(extra_platform, extra_path)
+    out = localorigin.detect_origins(custom_paths=custom)
+    out['keys'] = xbox_keys() is not None
+    return out
+
+
+def local_origin_open(body):
+    if JOB['status'] == 'running' or STATE.get('localEdit'):
+        raise Fail('busy')
+    path = (body.get('path') or '').strip()
+    slot = (body.get('slot') or '').strip()
+    plat = body.get('platform')
+    if plat not in localorigin.LOCAL_PLATFORMS:
+        plat = localorigin._infer_platform(path)
+    keys = xbox_keys()
+    if keys is None:
+        raise Fail('xbox_keys_missing')
+    got = localorigin.read_origin_slot(path, slot, keys)
+    local_origin_remember(plat, got['titleRoot'])
+    info = {
+        'source': plat,
+        'platforms': list(platforms.XBOX_FORMAT),
+        'kind': 'local-origin',
+        'slot': got['slot'],
+        'name': got['name'],
+        'title': got['title'],
+        'container': True,
+        'fileName': Path(got['titleRoot']).name,
+        'experimental': True,
+        'tested': False,
+        'base': None,
+        'localOrigin': {
+            'platform': plat,
+            'label': localorigin.PLATFORM_LABELS.get(plat, plat),
+            'path': got['titleRoot'],
+            'slot': got['slot'],
+            'version': got['version'],
+            'containerDir': got['containerDir'],
+        },
+    }
+    open_decrypted(got['name'], got['jsav'], got['title'] or '',
+                   {'info': info, 'container': got['asav'], 'base': None})
+    return public_state()
+
+
+def local_origin_send_back(body):
+    src = platform_source(body)
+    origin_meta = None
+    if STATE.get('localEdit') and isinstance(STATE.get('platform'), dict):
+        origin_meta = STATE['platform'].get('localOrigin')
+    target_path = (body.get('path') or (origin_meta or {}).get('path') or '').strip()
+    if not target_path:
+        raise Fail('local_origin_bad_path', 'no origin folder path provided')
+    target_plat = body.get('platform') or (origin_meta or {}).get('platform') or localorigin._infer_platform(target_path)
+    if target_plat not in localorigin.LOCAL_PLATFORMS:
+        target_plat = localorigin._infer_platform(target_path)
+    dest_slot = (body.get('slot') or (origin_meta or {}).get('slot') or src['slot'] or '').strip()
+    keys = xbox_keys()
+    if keys is None:
+        raise Fail('xbox_keys_missing')
+    jsav = src['jsav']
+    res = localorigin.write_origin_slot(
+        target_path,
+        dest_slot,
+        jsav,
+        keys,
+        local_origin_backup_root(),
+        platform=target_plat,
+        template_asav=src.get('container'),
+        original_sha256=src.get('containerSha256'),
+        title=src.get('title') or '',
+        percent=platform_percent(jsav),
+        force=bool(body.get('force')),
+    )
+    local_origin_remember(target_plat, res['titleRoot'])
+    # Keep session origin metadata in sync with the newly written v<N+1>
+    with LOCK:
+        if STATE.get('localEdit') and isinstance(STATE.get('platform'), dict):
+            lo = STATE['platform'].get('localOrigin')
+            if isinstance(lo, dict) and localorigin._norm_key(lo.get('path', '')) == localorigin._norm_key(res['titleRoot']) and lo.get('slot') == res['slot']:
+                lo['version'] = res['version']
+                try:
+                    pinfo = Path(STATE['session']) / 'platform' / 'info.json'
+                    if pinfo.is_file():
+                        saved = json.loads(pinfo.read_text('utf-8'))
+                        if isinstance(saved.get('localOrigin'), dict):
+                            saved['localOrigin']['version'] = res['version']
+                            pinfo.write_text(json.dumps(saved), 'utf-8')
+                except (OSError, ValueError):
+                    pass
+    return res
+
+
+def local_origin_restore(body):
+    return localorigin.restore_origin_backup(
+        local_origin_backup_root(),
+        body.get('backupId') or '',
+        force=bool(body.get('force')),
+    )
+
+
 # ---------------- Encrypted PS5 saves: a jailbroken PS5, or one that can't use Data Transfer. EXPERIMENTAL --------------
 # (docs/API.md, "Encrypted PS5 saves"; engine/encsave.py). The player copies an encrypted save image off the PS5 over FTP
 # (sdimg_SAVEDATASARC0001, sdimg_sce_sdmemory, or a zip of the title folder) and chooses it here. A job decrypts it with
@@ -5574,6 +5713,16 @@ class H(BaseHTTPRequestHandler):
                 data, info = platform_download((q.get('id') or [''])[0])
                 return self._send(200, raw=data, ctype='application/zip' if info['name'].endswith('.zip') else 'application/octet-stream',
                                   headers={'Content-Disposition': content_disposition(info['name'])})
+            if method == 'GET' and path == '/api/local-origin/detect':
+                extra = (q.get('path') or [''])[0].strip() or None
+                eplat = (q.get('platform') or [''])[0].strip() or None
+                return self._send(200, local_origin_detect(extra_path=extra, extra_platform=eplat))
+            if method == 'POST' and path == '/api/local-origin/open':
+                return self._send(200, local_origin_open(self._json_body(n)))
+            if method == 'POST' and path == '/api/local-origin/send-back':
+                return self._send(200, local_origin_send_back(self._json_body(n)))
+            if method == 'POST' and path == '/api/local-origin/restore':
+                return self._send(200, local_origin_restore(self._json_body(n)))
             if method == 'POST' and path == '/api/xbox/keys':
                 if self.headers.get_content_type() == 'application/octet-stream':
                     if n > xboxsave.MAX_KEY_FILE:         # far bigger than the key file: say it's the wrong file, not "too big"
@@ -5707,7 +5856,7 @@ class H(BaseHTTPRequestHandler):
                 return self._send(403, raw=CLOSED_PAGE, ctype='text/html; charset=utf-8')
             return self._send(403, {'error': 'forbidden'})
         LAST_SEEN['t'] = time.time()
-        if path.startswith(('/api/xbox/', '/api/platform/')):
+        if path.startswith(('/api/xbox/', '/api/platform/', '/api/local-origin/')):
             return self._xbox('GET', url)
         if path.startswith('/api/local-enc/'):
             return self._enc('GET', url)
@@ -6180,7 +6329,7 @@ class H(BaseHTTPRequestHandler):
                 if not re.fullmatch(r'[a-z]{2,12}', action):
                     raise Fail('bad_request')
                 return self._send(200, xbox_cloud().dispatch(action, self._json_body(n)))
-            if urlsplit(self.path).path.startswith(('/api/xbox/', '/api/platform/')):
+            if urlsplit(self.path).path.startswith(('/api/xbox/', '/api/platform/', '/api/local-origin/')):
                 return self._xbox('POST', urlsplit(self.path), n)
             if urlsplit(self.path).path.startswith('/api/local-enc/'):
                 return self._enc('POST', urlsplit(self.path), n)
