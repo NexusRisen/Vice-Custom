@@ -152,15 +152,18 @@ NP_FLOW_DONE = [0x7393ef18, 0xed699cde]           # ScriptFlow done list: the en
 NP_FLOW_WAIT = 0xa3cc9723                         # ScriptFlow active list: the node waiting for the encounter
 NP_FLOW_WAIT_ROW = b'{"$0xe30a73b2":%d,"$0xfd24cf9c":1,"$0x7c27f103":0}' % (NP_FLOW_WAIT - (1 << 32))   # as the game writes it
 # Caleb's Manure Revenge (ie_duit, 0xa6d20d03): Chapter 2 random encounter on the road between Starlet Motel and
-# Frogswater (Kelly County). Exact save markers isolated from a real Xbox before/after save pair (SARC0001 -> SARC0015):
-#   * ScriptFlow (d9851844): active waiting nodes 0x14c0dfb8 & 0x6099b811 removed; done nodes 0x14c0dfb8 & 0xf4c9f095 added
+# Frogswater (Kelly County). Exact save markers isolated from a real Xbox before/after save pair (SARC0001 -> SARC0015),
+# cross-checked against a 100% Chapter 5 save (0x14c0dfb8 was an unrelated Chapter 2 Jason phone call — excluded):
+#   * ScriptFlow (d9851844): active waiting node 0x6099b811 removed; done node 0xf4c9f095 added
 #   * ScriptGameCompletion (5299e475): completion record 0xb0dbc094 added
 #   * ScriptContentPersistent (c5c89169): bool 0x59de65b4 & int 0x24943497 added
 CM_BOOL = 0x59de65b4
 CM_INT = 0x24943497
 CM_COMP_REC = 0xb0dbc094
-CM_FLOW_DONE = [0x14c0dfb8, 0xf4c9f095]
-CM_FLOW_WAIT = [0x14c0dfb8, 0x6099b811]
+CM_FLOW_DONE = [0xf4c9f095]
+CM_FLOW_WAIT = [0x6099b811]
+CM_CH2_TAG = 0x63f7f2eb                           # flowchapter2
+CM_CH2_DONE_TAG = 0xb3156907                      # flowchapter2complete
 CM_EMPTY = {'ints': [], 'bools': [], 'comp': [], 'flowDone': [], 'flowWait': []}
 MISSABLES = [
     {'key': 'noPawsClause', 'name': 'No Paws Clause', 'chapter': 3, 'kind': 'encounter', 'label': 0x4e808b50,
@@ -515,14 +518,19 @@ def apply(b, choice):
     choice = choice or {}
     if not isinstance(choice, dict):
         raise fl.FeatureError('bad_request')
-    wanted, reoffers = {}, set()
+    wanted, reoffers = {}, {}
     for key, val in choice.items():
         if not val:
             continue
         if key in REOFFER_MISSABLES:
-            if val is not True and val != 'remove':
-                raise fl.FeatureError('bad_request')
-            reoffers.add(key)
+            if key == 'calebManure':
+                if val not in (True, 'remove', 'bypass', 'restore_chapter'):
+                    raise fl.FeatureError('bad_request')
+                reoffers[key] = 'remove' if val is True else val
+            else:
+                if val is not True and val != 'remove':
+                    raise fl.FeatureError('bad_request')
+                reoffers[key] = 'remove'
             continue
         if key in MISSABLE_KEYS:
             raise fl.FeatureError('not_reofferable')      # detected only: no known edit brings it back
@@ -539,7 +547,7 @@ def apply(b, choice):
         b, more = _apply_nopaws(b)
         log += more
     if 'calebManure' in reoffers:
-        b, more = _apply_caleb(b)
+        b, more = _apply_caleb(b, mode=reoffers['calebManure'])
         log += more
     return b, log
 
@@ -837,17 +845,61 @@ def _caleb_plan_keys(plan):
     return keys, back
 
 
+def _caleb_tags_state(s):
+    """(has_ch2, has_ch2_done, past_ch2) from ActiveContentTags."""
+    d = _section_doc(s, SEC_TAGS, 'code')
+    if not isinstance(d, dict) or not isinstance(d.get(K_ACTIVE_TAGS), list):
+        return False, False, False
+    tags = {_id(e.get(K_TAG_ID)) for e in d[K_ACTIVE_TAGS] if isinstance(e, dict)}
+    has_ch2 = CM_CH2_TAG in tags
+    has_ch2_done = CM_CH2_DONE_TAG in tags
+    ch = chapter(s)
+    past_ch2 = bool(ch and ((ch[0] is not None and ch[0] >= 3) or ch[1] >= 2))
+    return has_ch2, has_ch2_done, past_ch2
+
+
 def _caleb_info(s, state):
+    has_ch2, has_ch2_done, past_ch2 = _caleb_tags_state(s)
+    bypassed = bool(past_ch2 and (has_ch2 or not has_ch2_done))
+    extra = {'pastChapter2': past_ch2, 'chapterGateBypassed': bypassed}
     if state != 'missed':
-        return {'canReoffer': False, 'alreadyOn': False, 'reason': 'not_missed'}
+        return {'canReoffer': False, 'alreadyOn': False, 'reason': 'not_missed', **extra}
     try:
         plan = _caleb_plan(s)
     except fl.FeatureError:
-        return {'canReoffer': False, 'alreadyOn': False, 'reason': 'layout_changed'}
+        return {'canReoffer': False, 'alreadyOn': False, 'reason': 'layout_changed', **extra}
     keys, back = _caleb_plan_keys(plan)
-    todo = bool(keys or back)
+    todo = bool(keys or back) or (past_ch2 and not bypassed)
     return {'canReoffer': todo, 'alreadyOn': not todo, 'reason': None if todo else 'nothing_to_remove',
-            'remove': keys, 'restore': back}
+            'remove': keys, 'restore': back, **extra}
+
+
+def _cm_tags(before, add_tag=None, remove_tag=None):
+    """ContentTags text with remove_tag dropped and add_tag appended to ActiveContentTags if not already present."""
+    import json
+    try:
+        ls, le = fl.walk(before, CODE, fl.key(SEC_TAGS), K_ACTIVE_TAGS)
+        els = fl.elements(before, ls)
+        ids = [_id(json.loads(before[x:y]).get(K_TAG_ID)) for x, y in els]
+    except (fl.FeatureError, ValueError, IndexError, AttributeError):
+        raise fl.FeatureError('event_layout')
+    if not _compact(before, (ls, le), els) or len(els) < 2:
+        raise fl.FeatureError('event_layout')
+    chunks = [before[x:y] for (x, y), h in zip(els, ids) if h != remove_tag]
+    cur_ids = [h for h in ids if h != remove_tag]
+    if add_tag is not None and add_tag not in cur_ids:
+        chunks.append(b'{"$0x964561c1":{"$data":"0x%08x"},"$0xc4a17a2d":0,"$0x75ccd129":0}' % add_tag)
+    if not chunks:
+        raise fl.FeatureError('event_layout')
+    t = _rewrite(before, [((ls, le), chunks)])
+    exp = json.loads(before)
+    lst = [e for e in exp[CODE][fl.key(SEC_TAGS)][K_ACTIVE_TAGS] if _id(e.get(K_TAG_ID)) != remove_tag]
+    if add_tag is not None and not any(_id(e.get(K_TAG_ID)) == add_tag for e in lst):
+        lst.append({K_TAG_ID: {'$data': '0x%08x' % add_tag}, '$0xc4a17a2d': 0, '$0x75ccd129': 0})
+    exp[CODE][fl.key(SEC_TAGS)][K_ACTIVE_TAGS] = lst
+    if json.loads(t) != exp:
+        raise fl.FeatureError('verify_failed')
+    return t
 
 
 def _cm_comp(before, rec_id):
@@ -933,16 +985,35 @@ def _cm_flow(before, plan):
     return t
 
 
-def _apply_caleb(b):
-    """Re-offer Caleb's Manure Revenge (ie_duit, experimental): clears completion record 0xb0dbc094,
-    persistent flags 0x59de65b4 / 0x24943497, ScriptFlow done nodes 0x14c0dfb8 / 0xf4c9f095, and restores
-    waiting nodes 0x14c0dfb8 & 0x6099b811 into ScriptFlow's active list."""
+def _apply_caleb(b, mode='remove'):
+    """Re-offer Caleb's Manure Revenge (ie_duit, experimental):
+      * 'remove': clears completion record 0xb0dbc094, persistent flags 0x59de65b4 / 0x24943497, ScriptFlow done
+                  node 0xf4c9f095, and restores waiting node 0x6099b811 into ScriptFlow's active list.
+      * 'bypass': same as 'remove' AND temporarily adds flowchapter2 (0x63f7f2eb) / removes flowchapter2complete
+                  (0xb3156907) in ContentTags so it can try to spawn in Chapter 3+ (experimental/risky).
+      * 'restore_chapter': restores flowchapter2complete (0xb3156907) and removes flowchapter2 (0x63f7f2eb) in
+                  ContentTags after finishing Caleb's event on a Chapter 3+ save."""
     s = fl.Save(b)
+    if mode == 'restore_chapter':
+        has_ch2, has_ch2_done, _ = _caleb_tags_state(s)
+        if not has_ch2 and has_ch2_done:
+            return b, []
+        new_tags = _cm_tags(s.text(SEC_TAGS), add_tag=CM_CH2_DONE_TAG, remove_tag=CM_CH2_TAG)
+        s.set_text(SEC_TAGS, new_tags)
+        out = s.build()
+        return out, [{'what': 'missed_event', 'event': 'calebManure',
+                      'label': "Restore Chapter 2 complete tag (Caleb's Manure Revenge)",
+                      'name': "Caleb's Manure Revenge", 'mode': 'restore_chapter',
+                      'sections': [fl.hexid(SEC_TAGS)], 'removed': [fl.hexid(CM_CH2_TAG)],
+                      'restored': [fl.hexid(CM_CH2_DONE_TAG)], 'experimental': True}]
+
     state, _ = _caleb_state(s)
-    if state != 'missed':
+    if state != 'missed' and mode != 'bypass':
         raise fl.FeatureError('event_not_missed')
     plan = _caleb_plan(s)
-    if plan == CM_EMPTY:
+    has_ch2, has_ch2_done, past_ch2 = _caleb_tags_state(s)
+    want_bypass = mode == 'bypass' and past_ch2 and (not has_ch2 or has_ch2_done)
+    if plan == CM_EMPTY and not want_bypass:
         return b, []
     new = {}
     if plan['ints'] or plan['bools']:
@@ -951,6 +1022,8 @@ def _apply_caleb(b):
         new[SEC_COMPLETION] = _cm_comp(s.text(SEC_COMPLETION), CM_COMP_REC)
     if plan['flowDone'] or plan['flowWait']:
         new[SEC_FLOW] = _cm_flow(s.text(SEC_FLOW), plan)
+    if want_bypass:
+        new[SEC_TAGS] = _cm_tags(s.text(SEC_TAGS), add_tag=CM_CH2_TAG, remove_tag=CM_CH2_DONE_TAG)
     for sec, t in new.items():
         s.set_text(sec, t)
     out = s.build()
@@ -964,6 +1037,12 @@ def _apply_caleb(b):
     except fl.FeatureError:
         raise fl.FeatureError('verify_failed')
     keys, back = _caleb_plan_keys(plan)
-    return out, [{'what': 'missed_event', 'event': 'calebManure', 'label': "Re-offer: Caleb's Manure Revenge",
-                  'name': "Caleb's Manure Revenge", 'mode': 'remove', 'sections': [fl.hexid(x) for x in new],
-                  'removed': keys, 'restored': back, 'experimental': True}]
+    if want_bypass:
+        if has_ch2_done:
+            keys.append(fl.hexid(CM_CH2_DONE_TAG))
+        if not has_ch2:
+            back.append(fl.hexid(CM_CH2_TAG))
+    return out, [{'what': 'missed_event', 'event': 'calebManure',
+                  'label': "Re-offer: Caleb's Manure Revenge" + (' (+ Chapter 2 gate bypass)' if want_bypass else ''),
+                  'name': "Caleb's Manure Revenge", 'mode': 'bypass' if want_bypass else 'remove',
+                  'sections': [fl.hexid(x) for x in new], 'removed': keys, 'restored': back, 'experimental': True}]

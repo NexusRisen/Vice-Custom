@@ -21,8 +21,8 @@
     draft: null,
     msg: {text: '', err: false},
     keyMsg: {text: '', err: false},
-    tests: {garlic: null, local: null, secondary: null},
-    testing: {garlic: false, local: false, secondary: false},
+    tests: {garlic: null, velocity: null, local: null, secondary: null},
+    testing: {garlic: false, velocity: false, local: false, secondary: false},
   };
 
   function syncFromState(be) {
@@ -30,6 +30,10 @@
     if (!S.dirty || !S.draft) {
       S.draft = {
         primary: be.primary || 'garlic',
+        velocity: {
+          enabled: be.velocity?.enabled !== false,
+          url: be.velocity?.url || 'https://api.vty.dev',
+        },
         local: {
           enabled: !!be.local?.enabled,
           host: be.local?.host || '',
@@ -64,7 +68,7 @@
             <strong data-no-i18n>${esc(c.label)}</strong>
             <span class="vc-be-chain-meta">${c.role === 'primary' ? 'Primary' : 'Auto-Failback'} · ${esc(c.detail || '')}</span>
           </div>
-          <span class="vc-be-badge ${c.ready ? 'is-ok' : 'is-warn'}">${c.ready ? (c.crypto ? 'Full Crypto + Keys' : 'Keys Ready') : 'Needs Setup'}</span>
+          <span class="vc-be-badge ${c.ready ? 'is-ok' : 'is-warn'}">${c.ready ? (c.crypto && c.keys ? 'Full Crypto + Keys' : c.crypto ? 'Save Crypto Ready' : 'Keys Ready') : 'Needs Setup'}</span>
         </li>`).join('')}
       </ol>
     </div>`;
@@ -138,6 +142,7 @@
     const be = st?.backends || {};
     syncFromState(be);
     const d = S.draft;
+    const canVelPrim = !!d.velocity.enabled;
     const canLocalPrim = !!(d.local.enabled && d.local.host.trim());
     const canSecPrim = !!(d.secondary.enabled && d.secondary.url.trim());
     const secHasKey = !!be.secondary?.hasKey && !S.clearSecKey;
@@ -159,6 +164,10 @@
             <input type="radio" name="vc-be-primary" value="garlic" data-be-primary="garlic"${d.primary === 'garlic' ? ' checked' : ''}${busy ? ' disabled' : ''}>
             <span><strong>GarlicSaves Account</strong><small>Free by default · optional $5 Priority</small></span>
           </label>
+          <label class="vc-be-radio${d.primary === 'velocity' ? ' is-on' : ''}${!canVelPrim ? ' is-dis' : ''}">
+            <input type="radio" name="vc-be-primary" value="velocity" data-be-primary="velocity"${d.primary === 'velocity' ? ' checked' : ''}${busy || !canVelPrim ? ' disabled' : ''}>
+            <span><strong>Velocity (api.vty.dev)</strong><small>No sign-in needed · fast save crypto</small></span>
+          </label>
           <label class="vc-be-radio${d.primary === 'local' ? ' is-on' : ''}${!canLocalPrim ? ' is-dis' : ''}">
             <input type="radio" name="vc-be-primary" value="local" data-be-primary="local"${d.primary === 'local' ? ' checked' : ''}${busy || !canLocalPrim ? ' disabled' : ''}>
             <span><strong>Local Exploited PS5</strong><small>100% LAN via <code>garlic-local-worker.elf</code></small></span>
@@ -171,6 +180,30 @@
       </div>
 
       <div class="vc-be-cards">
+        <div class="vc-be-card">
+          <div class="vc-be-card-top">
+            <div>
+              <h3>Velocity Save Crypto (<code>api.vty.dev</code>)</h3>
+              <p class="note">Built-in PS5 save decrypt &amp; encrypt service with no account or sign-in required. Enabled by default as automatic failback whenever GarlicSaves’ free queue is closed or busy — or pick it as Primary above.</p>
+            </div>
+            <label class="toggle small">
+              <input type="checkbox" role="switch" data-be-field="velocity.enabled"${d.velocity.enabled ? ' checked' : ''}${busy ? ' disabled' : ''}>
+              <span class="track" aria-hidden="true"></span> Enable
+            </label>
+          </div>
+          <div class="vc-be-fields">
+            <label class="vc-be-field vc-be-field--wide">
+              <span>Velocity API URL (default: <code>https://api.vty.dev</code>)</span>
+              <input type="url" class="vc-be-input" data-be-field="velocity.url" placeholder="https://api.vty.dev" value="${esc(d.velocity.url)}" autocomplete="off" spellcheck="false"${busy ? ' disabled' : ''}>
+            </label>
+          </div>
+          <div class="vc-be-card-foot">
+            <button type="button" class="btn small quiet" data-act="be-test" data-kind="velocity"${S.testing.velocity ? ' disabled' : ''}>${S.testing.velocity ? 'Testing…' : 'Test Velocity'}</button>
+            <span class="vc-be-sub">Handles PS5 save decrypt/encrypt automatically; pairing transfer keys still use GarlicSaves or Local PS5.</span>
+          </div>
+          ${testResultHtml('velocity')}
+        </div>
+
         <div class="vc-be-card">
           <div class="vc-be-card-top">
             <div>
@@ -263,6 +296,7 @@
       const [grp, key] = f.split('.');
       if (S.draft[grp]) {
         S.draft[grp][key] = el.type === 'checkbox' ? !!el.checked : el.value;
+        if (S.draft.primary === 'velocity' && !S.draft.velocity.enabled) S.draft.primary = 'garlic';
         if (S.draft.primary === 'local' && !(S.draft.local.enabled && String(S.draft.local.host || '').trim())) S.draft.primary = 'garlic';
         if (S.draft.primary === 'secondary' && !(S.draft.secondary.enabled && String(S.draft.secondary.url || '').trim())) S.draft.primary = 'garlic';
         const syncRadio = (kind, ok) => {
@@ -274,6 +308,7 @@
           r.closest('.vc-be-radio')?.classList.toggle('is-on', S.draft.primary === kind);
         };
         syncRadio('garlic', true);
+        syncRadio('velocity', !!S.draft.velocity.enabled);
         syncRadio('local', !!(S.draft.local.enabled && String(S.draft.local.host || '').trim()));
         syncRadio('secondary', !!(S.draft.secondary.enabled && String(S.draft.secondary.url || '').trim()));
         S.dirty = true;
@@ -361,6 +396,10 @@
       try {
         const payload = {
           primary: S.draft.primary,
+          velocity: {
+            enabled: !!S.draft.velocity.enabled,
+            url: String(S.draft.velocity.url || 'https://api.vty.dev').trim(),
+          },
           local: {
             enabled: !!S.draft.local.enabled,
             host: String(S.draft.local.host || '').trim(),
@@ -388,12 +427,14 @@
     }
     if (act === 'be-test') {
       const kind = btn.dataset.kind;
-      if (!['garlic', 'local', 'secondary'].includes(kind)) return true;
+      if (!['garlic', 'velocity', 'local', 'secondary'].includes(kind)) return true;
       S.testing[kind] = true; S.tests[kind] = null; redraw();
       try {
         const payload = {kind};
         if (kind === 'garlic' && S.garlicKeyDraft.trim()) {
           payload.apiKey = S.garlicKeyDraft.trim();
+        } else if (kind === 'velocity' && S.draft) {
+          payload.url = String(S.draft.velocity.url || 'https://api.vty.dev').trim();
         } else if (kind === 'local' && S.draft) {
           payload.host = String(S.draft.local.host || '').trim();
           payload.keyPort = Number(S.draft.local.keyPort) || 9022;

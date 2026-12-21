@@ -2016,11 +2016,13 @@ def extras(t, who, choice):
         out.append((span[0], span[1], _text(new)))
         info['worn'] = new
     # the worn record's pieces that take a cache entry: the look's, never the player's own facial hair (1.59.0: a
-    # look's brows can be a barber beard's kit, a2793f3a among them, and the game writes no entry for his own)
+    # look's brows can be a barber beard's kit, a2793f3a among them, and the game writes no entry for his own),
+    # nor any other kit of the player's own (Save Garage 1.67.0: prevents restoring own look from adding a stray
+    # cache entry for own eye kits like 9b098d4e/90355d25).
     look_worn = {k for k, _ in arg[0].get('worn') or []} if kind == 'preset' else set()
     if pick:
         look_worn |= {k for k in pick.values() if k and k in ALL_CACHE}
-    drawn = [x for x in new if x[0] in look_worn or not grooming(who, x[0])]
+    drawn = [x for x in new if x[0] in look_worn or (not grooming(who, x[0]) and x[0] not in C.OWN[who])]
     looked = []                         # look kits that have a render-cache entry without being in worn (CW & cached complexions)
     if kind == 'preset' and arg[0].get('looked'):
         mine = {k: g for g in GROUPS for k, _ in arg[0][g]}

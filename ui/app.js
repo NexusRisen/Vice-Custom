@@ -11171,9 +11171,12 @@
     S.ga.exp = on;
     try { localStorage.setItem(GA_EXP_KEY, on ? '1' : '0'); } catch { /* this page only */ }
   }
+  const GA_BLANK = '        ';
+  const gaIsBlank = v => typeof v === 'string' && v.length > 0 && !v.trim();
   const gaExpOn = file => gaExpSaved() || gaNeedsExp(file);
   function gaNeedsExp(file) {
     const G = S.garage[file], g = gaDraft(file);
+    if (Object.values(g.plates || {}).some(p => gaIsBlank(p?.to))) return true;
     if (Object.values(g.add).some(a => a.standout || a.slotModel || /:ambient:/.test(a.spot || ''))) return true;
     if (Object.keys(g.shared || {}).length) return true;          // a shared car (vehicleshare.py) is experimental
     if (!G || G.problem) return !!g.exp;
@@ -13494,7 +13497,7 @@
     if (v.plateEdit && v.key) {
       const edited = !!g.plates[v.key];
       secs.push(`<div class="ga-mod-sec"><div class="ga-mod-sec-head"><span class="ga-mod-sec-title">License plate${v.plateTested === false ? ` ${riskTag('experimental')}` : ''}</span>
-        <button type="button" class="btn small quiet" id="ga-plate-reset-${k}" data-act="ga-plate-reset" data-key="${k}"${edited ? '' : ' hidden'}>${ic('restore')}Reset</button></div>
+        <button type="button" class="btn small quiet" id="ga-plate-reset-${k}" data-act="ga-plate-reset" data-key="${k}"${edited ? '' : ' hidden'}>${ic('restore')}Reset</button>${gaExpSaved() && v.plate && !gaIsBlank(g.plates[v.key]?.to) ? `<button type="button" class="btn small quiet" id="ga-plate-blank-${k}" data-act="ga-plate-blank" data-key="${k}" data-from="${esc(v.plate || '')}" title="${esc(T('Clears the plate so the car shows a blank plate in game. Experimental, not tested on a console: the game may show the car’s own registered plate instead. Reset puts it back.'))}">${ic('close')}Clear plate</button>` : ''}</div>
         ${gaPlateCtl(file, v, sid)}</div>`);
     } else if (v.record) {                        // the plate the record holds, and why it can't be changed here
       secs.push(`<div class="ga-mod-sec"><div class="ga-mod-sec-head"><span class="ga-mod-sec-title">License plate</span><span class="ga-mod-ro">In save</span></div>
@@ -15535,7 +15538,7 @@
             <span class="vc-plate-design-lbl">${esc(plateDesignName || 'Leonida Flamingo (Default)')}</span>
           </div>
           ${pv ? `<div class="vc-insp-grp vc-plate-ctl-box">
-            <div class="vc-insp-gh-row"><h5 class="vc-insp-gh">CUSTOM PLATE TEXT (LETTERS &amp; NUMBERS)</h5>${pv.plateEdit && pv.key ? `<button type="button" class="btn small quiet" id="ga-plate-reset-${esc(pv.key)}" data-act="ga-plate-reset" data-key="${esc(pv.key)}"${pedited ? '' : ' hidden'}>${ic('restore')}Reset</button>` : ''}</div>
+            <div class="vc-insp-gh-row"><h5 class="vc-insp-gh">CUSTOM PLATE TEXT (LETTERS &amp; NUMBERS)</h5>${pv.plateEdit && pv.key ? `<button type="button" class="btn small quiet" id="ga-plate-reset-${esc(pv.key)}" data-act="ga-plate-reset" data-key="${esc(pv.key)}"${pedited ? '' : ' hidden'}>${ic('restore')}Reset</button>${gaExpSaved() && pv.plate && !gaIsBlank(g.plates[pv.key]?.to) ? `<button type="button" class="btn small quiet" id="ga-plate-blank-${esc(pv.key)}" data-act="ga-plate-blank" data-key="${esc(pv.key)}" data-from="${esc(pv.plate || '')}" title="Clears the plate to blank (Experimental). Reset puts it back.">${ic('close')}Clear plate</button>` : ''}` : ''}</div>
             <span class="vh" id="ge-car-n" data-no-i18n>${esc(car.label)}</span>
             ${pv.plateEdit && pv.key ? `${gaPlateCtl(s.file, pv, 'ge-car')}<p class="ge-fine">Type up to 3 letters/numbers left of the emblem and 3 to 5 on the right (up to 8 characters total).</p>`
               : pv.record && pv.plate ? `<p class="ge-fine">${esc(T(GA_PLATE_WHY[pv.plateWhy] || GA_PLATE_WHY.layout))}</p>${firstEditable ? `<button type="button" class="btn small" data-act="ge-car" data-car="${esc(firstEditable.id)}">Edit plate on ${esc(firstEditable.label)}</button>` : ''}`
@@ -17562,11 +17565,11 @@
   const ME_EXP = {noPawsClause: ['Re-offering it puts back what the save held before you met Chase: it removes the five flags the game wrote when the police killed him and the three records that mark the encounter as over, and restores the one that waits for it. Nothing else in the save changes: the news article and the furry account’s post stay.',
                                  'The encounter may come back at night on Miramar Drive in Crosstown. Whether it does, and whether the reward is given again, is unknown.',
                                  'Found with dewrano’s saves from before and after the encounter. Not tested on a PS5 yet.'],
-                  calebManure: ['Re-offering it clears the completion record (0xb0dbc094), persistent flags (0x59de65b4, 0x24943497) and ScriptFlow done nodes (0x14c0dfb8, 0xf4c9f095), and restores the two ScriptFlow waiting nodes (0x14c0dfb8, 0x6099b811) from before the encounter.',
-                                'Drive between the Starlet Motel and Frogswater in Kelly County. Whether it spawns after Chapter 2 is still unverified on console — keep a backup save.']};
+                  calebManure: ['Re-offering it clears the completion record (0xb0dbc094), persistent flags (0x59de65b4, 0x24943497) and ScriptFlow done node (0xf4c9f095), and restores the waiting node (0x6099b811) from before the encounter.',
+                                'Warning: Unlike 1010 x Grotti Collab, this is a Chapter 2 world-spawned encounter with no starting Snapmatic post. Player testing confirmed it does NOT spawn in Chapter 3+ because the game checks the active Chapter 2 tag (flowchapter2 / flowchapter2complete) — re-arming only spawns cleanly on a Chapter 2 save. Keep a backup save.']};
   const ME_NO_FIX = 'There is no fix from the save yet. A later version of Vice Custom may add one.';
   const ME_AGAIN = {noPawsClause: 'Re-offered already in this save: the records that mark the encounter as over are cleared.',
-                    calebManure: 'Re-offered already in this save: the Caleb encounter flags are cleared and the waiting flow nodes are restored.'};
+                    calebManure: 'Re-offered already in this save: the Caleb encounter flags are cleared and the waiting flow node (0x6099b811) is restored.'};
   const ME_STATE = {not_reached: 'The post hasn’t appeared in this save yet, so there’s nothing to re-offer.',
                     opened: 'This post is already marked read in this save.',
                     done: 'Done in this save.', done_likely: 'Probably done in this save.', missed: 'Missed in this save.',
@@ -17593,16 +17596,25 @@
       const can = ev.canReoffer ?? (ev.kind === 'post' && ev.present);
       let body;
       const post = ev.kind === 'post', exp = ev.status === 'experimental';
+      const restoreBox = ev.key === 'calebManure' && ev.chapterGateBypassed
+        ? `<label class="toggle" style="margin-top:8px"><input type="checkbox" role="switch" data-act="me-caleb-restore" ${d[ev.key] === 'restore_chapter' ? 'checked' : ''}><span class="track" aria-hidden="true"></span> Restore Chapter 2 complete tag</label>`
+          + `<span class="note">Use this after finishing Caleb’s encounter on a Chapter 3+ save to put <code>flowchapter2complete</code> back and remove <code>flowchapter2</code>.</span>`
+        : '';
       if (can) body = `<span class="note">${esc((post && ME_POST_STATE[state]) || ME_STATE[state] || '')}</span>`
-        + `<label class="toggle"><input type="checkbox" role="switch" data-act="me-pick" data-event="${esc(ev.key)}" data-kind="${post ? 'post' : 'record'}" ${picked ? 'checked' : ''}><span class="track" aria-hidden="true"></span> Re-offer this event</label>`
+        + `<label class="toggle"><input type="checkbox" role="switch" data-act="me-pick" data-event="${esc(ev.key)}" data-kind="${post ? 'post' : 'record'}" ${picked && d[ev.key] !== 'restore_chapter' ? 'checked' : ''}><span class="track" aria-hidden="true"></span> Re-offer this event</label>`
+        + (ev.key === 'calebManure' && ev.pastChapter2 && picked && d[ev.key] !== 'restore_chapter'
+          ? `<label class="toggle" style="margin-top:6px"><input type="checkbox" role="switch" data-act="me-caleb-bypass" ${d[ev.key] === 'bypass' ? 'checked' : ''}><span class="track" aria-hidden="true"></span> Also bypass Chapter 2 gate (Experimental / Risky)</label>`
+            + `<span class="note"><strong>Warning:</strong> Adds <code>flowchapter2</code> and removes <code>flowchapter2complete</code> so Caleb can try to spawn in Chapter 3+. Keep a backup save; after finishing Caleb, save and use <strong>Restore Chapter 2 complete tag</strong>.</span>`
+          : '')
         + (ME_EXP[ev.key] || []).map(x => `<span class="note">${esc(x)}</span>`).join('')
         + (picked ? (post ? `<fieldset class="me-modes"><legend class="vh">Which value to write</legend>${meMode(ev, 'read', mode)}${meMode(ev, 'delivered', mode)}</fieldset>` : '')
-          + `<span class="note">Will be re-offered. Save edits to apply it.</span>` : '');
+          + `<span class="note">${d[ev.key] === 'restore_chapter' ? 'Will restore Chapter 2 complete tag. Save edits to apply it.' : d[ev.key] === 'bypass' ? 'Will be re-offered with Chapter 2 gate bypass. Save edits to apply it.' : 'Will be re-offered. Save edits to apply it.'}</span>` : '')
+        + restoreBox;
       else if (state === 'missed') {   // missed, and no way back from the save: what is wrong, and what can be done
         const [why, fix] = post ? [ME_POST_STATE.missed, ME_NO_FIX] : !exp || ev.reason === 'not_working' ? ['Vice Custom can’t bring this one back yet: the record that would re-arm it is still unknown.', ME_NO_FIX]
           : ev.alreadyOn ? [ME_AGAIN[ev.key] || '', ME_EXP[ev.key]?.[1] || ''] : [ERR.save_event_layout, 'Download the save from your PS5 again and open it here once more.'];
-        body = cp3Problem(post ? `<span>${esc(why)}</span>` : `<span>${esc(ME_STATE.missed)}</span>${why ? ` <span>${esc(why)}</span>` : ''}`, esc(fix));
-      } else body = `<span class="why">${esc((state === 'done' && ME_DONE[ev.key]) || ME_STATE[state] || ME_STATE.unknown)}</span>`;
+        body = cp3Problem(post ? `<span>${esc(why)}</span>` : `<span>${esc(ME_STATE.missed)}</span>${why ? ` <span>${esc(why)}</span>` : ''}`, esc(fix)) + restoreBox;
+      } else body = `<span class="why">${esc((state === 'done' && ME_DONE[ev.key]) || ME_STATE[state] || ME_STATE.unknown)}</span>` + restoreBox;
       const tag = can ? ` ${riskTag(ev.status === 'tested' || ME_TESTED[ev.key] ? 'tested' : exp ? 'experimental' : 'untested')}` : '';
       return `<div class="field me-event" data-state="${esc(state)}"><div class="name"><span data-no-i18n>${esc(ev.name)}</span>${tag}<span class="help">${esc(ME_HELP[ev.key] || '')}</span>${ME_NAME[ev.key] ? `<details class="cp3-details"><summary>Show details</summary><p class="help">${esc(ME_NAME[ev.key])}</p></details>` : ''}${can && ME_TESTED[ev.key] ? `<span class="help">${esc(ME_TESTED[ev.key])}</span>` : ''}</div>
           <div class="inputs">${body}</div></div>`;
@@ -23103,7 +23115,20 @@
     }
     if (a === 'me-pick') {                      // re-offer a missed event, or take it back (socialposts.py)
       const d = draftOf(S.slot).completion, key = b.dataset.event, me = d.missedEvents || (d.missedEvents = {});
-      if (b.checked) me[key] = me[key] || (b.dataset.kind === 'post' ? 'read' : true); else delete me[key];   // a record event takes true
+      if (b.checked) me[key] = (me[key] && me[key] !== 'restore_chapter') ? me[key] : (b.dataset.kind === 'post' ? 'read' : true); else delete me[key];
+      if (!Object.keys(me).length) delete d.missedEvents;
+      S.mainKey = ''; renderMain(); renderPending(); renderCounts();
+      return;
+    }
+    if (a === 'me-caleb-bypass') {
+      const d = draftOf(S.slot).completion, me = d.missedEvents || (d.missedEvents = {});
+      me.calebManure = b.checked ? 'bypass' : true;
+      S.mainKey = ''; renderMain(); renderPending(); renderCounts();
+      return;
+    }
+    if (a === 'me-caleb-restore') {
+      const d = draftOf(S.slot).completion, me = d.missedEvents || (d.missedEvents = {});
+      if (b.checked) me.calebManure = 'restore_chapter'; else delete me.calebManure;
       if (!Object.keys(me).length) delete d.missedEvents;
       S.mainKey = ''; renderMain(); renderPending(); renderCounts();
       return;
@@ -23689,6 +23714,12 @@
       }
       if (a === 'ga-plate-reset') {
         delete g.plates[b.dataset.key];
+        gaTidy(s.file); gaRender();
+        return;
+      }
+      if (a === 'ga-plate-blank') {
+        const key = b.dataset.key;
+        g.plates[key] = {key, from: b.dataset.from || '', to: GA_BLANK};
         gaTidy(s.file); gaRender();
         return;
       }
@@ -24816,7 +24847,7 @@
         || el.dataset.gaSeen !== undefined || el.dataset.gaUp !== undefined || el.dataset.gaTracker !== undefined || el.dataset.gaSirenBar !== undefined || el.dataset.gaSirenLivery !== undefined
         || el.dataset.gaSirenLights !== undefined || el.dataset.gaSirenSound !== undefined || el.dataset.gaOwner !== undefined || el.dataset.gaPickOwner !== undefined
         || el.dataset.gaAddOwner !== undefined || el.dataset.gaReplOwner !== undefined
-        || el.dataset.gaCall !== undefined || el.dataset.gaCallSlot !== undefined || el.dataset.gaArmed !== undefined || el.dataset.gaMove !== undefined || el.dataset.gaPspec !== undefined || el.dataset.gaBp !== undefined || el.dataset.gaBpStack !== undefined) onGarage(el);
+        || el.dataset.gaCall !== undefined || el.dataset.gaCallSlot !== undefined || el.dataset.gaArmed !== undefined || el.dataset.gaMove !== undefined || el.dataset.gaPspec !== undefined || el.dataset.gaPickPspec !== undefined || el.dataset.gaBp !== undefined || el.dataset.gaBpStack !== undefined) onGarage(el);
     if (el.dataset.stacks && el.type === 'checkbox') onStacks(el);
     if (el.dataset.pendingFrom) onPendingFrom(el);
     if (el.dataset.edit && el.type === 'checkbox') onEdit(el);

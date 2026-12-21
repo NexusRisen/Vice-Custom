@@ -23,9 +23,10 @@ import uuid
 
 import garlic
 import localworker
+import velocity
 
 SETTING = 'backends'
-MODES = ('garlic', 'local', 'secondary')
+MODES = ('garlic', 'velocity', 'local', 'secondary')
 NOWIN = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 
 
@@ -142,8 +143,21 @@ def read_config(cfg):
     if not sec_url:
         sec_enabled = False
 
+    rvel = raw.get('velocity') if isinstance(raw.get('velocity'), dict) else {}
+    vel_enabled = bool(rvel.get('enabled', True))
+    try:
+        vel_url = valid_server_url(rvel.get('url') or velocity.DEFAULT_BASE_URL) or velocity.DEFAULT_BASE_URL
+    except ValueError:
+        vel_url = velocity.DEFAULT_BASE_URL
+    if os.environ.get(velocity.ENV_FAILOVER, '').strip().lower() in velocity._OFF and 'enabled' not in rvel:
+        vel_enabled = False
+
     return {
         'primary': primary,
+        'velocity': {
+            'enabled': vel_enabled,
+            'url': vel_url,
+        },
         'local': {
             'enabled': bool(loc_enabled and loc_host),
             'host': loc_host,
@@ -166,14 +180,27 @@ def merge_settings(cur, patch):
         raise ValueError('settings must be an object')
     out = {
         'primary': cur['primary'],
+        'velocity': dict(cur.get('velocity') or {'enabled': True, 'url': velocity.DEFAULT_BASE_URL}),
         'local': dict(cur['local']),
         'secondary': dict(cur['secondary']),
     }
     if 'primary' in patch:
         p = patch['primary']
         if p not in MODES:
-            raise ValueError('primary must be garlic, local, or secondary')
+            raise ValueError('primary must be garlic, velocity, local, or secondary')
         out['primary'] = p
+
+    if 'velocity' in patch:
+        vel = patch['velocity']
+        if not isinstance(vel, dict):
+            raise ValueError('velocity must be an object')
+        if 'enabled' in vel:
+            if not isinstance(vel['enabled'], bool):
+                raise ValueError('velocity.enabled must be true or false')
+            out['velocity']['enabled'] = vel['enabled']
+        if 'url' in vel:
+            u = str(vel['url'] or '').strip()
+            out['velocity']['url'] = valid_server_url(u) if u else velocity.DEFAULT_BASE_URL
 
     if 'local' in patch:
         loc = patch['local']
@@ -218,7 +245,9 @@ def merge_settings(cur, patch):
         if out['secondary']['enabled'] and not out['secondary']['url']:
             raise ValueError('Enter a Secondary Backup Server URL before enabling it')
 
-    # Keep primary coherent: if user picked local/secondary as primary while disabled, auto-validate
+    # Keep primary coherent: if user picked velocity/local/secondary as primary while disabled, auto-validate
+    if out['primary'] == 'velocity' and not out['velocity']['enabled']:
+        raise ValueError('Enable Velocity before selecting it as Primary')
     if out['primary'] == 'local' and not (out['local']['enabled'] and out['local']['host']):
         raise ValueError('Enable and set a Local PS5 host before selecting it as Primary')
     if out['primary'] == 'secondary' and not (out['secondary']['enabled'] and out['secondary']['url']):
@@ -291,6 +320,7 @@ class ChainCrypto:
         garlic.BadResult,
         garlic.ResultRefused,
         localworker.LocalWorkerError,
+        velocity.VelocityError,
     )
     WORKER_FAILED = ('populated CoW image',)
 
@@ -386,7 +416,12 @@ class ChainCrypto:
             call_kw = {}
             if 'on_status' in kw:
                 call_kw['on_status'] = kw['on_status']
-            if progress is not None and isinstance(backend, garlic.Garlic):
+            if isinstance(backend, velocity.VelocityCrypt):
+                if user_stop is not None:
+                    call_kw['stop'] = user_stop
+                if progress is not None:
+                    call_kw['on_progress'] = lambda info: self._report(progress, 'velocity', info, bid != 'garlic')
+            elif progress is not None and isinstance(backend, garlic.Garlic):
                 svc = 'garlic' if bid == 'garlic' else 'backup'
                 call_kw['on_progress'] = lambda info, _s=svc, _b=(bid != 'garlic'): self._report(progress, _s, info, _b)
             elif progress is not None:
@@ -484,6 +519,11 @@ def build_runtime(cfg, garlic_client, codec_keys=None, proxy='', notify=None, au
     bcfg = read_config(cfg)
     has_codec = codec_keys is not None
 
+    vel = None
+    if bcfg['velocity']['enabled']:
+        vel = velocity.VelocityCrypt(bcfg['velocity']['url'])
+        vel.SERVICE = 'Velocity (%s)' % bcfg['velocity']['url']
+
     lw = None
     if bcfg['local']['enabled'] and bcfg['local']['host']:
         lw = localworker.LocalWorker(
@@ -520,6 +560,18 @@ def build_runtime(cfg, garlic_client, codec_keys=None, proxy='', notify=None, au
                 'keys': has_key,
                 'ready': has_key,
                 'detail': g_detail,
+            })
+        elif bid == 'velocity' and vel is not None:
+            lbl = 'Velocity (%s)' % bcfg['velocity']['url'].replace('https://', '').replace('http://', '')
+            crypto_entries.append(('velocity', lbl, vel))
+            chain_info.append({
+                'id': 'velocity',
+                'label': lbl,
+                'role': 'primary' if bid == bcfg['primary'] else 'fallback',
+                'crypto': True,
+                'keys': False,
+                'ready': True,
+                'detail': 'No sign-in needed · automatic PS5 save decrypt/encrypt' + (' (custom URL)' if bcfg['velocity']['url'] != velocity.DEFAULT_BASE_URL else ''),
             })
         elif bid == 'local' and lw is not None:
             lbl = 'Local PS5 (%s:%d)' % (bcfg['local']['host'], bcfg['local']['jobPort'])
@@ -564,6 +616,7 @@ def build_runtime(cfg, garlic_client, codec_keys=None, proxy='', notify=None, au
 
     return {
         'cfg': bcfg,
+        'velocity': vel,
         'local_worker': lw,
         'secondary': sec,
         'crypto': crypto,
@@ -585,6 +638,10 @@ def public_state(runtime, signin=None):
         'cryptoReady': runtime['crypto_ready'],
         'keysReady': runtime['keys_ready'],
         'chain': runtime['chain'],
+        'velocity': {
+            'enabled': bcfg['velocity']['enabled'],
+            'url': bcfg['velocity']['url'],
+        },
         'local': {
             'enabled': bcfg['local']['enabled'],
             'host': bcfg['local']['host'],
@@ -680,6 +737,39 @@ def test_backend(kind, body, cfg, garlic_client, codec_keys_ok=False):
             'detail': ' · '.join(parts),
             'latencyMs': ms,
         }
+    if kind == 'velocity':
+        url = body.get('url') if isinstance(body, dict) and body.get('url') else bcfg['velocity']['url']
+        try:
+            url = valid_server_url(url) or velocity.DEFAULT_BASE_URL
+        except ValueError as e:
+            return {'ok': False, 'status': 0, 'detail': str(e), 'latencyMs': 0}
+        import json as _json
+        import urllib.error as _ue
+        import urllib.request as _ur
+        t0 = time.monotonic()
+        req = _ur.Request(url + '/v1/health', headers={'User-Agent': 'ViceCustom-Velocity/1', 'Accept': 'application/json'})
+        try:
+            with _ur.urlopen(req, timeout=8) as r:
+                raw = r.read(16384)
+                ms = int((time.monotonic() - t0) * 1000)
+                doc = _json.loads(raw.decode('utf-8', 'replace'))
+                ver = doc.get('version') or '?'
+                q = doc.get('queue') or {}
+                q_txt = ' · %d queued, %d active' % (q.get('queued', 0), q.get('claimed', 0)) if isinstance(q, dict) and 'queued' in q else ''
+                ok = bool(doc.get('ok', True))
+                return {
+                    'ok': ok,
+                    'status': r.status,
+                    'detail': 'Velocity v%s online (%d ms%s)' % (ver, ms, q_txt),
+                    'latencyMs': ms,
+                    'queue': q if isinstance(q, dict) else None,
+                }
+        except _ue.HTTPError as e:
+            ms = int((time.monotonic() - t0) * 1000)
+            return {'ok': False, 'status': e.code, 'detail': 'Velocity answered HTTP %d (%d ms)' % (e.code, ms), 'latencyMs': ms}
+        except Exception as e:
+            ms = int((time.monotonic() - t0) * 1000)
+            return {'ok': False, 'status': 0, 'detail': 'Could not reach Velocity (%s)' % type(e).__name__, 'latencyMs': ms}
     if kind == 'secondary':
         url = body.get('url') if isinstance(body, dict) and 'url' in body else bcfg['secondary']['url']
         raw_key = body.get('apiKey') if isinstance(body, dict) and body.get('apiKey') not in (None, '') else bcfg['secondary']['apiKey']

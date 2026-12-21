@@ -68,10 +68,17 @@ def _int_val(raw):
     return _hex_int(s)
 
 
-def _read_repairs(s):
-    if SEC_REPAIRS not in s.sections:
+def _sec_text(s, h):
+    try:
+        return s.text(h)
+    except (fl.money.SaveError, KeyError):
         return None
-    t = s.text(SEC_REPAIRS)
+
+
+def _read_repairs(s):
+    t = _sec_text(s, SEC_REPAIRS)
+    if t is None:
+        return None
     try:
         arr_start, _ = fl.walk(t, *REPAIRS_PATH)
         elems = fl.elements(t, arr_start)
@@ -98,12 +105,12 @@ def _read_repairs(s):
 def _read_punching_bag(s):
     installed = None
     last_job_time = None
-    if SEC_INTERACTION in s.sections:
-        t = s.text(SEC_INTERACTION)
+    t = _sec_text(s, SEC_INTERACTION)
+    if t is not None:
         needle = b'0x%08x' % BAG_HASH
         installed = needle in t.lower()
-    if SEC_PERSISTENT in s.sections:
-        t = s.text(SEC_PERSISTENT)
+    t = _sec_text(s, SEC_PERSISTENT)
+    if t is not None:
         key_bytes = b'0x%08x' % BAG_TIME_KEY
         idx = t.lower().find(key_bytes)
         if idx != -1:
@@ -116,9 +123,9 @@ def _read_punching_bag(s):
 
 
 def _read_snake(s):
-    if SEC_INTERACTION not in s.sections:
+    t = _sec_text(s, SEC_INTERACTION)
+    if t is None:
         return None
-    t = s.text(SEC_INTERACTION)
     try:
         arr_start, _ = fl.walk(t, fl.CODE, fl.key(SEC_INTERACTION), '$0x45a134ec', '$0xa432f0fd')
         elems = fl.elements(t, arr_start)

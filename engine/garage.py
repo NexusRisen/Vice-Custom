@@ -1675,14 +1675,21 @@ def record_set_words(raw, words):
     return res, zlib.crc32(res) & M32
 
 
+PLATE_BLANK = ' ' * PLATE_LEN                       # BLANK PLATE: 8 spaces (experimental)
+BLANK_BYTES = PLATE_BLANK.encode('ascii')
+
+
 def plate_text(b8):
     """A plate's 8 bytes as the game shows them (the padding off), or None for the placeholder and for bytes no plate has.
-    Trailing NULs are padding, as the placeholder's is ("BOB  RU\\0")."""
+    Trailing NULs are padding, as the placeholder's is ("BOB  RU\\0"). A blank plate (8 spaces) returns PLATE_BLANK."""
     if b8.rstrip(b' \0') == PLACEHOLDER:
         return None
+    raw = b8
     b8 = b8.rstrip(b'\0').ljust(PLATE_LEN)
     if not _PLATE_BYTES.fullmatch(b8):
         return None
+    if b8 == BLANK_BYTES and not raw.endswith(b'\0'):
+        return PLATE_BLANK
     return b8.decode('ascii').rstrip(' ') or None
 
 
@@ -1737,8 +1744,13 @@ def plate_layout(left, right):
     return (left.ljust(PLATE_HALF) + ' ' * PLATE_GAP + right.rjust(PLATE_HALF)).encode('ascii')
 
 
-def plate_bytes(text):
-    """The 8 bytes of a plate the player wrote, in the game's layout (plate_halves; bad_plate for the placeholder)."""
+def plate_bytes(text, blank=False):
+    """The 8 bytes of a plate the player wrote, in the game's layout (plate_halves; bad_plate for the placeholder).
+    A plate of only spaces is written as 8 spaces (BLANK_BYTES) when blank=True (experimental)."""
+    if isinstance(text, str) and text and not text.strip():
+        if not blank:
+            raise fl.FeatureError('experimental_only')
+        return BLANK_BYTES
     b8 = plate_layout(*plate_halves(text))
     if b8.rstrip(b' \0') == PLACEHOLDER:
         raise fl.FeatureError('bad_plate')
@@ -3905,7 +3917,7 @@ def _choice(choice):
         key = _hexid(x['key'], 'bad_request')
         if not key or any(e['key'] == key for e in edits):
             raise fl.FeatureError('bad_request')
-        new = plate_bytes(x['to'])
+        new = plate_bytes(x['to'], blank=choice.get('experimental') is True)
         edits.append({'key': key, 'from': x['from'], 'to': plate_text(new), 'new': new})   # to: the plate as read() will show it
     up_raw = choice.get('upgrades')
     up_raw = [] if up_raw is None else up_raw
@@ -4088,7 +4100,7 @@ def _choice(choice):
         record = a.get('record', 'auto')
         spot = a.get('spot')
         trunk = a.get('trunk')
-        plate = plate_bytes(a['plate']) if a.get('plate') is not None else None
+        plate = plate_bytes(a['plate'], blank=choice.get('experimental') is True) if a.get('plate') is not None else None
         if not isinstance(edition, bool) or record not in ('auto', 'donor', 'none') or not (spot is None or isinstance(spot, str)):
             raise fl.FeatureError('bad_request')
         if trunk is not None and (isinstance(trunk, bool) or not isinstance(trunk, int)):
@@ -4275,7 +4287,7 @@ def _choice(choice):
             raise fl.FeatureError('no_police_build')
         if MODELS[mh]['tag'] == 'garage_unseen' and mh not in SPECIAL_VEHICLES and not exp and not police:
             raise fl.FeatureError('model_not_garageable')
-        plate = plate_bytes(x['plate']) if x.get('plate') is not None else None
+        plate = plate_bytes(x['plate'], blank=choice.get('experimental') is True) if x.get('plate') is not None else None
         replace.append({'tid': tid, 'target': {'kind': kind, 'val': val}, 'model': mh, 'record': rec, 'plate': plate,
                         'police': police, 'variant': variant, 'owner': rowner})
     # shared: cars from vehicle share codes or files (SHARED CARS; vehicleshare.py), EXPERIMENTAL only. Each is read

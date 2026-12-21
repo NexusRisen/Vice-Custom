@@ -88,7 +88,16 @@
   function matchesTerms(terms, ...fields) {
     if (!terms.length) return true;
     const hay = fields.filter(Boolean).join(' ').toLowerCase();
-    return terms.some(t => hay.includes(t));
+    return terms.some(t => {
+      if (hay.includes(t)) return true;
+      const bare = t.replace(/^0x/i, '');
+      if (bare !== t && /^[0-9a-f]{4,8}$/i.test(bare) && hay.includes(bare.toLowerCase())) return true;
+      if (NAME_RE.test(t) && t.includes('_')) {
+        const hx = hex8(joaat(t));
+        if (hay.includes(hx)) return true;
+      }
+      return false;
+    });
   }
 
   const state = {
