@@ -128,6 +128,18 @@
       rPart: '',
     },
     ahNames: {},
+    ahCat: {
+      who: '',
+      cat: 'all',
+      q: '',
+      named: false,
+      multi: false,
+      offset: 0,
+      limit: 60,
+      loading: false,
+      data: null,
+      key: '',
+    },
 
     // Advanced Player Model Swap (npcswap.py — 2,548 peds & animals)
     catalog: null,
@@ -757,6 +769,73 @@
       </ul>
     </div>` : `<div class="vc-ah-empty">No custom hashes staged for ${whoName} yet. Paste any hash or hash-sheet line above, click <strong>Check Hash</strong>, pick a version if available, and click <strong>Add</strong>.</div>`;
 
+    const cat = state.ahCat;
+    const catData = cat.data && cat.data.who === who ? cat.data : null;
+    const buckets = catData?.buckets || [];
+    const catItems = catData?.items || [];
+    const stagedSet = new Set(staged.map(x => x.hash));
+    const pageStart = catData ? (catData.total ? catData.offset + 1 : 0) : 0;
+    const pageEnd = catData ? Math.min(catData.offset + catItems.length, catData.total) : 0;
+
+    const catalogHtml = `<section class="vc-cl-panel vc-ah-cat-panel">
+      <div class="vc-cl-panel-head">
+        <div>
+          <h3 class="vc-cl-panel-title">40k+ NPC &amp; Wardrobe Hash Catalog · ${whoName}</h3>
+          <p class="vc-cl-panel-sub">Browse all ${catData ? catData.totalAll.toLocaleString() : '40,000+'} draw-cached pieces for ${whoName} by category, NPC wearer (e.g. <code>Mandy</code>, <code>Vicki</code>, <code>Strip Club</code>), garment type (<code>bra</code>, <code>thong</code>, <code>bikini</code>), or hash.</p>
+        </div>
+        <div class="vc-ah-cat-toggles">
+          <button type="button" class="chip-btn is-sm${cat.named ? ' is-on' : ''}" data-act="npc-ahcat-toggle" data-key="named" aria-pressed="${cat.named}">Named &amp; NPC only</button>
+          <button type="button" class="chip-btn is-sm${cat.multi ? ' is-on' : ''}" data-act="npc-ahcat-toggle" data-key="multi" aria-pressed="${cat.multi}">Multi-version only</button>
+        </div>
+      </div>
+
+      <div class="vc-cl-toolbar-clean">
+        <div class="vc-cl-toolbar-row">
+          <div class="vc-npc-search-wrap vc-ah-cat-search">
+            <input type="search" class="vc-npc-search" data-npc-ahcat-search placeholder="Search ${catData ? catData.totalAll.toLocaleString() : '40,000+'} ${whoName} pieces (e.g. Mandy, Vicki, bra, thong, bikini, tattoo, 0x…)…" value="${esc(cat.q)}" autocomplete="off">
+            <span class="vc-npc-showing">${cat.loading ? 'Loading…' : catData ? `${pageStart}–${pageEnd} of ${catData.total.toLocaleString()}` : '…'}</span>
+          </div>
+        </div>
+        ${buckets.length ? `<div class="vc-npc-cats" role="tablist" aria-label="Catalog categories">
+          ${buckets.map(([k, lbl, n]) => `<button type="button" class="chip-btn is-sm${cat.cat === k ? ' is-on' : ''}" data-act="npc-ahcat-cat" data-cat="${esc(k)}" aria-pressed="${cat.cat === k}">${esc(lbl)} <span class="vc-npc-cnt">${n.toLocaleString()}</span></button>`).join('')}
+        </div>` : ''}
+      </div>
+
+      ${cat.loading && !catData
+        ? `<div class="vc-ah-empty">Indexing 44,335 drawing data entries for ${whoName}…</div>`
+        : catItems.length
+          ? `<div class="vc-ah-cat-grid">
+              ${catItems.map(it => {
+                const isStaged = stagedSet.has(it.hash);
+                const title = it.name || `${it.label} 0x${it.hash.toUpperCase()}`;
+                const wearers = Array.isArray(it.by) && it.by.length ? it.by.slice(0, 2).join(', ') : '';
+                return `<div class="vc-ah-cat-card${isStaged ? ' is-staged' : ''}">
+                  <div class="vc-ah-cat-card-top">
+                    <div class="vc-ah-cat-name" data-no-i18n title="${esc(title)}">${esc(title)}</div>
+                    <code class="vc-ah-cat-hash" data-no-i18n>0x${esc(it.hash.toUpperCase())}</code>
+                  </div>
+                  <div class="vc-ah-cat-meta" data-no-i18n>
+                    <span class="vc-npc-tag">${esc(it.label)}</span>
+                    ${it.statesCount > 1 ? `<span class="vc-npc-tag is-soft">${it.statesCount} versions</span>` : ''}
+                    ${wearers ? `<span class="vc-ah-cat-by" title="${esc(it.by.join(', '))}">Worn by: ${esc(wearers)}</span>` : ''}
+                  </div>
+                  <div class="vc-ah-cat-acts">
+                    ${it.statesCount > 1
+                      ? `<button type="button" class="btn small primary" data-act="npc-ah-quick" data-who="${who}" data-hash="${esc(it.hash)}" data-part="${esc(it.part)}" data-slot="${esc(it.slot || '')}">Pick Version (${it.statesCount})</button>`
+                      : `<button type="button" class="btn small${isStaged ? ' quiet' : ' primary'}" data-act="npc-ahcat-add" data-who="${who}" data-hash="${esc(it.hash)}" data-part="${esc(it.part)}" data-slot="${esc(it.slot || '')}" data-name="${esc(title)}">${isStaged ? 'Staged ✓' : `Add to ${whoName}`}</button>`}
+                    <button type="button" class="btn small quiet" data-act="npc-ah-quick" data-who="${who}" data-hash="${esc(it.hash)}" data-part="${esc(it.part)}" data-slot="${esc(it.slot || '')}">Inspect</button>
+                  </div>
+                </div>`;
+              }).join('')}
+            </div>
+            ${catData && catData.total > catData.limit ? `<div class="vc-ah-cat-pager">
+              <button type="button" class="btn small quiet" data-act="npc-ahcat-page" data-dir="-1"${catData.offset <= 0 ? ' disabled' : ''}>← Previous</button>
+              <span class="vc-npc-showing">Page ${Math.floor(catData.offset / catData.limit) + 1} of ${Math.ceil(catData.total / catData.limit)}</span>
+              <button type="button" class="btn small quiet" data-act="npc-ahcat-page" data-dir="1"${catData.offset + catData.limit >= catData.total ? ' disabled' : ''}>Next →</button>
+            </div>` : ''}`
+          : `<div class="vc-ah-empty">No pieces match this filter. Try clearing the search or turning off “Named &amp; NPC only”.</div>`}
+    </section>`;
+
     return `<section class="vc-cl-panel vc-ah-panel">
       <div class="vc-cl-panel-head">
         <div>
@@ -794,7 +873,8 @@
       ${resultHtml}
       ${quickHtml}
       ${stagedHtml}
-    </section>`;
+    </section>
+    ${catalogHtml}`;
   }
 
   function renderLooksSection({charLooks, charLooksDraft, npcDressDraft, charStateDraft, world, draftEdit, can3d, ic}) {

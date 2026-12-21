@@ -23502,10 +23502,92 @@
         }
         wdRender(true);
       };
+      const loadAhCatalog = (who) => {
+        const c = NS.state.ahCat;
+        const w = who === 'jason' ? 'jason' : 'lucia';
+        const qs = `who=${w}&cat=${encodeURIComponent(c.cat || 'all')}&q=${encodeURIComponent(c.q || '')}&named=${c.named ? 1 : 0}&multi=${c.multi ? 1 : 0}&offset=${c.offset || 0}&limit=${c.limit || 60}`;
+        if (c.key === qs && c.data && !c.loading) return;
+        c.key = qs;
+        c.who = w;
+        c.loading = true;
+        wdRender(true);
+        (async () => {
+          try {
+            const res = await api('/api/charlooks/catalog?' + qs);
+            if (NS.state.ahCat.key !== qs) return;
+            c.data = res;
+          } catch {}
+          c.loading = false;
+          wdRender(true);
+        })();
+      };
       if (a === 'npc-sub') {
         NS.state.subTab = b.dataset.sub || 'looks';
         if (NS.state.subTab === 'sliders') NS.state.slidersOpen = true;
+        if (NS.state.subTab === 'hashes') loadAhCatalog(NS.state.lookWho);
         wdRender(true);
+        return;
+      }
+      if (a === 'npc-ahcat-cat') {
+        NS.state.ahCat.cat = b.dataset.cat || 'all';
+        NS.state.ahCat.offset = 0;
+        loadAhCatalog(NS.state.lookWho);
+        return;
+      }
+      if (a === 'npc-ahcat-toggle') {
+        const k = b.dataset.key;
+        if (k === 'named' || k === 'multi') {
+          NS.state.ahCat[k] = !NS.state.ahCat[k];
+          NS.state.ahCat.offset = 0;
+          loadAhCatalog(NS.state.lookWho);
+        }
+        return;
+      }
+      if (a === 'npc-ahcat-page') {
+        const dir = parseInt(b.dataset.dir, 10) || 0;
+        const c = NS.state.ahCat;
+        const next = Math.max(0, (c.offset || 0) + dir * (c.limit || 60));
+        if (c.data && next >= c.data.total) return;
+        c.offset = next;
+        loadAhCatalog(NS.state.lookWho);
+        document.querySelector('.vc-ah-cat-panel')?.scrollIntoView({behavior: 'smooth', block: 'start'});
+        return;
+      }
+      if (a === 'npc-ahcat-add') {
+        const who = (b.dataset.who || NS.state.lookWho) === 'jason' ? 'jason' : 'lucia';
+        const hx = String(b.dataset.hash || '').toLowerCase();
+        const part = b.dataset.part || 'piece';
+        const slot = b.dataset.slot || '';
+        const nm = b.dataset.name || '';
+        if (!/^[0-9a-f]{8}$/.test(hx)) return;
+        (async () => {
+          let r = null;
+          try {
+            const qs = `who=${who}&part=${encodeURIComponent(part)}&hash=${hx}${part === 'piece' && slot ? '&slot=' + encodeURIComponent(slot) : ''}`;
+            r = await api('/api/charlooks/hash?' + qs);
+          } catch { toast('Couldn’t check that hash.'); return; }
+          if (!r?.hash || !['ok', 'unknown'].includes(r.verdict)) {
+            toast(r?.verdict === 'other_body' ? 'This piece is for the other character’s body.' : 'This piece can’t be added to that part.');
+            return;
+          }
+          const entry = {
+            part,
+            hash: r.hash,
+            ...(part === 'piece' && r.slot ? {slot: r.slot} : {}),
+            ...(r.verdict === 'unknown' ? {anyway: true} : {}),
+          };
+          d.charLooks ||= {};
+          d.charLooks[who] ||= {};
+          const cur = Array.isArray(d.charLooks[who].custom) ? [...d.charLooks[who].custom] : [];
+          const dup = cur.findIndex(x => x.hash === entry.hash);
+          if (dup >= 0) cur[dup] = entry;
+          else if (cur.length < 32) cur.push(entry);
+          else { toast('Maximum of 32 custom hashes per character reached.'); return; }
+          d.charLooks[who].custom = cur;
+          if (nm) NS.state.ahNames[r.hash] = {...r, name: r.name || nm};
+          wdRender(true);
+          toast(`Staged ${nm || ('0x' + r.hash.toUpperCase())} for ${who === 'jason' ? 'Jason' : 'Lucia'}.`, 'ok');
+        })();
         return;
       }
       if (a === 'npc-ah-check' || a === 'npc-ah-where' || a === 'npc-ah-quick') {
@@ -23592,6 +23674,7 @@
         NS.state.lookLimit = NS.PAGE_STEP;
         NS.state.ah.r = null;
         if (who === 'jason' && NS.state.lookFilter === 'proven') NS.state.lookFilter = 'all';
+        if (NS.state.subTab === 'hashes') { NS.state.ahCat.offset = 0; loadAhCatalog(who); }
         wdRender(true);
         return;
       }
@@ -24570,6 +24653,29 @@
     }
     if (el.dataset?.oe === 'hash') { W3E.code = el.value; oeVerLook(); return; }
     if (el.hasAttribute?.('data-npc-ah-input') && window.VCNpcSwap) { window.VCNpcSwap.state.ah.text = el.value; return; }
+    if (el.hasAttribute?.('data-npc-ahcat-search') && window.VCNpcSwap) {
+      clearTimeout(oeTimer);
+      oeTimer = setTimeout(() => {
+        const NS = window.VCNpcSwap, c = NS.state.ahCat;
+        const pos = el.selectionStart;
+        c.q = el.value; c.offset = 0;
+        const w = NS.state.lookWho === 'jason' ? 'jason' : 'lucia';
+        const qs = `who=${w}&cat=${encodeURIComponent(c.cat || 'all')}&q=${encodeURIComponent(c.q || '')}&named=${c.named ? 1 : 0}&multi=${c.multi ? 1 : 0}&offset=0&limit=${c.limit || 60}`;
+        c.key = qs; c.who = w; c.loading = true;
+        (async () => {
+          try {
+            const res = await api('/api/charlooks/catalog?' + qs);
+            if (NS.state.ahCat.key !== qs) return;
+            c.data = res;
+          } catch {}
+          c.loading = false;
+          wdRender(true);
+          const n = $('[data-npc-ahcat-search]');
+          if (n) { n.focus({preventScroll: true}); try { n.setSelectionRange(pos, pos); } catch {} }
+        })();
+      }, 220);
+      return;
+    }
     if (el.dataset?.oe !== 'q') return;
     clearTimeout(oeTimer);
     oeTimer = setTimeout(() => { OE.q = el.value; const pos = el.selectionStart; wdRender(true);

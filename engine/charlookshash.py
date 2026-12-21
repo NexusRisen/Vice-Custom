@@ -583,3 +583,200 @@ def worn(who, kits, custom, hashes):
 def face_ok(who, kits, custom):
     """A record still holds a head or eyes kit the repo knows (records() and "Put back" find a look by it)."""
     return any(L.is_head(who, k) for k, _ in kits)
+
+
+# ---- Browsable 44k+ Draw-Cache Catalog (Boyley1996 drawing data + npcpiecedata + garment names) ----
+_CAT_RE = re.compile(r'"\$0xb53667be"\s*:\s*\{\s*"\$data"\s*:\s*"0x([0-9a-fA-F]{8})"')
+_STATE_RE = re.compile(r'"\$0x3eaddcd7"\s*:\s*\{\s*"\$data"\s*:\s*"0x([0-9a-fA-F]{8})"')
+_CATALOG_CACHE = None
+
+CATALOG_BUCKETS = (
+    ('all', 'All Cached'),
+    ('bras', 'Bras'),
+    ('undies', 'Underwear & Lingerie'),
+    ('swimsuit', 'Swimwear'),
+    ('tops', 'Tops & Jackets'),
+    ('bottoms', 'Pants, Shorts & Skirts'),
+    ('full', 'Dresses & Full Body'),
+    ('shoes', 'Shoes & Socks'),
+    ('piercings', 'Piercings'),
+    ('tattoos', 'Tattoos & Makeup'),
+    ('hair', 'Hair, Brows & Beard'),
+    ('acc', 'Accessories'),
+    ('other', 'Other / Unnamed'),
+)
+
+_BUCKET_MAP = {
+    'bras': 'bras',
+    'undies': 'undies', 'lingerie': 'undies',
+    'swimsuit': 'swimsuit',
+    'shirts': 'tops', 'tshirts': 'tops', 'tanktops': 'tops', 'basetops': 'tops',
+    'sweatshirts': 'tops', 'hoodies': 'tops', 'jackets': 'tops', 'coats': 'tops', 'vests': 'tops', 'gilets': 'tops',
+    'pants': 'bottoms', 'shorts': 'bottoms', 'skirts': 'bottoms', 'basebottoms': 'bottoms',
+    'dress': 'full', 'fullbody': 'full', 'costume': 'full',
+    'shoes': 'shoes', 'boots': 'shoes', 'socks': 'shoes',
+    'piercings': 'piercings',
+    'makeuplipstick': 'tattoos', 'makeupeyeshadow': 'tattoos', 'makeupeyeliner': 'tattoos',
+    'hair': 'hair', 'haircolor': 'hair', 'brows': 'hair', 'beard': 'hair', 'hairaccessories': 'hair', 'haircaps': 'hair',
+}
+
+
+def _bucket_for(label, raw_name):
+    if label:
+        if label.startswith('Tattoo') or label == 'Makeup':
+            return 'tattoos'
+        if label.endswith('Piercings'):
+            return 'piercings'
+    if raw_name:
+        base = raw_name[5:] if raw_name.startswith('proxy') else raw_name[3:] if raw_name.startswith('alt') else raw_name
+        if base in _BUCKET_MAP:
+            return _BUCKET_MAP[base]
+        if base not in _NOT_CUSTOM and base != 'heads' and base != 'skintone':
+            return 'acc'
+    return 'other'
+
+
+def _build_catalog():
+    global _CATALOG_CACHE
+    if _CATALOG_CACHE is not None:
+        return _CATALOG_CACHE
+    try:
+        import npcpiecedata as ND
+        npc_pieces = ND.PIECES
+        npc_people = ND.PEOPLE
+    except Exception:
+        npc_pieces, npc_people = {}, ()
+
+    rows = []
+    for kit, raw in L.ALL_CACHE.items():
+        s = raw.decode('ascii', 'ignore') if isinstance(raw, (bytes, bytearray)) else str(raw)
+        mc = _CAT_RE.search(s)
+        cat = mc.group(1).lower() if mc else ''
+        sts = _STATE_RE.findall(s)
+        sc = len(set(x.lower() for x in sts)) if sts else 1
+
+        wlabel = WHERE_LABELS.get(cat)
+        wraw = WHERE_NAMES.get(cat)
+        part = slot = None
+        if wlabel:
+            if wlabel.startswith('Tattoo') or wlabel == 'Makeup':
+                part = 'overlay'
+            elif wlabel.endswith('Piercings'):
+                part = 'piece'
+            lbl = wlabel
+        elif wraw:
+            base = wraw[5:] if wraw.startswith('proxy') else wraw[3:] if wraw.startswith('alt') else wraw
+            lbl = base.capitalize()
+            if base in _WHERE_SLOT:
+                part, slot = 'piece', _WHERE_SLOT[base]
+            elif base in _WHERE_PART:
+                part = _WHERE_PART[base]
+            elif base not in _NOT_CUSTOM:
+                part = 'piece'
+        else:
+            lbl = 'Unnamed'
+            part = 'piece'
+
+        bucket = _bucket_for(wlabel, wraw)
+
+        # Resolve human name, model, body fit, and NPC wearers
+        np = npc_pieces.get(kit)
+        model = np[0] if np else ''
+        by = tuple(
+            (npc_people[i][0] if isinstance(npc_people[i], (tuple, list)) else str(npc_people[i]))
+            for i in (np[2][:4] if np else ()) if 0 <= i < len(npc_people)
+        )
+        body = ''
+        if '_fr1_' in model:
+            body = 'lucia'
+        elif '_mr1_' in model:
+            body = 'jason'
+
+        nm = None
+        kint = int(kit, 16)
+        it = items.ITEMS.get(kint)
+        if it:
+            nm = it.get('n') or None
+            cc = it.get('c') or ''
+            if not body and cc == 'F':
+                body = 'lucia'
+            elif not body and cc == 'M':
+                body = 'jason'
+        if not nm and model:
+            nm = model.replace('_fr1_', ' ').replace('_mr1_', ' ').replace('_', ' ').strip().title()
+
+        if kit == '809a989f':
+            nm = 'Body Piercings (21 Variants)'
+        elif kit == '662d9bf7' and not nm:
+            nm = 'Mandy’s Leopard Bra'
+        elif kit == '191c995c' and not nm:
+            nm = 'G-String Underwear'
+        elif kit == '9690a6d0' and not nm:
+            nm = 'Fluffy Slippers'
+        elif kit == '8b79f04a' and not nm:
+            nm = 'Large Peony Tattoo'
+
+        # Priority rank: named NPC/item pieces first, then multi-version, then rest
+        rank = (0 if (nm and by) else 1 if nm else 2 if sc > 1 else 3, nm or kit)
+        hay = ' '.join(x for x in (kit, nm or '', model, lbl, ' '.join(by)) if x).lower()
+        rows.append({
+            'hash': kit,
+            'name': nm or '',
+            'model': model,
+            'label': lbl,
+            'bucket': bucket,
+            'part': part or 'piece',
+            'slot': slot or '',
+            'body': body,
+            'by': list(by),
+            'statesCount': sc,
+            '_rank': rank,
+            '_hay': hay,
+        })
+    rows.sort(key=lambda r: r['_rank'])
+    _CATALOG_CACHE = rows
+    return _CATALOG_CACHE
+
+
+def catalog_query(who='lucia', cat='all', q='', named=False, multi=False, offset=0, limit=60):
+    """Query the 44,335+ draw-cached catalog for Lucia or Jason with category, search, and pagination."""
+    if who not in L.WHO:
+        raise fl.FeatureError('bad_request')
+    rows = _build_catalog()
+    other = 'jason' if who == 'lucia' else 'lucia'
+    terms = [t.lstrip('0x') if t.startswith('0x') and len(t) > 4 else t for t in str(q or '').strip().lower().split() if t]
+    cat = str(cat or 'all').strip().lower()
+    offset = max(0, int(offset or 0))
+    limit = max(1, min(120, int(limit or 60)))
+
+    counts = {k: 0 for k, _ in CATALOG_BUCKETS}
+    matched = []
+    total_all = 0
+    for r in rows:
+        if r['body'] == other:
+            continue
+        if who == 'lucia' and r['part'] == 'beard':
+            continue
+        if named and not r['name']:
+            continue
+        if multi and r['statesCount'] < 2:
+            continue
+        if terms and not all(t in r['_hay'] for t in terms):
+            continue
+        total_all += 1
+        counts['all'] += 1
+        b = r['bucket']
+        counts[b] = counts.get(b, 0) + 1
+        if cat == 'all' or b == cat:
+            matched.append(r)
+
+    page = [{k: v for k, v in r.items() if not k.startswith('_')} for r in matched[offset:offset + limit]]
+    return {
+        'who': who,
+        'total': len(matched),
+        'totalAll': total_all,
+        'offset': offset,
+        'limit': limit,
+        'buckets': [[k, lbl, counts.get(k, 0)] for k, lbl in CATALOG_BUCKETS],
+        'items': page,
+    }

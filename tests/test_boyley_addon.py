@@ -81,6 +81,16 @@ class TestBoyley1996Addon(unittest.TestCase):
         self.assertEqual(kind2, 'preset')
         self.assertEqual(p2.get('hashes'), {alien: ('head', None)})
 
+    def test_44k_catalog_query_and_search(self):
+        r = charlookshash.catalog_query('lucia', cat='bras', q='', offset=0, limit=10)
+        self.assertGreater(r['totalAll'], 40000)
+        self.assertGreater(r['total'], 500)
+        self.assertEqual(len(r['items']), 10)
+        mandy = charlookshash.catalog_query('lucia', cat='all', q='mandy', offset=0, limit=20)
+        hashes = {x['hash'] for x in mandy['items']}
+        self.assertIn('662d9bf7', hashes)
+        self.assertIn('8824ce5a', hashes)
+
 
 if __name__ == '__main__':
     unittest.main()
