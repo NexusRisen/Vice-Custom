@@ -379,7 +379,7 @@ Vice Custom is built on **Save Garage** by NotHGM and the open-source projects i
 
 ### Community Contributors
 
-Huge thanks to everyone whose research, pull requests, donor saves, and console testing made this possible: **NotHGM**, **bacedgod**, **DKSus17**, **Flailes**, **HelloMoon-1**, **ImNotTom**, **LotteWS**, **marczukmichal**, **NexusRisen**, **ShujiJaeger**, **someasshole**, **Tushar49**, **Zhiuannnn**, **slaysohard**, **Cy9oz**, **Necrul**, **NeoK182**, **jays8043**, **sauronshotdogs**, and everyone in Discord. Full attributions are in [CREDITS.md](CREDITS.md).
+Huge thanks to everyone whose research, pull requests, donor saves, and console testing made this possible: **NotHGM**, **Boyley1996**, **bacedgod**, **DKSus17**, **Flailes**, **HelloMoon-1**, **ImNotTom**, **LotteWS**, **marczukmichal**, **NexusRisen**, **ShujiJaeger**, **someasshole**, **Tushar49**, **Zhiuannnn**, **slaysohard**, **Cy9oz**, **Necrul**, **NeoK182**, **jays8043**, **sauronshotdogs**, and everyone in Discord. Full attributions are in [CREDITS.md](CREDITS.md).
 
 ### Licence
 

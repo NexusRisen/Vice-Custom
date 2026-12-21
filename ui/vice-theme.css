@@ -9749,6 +9749,320 @@ details.vc-npc-mode[open] > summary { margin-bottom: 8px; }
   border: 1px solid rgba(154, 180, 226, 0.22);
 }
 .vc-cl-empty-eth .note { margin: 0; }
+
+/* Neat-freak Characters workspace & Boyley1996 Custom Hash / Version Checker */
+.vc-cl-subnav {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 5px;
+  border-radius: 13px;
+  background: rgba(10, 15, 29, 0.82);
+  border: 1px solid rgba(154, 180, 226, 0.18);
+}
+@media (max-width: 680px) {
+  .vc-cl-subnav { grid-template-columns: 1fr; }
+}
+.vc-cl-subtab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #a9bfdf;
+  font-family: inherit;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.vc-cl-subtab:hover {
+  color: #eef4ff;
+  background: rgba(154, 180, 226, 0.08);
+}
+.vc-cl-subtab.is-on {
+  color: #ffffff;
+  background: linear-gradient(135deg, rgba(38, 230, 216, 0.18), rgba(255, 79, 154, 0.14));
+  border-color: rgba(56, 232, 218, 0.52);
+  box-shadow: 0 6px 18px -12px rgba(38, 230, 216, 0.65);
+}
+.vc-cl-subcnt {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #c7d9f7;
+}
+.vc-cl-subtab.is-on .vc-cl-subcnt {
+  background: rgba(38, 230, 216, 0.22);
+  color: #8bf9f0;
+}
+.vc-cl-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #26e6d8;
+  box-shadow: 0 0 8px rgba(38, 230, 216, 0.85);
+}
+.vc-cl-panel {
+  display: grid;
+  gap: 14px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: rgba(12, 17, 33, 0.78);
+  border: 1px solid rgba(154, 180, 226, 0.18);
+}
+.vc-cl-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(154, 180, 226, 0.14);
+}
+.vc-cl-panel-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #f4f7ff;
+}
+.vc-cl-panel-sub {
+  margin: 4px 0 0;
+  font-size: 0.82rem;
+  color: #9cb2d4;
+  line-height: 1.45;
+}
+.vc-cl-toolbar-clean {
+  display: grid;
+  gap: 8px;
+}
+.vc-cl-toolbar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.vc-cl-search-tight {
+  flex: 1 1 260px;
+  max-width: 440px;
+}
+.vc-cl-tip {
+  padding: 10px 14px;
+  border-radius: 11px;
+  background: rgba(12, 17, 33, 0.58);
+  border: 1px solid rgba(154, 180, 226, 0.14);
+  font-size: 0.82rem;
+  color: #9cb2d4;
+}
+.vc-cl-tip summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #cbd9f2;
+  user-select: none;
+}
+.vc-cl-tip p {
+  margin: 8px 0 0;
+  line-height: 1.5;
+}
+
+/* Custom Hash & Version Picker (Boyley1996) */
+.vc-ah-form {
+  display: grid;
+  gap: 12px;
+}
+.vc-ah-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+.vc-ah-field {
+  display: grid;
+  gap: 5px;
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.vc-ah-field > span {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #bfd1ee;
+}
+.vc-ah-grow {
+  flex: 2 1 320px;
+}
+.vc-ah-check-btn {
+  height: 38px;
+  padding: 0 16px;
+}
+.vc-ah-res {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: rgba(10, 15, 30, 0.88);
+  border: 1px solid rgba(154, 180, 226, 0.24);
+}
+.vc-ah-res.is-ok {
+  border-color: rgba(56, 232, 218, 0.5);
+  background: linear-gradient(135deg, rgba(14, 34, 48, 0.85), rgba(10, 16, 32, 0.92));
+}
+.vc-ah-res.is-caution {
+  border-color: rgba(255, 196, 86, 0.48);
+}
+.vc-ah-res.is-warn {
+  border-color: rgba(255, 102, 146, 0.48);
+}
+.vc-ah-res-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.vc-ah-res-id {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.vc-ah-res-id code {
+  font-size: 0.86rem;
+  color: #84faf2;
+  background: rgba(38, 230, 216, 0.12);
+  padding: 2px 7px;
+  border-radius: 6px;
+}
+.vc-ah-res-id strong {
+  color: #ffffff;
+  font-size: 0.92rem;
+}
+.vc-ah-how {
+  font-size: 0.76rem;
+  color: #8ca4ca;
+}
+.vc-ah-where {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(154, 180, 226, 0.16);
+  font-size: 0.82rem;
+  color: #d6e4fb;
+}
+.vc-ah-where-rec {
+  margin-top: 3px;
+  color: #9cb2d4;
+}
+.vc-ah-where-rec span {
+  color: #8bf9f0;
+  font-weight: 600;
+}
+.vc-ah-msg.is-warn {
+  margin: 0;
+  font-size: 0.82rem;
+  color: #ff9cb9;
+}
+.vc-ah-anyway {
+  font-size: 0.82rem;
+  color: #ffe3a8;
+}
+.vc-ah-ver {
+  padding-top: 2px;
+}
+.vc-ah-res-act {
+  display: flex;
+  justify-content: flex-start;
+  padding-top: 2px;
+}
+.vc-ah-quick {
+  display: grid;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px dashed rgba(154, 180, 226, 0.16);
+}
+.vc-ah-staged {
+  display: grid;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(154, 180, 226, 0.14);
+}
+.vc-ah-staged-h {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+.vc-ah-staged-h strong {
+  font-size: 0.88rem;
+  color: #f4f7ff;
+}
+.vc-ah-staged-sub {
+  font-size: 0.78rem;
+  color: #8ca4ca;
+}
+.vc-ah-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.vc-ah-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: rgba(8, 12, 24, 0.82);
+  border: 1px solid rgba(154, 180, 226, 0.16);
+}
+.vc-ah-item-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.vc-ah-code {
+  font-size: 0.82rem;
+  color: #84faf2;
+}
+.vc-ah-name {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #eef4ff;
+}
+.vc-ah-empty {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(8, 12, 24, 0.52);
+  border: 1px dashed rgba(154, 180, 226, 0.18);
+  font-size: 0.82rem;
+  color: #9cb2d4;
+}
+.w3e-anyver {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(12, 18, 34, 0.72);
+  border: 1px solid rgba(56, 232, 218, 0.28);
+}
 .vc-npc-tag.is-pool {
   background: rgba(255, 196, 86, 0.14);
   color: #ffd98a;

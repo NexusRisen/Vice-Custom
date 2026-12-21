@@ -82,7 +82,7 @@ elif os.name == 'nt':
     GT_DIR = Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
 else:
     GT_DIR = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'garlic-transfer'
-VERSION = '1.1.79'
+VERSION = '1.1.80'
 PORT = int(os.environ.get('SAVEGARAGE_PORT', '7283'))          # 7283 spells SAVE on a phone keypad
 # The UI listens on this computer only unless SAVEGARAGE_HOST says otherwise. SAVEGARAGE_ALLOW lists the client
 # networks that may use the UI and API (default: this computer). The Host and Origin checks below also accept
@@ -6139,6 +6139,18 @@ class H(BaseHTTPRequestHandler):
                 return self._send(200, slot_items(slot))
             except Exception as e:
                 return self._send(500, {'error': 'internal', 'detail': repr(e)[:300]})
+        if path == '/api/charlooks/hash':              # Custom hash checker & drawing-data version lookup (charlookshash.py, Boyley1996)
+            q = parse_qs(url.query)
+            try:
+                import charlookshash
+                who = (q.get('who') or [''])[0]
+                part = (q.get('part') or [''])[0]
+                text = (q.get('hash') or [''])[0]
+                slot = (q.get('slot') or [''])[0] or None
+                return self._send(200, charlookshash.check(who, part, text, slot))
+            except Exception as e:
+                code = str(e) if getattr(e, '__class__', None).__name__ == 'FeatureError' else 'bad_request'
+                return self._send(400, {'error': code, 'detail': repr(e)[:200]})
         if path == '/api/charlooks/presets':           # All generated Lucia (fr1) & Jason (mr1) NPC looks (charlooks.py)
             try:
                 import charlooks

@@ -1192,8 +1192,14 @@ def records(t, who):
     return out
 
 
-def kept(who, kits):
-    return [(k, s) for k, s in kits if group_of(who, k) is None]
+def AH():
+    """charlookshash (custom hashes + Boyley1996 versions & hash checker), imported on first use."""
+    import charlookshash
+    return charlookshash
+
+
+def kept(who, kits, drop=()):
+    return [(k, s) for k, s in kits if group_of(who, k) is None and k not in drop]
 
 
 def reskin(who, kits, preset, parts):
@@ -1354,8 +1360,15 @@ def _text(kits):
 
 
 def _choice(who, c):
-    if not isinstance(c, dict) or set(c) - {'preset', 'parts', 'restore', 'shape', 'size', 'ownSkin', 'omitMandyDecals', 'skin', 'hairFrom', 'complexion'} or ('preset' in c and 'restore' in c):
+    if not isinstance(c, dict) or set(c) - {'preset', 'parts', 'restore', 'shape', 'size', 'ownSkin', 'omitMandyDecals', 'skin', 'hairFrom', 'complexion', 'custom', 'hashes'} or ('preset' in c and 'restore' in c):
         raise fl.FeatureError('bad_request', who)
+    hashes = AH()._hashes(who, c['hashes']) if 'hashes' in c else {}
+    if 'hashes' in c and 'restore' in c:
+        raise fl.FeatureError('bad_request', who)
+    if 'custom' in c:
+        if set(c) - {'custom', 'hashes'}:
+            raise fl.FeatureError('bad_request', who)
+        return ('custom', AH().entries(who, c['custom']), None, None, None, hashes)
     if 'omitMandyDecals' in c and (not isinstance(c['omitMandyDecals'], bool)
                                     or (who, c.get('preset')) != ('lucia', 'mandy')):
         raise fl.FeatureError('bad_request', who)
@@ -1444,10 +1457,11 @@ def _choice(who, c):
             raise fl.FeatureError('bad_request', who)
         p = own_skin(p)               # (the parts stay the look's: a body of hands and feet only still gives hers back)
     if c.get('omitMandyDecals'):
-        # Save Garage PR #670 (#424): leave out Mandy's two make-up decals (a28df068 / bdee046e, right-hand mark)
         if 'face' not in parts:
             raise fl.FeatureError('bad_request', who)
         p = {**p, 'omitMandyDecals': True, 'face': [x for x in p['face'] if x[0] not in MAKEUP_DECALS]}
+    if hashes and not recipe_of(p):
+        p = {**p, 'hashes': hashes}
     return ('preset', (p, parts), None, None, shape)
 
 
@@ -1831,6 +1845,8 @@ def pieces_out(who, kits, p, on):
 def worn_for(who, kits, choice):
     """The worn record's new kits for a choice (module docstring), or None when it doesn't change."""
     kind, arg, _size = choice[:3]
+    if kind == 'custom':
+        return AH().worn(who, kits, arg, choice[5])
     if kind == 'restore':
         if WORN in arg:
             return list(arg[WORN])
@@ -2000,6 +2016,8 @@ def extras(t, who, choice):
     st = worn_state(t, who)
     if kind == 'preset' and recipe_of(arg[0]):     # 1.60.0 (nikolook): a confirmed recipe, written whole
         return recipe_extras(t, who, arg[0], st)
+    if kind == 'custom':
+        return custom_extras(t, who, choice, st)
     whole = choice[5] if kind == 'restore' and len(choice) > 5 else None
     out, info = [], {}
     if st['kits'] is None:
@@ -2149,10 +2167,75 @@ def recipe_extras(t, who, p, st):
     return out, info
 
 
+def custom_extras(t, who, choice, st):
+    """extras() of custom hashes (charlookshash.py): worn record with drawn parts, render cache entries from ALL_CACHE,
+    and both outfit pointers on WORN when a drawn piece has an entry."""
+    ents = choice[1]
+    out, info = [], {}
+    if st['kits'] is None:
+        if any(e['part'] == 'piece' for e in ents):
+            raise fl.FeatureError('looks_layout', '%08x' % WORN)
+        return out, info
+    span, kits = st['kits']
+    if kits is None:
+        if any(e['part'] in AH().worn_parts(who) for e in ents):
+            raise fl.FeatureError('looks_layout', '%08x' % WORN)
+        return out, info
+    new = worn_for(who, kits, choice)
+    if new != kits:
+        out.append((span[0], span[1], _text(new)))
+        info['worn'] = new
+    mine = {e['kit'] for e in ents}
+    drawn = [x for x in new if x[0] in mine or (not grooming(who, x[0]) and x[0] not in C.OWN[who])]
+    if st['cache'] is not None:
+        cspan, entries = st['cache']
+        blank = [EMPTY_ENTRY if e in NK_ENTRIES else e for e in entries]
+        try:
+            ours = [_kitid(e) for e in entries]
+        except fl.FeatureError:
+            ours = None
+        if ours is None:
+            if any(k in ALL_CACHE for k, _ in drawn):
+                info['cacheSkipped'] = 'entry'
+        elif any(k in ALL_CACHE for k, _ in drawn) or any(k in ALL_CACHE for k in ours) or blank != entries:
+            why = 'short' if len(entries) < CACHE_N else None
+            if not why:
+                got = cache_for(blank, drawn, who, None)
+                if not any(k in ALL_CACHE for k in ours):
+                    if cache_for(got, [x for x in new if x[0] not in ALL_CACHE], who) != entries:
+                        why = 'layout'
+            if why:
+                if any(k in ALL_CACHE for k, _ in drawn):
+                    info['cacheSkipped'] = why
+            elif got != entries:
+                out.append((cspan[0], cspan[1], b'[' + b','.join(got) + b']'))
+                info['cache'] = got
+    elif any(k in ALL_CACHE for k, _ in drawn):
+        info['cacheSkipped'] = 'missing'
+    if any(k in ALL_CACHE for k, _ in drawn):
+        for k in (K_ACTIVE, K_LAST):
+            if k in st['ptr'] and st['ptr'][k][1] != '%08x' % WORN:
+                sp = st['ptr'][k][0]
+                out.append((sp[0], sp[1], b'{"$data":"0x%08x"}' % WORN))
+                info.setdefault('ptr', {})[k] = '%08x' % WORN
+    return out, info
+
+
 def plan(t, who, choice):
     """[(slot, (start, end), old kits, new kits)] of the records that change."""
     kind, arg, _size = choice[:3]
     recs = records(t, who)
+    if kind == 'custom':
+        out = []
+        for slot, span, kits in recs:
+            if kits is None:
+                raise fl.FeatureError('looks_layout', '%08x' % slot)
+            new = AH().record(who, kits, arg, choice[5])
+            if new != kits:
+                if not AH().face_ok(who, new, arg):
+                    raise fl.FeatureError('hash_no_face', '%08x' % slot)
+                out.append((slot, span, kits, new))
+        return out
     if kind == 'restore':
         by = {s: (span, kits) for s, span, kits in recs}
         out = []
@@ -2402,6 +2485,25 @@ def apply(b, choice):
         raise fl.FeatureError('bad_request')
     if choice.get('experimental') is not True:
         raise fl.FeatureError('experimental_off')
+    # Custom hashes picked alongside a preset or body sliders are written in a second pass (each verified on its own)
+    if any(isinstance(choice.get(w), dict) and 'custom' in choice[w] and set(choice[w]) - {'custom', 'hashes'} for w in WHO):
+        first, second = {'experimental': True}, {'experimental': True}
+        for w in WHO:
+            c = choice.get(w)
+            if w not in choice:
+                continue
+            if not isinstance(c, dict) or 'custom' not in c:
+                first[w] = c
+                continue
+            if 'restore' in c:
+                raise fl.FeatureError('bad_request', w)
+            second[w] = {k: v for k, v in c.items() if k in ('custom', 'hashes')}
+            rest = {k: v for k, v in c.items() if k != 'custom' and (k != 'hashes' or 'preset' in c)}
+            if rest:
+                first[w] = rest
+        b1, log1 = apply(b, first) if any(w in first for w in WHO) else (b, [])
+        b2, log2 = apply(b1, second)
+        return b2, log1 + log2
     s = fl.Save(b)
     try:
         t = s.text(LOOKS)
@@ -2502,6 +2604,8 @@ def apply(b, choice):
         pick = ch[4] if kind in ('preset', 'shape') else None      # a restore's ch[4] is the kept barber row
         if kind == 'restore':
             label, what = 'Own look put back (%s)' % P.NAME[who], 'restore'
+        elif kind == 'custom':
+            label, what = 'Custom hash (%s)' % P.NAME[who], 'custom'
         elif kind == 'shape':
             label, what = 'Body sliders (%s)' % P.NAME[who], 'sliders'
         else:
@@ -2513,6 +2617,23 @@ def apply(b, choice):
                     'confirmed': bool(kind == 'preset' and arg[0].get('confirmed')),
                     'tested': bool(kind == 'preset' and proven(arg[0])),
                     'players': bool(kind == 'preset' and player_confirmed(arg[0])), 'experimental': True})
+        if kind == 'custom':
+            st2 = worn_state(t2, who)
+            worn_now = {k for k, _ in st2['kits'][1] or []} if st2['kits'] else set()
+            try:
+                cached = {_kitid(e) for e in st2['cache'][1]} if st2['cache'] else set()
+            except fl.FeatureError:
+                cached = set()
+            log[-1]['parts'] = sorted({e['part'] for e in arg})
+            log[-1]['custom'] = [{'hash': e['kit'], 'part': e['part'], 'slot': e['slot'], 'state': e.get('state'),
+                                  'name': AH().name_of(who, e['kit']), 'anyway': e['anyway'],
+                                  'worn': e['kit'] in worn_now, 'cache': e['kit'] in cached}
+                                 for e in arg]
+            bare = [e['kit'] for e in arg if e['kit'] in worn_now and e['kit'] not in cached and e['kit'] not in ALL_CACHE]
+            if bare:
+                log[-1]['noDrawing'] = bare
+                log[-1]['note'] = ('%s: %s went into the outfit %s wears without the game\'s drawing data.'
+                                   % (label, ', '.join('0x%s' % k for k in bare), P.NAME[who]))
         if kind == 'preset' and arg[0].get('omitMandyDecals'):
             log[-1]['omitMandyDecals'] = True
         if kind == 'preset' and arg[0].get('ownSkin'):     # 1.60.0 (npcskin): the player's own skin kept

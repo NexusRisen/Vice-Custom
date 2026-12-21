@@ -103,6 +103,7 @@
   const state = {
     // Working Character Looks (charlooks.py)
     lookWho: 'lucia',
+    subTab: 'looks',            // 'looks' | 'sliders' | 'hashes'
     lookFilter: 'all',          // 'proven' | 'cast' | 'clothes' | 'all'
     lookEth: '',                // '' | 'cau' | 'lat' | 'afr' | 'asi' | 'mea'
     lookQ: '',
@@ -113,6 +114,20 @@
     slidersOpen: false,
     sliderGroup: 'all',         // 'all' | 'proportions' | 'muscle' | 'weight' | 'other'
     advOpen: false,
+
+    // Boyley1996 Custom Hash & NPC Pieces (charlookshash.py)
+    ah: {
+      text: '',
+      part: 'piece',
+      slot: '',
+      state: '',
+      anyway: false,
+      busy: false,
+      r: null,
+      rWho: '',
+      rPart: '',
+    },
+    ahNames: {},
 
     // Advanced Player Model Swap (npcswap.py — 2,548 peds & animals)
     catalog: null,
@@ -333,6 +348,13 @@
     }
   }, true);
 
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.target?.hasAttribute?.('data-npc-ah-input')) {
+      e.preventDefault();
+      document.querySelector('[data-act="npc-ah-check"]')?.click();
+    }
+  });
+
   function customHintHtml(raw) {
     const s = String(raw || '').trim();
     const res = s ? resolveLocal(s) : null;
@@ -496,19 +518,19 @@
         <input type="range" class="vc-sl-range" id="vc-sl-${esc(who)}-${esc(sl.id)}" min="0" max="${opts.length}" step="1" value="${idx}" data-npc-slider="${esc(sl.id)}" data-who="${who}" title="${esc(help)}">
       </div>`;
     }).join('');
-    return `<details class="vc-cl-sliders" data-npc-sliders${open ? ' open' : ''}>
-      <summary>
-        <span class="vc-sl-sum-main"><strong>Body Sliders for ${whoName}</strong> <span class="vc-sl-sum-sub">— ${sliders.length} body shape controls + live 3D preview</span></span>
-        ${badge}
-      </summary>
-      <div class="vc-sl-body">
-        <div class="vc-sl-top">
-          <p class="vc-sl-lead">Adjust ${whoName}’s proportions directly or stack on top of any NPC Swap look. <strong>Base</strong> leaves that control unchanged; minus makes it smaller/thinner/lower, plus bigger/fuller/higher (Muscle runs 0 to +1.0).</p>
-          <div class="vc-sl-acts">
-            ${stagedCount ? `<button type="button" class="btn small quiet" data-act="npc-sliders-reset" data-who="${who}">Reset staged (${stagedCount})</button>` : ''}
-            ${savedCount ? `<button type="button" class="btn small quiet" data-act="npc-sliders-clear-save" data-who="${who}">Clear ${savedCount} saved</button>` : ''}
-          </div>
+    return `<section class="vc-cl-panel vc-cl-sliders-panel" data-npc-sliders>
+      <div class="vc-cl-panel-head">
+        <div>
+          <h3 class="vc-cl-panel-title">Body Sliders · ${whoName}</h3>
+          <p class="vc-cl-panel-sub">${sliders.length} proportion controls with live 3D preview. Stacks cleanly on top of any NPC Look or Custom Hash.</p>
         </div>
+        <div class="vc-sl-acts">
+          ${badge}
+          ${stagedCount ? `<button type="button" class="btn small quiet" data-act="npc-sliders-reset" data-who="${who}">Reset staged (${stagedCount})</button>` : ''}
+          ${savedCount ? `<button type="button" class="btn small quiet" data-act="npc-sliders-clear-save" data-who="${who}">Clear ${savedCount} saved</button>` : ''}
+        </div>
+      </div>
+      <div class="vc-sl-body">
         <div class="bs-layout">
           <aside class="bs-preview" data-body-preview="${who}">
             <div class="bs-choices">
@@ -546,7 +568,233 @@
           </div>
         </div>
       </div>
-    </details>`;
+    </section>`;
+  }
+
+  // Boyley1996 Custom Hash & NPC Pieces constants (44,335 draw cache entries + version picker + hash/line checker)
+  const AH_BASE = '44e21c90';
+  const AH_PARTS = ['piece', 'overlay', 'head', 'hair', 'haircolour', 'brows', 'beard', 'skin', 'tattoo'];
+  const AH_PART_NAMES = {
+    piece: 'A piece of the outfit worn',
+    overlay: 'Make-up, skin overlays & NPC tattoos',
+    head: 'Face (the head)',
+    hair: 'Hairstyle',
+    haircolour: 'Hair colour',
+    brows: 'Brows',
+    beard: 'Beard',
+    skin: 'Skin tone',
+    tattoo: 'Tattoo (parlour slot)',
+  };
+  const AH_SLOTS = [
+    ['', 'No slot — layer beside current clothes'],
+    ['025dd593', 'Top'],
+    ['f3c4b861', 'Shirt'],
+    ['022bd537', 'Jacket'],
+    ['106d71ba', 'Sweater or hoodie'],
+    ['7b3af719', 'Pants, shorts or skirt'],
+    ['85fc2386', 'Shoes'],
+    ['74b680fb', 'Socks'],
+    ['75eb6957', 'Underwear'],
+    ['3edc3c10', 'Bra'],
+    ['2d09b655', 'Swimwear'],
+    ['a037e99f', 'Hat'],
+    ['31ef8d0c', 'Mask'],
+    ['671df70d', 'Glasses'],
+    ['01add2ee', 'Watch'],
+    ['0c065c44', 'Bracelet'],
+    ['a94cdcc3', 'Necklace'],
+    ['f5da1b9e', 'Bag'],
+  ];
+  const AH_STATE_NAMES = {
+    '809a989f': {
+      '44e21c90': 'Nipple Rings + Belly Bar #1',
+      '77f86663': 'Very Small Nipple Rings + Belly Bar #1',
+      'a35a3d2a': 'Nipple Rings + Dangly Belly Bar #1',
+      '5ca0afb4': 'Nipple Studs + Belly Ring #1',
+      '4b2b0cc9': 'Nipple Studs + Nipple Rings + Dangly Belly Bar #1',
+      'acf15058': 'Nipple Bars + Belly Bar #1',
+      'ab378d89': 'Nipple Studs Only #1',
+      'f3fd1eff': 'Nipple Rings Only #1',
+      'd5ffe319': 'Nipple Rings Only #2',
+      'aeffa9b4': 'Belly Bar Only #1',
+    },
+  };
+  const AH_QUICK_TESTED = [
+    {who: 'lucia', label: 'Body Piercings (Studs + Rings + Belly Bar)', hash: '809A989F 4B2B0CC9', part: 'piece', slot: ''},
+    {who: 'lucia', label: 'Mandy’s Leopard Bra', hash: '662D9BF7', part: 'piece', slot: '3edc3c10'},
+    {who: 'lucia', label: 'G-String', hash: '191C995C', part: 'piece', slot: '75eb6957'},
+    {who: 'lucia', label: 'Fluffy Slippers', hash: '9690A6D0', part: 'piece', slot: '85fc2386'},
+    {who: 'lucia', label: 'Large Peony Tattoo', hash: '8B79F04A', part: 'overlay', slot: ''},
+  ];
+  const ahHex = v => typeof v === 'string' && /^[0-9a-f]{8}$/.test(v) && v !== '00000000';
+  const ahStateName = (kit, st) => {
+    const n = AH_STATE_NAMES[kit]?.[st];
+    const h = '0x' + st.toUpperCase();
+    return st === AH_BASE ? `Base${n ? ' · ' + n : ''} (${h})` : n ? `${n} (${h})` : `Unnamed version (${h})`;
+  };
+  const ahSlotLabel = sl => AH_SLOTS.find(([k]) => k === sl)?.[1] || sl || '';
+
+  function renderCustomHashSection({charLooksDraft, who, whoName, ic}) {
+    const ah = state.ah;
+    const parts = AH_PARTS.filter(p => p !== 'beard' || who === 'jason');
+    const curPart = parts.includes(ah.part) ? ah.part : 'piece';
+    const staged = Array.isArray(charLooksDraft?.[who]?.custom) ? charLooksDraft[who].custom : [];
+    const r = ah.r && ah.rWho === who ? ah.r : null;
+
+    let resultHtml = '';
+    if (ah.busy) {
+      resultHtml = `<div class="vc-ah-res"><p class="note">Checking hash against 44,335 drawing entries…</p></div>`;
+    } else if (r) {
+      if (r.verdict === 'bad') {
+        resultHtml = `<div class="vc-ah-res is-warn"><p class="note">That isn’t a valid hash. Paste an 8-digit hex hash (<code>0x809A989F</code>), a whole line with version (<code>809A989F 4B2B0CC9</code>), a decimal number, or a game name.</p></div>`;
+      } else if (r.verdict === 'error' || !r.hash) {
+        resultHtml = `<div class="vc-ah-res is-warn"><p class="note">Vice Custom couldn’t check this hash (${esc(r.code || 'request_failed')}). Try again.</p></div>`;
+      } else {
+        const canAdd = r.verdict === 'ok' || r.verdict === 'unknown';
+        const verdictPill = r.verdict === 'ok'
+          ? '<span class="vc-npc-pill is-ok">Ready</span>'
+          : r.verdict === 'unknown'
+            ? '<span class="vc-npc-pill is-warn">Unknown hash</span>'
+            : '<span class="vc-npc-pill is-swapped">Blocked</span>';
+        const cachePill = r.cache
+          ? '<span class="vc-npc-tag is-soft">Drawing data bundled</span>'
+          : '<span class="vc-npc-tag">No draw cache</span>';
+        const howNote = r.how === 'line'
+          ? `Read from pasted line${r.lineState ? ` · version 0x${r.lineState.toUpperCase()} selected` : ''}`
+          : r.how === 'decimal' ? 'Read as decimal'
+          : r.how === 'name' ? 'Hashed from name' : '';
+
+        let whereHtml = '';
+        const w = r.where && typeof r.where === 'object' ? r.where : null;
+        if (w) {
+          const wLbl = typeof w.label === 'string' && w.label ? w.label.charAt(0).toUpperCase() + w.label.slice(1) : 'Unnamed category';
+          const wp = parts.includes(w.part) ? w.part : '';
+          const ws = wp === 'piece' && ahHex(w.slot) ? w.slot : '';
+          const goes = wp ? AH_PART_NAMES[wp] + (wp === 'piece' ? ' · ' + (ws ? ahSlotLabel(ws) : 'No slot (layer beside clothes)') : '') : '';
+          const same = wp && wp === ah.rPart && (wp !== 'piece' || (ah.slot || '') === ws);
+          whereHtml = `<div class="vc-ah-where" data-no-i18n>
+            <div class="vc-ah-where-txt">
+              <strong>Where the game puts it:</strong> ${esc(wLbl)} <code>0x${esc(String(w.category || '').toUpperCase())}</code>
+              ${wp
+                ? `<div class="vc-ah-where-rec">${same ? '✓ Part &amp; Slot already match: ' : 'Recommended: '}<span>${esc(goes)}</span></div>`
+                : `<div class="vc-ah-where-rec">No Custom Hash part takes this category (body shape, eyes, teeth, or nails).</div>`}
+            </div>
+            ${wp && !same ? `<button type="button" class="btn small" data-act="npc-ah-where" data-who="${who}" data-part="${wp}" data-slot="${ws}">Use this Part &amp; Slot</button>` : ''}
+          </div>`;
+        }
+
+        let verdictNote = '';
+        if (r.verdict === 'wrong_part') {
+          const goodParts = (r.parts || []).map(p => AH_PART_NAMES[p] || p).join(', ');
+          verdictNote = `<p class="vc-ah-msg is-warn">This hash belongs in <strong>${esc(goodParts || 'a different part')}</strong>, not <strong>${esc(AH_PART_NAMES[ah.rPart] || ah.rPart)}</strong>.</p>`;
+        } else if (r.verdict === 'other_body') {
+          verdictNote = `<p class="vc-ah-msg is-warn">This hash is for ${who === 'jason' ? 'Lucia’s' : 'Jason’s'} body, so it cannot be written on ${whoName}.</p>`;
+        } else if (r.verdict === 'unknown') {
+          verdictNote = `<label class="vc-cl-chk vc-ah-anyway"><input type="checkbox" data-npc-ah-anyway${ah.anyway ? ' checked' : ''}><span><strong>Write it anyway</strong> — Vice Custom doesn’t have a curated entry for this hash yet${r.cache ? ', but its drawing data is bundled' : ''}.</span></label>`;
+        }
+
+        const sts = Array.isArray(r.states) ? r.states.filter(ahHex) : [];
+        let versionHtml = '';
+        if (canAdd && sts.length > 1) {
+          const curSt = sts.includes(ah.state) ? ah.state : AH_BASE;
+          versionHtml = `<div class="vc-ah-ver">
+            <label class="vc-ah-field">
+              <span>Version (state) — ${sts.length} variants in drawing data</span>
+              <select class="vc-cl-select" data-npc-ah-state data-who="${who}">
+                ${sts.map(st => `<option value="${st}"${st === curSt ? ' selected' : ''}>${esc(ahStateName(r.hash, st))}</option>`).join('')}
+              </select>
+            </label>
+          </div>`;
+        }
+
+        resultHtml = `<div class="vc-ah-res${r.verdict === 'ok' ? ' is-ok' : r.verdict === 'unknown' ? ' is-caution' : ' is-warn'}">
+          <div class="vc-ah-res-top">
+            <div class="vc-ah-res-id" data-no-i18n>
+              <code>0x${esc(r.hash.toUpperCase())}</code>
+              <strong>${r.name ? esc(r.name) : 'Custom / NPC Hash'}</strong>
+              ${verdictPill}
+              ${cachePill}
+            </div>
+            ${howNote ? `<span class="vc-ah-how" data-no-i18n>${esc(howNote)}</span>` : ''}
+          </div>
+          ${whereHtml}
+          ${verdictNote}
+          ${versionHtml}
+          ${canAdd ? `<div class="vc-ah-res-act"><button type="button" class="btn small primary" data-act="npc-ah-add" data-who="${who}">${ic ? ic('plus') : '+'}<span>Add to ${whoName}</span></button></div>` : ''}
+        </div>`;
+      }
+    }
+
+    const quickChips = AH_QUICK_TESTED.filter(q => q.who === who);
+    const quickHtml = quickChips.length ? `<div class="vc-ah-quick">
+      <span class="vc-cl-parts-lbl">Xbox-verified quick picks (${whoName}):</span>
+      <div class="vc-cl-dress-chips">
+        ${quickChips.map(q => `<button type="button" class="chip-btn is-sm" data-act="npc-ah-quick" data-who="${who}" data-hash="${esc(q.hash)}" data-part="${q.part}" data-slot="${q.slot}">${esc(q.label)}</button>`).join('')}
+      </div>
+    </div>` : '';
+
+    const stagedHtml = staged.length ? `<div class="vc-ah-staged">
+      <div class="vc-ah-staged-h">
+        <strong>Staged Custom Hashes for ${whoName} (${staged.length})</strong>
+        <span class="vc-ah-staged-sub">Applied on top of ${whoName}’s look when you click Save edits</span>
+      </div>
+      <ul class="vc-ah-list">
+        ${staged.map((e, i) => {
+          const info = state.ahNames[e.hash];
+          const nm = info?.name || '';
+          const slLbl = e.part === 'piece' && e.slot ? ahSlotLabel(e.slot) : '';
+          return `<li class="vc-ah-item">
+            <div class="vc-ah-item-main" data-no-i18n>
+              <code class="vc-ah-code">0x${esc(e.hash.toUpperCase())}</code>
+              <span class="vc-ah-name">${nm ? esc(nm) : 'Custom hash'}</span>
+              <span class="vc-npc-tag">${esc(AH_PART_NAMES[e.part] || e.part)}${slLbl ? ` · ${esc(slLbl)}` : ''}</span>
+              ${e.state ? `<span class="vc-npc-tag is-soft">Version: ${esc(ahStateName(e.hash, e.state))}</span>` : ''}
+              ${e.anyway ? `<span class="vc-npc-tag is-pool">Written anyway</span>` : ''}
+            </div>
+            <button type="button" class="btn small quiet" data-act="npc-ah-remove" data-who="${who}" data-i="${i}">Remove</button>
+          </li>`;
+        }).join('')}
+      </ul>
+    </div>` : `<div class="vc-ah-empty">No custom hashes staged for ${whoName} yet. Paste any hash or hash-sheet line above, click <strong>Check Hash</strong>, pick a version if available, and click <strong>Add</strong>.</div>`;
+
+    return `<section class="vc-cl-panel vc-ah-panel">
+      <div class="vc-cl-panel-head">
+        <div>
+          <h3 class="vc-cl-panel-title">Custom Hash &amp; NPC Pieces · ${whoName}</h3>
+          <p class="vc-cl-panel-sub">Equip NPC clothes, tattoos, skin overlays, and exact multi-version piercings (21 variants) directly onto ${whoName}. Powered by 44,335 drawing entries &amp; Hash Checker by <strong>Boyley1996</strong>.</p>
+        </div>
+        <span class="vc-npc-tag is-soft">44,335 draw entries · by Boyley1996</span>
+      </div>
+
+      <div class="vc-ah-form">
+        <div class="vc-ah-row">
+          <label class="vc-ah-field vc-ah-grow">
+            <span>Hash or whole line (e.g. <code>0x809A989F</code> or <code>809A989F 4B2B0CC9</code>)</span>
+            <input type="text" class="vc-npc-search" data-npc-ah-input placeholder="Paste 8-hex hash, kit + version pair, or a full hash-sheet row…" value="${esc(ah.text)}" maxlength="300" autocomplete="off" spellcheck="false" data-no-i18n>
+          </label>
+          <button type="button" class="btn small primary vc-ah-check-btn" data-act="npc-ah-check" data-who="${who}"${ah.busy ? ' disabled' : ''}>${ah.busy ? 'Checking…' : 'Check Hash'}</button>
+        </div>
+
+        <div class="vc-ah-row vc-ah-selectors">
+          <label class="vc-ah-field">
+            <span>Part</span>
+            <select class="vc-cl-select" data-npc-ah-part data-who="${who}">
+              ${parts.map(p => `<option value="${p}"${curPart === p ? ' selected' : ''}>${esc(AH_PART_NAMES[p])}</option>`).join('')}
+            </select>
+          </label>
+          ${curPart === 'piece' ? `<label class="vc-ah-field">
+            <span>Outfit Slot</span>
+            <select class="vc-cl-select" data-npc-ah-slot data-who="${who}">
+              ${AH_SLOTS.map(([k, lbl]) => `<option value="${k}"${(ah.slot || '') === k ? ' selected' : ''}>${esc(lbl)}</option>`).join('')}
+            </select>
+          </label>` : ''}
+        </div>
+      </div>
+
+      ${resultHtml}
+      ${quickHtml}
+      ${stagedHtml}
+    </section>`;
   }
 
   function renderLooksSection({charLooks, charLooksDraft, npcDressDraft, charStateDraft, world, draftEdit, can3d, ic}) {
@@ -888,38 +1136,73 @@
       ? `<div class="vc-npc-more"><button type="button" class="btn small" data-act="npc-look-more">Show more (${list.length - shown.length} remaining)</button></div>`
       : '';
 
-    const bothHint = draft.lucia && draft.jason
-      ? `<div class="vc-cl-both-note">Both <strong>Lucia</strong> and <strong>Jason</strong> have swaps staged — click <strong>Save edits</strong> to apply both to this save!</div>`
-      : `<p class="note"><strong>How it works:</strong> Swaps <strong>Face, Hair &amp; matched Body skin</strong> (female <code>fr1</code> NPCs on Lucia, male <code>mr1</code> NPCs on Jason) — plus full NPC <strong>Clothes</strong> on looks with verified draw caches (Mandy, Vicki, Sexyy Red, Valentina, Nicole, Niko Bellic &amp; Kodak’s chain; other NPCs keep ${whoName}’s clothes, editable in the Outfit Editor). You can swap <strong>both Lucia and Jason</strong> on the same save and customize proportions with <strong>Body Sliders</strong>. <strong>In-game tip:</strong> if you swapped Lucia, load the save as Jason and switch to Lucia (or vice versa); if it doesn’t appear on the first load, load the save a second time.</p>`;
+    const subTab = ['looks', 'sliders', 'hashes'].includes(state.subTab) ? state.subTab : 'looks';
+    const stagedSlidersN = Object.keys(draft[who]?.shape || {}).length;
+    const savedSlidersN = Object.keys(chars[who]?.shape || {}).length;
+    const stagedCustomN = Array.isArray(draft[who]?.custom) ? draft[who].custom.length : 0;
 
-    const slidersHtml = renderSlidersSection({charLooks, charLooksDraft, who, whoName});
+    const subNavHtml = `<div class="vc-cl-subnav" role="tablist" aria-label="Character tools">
+      <button type="button" class="vc-cl-subtab${subTab === 'looks' ? ' is-on' : ''}" data-act="npc-sub" data-sub="looks" role="tab" aria-selected="${subTab === 'looks'}">
+        <span>NPC Looks</span>
+        <span class="vc-cl-subcnt">${all.length.toLocaleString()}</span>
+        ${activePick?.preset ? '<span class="vc-cl-dot" title="Look staged"></span>' : ''}
+      </button>
+      <button type="button" class="vc-cl-subtab${subTab === 'sliders' ? ' is-on' : ''}" data-act="npc-sub" data-sub="sliders" role="tab" aria-selected="${subTab === 'sliders'}">
+        <span>Body Sliders &amp; 3D</span>
+        <span class="vc-cl-subcnt">${stagedSlidersN ? `${stagedSlidersN} staged` : savedSlidersN ? `${savedSlidersN} active` : (charLooks?.sliders?.length || 35)}</span>
+        ${stagedSlidersN ? '<span class="vc-cl-dot" title="Sliders staged"></span>' : ''}
+      </button>
+      <button type="button" class="vc-cl-subtab${subTab === 'hashes' ? ' is-on' : ''}" data-act="npc-sub" data-sub="hashes" role="tab" aria-selected="${subTab === 'hashes'}">
+        <span>Custom Hash &amp; NPC Pieces</span>
+        <span class="vc-cl-subcnt">${stagedCustomN ? `${stagedCustomN} staged` : '44k+'}</span>
+        ${stagedCustomN ? '<span class="vc-cl-dot" title="Custom hashes staged"></span>' : ''}
+      </button>
+    </div>`;
+
+    const bothHint = draft.lucia && draft.jason
+      ? `<div class="vc-cl-both-note">Both <strong>Lucia</strong> and <strong>Jason</strong> have edits staged — click <strong>Save edits</strong> to apply both to this save.</div>`
+      : '';
+
+    const looksTipHtml = `<details class="vc-cl-tip">
+      <summary>How Character Looks &amp; NPC Swap work</summary>
+      <p>Swaps <strong>Face, Hair &amp; matched Body skin</strong> (female <code>fr1</code> NPCs on Lucia, male <code>mr1</code> NPCs on Jason) — plus full NPC <strong>Clothes</strong> on looks with verified draw caches. You can edit <strong>both Lucia and Jason</strong> on the same save and stack <strong>Body Sliders</strong> or <strong>Custom Hashes</strong> on top. <strong>In-game tip:</strong> if you swapped Lucia, load the save as Jason and switch to Lucia (or load a second time if it doesn’t appear immediately).</p>
+    </details>`;
+
+    const tabBodyHtml = subTab === 'sliders'
+      ? renderSlidersSection({charLooks, charLooksDraft, who, whoName})
+      : subTab === 'hashes'
+        ? renderCustomHashSection({charLooksDraft, who, whoName, ic})
+        : `${stagedBar}
+          <section class="vc-cl-panel vc-npc-catalog">
+            <div class="vc-npc-toolbar vc-cl-toolbar-clean">
+              <div class="vc-cl-toolbar-row">
+                <div class="vc-npc-cats" role="tablist" aria-label="${whoName} look filters">
+                  ${filters.map(([id, lbl, n]) => `<button type="button" class="chip-btn${flt === id ? ' is-on' : ''}" data-act="npc-look-filter" data-filter="${id}" aria-pressed="${flt === id}">${esc(lbl)} <span class="vc-npc-cnt">${n}</span></button>`).join('')}
+                </div>
+                <div class="vc-npc-search-wrap vc-cl-search-tight">
+                  <input type="search" class="vc-npc-search" data-npc-look-search placeholder="Search ${all.length.toLocaleString()} ${whoName} looks (e.g. ${who === 'jason' ? 'Cal, Dre’Quan, Niko, Hulk' : 'Mud Park, Vicki, Mandy, Stripper'})…" value="${esc(state.lookQ)}" autocomplete="off">
+                  <span class="vc-npc-showing">${shown.length} / ${list.length}</span>
+                </div>
+              </div>
+              ${Object.keys(allEthCounts).length > 1 ? `<div class="vc-npc-cats vc-npc-eth-bar" role="tablist" aria-label="Filter faces by ethnicity">
+                ${ETH_BUCKETS.filter(([id]) => !id || allEthCounts[id]).map(([id, lbl]) => {
+                  const cnt = id ? (ethCounts[id] || 0) : baseFiltered.length;
+                  return `<button type="button" class="chip-btn is-sm${ethFlt === id ? ' is-on' : ''}" data-act="npc-look-eth" data-eth="${id}" aria-pressed="${ethFlt === id}">${esc(lbl)} <span class="vc-npc-cnt">${cnt}</span></button>`;
+                }).join('')}
+              </div>` : ''}
+            </div>
+            ${otherSwitchHtml}
+            ${cardsHtml}
+            ${moreHtml}
+            ${unavailNoteHtml}
+          </section>
+          ${looksTipHtml}`;
 
     return `<div class="vc-cl-wrap">
       ${dualHtml}
+      ${subNavHtml}
       ${bothHint}
-      ${stagedBar}
-      ${slidersHtml}
-      <div class="vc-npc-catalog">
-        <div class="vc-npc-toolbar">
-          <div class="vc-npc-cats" role="tablist" aria-label="${whoName} look filters">
-            ${filters.map(([id, lbl, n]) => `<button type="button" class="chip-btn${flt === id ? ' is-on' : ''}" data-act="npc-look-filter" data-filter="${id}" aria-pressed="${flt === id}">${esc(lbl)} <span class="vc-npc-cnt">${n}</span></button>`).join('')}
-          </div>
-          ${Object.keys(allEthCounts).length > 1 ? `<div class="vc-npc-cats vc-npc-eth-bar" role="tablist" aria-label="Filter faces by ethnicity">
-            ${ETH_BUCKETS.filter(([id]) => !id || allEthCounts[id]).map(([id, lbl]) => {
-              const cnt = id ? (ethCounts[id] || 0) : baseFiltered.length;
-              return `<button type="button" class="chip-btn is-sm${ethFlt === id ? ' is-on' : ''}" data-act="npc-look-eth" data-eth="${id}" aria-pressed="${ethFlt === id}">${esc(lbl)} <span class="vc-npc-cnt">${cnt}</span></button>`;
-            }).join('')}
-          </div>` : ''}
-          <div class="vc-npc-search-wrap">
-            <input type="search" class="vc-npc-search" data-npc-look-search placeholder="Search ${all.length.toLocaleString()} swappable ${whoName} looks (e.g. ${who === 'jason' ? 'Cal, Dre’Quan, Niko, Hulk, Mud Park' : 'Mud Park, Thrillbilly, Vicki, Mandy, Stripper'})…" value="${esc(state.lookQ)}" autocomplete="off">
-            <span class="vc-npc-showing">${shown.length} of ${list.length}</span>
-          </div>
-        </div>
-        ${otherSwitchHtml}
-        ${cardsHtml}
-        ${moreHtml}
-        ${unavailNoteHtml}
-      </div>
+      ${tabBodyHtml}
     </div>`;
   }
 

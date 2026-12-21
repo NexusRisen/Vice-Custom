@@ -249,6 +249,16 @@ def _recs(entry):
 _parsed = fl.TextMemo(json.loads, size=3)
 
 
+def _drawn_state(g, s):
+    """Boyley1996: a state the garment's own drawing data lists (charlookshash.states_of) is one the game draws it in,
+    so it isn't bad_state (e.g. the 21 body piercing versions of 809a989f)."""
+    try:
+        import charlookshash
+        return ('%08x' % s) in charlookshash.states_of('%08x' % g)
+    except Exception:
+        return False
+
+
 class _Evidence:
     """What this save (and the bundled outfits) show for one character: each garment's states, the labels in use, the
     records that exist, the wardrobe rows."""
@@ -327,7 +337,7 @@ class _Evidence:
         a catalogue item never worn here becomes 'untested_state' when the state is its guess() or BASE."""
         if g in equip.HIDES.get(self.who, {}):          # never written (equip.HIDES)
             return ['hides_outfit']
-        if s not in self.known_states:
+        if s not in self.known_states and not _drawn_state(g, s):
             return ['bad_state']
         if (g, s) in PS5_SEEN[self.who]:
             return []

@@ -3833,9 +3833,10 @@
   const ofSetDraft = (file, who, add, clear, place = {}) => { const d = draftOf(file); d.outfits ||= {}; const a = [...new Set(add)], c = [...new Set(clear)];
     const p = Object.fromEntries(Object.entries(place).filter(([id, sl]) => a.includes(id) && c.includes(sl)));
     if (!a.length && !c.length) delete d.outfits[who]; else d.outfits[who] = ofShape({add: a, clear: c, place: p}); };
-  // Character looks / working NPC Swap + Body Sliders (charlooks.py): {lucia?: {preset?, parts?, ownSkin?, shape?}, jason?: {...}}
+  // Character looks / working NPC Swap + Body Sliders + Custom Hashes (charlooks.py)
   const clShapeN = x => x?.shape && typeof x.shape === 'object' ? Object.keys(x.shape).length : 0;
-  const clHas = x => !!(x && (x.preset || x.restore || clShapeN(x) > 0));
+  const clCustomN = x => Array.isArray(x?.custom) ? x.custom.length : 0;
+  const clHas = x => !!(x && (x.preset || x.restore || clShapeN(x) > 0 || clCustomN(x) > 0));
   const clCount = c => ['lucia', 'jason'].filter(w => clHas(c?.[w])).length;
   const clClone = c => {
     const out = {};
@@ -3843,6 +3844,7 @@
       if (!clHas(c?.[w])) continue;
       const v = JSON.parse(JSON.stringify(c[w]));
       if (v.shape && !Object.keys(v.shape).length) delete v.shape;
+      if (v.custom && !v.custom.length) delete v.custom;
       out[w] = v;
     }
     return out;
@@ -3860,6 +3862,7 @@
       if (!clHas(pick)) continue;
       const whoNm = w === 'jason' ? 'Jason' : 'Lucia';
       const sn = clShapeN(pick);
+      const cn = clCustomN(pick);
       if (pick.preset) {
         const p = window.VCNpcSwap?.findLookPreset(cl, w, pick.preset);
         const extras = [];
@@ -3876,11 +3879,13 @@
           extras.push(`hair: ${hp?.name || pick.hairFrom}`);
         }
         if (sn) extras.push(`${sn} body slider${sn === 1 ? '' : 's'}`);
+        if (cn) extras.push(`${cn} custom hash${cn === 1 ? '' : 'es'}`);
         out.push({label: `NPC Swap (${whoNm})`, value: '', newValue: (p?.name || pick.preset) + (extras.length ? ` (${extras.join(', ')})` : '')});
       } else if (pick.restore) {
         out.push({label: `NPC Swap (${whoNm})`, value: '', newValue: `Restore ${whoNm}`});
-      } else if (sn) {
-        out.push({label: `Body Sliders (${whoNm})`, value: '', newValue: `${sn} slider${sn === 1 ? '' : 's'}`});
+      } else {
+        if (sn) out.push({label: `Body Sliders (${whoNm})`, value: '', newValue: `${sn} slider${sn === 1 ? '' : 's'}`});
+        if (cn) out.push({label: `Custom Hashes (${whoNm})`, value: '', newValue: `${cn} hash${cn === 1 ? '' : 'es'}`});
       }
     }
     return out;
@@ -9631,10 +9636,11 @@
             <p class="w3e-fine" id="oe-flag-help">The flag is a number the game keeps with each outfit. Nobody knows yet what it does, so leave it at 0 unless the game set another number.</p></div>
           ${kits.length ? `<div class="w3e-adv-sec"><h5>How each piece is worn</h5><p class="w3e-fine">Some pieces can be worn more than one way, like a jacket open or closed. Leave these as they are unless you know what you need.</p>
             <ul class="w3e-states">${stateRows}</ul></div>` : ''}
-          <div class="w3e-adv-sec"><h5>Add a piece by its code (including NPC pieces)</h5><p class="w3e-fine">Paste any garment or NPC piece hash (e.g. <code>0x9300B144</code> Delights Bouncer’s biker gilet on Jason). Click <strong>Look up</strong> to inspect body fit &amp; PS5 status before adding; NPC-only pieces work best mixed with ${whoName(who)}’s own clothes with Experimental “Allow pieces the game hasn’t given” turned on.</p>
-            <div class="w3e-adv-row"><input type="text" class="in" data-oe="hash" aria-label="${esc(T('Code, like 0x9300B144'))}" placeholder="0x9300B144 or garment name" autocomplete="off" spellcheck="false" data-no-i18n${W3E.code ? ` value="${esc(W3E.code)}"` : ''}>
+          <div class="w3e-adv-sec"><h5>Add a piece by its code (including NPC pieces &amp; versions)</h5><p class="w3e-fine">Paste any garment or NPC piece hash (e.g. <code>0x9300B144</code>) or a whole line with its version (e.g. <code>809A989F 4B2B0CC9</code> or a hash-sheet row). Click <strong>Look up</strong> to inspect body fit, or pick a version below when the game draws multiple variants.</p>
+            <div class="w3e-adv-row"><input type="text" class="in" data-oe="hash" aria-label="${esc(T('Code, like 0x9300B144'))}" placeholder="0x9300B144, garment name, or whole line with version" maxlength="300" autocomplete="off" spellcheck="false" data-no-i18n${W3E.code ? ` value="${esc(W3E.code)}"` : ''}>
               <button type="button" class="btn small quiet" data-act="oe-lookup-hash"><span>Look up</span></button>
               <button type="button" class="btn small" data-act="oe-add-hash">${ic('plus')}<span>Add</span></button></div>
+            <div class="w3e-anyver" data-oe-verbox${oeVerHtml() && OEV.text === String(W3E.code || '').trim() ? '' : ' hidden'}>${OEV.text === String(W3E.code || '').trim() ? oeVerHtml() : ''}</div>
             ${W3E.codeInfo ? `<div class="vc-ic-card" data-no-i18n>
               <div class="vc-ic-head"><strong>${esc(W3E.codeInfo.npc?.name || W3E.codeInfo.name || ('0x' + String(W3E.codeInfo.hash || '').toUpperCase()))}</strong><code>0x${esc(String(W3E.codeInfo.hash || '').toUpperCase())}</code>${W3E.codeInfo.npc?.confirmed ? `<span class="vc-npc-tag is-proven">Confirmed on ${esc(W3E.codeInfo.npc.confirmed.platform)}</span>` : W3E.codeInfo.npc ? '<span class="vc-npc-tag is-warn">NPC piece</span>' : ''}</div>
               <div class="vc-ic-meta">${W3E.codeInfo.npc
@@ -9665,7 +9671,69 @@
     }
     return head + o;
   }
-  async function oeAddHash(s, who, slot, hash) {
+  // Boyley1996 integration: Add a piece by its code supports whole pasted lines (e.g. "809A989F 4B2B0CC9" or a hash
+  // sheet row) and shows a Version (state) dropdown whenever the piece's drawing data lists multiple variants.
+  const OE_AH_BASE = '44e21c90';
+  const oeAhHex = v => typeof v === 'string' && /^[0-9a-f]{8}$/.test(v) && v !== '00000000';
+  const OE_STATE_NAMES = {
+    '809a989f': {
+      '44e21c90': 'Nipple Rings + Belly Bar #1',
+      '77f86663': 'Very Small Nipple Rings + Belly Bar #1',
+      'a35a3d2a': 'Nipple Rings + Dangly Belly Bar #1',
+      '5ca0afb4': 'Nipple Studs + Belly Ring #1',
+      '4b2b0cc9': 'Nipple Studs + Nipple Rings + Dangly Belly Bar #1',
+      'acf15058': 'Nipple Bars + Belly Bar #1',
+      'ab378d89': 'Nipple Studs Only #1',
+      'f3fd1eff': 'Nipple Rings Only #1',
+      'd5ffe319': 'Nipple Rings Only #2',
+      'aeffa9b4': 'Belly Bar Only #1',
+    },
+  };
+  const oeStateName = (kit, st) => {
+    const n = OE_STATE_NAMES[kit]?.[st], h = '0x' + st.toUpperCase();
+    return st === OE_AH_BASE ? `Base${n ? ' · ' + n : ''} (${h})` : n ? `${n} (${h})` : `Unnamed version (${h})`;
+  };
+  const OEV = {text: '', r: null, state: '', seq: 0, t: 0};
+  function oeVerHtml() {
+    const r = OEV.r, sts = Array.isArray(r?.states) ? r.states.filter(oeAhHex) : [];
+    if (!r?.hash) return '';
+    const line = r.how === 'line'
+      ? `<p class="w3e-fine" data-no-i18n>${esc(`Read from pasted line: item 0x${r.hash.toUpperCase()}${r.lineState ? `, version 0x${r.lineState.toUpperCase()}` : ''}.`)}</p>`
+      : '';
+    if (sts.length < 2) return line;
+    const cur = sts.includes(OEV.state) ? OEV.state : OE_AH_BASE;
+    return `${line}<label class="ga-sel w3e-ver"><span>Version (state)</span><select data-oe-ver>${sts.map(st => `<option value="${st}"${st === cur ? ' selected' : ''}>${esc(oeStateName(r.hash, st))}</option>`).join('')}</select></label>
+      <p class="w3e-fine">${esc(`The game draws this piece in ${sts.length} versions. Pick the one to add; Base otherwise. Version picker & 44k+ draw cache by Boyley1996.`)}</p>`;
+  }
+  function oeVerShow() {
+    const box = $('[data-oe-verbox]');
+    if (box) { const h = oeVerHtml(); box.innerHTML = h; box.hidden = !h; }
+  }
+  function oeVerLook() {
+    const v = String($('[data-oe="hash"]')?.value || '').trim(), who = S.wd.who;
+    clearTimeout(OEV.t);
+    if (!v || !['lucia', 'jason'].includes(who)) { OEV.text = ''; OEV.r = null; OEV.state = ''; oeVerShow(); return; }
+    if (v === OEV.text && OEV.r) { oeVerShow(); return; }
+    OEV.t = setTimeout(async () => {
+      const n = ++OEV.seq;
+      let r = null;
+      try { r = await api(`/api/charlooks/hash?who=${who}&part=piece&hash=${encodeURIComponent(v)}`); } catch { r = null; }
+      if (n !== OEV.seq) return;
+      OEV.text = v; OEV.r = r && r.hash ? r : null; OEV.state = OEV.r?.lineState || '';
+      oeVerShow();
+    }, 250);
+  }
+  async function oeVerPick(who, v) {
+    let r = OEV.text === v ? OEV.r : null;
+    if (!r && /[0-9a-f]{8}[^0-9a-z]+(0x)?[0-9a-f]{8}/i.test(v)) {
+      try { const x = await api(`/api/charlooks/hash?who=${who}&part=piece&hash=${encodeURIComponent(v)}`); r = x?.hash ? x : null; } catch { r = null; }
+      if (r) OEV.state = r.lineState || '';
+    }
+    const st = r && Array.isArray(r.states) && r.states.includes(OEV.state) ? OEV.state : '';
+    OEV.text = ''; OEV.r = null; OEV.state = '';
+    return [r?.hash || v, st];
+  }
+  async function oeAddHash(s, who, slot, hash, pickState) {
     const c = oeChar(s.file, who);
     let st = null;
     try { const r = await api(`/api/equip?file=${encodeURIComponent(s.file)}&who=${who}&hash=${encodeURIComponent(hash)}`); st = r.item?.state; hash = r.item?.hash || hash; }
@@ -9697,7 +9765,7 @@
     }
     const known = oeKitInfo(c, id);
     const seen = [c.current, ...c.slots].flatMap(x => x?.kits || []).find(k => k.id === id);
-    const state = seen?.state || c.shown?.[id]?.[0] || st || c.modelStates?.[id] || c.guessStates?.[id] || '44e21c90';   // unknown: BASE, which the check flags as unverified
+    const state = (oeAhHex(pickState) ? pickState : '') || seen?.state || c.shown?.[id]?.[0] || st || c.modelStates?.[id] || c.guessStates?.[id] || '44e21c90';   // unknown: BASE, which the check flags as unverified
     const t = oeNow(s.file, who, c, slot) || {kits: [], label: c.labels.find(l => l.name === 'Outfit')?.hash || 'cbe62f7c', flag: 0};
     if (t.kits.some(k => k[0] === id)) return;
     oeSet(s.file, who, slot, {...t, kits: [...t.kits, [id, state]]});
@@ -9838,7 +9906,7 @@
       }
       wdRender(true); return;
     }
-    else if (a === 'oe-add-hash') { const v = $('[data-oe="hash"]')?.value.trim(); W3E.code = ''; W3E.codeInfo = null; if (v) await oeAddHash(s, who, sel, v); return; }
+    else if (a === 'oe-add-hash') { const v = $('[data-oe="hash"]')?.value.trim(); W3E.code = ''; W3E.codeInfo = null; if (v) await oeAddHash(s, who, sel, ...(await oeVerPick(who, v))); return; }
     else if (a === 'oe-clear') oeSet(s.file, who, sel, null);
     else if (a === 'oe-restore') { oeSnap(s.file); delete oeDraft(s.file, who).slots[sel]; delete OE.check[s.file]; oeAutoCheck(s.file); }
     wdRender(true);
@@ -20548,6 +20616,7 @@
       'Map data: the places on the Teleport map, with their categories, names and notes, come from its data, which its author lets anyone reuse.', 'GTAVIMap terms']];
   // [name, where to find them when it isn't GitHub, what they did]
   const PEOPLE = [
+    ['Boyley1996', '', '40,548 new drawing data entries (44,335 total), the Hash & Line Checker with automatic Part/Slot detection, multi-version (state) picker & version swapping (including all 21 Body Piercing variants), and Xbox console verification for NPC clothes, tattoos & piercings.'],
     ['bacedgod', '', 'the export for Garlic Manager on a jailbroken PS5, and the first Xbox save loaded on a PS5.'],
     ['DKSus17', '', 'the Standout vehicles: their recipes, the PS5 tests and his own photos of them.'],
     ['drip.zk', '', 'the original donor save for Dre’Quan’s Widebody Dubsta.'],
@@ -23433,10 +23502,95 @@
         }
         wdRender(true);
       };
+      if (a === 'npc-sub') {
+        NS.state.subTab = b.dataset.sub || 'looks';
+        if (NS.state.subTab === 'sliders') NS.state.slidersOpen = true;
+        wdRender(true);
+        return;
+      }
+      if (a === 'npc-ah-check' || a === 'npc-ah-where' || a === 'npc-ah-quick') {
+        const who = (b.dataset.who || NS.state.lookWho) === 'jason' ? 'jason' : 'lucia';
+        const ah = NS.state.ah;
+        if (a === 'npc-ah-where') {
+          if (b.dataset.part) ah.part = b.dataset.part;
+          if (b.dataset.part === 'piece') ah.slot = b.dataset.slot || '';
+          if (ah.r?.hash) ah.text = ah.r.hash;
+        } else if (a === 'npc-ah-quick') {
+          ah.text = b.dataset.hash || '';
+          if (b.dataset.part) ah.part = b.dataset.part;
+          if (b.dataset.slot !== undefined) ah.slot = b.dataset.slot;
+        } else {
+          const inp = $('[data-npc-ah-input]');
+          if (inp) ah.text = inp.value;
+        }
+        const t = String(ah.text || '').trim();
+        if (!t) { toast('Paste a hash or line first.'); return; }
+        ah.busy = true;
+        wdRender(true);
+        (async () => {
+          let r = null;
+          try {
+            const qs = `who=${who}&part=${encodeURIComponent(ah.part || 'piece')}&hash=${encodeURIComponent(t)}${ah.part === 'piece' && ah.slot ? '&slot=' + encodeURIComponent(ah.slot) : ''}`;
+            r = await api('/api/charlooks/hash?' + qs);
+          } catch (e) { r = {verdict: 'error', code: e?.code || 'request_failed'}; }
+          ah.busy = false;
+          ah.r = r;
+          ah.rWho = who;
+          ah.rPart = ah.part || 'piece';
+          ah.anyway = false;
+          ah.state = (typeof r?.lineState === 'string' && /^[0-9a-f]{8}$/.test(r.lineState)) ? r.lineState : '';
+          if (r?.hash) NS.state.ahNames[r.hash] = r;
+          wdRender(true);
+        })();
+        return;
+      }
+      if (a === 'npc-ah-add') {
+        const who = (b.dataset.who || NS.state.lookWho) === 'jason' ? 'jason' : 'lucia';
+        const ah = NS.state.ah, r = ah.r;
+        if (!r?.hash || ah.rWho !== who || !['ok', 'unknown'].includes(r.verdict)) return;
+        if (r.verdict === 'unknown' && !ah.anyway) {
+          toast('Tick “Write it anyway” first: Vice Custom doesn’t recognise this hash yet.');
+          $('[data-npc-ah-anyway]')?.focus();
+          return;
+        }
+        const st = Array.isArray(r.states) && r.states.includes(ah.state) && ah.state !== '44e21c90' ? ah.state : '';
+        const entry = {
+          part: ah.rPart,
+          hash: r.hash,
+          ...(ah.rPart === 'piece' && r.slot ? {slot: r.slot} : {}),
+          ...(r.verdict === 'unknown' ? {anyway: true} : {}),
+          ...(st ? {state: st} : {}),
+        };
+        d.charLooks ||= {};
+        d.charLooks[who] ||= {};
+        const cur = Array.isArray(d.charLooks[who].custom) ? [...d.charLooks[who].custom] : [];
+        const dup = cur.findIndex(x => x.hash === entry.hash);
+        if (dup >= 0) cur[dup] = entry;
+        else if (cur.length < 32) cur.push(entry);
+        else { toast('Maximum of 32 custom hashes per character reached.'); return; }
+        d.charLooks[who].custom = cur;
+        ah.r = null; ah.text = ''; ah.anyway = false; ah.state = '';
+        wdRender(true);
+        toast(`Staged 0x${entry.hash.toUpperCase()}${st ? ` (version 0x${st.toUpperCase()})` : ''} for ${who === 'jason' ? 'Jason' : 'Lucia'}.`, 'ok');
+        return;
+      }
+      if (a === 'npc-ah-remove') {
+        const who = (b.dataset.who || NS.state.lookWho) === 'jason' ? 'jason' : 'lucia';
+        const idx = parseInt(b.dataset.i, 10);
+        if (d.charLooks?.[who]?.custom && Number.isInteger(idx) && idx >= 0) {
+          d.charLooks[who].custom.splice(idx, 1);
+          if (!d.charLooks[who].custom.length) delete d.charLooks[who].custom;
+          if (!clHas(d.charLooks[who])) delete d.charLooks[who];
+          if (!clCount(d.charLooks)) delete d.charLooks;
+          wdRender(true);
+        }
+        return;
+      }
       if (a === 'npc-look-who') {
         const who = b.dataset.who === 'jason' ? 'jason' : 'lucia';
         NS.state.lookWho = who;
         NS.state.lookLimit = NS.PAGE_STEP;
+        NS.state.ah.r = null;
         if (who === 'jason' && NS.state.lookFilter === 'proven') NS.state.lookFilter = 'all';
         wdRender(true);
         return;
@@ -23532,12 +23686,14 @@
         if (!p) return;
         d.charLooks ||= {};
         const prevShape = d.charLooks[who]?.shape && Object.keys(d.charLooks[who].shape).length ? d.charLooks[who].shape : null;
+        const prevCustom = Array.isArray(d.charLooks[who]?.custom) && d.charLooks[who].custom.length ? d.charLooks[who].custom : null;
         if (d.charLooks[who]?.preset === pid) {
-          if (prevShape) d.charLooks[who] = {shape: prevShape};
+          const keep = {...(prevShape ? {shape: prevShape} : {}), ...(prevCustom ? {custom: prevCustom} : {})};
+          if (Object.keys(keep).length) d.charLooks[who] = keep;
           else delete d.charLooks[who];
         } else {
           const parts = Array.isArray(p.parts) && p.parts.length ? [...p.parts] : ['face', 'hair', 'body'];
-          d.charLooks[who] = prevShape ? {preset: pid, parts, shape: prevShape} : {preset: pid, parts};
+          d.charLooks[who] = {preset: pid, parts, ...(prevShape ? {shape: prevShape} : {}), ...(prevCustom ? {custom: prevCustom} : {})};
         }
         if (!clCount(d.charLooks)) delete d.charLooks;
         wdRender(true);
@@ -23555,7 +23711,9 @@
         const who = b.dataset.who === 'jason' ? 'jason' : 'lucia';
         if (d.charLooks) {
           const prevShape = d.charLooks[who]?.shape && Object.keys(d.charLooks[who].shape).length ? d.charLooks[who].shape : null;
-          if (prevShape) d.charLooks[who] = {shape: prevShape};
+          const prevCustom = Array.isArray(d.charLooks[who]?.custom) && d.charLooks[who].custom.length ? d.charLooks[who].custom : null;
+          const keep = {...(prevShape ? {shape: prevShape} : {}), ...(prevCustom ? {custom: prevCustom} : {})};
+          if (Object.keys(keep).length) d.charLooks[who] = keep;
           else delete d.charLooks[who];
           if (!clCount(d.charLooks)) delete d.charLooks;
         }
@@ -24410,6 +24568,8 @@
         const n = $('[data-w3e="q"]'); if (n && n !== document.activeElement) { n.focus({preventScroll: true}); n.setSelectionRange(pos, pos); } }, 250);
       return;
     }
+    if (el.dataset?.oe === 'hash') { W3E.code = el.value; oeVerLook(); return; }
+    if (el.hasAttribute?.('data-npc-ah-input') && window.VCNpcSwap) { window.VCNpcSwap.state.ah.text = el.value; return; }
     if (el.dataset?.oe !== 'q') return;
     clearTimeout(oeTimer);
     oeTimer = setTimeout(() => { OE.q = el.value; const pos = el.selectionStart; wdRender(true);
@@ -24417,6 +24577,19 @@
   });
   document.addEventListener('change', e => {
     const el = e.target;
+    if (el.matches?.('[data-oe-ver]')) { OEV.state = el.value; return; }
+    if (el.matches?.('[data-npc-ah-part], [data-npc-ah-slot], [data-npc-ah-state], [data-npc-ah-anyway]') && window.VCNpcSwap) {
+      const ah = window.VCNpcSwap.state.ah;
+      const inp = $('[data-npc-ah-input]');
+      if (inp) ah.text = inp.value;
+      if (el.hasAttribute('data-npc-ah-anyway')) { ah.anyway = el.checked; return; }
+      if (el.hasAttribute('data-npc-ah-state')) { ah.state = el.value; return; }
+      if (el.hasAttribute('data-npc-ah-part')) ah.part = el.value;
+      else ah.slot = el.value;
+      ah.r = null;
+      wdRender(true);
+      return;
+    }
     if (window.VCBackends?.onChange(el, () => { S.mainKey = ''; renderMain(); })) return;
     if (el.hasAttribute('data-npc-slider') && window.VCNpcSwap) {
       const s = slotOf(S.slot);
