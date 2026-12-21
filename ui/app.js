@@ -10528,7 +10528,7 @@
     const viewBar = `<div class="wd3-views" role="group" aria-label="${esc(T('Which outfits'))}">${views.map(([k, label, icon, n]) => `<button type="button" class="wd3-view${view === k ? ' is-on' : ''}" data-act="wd-ofview" data-v="${k}" aria-pressed="${view === k}">
         ${ic(icon)}<span class="wd3-view-lbl">${esc(label)}</span><span class="wd3-view-n" data-no-i18n>${nf.format(n)}</span></button>`).join('')}</div>`;
     const readyView = `<div class="of-ready" id="of-ready"><h4>Ready-made outfits</h4>
-        <p class="note of-flow">Tick the outfits you want below, then add them: each goes into a free outfit slot when you save edits.</p>
+        <p class="note of-flow">Tick any outfit below to add it straight into a free outfit slot, then click Save edits.</p>
         <div class="row of-acts"><button class="btn primary" data-act="of-these" data-who="${who}" ${addWhy ? 'aria-disabled="true" aria-describedby="of-these-why"' : ''}>${esc(addLabel)}</button>
           <button class="btn small" data-act="of-all" ${leftAll ? '' : 'disabled'}>Add all saved outfits</button>
           <button class="btn small quiet" data-act="of-none" data-who="${who}" ${picks.size || selected.length ? '' : 'disabled'}>Clear picks</button>
@@ -10815,8 +10815,18 @@
     if (!s) return;
     const who = el.dataset.of, id = el.dataset.id, cur = new Set(ofPicks(s.file, who)), clears = new Set(ofClears(s.file, who));
     const place = {...ofPlaces(s.file, who)}, sel = (S.wd.ofSel?.[ofSelKey(s.file, who)] || []).filter(i => i !== id);
-    if (el.checked && !cur.has(id)) sel.push(id);                 // ticked: selected, staged by Add N selected outfits
-    else if (!el.checked) { cur.delete(id); if (place[id]) { clears.delete(place[id]); delete place[id]; } }
+    if (el.checked && !cur.has(id)) {
+      if (ofLeft(s.file, who) > 0) {
+        cur.add(id);                                              // immediately stage into a free outfit slot so Save edits saves it
+        toast('Outfit staged. It goes into a free slot when you click Save edits.', 'ok');
+      } else {
+        sel.push(id);
+        toast('No free outfit slots: empty or replace one in Your outfit slots.');
+      }
+    } else if (!el.checked) {
+      cur.delete(id);
+      if (place[id]) { clears.delete(place[id]); delete place[id]; }
+    }
     ofSetSel(s.file, who, sel);
     ofSetDraft(s.file, who, [...cur], [...clears], place);
     ofTrim(s.file, who);
