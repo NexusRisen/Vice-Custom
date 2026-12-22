@@ -10145,6 +10145,36 @@ details.vc-npc-mode[open] > summary { margin-bottom: 8px; }
   gap: 14px;
   padding-top: 4px;
 }
+.vc-ah-bundle-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(255, 79, 154, 0.14), rgba(38, 230, 216, 0.10));
+  border: 1px solid rgba(255, 79, 154, 0.38);
+}
+.vc-ah-bundle-bar.is-on {
+  border-color: rgba(56, 232, 218, 0.65);
+  background: linear-gradient(135deg, rgba(38, 230, 216, 0.16), rgba(255, 79, 154, 0.12));
+}
+.vc-ah-bundle-txt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-width: 0;
+  flex: 1 1 300px;
+}
+.vc-ah-bundle-txt strong {
+  font-size: 0.88rem;
+  color: #fff;
+}
+.vc-ah-bundle-txt .vc-ah-staged-sub {
+  flex-basis: 100%;
+}
 .vc-npc-tag.is-pool {
   background: rgba(255, 196, 86, 0.14);
   color: #ffd98a;

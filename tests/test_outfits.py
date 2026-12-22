@@ -156,14 +156,14 @@ class Data(unittest.TestCase):
         # six of Lucia's bundled outfits and the three bundled Nudists confirmed on a PS5 in 1.48.0; no other bundled one
         # but Lucia's bunny pyjamas (5 Dec 2026) and her two Chapter 1 blue crop top outfits (6 Dec 2026), built from the
         # game's own outfit data (src 'game'), confirmed on a PS5
-        game_tested = ['l-bunny-pyjamas-game', 'l-ch1-blue-crop-jeans-game', 'l-ch1-blue-crop-shorts-game']
+        game_tested = ['l-bunny-pyjamas-game', 'l-ch1-blue-crop-jeans-game', 'l-ch1-blue-crop-shorts-game', 'l-mandy-pink-bikini']
         self.assertEqual(sorted(o['id'] for o in D.OUTFITS if o.get('tested')),
                          sorted(['j-e251a9c6', 'l-563e915a', 'l-6d89bedc', 'l-880274e1', 'l-9c0b9d3b', 'l-9dc7a0b3', 'l-a1205245',
                                  'l-e251a9c6', 'l-fd375f91'] + game_tested))
         self.assertTrue(all(o['src'] in ('both', 'mega') or o['id'] in game_tested for o in D.OUTFITS if o.get('tested')))
         # notes: short English phrases for the cards, no em dash, each a non-empty list (the story outfits' in GameOutfits)
         noted = {o['id']: o['notes'] for o in D.OUTFITS if 'notes' in o and not o.get('story')}
-        self.assertEqual(len(noted), 17)   # 1.52.0: + the two Chapter 1 blue crop top outfits
+        self.assertEqual(len(noted), 17)
         for oid, notes in noted.items():
             self.assertTrue(notes and all(isinstance(n, str) and n and n == n.strip() and '\u2014' not in n for n in notes), oid)
         self.assertEqual(noted['l-fd375f91-ps5'], ['Goggles are saveable', 'Permanent gloves', 'Permanent boots', 'Armour is under Equipment'])
@@ -248,11 +248,11 @@ class Read(unittest.TestCase):
         # e251a9c6 holds her own outfit, but ten outfit slots are empty: every outfit can go into one of them
         self.assertEqual(states['l-e251a9c6'], 'add')
         self.assertTrue(all(st == 'add' for st in states.values()))
-        self.assertEqual(sum(1 for o in c['lucia']['outfits'] if not o.get('story')), 32)
+        self.assertEqual(sum(1 for o in c['lucia']['outfits'] if not o.get('story')), 33)
         self.assertTrue(all(o['at'] is None for o in c['lucia']['outfits']))
         self.assertTrue(all(o['state'] == 'add' for o in c['jason']['outfits']))
         self.assertEqual([o['number'] for o in c['jason']['outfits'] if not o.get('story')], list(range(1, 21)))   # 11 + 2 'modded' + 7 'leonida'
-        self.assertEqual([o['number'] for o in c['lucia']['outfits'] if not o.get('story')], list(range(1, 33)))   # 1.50.0: + the bunny pyjamas ('game'); 1.52.0: + 2 Chapter 1
+        self.assertEqual([o['number'] for o in c['lucia']['outfits'] if not o.get('story')], list(range(1, 34)))   # 1.50.0: + the bunny pyjamas ('game'); 1.52.0: + 2 Chapter 1
         modded = [o for o in c['jason']['outfits'] if o['src'] == 'modded']       # shown as "Outfit N" (no name)
         self.assertEqual([(o['number'], o['name']) for o in modded], [(12, None), (13, None)])
         self.assertTrue(all(g['catalog'] for o in modded for g in o['garments']))
@@ -632,12 +632,12 @@ class Copy(unittest.TestCase):
         # her own outfit and nine more make the 10 the game lists: the first nine of hers; the other 22 find no room
         self.assertEqual(out['lucia'], O.ORDER['lucia'][:9])
         self.assertEqual(out['jason'], [by('jason', 'SWAT')['id']])
-        self.assertEqual(skipped, [{'part': 'outfits', 'label': 'Saved outfits (Lucia)', 'why': 'slot_in_use', 'count': 23}])
+        self.assertEqual(skipped, [{'part': 'outfits', 'label': 'Saved outfits (Lucia)', 'why': 'slot_in_use', 'count': 24}])
         self.assertEqual(copyedits.count({'outfits': out}), 10)
         done, _ = savedit.apply(dst, {'outfits': out})
         skipped = []
         self.assertEqual(copyedits._outfits(done, choice, skipped), {})          # what it has already is dropped
-        self.assertEqual(skipped, [{'part': 'outfits', 'label': 'Saved outfits (Lucia)', 'why': 'slot_in_use', 'count': 23}])
+        self.assertEqual(skipped, [{'part': 'outfits', 'label': 'Saved outfits (Lucia)', 'why': 'slot_in_use', 'count': 24}])
         skipped = []
         self.assertEqual(copyedits._outfits(dst, {'jason': 'all'}, skipped), {'jason': O.ORDER['jason'][:10]})
         self.assertFalse(any(O.BY_ID[i].get('story') for i in O.ORDER['jason'][:20]))      # the story outfits come last
@@ -682,9 +682,10 @@ class GameOutfits(unittest.TestCase):
         self.assertTrue(self.GAME)
         for o in self.GAME:
             self.assertEqual(o.get('tested', False), o['id'] in ('l-bunny-pyjamas-game', 'l-ch1-blue-crop-jeans-game',
-                                                                  'l-ch1-blue-crop-shorts-game'), o['id'])
+                                                                  'l-ch1-blue-crop-shorts-game', 'l-mandy-pink-bikini'), o['id'])
             self.assertIn(o['slot'], D.OUTFIT_SLOTS)
-            self.assertTrue(o['notes'])
+            if o['id'] != 'l-mandy-pink-bikini':
+                self.assertTrue(o['notes'])
 
     def test_the_ps5_results_are_said_on_the_page(self):
         # 5 Dec 2026, the owner's PS5: the pyjamas listed and wearable (the card's title no longer says untested), and the

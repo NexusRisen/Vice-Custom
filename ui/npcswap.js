@@ -631,6 +631,24 @@
       'aeffa9b4': 'Belly Bar Only #1',
     },
   };
+  const AH_BUNDLES = {
+    mandy_pink_bikini: {
+      who: 'lucia',
+      name: 'Mandy’s Pink & White Leopard Bikini + Fluffy Slippers',
+      credit: 'Xbox Verified · by Boyley1996',
+      pieces: [
+        {part: 'piece', hash: '662d9bf7', slot: '3edc3c10', anyway: true, label: 'Mandy’s Pink & White Leopard Bra'},
+        {part: 'piece', hash: '191c995c', slot: '75eb6957', anyway: true, label: 'Mandy’s Pink & White Leopard G-String'},
+        {part: 'piece', hash: '9690a6d0', slot: '85fc2386', anyway: true, label: 'Mandy’s Pink Fluffy Slippers'},
+        {part: 'piece', hash: '809a989f', state: '4b2b0cc9', anyway: true, label: 'Body Piercings (Studs + Rings + Dangly Belly Bar)'},
+      ],
+    },
+  };
+  const ahBundleActive = (draft, who, id) => {
+    const b = AH_BUNDLES[id];
+    const cur = Array.isArray(draft?.[who]?.custom) ? draft[who].custom : [];
+    return !!(b && b.pieces.every(p => cur.some(c => c.hash === p.hash)));
+  };
   const AH_QUICK_TESTED = [
     {who: 'lucia', label: 'Body Piercings (Studs + Rings + Belly Bar)', hash: '809A989F 4B2B0CC9', part: 'piece', slot: ''},
     {who: 'lucia', label: 'Mandy’s Leopard Bra', hash: '662D9BF7', part: 'piece', slot: '3edc3c10'},
@@ -738,8 +756,17 @@
     }
 
     const quickChips = AH_QUICK_TESTED.filter(q => q.who === who);
+    const mandyPinkOn = who === 'lucia' && ahBundleActive(charLooksDraft, 'lucia', 'mandy_pink_bikini');
     const quickHtml = quickChips.length ? `<div class="vc-ah-quick">
-      <span class="vc-cl-parts-lbl">Xbox-verified quick picks (${whoName}):</span>
+      <div class="vc-ah-bundle-bar">
+        <div class="vc-ah-bundle-txt">
+          <strong>Mandy’s Pink &amp; White Leopard Bikini + Fluffy Slippers + Piercings</strong>
+          <span class="vc-npc-tag is-proven">Xbox Verified · by Boyley1996</span>
+          <span class="vc-ah-staged-sub">Bra (<code>662D9BF7</code>) · G-String (<code>191C995C</code>) · Pink Slippers (<code>9690A6D0</code>) · Piercings (<code>809A989F</code> / <code>4B2B0CC9</code>)</span>
+        </div>
+        <button type="button" class="btn small${mandyPinkOn ? ' quiet' : ' primary'}" data-act="npc-ah-bundle" data-who="lucia" data-bundle="mandy_pink_bikini">${mandyPinkOn ? 'Remove Bundle ✓' : 'Apply Full Outfit (4 pieces)'}</button>
+      </div>
+      <span class="vc-cl-parts-lbl">Or pick individual Xbox-verified pieces (${whoName}):</span>
       <div class="vc-cl-dress-chips">
         ${quickChips.map(q => `<button type="button" class="chip-btn is-sm" data-act="npc-ah-quick" data-who="${who}" data-hash="${esc(q.hash)}" data-part="${q.part}" data-slot="${q.slot}">${esc(q.label)}</button>`).join('')}
       </div>
@@ -1248,11 +1275,24 @@
       <p>Swaps <strong>Face, Hair &amp; matched Body skin</strong> (female <code>fr1</code> NPCs on Lucia, male <code>mr1</code> NPCs on Jason) — plus full NPC <strong>Clothes</strong> on looks with verified draw caches. You can edit <strong>both Lucia and Jason</strong> on the same save and stack <strong>Body Sliders</strong> or <strong>Custom Hashes</strong> on top. <strong>In-game tip:</strong> if you swapped Lucia, load the save as Jason and switch to Lucia (or load a second time if it doesn’t appear immediately).</p>
     </details>`;
 
+    const mandyPinkBanner = who === 'lucia' ? (() => {
+      const on = ahBundleActive(charLooksDraft, 'lucia', 'mandy_pink_bikini');
+      return `<div class="vc-ah-bundle-bar vc-cl-featured-outfit${on ? ' is-on' : ''}">
+        <div class="vc-ah-bundle-txt">
+          <strong>Mandy’s Pink &amp; White Leopard Bikini, Pink Fluffy Slippers &amp; Body Piercings</strong>
+          <span class="vc-npc-tag is-proven">Xbox Verified · by Boyley1996</span>
+          <span class="vc-ah-staged-sub">Wearable directly on Lucia or any female NPC look (uses bundled draw cache). Tip: remove current clothes first in-game or via Saved Outfits for the cleanest look.</span>
+        </div>
+        <button type="button" class="btn small${on ? ' quiet' : ' primary'}" data-act="npc-ah-bundle" data-who="lucia" data-bundle="mandy_pink_bikini">${on ? 'Staged ✓ (Click to Remove)' : 'Wear on Lucia (4 pieces)'}</button>
+      </div>`;
+    })() : '';
+
     const tabBodyHtml = subTab === 'sliders'
       ? renderSlidersSection({charLooks, charLooksDraft, who, whoName})
       : subTab === 'hashes'
         ? renderCustomHashSection({charLooksDraft, who, whoName, ic})
         : `${stagedBar}
+          ${mandyPinkBanner}
           <section class="vc-cl-panel vc-npc-catalog">
             <div class="vc-npc-toolbar vc-cl-toolbar-clean">
               <div class="vc-cl-toolbar-row">
@@ -1301,6 +1341,7 @@
 
   window.VCNpcSwap = {
     state,
+    AH_BUNDLES,
     sexOf,
     joaat,
     signed32,

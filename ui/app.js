@@ -10255,7 +10255,8 @@
   const OF_VARIANT = {hood_up: '(hood up)', hood_down: '(hood down)', hi_vis_vest: '(hi-vis vest)', flight_attendant: '(flight attendant)',
     yellow_hi_vis: '(yellow hi-vis)', cream_suit: '(cream suit)', bandana: '(bandana)', chapter_2_jacket: '(Chapter 2 jacket)',
     cap_vest_jeans: '(cap, vest, jeans)', blacked_out: '(blacked-out biker)', hospital_gown: '(hospital gown)',
-    waitress: '(waitress)', bunny_pyjamas: '(bunny pyjamas)', blue_crop_jeans: '(blue crop top, jeans)', blue_crop_shorts: '(blue crop top, shorts)'};
+    waitress: '(waitress)', bunny_pyjamas: '(bunny pyjamas)', blue_crop_jeans: '(blue crop top, jeans)', blue_crop_shorts: '(blue crop top, shorts)',
+    mandy_pink_bikini: '(Mandy’s Pink Leopard Bikini & Slippers · Boyley1996)'};
   const OF_DISCORD = 'https://discord.gg/vicecustom';   // the Save Garage Discord (README), whose outfit showcase shows every outfit
   const ofLimit = file => ofData(file)?.limit || 10;   // the most saved outfits the game lists a character
   const ofData = file => { const R = S.items[file]; return R && !R.failed ? R.outfits || null : null; };
@@ -23654,6 +23655,43 @@
         ah.r = null; ah.text = ''; ah.anyway = false; ah.state = '';
         wdRender(true);
         toast(`Staged 0x${entry.hash.toUpperCase()}${st ? ` (version 0x${st.toUpperCase()})` : ''} for ${who === 'jason' ? 'Jason' : 'Lucia'}.`, 'ok');
+        return;
+      }
+      if (a === 'npc-ah-bundle') {
+        const who = (b.dataset.who || NS.state.lookWho) === 'jason' ? 'jason' : 'lucia';
+        const bid = b.dataset.bundle || '';
+        const bundle = NS.AH_BUNDLES?.[bid];
+        if (!bundle || bundle.who !== who) return;
+        d.charLooks ||= {};
+        d.charLooks[who] ||= {};
+        const cur = Array.isArray(d.charLooks[who].custom) ? [...d.charLooks[who].custom] : [];
+        const bHashes = new Set(bundle.pieces.map(p => p.hash));
+        const allOn = bundle.pieces.every(p => cur.some(c => c.hash === p.hash));
+        if (allOn) {
+          const next = cur.filter(c => !bHashes.has(c.hash));
+          if (next.length) d.charLooks[who].custom = next;
+          else delete d.charLooks[who].custom;
+          if (!clHas(d.charLooks[who])) delete d.charLooks[who];
+          if (!clCount(d.charLooks)) delete d.charLooks;
+          wdRender(true);
+          toast(`Removed ${bundle.name}.`, 'info');
+        } else {
+          const next = cur.filter(c => !bHashes.has(c.hash));
+          for (const p of bundle.pieces) {
+            if (next.length >= 32) break;
+            next.push({
+              part: p.part,
+              hash: p.hash,
+              ...(p.slot ? {slot: p.slot} : {}),
+              ...(p.state ? {state: p.state} : {}),
+              ...(p.anyway ? {anyway: true} : {}),
+            });
+            NS.state.ahNames[p.hash] = {hash: p.hash, name: p.label, cache: true};
+          }
+          d.charLooks[who].custom = next;
+          wdRender(true);
+          toast(`Staged ${bundle.name} (${bundle.pieces.length} Xbox-verified pieces by Boyley1996). Click Save edits to apply!`, 'ok');
+        }
         return;
       }
       if (a === 'npc-ah-remove') {
