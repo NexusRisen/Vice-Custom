@@ -23683,12 +23683,18 @@
               part: p.part,
               hash: p.hash,
               ...(p.slot ? {slot: p.slot} : {}),
+              ...(Array.isArray(p.stripSlots) && p.stripSlots.length ? {stripSlots: [...p.stripSlots]} : {}),
               ...(p.state ? {state: p.state} : {}),
               ...(p.anyway ? {anyway: true} : {}),
             });
             NS.state.ahNames[p.hash] = {hash: p.hash, name: p.label, cache: true};
           }
           d.charLooks[who].custom = next;
+          // Clear any conflicting npcDress preset for this character so it doesn't overwrite the bundle
+          if (d.npcDress?.[who]) {
+            delete d.npcDress[who];
+            if (!ndCount(d.npcDress)) delete d.npcDress;
+          }
           wdRender(true);
           toast(`Staged ${bundle.name} (${bundle.pieces.length} Xbox-verified pieces by Boyley1996). Click Save edits to apply!`, 'ok');
         }

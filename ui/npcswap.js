@@ -637,9 +637,9 @@
       name: 'Mandy’s Pink & White Leopard Bikini + Fluffy Slippers',
       credit: 'Xbox Verified · by Boyley1996',
       pieces: [
-        {part: 'piece', hash: '662d9bf7', slot: '3edc3c10', anyway: true, label: 'Mandy’s Pink & White Leopard Bra'},
-        {part: 'piece', hash: '191c995c', slot: '75eb6957', anyway: true, label: 'Mandy’s Pink & White Leopard G-String'},
-        {part: 'piece', hash: '9690a6d0', slot: '85fc2386', anyway: true, label: 'Mandy’s Pink Fluffy Slippers'},
+        {part: 'piece', hash: '662d9bf7', slot: '3edc3c10', stripSlots: ['025dd593', 'f3c4b861', '022bd537', '106d71ba', '2d09b655'], anyway: true, label: 'Mandy’s Pink & White Leopard Bra'},
+        {part: 'piece', hash: '191c995c', slot: '75eb6957', stripSlots: ['7b3af719', '2d09b655'], anyway: true, label: 'Mandy’s Pink & White Leopard G-String'},
+        {part: 'piece', hash: '9690a6d0', slot: '85fc2386', stripSlots: ['74b680fb'], anyway: true, label: 'Mandy’s Pink Fluffy Slippers'},
         {part: 'piece', hash: '809a989f', state: '4b2b0cc9', anyway: true, label: 'Body Piercings (Studs + Rings + Dangly Belly Bar)'},
       ],
     },
@@ -1281,7 +1281,7 @@
         <div class="vc-ah-bundle-txt">
           <strong>Mandy’s Pink &amp; White Leopard Bikini, Pink Fluffy Slippers &amp; Body Piercings</strong>
           <span class="vc-npc-tag is-proven">Xbox Verified · by Boyley1996</span>
-          <span class="vc-ah-staged-sub">Wearable directly on Lucia or any female NPC look (uses bundled draw cache). Tip: remove current clothes first in-game or via Saved Outfits for the cleanest look.</span>
+          <span class="vc-ah-staged-sub">Wearable directly on Lucia or any female NPC look (uses bundled draw cache and automatically removes outer tops, bottoms &amp; socks so it shows cleanly).</span>
         </div>
         <button type="button" class="btn small${on ? ' quiet' : ' primary'}" data-act="npc-ah-bundle" data-who="lucia" data-bundle="mandy_pink_bikini">${on ? 'Staged ✓ (Click to Remove)' : 'Wear on Lucia (4 pieces)'}</button>
       </div>`;

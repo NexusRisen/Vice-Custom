@@ -91,6 +91,56 @@ class TestBoyley1996Addon(unittest.TestCase):
         self.assertIn('662d9bf7', hashes)
         self.assertIn('8824ce5a', hashes)
 
+    def test_mandy_pink_bikini_strips_outer_clothes_and_keeps_look_pieces(self):
+        # Lucia wearing a catalogue top (4653283c Slim Fit Tank), pants (f612b169 Jeans), bra, shoes, and her head kit
+        bundle = [
+            {'part': 'piece', 'hash': '662d9bf7', 'slot': '3edc3c10',
+             'stripSlots': ['025dd593', 'f3c4b861', '022bd537', '106d71ba', '2d09b655'], 'anyway': True},
+            {'part': 'piece', 'hash': '191c995c', 'slot': '75eb6957',
+             'stripSlots': ['7b3af719', '2d09b655'], 'anyway': True},
+            {'part': 'piece', 'hash': '9690a6d0', 'slot': '85fc2386',
+             'stripSlots': ['74b680fb'], 'anyway': True},
+            {'part': 'piece', 'hash': '809a989f', 'state': '4b2b0cc9', 'anyway': True},
+        ]
+        ents = charlookshash.entries('lucia', bundle)
+        self.assertEqual(len(ents), 4)
+        # Find a real Lucia top, jeans, and an NPC top from ALL_CACHE
+        import items
+        l_code = items.WHO_CODE['lucia']
+        l_top = '%08x' % next(k for k, v in items.ITEMS.items() if v.get('s') == '025dd593' and l_code in (v.get('c') or ''))
+        l_pants = '%08x' % next(k for k, v in items.ITEMS.items() if v.get('s') == '7b3af719' and l_code in (v.get('c') or ''))
+        mandy_head = '9b098d4e'
+        worn_before = [(mandy_head, '44e21c90'), (l_top, '44e21c90'), (l_pants, '44e21c90')]
+        worn_after = charlookshash.worn('lucia', worn_before, ents, {})
+        kits_after = {k: s for k, s in worn_after}
+        self.assertIn(mandy_head, kits_after)
+        self.assertNotIn(l_top, kits_after)
+        self.assertNotIn(l_pants, kits_after)
+        self.assertEqual(kits_after['662d9bf7'], '44e21c90')
+        self.assertEqual(kits_after['191c995c'], '44e21c90')
+        self.assertEqual(kits_after['9690a6d0'], '44e21c90')
+        self.assertEqual(kits_after['809a989f'], '4b2b0cc9')
+
+    def test_custom_extras_does_not_skip_cache_on_sparse_zone(self):
+        # Simulate a save whose zone 12..21 has an EMPTY_ENTRY before a non-empty user entry
+        user_entry = b'{"$0x65121749":{"$data":"0x12345678"}}'
+        entries = [charlooks.EMPTY_ENTRY] * charlooks.CACHE_N
+        entries[13] = user_entry
+        ents = charlookshash.entries('lucia', [
+            {'part': 'piece', 'hash': '662d9bf7', 'slot': '3edc3c10', 'anyway': True},
+            {'part': 'piece', 'hash': '191c995c', 'slot': '75eb6957', 'anyway': True},
+            {'part': 'piece', 'hash': '9690a6d0', 'slot': '85fc2386', 'anyway': True},
+            {'part': 'piece', 'hash': '809a989f', 'state': '4b2b0cc9', 'anyway': True},
+        ])
+        choice = ('custom', ents, None, None, None, {})
+        st = {'kits': ((0, 10), []), 'cache': ((20, 30), entries), 'ptr': {}}
+        _, info = charlooks.custom_extras(b'', 'lucia', choice, st)
+        self.assertNotIn('cacheSkipped', info)
+        self.assertIn('cache', info)
+        self.assertIn(user_entry, info['cache'])
+        for hx in ('662d9bf7', '191c995c', '9690a6d0', '809a989f'):
+            self.assertIn(charlooks.ALL_CACHE[hx], info['cache'])
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -475,10 +475,12 @@ def apply(b, edits):
                     raise SaveError('outfit_slot_twice')
         b, xlog = _step('outfitEditor', outfiteditor.apply, b, edits['outfitEditor'])
         log += xlog
+    mandy_pink_added = False
     if saved_outfits:                                # saved outfits from two finished saves into empty outfit slots (experimental);
         import outfits                               # after the Wardrobe items, so it adds only the garments still missing
         b, olog = _step('outfits', outfits.apply, b, saved_outfits)
         log += olog
+        mandy_pink_added = any('l-mandy-pink-bikini' in (e.get('outfits') or ()) for e in olog)
     if edits.get('clearTrunkOutfits'):               # Save Garage #645/#643: clear stuck vehicle trunk outfit slots (0xe20d2759)
         import outfits
         val = edits['clearTrunkOutfits']
@@ -513,13 +515,61 @@ def apply(b, edits):
         import tattoos                               # the kit in the look records together, after the hair
         b, tlog = _step('tattoos', tattoos.apply, b, edits['tattoos'])
         log += tlog
+    cl_deferred_custom = None
     if edits.get('charLooks'):                       # Character looks / NPC Swap (charlooks.py): another character's
         import charlooks                             # face, hair, body, worn outfit & render cache in PlayerAppearance
-        b, cllog = _step('charLooks', charlooks.apply, b, edits['charLooks'])
-        log += cllog
+        cl_req = edits['charLooks']
+        if edits.get('npcDress') and isinstance(cl_req, dict) and any(
+                isinstance(cl_req.get(w), dict) and 'custom' in cl_req[w] for w in ('lucia', 'jason')):
+            # Run preset/sliders first, then npcDress, then custom hashes so npcDress never wipes custom pieces
+            cl_first = {k: v for k, v in cl_req.items() if k not in ('lucia', 'jason')}
+            cl_second = {'experimental': True}
+            for w in ('lucia', 'jason'):
+                cw = cl_req.get(w)
+                if not isinstance(cw, dict):
+                    if w in cl_req:
+                        cl_first[w] = cw
+                    continue
+                if 'custom' in cw:
+                    cl_second[w] = {k: v for k, v in cw.items() if k in ('custom', 'hashes')}
+                    rest = {k: v for k, v in cw.items() if k != 'custom' and (k != 'hashes' or 'preset' in cw)}
+                    if rest:
+                        cl_first[w] = rest
+                else:
+                    cl_first[w] = cw
+            if any(w in cl_first for w in ('lucia', 'jason')):
+                b, cllog = _step('charLooks', charlooks.apply, b, cl_first)
+                log += cllog
+            cl_deferred_custom = cl_second
+        else:
+            b, cllog = _step('charLooks', charlooks.apply, b, cl_req)
+            log += cllog
     if edits.get('npcDress'):                        # Dress an NPC look directly in worn outfit 9d26590d (npcdress.py)
         b, dlog = _step('npcDress', npcdress.apply, b, edits['npcDress'])
         log += dlog
+    if cl_deferred_custom is not None:
+        import charlooks
+        b, cllog2 = _step('charLooks', charlooks.apply, b, cl_deferred_custom)
+        log += cllog2
+    if mandy_pink_added and not (isinstance(edits.get('charLooks'), dict)
+                                 and isinstance(edits['charLooks'].get('lucia'), dict)
+                                 and edits['charLooks']['lucia'].get('custom')):
+        # l-mandy-pink-bikini uses 4 non-catalogue NPC pieces that require worn-record + $0xcabbe057 draw cache entries
+        import charlooks
+        _mandy_pink_custom = {'experimental': True, 'lucia': {'custom': [
+            {'part': 'piece', 'hash': '662d9bf7', 'slot': '3edc3c10',
+             'stripSlots': ['025dd593', 'f3c4b861', '022bd537', '106d71ba', '2d09b655'], 'anyway': True},
+            {'part': 'piece', 'hash': '191c995c', 'slot': '75eb6957',
+             'stripSlots': ['7b3af719', '2d09b655'], 'anyway': True},
+            {'part': 'piece', 'hash': '9690a6d0', 'slot': '85fc2386',
+             'stripSlots': ['74b680fb'], 'anyway': True},
+            {'part': 'piece', 'hash': '809a989f', 'state': '4b2b0cc9', 'anyway': True},
+        ]}}
+        try:
+            b, mplog = charlooks.apply(b, _mandy_pink_custom)
+            log += mplog
+        except Exception:
+            pass
     if edits.get('npcWear'):                         # Wear curated NPC garments now with their render-cache entry
         import npcwear                               # (npcwear.py, experimental): after npcDress
         b, wlog = _step('npcWear', npcwear.apply, b, edits['npcWear'])

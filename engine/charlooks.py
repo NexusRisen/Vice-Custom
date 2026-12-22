@@ -2201,8 +2201,13 @@ def custom_extras(t, who, choice, st):
             why = 'short' if len(entries) < CACHE_N else None
             if not why:
                 got = cache_for(blank, drawn, who, None)
-                if not any(k in ALL_CACHE for k in ours):
-                    if cache_for(got, [x for x in new if x[0] not in ALL_CACHE], who) != entries:
+                if len(got) < CACHE_N:
+                    why = 'layout'
+                elif not any(k in ALL_CACHE for k in ours):
+                    # Ensure every non-empty, non-ALL_CACHE entry from the original save is still preserved
+                    orig_user = [e for e in blank if _kitid(e) != '00000000' and _kitid(e) not in ALL_CACHE]
+                    got_set = set(got)
+                    if any(e not in got_set for e in orig_user):
                         why = 'layout'
             if why:
                 if any(k in ALL_CACHE for k, _ in drawn):

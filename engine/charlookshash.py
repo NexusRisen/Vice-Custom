@@ -445,12 +445,18 @@ def entries(who, xs):
         raise fl.FeatureError('bad_request', who)
     out, once = [], set()
     for x in xs:
-        if not isinstance(x, dict) or set(x) - {'part', 'hash', 'slot', 'anyway', 'state'} or x.get('part') not in WHO_PARTS[who]:
+        if not isinstance(x, dict) or set(x) - {'part', 'hash', 'slot', 'anyway', 'state', 'stripSlots'} or x.get('part') not in WHO_PARTS[who]:
             raise fl.FeatureError('bad_request', who)
         if 'anyway' in x and not isinstance(x['anyway'], bool):
             raise fl.FeatureError('bad_request', who)
         if 'slot' in x and (x['part'] != 'piece' or not isinstance(x['slot'], str) or x['slot'] not in SLOTS):
             raise fl.FeatureError('bad_request', who)
+        strip_slots = None
+        if 'stripSlots' in x:
+            raw_ss = x['stripSlots']
+            if x['part'] != 'piece' or not isinstance(raw_ss, list) or not all(isinstance(s, str) and s in SLOTS for s in raw_ss):
+                raise fl.FeatureError('bad_request', who)
+            strip_slots = tuple(dict.fromkeys(raw_ss))
         got = parse(x.get('hash'))
         if not got:
             raise fl.FeatureError('hash_bad', str(x.get('hash'))[:40])
@@ -473,7 +479,8 @@ def entries(who, xs):
         if key in once or kit in {e['kit'] for e in out}:
             raise fl.FeatureError('bad_request', who)
         once.add(key)
-        out.append({'part': part, 'kit': kit, 'slot': slot, 'anyway': v == 'unknown', 'known': v == 'ok', 'state': state})
+        out.append({'part': part, 'kit': kit, 'slot': slot, 'anyway': v == 'unknown', 'known': v == 'ok', 'state': state,
+                    **({'stripSlots': strip_slots} if strip_slots else {})})
     return out
 
 
@@ -535,14 +542,26 @@ def _put(who, kits, e, hashes, worn=False):
         return kits[:at] + [(kit, e.get('state') or L.BASE)] + kits[at:]
     if part == 'piece':
         code = items.WHO_CODE[who]
+        strip = set(e.get('stripSlots') or ())
+        if e['slot']:
+            strip.add(e['slot'])
 
         def taken(k):
-            if k == kit:
+            if k == kit or not strip:
                 return False
             if k in hashes and hashes[k][0] == 'piece':
-                return e['slot'] is not None and hashes[k][1] == e['slot']
+                return hashes[k][1] in strip
             x = items.ITEMS.get(int(k, 16)) if HEX8.match(k or '') else None
-            return bool(e['slot'] and x and x.get('s') == e['slot'] and code in (x.get('c') or ''))
+            if x and x.get('s') in strip and code in (x.get('c') or ''):
+                return True
+            if k in L.ALL_CACHE:
+                w = where_of(k)
+                if w and w.get('part') == 'piece':
+                    if w.get('slot') in strip:
+                        return True
+                    if '2d09b655' in strip and w.get('label') in ('dress', 'fullbody', 'costume'):
+                        return True
+            return False
         gone = [i for i, (k, _) in enumerate(kits) if taken(k)]
     else:
         gone = [i for i, (k, _) in enumerate(kits) if k != kit and fits(who, k, part, hashes)]
