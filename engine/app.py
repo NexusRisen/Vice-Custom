@@ -82,7 +82,7 @@ elif os.name == 'nt':
     GT_DIR = Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
 else:
     GT_DIR = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'garlic-transfer'
-VERSION = '1.1.83'
+VERSION = '1.1.84'
 PORT = int(os.environ.get('SAVEGARAGE_PORT', '7283'))          # 7283 spells SAVE on a phone keypad
 # The UI listens on this computer only unless SAVEGARAGE_HOST says otherwise. SAVEGARAGE_ALLOW lists the client
 # networks that may use the UI and API (default: this computer). The Host and Origin checks below also accept
@@ -2054,6 +2054,12 @@ def slot_items(slot):
         except Exception as e:
             out['eyeColour'] = None
             out['errors']['eyeColour'] = repr(e)[:200]
+        try:                                    # Jason's custom-colour fursuit (fursuit.py, Save Garage 1.68.0)
+            import fursuit
+            out['fursuit'] = fursuit.read(b)
+        except Exception as e:
+            out['fursuit'] = None
+            out['errors']['fursuit'] = repr(e)[:200]
         return out
     return cached(('items', slot['file']), build)
 
@@ -2949,6 +2955,10 @@ def patch_edits(body):
         if not isinstance(body['eyeColour'], dict):
             raise ValueError('eyeColour must be an object')
         edits['eyeColour'] = body['eyeColour']
+    if body.get('fursuit'):                     # Jason's custom-colour fursuit (fursuit.py, experimental)
+        if not isinstance(body['fursuit'], dict):
+            raise ValueError('fursuit must be an object')
+        edits['fursuit'] = body['fursuit']
     if body.get('garage'):                      # the Garage section's cars and properties (garage.py)
         if not isinstance(body['garage'], dict):
             raise ValueError('garage must be an object')

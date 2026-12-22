@@ -384,6 +384,24 @@ def _step(part, fn, *args, **kw):
         raise _bad(part, e) from e
 
 
+# 1.68.0 (GitHub #681 extended): a look edit the save's own records cannot take must NOT sink the other edits
+# bundled in the same save. Each experimental look step is deferred: kept out, the rest saved, the skip noted;
+# if it was the only edit, its reason is surfaced. Request-shape / wrong-pick errors still raise.
+_LOOK_DEFERRABLE = frozenset({'verify_failed', 'looks_layout', 'no_cache_room', 'no_eye_kit', 'bad_state', 'no_active_outfit'})
+_LOOK_NOTE = {'charLooks': ('charlooks', 'The character look'), 'npcDress': ('npcdress', 'The clothes worn over the NPC look'),
+              'npcWear': ('npcwear', 'The NPC garment'), 'fursuit': ('fursuit', 'Jason’s fursuit'), 'eyeColour': ('eyecolour', 'Eye colour')}
+
+
+def _look_defer(part, fn, b, edit, deferred):
+    try:
+        return _step(part, fn, b, edit)
+    except money.SaveError as e:
+        if str(e) in _LOOK_DEFERRABLE:
+            deferred.append((part, e))
+            return b, []
+        raise
+
+
 # ---------------------------------------------------------------- whole-file
 def apply(b, edits):
     """edits: {'money': [...], 'ammo': [...], 'stats': [...], 'guns': {...}, 'items': {...}, 'consumables': {...},
@@ -515,6 +533,7 @@ def apply(b, edits):
         import tattoos                               # the kit in the look records together, after the hair
         b, tlog = _step('tattoos', tattoos.apply, b, edits['tattoos'])
         log += tlog
+    deferred = []                                    # 1.68.0 (#681 extended): experimental look edits this save cannot take
     cl_deferred_custom = None
     if edits.get('charLooks'):                       # Character looks / NPC Swap (charlooks.py): another character's
         import charlooks                             # face, hair, body, worn outfit & render cache in PlayerAppearance
@@ -538,18 +557,18 @@ def apply(b, edits):
                 else:
                     cl_first[w] = cw
             if any(w in cl_first for w in ('lucia', 'jason')):
-                b, cllog = _step('charLooks', charlooks.apply, b, cl_first)
+                b, cllog = _look_defer('charLooks', charlooks.apply, b, cl_first, deferred)
                 log += cllog
             cl_deferred_custom = cl_second
         else:
-            b, cllog = _step('charLooks', charlooks.apply, b, cl_req)
+            b, cllog = _look_defer('charLooks', charlooks.apply, b, cl_req, deferred)
             log += cllog
     if edits.get('npcDress'):                        # Dress an NPC look directly in worn outfit 9d26590d (npcdress.py)
-        b, dlog = _step('npcDress', npcdress.apply, b, edits['npcDress'])
+        b, dlog = _look_defer('npcDress', npcdress.apply, b, edits['npcDress'], deferred)
         log += dlog
     if cl_deferred_custom is not None:
         import charlooks
-        b, cllog2 = _step('charLooks', charlooks.apply, b, cl_deferred_custom)
+        b, cllog2 = _look_defer('charLooks', charlooks.apply, b, cl_deferred_custom, deferred)
         log += cllog2
     if mandy_pink_added and not (isinstance(edits.get('charLooks'), dict)
                                  and isinstance(edits['charLooks'].get('lucia'), dict)
@@ -572,11 +591,15 @@ def apply(b, edits):
             pass
     if edits.get('npcWear'):                         # Wear curated NPC garments now with their render-cache entry
         import npcwear                               # (npcwear.py, experimental): after npcDress
-        b, wlog = _step('npcWear', npcwear.apply, b, edits['npcWear'])
+        b, wlog = _look_defer('npcWear', npcwear.apply, b, edits['npcWear'], deferred)
         log += wlog
+    if edits.get('fursuit'):                         # Jason's custom-colour fursuit (fursuit.py, Save Garage 1.68.0)
+        import fursuit
+        b, flog = _look_defer('fursuit', fursuit.apply, b, edits['fursuit'], deferred)
+        log += flog
     if edits.get('eyeColour'):                       # Swap worn eye kit in head-set look records with render-cache
         import eyecolour                             # entry (eyecolour.py, experimental): holes-only
-        b, elog = _step('eyeColour', eyecolour.apply, b, edits['eyeColour'])
+        b, elog = _look_defer('eyeColour', eyecolour.apply, b, edits['eyeColour'], deferred)
         log += elog
     comp = edits.get('completion') or {}
     if comp:
@@ -655,6 +678,16 @@ def apply(b, edits):
                         'skippedPicks': names})
     if not edits.get('raw'):                         # Save data edits change values by hand: the owner's own choice
         guns.check_kept(held, guns.held_weapons(b), strict=False)
+    if deferred:                                     # 1.68.0 (GitHub #681 extended): look edits this save could not take
+        if log:
+            for part, exc in deferred:
+                feat, noun = _LOOK_NOTE[part]
+                log.append({'what': part, 'feature': feat, 'step': feat, 'skipped': True, 'skippedPicks': [noun.lower()],
+                            'label': '%s was not applied to this save (%s), so your other edits were saved without it. '
+                                     'It is experimental and does not fit every save (often after an NPC swap).'
+                                     % (noun, str(exc))})
+        else:
+            raise deferred[0][1]
     return b, log
 
 

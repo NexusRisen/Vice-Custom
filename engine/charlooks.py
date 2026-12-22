@@ -982,6 +982,27 @@ def _presets():
     _trailer_mud_pale['worn'] = worn_of(_trailer_mud_pale)
     _trailer_mud_pale['faceOnly'] = face_only(_trailer_mud_pale)
     out[('lucia', 'mud_park_trailer_pale')] = _trailer_mud_pale
+    _sable = {
+        'id': 'redneck17b',
+        'model': '0x5d4c75e3a4f64366',
+        'who': 'lucia',
+        'fit': 'fr1',
+        'name': 'Sable (Redneck Pool)',
+        'about': 'Community "Sable" Redneck Pool look (1.68.0): face and body kits with white hair; supports face+body apply while keeping your own hair.',
+        'src': 'gen',
+        'gen': True,
+        'kind': 'cast',
+        'outfits': 20,
+        'face': [['9aafe86d', BASE], ['9a20772d', BASE], ['adb206b7', BASE], ['85b3e49b', BASE], ['da4d2c04', BASE],
+                 ['ed030e9a', BASE], ['69967828', BASE]],
+        'hair': [['d0ca3df5', BASE], ['2610cc2d', BASE], ['b729b424', BASE]],
+        'body': [['806b7d17', BASE], ['2d338191', BASE], ['b98321b7', BASE], ['53f9a174', BASE], ['1d7862a3', BASE],
+                 ['f4c409ac', BASE], ['10ab62cb', BASE], ['e619434a', BASE], ['0a287f71', BASE], ['e50b1137', BASE]],
+        'outfit': [],
+    }
+    _sable['worn'] = worn_of(_sable)
+    _sable['faceOnly'] = face_only(_sable)
+    out[('lucia', 'redneck17b')] = _sable
     gen = {(p['who'], p['id']): p for p in _npc()}
     for key, nk in RECIPE.items():                         # a confirmed recipe's look over the generated one (1.60.0)
         g, rg = gen.get(key), RECIPE_GROUPS[key]

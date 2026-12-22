@@ -4418,15 +4418,20 @@ def _choice(choice):
         raise fl.FeatureError('bad_request')
     condition = []
     for x in cond_raw:
-        if not isinstance(x, dict) or 'key' not in x or set(x) - {'key', 'repair', 'refuel', 'clean'}:
+        if not isinstance(x, dict) or 'key' not in x or set(x) - {'key', 'repair', 'refuel', 'clean', 'fuel'}:
             raise fl.FeatureError('bad_request')
+        cfuel = x.get('fuel')
+        if cfuel is not None:
+            if isinstance(cfuel, bool) or not isinstance(cfuel, (int, float)) or not 0.0 <= cfuel <= 1.0:
+                raise fl.FeatureError('bad_request')
+            cfuel = float(cfuel)
         kh = _hexid(x['key'], 'bad_request')
         if not kh or any(c['key'] == kh for c in condition):
             raise fl.FeatureError('bad_request')
         want = {k: bool(x.get(k, False)) for k in ('repair', 'refuel', 'clean')}
-        if any(not isinstance(x.get(k, False), bool) for k in ('repair', 'refuel', 'clean')) or not any(want.values()):
+        if any(not isinstance(x.get(k, False), bool) for k in ('repair', 'refuel', 'clean')) or (not any(want.values()) and cfuel is None):
             raise fl.FeatureError('bad_request')
-        condition.append(dict(want, key=kh))
+        condition.append(dict(want, key=kh, fuel=cfuel))
     # radios: per-car LastRadioStations (V_RADIO) edits: [{'guid': hex16, 'station': hex8}]
     radios_raw = choice.get('radios')
     radios_raw = [] if radios_raw is None else radios_raw
@@ -6545,7 +6550,7 @@ def _apply_condition(b, conds, repair_all_costs=False):
             raise fl.FeatureError('record_shared')
         raw = _record_raw(old[idx[0]])
         tl = record_tlvs(raw) if raw is not None else None
-        new = vst.restore(raw, tl, c['repair'], c['refuel'], c['clean']) if tl else None
+        new = vst.restore(raw, tl, c['repair'], c['refuel'], c['clean'], fuel=c.get('fuel')) if tl else None
         if new is None:
             raise fl.FeatureError('read_only')
         r = rows[0]
@@ -6560,7 +6565,9 @@ def _apply_condition(b, conds, repair_all_costs=False):
             cost_guids.add(r['guid'])
         mh = _record_model(raw)
         label = model_label(mh) if mh in MODELS else fl.hexid(r['item'])
-        done = [w for w, on in (('repaired', c['repair']), ('refuelled', c['refuel']), ('cleaned', c['clean'])) if on]
+        done = [w for w, on in (('repaired', c['repair']), ('refuelled', c['refuel'] and c.get('fuel') is None), ('cleaned', c['clean'])) if on]
+        if c.get('fuel') is not None:
+            done.append('fuel set to %d%%' % round(c['fuel'] * 100))
         log.append({'what': 'garage', 'step': 'condition', 'key': fl.hexid(c['key']), 'model': fl.hexid(mh) if mh in MODELS else None,
                     'label': 'Car %s: %s' % (', '.join(done), label), 'from': vst.condition(raw, tl),
                     'to': vst.condition(new, record_tlvs(new)), 'repairCost': cost})

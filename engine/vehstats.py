@@ -103,8 +103,11 @@ def condition(raw, tlvs):
             'damaged': damaged}
 
 
-def restore(raw, tlvs, repair=False, refuel=False, clean=False):
-    """Return updated street-record bytes with length word updated (caller recomputes CRC), or None if not street-form."""
+def restore(raw, tlvs, repair=False, refuel=False, clean=False, fuel=None):
+    """Return updated street-record bytes with length word updated (caller recomputes CRC), or None if not street-form.
+
+    fuel (0.0 to 1.0 of the tank, clamped) sets the tag-5 fuel float to that level when the record carries fuel; it
+    wins over refuel (which sets 1.0). A record with no fuel tag is left alone either way."""
     t = _by_tag(raw, tlvs)
     if t is None:
         return None
@@ -116,8 +119,9 @@ def restore(raw, tlvs, repair=False, refuel=False, clean=False):
         data = bytearray(raw[off:off + n])
         if repair and tag in DAMAGE_TAGS and cond['damaged']:
             data = bytearray(REPAIRED[tag])
-        elif refuel and tag == FUEL_TAG and cond['fuel'] is not None:
-            struct.pack_into('<f', data, 0, 1.0)
+        elif tag == FUEL_TAG and cond['fuel'] is not None and (fuel is not None or refuel):
+            val = 1.0 if fuel is None else max(0.0, min(1.0, float(fuel)))
+            struct.pack_into('<f', data, 0, val)
         elif clean and tag == DIRT_TAG and cond['dirt'] is not None:
             struct.pack_into('<f', data, 8, 0.0)
         out += struct.pack('<III', tag, len(data), flag) + data

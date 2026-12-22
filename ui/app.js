@@ -1670,6 +1670,7 @@
     w3dMount();                                  // the Wardrobe's 3D outfit view, moved into this drawing (or let go)
     if (main.querySelector('[data-gp3d-host]')) gpMount(); else if (GP.viewer || S.ga.pol.want) gpClose();   // the Police section's 3D preview
     if (main.querySelector('[data-ge3d-host]')) geMount(); else if (GE.viewer || S.ga.ge.want) geClose();   // the 3D garage editor
+    fsMount();                                                                                               // Jason's custom-colour fursuit (Save Garage 1.68.0)
     // the long texts shortened (More help) and the warnings folded now, not a frame later: the page has its final height
     // before its scroll goes back, so nothing moves after (the 1.52.0 jump of 100 to 200 pixels on every pick)
     if (!['help', 'credits', 'usage'].includes(view)) { clampLong(); foldWarnings(); }
@@ -3768,6 +3769,7 @@
     if (a.npcDress && typeof a.npcDress === 'object' && ndCount(a.npcDress)) d.npcDress = ndEdit(a.npcDress);
     if (a.npcWear && typeof a.npcWear === 'object' && nwCount(a.npcWear)) d.npcWear = nwEdit(a.npcWear);
     if (a.eyeColour && typeof a.eyeColour === 'object' && ecCount(a.eyeColour)) d.eyeColour = ecEdit(a.eyeColour);
+    if (a.fursuit && fsEdit(a.fursuit)) d.fursuit = fsEdit(a.fursuit);
     if (a.magazineStyles && msCount(a.magazineStyles)) d.magazineStyles = msEdit(a.magazineStyles);
     if (a.garage) gaMerge(d, a.garage, true);
     if (a.world) d.world = JSON.parse(JSON.stringify(a.world));
@@ -3980,6 +3982,7 @@
                            ...(ndCount(d.npcDress) ? {npcDress: {experimental: true, ...(ndForce() ? {force: true} : {}), ...ndEdit(d.npcDress)}} : {}),
                            ...(nwCount(d.npcWear) ? {npcWear: {experimental: true, ...nwEdit(d.npcWear)}} : {}),
                            ...(ecCount(d.eyeColour) ? {eyeColour: {experimental: true, ...ecEdit(d.eyeColour)}} : {}),
+                           ...(fsEdit(d.fursuit) ? {fursuit: {experimental: true, jason: fsEdit(d.fursuit)}} : {}),
                            ...(msCount(d.magazineStyles) ? {magazineStyles: msEdit(d.magazineStyles)} : {}),
                            ...(gaCount(d.garage) ? {garage: gaEdit(d.garage)} : {}),
                            ...(consCount(d.consumables) ? {consumables: JSON.parse(JSON.stringify(d.consumables))} : {}),
@@ -4056,7 +4059,7 @@
     + (Array.isArray(g?.standout) ? g.standout.length : 0);
   const editCount = (d, file) => Object.keys(d.money).length + Object.keys(d.ammo).length + Object.keys(d.stats).length + worldCount(d.world)
                          + Object.keys(d.raw || {}).length + compCount(d.completion, file) + gunCount(d.guns) + wdCount(d.items) + rmCount(d.removeItems) + rcCount(d.removeClothes) + (d.fixVariants ? 1 : 0) + gtCount(d.giveTools) + gaCount(d.garage)
-                         + shCount(d.storyHair) + ttCount(d.tattoos) + bbCount(d.barber) + clCount(d.charLooks) + ndCount(d.npcDress) + nwCount(d.npcWear) + ecCount(d.eyeColour) + msCount(d.magazineStyles) + fiCount(d.fixInventory)
+                         + shCount(d.storyHair) + ttCount(d.tattoos) + bbCount(d.barber) + clCount(d.charLooks) + ndCount(d.npcDress) + nwCount(d.npcWear) + ecCount(d.eyeColour) + (fsEdit(d.fursuit) ? 1 : 0) + msCount(d.magazineStyles) + fiCount(d.fixInventory)
                          + consCount(d.consumables) + consCount(d.missingAmmo) + ofCount(d.outfits) + (d.clearTrunkOutfits ? 1 : 0) + eqCount(d.equip) + oeCount(d.outfitEditor);
   const stable = v => v && typeof v === 'object' && !Array.isArray(v) ? `{${Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + stable(v[k])).join(',')}}` : JSON.stringify(v);
   const worldKey = w => stable(w || {});
@@ -4085,7 +4088,7 @@
   };
   const norm = e => JSON.stringify(['money', 'ammo', 'stats'].map(k => (e?.[k] || []).map(c => [c.inv, c.idx, c.group, c.row, c.newValue]).sort())) + worldKey(e?.world)
     + JSON.stringify((e?.raw || []).map(c => [rawKey(c.section, c.path), c.newValue]).sort()) + worldKey(e?.completion) + gunsKey(e?.guns) + '|' + itemsKey(e?.items) + '|' + rmKey(e?.removeItems) + '|' + rcKey(e?.removeClothing) + '|' + gaSig(e?.garage)
-    + '|' + stable(shEdit(e?.storyHair)) + '|' + ttKey(e) + '|' + stable(bbEdit(e?.barber)) + '|' + stable(clEdit(e?.charLooks)) + '|' + stable(ndEdit(e?.npcDress)) + '|' + stable(nwEdit(e?.npcWear)) + '|' + stable(ecEdit(e?.eyeColour)) + '|' + stable(msEdit(e?.magazineStyles))
+    + '|' + stable(shEdit(e?.storyHair)) + '|' + ttKey(e) + '|' + stable(bbEdit(e?.barber)) + '|' + stable(clEdit(e?.charLooks)) + '|' + stable(ndEdit(e?.npcDress)) + '|' + stable(nwEdit(e?.npcWear)) + '|' + stable(ecEdit(e?.eyeColour)) + (fsEdit(e?.fursuit) ? '|fs' + stable(fsEdit(e.fursuit)) : '') + '|' + stable(msEdit(e?.magazineStyles))
     + '|' + consSig(e?.consumables) + '|' + gunsKey(e?.missingAmmo) + '|' + ofKey(e?.outfits) + '|' + stable(eqEdit(e?.equip)) + '|' + stable(oeEdit(e?.outfitEditor)) + '|' + (e?.fixVariants === true ? 'v' : '') + '|' + [...(e?.fixInventory?.characters || [])].sort().join(',') + '|' + [...(e?.giveTools?.give || [])].sort().join(',');          // consumables accept {who: {id: qty}} or {who: [ids]}; missing ammo uses {who: [ids]}
   const dirty = s => norm(draftList(draftOf(s.file))) !== norm(s.applied);
 
@@ -4103,7 +4106,7 @@
     const out = {...d};
     for (const k of DRAFT_PARTS) if (!out[k] || typeof out[k] !== 'object' || Array.isArray(out[k])) out[k] = {};
     if (out.fixInventory != null && !Array.isArray(out.fixInventory)) delete out.fixInventory;
-    for (const k of ['garage', 'storyHair', 'tattoos', 'barber', 'charLooks', 'npcDress', 'npcWear', 'eyeColour', 'magazineStyles', 'removeClothes']) if (out[k] != null && (typeof out[k] !== 'object' || Array.isArray(out[k]))) delete out[k];
+    for (const k of ['garage', 'storyHair', 'tattoos', 'barber', 'charLooks', 'npcDress', 'npcWear', 'eyeColour', 'fursuit', 'magazineStyles', 'removeClothes']) if (out[k] != null && (typeof out[k] !== 'object' || Array.isArray(out[k]))) delete out[k];
     try { norm(draftList(out)); editCount(out, ''); } catch { return null; }
     return out;
   }
@@ -7851,6 +7854,7 @@
       ['weapons', 'Weapons & gear', 'gun', 'Weapons, camos, finishes and gun parts', wepAvail ? `${nf.format(wepAvail)} items` : '', wepStaged],
       ['outfits', 'Saved outfits', 'hanger', 'Ready-made and story outfits', outfitAvail ? `${nf.format(outfitAvail)} outfits` : '', outfitStaged],
       ['editor', 'Outfit editor', 'sliders', 'Build and share custom 3D outfits', edCount ? `${edCount} slots` : '', edStaged],
+      ['fursuit', 'Fursuit', 'sparkles', 'Jason’s fursuit in custom colours (1.68.0)', '', fsStaged(s.file)],
       ['barber', 'Barber & Hair', 'scissors', 'Hairstyles, beards, eye colour and magazine styles', '', bbStaged(s.file, who) + msStaged(s.file, who) + (ecStagedWho(s.file, who) ? 1 : 0)],
       ['npcswap', 'NPC Swap', 'user', 'Swap Lucia (female) & Jason (male) looks in the same save', '1,300+ looks', clCount(d.charLooks) + (d.world?.npcswap ? 1 : 0)],
       ['tools', 'Tools & fixes', 'wrench', 'Story hair, item codes and shop fixes', tools.avail ? `${nf.format(tools.avail)} tools` : '', tools.staged],
@@ -7978,18 +7982,60 @@
     return wd3Intro('user', 'Swap Lucia (female looks) and Jason (male looks) independently on the same save with matched body skin, Body Sliders, and 3D previews.')
       + window.VCNpcSwap.render({slot: s, world: S.world[s.file], charLooks: S.items[s.file]?.charLooks, charLooksDraft: d.charLooks, npcDressDraft: d.npcDress, charStateDraft: d.world?.charstate, draftEdit: d.world?.npcswap, can3d, ic});
   }
+  // ---- Jason's Custom-Colour Fursuit (engine/fursuit.py, ui/fursuit.js, Save Garage 1.68.0) ----
+  const FS = {root: null, inst: null, run: null};
+  function fsEdit(x) {
+    const p = x?.jason || x;
+    return p?.parts?.body ? {parts: JSON.parse(JSON.stringify(p.parts)), ...(p.slot ? {slot: String(p.slot)} : {})} : null;
+  }
+  const fsStaged = file => (fsEdit(draftOf(file).fursuit) ? 1 : 0);
+  const fsReview = x => (fsEdit(x) ? [{label: 'Fursuit (Jason)', value: '', newValue: 'On, in your colours'}] : []);
+  const fsStage = () => wd3Intro('sparkles', 'Colour Jason’s Mascot fursuit in any palette and wear it directly in the game (Experimental).')
+    + `<div class="bb-head">${riskTag('experimental')}</div><div data-fursuit-host></div>
+      <p class="note">${esc('Experimental: colours live on the outfit Jason wears now. Once he changes clothes in-game, the suit reverts to default colours. Keep a backup of your save.')}</p>`;
+  function fsHost() {
+    const file = () => slotOf(S.slot)?.file || '';
+    const vq = PAGE_VERSION ? `?v=${encodeURIComponent(PAGE_VERSION)}` : '';
+    return {
+      T, esc, css: () => {}, ver: vq, models: null,
+      read: () => S.items[file()]?.fursuit || null,
+      exp: () => wdExp() || !!fsStaged(file()),
+      expText: 'Turn on Experimental options above to colour and apply Jason’s fursuit.',
+      get: () => fsEdit(draftOf(file()).fursuit),
+      set: x => { const d = draftOf(file()), e = fsEdit(x); if (e) d.fursuit = e; else delete d.fursuit; wdRender(false); },
+      slots: () => {
+        const f = file(), oc = f && oeChar(f, 'jason');
+        return oc && !oc.problem ? (oc.slots || []).map((sl, i) => ({slot: sl.slot, listed: !sl.hidden, empty: !sl.kits?.length, name: sl.name || `Outfit ${i + 1}`})) : null;
+      },
+      loadSlots: () => { const f = file(); return f ? oeLoad(f) : Promise.resolve(); },
+    };
+  }
+  function fsMount() {
+    const ph = main.querySelector('[data-fursuit-host]');
+    if (!ph) { FS.inst?.close(); FS.root?.remove(); FS.root = FS.inst = null; return; }
+    if (!FS.root) { FS.root = document.createElement('div'); FS.root.className = 'fs-root'; }
+    if (FS.root.parentNode !== ph) ph.append(FS.root);
+    if (FS.inst) { FS.inst.update(); return; }
+    if (FS.run) return;
+    const vq = PAGE_VERSION ? `?v=${encodeURIComponent(PAGE_VERSION)}` : '';
+    if (!document.querySelector('link[data-fs-css]')) document.head.insertAdjacentHTML('beforeend', `<link rel="stylesheet" href="fursuit.css${vq}" data-fs-css>`);
+    const root = FS.root;
+    FS.run = import('./fursuit.js' + vq).then(m => { if (FS.root === root) FS.inst = m.create(root, fsHost()); })
+      .catch(e => { console.error('Fursuit:', e); root.textContent = T('The Fursuit part couldn’t load. Reload the page and try again.'); })
+      .finally(() => { FS.run = null; if (FS.root && FS.root !== root) fsMount(); });
+  }
   function panelWardrobe(s) {
     const X = wdIndex(), R = S.items[s.file], W = S.wd;
     if (!X || !R) return loading('Reading this save…');
     const who = W.who, c = wdChar(s.file, who);
-    const sub = ['clothing', 'weapons', 'outfits', 'editor', 'barber', 'npcswap', 'tools'].includes(W.sub) ? W.sub : 'clothing';
+    const sub = ['clothing', 'weapons', 'outfits', 'editor', 'fursuit', 'barber', 'npcswap', 'tools'].includes(W.sub) ? W.sub : 'clothing';
     const head = `<header class="vc-studio-banner vc-wd-banner">
         <div class="vc-sb-main">
           <div class="vc-sb-title"><h2>Wardrobe &amp; Gear</h2>${riskTag('caution')}</div>
           <p class="vc-sb-lead">Unlock clothes, outfits, hairstyles, tattoos and gun gear for Lucia and Jason. Everything stays in your draft until you save.</p>
           ${wd3Fold('wd3-about', 'How wardrobe unlocks work', `<p>Adds clothing in every colour, piercings, phone mods, weapons, editions and weapon parts to Lucia’s or Jason’s inventory. It leaves out hair, makeup and tattoos, because the game’s own shops (barber, salon, tattoo parlour) manage those, and filling them in breaks the shops. Add those one at a time from their lists if you want them. Everything listed was seen in a save, most of it only in saves another tool had edited, so the game may drop some items. Nothing a character has already is added again, and nothing is worn or fitted: do that in the game. Tested on a PS5 for clothing: it shows in the wardrobe once the save loads. Not checked yet: the other items, and whether everything stays after the game saves and loads again.</p>`, 'wd3-about')}
         </div>
-        ${(sub === 'editor' || sub === 'npcswap') && c && !c.problem ? '' : `<div class="vc-sb-right">${wd3Who(s, who, true)}</div>`}
+        ${(sub === 'editor' || sub === 'npcswap' || sub === 'fursuit') && c && !c.problem ? '' : `<div class="vc-sb-right">${wd3Who(s, who, true)}</div>`}
       </header>`;
     if (!c || c.problem) return head + `<div class="callout danger">${esc(ERR['save_' + (c?.problem || 'items_layout')] || ERR.save_items_layout)}</div>` + wdFixInventory(s, who);
     const gunsHere = [...wdGuns(s.file, who)].filter(g => (X.fits[g] || []).length).sort((a, b) => (X.byId.get(a)?.name || a).localeCompare(X.byId.get(b)?.name || b));
@@ -7997,6 +8043,7 @@
     const stage = sub === 'weapons' ? wdWeaponsStage(s, gunsHere)
       : sub === 'outfits' ? `<div class="group wd-stage-card">${ofMain(s, who)}</div>`
       : sub === 'editor' ? `<div class="group wd-stage-card">${oeMain(s, who)}</div>`
+      : sub === 'fursuit' ? `<div class="group wd-stage-card">${fsStage()}</div>`
       : sub === 'tools' ? wdToolsStage(s, who)
       : sub === 'barber' ? `<div class="wd-barber">${wdBarberStage(s, who)}</div>`
       : sub === 'npcswap' ? wdNpcSwapStage(s)
@@ -8744,22 +8791,34 @@
 
   // Curated NPC garments worn now with 0xcabbe057 render-cache drawing data (engine/npcwear.py, Experimental)
   function nwMain(s, who) {
-    const R = S.items[s.file]?.npcWear?.[who], offer = R?.offer || [];
+    const W = S.wd, R = S.items[s.file]?.npcWear?.[who], offer = R?.offer || [];
     const expOn = wdExp() || nwStagedWho(s.file, who).length > 0;
     const wornSet = new Set(R?.worn || []), staged = nwStagedWho(s.file, who).map(([h]) => h);
+    const q = (W.q || '').trim().toLowerCase();
+    const filtered = q ? offer.filter(o => (o.label || '').toLowerCase().includes(q) || (o.hash || '').includes(q)) : offer;
+    const lim = Math.max(W.limit || WD_PAGE, 60);
+    const shown = filtered.slice(0, lim);
+    const free = typeof R?.free === 'number' ? R.free : null;
+    const cap = typeof R?.cap === 'number' ? R.cap : 10;
+    const left = free != null ? Math.max(0, free - staged.length) : null;
+    const budget = free != null
+      ? `<p class="note" style="margin-top:.35rem"><strong>Merge budget:</strong> ${staged.length} staged · ${left} of ${free} empty render-cache slot${free === 1 ? '' : 's'} remaining (cap ${cap}).${left === 0 && staged.length ? ' Cache budget full for this character.' : ''}</p>`
+      : '';
     const body = !R ? `<div class="callout">${esc('NPC garment render-cache data could not be read from this save.')}</div>`
       : !R.on ? `<div class="callout warn">${esc(`${whoName(who)} is currently wearing a saved outfit instead of the active worn outfit. In the game, change any piece of clothing so they wear their active outfit, save, and reopen here.`)}</div>`
-      : `<div class="vc-nw-grid">${offer.map(o => {
+      : `<div class="vc-nw-grid">${shown.map(o => {
           const isWorn = wornSet.has(o.hash), isOn = staged.includes(o.hash);
+          const full = !isOn && left === 0;
           const tag = isWorn ? '<span class="ga-flag">Already worn</span>' : isOn ? '<span class="ga-flag new">Will wear</span>' : '';
-          return `<button type="button" class="vc-nw-card${isOn ? ' is-on' : ''}${isWorn ? ' is-worn' : ''}" data-act="wd-nw-toggle" data-who="${who}" data-kit="${esc(o.hash)}" data-slot="${esc(o.slot || o.hash)}" aria-pressed="${isOn}" ${!expOn || isWorn ? 'disabled' : ''}>
+          return `<button type="button" class="vc-nw-card${isOn ? ' is-on' : ''}${isWorn ? ' is-worn' : ''}" data-act="wd-nw-toggle" data-who="${who}" data-kit="${esc(o.hash)}" data-slot="${esc(o.slot || o.hash)}" aria-pressed="${isOn}" ${!expOn || isWorn || full ? 'disabled' : ''}>
             <span class="vc-nw-left"><span class="vc-nw-pic">${w3ePic(who, o.hash, 'vc-nw-img')}</span><span class="vc-nw-meta"><strong>${esc(o.label)}</strong><small data-no-i18n>0x${esc(o.hash)}</small></span></span>${tag}</button>`;
-        }).join('')}</div>`;
-    return `<section class="group vc-nw-sec"><div class="section-head"><h3>NPC chains &amp; clothes (wear now)</h3>${riskTag('experimental')}
-      <p>Adds curated NPC-only garments and chains directly to ${whoName(who)}’s active outfit together with their drawing data (render cache), placing entries only into empty cache slots so existing save data is never overwritten.</p>
+        }).join('')}</div>${filtered.length > shown.length ? `<div class="wd-more"><button type="button" class="btn small quiet" data-act="wd-more">Show more (${nf.format(filtered.length - shown.length)} remaining)</button></div>` : ''}`;
+    return `<section class="group vc-nw-sec"><div class="section-head"><h3>NPC chains &amp; clothes (wear now · ${nf.format(offer.length)} pieces)</h3>${riskTag('experimental')}
+      <p>Merge one or more NPC-only garments and chains directly onto ${whoName(who)}’s active outfit with their drawing data (render cache), placing entries only into empty cache slots so existing save data is never overwritten.</p>
+      ${budget}
       ${expOn ? '' : `<p class="note">${esc(WD_EXP_GO)}</p>`}</div>
       ${body}
-      <p class="note" style="margin-top:.75rem">Two pieces that share the same model slot (such as two chains on the same necklace slot) swap automatically. Experimental, not tested on a console yet — keep a backup of your save.</p></section>`;
+      <p class="note" style="margin-top:.75rem">Two pieces that share the same model slot swap automatically. Experimental, not tested on a console yet — keep a backup of your save.</p></section>`;
   }
   // Curated eye-colour kits with 0xcabbe057 render-cache drawing data (engine/eyecolour.py, Experimental)
   function ecMain(s, who, inline = false) {
@@ -9121,9 +9180,10 @@
       const tabsEl = $('.wd-tabs');
       if (tabsEl && WDX) {
         const who = S.wd.who, gunsHere = [...wdGuns(s.file, who)].filter(g => (WDX.fits[g] || []).length);
-        const sub = ['clothing', 'weapons', 'outfits', 'editor', 'barber', 'npcswap', 'tools'].includes(S.wd.sub) ? S.wd.sub : 'clothing';
+        const sub = ['clothing', 'weapons', 'outfits', 'editor', 'fursuit', 'barber', 'npcswap', 'tools'].includes(S.wd.sub) ? S.wd.sub : 'clothing';
         tabsEl.outerHTML = wdSubTabs(s, gunsHere, sub);
       }
+      fsMount();
     }
     renderPending(); renderCounts();
   }
@@ -9902,7 +9962,8 @@
         W3E.codeInfo = r;
       } catch (e) {
         W3E.codeInfo = null;
-        toast(e.code === 'bad_code' ? 'Enter a valid 8-hex hash (like 0x9300B144) or garment name.' : 'Couldn’t look up that code (' + (e.code || 'request_failed') + ').');
+        toast(e.code === 'incomplete_code' ? 'This code looks incomplete. Use 8 hexadecimal digits (like 0x9300B144).'
+          : e.code === 'bad_code' ? 'Enter a valid 8-hex hash (like 0x9300B144) or garment name.' : 'Couldn’t look up that code (' + (e.code || 'request_failed') + ').');
       }
       wdRender(true); return;
     }
@@ -13696,7 +13757,11 @@
     // the game has no story-mode way to own them, so a car added from one spawns incomplete and can stop the save loading
     // special vehicles have their own section too, and are in the list with Experimental on (1.54.0: players looked for
     // the '92 Patriot here after 1.53.0 moved it to Special vehicles only)
-    const vis = m => m.name === 'pulsebike' || m.name === 'ridgway' || (m.name === 'dibnah' && m.callable) || ((!m.special || expOn) && (expOn || m.tag !== 'garage_unseen'));
+    // GitHub #744: shared eligibility rule for Add-a-car category counts and filtered list so off-road / unseen-only
+    // classes never show a count that yields an empty list when "Only models seen in a game garage" is active.
+    const vis = m => (m.name === 'pulsebike' || m.name === 'ridgway' || (m.name === 'dibnah' && m.callable)
+      || ((!m.special || expOn) && (expOn || (m.tag !== 'garage_unseen' && !gaBare(m)))))
+      && (!W.seen || m.tag === 'garage_seen');
     const browse = X.models.filter(vis);
     const counts = {'': browse.length};
     for (const m of browse) counts[m.class] = (counts[m.class] || 0) + 1;
@@ -22402,6 +22467,7 @@
       .concat(ndReview(d.npcDress))
       .concat(nwReview(d.npcWear, s.file))
       .concat(ecReview(d.eyeColour, s.file))
+      .concat(fsReview(d.fursuit))
       .concat(msReview(d.magazineStyles, s.file))
       .concat((d.fixInventory || []).map(k => { const R = S.items[s.file]?.invRepair?.characters?.find(x => x.key === k);
         return {label: k === 'lucia' ? 'Inventory fixed (Lucia)' : 'Inventory fixed (Jason)', value: '', newValue: R?.changes ? R.changes.rows + R.changes.items + (R.changes.orphans || 0) + (R.changes.reparented || 0) : 'yes'}; }))
@@ -23406,7 +23472,7 @@
       if (a === 'wd-who') { W.who = b.dataset.who; W.limit = WD_PAGE; W.q = ''; W.partKind = ''; wdRender(true); return; }
       if (a === 'wd-sub') {
         const sub = b.dataset.sub;
-        if (['clothing', 'weapons', 'outfits', 'editor', 'barber', 'npcswap', 'tools'].includes(sub)) {
+        if (['clothing', 'weapons', 'outfits', 'editor', 'fursuit', 'barber', 'npcswap', 'tools'].includes(sub)) {
           W.sub = sub; W.limit = WD_PAGE;
           if (sub === 'npcswap') ensureNpcSwapData(s.file);
           wdRender(true); $(`#wd-tab-${sub}`)?.focus({preventScroll: true});
@@ -24530,7 +24596,7 @@
     if (running()) { saveRefused('busy', STAGE[S.state.job.stage] || S.state.job.stage || ''); return false; }
     S.saveAsk = null;
     const d = draftList(draftOf(s.file));
-    const none = !d.money.length && !d.ammo.length && !d.stats.length && !Object.keys(d.world).length && !d.raw.length && !compCount(d.completion, s.file) && !gunCount(d.guns) && !d.items?.add?.length && !d.removeItems?.remove?.length && !d.removeClothing && !d.fixVariants && !d.giveTools && !d.fixInventory && !d.garage && !d.consumables && !d.missingAmmo && !d.outfits && !d.equip && !d.outfitEditor && !d.storyHair && !ttCount(d.tattoos) && !bbCount(d.barber) && !clCount(d.charLooks) && !ndCount(d.npcDress) && !nwCount(d.npcWear) && !ecCount(d.eyeColour) && !msCount(d.magazineStyles);
+    const none = !d.money.length && !d.ammo.length && !d.stats.length && !Object.keys(d.world).length && !d.raw.length && !compCount(d.completion, s.file) && !gunCount(d.guns) && !d.items?.add?.length && !d.removeItems?.remove?.length && !d.removeClothing && !d.fixVariants && !d.giveTools && !d.fixInventory && !d.garage && !d.consumables && !d.missingAmmo && !d.outfits && !d.equip && !d.outfitEditor && !d.storyHair && !ttCount(d.tattoos) && !bbCount(d.barber) && !clCount(d.charLooks) && !ndCount(d.npcDress) && !nwCount(d.npcWear) && !ecCount(d.eyeColour) && !d.fursuit && !msCount(d.magazineStyles);
     if (none && !s.modified) { saveRefused('no_change'); return false; }          // was a silent return
     if (none) {                                // this save's original only: the other saves keep their edits, saved or not
       S.saving = null; S.saveAsk = {file: s.file, kind: 'restore'}; renderPending(); return false;
