@@ -590,7 +590,7 @@ PIECE_KITS = frozenset(k for d in LOOK_PIECES.values() for k, _ in d['kits'])
 NPC_WEAR_KITS = frozenset({
     'c3eec7e4', '10591fb9', 'd59862c3',
     'f3b237ff', '9a02f875', '9f6df893', '63bdda43',
-    'feaf853e', 'a1f5ca2e', 'cb5ba5db', '4d64dcd4', '8eda3d99',
+    'feaf853e', 'a1f5ca2e', 'cb5ba5db', '4d64dcd4', '8eda3d99', '7b3dc03d',
 })
 # Curated eye-colour kits with offline-built 0xcabbe057 render-cache entries (eyecolour.py, Experimental).
 EYE_COLOUR_KITS = frozenset({'9b098d4e', 'cd0b9b15', '56fa904d', '7e8e71e1', '90355d25'})

@@ -785,6 +785,7 @@ ITEM_LABELS = {
     0x785b097b: 'Speargun Ammo',
     0x78830409: 'Anthony Herndon - Silver',
     0x796a1f2a: 'Hawk & Little Morgan',
+    0x7b3dc03d: 'Black Tactical Fingerless Gloves',
     0x7bcb8955: 'Tactical Rifle Ammo',
     0x7c407083: 'Cash',
     0x7e417c7c: 'Restore Tires',

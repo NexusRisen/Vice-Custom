@@ -75,6 +75,7 @@ _CURATED = {
     'cb5ba5db': {'who': 'lucia', 'label': 'Lucia’s pendant chain'},
     '4d64dcd4': {'who': 'lucia', 'label': 'Police officer badge'},
     '8eda3d99': {'who': 'jason', 'label': 'Hooded Raincoat (Poncho)'},
+    '7b3dc03d': {'who': 'jason', 'label': 'Black Tactical Fingerless Gloves'},
 }
 
 # Console-proven 0xcabbe057 render-cache entries captured directly from real PS5/Xbox saves
