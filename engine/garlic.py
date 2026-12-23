@@ -530,6 +530,13 @@ class Garlic:
             self.limited_until = time.monotonic() + (RATE_WINDOW if wait is None else wait)
             raise RateLimited(status, wait)
         if status == 401 or status == 403 and _json_object(body):
+            # A non-JSON HTML 401 (e.g. a web-session-only route like /api/upload/init or a proxy/Cloudflare page)
+            # is not an API key revocation — don't lock out a valid worker/Priority key.
+            if status == 401:
+                ctype = (headers.get('content-type') or '').lower()
+                low_head = body[:256].lstrip().lower()
+                if 'text/html' in ctype or low_head.startswith((b'<!doctype html', b'<html')):
+                    return
             # A 403 saying the free queue is closed or on cooldown is a queue gate, NOT a broken/revoked sign-in key
             if status == 403:
                 low = body.decode('utf-8', 'ignore').lower()
@@ -834,15 +841,30 @@ class Garlic:
     CHUNK_RETRIES = 3
 
     def _upload_chunks(self, file_path, filename, stop=None, on_trouble=None):
-        """Chunk files larger than 10 MiB through GarlicSaves' upload API with per-chunk retries (PR #357)."""
+        """Chunk files larger than 10 MiB through GarlicSaves' upload API with per-chunk retries (PR #357).
+        Returns the upload_id, or None when /api/upload/init does not accept API-key auth (e.g. Priority gsp_ keys
+        getting a Flask HTML 401) so _submit can fall back cleanly to direct multipart upload on /api/v1/jobs."""
         size = os.path.getsize(file_path)
-        init = self._json(
+        status, headers, body = self._curl(
             ['-X', 'POST', self.server + '/api/upload/init',
              '-H', 'Content-Type: application/json', '-H', 'Accept: application/json'],
             data=json.dumps({'filename': filename, 'total_size': size, 'chunk_size': self.CHUNK_SIZE}),
             timeout=self.SEND_TIMEOUT, stall=self.STALL_TIME,
         )
-        upload_id = init['upload_id']
+        if status in (401, 403, 404, 405):
+            # Do not mark self.refused_key here: /api/upload/init may require a browser session cookie rather than
+            # X-Worker-Key. Falling back to POST /api/v1/jobs lets the real API endpoint validate the key.
+            return None
+        self._refusal(status, headers, body)
+        if 500 <= status <= 599:
+            raise Unavailable(status)
+        try:
+            init = json.loads(body)
+        except ValueError:
+            return None
+        upload_id = init.get('upload_id') if isinstance(init, dict) else None
+        if not upload_id:
+            return None
         with open(file_path, 'rb') as source:
             index = 0
             while True:
@@ -896,7 +918,11 @@ class Garlic:
         fields = dict(fields)
         chunked = os.path.getsize(file_path) > self.CHUNK_SIZE
         if chunked:
-            fields['upload_ids'] = json.dumps([self._upload_chunks(file_path, filename, stop, on_trouble)])
+            upload_id = self._upload_chunks(file_path, filename, stop, on_trouble)
+            if upload_id:
+                fields['upload_ids'] = json.dumps([upload_id])
+            else:
+                chunked = False
         args = ['-X', 'POST', self.server + '/api/v1/jobs']
         for k, v in fields.items():
             args += ['--form-string', '%s=%s' % (k, v)]

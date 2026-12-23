@@ -739,6 +739,12 @@
       if (left > 1) { p.why = `GarlicSaves is limiting requests from your sign-in for about ${left} minutes. Try again after that. Nothing is wrong with your PS5 or Vice Custom.`; p.steps = ['Wait until then.', 'Try again.']; }
     }
     if (raw === 'save_bad_request' && e.part) p.why = badRequestMessage(e.part, e.field);
+    if ((code === 'key_disabled' || code === 'garlic_key_disabled') && S.state?.garlic?.authKind === 'apikey') {
+      p.title = 'GarlicSaves refused your Priority API key';
+      p.why = 'GarlicSaves turned down your Priority Donor API key (gsp_…). It may have hit a temporary error, expired, or been regenerated.';
+      p.steps = ['Click Retry Priority Key on the Sign in step to clear the error and try again.', 'If it is still refused, paste a fresh gsp_… key from garlicsaves.com → Priority queue, or switch to your Free account.'];
+      p.fix = {go: {view: 'signin'}, label: 'Open Sign in & Priority Key'};
+    }
     // how far off this computer's clock is, when the backup service's answer had a Date (relayworker.describe_skew)
     const skew = code === 'backup_clock' && /clock is about (\d+) (minutes|hours|days) (ahead|behind)/.exec(e.detail || '');
     if (skew) p.why += ` This computer’s clock is about ${skew[1]} ${skew[2]} ${skew[3]}.`;
@@ -2872,7 +2878,11 @@
       <div class="stack st3-body">
         ${g.refused ? `<div class="pb-host" data-pb-key="signin-refused">${problemCard('key_disabled', {ctx: {kind: 'signin'}, noFix: true})}</div>` : `<p class="st3-done">${ic('check-circle')}<span>You’re ready to go. Continue below, switch between Free and Priority, or configure optional backup backends.</span></p>`}
         ${err}
-        <div class="row st3-go">${g.refused ? `<button class="btn primary" data-act="signin">${ic('sign-in', 1)}Sign in again</button>` : `<button class="btn primary" data-act="signin-done">Continue${ic('arrow-right', 1)}</button>`}
+        <div class="row st3-go">${g.refused
+          ? (isApiKey
+            ? `<button class="btn primary" data-act="be-garlic-mode" data-mode="apikey" ${running() ? 'disabled' : ''}>Retry Priority Key</button>`
+            : `<button class="btn primary" data-act="signin">${ic('sign-in', 1)}Sign in again</button>`)
+          : `<button class="btn primary" data-act="signin-done">Continue${ic('arrow-right', 1)}</button>`}
           ${g.stored ? `<button class="btn" data-act="signout" ${running() ? 'disabled' : ''}>Sign out</button>` : ''}</div>
         ${g.stored ? '<p class="note">Signing out only forgets your saved GarlicSaves keys on this computer.</p>' : ''}
         <div data-garlic-queue></div>

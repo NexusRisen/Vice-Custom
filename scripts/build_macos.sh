@@ -74,12 +74,24 @@ fi
 [ -n "$RELAY_TMP" ] && rm -f "$RELAY_TMP" || true
 
 APP="$ROOT/build_out/dist/Vice Custom.app"
+MACOS_DIR="$APP/Contents/MacOS"
+mv "$MACOS_DIR/Vice Custom" "$MACOS_DIR/vice-custom-engine"
+chmod +x "$MACOS_DIR/vice-custom-engine"
+
+# Compile native Cocoa + WKWebView macOS desktop shell as the main app binary
+echo "Compiling native macOS WKWebView launcher (launcher/ViceCustomMac.swift)..."
+swiftc -O "$ROOT/launcher/ViceCustomMac.swift" \
+  -o "$MACOS_DIR/Vice Custom" \
+  -framework Cocoa -framework WebKit -framework Security
+chmod +x "$MACOS_DIR/Vice Custom"
+
 PLIST="$APP/Contents/Info.plist"
 plutil -replace CFBundleShortVersionString -string "$VERSION" "$PLIST"
 plutil -replace CFBundleVersion -string "$VERSION" "$PLIST"
 plutil -replace NSHighResolutionCapable -bool true "$PLIST"
 plutil -replace LSUIElement -bool false "$PLIST"
 plutil -replace NSLocalNetworkUsageDescription -string "Vice Custom finds your PS5 and transfers your GTA VI story save over your home network." "$PLIST"
+plutil -replace NSAppTransportSecurity -json '{"NSAllowsLocalNetworking": true}' "$PLIST"
 
 codesign --force --deep --sign - "$APP"
 
@@ -93,10 +105,11 @@ cat > "$DMG_STAGE/README.txt" <<TXT
 Vice Custom $VERSION for macOS ($ARCH)
 
 1. Drag "Vice Custom.app" into Applications.
-2. Open Vice Custom from Applications.
+2. Open Vice Custom from Applications — it launches directly in its own native macOS desktop window.
    If macOS says the developer cannot be verified, right-click Vice Custom.app, click Open, then click Open again.
    (Or run once in Terminal: xattr -dr com.apple.quarantine "/Applications/Vice Custom.app")
 3. Allow Local Network access when macOS prompts so your PS5 can connect.
+4. Tip: You can also use View -> Open in Default Browser (Cmd+B) at any time if you prefer your browser.
 
 Note: For automatic in-app updates, you can also use ViceCustom-$VERSION-macos.zip (universal Apple Silicon + Intel).
 Support (Discord only): https://discord.gg/vicecustom

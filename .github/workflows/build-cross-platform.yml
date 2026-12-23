@@ -245,9 +245,11 @@ jobs:
               print('macOS Universal ZIP updater + bash syntax check OK:', build['flavour'], build['version'])
 
           app_bin = pathlib.Path('build_out/dist/Vice Custom.app/Contents/MacOS/Vice Custom')
+          eng_bin = pathlib.Path('build_out/dist/Vice Custom.app/Contents/MacOS/vice-custom-engine')
+          assert app_bin.is_file() and eng_bin.is_file(), f'Missing native WKWebView launcher or engine binary: {app_bin}, {eng_bin}'
           r2 = subprocess.run([str(app_bin), '--help'], capture_output=True, text=True, timeout=30)
           assert r2.returncode == 0 and 'vicecustom' in r2.stdout.lower(), f'macOS app --help failed: {r2.stdout} {r2.stderr}'
-          print('macOS .app binary boot OK! DMG:', dmgs[0].name, dmgs[0].stat().st_size, 'bytes')
+          print('macOS .app native WKWebView launcher + engine boot OK! DMG:', dmgs[0].name, dmgs[0].stat().st_size, 'bytes')
           PY
 
       - name: Upload macOS artifacts

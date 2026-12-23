@@ -486,6 +486,58 @@ class AppBackendEndpointsTests(unittest.TestCase):
             self.assertEqual(st['priorityOpen'], exp_prio_open)
             self.assertEqual(st['canKeyInTime'], exp_can_key)
 
+    def test_html_401_does_not_mark_priority_key_refused_and_chunked_falls_back(self):
+        key = 'gsp_PriorityDonorKeyValid1234567890abcdef'
+        g = garlic.Garlic('https://garlicsaves.com', key, '')
+        html_401 = b'<!doctype html>\n<html lang=en><title>401 Unauthorized</title></html>'
+        # HTML 401 from a web-only endpoint must NOT mark the Priority key as refused
+        g._refusal(401, {'content-type': 'text/html; charset=utf-8'}, html_401)
+        self.assertFalse(g.refused())
+
+        # JSON 401 from the API still marks the key refused and raises KeyDisabled
+        with self.assertRaises(garlic.KeyDisabled):
+            g._refusal(401, {'content-type': 'application/json'}, b'{"error":"Invalid API key"}')
+        self.assertTrue(g.refused())
+        g.refused_key = None
+
+        # Large file (> CHUNK_SIZE): /api/upload/init returns HTML 401 -> falls back cleanly to multipart /api/v1/jobs
+        big = self.data / 'big_save.bin'
+        big.write_bytes(b'X' * 128)
+        calls = []
+
+        def fake_curl(args, **kw):
+            calls.append(args)
+            url = next((a for a in args if isinstance(a, str) and a.startswith('http')), '')
+            if url.endswith('/api/upload/init'):
+                return 401, {'content-type': 'text/html; charset=utf-8'}, html_401
+            if url.endswith('/api/v1/jobs'):
+                return 200, {'content-type': 'application/json'}, b'{"job_id":"job_ok_123"}'
+            raise AssertionError(f'Unexpected URL: {url}')
+
+        with patch.object(g, 'CHUNK_SIZE', 64), patch.object(g, '_curl', side_effect=fake_curl):
+            jid = g._submit({'operation': 'decrypt', 'platform': 'ps5'}, str(big), 'big_save.bin')
+        self.assertEqual(jid, 'job_ok_123')
+        self.assertFalse(g.refused())
+        self.assertEqual(len(calls), 2)
+        self.assertTrue(any(a.startswith('files=@') for a in calls[1]))
+
+    def test_retry_priority_mode_clears_refused_without_losing_priority(self):
+        app = self.app
+        secret = 'gsp_PriorityRetryTestKey1234567890abcdef'
+        code, _ = http_call(app, 'POST', '/api/backend/garlic-key', {'key': secret})
+        self.assertEqual(code, 200)
+        app.G.refused_key = secret
+        code, st1 = http_call(app, 'GET', '/api/state')
+        self.assertEqual(code, 200)
+        self.assertTrue(st1['garlic']['refused'])
+        self.assertEqual(st1['garlic']['authKind'], 'apikey')
+
+        # Clicking "Retry Priority Key" calls /api/backend/garlic-mode with mode='apikey'
+        code, st2 = http_call(app, 'POST', '/api/backend/garlic-mode', {'mode': 'apikey'})
+        self.assertEqual(code, 200)
+        self.assertFalse(st2['garlic']['refused'])
+        self.assertEqual(st2['garlic']['authKind'], 'apikey')
+
 
 if __name__ == '__main__':
     unittest.main()
