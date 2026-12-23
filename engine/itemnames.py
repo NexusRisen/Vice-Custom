@@ -801,6 +801,7 @@ ITEM_LABELS = {
     0x8c1c772f: "'67 Dominator Buggy",
     0x8c89f165: 'Angel-Os',
     0x8d6185fc: 'Bushcraft Knife',
+    0x8eda3d99: 'Hooded Raincoat (Poncho)',
     0x8f931b3a: 'AdB M350: handguard (regular 01)',
     0x90083d3b: 'Shotgun Ammo',
     0x967e0dd5: 'Saved Outfit 9',

@@ -857,6 +857,7 @@ from collections import Counter
 import featurelib as fl
 import gamenames
 import garagedata as gd
+import garagedrive as gdr
 import garagemods as gmods
 import garagepartswap as gps
 import garagepolice as gp
@@ -1775,10 +1776,11 @@ def _record_raw(rec):
 
 
 def _record_model(raw):
-    """The u32 model hash at offset 20 of a valid vehicle record, or None."""
+    """The u32 model hash at offset 20 of a valid vehicle record, or None. A road car on another drive set (DRIVE SETS,
+    garagedrive.py) names that set there: its spec, the word before it, says which model it is."""
     if raw is None or len(raw) < 24 or struct.unpack_from('<IIII', raw) != (len(raw), 0, 10, 1):
         return None
-    return struct.unpack_from('<I', raw, 20)[0]
+    return gdr.model_of(*struct.unpack_from('<II', raw, 16))
 
 
 def _display_model(row, recs, rec_by_id):
@@ -3077,6 +3079,9 @@ def _car_specs(v, recs, cars=None):
             st['why'] = 'layout'
             continue
         spec, model = struct.unpack_from('<II', raw, 16)
+        if spec == J(m['name'] + '_base_spec') and gdr.fits(m['hash'], model):
+            st['why'] = 'drive_set'
+            continue
         if model != m['hash'] or spec not in (J(m['name'] + '_base_spec'), POLICE_SPEC[m['hash']]):
             st['why'] = 'layout'
             continue
@@ -3302,7 +3307,7 @@ def _car_police_kit(v, recs, cars=None):
         spec, rmodel = struct.unpack_from('<II', raw, 16)
         pol_sp = POLICE_SPEC.get(mh)
         allowed_specs = {st['base_spec']} | ({pol_sp} if pol_sp else set())
-        if rmodel != mh or spec not in allowed_specs:
+        if gdr.model_of(spec, rmodel) != mh or spec not in allowed_specs:
             st['why'] = 'layout'
             continue
         words = record_words(raw)
@@ -3638,7 +3643,7 @@ def _apply_specs(b, req):
         r = hits[0]
         st = state[r['guid']]
         if st['why'] is not None:
-            raise fl.FeatureError('no_police_spec' if st['why'] == 'no_police_spec' else 'read_only')
+            raise fl.FeatureError({'no_police_spec': 'no_police_spec', 'drive_set': 'drive_police_spec'}.get(st['why'], 'read_only'))
         if e['police'] and st['model'] not in POLICE_SPEC_PS5 and not req['experimental']:
             raise fl.FeatureError('experimental_only')
         if st['police'] == e['police']:
@@ -3685,7 +3690,123 @@ def _apply_specs(b, req):
     return out, log
 
 
-def _write_record_edits(t, recs, plates, upgrades, drops=(), sets=(), specs=(), fuels=(), raws=()):
+# DRIVE SETS (garagedrive.py; EXPERIMENTAL, tested on a PC and a PS5): the word after a parked car's spec (bytes 20-23 of its
+# record), the handling the car uses, set to another road car's set with other driven wheels, or back to the car's own. The
+# CRC-32 is worked out again and nothing else changes: the row, the spec, the parts and the plate stay.
+def _car_drives(v, recs, cars=None):
+    """{vehicle row GUID: state} for the drive edit of a parked car (DRIVE SETS): key, index, model, set (the handling its
+    record names: the model's own, or one of garagedrive.SETS) and why: None when it can be changed, else why not
+    (no_drive_sets for a model none is offered for, the plate edit's reasons for a car that isn't parked with a record of
+    its own, police_spec for a car on its police spec, layout for a record whose spec or handling is neither)."""
+    cars = _plates(v, recs) if cars is None else cars
+    by_item = {m['item']: m for m in MODELS.values()}
+    out = {}
+    for r in v['vehicles']:
+        car = cars.get(r['guid']) or {'key': None, 'index': None, 'why': 'layout'}
+        m = by_item.get(r['item'])
+        st = {'key': car['key'], 'index': car['index'], 'model': m['hash'] if m else None, 'set': None,
+              'why': car['why'] if car['why'] in ('no_record', 'not_parked', 'shared') or car['index'] is None else None}
+        out[r['guid']] = st
+        if m is None or m['hash'] not in gdr.OWN:
+            st['why'] = 'no_drive_sets'
+        if st['why'] is not None:
+            continue
+        raw = _record_raw(recs[car['index']])
+        if raw is None or len(raw) < 24 or (r['cols'][V_PARK] & M32) not in SPOT_INDEX or not r['cols'][V_PROP]:
+            st['why'] = 'layout'
+            continue
+        spec, word = struct.unpack_from('<II', raw, 16)
+        if spec == POLICE_SPEC.get(m['hash']):
+            st['why'] = 'police_spec'
+        elif spec != J(m['name'] + '_base_spec') or (word != m['hash'] and not gdr.fits(m['hash'], word)):
+            st['why'] = 'layout'
+        else:
+            st['set'] = word
+            if word == m['hash'] and not gdr.choices(m['hash']):
+                st['why'] = 'no_drive_sets'
+    return out
+
+
+def _drives_view(states):
+    """read()'s drives: for each model parked with a drive that can be changed the sets offered, and every set named."""
+    mods = {st['model'] for st in states.values() if st['why'] is None}
+    offers = {mh: gdr.choices(mh) for mh in mods}
+    named = mods | {w for ws in offers.values() for w in ws} | {st['set'] for st in states.values() if st['why'] is None}
+    sets = {}
+    for w in named:
+        x = gdr.info(w)
+        sets[fl.hexid(w)] = {'label': x['name'] or model_label(J(x['base'])), 'model': fl.hexid(J(x['base'])),
+                             **{k: x[k] for k in ('share', 'mass', 'torque', 'top', 'brakes')}}
+    return {'experimental': True, 'tested': False, 'sets': sets,
+            'offers': {fl.hexid(mh): [fl.hexid(w) for w in ws] for mh, ws in offers.items()}}
+
+
+def _apply_drives(b, req):
+    """Put parked cars on another drive set, or back on their own (DRIVE SETS), checked as the police spec is: only the
+    records named change, in that one word and the CRC-32, and each reads back with the set asked."""
+    s = fl.Save(b)
+    v = _view(s.text(SEC_INV))
+    vt = s.text(SEC_VEH)
+    try:
+        whole = fl.payload(vt, SEC_VEH)
+        old = whole[K_RECORDS]
+        if not isinstance(old, list):
+            raise ValueError
+    except (KeyError, ValueError, TypeError, money.SaveError):
+        raise fl.FeatureError('garage_layout')
+    state = _car_drives(v, old)
+    plan = []
+    for e in req['drives']:
+        hits = [r for r in v['vehicles'] if r['cols'][V_KEY] & M32 == e['key']]
+        if not hits:
+            raise fl.FeatureError('stale_item')
+        if len(hits) != 1:
+            raise fl.FeatureError('record_shared')
+        r = hits[0]
+        st = state[r['guid']]
+        if st['why'] is not None:
+            raise fl.FeatureError({'no_drive_sets': 'no_drive_sets', 'police_spec': 'drive_police_spec'}.get(st['why'], 'read_only'))
+        new = st['model'] if e['set'] is None else e['set']
+        if new == st['set']:
+            continue                                    # already so: applying again changes nothing
+        if new != st['model'] and new not in gdr.choices(st['model']):
+            raise fl.FeatureError('bad_drive_set')
+        plan.append({'guid': r['guid'], 'row': r, 'state': st, 'index': st['index'], 'old': st['set'], 'new': new})
+    if not plan:
+        return b, []
+    vt2, edited = _write_record_edits(vt, old, [], [], drives=plan)
+    whole2 = fl.payload(vt2, SEC_VEH)
+    expect = list(old)
+    for idx, (raw_bytes, crc) in edited.items():
+        expect[idx] = dict(old[idx], **{K_REC_CRC: _s32(crc) if old[idx][K_REC_CRC] < 0 else crc,
+                                        K_REC_BYTES: {'$content': 'char_array', '$data': list(raw_bytes)}})
+    if whole2[K_RECORDS] != expect or set(edited) != {p['index'] for p in plan} or \
+            {k: x for k, x in whole2.items() if k != K_RECORDS} != {k: x for k, x in whole.items() if k != K_RECORDS}:
+        raise fl.FeatureError('verify_failed')
+    for p in plan:                                      # nothing but that word differs
+        a_, b_ = bytes(old[p['index']][K_REC_BYTES]['$data']), edited[p['index']][0]
+        if len(a_) != len(b_) or a_[:20] != b_[:20] or a_[24:] != b_[24:] or zlib.crc32(b_) & M32 != edited[p['index']][1]:
+            raise fl.FeatureError('verify_failed')
+    s.set_text(SEC_VEH, vt2)
+    out = s.build()
+    s2 = fl.Save(out)
+    after = _car_drives(_view(s2.text(SEC_INV)), fl.payload(s2.text(SEC_VEH), SEC_VEH)[K_RECORDS])
+    log = []
+    for p in plan:
+        st2 = after.get(p['guid'])
+        if st2 is None or st2['set'] != p['new'] or st2['model'] != p['state']['model']:
+            raise fl.FeatureError('verify_failed')
+        r, mh = p['row'], p['state']['model']
+        cont = v['by_guid'][v['by_guid'][r['parent_guid']]['parent_guid']]
+        log.append({'what': 'garage', 'step': 'drive', 'model': fl.hexid(mh), 'key': p['state']['key'],
+                    'experimental': True, 'tested': False,
+                    'label': 'Drive: %s (%s, spot %d)' % (model_label(mh), property_label(v['by_guid'][cont['parent_guid']]['item']),
+                                                         SPOT_INDEX[r['slot']] + 1),
+                    'from': gdr.say(p['old']), 'to': gdr.say(p['new']), 'set': fl.hexid(p['new'])})
+    return out, log
+
+
+def _write_record_edits(t, recs, plates, upgrades, drops=(), sets=(), specs=(), fuels=(), raws=(), drives=()):
     """Apply plate changes, upgrade word appends, tracker word removals (drops: {'index', 'words'}, REMOVE TRACKER),
     whole word lists (sets: {'index', 'words'}, MODS), fuel level floats (fuels: {'index', 'offset', 'val'}),
     whole pre-built records (raws: {'index', 'raw'}, CONDITION) and/or the record's spec (specs: {'index', 'old', 'new'},
@@ -3706,6 +3827,8 @@ def _write_record_edits(t, recs, plates, upgrades, drops=(), sets=(), specs=(), 
         by_idx.setdefault(d['index'], {})['set'] = d
     for d in specs:
         by_idx.setdefault(d['index'], {})['spec'] = d
+    for d in drives:
+        by_idx.setdefault(d['index'], {})['drive'] = d
     for d in fuels:
         by_idx.setdefault(d['index'], {})['fuel'] = d
     for d in raws:
@@ -3726,6 +3849,11 @@ def _write_record_edits(t, recs, plates, upgrades, drops=(), sets=(), specs=(), 
                 if len(raw) < 24 or struct.unpack_from('<I', raw, 16)[0] != sp['old']:
                     raise fl.FeatureError('verify_failed')
                 struct.pack_into('<I', raw, 16, sp['new'])
+            dv = todo.get('drive')
+            if dv is not None:
+                if len(raw) < 24 or struct.unpack_from('<I', raw, 20)[0] != dv['old']:
+                    raise fl.FeatureError('verify_failed')
+                struct.pack_into('<I', raw, 20, dv['new'])
             fu = todo.get('fuel')
             if fu is not None:
                 foff = fu['offset']
@@ -3872,7 +4000,7 @@ def _choice(choice):
     if set(choice) & UPGRADE_KEYS_TOP:
         raise fl.FeatureError('not_supported_yet')
     if set(choice) - {'add', 'properties', 'plates', 'upgrades', 'remove', 'replace', 'untag', 'untrack', 'tracker', 'experimental',
-                      'autosave', 'mods', 'partSwaps', 'sirens', 'owners', 'shared', 'moves', 'specs', 'trunks', 'stance', 'fuel',
+                      'autosave', 'mods', 'partSwaps', 'sirens', 'owners', 'shared', 'moves', 'specs', 'drives', 'trunks', 'stance', 'fuel',
                       'condition', 'radios', 'fleet', 'bulletproof', 'policeKit'}:
         raise fl.FeatureError('bad_request')
     # untrack: the record ids of parked cars whose tracker to take out (REMOVE TRACKER, _plan_untrack)
@@ -4063,6 +4191,23 @@ def _choice(choice):
         if not key or any(e['key'] == key for e in specs):
             raise fl.FeatureError('bad_request')
         specs.append({'key': key, 'police': x['police']})
+    # drives: parked cars put on another road car's handling set, with other driven wheels, or back on their own ("set":
+    # null, which needs no experimental); DRIVE SETS, garagedrive.py
+    drives_raw = choice.get('drives')
+    drives_raw = [] if drives_raw is None else drives_raw
+    if not isinstance(drives_raw, list):
+        raise fl.FeatureError('bad_request')
+    drives = []
+    for x in drives_raw:
+        if not isinstance(x, dict) or set(x) != {'key', 'set'}:
+            raise fl.FeatureError('bad_request')
+        key = _hexid(x['key'], 'bad_request')
+        word = None if x['set'] is None else _hexid(x['set'], 'bad_request')
+        if not key or word == 0 or any(e['key'] == key for e in drives):
+            raise fl.FeatureError('bad_request')
+        drives.append({'key': key, 'set': word})
+    if any(e['set'] is not None for e in drives) and not exp:
+        raise fl.FeatureError('experimental_only')
     adds = choice.get('add')
     props = choice.get('properties')
     adds = [] if adds is None else adds
@@ -4481,7 +4626,7 @@ def _choice(choice):
             fleet['radioAll'] = sh
     return {'add': out, 'give': gives, 'ledger': ledger, 'experimental': exp, 'autosave': autosave, 'plates': edits,
             'upgrades': upgrades, 'remove': remove, 'replace': replace, 'untag': untag, 'untrack': untrack, 'tracker': tracker,
-            'mods': mods, 'sirens': sirens, 'policeKit': police_kit, 'owners': owners, 'moves': moves, 'specs': specs, 'trunks': trunks,
+            'mods': mods, 'sirens': sirens, 'policeKit': police_kit, 'owners': owners, 'moves': moves, 'specs': specs, 'drives': drives, 'trunks': trunks,
             'stance': stance, 'fuel': fuel, 'condition': condition, 'radios': radios, 'fleet': fleet, 'bulletproof': protection}
 
 
@@ -6757,6 +6902,16 @@ def _apply_main(b, req):
             status, spot = freed.get(rep['tid'], ('absent', None))
             if status == 'ok':                          # the car was there and in a garage spot; fill the freed spot
                 req['add'].append(_replace_add(rep, spot, req['experimental']))
+        if req.get('drives'):
+            removed_keys = {k for k, (st, _) in freed.items() if st == 'ok'}
+            kept_drives = []
+            for de in req['drives']:
+                if de['key'] in removed_keys or fl.hexid(de['key']) in removed_keys:
+                    log.append({'what': 'garage', 'step': 'drive', 'skipped': 'removed', 'key': fl.hexid(de['key']),
+                                'label': 'Skipped a drive change on a car this save also removes.'})
+                else:
+                    kept_drives.append(de)
+            req = dict(req, drives=kept_drives)
     if req['untrack']:                                  # trackers out of parked cars (REMOVE TRACKER), in place
         b, ulog = _apply_untrack(b, req)
         log += ulog
@@ -6765,6 +6920,9 @@ def _apply_main(b, req):
     if specs_off:                                       # switch back to base spec before mods/sirens/plates/upgrades
         b, plog = _apply_specs(b, dict(req, specs=specs_off))
         log += plog
+    if req.get('drives'):                               # the drive of parked cars (DRIVE SETS; EXPERIMENTAL): on a base spec
+        b, dlog = _apply_drives(b, req)
+        log += dlog
     if req['mods']:                                     # the mods of parked cars (MODS; EXPERIMENTAL), in place
         b, mlog = _apply_mods(b, req)
         log += mlog
@@ -7238,9 +7396,11 @@ def read(b):
             car_mods = _car_mods(v, recs_list, cars)
             car_sirens = _car_sirens(v, recs_list, cars)
             car_specs = _car_specs(v, recs_list, cars)
+            car_drives = _car_drives(v, recs_list, cars)
             car_pkits = _car_police_kit(v, recs_list, cars)
         except (KeyError, ValueError, TypeError, money.SaveError):
-            recs_list, cars, ups, trackers, car_mods, car_sirens, car_specs, car_pkits = [], {}, {}, {}, {}, {}, {}, {}
+            recs_list, cars, ups, trackers, car_mods, car_sirens, car_specs, car_drives, car_pkits = [], {}, {}, {}, {}, {}, {}, {}, {}
+        out['drives'] = _drives_view(car_drives)         # DRIVE SETS (garagedrive.py; EXPERIMENTAL)
         rec_by_id = {}
         for i, rec in enumerate(recs_list):
             if isinstance(rec, dict) and isinstance(rec.get(K_REC_ID), int):
@@ -7311,6 +7471,7 @@ def read(b):
             rad_h = r['cols'][V_RADIO] & M32
             tv = _trunk_view(v, r)
             rcost = vst.repair_cost(r['cols'][V_REPAIR])
+            drive = car_drives.get(r['guid']) or {'set': None, 'why': 'layout'}     # DRIVE SETS
             vehicles.append({'model': fl.hexid(mh) if mh is not None else None, 'item': fl.hexid(r['item']),
                              'label': label, 'where': where,
                              'storage': storage, 'guid': '%016x' % (r['guid'] & M64), 'tracked': tracked,
@@ -7369,6 +7530,10 @@ def read(b):
                              'specEdit': (car_specs.get(r['guid']) or {'why': 'layout'})['why'] is None,
                              'specWhy': (car_specs.get(r['guid']) or {'why': 'layout'})['why'],
                              'specTested': (car_specs.get(r['guid']) or {}).get('model') in POLICE_SPEC_PS5,
+                             # DRIVE SETS: the handling set its record names (None: not read), and whether "drives" can
+                             # change it, or why not
+                             'driveSet': fl.hexid(drive['set']) if drive['set'] else None,
+                             'driveEdit': drive['why'] is None, 'driveWhy': drive['why'],
                              # OWNERS: a car in a non-impound garage spot whose registration is one the game writes there
                              'ownerEdit': _owner_editable(v, r),
                              # MOVING CARS: whether "moves" can put this car in another spot, or why not (_move_why)

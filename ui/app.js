@@ -333,6 +333,9 @@
     save_no_police_build: 'Vice Custom has no police parts list for that car. Only the Tempesta, the ’19 Buffalo and the Lowline can have the police look.',
     save_no_police_variant: 'That police car isn’t one Vice Custom can add for this model.',
     save_no_police_spec: 'That car’s model has no police spec in the game, so it can’t be put on one.',
+    save_no_drive_sets: 'The game has no other drive that fits that car.',
+    save_bad_drive_set: 'That drive isn’t one Vice Custom offers for that car. Pick another one in the Garage.',
+    save_drive_police_spec: 'A car can be on its police spec or on another drive, not both. Save one change first, then make the other.',
     save_no_armed_build: 'Vice Custom has no armed build of that vehicle: its game data has no weapon parts to add.',
     save_police_kit_none: 'That livery, light pattern or siren sound isn’t one the game gives this car’s model, so nothing was written.',
     save_tracker_too_early: 'Not available yet: this save is from before Randy’s showroom contact.',
@@ -690,7 +693,7 @@
       {tone: 'warn', title: 'This needs Experimental turned on', steps: ['Turn on Experimental in that section.', 'Save again.']}],
     [/^save_(unverified_garment|garment_dropped|unknown_label|bad_label|unverified_flag|slot_clash|unnamed_outfit|too_many_kits|hides_outfit|unknown_state|bad_state|slot_worn|outfit_slot_twice|bad_export|unverified_slot|not_owned|no_wardrobe_row|unknown_item|not_compatible|bad_hash|kept_elsewhere|same_slot)$/,
       {tone: 'warn', title: 'An outfit can’t be saved yet', steps: ['Open that outfit in the Outfit editor and change it.', 'Save again.'], fix: {go: {tab: 'wardrobe', wd: 'editor'}, label: 'Open the Outfit editor'}}],
-    [/^save_(vehicle_limit|no_free_spot|spot_taken|other_garage|bad_spot|vehicle_active|record_shared|remove_unsupported|no_donor|no_edition_car|slot_in_use|unknown_model|unknown_property|unknown_standout|invalid_standout|standout_call_only|model_held_back|no_police_build|no_police_variant|no_police_spec|no_armed_build|tracker_too_early|mod_.*)$/,
+    [/^save_(vehicle_limit|no_free_spot|spot_taken|other_garage|bad_spot|vehicle_active|record_shared|remove_unsupported|no_donor|no_edition_car|slot_in_use|unknown_model|unknown_property|unknown_standout|invalid_standout|standout_call_only|model_held_back|no_police_build|no_police_variant|no_police_spec|no_drive_sets|bad_drive_set|drive_police_spec|no_armed_build|tracker_too_early|mod_.*)$/,
       {tone: 'warn', title: 'This garage change can’t be made', steps: ['Change or undo it in the Garage.', 'Save again.'], fix: {go: {tab: 'garage'}, label: 'Open the Garage'}}],
     [/^save_(bad_plate|plate_.*)$/, {tone: 'warn', title: 'That plate can’t be used', steps: ['Change the plate in the Garage.', 'Save again.'], fix: {go: {tab: 'garage', ga: 'mine'}, label: 'Open Your garages'}}],
     [/^save_(bad_value|out_of_range|bad_time|protected_stat|read_only|not_editable)$/, {tone: 'warn', title: 'A value can’t be used', steps: ['Change the value.', 'Save again.']}],
@@ -8799,34 +8802,110 @@
     return warnOnly ? warn.join('') : `<div class="wd-stats ga-hud">${tiles.join('')}</div>`;
   }
 
-  // Curated NPC garments worn now with 0xcabbe057 render-cache drawing data (engine/npcwear.py, Experimental)
-  function nwMain(s, who) {
-    const W = S.wd, R = S.items[s.file]?.npcWear?.[who], offer = R?.offer || [];
+  // Curated + full NPC garments worn now with 0xcabbe057 render-cache drawing data (engine/npcwear.py, Experimental)
+  const NW_UI = {q: '', cat: 'all', limit: 60};
+  const NW_CATS = [
+    ['all', 'All'],
+    ['featured', '★ Featured'],
+    ['tops', 'Tops'],
+    ['bottoms', 'Bottoms'],
+    ['shoes', 'Shoes'],
+    ['hats', 'Hats'],
+    ['glasses', 'Glasses'],
+    ['chains', 'Chains'],
+    ['jewelry', 'Jewelry'],
+    ['accessories', 'Accessories'],
+  ];
+  const NW_CAT_LABEL = Object.fromEntries(NW_CATS);
+  function nwFiltered(offer, staged, cat, q) {
+    const query = (q || '').trim().toLowerCase().replace(/^0x/, '');
+    const stSet = new Set(staged);
+    return offer.filter(o => {
+      if (cat === 'featured' && !o.curated) return false;
+      if (cat === 'staged' && !stSet.has(o.hash)) return false;
+      if (!['all', 'featured', 'staged'].includes(cat) && (o.cat || 'accessories') !== cat) return false;
+      if (!query) return true;
+      return (o.label || '').toLowerCase().includes(query)
+        || (o.hash || '').toLowerCase().includes(query)
+        || (o.cat || '').toLowerCase().includes(query);
+    });
+  }
+  function nwResultsHtml(s, who) {
+    const R = S.items[s.file]?.npcWear?.[who], offer = R?.offer || [];
     const expOn = wdExp() || nwStagedWho(s.file, who).length > 0;
     const wornSet = new Set(R?.worn || []), staged = nwStagedWho(s.file, who).map(([h]) => h);
-    const q = (W.q || '').trim().toLowerCase();
-    const filtered = q ? offer.filter(o => (o.label || '').toLowerCase().includes(q) || (o.hash || '').includes(q)) : offer;
-    const lim = Math.max(W.limit || WD_PAGE, 60);
+    const free = typeof R?.free === 'number' ? R.free : null;
+    const left = free != null ? Math.max(0, free - staged.length) : null;
+    const filtered = nwFiltered(offer, staged, NW_UI.cat, NW_UI.q);
+    const lim = Math.max(NW_UI.limit || 60, 60);
     const shown = filtered.slice(0, lim);
+    if (!filtered.length) {
+      return `<div class="vc-nw-empty"><p>No NPC clothes matched <strong>${esc(NW_UI.q || NW_CAT_LABEL[NW_UI.cat] || NW_UI.cat)}</strong>.</p>
+        <button type="button" class="btn small quiet" data-act="wd-nw-clear-q">Reset search &amp; filter</button></div>`;
+    }
+    const meta = `<div class="vc-nw-resmeta">Showing <strong>${nf.format(shown.length)}</strong> of <strong>${nf.format(filtered.length)}</strong> matching piece${filtered.length === 1 ? '' : 's'}${NW_UI.q ? ` for “${esc(NW_UI.q)}”` : ''}</div>`;
+    const grid = `<div class="vc-nw-grid">${shown.map(o => {
+      const isWorn = wornSet.has(o.hash), isOn = staged.includes(o.hash);
+      const full = !isOn && left === 0;
+      const catTag = o.curated ? '<span class="vc-nw-badge is-feat">★ Featured</span>'
+        : o.cat ? `<span class="vc-nw-badge">${esc(NW_CAT_LABEL[o.cat] || o.cat)}</span>` : '';
+      const tag = isWorn ? '<span class="ga-flag">Already worn</span>' : isOn ? '<span class="ga-flag new">Will wear</span>' : '';
+      return `<button type="button" class="vc-nw-card${isOn ? ' is-on' : ''}${isWorn ? ' is-worn' : ''}${o.curated ? ' is-feat' : ''}" data-act="wd-nw-toggle" data-who="${who}" data-kit="${esc(o.hash)}" data-slot="${esc(o.slot || o.hash)}" aria-pressed="${isOn}" ${!expOn || isWorn || full ? 'disabled' : ''}>
+        <span class="vc-nw-left"><span class="vc-nw-pic">${w3ePic(who, o.hash, 'vc-nw-img')}</span><span class="vc-nw-meta"><strong>${esc(o.label)}</strong><span class="vc-nw-sub"><small data-no-i18n>0x${esc(o.hash)}</small>${catTag}</span></span></span>${tag}</button>`;
+    }).join('')}</div>`;
+    const more = filtered.length > shown.length
+      ? `<div class="wd-more"><button type="button" class="btn small quiet" data-act="wd-nw-more">Show more (${nf.format(filtered.length - shown.length)} remaining)</button></div>`
+      : '';
+    return meta + grid + more;
+  }
+  function nwMain(s, who) {
+    const R = S.items[s.file]?.npcWear?.[who], offer = R?.offer || [];
+    const expOn = wdExp() || nwStagedWho(s.file, who).length > 0;
+    const staged = nwStagedWho(s.file, who).map(([h]) => h);
     const free = typeof R?.free === 'number' ? R.free : null;
     const cap = typeof R?.cap === 'number' ? R.cap : 10;
     const left = free != null ? Math.max(0, free - staged.length) : null;
+    const pct = free ? Math.min(100, Math.round((staged.length / free) * 100)) : (staged.length ? 100 : 0);
     const budget = free != null
-      ? `<p class="note" style="margin-top:.35rem"><strong>Merge budget:</strong> ${staged.length} staged · ${left} of ${free} empty render-cache slot${free === 1 ? '' : 's'} remaining (cap ${cap}).${left === 0 && staged.length ? ' Cache budget full for this character.' : ''}</p>`
+      ? `<div class="vc-nw-budget">
+          <div class="vc-nw-budget-top">
+            <span><strong>Render-cache budget:</strong> ${staged.length} staged · ${left} of ${free} empty slot${free === 1 ? '' : 's'} left (cap ${cap})${left === 0 && staged.length ? ' · Full' : ''}</span>
+            ${staged.length ? `<button type="button" class="btn small quiet" data-act="wd-nw-clear-staged" data-who="${who}">Clear staged (${staged.length})</button>` : ''}
+          </div>
+          <div class="vc-nw-bar" aria-hidden="true"><span style="width:${pct}%"></span></div>
+        </div>`
       : '';
+    const counts = {};
+    let featCount = 0;
+    for (const o of offer) {
+      if (o.curated) featCount++;
+      const c = o.cat || 'accessories';
+      counts[c] = (counts[c] || 0) + 1;
+    }
+    const pills = [
+      ...NW_CATS.map(([id, lbl]) => {
+        const n = id === 'all' ? offer.length : id === 'featured' ? featCount : (counts[id] || 0);
+        if (id !== 'all' && !n) return '';
+        return `<button type="button" class="vc-nw-pill${NW_UI.cat === id ? ' is-on' : ''}" data-act="wd-nw-cat" data-cat="${id}">${esc(lbl)} <span class="vc-nw-cnt">${nf.format(n)}</span></button>`;
+      }),
+      staged.length ? `<button type="button" class="vc-nw-pill is-staged${NW_UI.cat === 'staged' ? ' is-on' : ''}" data-act="wd-nw-cat" data-cat="staged">Staged <span class="vc-nw-cnt">${staged.length}</span></button>` : '',
+    ].join('');
+    const toolbar = R?.on ? `<div class="vc-nw-toolbar">
+      <div class="vc-nw-search">
+        ${ic('search')}
+        <input type="search" class="vc-nw-input" data-nw-search data-who="${who}" value="${esc(NW_UI.q)}" placeholder="Search ${nf.format(offer.length)} NPC clothes by name, NPC, or 0x hash (e.g. poncho, chrome, chain, ski mask)…" autocomplete="off" spellcheck="false" aria-label="Search NPC clothes">
+        ${NW_UI.q ? `<button type="button" class="btn small quiet vc-nw-clear" data-act="wd-nw-clear-q" aria-label="Clear search">Clear</button>` : ''}
+      </div>
+      <div class="vc-nw-cats" role="group" aria-label="Filter NPC clothes by category">${pills}</div>
+    </div>` : '';
     const body = !R ? `<div class="callout">${esc('NPC garment render-cache data could not be read from this save.')}</div>`
       : !R.on ? `<div class="callout warn">${esc(`${whoName(who)} is currently wearing a saved outfit instead of the active worn outfit. In the game, change any piece of clothing so they wear their active outfit, save, and reopen here.`)}</div>`
-      : `<div class="vc-nw-grid">${shown.map(o => {
-          const isWorn = wornSet.has(o.hash), isOn = staged.includes(o.hash);
-          const full = !isOn && left === 0;
-          const tag = isWorn ? '<span class="ga-flag">Already worn</span>' : isOn ? '<span class="ga-flag new">Will wear</span>' : '';
-          return `<button type="button" class="vc-nw-card${isOn ? ' is-on' : ''}${isWorn ? ' is-worn' : ''}" data-act="wd-nw-toggle" data-who="${who}" data-kit="${esc(o.hash)}" data-slot="${esc(o.slot || o.hash)}" aria-pressed="${isOn}" ${!expOn || isWorn || full ? 'disabled' : ''}>
-            <span class="vc-nw-left"><span class="vc-nw-pic">${w3ePic(who, o.hash, 'vc-nw-img')}</span><span class="vc-nw-meta"><strong>${esc(o.label)}</strong><small data-no-i18n>0x${esc(o.hash)}</small></span></span>${tag}</button>`;
-        }).join('')}</div>${filtered.length > shown.length ? `<div class="wd-more"><button type="button" class="btn small quiet" data-act="wd-more">Show more (${nf.format(filtered.length - shown.length)} remaining)</button></div>` : ''}`;
+      : `<div class="vc-nw-results" data-nw-results>${nwResultsHtml(s, who)}</div>`;
     return `<section class="group vc-nw-sec"><div class="section-head"><h3>NPC chains &amp; clothes (wear now · ${nf.format(offer.length)} pieces)</h3>${riskTag('experimental')}
       <p>Merge one or more NPC-only garments and chains directly onto ${whoName(who)}’s active outfit with their drawing data (render cache), placing entries only into empty cache slots so existing save data is never overwritten.</p>
       ${budget}
       ${expOn ? '' : `<p class="note">${esc(WD_EXP_GO)}</p>`}</div>
+      ${toolbar}
       ${body}
       <p class="note" style="margin-top:.75rem">Two pieces that share the same model slot swap automatically. Experimental, not tested on a console yet — keep a backup of your save.</p></section>`;
   }
@@ -9653,9 +9732,22 @@
               : takeable.has(h) ? `<button type="button" class="btn small quiet" id="oe-off-${id}" data-act="oe-takeoff" data-id="${id}" ${full ? 'disabled aria-describedby="oe-off-full"' : ''} aria-label="${esc(`${T('Take off')}: ${name(h)}`)}">${ic('minus')}<span>Take off</span></button>` : ''}; })];
       const wearExtra = `${takeable.size ? `<p class="w3e-fine">${riskTag('tested')} Take off clears the item’s worn mark in the wardrobe. On a PS5, Lucia’s glasses came off with it and stayed off after the game saved and loaded again. A hat isn’t tested yet.</p>` : ''}
         ${full && takeable.size > takingOff.size ? '<p class="w3e-fine" id="oe-off-full">At most 8 pieces come off in one save. Save these first, then take off the rest.</p>' : ''}
-        <div class="w3e-newfrom"><button class="btn primary" data-act="oe-from-current" ${empties.length && cur.kits.length ? '' : 'disabled aria-describedby="oe-from-why"'}>${ic('plus')}<span>Copy into a new outfit</span></button>
+        ${(() => {
+          const targetable = c.slots.filter(sl => sl.slot !== cur.slot && !sl.unknown);
+          const defSlot = (empties[0] || targetable[0])?.slot || '';
+          const opts = targetable.map(sl => {
+            const idx = c.slots.indexOf(sl) + 1;
+            const free = oeFree(s.file, who, c, sl);
+            const x = oeSlotLabel(c, sl, s.file, who);
+            const tag = free ? 'Empty' : `Replaces ${x.name || 'Outfit'}`;
+            return `<option value="${esc(sl.slot)}"${sl.slot === defSlot ? ' selected' : ''}>Outfit ${idx} (${esc(tag)})</option>`;
+          }).join('');
+          return `<div class="w3e-newfrom">
+          ${targetable.length && cur.kits.length ? `<label class="ga-sel" style="display:inline-flex;align-items:center;gap:6px"><span>Target slot</span><select data-oe="force-slot">${opts}</select></label>` : ''}
+          <button class="btn primary" data-act="oe-from-current" ${targetable.length && cur.kits.length ? '' : 'disabled aria-describedby="oe-from-why"'}>${ic('plus')}<span>Force-save worn outfit to slot</span></button>
           ${elsewhere.length ? '<label class="toggle"><input type="checkbox" role="switch" data-oe="with-props" checked><span class="track" aria-hidden="true"></span> with the hat and glasses</label>' : ''}
-          <p class="w3e-fine" ${empties.length && cur.kits.length ? '' : 'id="oe-from-why"'}>${esc(!cur.kits.length ? 'Nothing to copy: the game lists no clothes here.' : empties.length ? 'Copies these clothes into the first empty outfit, where you can change them.' : 'Every outfit is in use. Empty one under Advanced options first.')}</p></div>`;
+          <p class="w3e-fine" ${targetable.length && cur.kits.length ? '' : 'id="oe-from-why"'}>${esc(!cur.kits.length ? 'Nothing to copy: the game lists no clothes here.' : targetable.length ? 'Force-saves what is currently worn (including unowned/story/glitch clothes like the raincoat) into any available Saved Outfit slot.' : 'No Saved Outfit slot is available.')}</p></div>`;
+        })()}`;
       const adv = `<details class="w3e-adv"${W3E.adv ? ' open' : ''}><summary data-act="w3e-adv" aria-expanded="${W3E.adv}">${ic('wrench')}<span>Advanced options</span><span class="w3e-adv-sub">${esc(T('Codes of the pieces worn'))}</span></summary>
         <div class="w3e-adv-body"><div class="w3e-adv-sec"><h5>Codes</h5><p class="w3e-fine">${esc('Each piece has a code (a hash) that other tools use. Tap one to copy it.')}</p>
           <ul class="w3e-codes">${[...(cur.kits || []).map(k => k.id), ...cur.wornElsewhere].map(id => `<li><span data-no-i18n>${esc(name(id))}</span>${oeHash(id)}</li>`).join('')}</ul></div></div></details>`;
@@ -9886,7 +9978,12 @@
       wdRender(true); return;
     }
     if (a === 'oe-from-current') {
-      const empty = c.slots.find(sl => oeFree(s.file, who, c, sl)); if (!empty) return;
+      const targetable = c.slots.filter(sl => sl.slot !== c.current.slot && !sl.unknown);
+      const picked = $('[data-oe="force-slot"]')?.value;
+      const target = targetable.find(sl => sl.slot === picked)
+        || c.slots.find(sl => oeFree(s.file, who, c, sl))
+        || targetable[0];
+      if (!target) return;
       const takingOff = new Set(draftOf(s.file).equip?.[who]?.unequip || []);
       const props = ($('[data-oe="with-props"]')?.checked ? c.current.wornElsewhere : []).filter(h => !takingOff.has(h));
       const look = new Set(c.current.lookPieces || []);       // npcdress: exclude active NPC look's head/hair/body kits
@@ -9894,8 +9991,8 @@
       // the game's own saved outfits hold the worn hat or glasses too: their states looked up at once, kept in order
       kits.push(...await Promise.all(props.map(h => api(`/api/equip?file=${encodeURIComponent(s.file)}&who=${who}&hash=${h}`)
         .then(r => [h, r.item?.state || '44e21c90'], () => [h, '44e21c90']))));
-      oeSet(s.file, who, empty.slot, {kits, label: 'cbe62f7c', flag: 0});
-      OE.sel[s.file][who] = empty.slot; wdRender(true); return;
+      oeSet(s.file, who, target.slot, {kits, label: 'cbe62f7c', flag: 0, forceWorn: true});
+      OE.sel[s.file][who] = target.slot; wdRender(true); return;
     }
     // Take off an item the game keeps outside the outfit (an unequip with takeOffKept, equip.py), staged only once the
     // engine's preview says it applies, as Equip item by hash does; Keep on takes it out of the draft again
@@ -10327,7 +10424,8 @@
     yellow_hi_vis: '(yellow hi-vis)', cream_suit: '(cream suit)', bandana: '(bandana)', chapter_2_jacket: '(Chapter 2 jacket)',
     cap_vest_jeans: '(cap, vest, jeans)', blacked_out: '(blacked-out biker)', hospital_gown: '(hospital gown)',
     waitress: '(waitress)', bunny_pyjamas: '(bunny pyjamas)', blue_crop_jeans: '(blue crop top, jeans)', blue_crop_shorts: '(blue crop top, shorts)',
-    mandy_pink_bikini: '(Mandy’s Pink Leopard Bikini & Slippers · Boyley1996)'};
+    mandy_pink_bikini: '(Mandy’s Pink Leopard Bikini & Slippers · Boyley1996)',
+    hooded_raincoat_poncho: '(Hooded Raincoat / Poncho)'};
   const OF_DISCORD = 'https://discord.gg/vicecustom';   // the Save Garage Discord (README), whose outfit showcase shows every outfit
   const ofLimit = file => ofData(file)?.limit || 10;   // the most saved outfits the game lists a character
   const ofData = file => { const R = S.items[file]; return R && !R.failed ? R.outfits || null : null; };
@@ -11035,7 +11133,7 @@
   // the picks: cars to add (add), properties to give (give), plate and upgrade edits on parked cars by record id
   const GA_UP_LABELS = {turbo: 'Turbo', transmission: 'Transmission', nitrous: 'Nitrous'};
   const GA_UP_DETAIL = {turbo: 'Forced induction for stronger acceleration', transmission: 'Upgraded gearbox for quicker shifts', nitrous: 'Nitrous oxide boost system'};
-  const gaDraft = file => { const d = draftOf(file), g = d.garage || (d.garage = {add: {}, give: {}, plates: {}, upgrades: {}, remove: {}, replace: {}, untag: {}, untrack: {}, trunks: {}, stance: {}, fuel: {}, condition: {}, radios: {}, fleet: {}, bulletproof: {}, policeKit: {}, moves: [], specs: {}, exp: false, seq: 0}); g.plates ||= {}; g.upgrades ||= {}; g.remove ||= {}; g.replace ||= {}; g.untag ||= {}; g.untrack ||= {}; g.trunks ||= {}; g.stance ||= {}; g.fuel ||= {}; g.condition ||= {}; g.radios ||= {}; g.fleet ||= {}; g.bulletproof ||= {}; g.policeKit ||= {}; g.mods ||= {}; g.swaps ||= {}; g.sirens ||= {}; g.owners ||= {}; g.shared ||= {}; g.moves ||= []; return g; };
+  const gaDraft = file => { const d = draftOf(file), g = d.garage || (d.garage = {add: {}, give: {}, plates: {}, upgrades: {}, remove: {}, replace: {}, untag: {}, untrack: {}, trunks: {}, stance: {}, fuel: {}, condition: {}, radios: {}, fleet: {}, bulletproof: {}, policeKit: {}, moves: [], specs: {}, drives: {}, exp: false, seq: 0}); g.drives ||= {}; g.plates ||= {}; g.upgrades ||= {}; g.remove ||= {}; g.replace ||= {}; g.untag ||= {}; g.untrack ||= {}; g.trunks ||= {}; g.stance ||= {}; g.fuel ||= {}; g.condition ||= {}; g.radios ||= {}; g.fleet ||= {}; g.bulletproof ||= {}; g.policeKit ||= {}; g.mods ||= {}; g.swaps ||= {}; g.sirens ||= {}; g.owners ||= {}; g.shared ||= {}; g.moves ||= []; return g; };
   const gaPoliceKitOk = x => {
     if (!x || typeof x !== 'object' || Array.isArray(x)) return null;
     const o = {};
@@ -11082,7 +11180,7 @@
     return gaLooseId(v);
   };
   const gaFleetCount = fl => !fl || typeof fl !== 'object' ? 0 : ['repairAll', 'refuelAll', 'cleanAll', 'biggerTrunkAll'].filter(k => fl[k] === true).length + (fl.radioAll != null ? 1 : 0);
-  const gaCount = g => Object.keys(g?.add || {}).length + Object.keys(g?.give || {}).length + Object.keys(g?.plates || {}).length + gaUpCount(g?.upgrades) + Object.keys(g?.remove || {}).length + Object.keys(g?.replace || {}).length + Object.keys(g?.untag || {}).length + Object.keys(g?.untrack || {}).length + (g?.tracker ? 1 : 0) + Object.keys(g?.mods || {}).length + Object.keys(g?.swaps || {}).length + Object.keys(g?.sirens || {}).length + Object.keys(g?.policeKit || {}).length + Object.keys(g?.owners || {}).length + Object.keys(g?.shared || {}).length + (g?.moves || []).length + Object.keys(g?.specs || {}).length + Object.keys(g?.trunks || {}).length + Object.keys(g?.stance || {}).length + Object.keys(g?.fuel || {}).length + Object.keys(g?.condition || {}).length + Object.keys(g?.radios || {}).length + Object.keys(g?.bulletproof || {}).length + gaFleetCount(g?.fleet);
+  const gaCount = g => Object.keys(g?.add || {}).length + Object.keys(g?.give || {}).length + Object.keys(g?.plates || {}).length + gaUpCount(g?.upgrades) + Object.keys(g?.remove || {}).length + Object.keys(g?.replace || {}).length + Object.keys(g?.untag || {}).length + Object.keys(g?.untrack || {}).length + (g?.tracker ? 1 : 0) + Object.keys(g?.mods || {}).length + Object.keys(g?.swaps || {}).length + Object.keys(g?.sirens || {}).length + Object.keys(g?.policeKit || {}).length + Object.keys(g?.owners || {}).length + Object.keys(g?.shared || {}).length + (g?.moves || []).length + Object.keys(g?.specs || {}).length + Object.keys(g?.drives || {}).length + Object.keys(g?.trunks || {}).length + Object.keys(g?.stance || {}).length + Object.keys(g?.fuel || {}).length + Object.keys(g?.condition || {}).length + Object.keys(g?.radios || {}).length + Object.keys(g?.bulletproof || {}).length + gaFleetCount(g?.fleet);
   // a pick's key: its spot (one car a spot), its edition car, or a car copied without a spot; uid keeps a pick's place and
   // its controls' ids while its spot changes
   const gaKey = a => a.edition ? 'e:' + a.model : a.spot ? 's:' + a.spot : 'a:' + a.model + ':' + a.uid;
@@ -11091,7 +11189,7 @@
   // the first free spot, and copying the same edit again adds no more of them
   function gaMerge(d, e, sameSave = false) {
     const g = d.garage || (d.garage = {add: {}, give: {}, plates: {}, upgrades: {}, remove: {}, replace: {}, untag: {}, untrack: {}, trunks: {}, stance: {}, fuel: {}, condition: {}, radios: {}, fleet: {}, bulletproof: {}, policeKit: {}, moves: [], specs: {}, exp: false, seq: 0}), had = {}, got = {};
-    g.plates ||= {}; g.upgrades ||= {}; g.remove ||= {}; g.replace ||= {}; g.untag ||= {}; g.untrack ||= {}; g.trunks ||= {}; g.stance ||= {}; g.fuel ||= {}; g.condition ||= {}; g.radios ||= {}; g.fleet ||= {}; g.bulletproof ||= {}; g.policeKit ||= {}; g.mods ||= {}; g.swaps ||= {}; g.sirens ||= {}; g.owners ||= {}; g.shared ||= {}; g.moves ||= []; g.specs ||= {};
+    g.plates ||= {}; g.upgrades ||= {}; g.remove ||= {}; g.replace ||= {}; g.untag ||= {}; g.untrack ||= {}; g.trunks ||= {}; g.stance ||= {}; g.fuel ||= {}; g.condition ||= {}; g.radios ||= {}; g.fleet ||= {}; g.bulletproof ||= {}; g.policeKit ||= {}; g.mods ||= {}; g.swaps ||= {}; g.sirens ||= {}; g.owners ||= {}; g.shared ||= {}; g.moves ||= []; g.specs ||= {}; g.drives ||= {};
     // These targets belong to the original save. Restore them when reopening that save only.
     if (sameSave) {
       // shared cars (vehicleshare.py): their spot or the car they replace is this save's; the engine checks the car again
@@ -11111,6 +11209,8 @@
       for (const mv of e.moves || []) if (mv?.key && mv?.to) { g.moves = g.moves.filter(x => x.key !== String(mv.key)); g.moves.push({key: String(mv.key), to: String(mv.to)}); }
       // a parked car on or off its police spec (garage.py POLICE SPEC, #155)
       for (const x of e.specs || []) if (/^[0-9a-f]{8}$/.test(String(x?.key)) && typeof x.police === 'boolean') g.specs[x.key] = x.police;
+      // a parked car on another drive set, or back on its own (garage.py DRIVE SETS)
+      for (const x of e.drives || []) if (/^[0-9a-f]{8}$/.test(String(x?.key)) && gaDriveOk(x.set)) g.drives[x.key] = x.set;
       for (const tr of e.trunks || []) if (/^[0-9a-f]{16}$/i.test(String(tr?.guid || ''))) g.trunks[String(tr.guid).toLowerCase()] = structuredClone(tr);
       for (const bp of e.bulletproof || []) if (/^[0-9a-f]{8}$/i.test(String(bp?.key || '')) && (typeof bp.on === 'boolean' || bp.on === 'stack')) g.bulletproof[String(bp.key).toLowerCase()] = bp.on;
     }
@@ -11234,6 +11334,7 @@
     const policeKit = Object.entries(g.policeKit || {}).filter(([, x]) => gaPoliceKitOk(x)).map(([key, sp]) => ({key, ...gaPoliceKitOk(sp)}));
     const owners = Object.entries(g.owners || {}).map(([key, owner]) => ({key, owner: owner || null}));
     const specs = Object.entries(g.specs || {}).filter(([, x]) => typeof x === 'boolean').map(([key, police]) => ({key, police}));
+    const drives = Object.entries(g.drives || {}).filter(([, x]) => gaDriveOk(x)).map(([key, set]) => ({key, set}));
     const moves = (g.moves || []).filter(m => m && m.key && m.to).map(m => ({key: m.key, to: m.to}));
     const trunks = Object.values(g.trunks || {}).filter(t => t && t.guid).map(t => ({
       guid: t.guid, ...(t.size !== undefined ? {size: t.size} : {}),
@@ -11251,7 +11352,7 @@
     // shared cars (vehicleshare.py): experimental, so the edit says so; a car to replace that another pick takes out is left
     const shared = Object.values(g.shared || {}).filter(x => x.spot || (x.replace && !g.remove?.[x.replace] && !g.replace?.[x.replace]))
       .map(x => ({car: x.car, ...(x.spot ? {spot: x.spot} : {replace: x.replace}), ...(x.plate ? {plate: x.plate} : {}), ...(x.name ? {name: [...x.name]} : {}), ...(gaOwnerOk(x.owner) ? {owner: gaOwnerOk(x.owner)} : {})}));
-    return {...(shared.length ? {shared, experimental: true} : {}), ...(specs.length ? {specs} : {}), ...(trunks.length ? {trunks} : {}), ...(stance.length ? {stance} : {}), ...(fuel.length ? {fuel} : {}), ...(condition.length ? {condition} : {}), ...(radios.length ? {radios} : {}), ...(bulletproof.length ? {bulletproof, experimental: true} : {}), ...(policeKit.length ? {policeKit, experimental: true} : {}), ...(Object.keys(fleet).length ? {fleet} : {}), ...(mods.length ? {mods} : {}), ...(partSwaps.length ? {partSwaps} : {}), ...(sirens.length ? {sirens} : {}), ...(owners.length ? {owners} : {}), ...(moves.length ? {moves} : {}), ...(add.length ? {add} : {}), ...(give.length ? {properties: {give}} : {}), ...(plates.length ? {plates} : {}),
+    return {...(shared.length ? {shared, experimental: true} : {}), ...(specs.length ? {specs} : {}), ...(drives.length ? {drives, ...(drives.some(x => x.set) ? {experimental: true} : {})} : {}), ...(trunks.length ? {trunks} : {}), ...(stance.length ? {stance} : {}), ...(fuel.length ? {fuel} : {}), ...(condition.length ? {condition} : {}), ...(radios.length ? {radios} : {}), ...(bulletproof.length ? {bulletproof, experimental: true} : {}), ...(policeKit.length ? {policeKit, experimental: true} : {}), ...(Object.keys(fleet).length ? {fleet} : {}), ...(mods.length ? {mods} : {}), ...(partSwaps.length ? {partSwaps} : {}), ...(sirens.length ? {sirens} : {}), ...(owners.length ? {owners} : {}), ...(moves.length ? {moves} : {}), ...(add.length ? {add} : {}), ...(give.length ? {properties: {give}} : {}), ...(plates.length ? {plates} : {}),
             ...(upgrades.length ? {upgrades} : {}), ...(remove.length ? {remove} : {}), ...(replace.length ? {replace} : {}),
             ...(untag.length ? {untag} : {}), ...(untrack.length ? {untrack} : {}), ...(g.tracker ? {tracker: true} : {}), ...(g.exp ? {experimental: true} : {})};
   }
@@ -11265,7 +11366,7 @@
     (e.owners || []).map(x => [x.key, x.owner ?? '']).sort(), (e.moves || []).map(x => [x.key, x.to]),
     (e.shared || []).map(x => [JSON.stringify(x.car || {}), x.spot || '', x.replace || '', x.plate || '', (x.name || []).join(','), x.owner || '']).sort(),
     (e.add || []).map(a => [Object.entries(a.mods || {}).sort(), a.siren?.bar ?? '', a.siren?.livery ?? '', a.siren?.lights ?? '', !!a.siren?.sound, a.policeKit ? [a.policeKit.bar ?? '', a.policeKit.lights ?? '', a.policeKit.sound ?? '', a.policeKit.livery ?? '', !!a.policeKit.markers, !!a.policeKit.policeSpec, Object.entries(a.policeKit.mods || {}).sort()] : '', a.owner ?? '', a.slotModel ?? '', !!a.policeSpec, !!a.armed]),
-    (e.specs || []).map(x => [x.key, !!x.police]).sort(),
+    (e.specs || []).map(x => [x.key, !!x.police]).sort(), (e.drives || []).map(x => [x.key, x.set || '']).sort(),
     (e.stance || []).map(x => [x.key, Object.entries(x.set || {}).sort()]).sort(),
     (e.fuel || []).map(x => [x.key, x.pct]).sort(),
     (e.condition || []).map(x => [x.key, !!x.repair, !!x.refuel, !!x.clean]).sort(),
@@ -11340,6 +11441,7 @@
     // the ones new in 1.54.0 and the police spec of an untested model do (gaPickExp)
     if (Object.values(g.add).some(a => !a.edition && gaPickExp(X, a)) || Object.values(g.replace || {}).some(r => gaPickExp(X, r))) return true;
     if (Object.entries(g.specs || {}).some(([k, on]) => on && !(G.vehicles || []).find(v => v.key === k)?.specTested)) return true;
+    if (Object.values(g.drives || {}).some(x => x)) return true;      // another drive set (garage.py DRIVE SETS: experimental)
     if (Object.values(g.replace || {}).some(r => gaBare(X.byId.get(r.model)))) return true;
     // a replacement takes the add's checks (garage.py): an ungaragerable model needs the opt-in there too
     if (Object.values(g.replace || {}).some(r => { const m = !r.police && X.byId.get(r.model); return m && m.tag === 'garage_unseen' && !m.special; })) return true;
@@ -11493,6 +11595,12 @@
     }
     // the police spec only for a car read() offers it on, not on a car going out, and only where it changes something
     for (const k of Object.keys(g.specs || {})) { const v = (S.garage[file]?.vehicles || []).find(x => x.key === k); if (going.has(k) || !v?.specEdit || v.policeSpec === g.specs[k]) delete g.specs[k]; }
+    // another drive only for a car read() offers that set on, where it changes something, and not with the police spec
+    for (const k of Object.keys(g.drives || {})) {
+      const v = (S.garage[file]?.vehicles || []).find(x => x.key === k), to = g.drives[k] || v?.model;
+      if (going.has(k) || !v?.driveEdit || !gaDriveOk(g.drives[k]) || to === v.driveSet || (to !== v.model && (g.specs[k] === true
+          || !(S.garage[file]?.drives?.offers?.[v.model] || []).includes(to)))) delete g.drives[k];
+    }
     // called with ScooterBrothers: only a vehicle read() marks callable (an aircraft, military or other not-garageable
     // vehicle with a record, 1.53.1), in a road car's slot (slotCar)
     if (S.garage[file]?.catalogue) {
@@ -12803,6 +12911,7 @@
       row('<span>Police conversion</span>', `<span>${v.policeKit?.current?.active ? 'Police' : 'Civilian'}</span>`, `<span>${esc(bits.join(' · ') || 'Police kit')}</span>`);
     }
     if (id in (g.owners || {})) row('<span>Registered to</span>', `<span>${esc(gaOwnerLabel(gaOwnerOk(v.owner)))}</span>`, `<span>${esc(gaOwnerLabel(gaOwnerOk(g.owners[id])))}</span>`);
+    if (k && k in (g.drives || {})) row('<span>Drive</span>', `<span>${esc(gaDriveSay(gaDriveSet(file, v.driveSet)))}</span>`, `<span>${esc(gaDriveSay(gaDriveSet(file, gaDriveNow(file, v))))}</span>`);
     if (k && g.untrack[k]) row('<span>Tracker</span>', '<span>In the car</span>', '<span>Taken out</span>');
     if (k && k in (g.bulletproof || {})) {
       const bp = g.bulletproof[k], was = v.protectionStacked ? 'All 5 grades' : (v.protection || []).join(', ') || 'None';
@@ -13584,6 +13693,7 @@
     not_parked: 'Vice Custom switches the police spec on a car parked in one of your garage spots. Park it in a garage and save in the game, then you can switch it here.',
     no_record: 'This car has no car record in the save yet. Take it out, park it in one of your garages and save in the game, then you can switch it here.',
     shared: 'Another car shares this car’s record, so Vice Custom leaves its spec alone.',
+    drive_set: 'This car is on another car’s drive. Put it back on its own and save, then open the save here again to change its police spec.',
     layout: 'This car’s record uses a spec layout Vice Custom doesn’t rewrite directly.'};
   function gaSpecCtl(file, v) {
     if (!v) return '';
@@ -13599,6 +13709,66 @@
     return `<div class="ga-mod-sec ga-spec-sec"><div class="ga-mod-sec-head"><span class="ga-mod-sec-title">Police spec for this car ${v.specTested ? '' : riskTag('experimental')}</span></div>
       <label class="toggle" for="ga-pspec-${esc(v.key)}"><input type="checkbox" role="switch" id="ga-pspec-${esc(v.key)}" data-ga-pspec="${esc(v.key)}" ${want ? 'checked' : ''} ${held ? 'disabled' : ''}><span class="track" aria-hidden="true"></span> Police spec</label>
       <p class="ga-mod-note">${esc(GA_PSPEC_NOTE)}</p>${v.specTested ? `<p class="ga-mod-note">${esc(GA_PSPEC_TESTED)}</p>` : ''}${held ? `<p class="ga-mod-note">${esc(T('Turn on Experimental at the top of this tab.'))}</p>` : ''}</div>`;
+  }
+  // DRIVE SETS (engine/garagedrive.py; EXPERIMENTAL, tested on a PC and a PS5, PR #762 by ImWeeabooTrash): which wheels a
+  // parked car drives and how much goes to each end.
+  const GA_DRIVE_HOW = [['How it works', 'Every car in the game comes with a fixed setup that decides which wheels get the engine’s power. A save can’t store a number for that, only which setup the car uses. So the knob stops only at the dots: the setups the game has that fit this car. The number under a dot is how much of the power goes to the rear wheels. The ring is this car’s own.'],
+    ['Why is there nothing between 0% and 50%?', 'The game’s cars either drive the front wheels only (0%) or send at least half of the power to the rear. Only one electric van sits in between, so there is no setup to pick there.'],
+    ['What else changes', 'The whole setup comes along: weight, engine, gears, grip, brakes and suspension. This car keeps its looks and its parts.']];
+  const GA_DRIVE_TEST = 'Tested on a PC and a PS5 with one car. Not tested on an Xbox yet. Keep a backup, and check that the car still stands in its garage.';
+  const GA_DRIVE_WHY = {police_spec: 'This car is on its police spec. Take that off and save, then open the save here again to change its drive.',
+    layout: 'This car’s record isn’t laid out the way the game writes one, so its drive can’t be changed here.'};
+  const gaDriveOk = x => x === null || /^[0-9a-f]{8}$/.test(String(x));
+  const gaDriveSet = (file, set) => S.garage[file]?.drives?.sets?.[set] || null;
+  function gaDriveSay(d) {
+    if (!d) return T('Not known');
+    const pc = n => `${nf.format(Math.round(n) / 10)}%`;
+    return d.share <= 0 ? T('Rear-wheel drive') : d.share >= 1000 ? T('Front-wheel drive')
+      : `${T('All-wheel drive')}, ${pc(1000 - d.share)} ${T('rear')} / ${pc(d.share)} ${T('front')}`;
+  }
+  const gaDriveNow = (file, v) => { const p = gaDraft(file).drives[v.key]; return p === undefined ? v.driveSet : p || v.model; };
+  function gaDriveStops(file, v, all = gaExpOn(file)) {
+    const seen = new Map();
+    for (const set of [gaDriveNow(file, v), v.model, v.driveSet, ...(all ? S.garage[file]?.drives?.offers?.[v.model] || [] : [])]) {
+      const d = gaDriveSet(file, set);
+      if (d && !seen.has(d.share)) seen.set(d.share, {set, d, rear: 100 - d.share / 10, own: set === v.model});
+    }
+    return [...seen.values()].sort((a, b) => a.rear - b.rear);
+  }
+  const gaDriveWords = x => `<b>${esc(gaDriveSay(x.d))}</b> <span>${esc(x.own ? T('this car’s own') : x.d.label)}</span>`;
+  function gaDriveSlide(el) {
+    const s = slotOf(S.slot), v = s && (S.garage[s.file]?.vehicles || []).find(x => x.key === el.dataset.gaDrive), x = v?.driveEdit ? gaDriveStops(s.file, v)[Number(el.value)] : null;
+    if (!x) return;
+    el.setAttribute('aria-valuetext', `${gaDriveSay(x.d)}, ${x.own ? T('this car’s own') : x.d.label}`);
+    const say = document.getElementById(`${el.id}-v`);
+    if (say) say.innerHTML = gaDriveWords(x);
+    el.parentElement?.querySelectorAll('.ga-drive-stops li').forEach((li, i) => li.classList.toggle('is-at', i === Number(el.value)));
+  }
+  function gaDriveCtl(file, v) {
+    if (!v?.key || v.driveWhy === 'no_drive_sets') return '';
+    const G = S.garage[file], head = 'Drive: front, all or rear';
+    if (!v.driveEdit) {
+      if (!G?.drives) return '';
+      const why = v.driveWhy === 'not_parked' || v.driveWhy === 'no_record'
+        ? 'Park it in a garage spot in the game, save, then open the save here again.' : GA_DRIVE_WHY[v.driveWhy] || GA_DRIVE_WHY.layout;
+      return `<div class="ga-mod-sec ga-drive-sec"><div class="ga-mod-sec-head"><span class="ga-mod-sec-title">${esc(T(head))}</span></div>
+      <p class="ga-mod-note">${esc(T(why))}</p></div>`;
+    }
+    const g = gaDraft(file), edited = v.key in g.drives, now = gaDriveNow(file, v), own = gaDriveSet(file, v.model), on = gaDriveSet(file, now);
+    const free = gaDriveStops(file, v), held = free.length < 2, stops = held ? gaDriveStops(file, v, true) : free, n = stops.findIndex(x => x.set === now), at = stops[n], k = esc(v.key), sid = `ga-drv-${k}`;
+    if (!at) return '';
+    const mark = {0: T('FWD'), 50: '50/50', 100: T('RWD')};
+    const num = (label, key, unit, by = 1) => `<span class="ga-part-pill"><span>${esc(T(label))} <span data-no-i18n>${nf.format(on[key] / by)}${unit}${on[key] !== own[key] ? ` (${nf.format(own[key] / by)})` : ''}</span></span></span>`;
+    return `<div class="ga-mod-sec ga-drive-sec"><div class="ga-mod-sec-head"><span class="ga-mod-sec-title">${esc(T(head))} ${riskTag('experimental')}</span>
+      ${edited ? `<button type="button" class="btn small quiet" data-act="ga-drive-reset" data-key="${k}">${ic('restore')}Reset</button>` : ''}</div>
+      <div class="ga-drive"><p class="ga-drive-now" id="${sid}-v">${gaDriveWords(at)}</p>
+        <div class="ga-drive-slide${held ? ' is-held' : ''}"><input type="range" class="pp3-range" id="${sid}" min="0" max="${stops.length - 1}" step="1" value="${n}" data-ga-drive="${k}"${held ? ' disabled' : ''} aria-label="${esc(T('How much of the drive goes to the rear wheels'))}" aria-valuetext="${esc(`${gaDriveSay(at.d)}, ${at.own ? T('this car’s own') : at.d.label}`)}" aria-describedby="${sid}-n">
+          <ol class="ga-drive-stops" aria-hidden="true">${stops.map((x, i) => `<li style="--at:${stops.length > 1 ? Math.round(i / (stops.length - 1) * 1e4) / 100 : 0}" class="${x.own ? 'is-own' : ''}${i === n ? ' is-at' : ''}"><b data-no-i18n>${nf.format(Math.round(x.rear))}%</b>${mark[x.rear] ? `<span>${esc(mark[x.rear])}</span>` : ''}</li>`).join('')}</ol></div></div>
+      ${gaExpOn(file) ? '' : `<p class="ga-mod-note ga-drive-exp">${esc(T('Turn on Experimental at the top of this tab.'))}</p>`}
+      ${on && own && now !== v.model ? `<div class="ga-parts-list">${num('Weight', 'mass', ' kg')}${num('Engine', 'torque', ' Nm')}${num('Top speed', 'top', ' km/h')}${num('Front brakes', 'brakes', '%', 10)}</div>
+      <p class="ga-mod-note">${esc(T('In brackets: this car’s own. A share code for this car doesn’t carry its drive.'))}</p>` : ''}
+      <dl class="ga-drive-how" id="${sid}-n">${GA_DRIVE_HOW.map(([q, a]) => `<div><dt>${esc(T(q))}</dt><dd>${esc(T(a))}</dd></div>`).join('')}</dl>
+      <p class="ga-mod-note">${esc(T(GA_DRIVE_TEST))}</p></div>`;
   }
   // the character a parked car is registered to (garage.py OWNERS)
   function gaOwnerCtl(file, v) {
@@ -13636,6 +13806,8 @@
     const k = v.key ? esc(v.key) : '', g = gaDraft(file), secs = [];
     const upHtml = gaUpgradeCtl(file, v, sid);
     if (upHtml) secs.push(upHtml);
+    const driveHtml = gaDriveCtl(file, v);       // DRIVE SETS: front, all or rear, and how much to each end
+    if (driveHtml) secs.push(driveHtml);
     const bpHtml = gaBulletproofCtl(file, v);
     if (bpHtml) secs.push(bpHtml);
     const ownerHtml = gaOwnerCtl(file, v);
@@ -15354,7 +15526,7 @@
       ...Object.keys(g.mods || {}), ...Object.keys(g.swaps || {}), ...Object.keys(g.stance || {}),
       ...Object.keys(g.fuel || {}), ...Object.keys(g.condition || {}), ...Object.keys(g.radios || {}),
       ...Object.keys(g.plates || {}), ...Object.keys(g.upgrades || {}), ...Object.keys(g.trunks || {}),
-      ...Object.keys(g.owners || {}), ...Object.keys(g.policeKit || {}), ...Object.keys(g.sirens || {}), ...Object.keys(g.specs || {}),
+      ...Object.keys(g.owners || {}), ...Object.keys(g.policeKit || {}), ...Object.keys(g.sirens || {}), ...Object.keys(g.specs || {}), ...Object.keys(g.drives || {}),
     ]).size;
     const totalChangesN = gaCount(g);
     const carStanceN = pv?.key ? Object.keys(g.stance?.[pv.key] || {}).length : 0;
@@ -16266,7 +16438,7 @@
     if (a === 'ge-tint') { E.tint[E.sel] = +b.dataset.tint || 0; v?.setWindowTint?.(+b.dataset.tint || 0); geRefresh(); return; }
     if (a === 'ge-reset') {
       const car = geCar(), g = s && gaDraft(s.file);
-      if (car?.kind === 'car') { const id = gaOwnerId(s.file, car.v); if (car.v.key) { delete g.mods[car.v.key]; delete g.swaps[car.v.key]; delete g.stance[car.v.key]; delete g.fuel[car.v.key]; delete g.condition[car.v.key]; delete g.policeKit[car.v.key]; delete g.sirens[car.v.key]; delete g.specs[car.v.key]; } if (car.v.guid) delete g.radios[car.v.guid]; if (id) delete g.owners[id]; } else if (car?.kind === 'add') { delete car.a.mods; delete car.a.owner; } else if (car) delete E.look[car.id];
+      if (car?.kind === 'car') { const id = gaOwnerId(s.file, car.v); if (car.v.key) { delete g.mods[car.v.key]; delete g.swaps[car.v.key]; delete g.stance[car.v.key]; delete g.fuel[car.v.key]; delete g.condition[car.v.key]; delete g.policeKit[car.v.key]; delete g.sirens[car.v.key]; delete g.specs[car.v.key]; delete g.drives[car.v.key]; } if (car.v.guid) delete g.radios[car.v.guid]; if (id) delete g.owners[id]; } else if (car?.kind === 'add') { delete car.a.mods; delete car.a.owner; } else if (car) delete E.look[car.id];
       if (car && E.psLook) delete E.psLook[car.id];
       gaTidy(s.file); GE.viewer?.setStance?.(car ? geCurrentStance(s.file, car) : null); gaRender(); return;
     }
@@ -16730,6 +16902,13 @@
       if (!v?.specEdit) return;
       if (el.checked && !v.specTested && !gaExpOn(s.file)) return;
       if (el.checked === !!v.policeSpec) delete g.specs[k]; else g.specs[k] = el.checked;
+      if (g.specs[k] === true) delete g.drives[k];
+    } else if (d.gaDrive !== undefined) {            // a parked car on another drive set (DRIVE SETS; experimental), or on its own
+      const k = d.gaDrive, v = (G.vehicles || []).find(x => x.key === k), stops = v?.driveEdit ? gaDriveStops(s.file, v) : [];
+      const to = stops[Number(el.value)]?.set;
+      if (!to) return;
+      if (to === v.driveSet) delete g.drives[k]; else g.drives[k] = to === v.model ? null : to;
+      if (g.drives[k] && g.specs[k] === true) delete g.specs[k];
     } else if (d.gaCall !== undefined) {             // a callable vehicle called with ScooterBrothers (experimental): the Banshee's slot first
       const a = g.add[d.gaCall], slot = gaSlotDefault(G);
       if (a) { if (el.checked && gaExpOn(s.file) && slot) { a.slotModel = slot; a.record = 'donor'; } else delete a.slotModel; }
@@ -16986,6 +17165,7 @@
     for (const [spot, r] of Object.entries(g.replace || {})) { const m = X.byId.get(r.model); if (gaBare(m) || gaPickExp(X, r) || (m && m.tag === 'garage_unseen' && !m.special && !r.police)) delete g.replace[spot]; }
     g.mods = {}; g.swaps = {}; g.stance = {}; g.sirens = {}; g.policeKit = {}; g.bulletproof = {}; g.moves = [];
     for (const [k, on] of Object.entries(g.specs || {})) if (on && !(G.vehicles || []).find(v => v.key === k)?.specTested) delete g.specs[k];
+    for (const [k, set] of Object.entries(g.drives || {})) if (set) delete g.drives[k];
     gaExpSet(false);
     gaTidy(file);
   }
@@ -17033,6 +17213,7 @@
     ...Object.keys(g.untag || {}).map(k => { const v = (G.vehicles || []).find(x => x.key === k); return {label: `Red tag: ${v ? name(v.model) : k}`, value: 'tagged', newValue: 'cleared'}; }),
     ...Object.keys(g.untrack || {}).map(k => { const v = (G.vehicles || []).find(x => x.key === k); return {label: `Tracker: ${v ? name(v.model) : k}`, value: v?.trackerKind === 'integrated' ? 'standard' : v?.trackerKind || 'advanced', newValue: 'removed'}; }),
     ...Object.entries(g.specs || {}).map(([k, on]) => { const v = (G.vehicles || []).find(x => x.key === k); return {label: `Police spec: ${v ? name(v.model) : k}`, value: v?.policeSpec ? 'police spec' : 'normal spec', newValue: on ? 'police spec' : 'normal spec'}; }),
+    ...Object.entries(g.drives || {}).map(([k, set]) => { const v = (G.vehicles || []).find(x => x.key === k), say = h => { const d = G.drives?.sets?.[h]; return d ? `${gaDriveSay(d)}${h === v?.model ? '' : ` (${d.label})`}` : h || ''; }; return {label: `Drive: ${v ? name(v.model) : k}`, value: say(v?.driveSet), newValue: say(set || v?.model)}; }),
     ...Object.entries(g.trunks || {}).map(([, tr]) => { const v = (G.vehicles || []).find(x => x.guid === tr.guid); return {label: `Trunk: ${v ? v.label : tr.guid}`, value: `${v?.trunk?.size || 0}-slot (${v?.trunk?.slots?.length || 0} items)`, newValue: `${tr.size ?? v?.trunk?.size ?? 0}-slot (${(tr.slots || []).length} items)`}; }), ...tracker];
   }
 
@@ -23353,6 +23534,36 @@
       wdRender(true);
       return;
     }
+    if (a === 'wd-nw-cat') {
+      NW_UI.cat = b.dataset.cat || 'all';
+      NW_UI.limit = 60;
+      wdRender(true);
+      return;
+    }
+    if (a === 'wd-nw-clear-q') {
+      NW_UI.q = '';
+      NW_UI.cat = 'all';
+      NW_UI.limit = 60;
+      wdRender(true);
+      return;
+    }
+    if (a === 'wd-nw-more') {
+      NW_UI.limit = (NW_UI.limit || 60) + 60;
+      const s = slotOf(S.slot), res = $('[data-nw-results]');
+      if (s && res) res.innerHTML = nwResultsHtml(s, S.wd.who);
+      else wdRender(true);
+      return;
+    }
+    if (a === 'wd-nw-clear-staged') {
+      const s = slotOf(S.slot), who = b.dataset.who === 'jason' ? 'jason' : 'lucia';
+      if (!s) return;
+      const d = draftOf(s.file), all = nwEdit(d.npcWear);
+      delete all[who];
+      if (Object.keys(all).length) d.npcWear = all; else delete d.npcWear;
+      if (NW_UI.cat === 'staged') NW_UI.cat = 'all';
+      wdRender(true);
+      return;
+    }
     if (a === 'wd-nw-toggle') {
       const s = slotOf(S.slot), who = b.dataset.who === 'jason' ? 'jason' : 'lucia', kit = String(b.dataset.kit || '').toLowerCase(), slot = b.dataset.slot || kit;
       if (!s || !ND_HEX.test(kit)) return;
@@ -24013,6 +24224,7 @@
       if (a.startsWith('ga-pol-')) { gpAct(b); return; }
       if (a === 'ga-exp-goto') { const x = $('#ga-exp'); x?.scrollIntoView({block: 'center', behavior: motionOK() ? 'smooth' : 'auto'}); x?.focus({preventScroll: true}); return; }
       if (a === 'ga-siren-reset') { delete g.sirens[b.dataset.key]; gaTidy(s.file); gaRender(); return; }
+      if (a === 'ga-drive-reset') { delete g.drives[b.dataset.key]; gaTidy(s.file); gaRender(); return; }
       if (a === 'ga-owner-reset') { delete g.owners[b.dataset.key]; gaTidy(s.file); gaRender(); return; }
       if (a === 'ga-gfilter') { S.ga.garageKey = b.dataset.key || ''; gaRender(); return; }
       if (a === 'ga-lfilter') { S.ga.looseFilter = b.dataset.filter || ''; gaRender(); return; }
@@ -24710,6 +24922,15 @@
     if (e.target?.matches?.('[data-vc-tip-input]')) { vcTipState.amt = e.target.value; vcSyncTipStudio(e.target.closest('.vc-tip-studio')); return; }
     const el = e.target;
     if (window.VCBackends?.onInput(el)) return;
+    if (el.dataset?.gaDrive !== undefined) { gaDriveSlide(el); return; }
+    if (el.hasAttribute?.('data-nw-search')) {
+      NW_UI.q = el.value;
+      NW_UI.limit = 60;
+      const s = slotOf(S.slot), res = $('[data-nw-results]');
+      const who = el.dataset.who === 'jason' ? 'jason' : 'lucia';
+      if (s && res) res.innerHTML = nwResultsHtml(s, who);
+      return;
+    }
     if (el.hasAttribute?.('data-npc-custom')) { window.VCNpcSwap?.updateCustomInput(el); return; }
     if (el.hasAttribute?.('data-npc-slider') && window.VCNpcSwap) {
       const s = slotOf(S.slot), layer = el.getAttribute('data-npc-slider');
@@ -25256,7 +25477,7 @@
         || el.dataset.gaSeen !== undefined || el.dataset.gaUp !== undefined || el.dataset.gaTracker !== undefined || el.dataset.gaSirenBar !== undefined || el.dataset.gaSirenLivery !== undefined
         || el.dataset.gaSirenLights !== undefined || el.dataset.gaSirenSound !== undefined || el.dataset.gaOwner !== undefined || el.dataset.gaPickOwner !== undefined
         || el.dataset.gaAddOwner !== undefined || el.dataset.gaReplOwner !== undefined
-        || el.dataset.gaCall !== undefined || el.dataset.gaCallSlot !== undefined || el.dataset.gaArmed !== undefined || el.dataset.gaMove !== undefined || el.dataset.gaPspec !== undefined || el.dataset.gaPickPspec !== undefined || el.dataset.gaBp !== undefined || el.dataset.gaBpStack !== undefined) onGarage(el);
+        || el.dataset.gaCall !== undefined || el.dataset.gaCallSlot !== undefined || el.dataset.gaArmed !== undefined || el.dataset.gaMove !== undefined || el.dataset.gaPspec !== undefined || el.dataset.gaDrive !== undefined || el.dataset.gaPickPspec !== undefined || el.dataset.gaBp !== undefined || el.dataset.gaBpStack !== undefined) onGarage(el);
     if (el.dataset.stacks && el.type === 'checkbox') onStacks(el);
     if (el.dataset.pendingFrom) onPendingFrom(el);
     if (el.dataset.edit && el.type === 'checkbox') onEdit(el);

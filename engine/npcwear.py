@@ -1,4 +1,4 @@
-﻿# Save Garage - Copyright (C) 2026 NotHGM - GNU GPL v3 with the additional terms in NOTICE; see LICENSE.
+# Save Garage - Copyright (C) 2026 NotHGM - GNU GPL v3 with the additional terms in NOTICE; see LICENSE.
 """Wear an NPC garment now (Save Garage 1.66.0, npcrender, EXPERIMENTAL, NOT TESTED ON A CONSOLE YET).
 
 THE GAP THIS FILLS
@@ -40,8 +40,10 @@ EDIT SHAPE (savedit 'npcWear'): {'experimental': True, 'lucia': {'kits': [[hash,
   not_compatible (the piece is for the other character's body), hides_outfit, garment_dropped, bad_state, slot_clash,
   no_cache_room, verify_failed.
 """
+import base64
 import json
 import re
+import zlib
 
 import charlooks as L
 import equip
@@ -72,7 +74,28 @@ _CURATED = {
     'a1f5ca2e': {'who': 'lucia', 'label': 'Roxy Silver chain'},
     'cb5ba5db': {'who': 'lucia', 'label': 'Lucia’s pendant chain'},
     '4d64dcd4': {'who': 'lucia', 'label': 'Police officer badge'},
+    '8eda3d99': {'who': 'jason', 'label': 'Hooded Raincoat (Poncho)'},
 }
+
+# Console-proven 0xcabbe057 render-cache entries captured directly from real PS5/Xbox saves
+# (not present in the offline-generated npcwearcache.py).
+_EXTRA_CACHE_Z = {
+    # Jason Hooded Raincoat / Poncho (coatrain_mr1_000_loose_o_hu_full, captured from SARC0014)
+    '8eda3d99': (
+        'eNrNV81u3EYMfpdFjj0Mh/PD8c11vS9hGAGHnAGKAg4Q+JDA8LuHklYbSYHVWmhR67Sk+HG+ISmS+3L65L6lCB5yKKebl9Mn5Wc+3ZzcN2rKqKWc'
+        'Xn8bjBy51gQ3Ru7yXIxaZelAcrp5eBlkbKwqmtegEJoHKTMoJPVJC64dTv6y1NKgjnizBHNPra7dZWEo0n0rGHyLMnNhzYhd1sa+pVxS9h6JSi96'
+        'MdZEpULuG6LOBVEH3KgDtplwUTCGSpt4cctMQgykwjJ7rtmx9wIWksdJAxp9lQIbuEoDL+kCI0yFxqA8LK0kMnqlgckqDbENQdCNGmv1EHvcqD2X'
+        'WsTVrXVPFEF4owaquSKHrTVX3yv40+vjSBhj78YgT4Tly9Nze3o2yz+fnj/z16/8fcjoX+37xDcHb1GkQTd5fJhyf0u3AU07FwK5heD+BeFxvMXf'
+        '0IOYCxaKv9Dzt/4D0Avse+6ga3p4np6Fw7v/hV6OnpN1gg8avRq0aMhuTe/3P8bg3S0d5lEw7f36KLgEOd8vSMAZ6Kcw/sz3C2/5/A/p1c4OQT5o'
+        '9NSjULcx8Hb0zstCPJ/L/VWA5Zv/JHrNJe8rhTU9O3JxX+MJMwnKZxqITFztXJzf3OGASTBhBoBpZkbozne/RO/SB2tODrQN/X5U5BawFi5XBfhO'
+        '0Y+tfQbViCnl2tYjwS6j6KRdRoL1+F4QN3ODs5DSdTZJ0Bw122lulHvoFbXJLHON6tla2ywHUIxYZ7nZnKvcaXfML27wsmjqztpS1jKNbpewM3a/'
+        'mahoV5BhmIzZfA+UVZzNnHgISlEl9iNQL2YRjpxKPXKifuRUKY1dtay8H6oA1Ng6xQGoVa7T5A5AgUMkW38OQDPb4uBYjoQJPKs7lJxku0uhcKQQ'
+        '7YuiZBvXEWiyTRDCNq8gKQow70KvS/MKat+yaJ12gTcj7ELHRLCFShHoU698E2qXtaV/G2GvoWQ7dw+KzFGhpA0UyTHbPrkLvW6i74b+3ITXUI6Z'
+        'XZfdGhZfvYftlxOQYuC+e2rTnkPibUkUyUma301Ol+LRdvoNlEvItmLvJsdo2Z+EsC0JFsIKMe2WP1ulso3xNbRaYhVwlzD6EpBN+3oZXoU9leCn'
+        'efYDCE6+7Q=='
+    ),
+}
+_EXTRA_CACHE = {k: zlib.decompress(base64.b64decode(v)) for k, v in _EXTRA_CACHE_Z.items()}
 
 # 1.68.0 (wardrobeeverything): fold in the full generated set (engine/npcweardata.py, 4,074 player-body pieces). The
 # curated labels above win for the proven tier (spread last); charlooks.NPC_WEAR_CURATED names that proven tier for the
@@ -81,7 +104,7 @@ _CURATED = {
 # ONLY this module reads, so charlooks presets and the playaswrite round-trip are untouched.
 import npcweardata as _nwd
 import npcwearcache as _nwc
-NW_CACHE = {k: v.encode() for k, v in _nwc.cache().items()}   # bytes, like charlooks GEN_CACHE, so _place_cache can read them
+NW_CACHE = {**{k: v.encode() for k, v in _nwc.cache().items()}, **_EXTRA_CACHE}   # bytes, like charlooks GEN_CACHE, so _place_cache can read them
 PIECES = {**{h: {'who': d['who'], 'label': d['label']} for h, d in _nwd.WEAR_PIECES.items()}, **_CURATED}
 
 
@@ -125,8 +148,42 @@ def _free_slots(st):
     return sum(1 for i in range(L.CACHE_A, hi) if cache[i] == L.EMPTY_ENTRY)
 
 
+_CURATED_CAT = {
+    'c3eec7e4': 'bottoms',
+    '10591fb9': 'chains',
+    'd59862c3': 'chains',
+    'f3b237ff': 'jewelry',
+    '9a02f875': 'chains',
+    '9f6df893': 'chains',
+    '63bdda43': 'chains',
+    'feaf853e': 'chains',
+    'a1f5ca2e': 'chains',
+    'cb5ba5db': 'chains',
+    '4d64dcd4': 'accessories',
+    '8eda3d99': 'tops',
+}
+
+_CAT_NORM = {
+    'tops': 'tops', 'full-body': 'tops', 'costume': 'tops',
+    'bottoms': 'bottoms', 'underwear': 'bottoms',
+    'shoes/feet': 'shoes', 'shoes': 'shoes',
+    'hats/headwear': 'hats', 'hats': 'hats',
+    'glasses': 'glasses',
+    'chains/necklaces': 'chains', 'neckwear': 'chains',
+    'watches': 'jewelry', 'bracelets': 'jewelry', 'rings': 'jewelry', 'piercings': 'jewelry', 'jewellery': 'jewelry',
+    'accessories-other': 'accessories', 'bags': 'accessories', 'other': 'accessories',
+}
+
+
+def _piece_cat(h):
+    if h in _CURATED_CAT:
+        return _CURATED_CAT[h]
+    raw = (_nwd.WEAR_PIECES.get(h) or {}).get('cat') or ''
+    return _CAT_NORM.get(raw, 'accessories')
+
+
 def read(b):
-    """{who: {'on': bool (the active outfit is worn, so a piece can go on), 'worn': [kit], 'offer': [{hash, label}],
+    """{who: {'on': bool (the active outfit is worn, so a piece can go on), 'worn': [kit], 'offer': [{hash, label, cat, curated, slot}],
     'free': int (empty render-cache slots left for merged NPC pieces), 'cap': int (CACHE_B, the per-character budget)}}."""
     out = {}
     try:
@@ -142,8 +199,12 @@ def read(b):
                 st = None
             if st and _active(st):
                 on, worn, free = True, [k for k, _ in st['kits'][1]], _free_slots(st)
-        out[who] = {'on': on, 'worn': worn, 'free': free, 'cap': L.CACHE_B,
-                    'offer': [{'hash': h, 'label': d['label']} for h, d in PIECES.items() if d['who'] == who]}
+        offer = [
+            {'hash': h, 'label': d['label'], 'cat': _piece_cat(h), 'curated': h in _CURATED, 'slot': _slotkey(h)}
+            for h, d in PIECES.items() if d['who'] == who
+        ]
+        offer.sort(key=lambda x: (0 if x['curated'] else 1, (x['label'] or '').lower(), x['hash']))
+        out[who] = {'on': on, 'worn': worn, 'free': free, 'cap': L.CACHE_B, 'offer': offer}
     return out
 
 

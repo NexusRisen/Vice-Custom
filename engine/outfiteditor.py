@@ -609,13 +609,14 @@ def from_export(obj):
 
 # ---------------------------------------------------------------- apply
 def _target(x):
-    """A slot's target {'kits': [[garment, state]], 'label': hex, 'flag': 0-999, 'allowUnwritten': bool (optional)} |
-    None (empty) -> (kits, label, flag). allowUnwritten is read by _allowed."""
+    """A slot's target {'kits': [[garment, state]], 'label': hex, 'flag': 0-999, 'allowUnwritten': bool (optional),
+    'forceWorn': bool (optional)} | None (empty) -> (kits, label, flag). allowUnwritten is read by _allowed;
+    forceWorn is read by _forced (permits saving pieces currently worn in the character's ActiveOutfitSlot)."""
     if x is None:
         return (), 0, 0
-    if not isinstance(x, dict) or set(x) - {'kits', 'label', 'flag', 'allowUnwritten'}:
+    if not isinstance(x, dict) or set(x) - {'kits', 'label', 'flag', 'allowUnwritten', 'forceWorn'}:
         raise fl.FeatureError('bad_request')
-    if not isinstance(x.get('allowUnwritten', False), bool):
+    if not isinstance(x.get('allowUnwritten', False), bool) or not isinstance(x.get('forceWorn', False), bool):
         raise fl.FeatureError('bad_request')
     kits = x.get('kits', [])
     if not isinstance(kits, list):
@@ -679,6 +680,17 @@ def _allowed(edit):
     return out
 
 
+def _forced(edit):
+    """{who: {slot int}} of the slots whose target has 'forceWorn': true (allows force-saving pieces already worn
+    in the character's ActiveOutfitSlot — e.g. story/glitch/raincoat/bomb-collar pieces — into any Saved Outfit slot)."""
+    out = {}
+    for who, c in (edit or {}).items():
+        for sk, x in ((c or {}).get('slots') or {}).items():
+            if isinstance(x, dict) and x.get('forceWorn') is True and (x.get('kits') or []):
+                out.setdefault(who, set()).add(equip.parse_hash(sk))
+    return out
+
+
 def _whole(ev, si, kits):
     """The garments of a slot's new kits that the not-owned rule leaves alone (UNOWNED): those of each whole game
     outfit the record holds (all the garments of one of this save's records or of a bundled outfit), and those the
@@ -711,6 +723,7 @@ def check(b, edit):
     left in the lists."""
     plan = _norm(edit)
     allowed = _allowed(edit)
+    forced = _forced(edit)
     s = fl.Save(b)
     t = s.text(SEC)
     O._layout(t)
@@ -719,6 +732,7 @@ def check(b, edit):
     for who, (slots, ack, unt) in plan.items():
         ev = _Evidence(t, inv, who)
         worn = equip.parse_hash(ev.entry[O.ENTRY_KEYS[2]]['$data'])         # ActiveOutfitSlot ($0x6a7e136d)
+        worn_kits = set(ev.recs.get(worn, ((), 0, 0))[0])
         res = {}
         for si, (kits, label, flag) in slots.items():
             if si == worn:
@@ -727,7 +741,10 @@ def check(b, edit):
                 raise _where(fl.FeatureError('slot_unknown'), who, si)
             probs = []
             whole = _whole(ev, si, kits)
+            is_forced = si in forced.get(who, ())
             for g, st in kits:
+                if is_forced and (g, st) in worn_kits:
+                    continue
                 p = ev.garment(g, st, si in allowed.get(who, ()), g in whole, unt)
                 for hard in HARD_CODES:
                     if hard in p:
@@ -753,6 +770,7 @@ def check_pieces(b, edit):
     {garment hex: [codes]}}}. Shapes and layout still raise as in check."""
     plan = _norm(edit)
     allowed = _allowed(edit)
+    forced = _forced(edit)
     s = fl.Save(b)
     t = s.text(SEC)
     O._layout(t)
@@ -760,10 +778,15 @@ def check_pieces(b, edit):
     out = {}
     for who, (slots, ack, unt) in plan.items():
         ev = _Evidence(t, inv, who)
+        worn = equip.parse_hash(ev.entry[O.ENTRY_KEYS[2]]['$data'])
+        worn_kits = set(ev.recs.get(worn, ((), 0, 0))[0])
         res = out.setdefault(who, {})
         for si, (kits, label, flag) in slots.items():
             whole = _whole(ev, si, kits)
-            res[_hex(si)] = {_hex(g): ev.garment(g, st, si in allowed.get(who, ()), g in whole, unt) for g, st in kits}
+            is_forced = si in forced.get(who, ())
+            res[_hex(si)] = {_hex(g): ([] if (is_forced and (g, st) in worn_kits)
+                                       else ev.garment(g, st, si in allowed.get(who, ()), g in whole, unt))
+                             for g, st in kits}
     return out
 
 

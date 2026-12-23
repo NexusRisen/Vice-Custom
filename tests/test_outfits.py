@@ -156,7 +156,7 @@ class Data(unittest.TestCase):
         # six of Lucia's bundled outfits and the three bundled Nudists confirmed on a PS5 in 1.48.0; no other bundled one
         # but Lucia's bunny pyjamas (5 Dec 2026) and her two Chapter 1 blue crop top outfits (6 Dec 2026), built from the
         # game's own outfit data (src 'game'), confirmed on a PS5
-        game_tested = ['l-bunny-pyjamas-game', 'l-ch1-blue-crop-jeans-game', 'l-ch1-blue-crop-shorts-game', 'l-mandy-pink-bikini']
+        game_tested = ['l-bunny-pyjamas-game', 'l-ch1-blue-crop-jeans-game', 'l-ch1-blue-crop-shorts-game', 'l-mandy-pink-bikini', 'j-hooded-raincoat-poncho']
         self.assertEqual(sorted(o['id'] for o in D.OUTFITS if o.get('tested')),
                          sorted(['j-e251a9c6', 'l-563e915a', 'l-6d89bedc', 'l-880274e1', 'l-9c0b9d3b', 'l-9dc7a0b3', 'l-a1205245',
                                  'l-e251a9c6', 'l-fd375f91'] + game_tested))
@@ -251,7 +251,7 @@ class Read(unittest.TestCase):
         self.assertEqual(sum(1 for o in c['lucia']['outfits'] if not o.get('story')), 33)
         self.assertTrue(all(o['at'] is None for o in c['lucia']['outfits']))
         self.assertTrue(all(o['state'] == 'add' for o in c['jason']['outfits']))
-        self.assertEqual([o['number'] for o in c['jason']['outfits'] if not o.get('story')], list(range(1, 21)))   # 11 + 2 'modded' + 7 'leonida'
+        self.assertEqual([o['number'] for o in c['jason']['outfits'] if not o.get('story')], list(range(1, 22)))   # 11 + 2 'modded' + 7 'leonida' + 1 'game' (poncho)
         self.assertEqual([o['number'] for o in c['lucia']['outfits'] if not o.get('story')], list(range(1, 34)))   # 1.50.0: + the bunny pyjamas ('game'); 1.52.0: + 2 Chapter 1
         modded = [o for o in c['jason']['outfits'] if o['src'] == 'modded']       # shown as "Outfit N" (no name)
         self.assertEqual([(o['number'], o['name']) for o in modded], [(12, None), (13, None)])
@@ -682,9 +682,10 @@ class GameOutfits(unittest.TestCase):
         self.assertTrue(self.GAME)
         for o in self.GAME:
             self.assertEqual(o.get('tested', False), o['id'] in ('l-bunny-pyjamas-game', 'l-ch1-blue-crop-jeans-game',
-                                                                  'l-ch1-blue-crop-shorts-game', 'l-mandy-pink-bikini'), o['id'])
+                                                                  'l-ch1-blue-crop-shorts-game', 'l-mandy-pink-bikini',
+                                                                  'j-hooded-raincoat-poncho'), o['id'])
             self.assertIn(o['slot'], D.OUTFIT_SLOTS)
-            if o['id'] != 'l-mandy-pink-bikini':
+            if o['id'] not in ('l-mandy-pink-bikini', 'j-hooded-raincoat-poncho'):
                 self.assertTrue(o['notes'])
 
     def test_the_ps5_results_are_said_on_the_page(self):
