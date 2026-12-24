@@ -20142,10 +20142,10 @@
   }
 
   // Post-Game Story Homes (engine/safehouse.py): Restore Jason's Key Lento House (standing!) + unlock Starlet Motel, Bayside Apartment & Y Hotel
-  const HOME_SUBS = {
-    motel: 'Port Gellhorn · Enter & sleep post-game',
-    bayside: 'Vice Beach · Enter & sleep post-game',
-    yhotel: 'Downtown · Enter & sleep (valet absent)'
+  const HOME_META = {
+    motel: ['Starlet Motel', 'Port Gellhorn · Enter & sleep post-game'],
+    bayside: ['Bayside Apartment', 'Vice Beach · Enter & sleep post-game'],
+    yhotel: ['Y Hotel', 'Downtown · Enter & sleep (valet absent)']
   };
   function storyHomesGroup(s) {
     const W = S.world[s.file] || {}, SH = W.safehouse;
@@ -20164,17 +20164,20 @@
         : houseQueued ? `<button type="button" class="btn small quiet" data-act="story-home" data-home="house" data-on="0">Undo</button>`
         : `<button type="button" class="btn small primary" data-act="story-home" data-home="house" data-on="1">Restore Key Lento House</button>`}</div>
     </div>`];
-    for (const h of (SH.homes || [])) {
-      const owned = !!h.owned && !!h.estateOn && !!h.open;
-      const queued = pickedHomes.has(h.key);
+    const homesMap = SH.homes && typeof SH.homes === 'object' && !Array.isArray(SH.homes) ? SH.homes : {};
+    for (const [key, state] of Object.entries(homesMap)) {
+      if (state === 'unknown') continue;
+      const [hName, hSub] = HOME_META[key] || [key, 'Post-game story safehouse'];
+      const owned = state === 'open';
+      const queued = pickedHomes.has(key);
       const badge = owned ? '<span class="vc-home-badge is-ok">Open</span>'
         : queued ? '<span class="vc-home-badge is-queued">Queued</span>'
         : '<span class="vc-home-badge is-avail">Unlockable</span>';
       cards.push(`<div class="vc-home-card${queued ? ' is-picked' : ''}${owned ? ' is-owned' : ''}" data-no-i18n>
-        <div class="vc-home-top"><strong>${esc(h.name)}</strong>${badge}</div>
-        <p class="vc-home-sub">${esc(HOME_SUBS[h.key] || 'Post-game story safehouse')}</p>
+        <div class="vc-home-top"><strong>${esc(hName)}</strong>${badge}</div>
+        <p class="vc-home-sub">${esc(hSub)}</p>
         <div class="vc-home-act">${owned ? '<span class="note">Already open in this save.</span>'
-          : `<button type="button" class="btn small${queued ? ' quiet' : ''}" data-act="story-home" data-home="${esc(h.key)}" data-on="${queued ? '0' : '1'}">${queued ? 'Remove' : 'Unlock post-game'}</button>`}</div>
+          : `<button type="button" class="btn small${queued ? ' quiet' : ''}" data-act="story-home" data-home="${esc(key)}" data-on="${queued ? '0' : '1'}">${queued ? 'Remove' : 'Unlock post-game'}</button>`}</div>
       </div>`);
     }
     return `<section class="group pp3-group vc-world-sec" aria-labelledby="pp3-sh-h" data-no-i18n>
