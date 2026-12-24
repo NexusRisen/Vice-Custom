@@ -5932,3 +5932,141 @@ button.gg3-sw.gg3-hit, li.gg3-sw.gg3-hit .gg3-chip { outline: 2px dotted var(--s
   pointer-events: none;
   transition: background 0.28s ease;
 }
+
+/* =========================================================================
+   Vice Custom v1.1.91 — BuckMe Tiers, Story Homes Grid, Story Fix Chips,
+   & PS Plus Cloud Metadata Renewal
+   ========================================================================= */
+.vc-tier-bar {
+  margin-top: .65rem;
+  padding: .65rem .75rem;
+  border-radius: 11px;
+  background: var(--sg-surface-1, rgba(255, 255, 255, 0.03));
+  border: 1px solid var(--sg-border, rgba(255, 255, 255, 0.10));
+  display: grid;
+  gap: .5rem;
+}
+.vc-tier-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  font-size: .82rem;
+  font-weight: 600;
+  color: var(--sg-text-1);
+}
+.vc-tier-pills {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(6.6rem, 1fr));
+  gap: .45rem;
+}
+.vc-tier-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: .1rem;
+  padding: .45rem .65rem;
+  border-radius: 9px;
+  border: 1px solid var(--sg-border, rgba(255, 255, 255, 0.14));
+  background: var(--sg-surface-2, rgba(255, 255, 255, 0.04));
+  color: var(--sg-text-1);
+  cursor: pointer;
+  transition: border-color .15s, background .15s, transform .12s;
+}
+.vc-tier-pill strong { font-size: .82rem; font-weight: 700; }
+.vc-tier-pill span { font-size: .74rem; color: var(--sg-text-2); font-variant-numeric: tabular-nums; }
+.vc-tier-pill:hover { border-color: rgba(255, 47, 146, 0.55); transform: translateY(-1px); }
+.vc-tier-pill.is-on {
+  border-color: #ff2f92;
+  background: linear-gradient(135deg, rgba(255, 47, 146, 0.20), rgba(56, 189, 248, 0.14));
+  box-shadow: 0 0 0 1px rgba(255, 47, 146, 0.30);
+}
+.vc-tier-pill.is-on span { color: var(--sg-text-1); }
+.tier.is-upgraded {
+  background: linear-gradient(135deg, rgba(255, 47, 146, 0.28), rgba(56, 189, 248, 0.24));
+  border-color: rgba(255, 47, 146, 0.6);
+}
+
+.vc-homes-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14.5rem, 1fr));
+  gap: .65rem;
+  margin-top: .5rem;
+}
+.vc-home-card {
+  display: flex;
+  flex-direction: column;
+  gap: .45rem;
+  padding: .75rem .85rem;
+  border-radius: 12px;
+  border: 1px solid var(--sg-border, rgba(255, 255, 255, 0.11));
+  background: var(--sg-surface-1, rgba(255, 255, 255, 0.03));
+  transition: border-color .15s, background .15s;
+}
+.vc-home-card.is-picked {
+  border-color: rgba(56, 189, 248, 0.65);
+  background: rgba(56, 189, 248, 0.08);
+}
+.vc-home-card.is-owned {
+  border-color: rgba(34, 197, 94, 0.35);
+}
+.vc-home-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .45rem;
+}
+.vc-home-top strong { font-size: .88rem; color: var(--sg-text-1); }
+.vc-home-sub { margin: 0; font-size: .78rem; color: var(--sg-text-2); line-height: 1.35; }
+.vc-home-act { margin-top: auto; padding-top: .25rem; }
+.vc-home-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: .14rem .48rem;
+  border-radius: 999px;
+  font-size: .68rem;
+  font-weight: 700;
+  letter-spacing: .02em;
+  white-space: nowrap;
+}
+.vc-home-badge.is-ok { background: rgba(34, 197, 94, 0.18); color: #86efac; border: 1px solid rgba(34, 197, 94, 0.38); }
+.vc-home-badge.is-queued { background: rgba(56, 189, 248, 0.20); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.45); }
+.vc-home-badge.is-avail { background: rgba(255, 47, 146, 0.16); color: #f9a8d4; border: 1px solid rgba(255, 47, 146, 0.36); }
+
+.vc-sf-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+  margin-bottom: .35rem;
+}
+.vc-sf-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: .18rem .52rem;
+  border-radius: 999px;
+  font-size: .74rem;
+  font-weight: 600;
+  background: var(--sg-surface-2, rgba(255, 255, 255, 0.06));
+  border: 1px solid var(--sg-border, rgba(255, 255, 255, 0.14));
+  color: var(--sg-text-1);
+}
+.vc-sf-chip.is-warn { background: rgba(245, 158, 11, 0.16); border-color: rgba(245, 158, 11, 0.42); color: #fcd34d; }
+.vc-sf-chip.is-ok { background: rgba(34, 197, 94, 0.14); border-color: rgba(34, 197, 94, 0.36); color: #86efac; }
+
+.vc-cloud-rev {
+  margin: .65rem 0 .75rem;
+  padding: .7rem .85rem;
+  border-radius: 11px;
+  background: var(--sg-surface-1, rgba(255, 255, 255, 0.03));
+  border: 1px solid var(--sg-border, rgba(255, 255, 255, 0.12));
+  display: grid;
+  gap: .35rem;
+}
+.vc-cloud-rev-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+}
+.vc-cloud-rev .help { margin: 0; font-size: .8rem; color: var(--sg-text-2); }

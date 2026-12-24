@@ -4352,13 +4352,25 @@
     const card = x => {
       const key = `${x.inv}:${x.idx}`, exp = (x.kind === 'bank' || x.kind === 'pending') && x.maxStacks > x.max, main = x.kind === 'bank';
       if (exp && x.kind === 'pending' && x.value > x.max) (d.stacksOn ??= {})[key] = true;
-      const on = exp && stacksOn(s.file, key), lim = on ? x.maxStacks : x.max, hid = `mg3-n-${x.kind}-${x.inv}`;
+      const pickedTier = main ? (d.money[key]?.tier || null) : null;
+      const tierObj = pickedTier ? (x.tiers || []).find(t => t.tier === pickedTier) : null;
+      const baseMax = tierObj ? tierObj.max : x.max;
+      const on = exp && stacksOn(s.file, key), lim = on ? Math.max(baseMax, x.maxStacks) : baseMax, hid = `mg3-n-${x.kind}-${x.inv}`;
       const curVal = shown(x), pct = lim > 0 ? Math.min(100, Math.round(100 * curVal / lim)) : 0;
       const quick = main && x.value < lim ? [100000, 1000000].filter(v => v < lim).map(v => `<button class="btn small mg3-quick" data-act="mg3-add" data-by="${v}" aria-describedby="${hid}">+$${nf.format(v)}</button>`).join('') : '';
-      const tag = x.kind === 'bank' && TIER[x.tier] ? `<span class="tier">${TIER[x.tier]}</span>` : x.experimental ? riskTag(x.tested ? 'tested' : 'experimental') : '';
+      const activeTier = pickedTier || x.tier;
+      const tag = x.kind === 'bank' && TIER[activeTier] ? `<span class="tier${pickedTier ? ' is-upgraded' : ''}">${TIER[activeTier]}</span>` : x.experimental ? riskTag(x.tested ? 'tested' : 'experimental') : '';
+      const tierBar = main && (x.tiers || []).length ? `<div class="vc-tier-bar" data-no-i18n>
+        <div class="vc-tier-head"><span>Raise BuckMe limit early</span>${riskTag('experimental')}</div>
+        <div class="vc-tier-pills" role="group" aria-label="BuckMe tier limit">
+          <button type="button" class="vc-tier-pill${!pickedTier ? ' is-on' : ''}" data-act="buckme-tier" data-key="${key}" data-inv="${x.inv}" data-idx="${x.idx}" data-value="${x.value}" data-tier="" data-max="${x.max}" aria-pressed="${!pickedTier}"><strong>${esc(TIER[x.tier] || 'Current')}</strong><span>$${nf.format(x.max)}</span></button>
+          ${x.tiers.map(t => `<button type="button" class="vc-tier-pill${pickedTier === t.tier ? ' is-on' : ''}" data-act="buckme-tier" data-key="${key}" data-inv="${x.inv}" data-idx="${x.idx}" data-value="${x.value}" data-tier="${esc(t.tier)}" data-max="${t.max}" aria-pressed="${pickedTier === t.tier}"><strong>${esc(TIER[t.tier] || t.tier)}</strong><span>$${nf.format(t.max)}</span></button>`).join('')}
+        </div>
+        <p class="help">Unlocks higher BuckMe checking boxes early (up to $2,000,000 spendable in shops). Keep a backup before story tier upgrades.</p>
+      </div>` : '';
       const safe = !main ? `<p class="help">${esc(help(x))}</p>`
-        : x.empty ? `<p class="mg3-line is-caution">${sign('caution')}<span>Your bank account is empty. Filling it adds new money entries to the save (not PS5-tested yet). Safe maximum: $${nf.format(x.max)}.</span></p>`
-        : `<p class="mg3-line is-ok">${sign('tested')}<span>Safe maximum: $${nf.format(x.max)}. Shops can spend all of it.</span></p>`;
+        : x.empty ? `<p class="mg3-line is-caution">${sign('caution')}<span>Your bank account is empty. Filling it adds new money entries to the save (not PS5-tested yet). Safe maximum: $${nf.format(baseMax)}.</span></p>`
+        : `<p class="mg3-line is-ok">${sign('tested')}<span>Safe maximum: $${nf.format(baseMax)}. Shops can spend all of it.</span></p>`;
       return `
         <section class="field mg3-card vc-mcard is-${x.kind}${main ? ' mg3-main' : ''}${x.kind === 'cash' ? ' cashfield' : ''}" aria-labelledby="${hid}" style="--tube: var(--sg-tube-${x.inv === 0 ? 'lucia' : 'jason'})">
           <div class="mg3-card-head">
@@ -4379,6 +4391,7 @@
           ${problem(x, key)}
           <div class="inputs">${cell({kind: 'money', key, label: 'Amount in dollars', value: x.value, display: String(x.value), unit: 'money', type: 'int', max: lim, wide: true, money: true,
             attrs: `data-inv="${x.inv}" data-idx="${x.idx}" data-label="${esc(name(x))}"${x.kind === 'pending' ? ' data-pending-card="1"' : ''}`, extra: quick + `<button class="btn small" data-act="fill" data-to="${lim}" aria-describedby="${hid}">Max</button>`})}</div>
+          ${tierBar}
           ${safe}
           ${x.kind === 'pending' ? pendingFrom(x, key) : ''}
           <p class="mg3-wait">${ic('check')}<span>Changed. Press Save edits to keep it.</span></p>
@@ -18038,15 +18051,28 @@
   // ---- story fixes (engine/storyfixes.py): known story softlocks the save shows, and a switch for the one a save is
   // stuck on. GET /api/completion carries 'storyFixes'; picks go in draftOf(file).completion.storyFixes as {fix key:
   // true}, and change no 100% line. The switch is only shown when the engine reads the save as stuck ('canFix').
-  const SF_HELP = {raulCall: 'Chapter 4, Raul’s Plan: after Heavy Lifting or Photo/Shoot the story list says “Raul will call Lucia”, and the call never comes. Calling Raul goes to voicemail and the Meet Raul marker for Making Gainz never appears.'};
-  const SF_STATE = {stuck: 'This save is stuck here: the story step that makes Raul call is marked finished, but Making Gainz hasn’t started.',
-                    armed: 'Not stuck: the story step that makes Raul call is waiting to fire. Play as Lucia for a few minutes.',
-                    done: 'Not stuck: Raul has already called in this save.',
+  const SF_HELP = {
+    raulCall: 'Chapter 4, Raul’s Plan: after Heavy Lifting or Photo/Shoot the story list says “Raul will call Lucia”, and the call never comes. Calling Raul goes to voicemail and the Meet Raul marker for Making Gainz never appears.',
+    mosesList: 'Moses’ seven-car list can stay stuck open with a phantom map marker if one of the cars was permanently lost or destroyed after all seven jobs finished.',
+    wymanCars: 'Wyman’s five built scrapyard cars disappear once sold or registered. This restores sold or registered cars back to his scrapyard so you can drive or pick them up again.'
+  };
+  const SF_STATE = {stuck: 'This save is stuck here and ready to fix.',
+                    armed: 'Not stuck: the story step is waiting to fire normally. Play as Lucia for a few minutes.',
+                    done: 'Already clean — nothing needs fixing in this save.',
+                    running: 'Still in progress in this save.',
                     not_reached: 'This save hasn’t reached this point of the story yet.',
-                    no_sign: 'This save doesn’t show the known sign of this bug, so the fix isn’t offered. The call may still come: play as Lucia for a few minutes.',
+                    no_sign: 'This save doesn’t show the known sign of this bug, so the fix isn’t offered.',
                     unknown: 'This save can’t tell yet.'};
-  const SF_WHAT = {raulCall: 'What it changes: one story-flow step (0x377F9929) moves from the finished list back to the active list, with an activation count of 1 and no results triggered. Nothing else in the save changes: no mission, money, fee, contact or timer.'};
-  const SF_AFTER = {raulCall: 'After loading the save: switch to Lucia and walk around for 2 to 3 minutes. Raul should call, then Lucia calls Jason and the Meet Raul marker appears. Keep a copy of the stuck save.'};
+  const SF_WHAT = {
+    raulCall: 'Moves story-flow step 0x377F9929 from finished back to active (activation count 1). Nothing else changes.',
+    mosesList: 'Closes Moses’ ambient list objective (0x1ED7DE6F: Flags 0, State 0, removed from active list). All completed/failed jobs and sales stay untouched.',
+    wymanCars: 'Restores each sold/registered Wyman car objective back to the scrapyard active list (Flags 0, State 2). Note: a car currently registered in a garage must be sold, saved, and reloaded to appear in the yard.'
+  };
+  const SF_AFTER = {
+    raulCall: 'After loading: switch to Lucia and walk around for 2 to 3 minutes. Raul should call and the Meet Raul marker will appear.',
+    mosesList: 'After loading: Moses’ stuck list and phantom marker should be cleared.',
+    wymanCars: 'After loading: visit Wyman’s scrapyard to see your restored cars back in the yard.'
+  };
   function storyFixes(s) {
     const C = S.comp[s.file].storyFixes;
     if (!C) return '<p class="note">This part of the save can’t be read yet.</p>';
@@ -18054,37 +18080,49 @@
     const d = draftOf(s.file).completion.storyFixes || {};
     const card = f => {
       const picked = !!d[f.key], can = !!f.canFix;
+      let chips = '';
+      if (f.key === 'mosesList' && f.jobs) {
+        chips = `<div class="vc-sf-chips" data-no-i18n><span class="vc-sf-chip">${f.jobsOver}/${f.jobs} jobs finished</span>${f.jobsFailed ? `<span class="vc-sf-chip is-warn">${f.jobsFailed} failed</span>` : ''}</div>`;
+      } else if (f.key === 'wymanCars' && ((f.gone || []).length || (f.inYard || []).length)) {
+        chips = `<div class="vc-sf-chips" data-no-i18n>${(f.gone || []).map(c => `<span class="vc-sf-chip is-warn">${esc(c)} · Gone</span>`).join('')}${(f.inYard || []).map(c => `<span class="vc-sf-chip is-ok">${esc(c)} · In yard</span>`).join('')}</div>`;
+      }
+      const stateLabel = f.key === 'wymanCars' && f.state === 'stuck'
+        ? `${(f.gone || []).length} of ${(f.gone || []).length + (f.inYard || []).length} scrapyard cars can be returned.`
+        : f.key === 'mosesList' && f.state === 'stuck'
+          ? `All ${f.jobs || 7} jobs are over, but Moses’ list is still stuck open.`
+          : (SF_STATE[f.state] || SF_STATE.unknown);
       let body = f.state === 'no_sign' && !can ? cp3Problem(esc('This save doesn’t show the known sign of this bug, so the fix isn’t offered.'), esc('The call may still come: play as Lucia for a few minutes.'))
-        : `<span class="${can ? 'note' : 'why'}">${esc(SF_STATE[f.state] || SF_STATE.unknown)}</span>`;
-      if (can) body += (f.photoShoot === false ? `<span class="note">Photo/Shoot isn’t done in this save yet. Guides say Raul calls after it and after Abe’s fee is paid, so finish those first if you can.</span>` : '')
-        + `<label class="toggle"><input type="checkbox" role="switch" data-act="sf-pick" data-fix="${esc(f.key)}" ${picked ? 'checked' : ''}><span class="track" aria-hidden="true"></span> Fix this</label>`
+        : `${chips}<span class="${can ? 'note' : 'why'}">${esc(stateLabel)}</span>`;
+      if (can) body += (f.photoShoot === false ? `<span class="note">Photo/Shoot isn’t done in this save yet. Finish it and Abe’s fee first if you can.</span>` : '')
+        + `<label class="toggle"><input type="checkbox" role="switch" data-act="sf-pick" data-fix="${esc(f.key)}" ${picked ? 'checked' : ''}><span class="track" aria-hidden="true"></span> ${f.key === 'wymanCars' ? 'Return cars to scrapyard' : f.key === 'mosesList' ? 'Close Moses’ list' : 'Fix this'}</label>`
         + (SF_WHAT[f.key] ? `<details class="cp3-details"><summary>Show details</summary><p class="note">${esc(SF_WHAT[f.key])}</p></details>` : '')
-        + (picked ? `<span class="note">Will be fixed. Save edits to apply it.</span><span class="note">${esc(SF_AFTER[f.key] || '')}</span>` : '');
+        + (picked ? `<span class="note">Will be applied when you save edits. ${esc(SF_AFTER[f.key] || '')}</span>` : '');
       return `<div class="field sf-fix" data-state="${esc(f.state)}"><div class="name"><span>${esc(f.name)}</span>${can ? ` ${riskTag(f.status === 'reported' ? 'reported' : 'experimental')}` : ''}<span class="help">${esc(SF_HELP[f.key] || '')}</span></div>
           <div class="inputs">${body}</div></div>`;
     };
     return `<div class="group"><div class="section-head"><h3>Story fixes</h3>${riskTag('experimental')}
-        <p><span>Repair a known story softlock in the save. A fix is only offered when this save shows the sign of that bug.</span> <span>Experimental: reported working on a PS5 by players, not tested on our own PS5 yet. The fix was shared on r/RockstarSupport.</span></p></div>
+        <p><span>Repair known story softlocks and restore lost scrapyard cars. A fix is only offered when this save shows the exact condition.</span></p></div>
         <div class="fields">${(C.fixes || []).map(card).join('')}</div></div>`;
   }
 
-  // ---- heist prep (engine/heistprep.py, 1.55.0): the bank and airport heist boards as the save records them (read
-  // only), and the cell towers rigged in Hidden Charges (issue #123), experimental. GET /api/completion carries
-  // 'heistPrep'; the pick goes in draftOf(file).completion.heistPrep as {towers: 2 | 3}, only with the Completion tab's
-  // Experimental switch on, and changes no 100% line. The board's own step names aren't in the game text we have, so
-  // steps are named by their place on the board.
+  // ---- heist prep (engine/heistprep.py): bank & airport heist boards + Cartel Heist prep fixes (towers, Monty's intel, Company Property crates)
   const HP_NAME = {bank: 'The bank heist (The Cartel Heist)', airport: 'The airport heist'};
   const HP_STATE = {not_started: 'Not started yet.', started: 'Prep under way.', active: 'Prep under way.', done: 'Done.'};
-  const HP_WHY = {not_active: ['The bank heist isn’t under way in this save.', 'Towers can only be added after Hidden Charges and before the finale.'],
-                  heist_done: ['The Cartel Heist is already done in this save.', 'The towers only matter before its finale.'],
+  const HP_WHY = {not_active: ['The bank heist isn’t under way in this save.', 'Only available while Cartel Heist prep is active before the finale.'],
+                  heist_done: ['The Cartel Heist is already done in this save.', 'Only applies before the finale.'],
                   no_towers: ['Hidden Charges isn’t done yet in this save.', 'Play it first: it needs at least one tower.'],
                   all_towers: ['All three cell towers are rigged already.', ''],
-                  out_of_step: ['This save’s tower records don’t agree with each other, so they’re left alone.', '']};
+                  has_intel: ['Monty’s intel is already recorded in this save.', ''],
+                  no_plan: ['The heist plan hasn’t reached this step yet.', ''],
+                  has_crates: ['All Company Property crates are already recorded (full 55s vault time).', ''],
+                  no_crates: ['Company Property isn’t completed yet in this save.', ''],
+                  out_of_step: ['This save’s records don’t match the expected layout, so they’re left alone.', '']};
   function heistPrep(s) {
     const C = S.comp[s.file].heistPrep;
     if (!C) return '<p class="note">This part of the save can’t be read yet.</p>';
     if (C.problem) return `<div class="callout">${esc(ERR['save_' + C.problem] || ERR.save_layout_changed)}</div>`;
-    const exp = compExpOn(s.file), want = draftOf(s.file).completion.heistPrep?.towers, T3 = C.towers;
+    const exp = compExpOn(s.file), hpDraft = draftOf(s.file).completion.heistPrep || {};
+    const want = hpDraft.towers, T3 = C.towers, INT = C.intel, CR = C.crates;
     const stepName = x => x.key === 'towers' ? `Cell towers rigged: ${x.count} of ${x.of}` : `Plan step ${x.n}`;
     const row = (name, kind, done) => `<li class="hp-step${done ? ' is-done' : ''}"><span>${esc(name)}</span> <small>${esc(kind)}</small> <b>${done ? esc('Done') : esc('Not done')}</b></li>`;
     const heist = h => `<div class="field hp-heist" data-state="${esc(h.state)}"><div class="name"><span>${esc(HP_NAME[h.key] || h.key)}</span><span class="help">${esc(HP_STATE[h.state] || '')}</span></div>
@@ -18093,13 +18131,25 @@
     let ctl;
     if (want) ctl = `<span class="note">${esc(`Will be set to ${want} cell towers. Save edits to apply it.`)}</span> <button class="btn small quiet" data-act="hp-towers" data-n="0">Undo</button>`;
     else if (!T3.canRaise) { const [what, fix] = HP_WHY[T3.why] || HP_WHY.not_active; ctl = cp3Problem(esc(what), fix ? esc(fix) : ''); }
-    else if (!exp) ctl = cp3Problem(esc('This is an experiment, and experiments are off.'), esc('Turn on Experimental at the top of this tab.')) + compExpBtn();
+    else if (!exp) ctl = cp3Problem(esc('Experimental features are off.'), esc('Turn on Experimental at the top of this tab.')) + compExpBtn();
     else ctl = [2, 3].filter(n => n > T3.count).map(n => `<button class="btn small" data-act="hp-towers" data-n="${n}">${esc(n === 3 ? 'Rig all 3 towers' : 'Rig 2 towers')}</button>`).join(' ');
+    const toggleCtl = (info, key, btnLabel, doneLabel) => {
+      if (!info) return '';
+      if (hpDraft[key]) return `<span class="note">${esc(doneLabel)} Save edits to apply it.</span> <button class="btn small quiet" data-act="hp-flag" data-key="${key}" data-on="0">Undo</button>`;
+      if (info.have) return `<span class="why">${esc(HP_WHY['has_' + key]?.[0] || 'Already recorded in this save.')}</span>`;
+      if (!info.canAdd) { const [what, fix] = HP_WHY[info.why] || HP_WHY.not_active; return cp3Problem(esc(what), fix ? esc(fix) : ''); }
+      if (!exp) return cp3Problem(esc('Experimental features are off.'), esc('Turn on Experimental at the top of this tab.')) + compExpBtn();
+      return `<button class="btn small" data-act="hp-flag" data-key="${key}" data-on="1">${esc(btnLabel)}</button>`;
+    };
     return `<div class="group"><div class="section-head"><h3>Heist prep</h3>${riskTag('experimental')}
-        <p><span>What this save records on the bank and airport heist boards: each plan step, whether it is required, and whether the finale is ready. This part only reads the save.</span></p></div>
+        <p><span>Inspect the bank and airport heist boards and fix Cartel Heist prep timers (cell towers, Monty’s intel, and Company Property crates).</span></p></div>
         <div class="fields">${(C.heists || []).map(heist).join('')}</div>
-        <div class="field"><div class="name"><span>Cell towers in Hidden Charges</span>${riskTag('experimental')}<span class="help">${esc(`The more cell towers you rig in Hidden Charges, the longer the police are busy during The Cartel Heist. This save has ${T3.count} of ${T3.of}. Adds the missing towers the way the game records a rigged one. Only before the finale. Experimental: not tested on a PS5, so keep a backup of your save.`)}</span></div>
-        <div class="inputs">${ctl}</div></div></div>`;
+        <div class="field"><div class="name"><span>Cell towers in Hidden Charges</span>${riskTag('tested')}<span class="help">${esc(`More rigged cell towers extend the police timer during The Cartel Heist (~10:48 with all 3). This save has ${T3.count} of ${T3.of}.`)}</span></div>
+        <div class="inputs">${ctl}</div></div>
+        ${INT ? `<div class="field"><div class="name"><span>Monty’s Intel (55s vault time)</span>${riskTag('tested')}<span class="help">Restores Monty’s vault intel mark so the vault chime returns and gives the full 55-second vault window instead of 34–38 seconds. Confirmed working on PS5.</span></div>
+        <div class="inputs">${toggleCtl(INT, 'intel', 'Add Monty’s Intel', 'Monty’s Intel will be added.')}</div></div>` : ''}
+        ${CR ? `<div class="field"><div class="name"><span>Company Property Crates (55s vault time)</span>${riskTag('experimental')}<span class="help">If crates were lost during Company Property, the Cartel Heist vault can stay stuck at ~38 seconds even after a clean hook. Adds the missing crate completion mark for the full 55-second vault timer.</span></div>
+        <div class="inputs">${toggleCtl(CR, 'crates', 'Fix vault time (Add crate mark)', 'Company Property crate mark will be added.')}</div></div>` : ''}</div>`;
   }
 
   // ---- gang hideout watches (engine/hideoutwatches.py, issue #116): a hideout that keeps saying its key items aren't all
@@ -18699,6 +18749,7 @@
       <section class="group pp3-group vc-world-sec" aria-labelledby="pp3-hp-h"><div class="vc-world-sec-h"><h3 id="pp3-hp-h">${ic('health')}Health &amp; Armour</h3><span class="vc-sec-sub">Shared vitality &amp; vest protection</span></div><div class="pp3-cards">${health}${armour}</div></section>
       ${relationshipGroup(w.player, d)}
       ${charStateGroup(s)}
+      ${storyHomesGroup(s)}
       ${mapGroup(s, time)}
       ${worldStateGroup(s)}
       ${radioPhoneGroup(s)}</div>`;
@@ -19977,21 +20028,28 @@
   function relationshipGroup(P, d) {
     if (!P) return '';
     const R = P.relationship || {};
-    const lvl = P.relationshipForceLevel ?? 4;
+    const lvl = P.relationshipForceLevel ?? 3;
     const raiseOn = !!(S.relRaiseCap?.[S.slot] || d.relationshipRaiseCap);
     // when the story has locked or switched the relationship off, the value can't be set, but the override can max it out —
     // except an endgame save already maxed and story-locked, which should keep its lock so it doesn't decay in free roam
-    const alreadyMaxLocked = R.problem === 'relationship_locked' && !R.disabled && R.value != null && R.cap != null && R.value >= R.cap && (R.level ?? 0) >= lvl;
-    const canForce = (R.problem === 'relationship_locked' || R.problem === 'relationship_disabled') && R.value != null && !alreadyMaxLocked;
+    const brokenLvl = R.level != null && R.level > lvl;
+    const alreadyMaxLocked = R.problem === 'relationship_locked' && !R.disabled && R.value != null && R.cap != null && R.value >= R.cap && (R.level ?? 0) === lvl;
+    const canForce = (brokenLvl || R.problem === 'relationship_locked' || R.problem === 'relationship_disabled') && R.value != null && !alreadyMaxLocked;
     let help, ctl = '';
-    if (alreadyMaxLocked) {
+    if (brokenLvl) {
+      help = `Now ${R.value} (invalid level ${R.level}). An older edit wrote a level above the game’s maximum (${lvl}), which makes the game drop the relationship to the lowest tier. Repairing sets it back to the game’s true top level (${lvl}/${lvl}).`;
+      ctl = pp3Problem(`Invalid relationship level (${R.level}) detected.`, `Repair sets it to the game’s true top level (${lvl}/${lvl}).`)
+        + (d.relationshipForce
+          ? pp3Waiting(`Will be repaired to ${lvl}/${lvl}.`, 'data-act="world-undo" data-what="relationshipForce"')
+          : `<button class="btn small primary" data-act="world-fill" data-what="relationshipForce">Repair relationship (${lvl}/${lvl})</button>`);
+    } else if (alreadyMaxLocked) {
       help = `Now ${R.value} (level ${R.level}/${lvl}). Already at the maximum and story-locked so it stays maxed during free roam.`;
       ctl = pp3Problem(`Already maxed at ${R.value} (${lvl}/${lvl}) and story-locked.`, 'Left locked so your relationship stays at max during free roam.');
     } else if (R.problem) {
       help = (R.value != null ? `Now ${R.value}. ` : '') + (ERR['save_' + R.problem] || ERR.save_layout_changed);
       if (canForce) {
-        help += ` Vice Custom can override that and max the relationship out to ${lvl}/${lvl}. Confirmed working on a PS5: it stays unlocked until the game re-locks it (replaying the final mission locks it back in).`;
-        ctl = pp3Problem(ERR['save_' + R.problem] || ERR.save_layout_changed, `Max it out overrides that and sets ${lvl}/${lvl}. Confirmed working on a PS5.`)
+        help += ` Vice Custom can override that and max the relationship out to ${lvl}/${lvl}.`;
+        ctl = pp3Problem(ERR['save_' + R.problem] || ERR.save_layout_changed, `Max it out overrides that and sets the game’s top level (${lvl}/${lvl}).`)
           + (d.relationshipForce
             ? pp3Waiting(`Will be maxed out to ${lvl}/${lvl}.`, 'data-act="world-undo" data-what="relationshipForce"')
             : `<button class="btn small" data-act="world-fill" data-what="relationshipForce">Max it out (${lvl}/${lvl})</button>`);
@@ -20079,16 +20137,51 @@
           allAlready ? 'Both Jason and Lucia are already at +4 (Professional).' : 'One click to set both protagonists to +4 (Professional).'));
       }
     }
-    const SH = W.safehouse, shPending = !!draftOf(s.file).restoreSafehouse;
-    if (SH && !SH.problem && (SH.restorable || SH.alreadyRestored)) {
-      const shCtl = shPending ? pp3Waiting('Jason’s Key Lento safehouse will be restored.', 'data-act="world-undo" data-what="restoreSafehouse"')
-        : `<button type="button" class="btn small" data-act="world-fill" data-what="restoreSafehouse" ${SH.alreadyRestored ? 'disabled' : ''}>${SH.alreadyRestored ? 'Already restored' : 'Restore Key Lento safehouse'}</button>`;
-      cards.push(worldField('Restore Jason’s Key Lento safehouse', 'experimental',
-        'Restores Jason’s Chapter 1 Key Lento house as an owned safehouse (map icon, bed, wardrobe, shower, and real-estate systems). Note: the burnt exterior is a runtime visual the save cannot repair.',
-        shCtl, SH.alreadyRestored ? 'Owned and switched on in real-estate records.' : 'Restorable in this save.'));
-    }
     if (!cards.length) return '';
     return `<section class="group pp3-group vc-world-sec" aria-labelledby="pp3-cs-h"><div class="vc-world-sec-h"><h3 id="pp3-cs-h">${ic('sparkles')}Character Clean-Up &amp; Records</h3><span class="vc-sec-sub">Hygiene, wetness, scars, cheat taint &amp; arrest stats</span></div><div class="pp3-cards">${cards.join('')}</div></section>`;
+  }
+
+  // Post-Game Story Homes (engine/safehouse.py): Restore Jason's Key Lento House (standing!) + unlock Starlet Motel, Bayside Apartment & Y Hotel
+  const HOME_SUBS = {
+    motel: 'Port Gellhorn · Enter & sleep post-game',
+    bayside: 'Vice Beach · Enter & sleep post-game',
+    yhotel: 'Downtown · Enter & sleep (valet absent)'
+  };
+  function storyHomesGroup(s) {
+    const W = S.world[s.file] || {}, SH = W.safehouse;
+    if (!SH || SH.problem || (!SH.restorable && !SH.alreadyRestored)) return '';
+    const rd = draftOf(s.file).restoreSafehouse;
+    const pickedHomes = new Set(rd?.homes || []);
+    const houseReady = !!SH.alreadyRestored;
+    const houseQueued = !!rd;
+    const houseBadge = houseReady ? '<span class="vc-home-badge is-ok">Owned &amp; Standing</span>'
+      : houseQueued ? '<span class="vc-home-badge is-queued">Queued</span>'
+      : '<span class="vc-home-badge is-avail">Restorable</span>';
+    const cards = [`<div class="vc-home-card${houseQueued ? ' is-picked' : ''}${houseReady ? ' is-owned' : ''}" data-no-i18n>
+      <div class="vc-home-top"><strong>Jason’s Key Lento House</strong>${houseBadge}</div>
+      <p class="vc-home-sub">Key Lento · Restores house standing, yard, parking &amp; map icon after the story.</p>
+      <div class="vc-home-act">${houseReady ? '<span class="note">Already restored in this save.</span>'
+        : houseQueued ? `<button type="button" class="btn small quiet" data-act="story-home" data-home="house" data-on="0">Undo</button>`
+        : `<button type="button" class="btn small primary" data-act="story-home" data-home="house" data-on="1">Restore Key Lento House</button>`}</div>
+    </div>`];
+    for (const h of (SH.homes || [])) {
+      const owned = !!h.owned && !!h.estateOn && !!h.open;
+      const queued = pickedHomes.has(h.key);
+      const badge = owned ? '<span class="vc-home-badge is-ok">Open</span>'
+        : queued ? '<span class="vc-home-badge is-queued">Queued</span>'
+        : '<span class="vc-home-badge is-avail">Unlockable</span>';
+      cards.push(`<div class="vc-home-card${queued ? ' is-picked' : ''}${owned ? ' is-owned' : ''}" data-no-i18n>
+        <div class="vc-home-top"><strong>${esc(h.name)}</strong>${badge}</div>
+        <p class="vc-home-sub">${esc(HOME_SUBS[h.key] || 'Post-game story safehouse')}</p>
+        <div class="vc-home-act">${owned ? '<span class="note">Already open in this save.</span>'
+          : `<button type="button" class="btn small${queued ? ' quiet' : ''}" data-act="story-home" data-home="${esc(h.key)}" data-on="${queued ? '0' : '1'}">${queued ? 'Remove' : 'Unlock post-game'}</button>`}</div>
+      </div>`);
+    }
+    return `<section class="group pp3-group vc-world-sec" aria-labelledby="pp3-sh-h" data-no-i18n>
+      <div class="vc-world-sec-h"><h3 id="pp3-sh-h">${ic('home')}Post-Game Story Homes</h3>${riskTag('experimental')}<span class="vc-sec-sub">Restore Jason’s Key Lento House &amp; reopen Chapter 2–4 safehouses after the story</span></div>
+      <div class="vc-homes-grid">${cards.join('')}</div>
+      <p class="note" style="margin-top:8px">Keep a backup save before applying. Don’t leave cash in the Key Lento bedroom stash when switching characters.</p>
+    </section>`;
   }
 
   // World state resets, heat scrubs, cooldown resets, retro arcade unlocks & in-save podcast unlocks (worldstate.py)
@@ -20118,14 +20211,6 @@
       const ctl = dws[key] ? pp3Waiting(`${title} queued.`, `data-act="world-undo" data-what="ws-${key}"`)
         : `<button type="button" class="btn small" data-act="world-fill" data-what="ws-${key}" ${n ? '' : 'disabled'}>${n ? `${btnText} (${nf.format(n)})` : cleanText}</button>`;
       cards.push(worldField(title, 'experimental', help, ctl, n ? `${nf.format(n)} active item${n === 1 ? '' : 's'} ready to update.` : `${cleanText}.`));
-    }
-    const SH = W.safehouse, shPending = !!draftOf(s.file).restoreSafehouse;
-    if (SH && !SH.problem && (SH.restorable || SH.alreadyRestored)) {
-      const shCtl = shPending ? pp3Waiting('Jason’s Key Lento safehouse will be restored.', 'data-act="world-undo" data-what="restoreSafehouse"')
-        : `<button type="button" class="btn small" data-act="world-fill" data-what="restoreSafehouse" ${SH.alreadyRestored ? 'disabled' : ''}>${SH.alreadyRestored ? 'Already restored' : 'Restore Key Lento safehouse'}</button>`;
-      cards.push(worldField('Restore Jason’s Key Lento safehouse', 'experimental',
-        'Restores Jason’s Chapter 1 Key Lento house as an owned safehouse (map icon, bed, wardrobe, shower, and real-estate systems). Note: the burnt exterior is a runtime visual the save cannot repair.',
-        shCtl, SH.alreadyRestored ? 'Owned and switched on in real-estate records.' : 'Restorable in this save.'));
     }
     if (!cards.length) return '';
     return `<section class="group pp3-group vc-world-sec" aria-labelledby="pp3-ws-h"><div class="vc-world-sec-h"><h3 id="pp3-ws-h">${ic('world')}World Resets, Heat &amp; Unlocks</h3><span class="vc-sec-sub">Gang &amp; police heat, enterprise cooldowns, ambient events &amp; arcade</span></div><div class="pp3-cards">${cards.join('')}</div></section>`;
@@ -20178,7 +20263,7 @@
       ? `was ${esc(was)}, level ${esc(nf.format(c.profileLevel))}` : `was ${esc(was)}`;
     const lvOpts = PROFILE_LEVEL_LABELS.map((lbl, i) => `<option value="${i}" ${effLevel === i ? 'selected' : ''}>${esc(T(lbl))}</option>`).join('');
     const customCtl = `<details class="pp3-more"${hasEdit && !matched ? ' open' : ''}><summary>${ic('chevron-down')}<span>Custom score and breaking-point level</span></summary><div class="pp3-more-body">`
-      + `<p class="note">For PS5 and Xbox testing: set any score (-100 to +4) and breaking-point level (0 normal, 1 or 2 breaking point, 3 irredeemable).</p>`
+      + `<p class="note">For PS5 and Xbox testing: set any score (-100 to +10; above +4 is experimental) and breaking-point level (0 normal, 1 or 2 breaking point, 3 irredeemable).</p>`
       + `<div class="cell ${dc.profile != null || Math.fround(effScore) !== Math.fround(c.profile) ? 'changed' : ''}"><label class="ga-sel"><span>Custom score</span>`
       + `<input type="number" data-world="profile" data-who="${c.key}" min="${P.profileMin}" max="${P.profileMax}" step="0.5" value="${effScore}" data-init="${c.profile}"></label>`
       + `<span class="was">${dc.profile != null || Math.fround(effScore) !== Math.fround(c.profile) ? 'was ' + esc(was) : ''}</span></div>`
@@ -20767,7 +20852,8 @@
     oversized: 'Its image is bigger than the game makes this kind of save. A re-pack makes its param.sfo declare that size.',
     // its param.sfo declares that size already (or the slot was re-packed): a re-pack keeps an image's size, so it has
     // nothing left to change (PR #146; a PS Plus copy re-packed on 1.52.0 still didn't download, CE-107174-0)
-    oversized_kept: 'Its image is bigger than the game makes this kind of save, and a re-pack keeps that size, so it won’t change this one. A PS Plus cloud copy of it may still fail to download: keep the save on your PS5.'};
+    oversized_kept: 'Its image is bigger than the game makes this kind of save, and a re-pack keeps that size, so it won’t change this one. A PS Plus cloud copy of it may still fail to download: keep the save on your PS5.',
+    stale_revision: 'Edited without renewing PS5 save metadata (date, save count, revision). Re-packing with metadata renewal enabled updates them for PS Plus cloud (CE-107174-0).'};
   const cloudSig = st => `${st.selectionId}|${(st.slots || []).map(x => x.modified ? 1 : 0).join('')}`;
   const cloudMb = n => `${(n / 1e6).toFixed(1)} MB`;
   async function cloudMount(force) {
@@ -20808,7 +20894,15 @@
       const clean = !r.flagged ? `<p class="callout ok" role="status">${r.slots.length === 1 ? 'No cloud problems found in the save of this download.' : `No cloud problems found in the ${nf.format(r.slots.length)} saves of this download.`}</p>` : '';
       body = clean + list + (n ? '' : total) + fix;
     }
-    host.innerHTML = `<section class="panel cloud-check" aria-labelledby="cloud-h">${head}${body}
+    const fr = st.freshRevision || {};
+    const frBox = `<div class="vc-cloud-rev" data-no-i18n>
+      <div class="vc-cloud-rev-row">
+        <label class="toggle"><input type="checkbox" role="switch" data-act="fresh-revision" ${fr.on ? 'checked' : ''} ${fr.forced || busy ? 'disabled' : ''}><span class="track" aria-hidden="true"></span> <strong>Renew PS5 save metadata (CE-107174-0 fix)</strong></label>
+        ${riskTag('experimental')}
+      </div>
+      <p class="help">Gives edited saves a fresh PS5 save date, save count, and revision UUID (matching how the game saves) so PS Plus cloud accepts them. Turn on, then re-pack flagged saves or edit as usual.</p>
+    </div>`;
+    host.innerHTML = `<section class="panel cloud-check" aria-labelledby="cloud-h">${head}${frBox}${body}
       <div class="row"><button class="btn small quiet" type="button" data-act="cloud-check" ${C.busy || busy ? 'disabled' : ''}>${ic('search')}Check my saves again</button></div>${jobBox('repack')}</section>`;  renderJob();
   }
   const CLOUD_HOST = '<div data-cloud-check></div>';
@@ -22911,13 +23005,14 @@
     }
     const fix = kind === 'money' && repairOn(s.file, key);
     const frm = kind === 'money' && el.dataset.pendingCard ? fromOn(s.file, key) : 'anonymous';
-    if (same && !fix && frm === 'anonymous') delete d[bucket][key];
+    const tier = kind === 'money' ? (d.money[key]?.tier || null) : null;
+    if (same && !fix && frm === 'anonymous' && !tier) delete d[bucket][key];
     else {
       const base = {value: orig, newValue: same ? orig : newValue, label: el.dataset.label || ''};
       d[bucket][key] = kind === 'stat'
         ? {group: el.dataset.group, row: +el.dataset.row, base: +el.dataset.base, qual: +el.dataset.qual, owner: +el.dataset.owner, ...base}
         : {inv: +el.dataset.inv, idx: +el.dataset.idx, ...base, ...(kind === 'money' && stacksOn(s.file, key) ? {stacks: true} : {}),
-           ...(fix ? {repair: true} : {}), ...(frm !== 'anonymous' ? {from: frm} : {})};
+           ...(fix ? {repair: true} : {}), ...(frm !== 'anonymous' ? {from: frm} : {}), ...(tier ? {tier} : {})};
     }
     mark(cellEl, !same, el);
     if (kind === 'stat') updateTotal(el);
@@ -23085,6 +23180,12 @@
     }
     if (a === 'art-preview') { openLightbox(b.dataset, b); return; }
     if (a === 'cloud-check') { S.localError = null; cloudMount(true); return; }
+    if (a === 'fresh-revision') {
+      api('/api/fresh-revision', {method: 'POST', body: JSON.stringify({on: !!b.checked})})
+        .then(res => { if (S.state) S.state.freshRevision = res; cloudMount(true); })
+        .catch(() => { b.checked = !b.checked; });
+      return;
+    }
     if (a === 'wdc-hide') { if (S.wdc) S.wdc.hidden = S.wdc.sig; wdcDraw(); return; }
     if (a === 'cloud-fix') { cloudFix(); return; }
     if (a === 'musts-why') {                    // Before you send: the reasons, shown or folded again, in place
@@ -23382,6 +23483,22 @@
       S.mainKey = ''; renderMain(); renderPending(); renderCounts();
       return;
     }
+    if (a === 'buckme-tier') {
+      const d = draftOf(S.slot), key = b.dataset.key, tier = b.dataset.tier || null;
+      const inv = +b.dataset.inv, idx = +b.dataset.idx, val = +b.dataset.value, maxLim = +b.dataset.max;
+      const cur = d.money[key];
+      if (!tier) {
+        if (cur) {
+          delete cur.tier;
+          if (cur.newValue > maxLim && !stacksOn(S.slot, key)) cur.newValue = maxLim;
+          if (cur.newValue === cur.value && !cur.repair) delete d.money[key];
+        }
+      } else {
+        d.money[key] = cur ? {...cur, tier} : {inv, idx, value: val, newValue: val, label: 'BuckMe Checking', tier};
+      }
+      S.mainKey = ''; renderMain(); renderPending(); renderCounts();
+      return;
+    }
     if (a === 'unstack') {      // a bank past its own boxes, the rest in extra stacks: set it to what the boxes hold, stacks emptied
       const field = b.closest('.field'), input = field?.querySelector('input[data-edit="money"]'), box = field?.querySelector('[data-stacks]');
       if (!input) return;
@@ -23591,8 +23708,35 @@
       return;
     }
     if (a === 'hp-towers') {                    // cell towers rigged in Hidden Charges, or take the pick back (heistprep.py)
-      const d = draftOf(S.slot).completion, n = Number(b.dataset.n);
-      if (n === 2 || n === 3) d.heistPrep = {towers: n}; else delete d.heistPrep;
+      const d = draftOf(S.slot).completion, n = Number(b.dataset.n), hp = {...(d.heistPrep || {})};
+      if (n === 2 || n === 3) hp.towers = n; else delete hp.towers;
+      if (Object.keys(hp).length) d.heistPrep = hp; else delete d.heistPrep;
+      S.mainKey = ''; renderMain(); renderPending(); renderCounts();
+      return;
+    }
+    if (a === 'hp-flag') {                      // Monty's Intel & Company Property Crates (heistprep.py)
+      const d = draftOf(S.slot).completion, k = b.dataset.key, hp = {...(d.heistPrep || {})};
+      if (b.dataset.on === '1') hp[k] = true; else delete hp[k];
+      if (Object.keys(hp).length) d.heistPrep = hp; else delete d.heistPrep;
+      S.mainKey = ''; renderMain(); renderPending(); renderCounts();
+      return;
+    }
+    if (a === 'story-home') {                   // Post-game story homes: Key Lento House + Starlet Motel, Bayside Apartment, Y Hotel
+      const d = draftOf(S.slot), home = b.dataset.home, on = b.dataset.on === '1';
+      if (home === 'house') {
+        if (on) d.restoreSafehouse = {experimental: true, ...(d.restoreSafehouse?.homes?.length ? {homes: d.restoreSafehouse.homes} : {})};
+        else delete d.restoreSafehouse;
+      } else {
+        const cur = new Set(d.restoreSafehouse?.homes || []);
+        if (on) cur.add(home); else cur.delete(home);
+        const homes = [...cur];
+        if (homes.length) d.restoreSafehouse = {experimental: true, homes};
+        else if (d.restoreSafehouse) {
+          const SH = S.world[S.slot]?.safehouse;
+          if (SH?.alreadyRestored) delete d.restoreSafehouse;
+          else d.restoreSafehouse = {experimental: true};
+        }
+      }
       S.mainKey = ''; renderMain(); renderPending(); renderCounts();
       return;
     }

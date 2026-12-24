@@ -88,10 +88,11 @@ function Get-Credentials([string]$method, [string]$url, [byte[]]$body, [bool]$fo
     # Credentials are generated natively for this method, URL and body; headers are sent below.
     return Await-Native ($user.GetTokenAndSignatureAsync($request)) $tokenType
 }
-function Send-Native([string]$method, [string]$url, $headers, [byte[]]$body, [bool]$forceRefresh = $false) {
+function Send-Native([string]$method, [string]$url, $headers, [byte[]]$body, [bool]$forceRefresh = $false, [int]$timeoutMs = 0) {
     $script:requestStage = 'GetNativeCredentials'
     $credentials = Get-Credentials $method $url $body $forceRefresh
     $message = New-Object System.Net.Http.HttpRequestMessage ([System.Net.Http.HttpMethod]::new($method)), $url
+    $cts = if ($timeoutMs -gt 0) { [System.Threading.CancellationTokenSource]::new($timeoutMs) } else { $null }
     try {
         if ($null -ne $body -and $body.Length -gt 0) { $message.Content = [System.Net.Http.ByteArrayContent]::new($body) }
         foreach ($property in $headers.PSObject.Properties) {
@@ -104,7 +105,11 @@ function Send-Native([string]$method, [string]$url, $headers, [byte[]]$body, [bo
         $null = $message.Headers.TryAddWithoutValidation('Authorization', [string]$credentials.Token)
         if ($credentials.Signature) { $null = $message.Headers.TryAddWithoutValidation('Signature', [string]$credentials.Signature) }
         $script:requestStage = 'HttpSend'
-        $response = $client.SendAsync($message).GetAwaiter().GetResult()
+        $response = if ($null -ne $cts) {
+            $client.SendAsync($message, $cts.Token).GetAwaiter().GetResult()
+        } else {
+            $client.SendAsync($message).GetAwaiter().GetResult()
+        }
         try {
             $bytes = $response.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult()
             $kept = @{}
@@ -116,7 +121,10 @@ function Send-Native([string]$method, [string]$url, $headers, [byte[]]$body, [bo
             if ($response.Content.Headers.ContentType) { $kept['content-type'] = [string]$response.Content.Headers.ContentType }
             return @{ status = [int]$response.StatusCode; headers = $kept; body_base64 = [Convert]::ToBase64String($bytes) }
         } finally { $response.Dispose() }
-    } finally { $message.Dispose() }
+    } finally {
+        if ($null -ne $cts) { $cts.Dispose() }
+        $message.Dispose()
+    }
 }
 # The first signed request: Xbox Live has to accept the Xbox app's sign-in for this account. A refused one (401, 403) is
 # asked again with a new token, a busy service (429, 5xx) or a dropped connection after a pause, all within ~25 s so
@@ -129,7 +137,7 @@ function Confirm-ServerProfile([string]$url) {
         $script:state.profileAttempts = $attempt
         $refresh = $attempt -gt 1 -and $script:state.profileStatus -in @(401, 403)
         try {
-            $reply = Send-Native 'GET' $url $headers $null $refresh
+            $reply = Send-Native 'GET' $url $headers $null $refresh 10000
         } catch {
             # A token the Xbox app wouldn't give (GetNativeCredentials) keeps its own error; a failed send is retried.
             if ($script:requestStage -ne 'HttpSend' -or $attempt -eq 3 -or $clock.Elapsed.TotalSeconds -gt 25) { throw }
@@ -174,6 +182,9 @@ try {
     if ($null -eq $user -or -not [string]$user.XuidStr) { throw 'No Xbox app account is signed in' }
     if ($target.xuid -and [string]$user.XuidStr -ne [string]$target.xuid) { throw 'Selected Xbox app account mismatch' }
     $target.xuid = [string]$user.XuidStr
+    # Ensure TLS 1.2 (and TLS 1.3 where supported) is enabled on Windows 10 PowerShell 5.1 (.NET Framework 4.x).
+    try { [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072 -bor 12288 }
+    catch { try { [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072 } catch {} }
     $handler = [System.Net.Http.HttpClientHandler]::new()
     $handler.AllowAutoRedirect = $false
     $handler.UseCookies = $false

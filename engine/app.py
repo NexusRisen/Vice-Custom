@@ -82,7 +82,7 @@ elif os.name == 'nt':
     GT_DIR = Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
 else:
     GT_DIR = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'garlic-transfer'
-VERSION = '1.1.90'
+VERSION = '1.1.91'
 PORT = int(os.environ.get('SAVEGARAGE_PORT', '7283'))          # 7283 spells SAVE on a phone keypad
 # The UI listens on this computer only unless SAVEGARAGE_HOST says otherwise. SAVEGARAGE_ALLOW lists the client
 # networks that may use the UI and API (default: this computer). The Host and Origin checks below also accept
@@ -3640,6 +3640,7 @@ def encrypt_slot(sess, slot, mod, announce=True):
     account before (slotreuse). {'path', 'reused', 'alloc', 'cache', 'mod'} for import_slot. announce: set the job's
     stage to encrypting (not while job_patch_many applies the next saves' edits meanwhile)."""
     make_room(mod, slot['inner'])
+    fresh_revision(mod, slot['file'], encsave.container_time(str(mod)))
 
     alloc = normalize_allocation(mod, slot['file'])
     cache = slotreuse.scope(console_dir(), STATE['user']['id'], STATE['title'], slot['file'])
@@ -3772,6 +3773,30 @@ def wardrobe_check():
         saves = [(s['file'], (lambda s=s: slot_bytes(s))) for s in STATE['slots']] if earlier else []
         CACHE[key] = wardrobecheck.check(earlier, saves, incomplete=bool(STATE.get('skipped')))
     return CACHE[key]
+
+
+FRESH_REVISION_SETTING = 'freshRevision'
+
+
+def fresh_revision_state():
+    """state.freshRevision for the page: {'on', 'forced'}."""
+    return {'on': encsave.fresh_revision_on(), 'forced': encsave.fresh_revision_env() is not None}
+
+
+def set_fresh_revision(body):
+    if not isinstance(body, dict) or not isinstance(body.get('on'), bool):
+        raise Fail('bad_request')
+    save_config(**{FRESH_REVISION_SETTING: body['on']})
+    return fresh_revision_state()
+
+
+def fresh_revision(mod, name, when):
+    """Renew PS5 save date/count/revision metadata on edited saves when the player's switch is on (CE-107174-0)."""
+    if not encsave.fresh_revision_on():
+        return None
+    info = encsave.refresh_revision(str(mod), when)
+    log(encsave.revision_line(name, info))
+    return info
 
 
 def job_repack(files, selection):
@@ -4729,6 +4754,7 @@ def public_state(polling=False):
         s['backupService'] = backup_state()
         s['backends'] = backend_state()
         s['streamerMode'] = streamer_state()
+        s['freshRevision'] = fresh_revision_state()
         s['recentSavesCount'] = len(recentsaves.list_entries(DATA))
         fo = failover_state()
         if fo is not None:
@@ -5390,6 +5416,7 @@ def local_origin_restore(body):
 # the same size the player copies back over the original, with the game closed. Nothing is sent to the PS5.
 # The /api/local-enc/ endpoints answer this computer only, as every /api/local- endpoint does (H._local_only).
 import encsave
+encsave.fresh_revision_setting = lambda: CFG.get(FRESH_REVISION_SETTING) is True
 
 ENC_DIR = 'encrypted'                        # in a decrypted-edits session: what the export needs
 ENC_TRANSIENT = ('work', 'export')           # not carried over when the save is opened again
@@ -6831,6 +6858,8 @@ class H(BaseHTTPRequestHandler):
                     raise Fail('bad_slot')        # said before a job starts, as /api/patch-many does
                 edits = patch_edits(body)
                 return self._send(200, {'job': start_job('patch', lambda: job_patch(slot, edits))})
+            if path == '/api/fresh-revision':          # toggle PS5 save metadata renewal (CE-107174-0)
+                return self._send(200, set_fresh_revision(body))
             if path == '/api/cloud-fix':               # re-pack the saves the cloud check flags: {"files": [...], "selectionId"}
                 files = body.get('files') if isinstance(body, dict) else None
                 if not isinstance(files, list) or not files or len(files) > 32 or not all(isinstance(f, str) for f in files) \

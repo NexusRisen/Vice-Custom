@@ -56,18 +56,13 @@ PENDING_SLOT = joaat('slotid_currency')                 # 0xce548cf5: slot used 
 PENDING_MAX_ENTRIES = 100                               # cap on queued ledger entries (same size the checking ledger keeps)
 # A pending change with 'stacks': True (experimental, 1.52.0) goes past chunkSize x PENDING_MAX_ENTRIES up to BANK_CEILING:
 # _pending_chunks then writes chunks larger than half the BuckMe limit, still at most PENDING_MAX_ENTRIES of them.
-# Who a queued BuckMe deposit says it came from ($0xf0e40798, the other party) and its kind ($0x37f7ebed): 'from' on a
-# pending change (credits: Save Garage PR #217 by trulow). Anonymous writes 0 / 0 as earlier versions did; Yasmani uses
-# the game's own values (0x72835a4a / 0x3a44e6c8: in an Xbox playthrough 32 BuckMe deposits from 0x72835a4a summed to
-# $420,680, matching Yasmani's fence payouts). EXPERIMENTAL, not tested on a console yet.
-PENDING_SENDERS = {'anonymous': (0, 0), 'yasmani': (0x72835a4a, 0x3a44e6c8)}
 CASH_MAX = 20000
-PROPERTY_STORAGE = joaat('property_storage')            # holds property cash boxes (safehouse bed stash + per-sender mailboxes)
-# property_jason_safehouse_cash_storage: the one safehouse bed-stash cash box under property_storage ($20,000 max).
-# The other BOX_SLOT containers under property_storage are per-sender mailboxes and other property cash stores;
-# editing them overwrites uncollected mailbox payouts (issue #619).
+PROPERTY_STORAGE = joaat('property_storage')            # roots ten cash boxes: the safehouse bed stash, five mailboxes and four other properties
+# property_jason_safehouse_cash_storage: the one property_storage box the game treats as the bed stash (stat
+# moneyownednowstash counts only this box, PS5-confirmed, GitHub #619). The other nine boxes are per-sender mailboxes
+# (uncollected fence/payout cash) and other properties; the game never shows them as the stash, so they are read-only
+# here and must never be written (writing into them moves cash the player can never see, which eats it).
 SAFEHOUSE_BOX = 0xf03af3b9
-STASH_PREFERRED_BOX = SAFEHOUSE_BOX                     # compatibility alias
 # The three large boxes (box item, money slot, capacity): Family Savings' third to fifth boxes, one numbered family with
 # its first two. Under checking they show in the BuckMe app but the game does not spend from them (issue #3).
 BIG_BOXES = ((0xa61b8949, joaat('slotid_currency_cash_400000'), 400000),
@@ -87,14 +82,22 @@ CHECKING_BOXES = ((0x26457c8e, 0x006854cf, 15000),
                   (0x33894998, 0x81cc2559, 85000),
                   (0x00fc0216, 0x9e5f7b71, 400000),
                   (0xdb44180c, 0x33aff5cf, 1500000))
-TIERS = ('standard', 'silver', 'gold', 'black')         # the highest own box the save has: BuckMe's tier (read only)
+TIERS = ('standard', 'silver', 'gold', 'black')         # the highest own box the save has: BuckMe's tier
+# 1.69.0 (GitHub #774, #499): a bank change with 'tier' adds the boxes the save is missing up to that tier, so the limit
+# is that tier's. A box is one row under the account (slot BOX_SLOT, quantity 1, not equipped) with no money row until
+# money goes in, which is how the game leaves a new one: 57 of 182 saves on disk have empty Gold and Premium boxes, and
+# in all of them the boxes come in this order without a gap. No stat or flag goes with the limit. StackTheFennec added
+# Gold and Premium to a Silver save by hand on a PS5: BuckMe said $2M, $1,000,000 stayed, shops spent it in the game's
+# order and the game's own save kept both boxes. Dedsec00900 did the same with all four on a PS5. Not known: what the
+# game does when the story later adds a box that is already there. Only for an account that has its first box, so BuckMe
+# is open.
 # Checking's 85,000 box takes any number of stacks: every money row under it holds up to 85,000 and the game counts them
 # all, in the balance and in the limit. GarlicSaves' GTA VI editor fills a bank this way (reported tested in game), but
 # no game-written save seen so far has a second row under the box, and Save Garage's stacks were never tested on a PS5:
 # a player on 1.30.0 with about $2,000,000 in the bank couldn't make a phone payment with them (GitHub issue #8). So they
 # may not be spendable: scan's 'max' is the own boxes, and patch only goes past them, up to 'maxStacks', for a change
-# that asks with 'stacks': True. Every new row needs an Items entry, and an inventory's Items array holds at most 4,095,
-# so ITEM_RESERVE entries are always left free for items the game adds later. BANK_CEILING keeps the signed 32-bit
+# that asks with 'stacks': True. Every new row needs an Items entry; the extra stacks keep the inventory under 4,095
+# (ITEM_LIMIT, once taken for the Items array's size), with ITEM_RESERVE entries left free for items the game adds later. BANK_CEILING keeps the signed 32-bit
 # ledger and stats far from overflowing. Rows emptied by a lower balance stay in place (at 0) and are filled again first.
 STACK_BOX, STACK_SLOT, STACK_MAX = 0x33894998, 0x81cc2559, 85000
 # At most STACK_CAP extra stacks count toward the limit. A player who filled the bank to $273,630,000 (its own $100,000
@@ -104,16 +107,38 @@ STACK_BOX, STACK_SLOT, STACK_MAX = 0x33894998, 0x81cc2559, 85000
 # and the rows it no longer needs are emptied.
 STACK_CAP = 100
 ITEM_LIMIT, ITEM_RESERVE = 4095, 300
-# The most Items entries guns.py, items.py and garage.py fill one character's inventory to (pull request #89, xrb936):
-# the game itself wrote 4,850 for Lucia (a PS5 manual save and Autosave after in-game weapon purchases, in a playthrough
-# edited before; the game read and wrote them again), and a save the editor filled to 5,328 with the missing weapon
-# equipment loaded and played on that player's PS5. Before 1.45.0 this was 4,422, the most then seen in a game-written
-# save. A second player's PS5 agrees (pull request #103, Flailes, superseded by #89): a save filled to 5,198 Items
-# entries for Lucia and 4,927 for Jason with every catalogue garment was loaded, played and written by the game twice,
-# keeping every garment (5,198 / 4,929, then 5,198 / 4,931). Past ITEM_LIMIT an inventory is over the usual size, not damaged; the Wardrobe's "Unlock all clothing" still stops
-# at ITEM_LIMIT, and the extra bank stacks keep to ITEM_LIMIT less ITEM_RESERVE.
-ITEM_MAX = 5328
+# What the item budget rests on (pull request #89, xrb936): the game itself wrote 4,850 for Lucia (a PS5 manual save and
+# Autosave after in-game weapon purchases, in a playthrough edited before; the game read and wrote them again), and a
+# save the editor filled to 5,328 with the missing weapon equipment loaded and played on that player's PS5. Before
+# 1.45.0 the budget was 4,422, the most then seen in a game-written save. A second player's PS5 agrees (pull request
+# #103, Flailes, superseded by #89): a save filled to 5,198 Items entries for Lucia and 4,927 for Jason with every
+# catalogue garment was loaded, played and written by the game twice, keeping every garment (5,198 / 4,929, then
+# 5,198 / 4,931). Past ITEM_LIMIT an inventory is over the usual size, not damaged; the Wardrobe's "Unlock all clothing"
+# still stops at ITEM_LIMIT, and the extra bank stacks keep to ITEM_LIMIT less ITEM_RESERVE.
+# ITEM_SEEN: the most the game itself is known to have written for one character: 5,492 for Lucia in a fresh PS5 save
+# nobody had edited (Discord, heraizen, 7 Dec 2026). 1.55.0 refused every edit of that save that touched her inventory
+# (5,492 + 0 > 5,328, even for a bank amount): a save is never refused for the items it already has.
+# ITEM_MAX: the most shown to load on a PS5. A save the game wrote is one it loads, so it is ITEM_SEEN now.
+# ITEM_HEADROOM: how far past ITEM_MAX an edit may fill an inventory (item_cap). Past ITEM_MAX, or past what the
+# character has when that is more, is past anything a PS5 is known to have loaded, so the page marks it Experimental and
+# the edit's log says so (savedit.item_note). 300 is what the editor always kept free for the game's own items, and less
+# than the 478-entry step past the game's own count (4,850 to 5,328) that loaded on a PS5 in #89. The cap is fixed, not
+# 300 past whatever a save has, so edits made one after another without the game loading the save in between can't
+# keep raising it; a save past it (the game's own, or another editor's) keeps what it has and every edit that adds
+# nothing, and adds go through again once there is room. Nothing so far points at a hard limit in the game: Items
+# entries are (row << 4) | 1, and 5,492 is already past the 4,095 a 16-bit entry would hold; the GUIDs are checked on
+# their own (guid_overflow).
+ITEM_SEEN = 5492
+ITEM_MAX = ITEM_SEEN
 ITEM_HEADROOM = 300
+
+
+# 1.57.1 (sviviid, Discord): Lucia at 5,891, over the cap, removed her unused garments and added a car for Jason in the
+# same edit, and the edit was refused: the Garage's check ran before the removal, against her 5,891, so the save never
+# went through and the count never went down. Now savedit.apply takes the removals out first, and an edit may leave an
+# inventory with as many Items entries as it had when the edit began (EDIT_START, set by savedit.apply for the whole
+# edit) when that is more than the cap: removing 100 garments makes room for 100 rows of a car in the same edit, while
+# an edit that only adds still can't take a save past the cap or past what it had.
 _EDIT_START = contextvars.ContextVar('sg_item_edit_start', default=None)
 
 
@@ -133,16 +158,42 @@ def _start(who):
 
 
 def item_cap(n, most=None, headroom=None, who=None):
+    """The most Items entries an edit may leave a character's inventory with when it has n now: ITEM_MAX plus
+    ITEM_HEADROOM, or n when that is more, so a save is never refused for what it has already, or what `who` had when the
+    edit began (edit_start) when that is more still (most and headroom: a module's own copies, which the tests lower)."""
     most = ITEM_MAX if most is None else most
     return max(most + (ITEM_HEADROOM if headroom is None else headroom), n, _start(who))
 
 
 def item_over(n, add, most=None, headroom=None, who=None):
+    """True when adding `add` Items entries to an inventory of n passes item_cap. Adding none never does."""
     return add > 0 and n + add > item_cap(n, most, headroom, who)
 
 
 def item_detail(who, n, add, most=None, headroom=None):
+    """item_limit's detail, for the page (app.js problemOf) and a report: 'lucia: 5492 in use, 400 to add, at most 5792'."""
     return '%s: %d in use, %d to add, at most %d' % (who, n, add, item_cap(n, most, headroom, who))
+
+
+def _who(nth):
+    return ('lucia', 'jason')[nth] if nth in (0, 1) else None
+
+
+def _item_limit(nth, n, add):
+    """SaveError('item_limit') with item_detail's detail, for the inventory nth (0 Lucia, 1 Jason)."""
+    e = SaveError('item_limit')
+    e.detail = item_detail(_who(nth) or 'inventory %d' % nth, n, add)
+    return e
+
+
+def item_counts(b):
+    """{nth: Items entries} of each character inventory of save bytes b; {} when the inventory section can't be read."""
+    try:
+        ents, secs, _, _, _ = _load(b)
+        invs = json.loads(secs[_sec(ents, SEC_INV)])['$0x7a47cb05']['$0xd3f59a5e']['$0x789bdd41']
+        return {i: len(_data(inv.get(K_ITEMS))) for i, inv in enumerate(invs) if isinstance(inv, dict)}
+    except Exception:                                   # a part that can't read the save refuses it on its own
+        return {}
 BANK_CEILING = 999999999
 # Family Savings' boxes. Under checking (where only earlier versions of this editor put them) the game does not spend from them.
 SAVINGS_BOXES = {0xcfefdcf1, 0xb84a2da6} | {box for box, _, _ in BIG_BOXES}
@@ -302,42 +353,13 @@ def _ledger_set(txt, list_key, entry_id, delta, balance, new_delta, new_balance)
     return txt[:k] + b'"%s":%d,"%s":%d}' % (K_DELTA.encode(), new_delta, K_BALANCE.encode(), new_balance) + txt[k + len(old):]
 
 
-def _pending_entry_bytes(entry_id, owner_id, delta, uid, sender=(0, 0)):
-    """One queued deposit as the game writes it; sender is (other party, kind) from PENDING_SENDERS."""
+def _pending_entry_bytes(entry_id, owner_id, delta, uid):
     return (
-        b'{"$0x9d8e7980":%d,"$0x6d0bd92f":%d,"$0xf0e40798":{"$data":"0x%08x"},'
-        b'"$0x37f7ebed":{"$data":"0x%08x"},"$0xd876c338":{"$data":"0x00000000"},'
+        b'{"$0x9d8e7980":%d,"$0x6d0bd92f":%d,"$0xf0e40798":{"$data":"0x00000000"},'
+        b'"$0x37f7ebed":{"$data":"0x00000000"},"$0xd876c338":{"$data":"0x00000000"},'
         b'"$0xcfcdc72c":0,"$0x706a1287":0,"$0xa662d8be":%d,"$0x818f6f6d":-1,'
         b'"$0x1d8ea5ae":{"$data":"%s"}}'
-    ) % (entry_id, owner_id, sender[0], sender[1], delta, uid.encode('ascii'))
-
-
-_BLANK_SENDER = b'"$0xf0e40798":{"$data":"0x00000000"},"$0x37f7ebed":{"$data":"0x00000000"}'
-
-
-def _is_pending_anonymous(entry):
-    """An active queued deposit with no other party and no kind: one BuckMe shows as anonymous."""
-    return (_is_pending_active(entry) and entry.get('$0xf0e40798', {}).get('$data') == '0x00000000'
-            and entry.get('$0x37f7ebed', {}).get('$data') == '0x00000000')
-
-
-def _ledger_relabel_pending(txt, sender):
-    """Give every anonymous active deposit in the pending queue ($0x92a8e532) the other party and kind of sender, in
-    place; everything else in the queue stays byte for byte. -> (txt, how many were relabelled)."""
-    import featurelib as fl                     # imported here: featurelib imports this module
-    try:
-        arr_s, _ = fl.walk(txt, '$0x24d043f2', fl.key(SEC_LEDGER), '$0x45a134ec', LEDGER_PENDING)
-        spans = fl.elements(txt, arr_s)
-    except fl.FeatureError:
-        raise SaveError('ledger_not_found')
-    new = b'"$0xf0e40798":{"$data":"0x%08x"},"$0x37f7ebed":{"$data":"0x%08x"}' % sender
-    n = 0
-    for a, z in reversed(spans):
-        raw = txt[a:z]
-        if raw.count(_BLANK_SENDER) == 1 and _is_pending_anonymous(json.loads(raw)):
-            txt = txt[:a] + raw.replace(_BLANK_SENDER, new) + txt[z:]
-            n += 1
-    return txt, n
+    ) % (entry_id, owner_id, delta, uid.encode('ascii'))
 
 
 def _pending_chunks(amount, chunk_size, max_entries=PENDING_MAX_ENTRIES):
@@ -358,7 +380,7 @@ def _is_pending_placeholder(entry):
             and entry.get(K_DELTA, 0) == 0 and entry.get(K_BALANCE, 0) == 0)
 
 
-def _ledger_set_pending(txt, target, chunk_size, pend_info, sender=(0, 0)):
+def _ledger_set_pending(txt, target, chunk_size, pend_info):
     """Replace the ScriptBankLedger pending queue ($0x92a8e532) in place so its chunks sum to target.
     When target is 0, preserves any completed non-active entries verbatim (or writes the game's single all-zero
     placeholder when none remain). When raising above an active queue whose active entries sum to old, keeps the whole
@@ -399,11 +421,8 @@ def _ledger_set_pending(txt, target, chunk_size, pend_info, sender=(0, 0)):
     added = []
     for k, amt in enumerate(chunks):
         eid = next_id + k
-        name = 'save-garage:pending:%d:%d:%d' % (eid, amt, k)
-        if sender != (0, 0):                    # anonymous deposits keep the ids older versions wrote
-            name += ':%08x:%08x' % sender
-        uid = str(uuid.uuid5(uuid.NAMESPACE_OID, name))
-        added.append(_pending_entry_bytes(eid, owner_id, amt, uid, sender))
+        uid = str(uuid.uuid5(uuid.NAMESPACE_OID, 'save-garage:pending:%d:%d:%d' % (eid, amt, k)))
+        added.append(_pending_entry_bytes(eid, owner_id, amt, uid))
     body = (keep_raw + b',' + b','.join(added)) if (keep_raw and added) else (keep_raw or b','.join(added))
     count = (len(existing) if not rem else 0) + len(added)
     return txt[:inner_s] + body + txt[e:], count
@@ -479,23 +498,12 @@ def _account(v, kind):
     return out
 
 
-def _stash_rows(v):
-    """Every currency_cash row under any BOX_SLOT child of property_storage (the safehouse bed stash plus the
-    per-sender mailbox and other-property cash boxes), so scan() keeps uncollected mailbox cash out of 'cash'/'other'."""
-    if PROPERTY_STORAGE not in v['item']:
-        return set()
-    rows = set()
-    for r in _children(v, v['item'].index(PROPERTY_STORAGE)):
-        if v['slot'][r] != BOX_SLOT:
-            continue
-        rows.update(c for c in _children(v, r) if v['item'][c] == MONEY_CAT)
-    return rows
-
-
-def _stash(v):
-    """Jason's safehouse bed-stash cash box (SAFEHOUSE_BOX = 0xf03af3b9) under property_storage: [{box, box_row,
-    money_row or None, rows, qty, first, cap}], or None when absent. Leaves the other BOX_SLOT containers under
-    property_storage (per-sender mailboxes / other properties) completely untouched."""
+def _safehouse_box(v):
+    """The safehouse bed-stash money box (property_jason_safehouse_cash_storage) under property_storage:
+    {box, box_row, money_row or None, rows, qty, first, cap}, or None when property_storage or that box is absent.
+    This is the only box the game shows as the bed stash (GitHub #619); the mailbox and other-property boxes are left
+    out, so reads and writes never touch them. cap is $20,000 (CASH_MAX), or what the box already holds if somehow
+    more (a save is never refused for what it already has)."""
     if PROPERTY_STORAGE not in v['item']:
         return None
     for r in _children(v, v['item'].index(PROPERTY_STORAGE)):
@@ -504,9 +512,23 @@ def _stash(v):
         rows = [c for c in _children(v, r) if v['item'][c] == MONEY_CAT]
         m = rows[0] if rows else None
         first = v['qty'][m] if m is not None else 0
-        return [{'box': v['item'][r], 'box_row': r, 'money_row': m, 'rows': rows, 'qty': sum(v['qty'][c] for c in rows),
-                 'first': first, 'cap': max(CASH_MAX, first)}]
+        return {'box': v['item'][r], 'box_row': r, 'money_row': m, 'rows': rows,
+                'qty': sum(v['qty'][c] for c in rows), 'first': first, 'cap': max(CASH_MAX, first)}
     return None
+
+
+def _stash_rows(v):
+    """Every currency_cash row under every property_storage box (the safehouse box plus the mailboxes and other
+    properties). The scan keeps all of them out of the editable 'other' money list: only the safehouse box is the
+    editable stash, and the rest stay read-only so an edit can never move cash into a box the game does not show."""
+    if PROPERTY_STORAGE not in v['item']:
+        return []
+    out = []
+    for r in _children(v, v['item'].index(PROPERTY_STORAGE)):
+        if v['slot'][r] != BOX_SLOT:
+            continue
+        out += [c for c in _children(v, r) if v['item'][c] == MONEY_CAT]
+    return out
 
 
 def _pending(v):
@@ -522,10 +544,12 @@ def _pending(v):
 
 
 def _checking_caps(boxes):
-    """{box: capacity} for checking's own boxes that the save has: the known capacity, or what the box already holds if more."""
+    """{box: capacity} for checking's own boxes that the save has: the known capacity, or what the box already holds if
+    more. An amount past BANK_CEILING says nothing about a box's size (1.69.0, squated on Discord: $4,002,082,972 in the
+    bank, which the game calls insufficient funds): it raised the limit with it, so the page had nothing to fix."""
     caps = {}
     for box, _, cap in CHECKING_BOXES:
-        held = [x['first'] for x in boxes if x['box'] == box]
+        held = [x['first'] if x['first'] <= BANK_CEILING else 0 for x in boxes if x['box'] == box]
         if held:
             caps[box] = max([cap] + held)
     return caps
@@ -533,7 +557,43 @@ def _checking_caps(boxes):
 
 def _own_limit(boxes):
     """Checking within its own boxes, what shops spend from: their first rows and any other box as it is, no extra stacks."""
-    return sum(_checking_caps(boxes).values()) + sum(x['qty'] for x in boxes if x['cap'] is None and not x['foreign'])
+    other = sum(x['qty'] for x in boxes if x['cap'] is None and not x['foreign'])
+    return sum(_checking_caps(boxes).values()) + (other if other <= BANK_CEILING else 0)      # as _checking_caps
+
+
+def _tier_missing(boxes, tier):
+    """Checking's own boxes up to and including tier that the save doesn't have: [(box, slot, capacity)]."""
+    have = {x['box'] for x in boxes}
+    return [c for c in CHECKING_BOXES[:TIERS.index(tier) + 1] if c[0] not in have]
+
+
+def _tiers(boxes):
+    """The BuckMe tiers above the save's own: [{'tier', 'max'}], max being the account's limit with that tier's boxes. []
+    when it is at the top, has none of the boxes, or lacks one below its own (no save has that)."""
+    have = [box for box, _, _ in CHECKING_BOXES if any(x['box'] == box for x in boxes)]
+    if not have or have != [c[0] for c in CHECKING_BOXES[:len(have)]]:
+        return []
+    return [{'tier': t, 'max': _own_limit(boxes) + sum(c[2] for c in _tier_missing(boxes, t))} for t in TIERS[len(have):]]
+
+
+def _add_tier(txt, nth, tier):
+    """Add checking's missing own boxes up to tier, empty. Returns (text, how many were added)."""
+    v = _inventory(txt, nth)
+    boxes = _account(v, 'bank') or []
+    missing = _tier_missing(boxes, tier)
+    if not missing:
+        return txt, 0
+    if tier not in [x['tier'] for x in _tiers(boxes)]:
+        raise SaveError('layout_changed')
+    if item_over(v['items_n'], len(missing), who=_who(nth)):
+        raise _item_limit(nth, v['items_n'], len(missing))
+    txt, root = _parent_index(txt, nth, v['guid'][v['item'].index(ACCOUNTS['bank'][0])])
+    for box, _, _ in missing:
+        txt, _, _ = _add_row(txt, nth, _inventory(txt, nth), root, box, BOX_SLOT, 1)
+    now = [x for x in _account(_inventory(txt, nth), 'bank') if x['cap'] is not None]
+    if len(now) != TIERS.index(tier) + 1 or _tier_missing(now, tier):
+        raise SaveError('verify_failed')
+    return txt, len(missing)
 
 
 def _stack_count(boxes):
@@ -610,8 +670,11 @@ def scan(b):
                 item['stackCap'] = STACK_CAP              # the most extra stacks maxStacks counts
                 have = [i for i, (box, _, _) in enumerate(CHECKING_BOXES) if any(x['box'] == box for x in boxes)]
                 item['tier'] = TIERS[max(have)] if have else None     # BuckMe's tier: the highest own box
+                item['tiers'] = _tiers(boxes)             # the higher ones a change with 'tier' can add
                 item['extraRows'] = sum(len(x['rows'][1:]) for x in boxes  # rows after the first under the other own boxes:
                                         if x['cap'] is not None and x['box'] != STACK_BOX)   # not spent, emptied by an edit
+                # 1.69.0: money in stacks outside the game's own boxes, which a lower amount empties too (Experimental)
+                item['outside'] = sum(x['qty'] for x in boxes if x['cap'] is None and not x['foreign'])
                 foreign = [x for x in boxes if x['foreign']]  # Family Savings boxes an old version put under the bank
                 caps = {box: cap for box, _, cap in ACCOUNTS['savings'][1]}
                 item['foreignBoxes'] = len(foreign)
@@ -638,14 +701,14 @@ def scan(b):
                           # tested on a PS5 by NexusRisen (2 Dec 2026, 1.43): the queued money showed as pending in
                           # BuckMe and the game paid it into the account ("you get paid legit by an unknown employer")
                           'tested': True})
-        seen |= _stash_rows(v)
-        sboxes = _stash(v)
-        if sboxes:
-            srows = [x['money_row'] for x in sboxes if x['money_row'] is not None]
-            items.append({'inv': n, 'idx': srows[0] if srows else sboxes[0]['box_row'],
-                          'type': v['slot'][srows[0]] if srows else CASH_SLOT, 'kind': 'stash',
-                          'value': sum(x['qty'] for x in sboxes), 'max': sum(x['cap'] for x in sboxes),
-                          'boxes': len(sboxes), 'empty': not srows, 'experimental': True})
+        seen |= set(_stash_rows(v))             # every property_storage money row (mailboxes and other properties too) stays read-only
+        sbox = _safehouse_box(v)
+        if sbox is not None:
+            srow = sbox['money_row']
+            items.append({'inv': n, 'idx': srow if srow is not None else sbox['box_row'],
+                          'type': v['slot'][srow] if srow is not None else CASH_SLOT, 'kind': 'stash',
+                          'value': sbox['qty'], 'max': sbox['cap'],
+                          'empty': srow is None, 'experimental': True})
         for k, q in enumerate(v['qty']):
             if v['item'][k] == MONEY_CAT and k not in seen:
                 cash = v['slot'][k] == CASH_SLOT
@@ -692,13 +755,9 @@ def scan(b):
                            for l in (book.get(k) or ()) if isinstance(l, dict)), default=0)
             owner = (info['ledger_last'] or {}).get('owner', 0xc0000002)
             info['pending_ledger'] = {'active': active, 'total': len(raw_pend), 'max_entry': max_eid, 'owner': owner}
-            anon = [l for l in raw_pend if _is_pending_anonymous(l)]
             for x in items:
                 if x['kind'] == 'pending':
                     x['entries'] = len(active)
-                    x['anonymous'] = len(anon)                      # deposits BuckMe shows as anonymous
-                    x['anonymousTotal'] = sum(l[K_DELTA] for l in anon)
-                    x['senders'] = list(PENDING_SENDERS)
     if info['pending_ledger'] is None:                      # without $0x92a8e532 in ScriptBankLedger, pending cannot clear
         items[:] = [x for x in items if x['kind'] != 'pending']
     return info
@@ -808,12 +867,20 @@ def _set_account(txt, nth, kind, target):
     own (left by earlier versions) are emptied, since the game does not spend from them."""
     root_item, table = ACCOUNTS[kind]
     boxes = _account(_inventory(txt, nth), kind)
-    left = target - sum(x['qty'] for x in boxes if x['cap'] is None and not x['foreign'])
-    if left < 0:
-        raise SaveError('out_of_range')
     v = _inventory(txt, nth)
     zero = {r: (v['qty'][r], 0) for x in boxes if x['foreign'] for r in x['rows'] if v['qty'][r]}
     own = _checking_caps(boxes) if kind == 'bank' else None
+    # a box that isn't in the table keeps its money, unless that alone is more than the target: then it keeps only what
+    # the account's own boxes have no room for (1.69.0: any lower amount, even 0, was out_of_range)
+    other = [r for x in boxes if x['cap'] is None and not x['foreign'] for r in x['rows']]
+    left = target - sum(v['qty'][r] for r in other)
+    if left < 0:
+        keep = max(0, target - sum(own.values() if own is not None else (cap for _, _, cap in table)))
+        left = target - keep
+        for r in other:
+            stay = min(v['qty'][r], keep); keep -= stay
+            if stay != v['qty'][r]:
+                zero[r] = (v['qty'][r], stay)
     need, rem = 0, left
     for box, _, cap in table:
         if own is not None:
@@ -824,8 +891,8 @@ def _set_account(txt, nth, kind, target):
         cur = next((x for x in boxes if x['box'] == box), None)
         if amount and (cur is None or cur['money_row'] is None):
             need += 1 if cur else 2
-    if v['items_n'] + need > ITEM_MAX:
-        raise SaveError('item_limit')
+    if item_over(v['items_n'], need, who=_who(nth)):
+        raise _item_limit(nth, v['items_n'], need)
     if own is not None:         # only a box's first row is spent: extra rows under an own box (not the 85,000 box's stacks) are emptied
         zero.update({r: (v['qty'][r], 0) for x in boxes if x['box'] in own and x['box'] != STACK_BOX
                      for r in x['rows'][1:] if v['qty'][r]})
@@ -860,32 +927,30 @@ def _set_account(txt, nth, kind, target):
 
 
 def _set_stash(txt, nth, target):
-    """Set Jason's safehouse bed stash (SAFEHOUSE_BOX under property_storage) to target, up to its cap ($20,000, or
-    what its first row already holds if more). Never touches mailbox or other-property boxes under property_storage."""
+    """Set the safehouse bed stash (property_jason_safehouse_cash_storage) to target. Writes only that one box, capped
+    at $20,000 (CASH_MAX), and creates its currency_cash row when the box has none (the common case: after the stash has
+    been taken from the bed, or whenever uncollected mailbox payouts leave the safehouse box empty). Never touches the
+    mailbox or other property_storage boxes, so a stash edit can no longer move cash into a box the game never shows and
+    eat it (GitHub #619)."""
     v = _inventory(txt, nth)
-    boxes = _stash(v)
-    if not boxes:
+    box = _safehouse_box(v)
+    if box is None:
         raise SaveError('layout_changed')
-    box = boxes[0]
     if target > box['cap']:
         raise SaveError('out_of_range')
-    if target and box['money_row'] is None and v['items_n'] + 1 > ITEM_MAX:
-        raise SaveError('item_limit')
-    zero = {r: (v['qty'][r], 0) for r in box['rows'][1:] if v['qty'][r]}
+    if box['money_row'] is None:
+        if not target:
+            return txt
+        if item_over(v['items_n'], 1, who=_who(nth)):
+            raise _item_limit(nth, v['items_n'], 1)
+        txt, box_idx = _parent_index(txt, nth, v['guid'][box['box_row']])
+        txt, _, _ = _add_row(txt, nth, _inventory(txt, nth), box_idx, MONEY_CAT, CASH_SLOT, target)
+        return txt
+    zero = {r: (v['qty'][r], 0) for r in box['rows'][1:] if v['qty'][r]}   # any extra rows under the safehouse box only
     if zero:
         txt = _set_many(txt, _qty_span(txt, nth), zero)
-    v = _inventory(txt, nth)
-    cur = (_stash(v) or [None])[0]
-    if not cur or cur['box_row'] != box['box_row']:
-        raise SaveError('layout_changed')
-    if cur['money_row'] is not None:
-        if cur['first'] != target:
-            txt = _set(txt, _qty_span(txt, nth), cur['money_row'], cur['first'], target)
-        return txt
-    if not target:
-        return txt
-    txt, box_idx = _parent_index(txt, nth, v['guid'][cur['box_row']])
-    txt, _, _ = _add_row(txt, nth, _inventory(txt, nth), box_idx, MONEY_CAT, CASH_SLOT, target)
+    if box['first'] != target:
+        txt = _set(txt, _qty_span(txt, nth), box['money_row'], box['first'], target)
     return txt
 
 
@@ -906,8 +971,8 @@ def _set_pending(txt, nth, target):
         return txt
     if not target:
         return txt
-    if v['items_n'] + 1 > ITEM_MAX:
-        raise SaveError('item_limit')
+    if item_over(v['items_n'], 1, who=_who(nth)):
+        raise _item_limit(nth, v['items_n'], 1)
     txt, root_idx = _parent_index(txt, nth, v['guid'][pend['root_row']])
     txt, _, _ = _add_row(txt, nth, _inventory(txt, nth), root_idx, MONEY_CAT, PENDING_SLOT, target)
     return txt
@@ -1077,12 +1142,13 @@ def _fill_stacks(txt, nth, left):
 
 
 def patch(b, changes):
-    """changes: [{inv, idx, value (old), newValue, stacks (optional, true or false), repair (optional, true or false),
-    from (optional, BuckMe pending only: a key of PENDING_SENDERS)}]
+    """changes: [{inv, idx, value (old), newValue, stacks (optional, true or false), repair (optional, true or false)}]
     -> (new file bytes, log). Values above the limit are written as the limit: 'max', or for the bank with 'stacks': True,
     'maxStacks', its extra 85,000 stacks included. A lower bank balance is always allowed, and empties the extra stacks
     it no longer needs. 'repair': True (bank only) also takes the Family Savings boxes an old version put under the bank
     out of it (_remove_foreign), so BuckMe's limit is the game's again; with the same total it changes nothing else.
+    'tier' (bank only, one of TIERS): first adds the boxes the account is missing up to that tier (_add_tier), so
+    newValue can go up to that tier's limit; a tier the save already has adds nothing.
     The stats mirrors are a protagonist's own rows (owner inv + 1) of the money stats, as money_bases finds them; a stat
     two changes keep in step (274, by a cash and a bank change) is taken from what the first one left."""
     ents, secs, gaps, head, tail = _load(b)
@@ -1117,23 +1183,29 @@ def patch(b, changes):
         stacks, repair = ch.get('stacks', False), ch.get('repair', False)
         if not isinstance(stacks, bool) or not isinstance(repair, bool) or (repair and it['kind'] != 'bank'):
             raise SaveError('bad_request')
-        frm = ch.get('from')
-        if frm is not None and (it['kind'] != 'pending' or frm not in PENDING_SENDERS):
-            raise SaveError('bad_request')
-        sender = PENDING_SENDERS[frm or 'anonymous']
         nv = int(round(ch['newValue']))
-        if not 0 <= nv <= 2147483647:
+        tier = ch.get('tier')
+        limit_only = tier is not None and nv == it['value'] and not repair and not it.get('stuck')
+        if not limit_only and not 0 <= nv <= 2147483647:
             raise SaveError('out_of_range')
+        if tier is not None:
+            if tier not in TIERS or it['kind'] != 'bank':
+                raise SaveError('bad_request')
+            secs[i_inv], added = _add_tier(secs[i_inv], it['inv'], tier)
+            if added:
+                v = _inventory(secs[i_inv], it['inv'])
+                boxes = _account(v, 'bank')
+                log.append({'what': 'inventory', 'kind': 'bank_tier', 'from': it['max'], 'to': _own_limit(boxes),
+                            'label': 'BuckMe limit', 'tier': tier, 'boxes': added})
+                it = dict(it, max=_own_limit(boxes), maxStacks=_limit('bank', boxes, v['items_n']))
         lim = it.get('max', nv)
         if stacks:                  # the bank's extra stacks, or BuckMe pending's larger chunks (other kinds have no maxStacks)
             lim = it.get('maxStacks', lim)
-        nv = min(nv, lim); old = it['value']
+        old = it['value']
+        if limit_only:
+            continue                # only the limit: an amount above it (extra stacks) stays as it is
+        nv = min(nv, lim)
         if nv == old and not it.get('stuck'):      # same total, but money the game cannot spend still has to be moved
-            if it['kind'] == 'pending' and sender != (0, 0):     # only who the anonymous deposits came from changes
-                i_led = _sec(ents, SEC_LEDGER)
-                secs[i_led], n_rel = _ledger_relabel_pending(secs[i_led], sender)
-                if n_rel:
-                    log.append({'what': 'pending_sender', 'from': frm, 'entries': n_rel})
             if repair:
                 secs[i_inv], gone = _remove_foreign(secs[i_inv], it['inv'])
                 if gone:
@@ -1203,11 +1275,8 @@ def patch(b, changes):
             pend_now[it['inv']] = nv
             i_led = _sec(ents, SEC_LEDGER)
             pinfo = dict(info['pending_ledger'], old=old)
-            secs[i_led], n_ent = _ledger_set_pending(secs[i_led], nv, it.get('chunkSize', 1), pinfo, sender)
+            secs[i_led], n_ent = _ledger_set_pending(secs[i_led], nv, it.get('chunkSize', 1), pinfo)
             log.append({'what': 'pending_ledger', 'entries': n_ent})
-            if sender != (0, 0):        # the anonymous deposits already queued say the same sender as the new ones
-                secs[i_led], n_rel = _ledger_relabel_pending(secs[i_led], sender)
-                log.append({'what': 'pending_sender', 'from': frm, 'entries': n_ent + n_rel})
         elif it['kind'] == 'savings':
             for si, sid in enumerate(ids):
                 if sid == bases['savings'] and vals[si] == old:

@@ -32,6 +32,7 @@ import re
 import shutil
 import struct
 import time
+import uuid
 import zipfile
 import zlib
 
@@ -705,6 +706,131 @@ def check_allocation_result(path, report):
         got // PFS_BLOCK, report['newSavedata'], report['system'], declared)
 
 
+FRESH_REVISION_ENV = 'VICECUSTOM_FRESH_REVISION'
+PARAMS_COMMITS = 0x4C                            # u32, one more at every write of the save
+PARAMS_MTIME = 0x68                              # u64 Unix seconds, the time the PS5 lists
+UUID_EPOCH = 0x01B21DD213814000                  # 1582-10-15 to 1970-01-01, in 100 ns
+REVISION_LAG = 1000000                           # 0.1 s: the revision's time is 0.1 to 0.9 s after PARAMS' on the PS5
+REVISION_SLACK = 5                               # seconds a revision's time may be from PARAMS' and still be read
+
+
+def fresh_revision_env():
+    """What VICECUSTOM_FRESH_REVISION (or SAVEGARAGE_FRESH_REVISION) says: True (1), False (0), or None."""
+    val = (os.environ.get(FRESH_REVISION_ENV) or os.environ.get('SAVEGARAGE_FRESH_REVISION') or '').strip()
+    return {'1': True, '0': False}.get(val)
+
+
+def fresh_revision_setting():
+    """The player's switch (app.py puts its own here); without the app, off."""
+    return False
+
+
+def fresh_revision_on():
+    forced = fresh_revision_env()
+    return forced if forced is not None else bool(fresh_revision_setting())
+
+
+def _sfo_value(sfo, name, length):
+    for key, fmt, ln, at in _sfo_entries(sfo):
+        if key == name:
+            return at if fmt == SFO_BINARY and ln == length and at + length <= len(sfo) else None
+    return None
+
+
+def revision_of(sfo):
+    """param.sfo's revision as the PS5 writes it, or None when it isn't laid out that way."""
+    rev_at, par_at = _sfo_value(sfo, 'SAVEDATA_REVISION', 16), _sfo_value(sfo, 'PARAMS', 1024)
+    if rev_at is None or par_at is None:
+        return None
+    raw = bytes(sfo[rev_at:rev_at + 16])
+    u = uuid_le(raw)
+    if u is None:
+        return None
+    when = (u.time - UUID_EPOCH) / 1e7
+    mtime = struct.unpack_from('<Q', sfo, par_at + PARAMS_MTIME)[0]
+    if abs(when - mtime) > REVISION_SLACK:
+        return None
+    return {'revision': raw.hex(), 'time': when, 'mtime': mtime,
+            'commits': struct.unpack_from('<I', sfo, par_at + PARAMS_COMMITS)[0]}
+
+
+def container_time(top):
+    """The time in the header of the save container in the folder top's chives.dat, or None."""
+    try:
+        with open(os.path.join(top, 'chives.dat'), 'rb') as f:
+            chives = f.read()
+        start, size = _slayer_asav(chives)
+        return xboxsave.parse_header(chives[start:start + size]).time
+    except (OSError, TypeError, struct.error, xboxsave.XboxSaveError):
+        return None
+
+
+def stale_revision(sfo, saved):
+    """Whether a save's container is newer than param.sfo's PARAMS time and revision."""
+    try:
+        r = revision_of(sfo)
+    except EncSaveError:
+        return False
+    return bool(r) and saved > r['mtime'] + REVISION_SLACK
+
+
+def uuid_le(raw):
+    """raw (16 bytes, a GUID's byte order) as a version-1 RFC 4122 UUID, or None when it isn't one."""
+    u = uuid.UUID(bytes_le=bytes(raw))
+    if u.version != 1 or u.variant != uuid.RFC_4122:
+        return None
+    return u
+
+
+def fresh_revision(sfo, now=None, rand=os.urandom):
+    """param.sfo as a game write would leave it at time now: new v1 UUID SAVEDATA_REVISION, updated PARAMS mtime & commits."""
+    old = revision_of(sfo)
+    if old is None:
+        return sfo, None
+    now = int(time.time() if now is None else now)
+    if now <= old['mtime']:
+        now = old['mtime'] + 1
+    node = uuid_le(bytes.fromhex(old['revision'])).node
+    stamp = now * 10000000 + REVISION_LAG + UUID_EPOCH
+    seq = struct.unpack('<H', rand(2))[0] & 0x3FFF
+    new = uuid.UUID(fields=(stamp & 0xFFFFFFFF, (stamp >> 32) & 0xFFFF, ((stamp >> 48) & 0x0FFF) | 0x1000,
+                            0x80 | (seq >> 8), seq & 0xFF, node))
+    out = bytearray(sfo)
+    rev_at, par_at = _sfo_value(sfo, 'SAVEDATA_REVISION', 16), _sfo_value(sfo, 'PARAMS', 1024)
+    out[rev_at:rev_at + 16] = new.bytes_le
+    struct.pack_into('<Q', out, par_at + PARAMS_MTIME, now)
+    struct.pack_into('<I', out, par_at + PARAMS_COMMITS, min(old['commits'] + 1, 0xFFFFFFFF))
+    return bytes(out), {'old': old, 'new': revision_of(bytes(out))}
+
+
+def refresh_revision(top, now=None):
+    """fresh_revision on the folder top's sce_sys/param.sfo when fresh_revision_on()."""
+    if not fresh_revision_on():
+        return None
+    path = os.path.join(top, 'sce_sys', 'param.sfo')
+    try:
+        with open(path, 'rb') as f:
+            sfo = f.read()
+    except OSError:
+        return None
+    out, info = fresh_revision(sfo, now)
+    if info:
+        _replace(path, out)
+    return info
+
+
+def revision_line(name, info):
+    """Log line for refresh_revision (times and counts only, never the revision node)."""
+    if not info:
+        return 'Save revision of %s: kept as it was (param.sfo has no revision the PS5 wrote).' % name
+    return 'Save revision of %s: renewed (saved %s -> %s, commit %d -> %d).' % (
+        name, _utc(info['old']['mtime']), _utc(info['new']['mtime']), info['old']['commits'], info['new']['commits'])
+
+
+def _utc(t):
+    return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(t))
+
+
 def build_workspace(source, image, jsav, account, work, now=None):
     """The encrypt input for an edited save: the source image's whole decrypted folder (source: its sce_sys with param.sfo,
     keystone and icon0.png, chives.json, chives.dat), copied into work/ws/<image>, with the save file replaced by jsav,
@@ -737,6 +863,7 @@ def build_workspace(source, image, jsav, account, work, now=None):
     if changed:
         with open(sfo_path, 'wb') as f:
             f.write(with_account(sfo, account))
+    rev = refresh_revision(ws, when)
     z = os.path.join(work, image + '.zip')
     with zipfile.ZipFile(z, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
         for root, ds, fs in os.walk(ws):
@@ -744,7 +871,7 @@ def build_workspace(source, image, jsav, account, work, now=None):
             for f in sorted(fs):
                 fp = os.path.join(root, f)
                 zf.write(fp, os.path.relpath(fp, ws_root).replace(os.sep, '/'))
-    return z, {'time': when, 'account': account, 'accountChanged': changed, 'allocation': alloc}
+    return z, {'time': when, 'account': account, 'accountChanged': changed, 'allocation': alloc, 'revision': rev}
 
 
 def check_result(path, size):

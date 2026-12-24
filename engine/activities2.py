@@ -143,6 +143,20 @@ RACE CHALLENGE GOLD MEDALS 0/10 (racechallenges; gold encoding inferred from the
               ranges' scale; the line stays 'inferred'.
   writes      highestmedal = 4 (GOLD) where lower; the counter is raised to the number of challenges at gold (never
               lowered, so a 1.36 save's 13 at silver become 13 at gold, counted once). Times and scores are left at 0.
+  best time   (1.61.0, GitHub #278, jasonfrancey594-sketch, Xbox) after the gold edit the Gellhorn Raceway trial read
+              gold on the map; he then finished it in the game with silver and the map went back to silver. With
+              besttime 0 (and the ScriptContentPersistent best time int, 3740a1c1 for this trial) there is no record
+              to beat, so the game takes the slower run as the record and sets the medal from it. The fields are known
+              (besttime, ms; the int before the medal int), the gold targets are not: no game data table here holds
+              them (searched the engine, research_notes, research/, the hash database), and the game-written golds
+              only give times under a target, not the target. They agree with the player's list (below): SARC0001
+              has the Gellhorn Raceway trial at silver with 202992 (3:22.992 > 3:15), SARC0000 (2) the Gellhorn drag
+              strip at silver with 11196 (> 11.000), in ms. So no best time is written; the page
+              tells players that a slower finished run lowers the medal again. The player's targets (#278, a
+              cross-check only, not game data): Ambrosia Raceway Trial 15.000, Boone Speedway Trial 21.000, Gellhorn
+              Dragway Trial 11.000, Kalaga Cycling Trial 1:05.000, Gellhorn Raceway Trial 3:15.000. A game data
+              source for them (or one save per challenge with a run exactly at the target) would let 'full' write a
+              best time at the target where the save's own is 0 or slower.
 
 SHOOTING RANGE GOLD MEDALS 0/42 (shootingranges; verified against VIC's genuine completion)
   courses     griffin<3point|hook|loop>range x beginner/intermediate/advanced, griffin<compound|maze|villa>range x
@@ -195,7 +209,8 @@ SHOOTING RANGE RECORDS (ContentPools ba7a26ca, 1.51.0; from pull request #128 by
               gold medal on the map (3-Point Range: Beginner, Intermediate and Advanced), while the gun shop still had
               the Griffin exclusive Pocketblast DSG locked ("Get gold in all Griffin ranges"). So the page says: the
               range rewards (the exclusive guns and the silver and gold finishes) unlock in the game once a challenge
-              is started at each range, even a failed one; a range never opened gets no medals until it is opened once
+              is started at each range and quit or finished, even a failed one, each range's own rewards one range
+              at a time (1.61.0, GitHub #378); a range never opened gets no medals until it is opened once
               and the line applied again.
   refused     from the same pull request: removing dnf/failed pairs (the 100% saves keep them), creating a range's pool
               the game hasn't made, and rewriting the whole ContentPools text.
@@ -217,6 +232,52 @@ SHOOTING RANGE RECORDS (ContentPools ba7a26ca, 1.51.0; from pull request #128 by
                 to 15. The game inserts new ids in the middle of a list and which list an id goes in isn't known, so
                 adding them is not done. Settled on a PS5 (sauronshotdogs, #117, 6 Dec 2026): with the pairs written,
                 the game hands them out itself once a challenge at each range is started and failed.
+  rewards (1.57.0, rangerewards.py; Discord "Firing Range", sviviid: "They show on the map as all gold but I don't have
+              any of the rewards") This line still writes no reward: a player who doesn't start a challenge at each
+              range afterwards has gold everywhere and none of them. What the game writes for them is now known: twelve
+              awards of the award catalogue (the exclusive guns, the three finishes, five wraps, two tattoo pairs), each
+              its award id in the playing character's AwardIds and its unlock ids at 15 in the unlock lists, which sit
+              in a block and place fixed by the id's low 16 bits (the "middle of a list" above). The 18 ids are those
+              unlocks. rangerewards.py writes them, as an experiment of its own, once all 42 courses read gold.
+
+COURSE MEDALS (1.60.0, Discord FR 1581187025015414844, johnnycagejc3: "set the shooting range gold medal progress to a
+  specific number, or tick individual shooting range courses")
+  pick        choice['medals'] {course id: 'none' | 'bronze' | 'silver' | 'gold'}: each course's medal on the scale
+              above (MEDAL_PICK; 'none' writes 1, passed, on a course the game has seen completed, else 0). A medal
+              from bronze up also gets the course's unlock and one completion, as 'courses' does for gold.
+  counters    recounted from all 42 courses (_medal_counts). Where the recount goes up, a counter is raised to it and
+              never lowered, as before. Where a lowered medal makes it go down, the counter drops by what the recount
+              dropped, never below the recount (_settle): a game-written save holds the recount, so it ends on the
+              recount; an older version's surplus (1.36's 3-as-gold) isn't taken away. The unlock counters only rise.
+  records     the courses' own medals in ContentPools are written only when every course reads gold after the pick
+              (which ContentId is which course isn't known). A lowered course keeps the pairs the game wrote, so the
+              map may still show its old medal: nothing in ContentPools is removed.
+  risk        gold is the line's tested write; bronze, silver and any lowered medal are experimental, not tested on a
+              PS5 yet, and need choice['experimental'] (FeatureError range_medals_experimental otherwise).
+  rewards     no reward is written here. The Hillinger M306 TMR (Discord 1581154859669786636, xorj2: gold from the editor
+              didn't unlock it, "got Black Eagle import TMR but cannot customise") has its own award 7ca7119e in the
+              award catalogue: it unlocks the TMR (weaponspec cf339c0d), its standard kit 14212680 and ammo 7bcb8955,
+              the shape of the twelve range rewards. It is a range reward (GitHub #378, howard929, Xbox): once every
+              course reads gold with its records, the game gives it when a range challenge ends, even a failed one,
+              so it isn't written (rangerewards.py THE HILLINGER M306 TMR).
+
+RANGE CHEATS (1.60.0, GitHub #366: Save Garage's gold wrote the medals but not the three range cheats, and replaying a
+  course that already reads gold wins no new medal, so the game never checks them again)
+  cheats      Max Ammo (unlock 9dee5781, tracker 69ea7515), Infinite Ammo (3adb11e6, ab40ebc9) and No Reload (813bb5b8,
+              45114a22), from cheatdata.py (EizoVoid's mapping). The game's text: 'Win 25 bronze / silver medals or higher
+              / gold medals at shooting ranges.'
+  evidence    in SARC0005 the three trackers are still open, each a stat threshold on story000's
+              shootingrange{bronze,silver,gold}medals (targets in the game's text: 25), holding the counters' values
+              10, 4 and 2 as their scores. In VIC (all 42 courses gold, counters 42) all three are unlocked (state 2)
+              with their trackers complete.
+  writes      after any shootingranges write, each cheat whose story000 counter reads 25 or more is unlocked as
+              challenges.apply_cheats unlocks one (state |= 2, its tracker completed); a cheat already unlocked is left
+              as it is and none is ever locked (a lowered medal keeps them). The story marker isn't touched. A save
+              that already reads 25 or more but lacks a cheat (Save Garage's gold before 1.60.0) gets it from the same
+              write, so reapply.py offers the line again. A save with no cheat trackers at all writes the line alone; a
+              cheat list in a layout apply_cheats refuses leaves the line's write standing and logs it skipped.
+  risk        experimental: EizoVoid tested the same unlock on a PS5 for these three among his 61, but Save Garage's own
+              cheat unlock isn't confirmed on a PS5 yet (research: mixed reports).
 
 POOL OPPONENTS DEFEATED 0/5 (pool; per-venue flag meaning inferred)
   rows        <68ea5b9f>.pool<venue> (bool) and gameswon.pool<venue> (int32) at 7 venues (delights, kowaachobee,
@@ -278,14 +339,23 @@ DRONE TIME TRIALS COMPLETED 0/42 (drones; the page writes 'full', TESTED ON A PS
               dropped the Discovered names, though all 14 venues stayed on the map; the venues run on found.<venue>.
 
 BRET'S TARGET DECKS 0/15 (bret; counter only)
-  rows        <a49f352b>.cs_bret_vogel (per contact: the CONTACTS page 'TARGET DECKS COMPLETED 0 / 15') and
-              <a49f352b> with no qualifier (story-wide); percent totalprogressmade.<a49f352b>; also
-              huntinganimalssold / huntingcashcollected per species and .cs_bret_vogel (all 0).
+  rows        <a49f352b> with no qualifier (story-wide, the Total: what the progress menu shows, so the line's
+              counter) and <a49f352b>.cs_bret_vogel (per contact: the CONTACTS page 'TARGET DECKS COMPLETED 0 / 15');
+              percent totalprogressmade.<a49f352b>; also huntinganimalssold / huntingcashcollected per species and
+              .cs_bret_vogel (all 0).
+  progress    the progress menu reads the Total, not the per-contact row (GitHub issue #251, reporter-confirmed on a
+              PS5): a save at 4/15 that 1.56.0 wrote showed 15/15 here and still 4/15 in the game, since the Total
+              (no longer equal to the per-contact row once decks are turned in) was left alone; one more deck in the
+              game made it 5/15. Setting only the Total 5 -> 15 then showed 15/15 in the game. read() counts the
+              Total ('done', 'counter'), with the per-contact row as 'contact'.
   deck state  not located: nothing in any save was ever sold to Bret (all hunting-sale rows are 0) and no section
               holds a deck index or per-deck progress; joaat('bret_vogel') appears only in ScriptSocialMedia. The
               deck contents (15 decks x 3 animals) are only in the game text. A save before and after one completed
               deck would show where the game keeps it.
-  writes      both counters (the story-wide one only where it equalled the per-contact one) = 15, percent 100.
+  writes      both counters raised to 15, each never lowered, whatever the other holds (before 1.57.0 the Total
+              only where it equalled the per-contact row: #251); percent pct(Total, 15) = 100. A save the older
+              write left with the Total below 15 and the percent at 100 reads done in the checklist: Apply again
+              (reapply.py) offers the line there and writes the Total.
 
 THE UNLOCK LISTS (CodeSaveBlocks 6df5d2cf / 7f587594, read with weaponunlocks._lists: one state per id, bit flags)
   0 locked, 2 unlocked or paid (the bit a cheat is unlocked by, challenges.py), 14 / 15 got. 32 activity entries,
@@ -379,6 +449,15 @@ ST = 'story000'
 TP = 'totalprogressmade'
 MEDALS = ('none', 'passed', 'bronze', 'silver', 'gold')   # highestmedal 0..4 (THE MEDAL SCALE in the docstring)
 BRONZE, SILVER, GOLD = 2, 3, 4
+PASSED = 1
+# a shooting-range course's medal as choice['medals'] names it (1.60.0): 'none' is no medal (_medal_target)
+MEDAL_PICK = {'none': 0, 'bronze': BRONZE, 'silver': SILVER, 'gold': GOLD}
+# the range cheats (1.60.0, GitHub #366; RANGE CHEATS in the docstring): (story000 medal counter, medal, unlock id in
+# cheatdata.CHEATS), unlocked by the game at RANGE_CHEAT_AT medals
+RANGE_CHEAT_AT = 25
+RANGE_CHEATS = (('shootingrangebronzemedals', 'bronze', 0x9dee5781),      # Max Ammo
+                ('shootingrangesilvermedals', 'silver', 0x3adb11e6),      # Infinite Ammo
+                ('shootingrangegoldmedals', 'gold', 0x813bb5b8))          # No Reload
 
 
 def H(x):
@@ -498,7 +577,13 @@ RACE_CHALLENGES = ((0x5f1c728d, None), (0x751cc590, None), (0x83bc934e, None), (
 # reads (tested on a PS5 for this challenge).
 RACE_MEDAL_INT = {0x5f1c728d: 0xe833ba3a, 0x9caae678: 0xe12a0d32, 'gellhornracewayambienttimetrial': 0x7cb93563,
                   'gellhornracewaydragstrip': 0xc346c9d9, 'mudclubairtime': 0xc36ba446, 'mudclubhillclimb': 0xb0084465,
-                  'mudclubswamprun': 0x1374efb3, 'mudclubdragstrip': 0x6b2c8da5}
+                  'mudclubswamprun': 0x1374efb3, 'mudclubdragstrip': 0x6b2c8da5,
+                  # 1.69.0 (GitHub #750, Ischke): two of the five the comment above calls unknown, BMX and Motocross,
+                  # written and seen in the game on an Xbox. The other three keys are known too ('mountkalagadownhillmtb'
+                  # 0x2f4e0ec7, Boone 0x751cc590: 0x289f2ec7, Ambrosia 0x83bc934e: 0xead62c4b: in saves here that the
+                  # game wrote, the best time or score equals the stats' and the medal is one below highestmedal), but
+                  # nobody has written one and looked in the game yet, so they are left as they are.
+                  'hamletbackyardbmx': 0x882791b3, 0x5d16f293: 0x472b6791}
 MEDAL_INT_GOLD = 3
 
 RANGE_TIERS = ('beginner', 'intermediate', 'advanced', 'master')
@@ -545,6 +630,12 @@ UNLOCKS = tuple([('unlock_arcade_%s_unlocked' % x, 'videogames') for x in ARCADE
                 + [('unlock_race_challenge_%s' % x, 'racechallenges') for x in RACE_CHALLENGE_UNLOCKS]
                 + [('unlock_story000_drone_racing_payment_%s_paid' % x, 'drones') for x in DRONE_FEES])
 UNLOCK_NAME = {fl.h(n): n for n, _ in UNLOCKS}
+# GitHub #278 (1.69.0, Ischke): the race challenges' reward, the red LED headlights, is an entry of the same lists whose
+# name isn't known. Every save here has it locked, golds or not, so the gold edit alone never gave it. state | 2 unlocked
+# them on an Xbox and the game kept the bit through its own saves. Raised only with the race challenges' 'full' write
+# (all at gold), never by the extra 'unlocks'.
+RED_HEADLIGHTS = 0xcbb3299d
+REWARD_NAME = {RED_HEADLIGHTS: 'red_led_headlights'}
 
 # EXTRAS: key, label, line pulled in at 'full', confidence (only 'unlocks' is written; see EXTRAS in the docstring)
 EXTRAS = (
@@ -561,7 +652,7 @@ LINES = (
     ('pool', 'POOL OPPONENTS DEFEATED', ('opponentsdefeated', 'pool', ST), 'pool', 5, 'inferred'),
     ('minigolf', 'MINI GOLF LOCATIONS PLAYED', ('golfcoursescompleted', 0, ST), 'golfcoursescompleted', 2, 'inferred'),
     ('drones', 'DRONE TIME TRIALS COMPLETED', ('droneracesroutescompleted', 0, ST), 'droneracesroutescompleted', 42, 'tested'),
-    ('bret', "BRET'S TARGET DECKS", (B_DECKS, BRET, ST), B_DECKS, 15, 'counter_only'),
+    ('bret', "BRET'S TARGET DECKS", (B_DECKS, 0, ST), B_DECKS, 15, 'counter_only'),    # the Total (#251)
 )
 LINE = {x[0]: x for x in LINES}
 LEVELS = ('full', 'counter')
@@ -713,6 +804,57 @@ def _read_shootingranges(st):
                         for v, lab in VENUES])
 
 
+def _has_cheat_set(s):
+    """Whether the save holds any record of the cheat trackers' set (a game-written save holds all 62)."""
+    try:
+        return any(r['set'] == challenges.CHEAT_SET for r in challenges._records(s.text(challenges.SEC)))
+    except (money.SaveError, fl.FeatureError, KeyError, ValueError, TypeError, IndexError):
+        return False
+
+
+def _read_range_cheats(s, st):
+    """The range cheats (RANGE CHEATS): {'items': [{name, id, medal, count, at, unlocked, due}], 'problem'}. due: the
+    counter reads RANGE_CHEAT_AT or more and the cheat is locked, which the line's write puts right."""
+    try:
+        found, _ = challenges._unlock_lists(s)
+        problem = None
+    except fl.FeatureError as e:
+        found, problem = {}, None if not _has_cheat_set(s) else str(e)
+    items = []
+    for base, medal, u in RANGE_CHEATS:
+        n = st.value(base, 0, ST) or 0
+        state = found[u][2] if u in found else None
+        unlocked = None if state is None else bool(state & challenges.UNLOCKED)
+        items.append({'name': challenges.BY_UNLOCK[u][0], 'id': fl.hexid(u), 'medal': medal, 'count': n,
+                      'at': RANGE_CHEAT_AT, 'unlocked': unlocked, 'due': unlocked is False and n >= RANGE_CHEAT_AT})
+    return {'items': items, 'problem': problem, 'confidence': 'experimental'}
+
+
+def _range_cheats(b):
+    """(new bytes, log): after a shootingranges write, each range cheat whose story000 counter reads RANGE_CHEAT_AT or
+    more is unlocked the way challenges.apply_cheats unlocks one (only unlocked, never locked; the story marker left
+    alone). A save with no cheat trackers changes nothing; a cheat list apply_cheats refuses (cheats_layout) leaves b
+    as it is with the cheats logged as skipped, so the line's own write stands."""
+    s = fl.Save(b)
+    st = fl.Stats(s.text(fl.STATS))
+    due = [(u, medal) for base, medal, u in RANGE_CHEATS if (st.value(base, 0, ST) or 0) >= RANGE_CHEAT_AT]
+    if not due:
+        return b, []
+    try:
+        out, clog = challenges.apply_cheats(b, {'cheats': [fl.hexid(u) for u, _ in due]})
+    except fl.FeatureError as e:
+        if str(e) != 'cheats_layout':
+            raise
+        if not _has_cheat_set(s):
+            return b, []
+        return b, [{'what': 'range_cheats', 'skipped': 'cheats_layout', 'confidence': 'experimental',
+                    'label': 'Range cheats not unlocked: the save’s cheat list isn’t in the layout Save Garage knows',
+                    'cheats': [challenges.BY_UNLOCK[u][0] for u, _ in due]}]
+    medal = {fl.hexid(u): m for u, m in due}
+    return out, [dict(x, source='shootingranges', medal=medal.get(x.get('id')), at=RANGE_CHEAT_AT, confidence='experimental')
+                 for x in clog]
+
+
 def _read_pool(st):
     items = [{'id': _name(v), 'flag': st.value(B_POOL_FLAG, v), 'gamesWon': st.value('gameswon', v)} for v in POOL_VENUES]
     n = sum(1 for x in items if x['flag'])
@@ -741,8 +883,9 @@ def _read_drones(st):
 
 
 def _read_bret(st):
-    return {'items': [], 'done': st.value(B_DECKS, BRET), 'itemsTotal': 15, 'storyWide': st.value(B_DECKS),
-            'consistent': st.value(B_DECKS, BRET) == st.value(B_DECKS),
+    # 'done' is the Total, what the game's progress menu shows (#251); 'contact' is Bret's contact page
+    return {'items': [], 'done': st.value(B_DECKS), 'itemsTotal': 15, 'storyWide': st.value(B_DECKS),
+            'contact': st.value(B_DECKS, BRET), 'consistent': st.value(B_DECKS, BRET) == st.value(B_DECKS),
             'speciesSold': st.value('uniquehuntinganimalssold'), 'animalsSold': st.value('huntinganimalssold', BRET)}
 
 
@@ -791,6 +934,7 @@ def read(b):
             r['records'] = _read_records(s, (DRONE_RECORDS,))     # the routes' own results (DRONE TIME TRIALS)
         if key == 'shootingranges':
             r['records'] = _read_records(s, RANGE_RECORDS)        # the courses' own medals (SHOOTING RANGE RECORDS)
+            r['cheats'] = _read_range_cheats(s, st)              # Max Ammo, Infinite Ammo, No Reload (RANGE CHEATS)
         if any(ln == key for _, ln in UNLOCKS):
             r['unlocks'] = _read_unlocks(states, key)
         lines.append(dict(r, key=key, label=label, counter=cnt, of=total, shown=None if cnt is None else min(cnt, total),
@@ -809,7 +953,8 @@ def read(b):
                       "Races and drones (tested on a PS5, 4 Dec 2026: both trophies came): 'full' writes each race won "
                       "and each drone route flown the way game-written saves hold them, with the game's own race results "
                       "(ContentPools) for the races whose ids are known; best times are not written.",
-                      "Bret's target decks: only the counters; the deck progress is not in any save.",
+                      "Bret's target decks: only the counters; the deck progress is not in any save. The progress "
+                      "menu reads the Total (counter), Bret's contact page the per-contact row (contact): #251.",
                       "Unlocks: the activity entries of the unlock lists (2 = unlocked or paid, as the game writes "
                       "them); 'full' on a line raises that line's entries, the extra 'unlocks' all of them. Entries "
                       "the story may set are left alone: the flow entries (unlock_flow_story000_*), the Ambrosia and "
@@ -1115,32 +1260,70 @@ def _apply_racechallenges(ed, level):
     return cnt, new
 
 
-def _apply_shootingranges(ed, level, only=None):
-    """only: the course ids to write (choice['courses']), or None for all 42. Every other course keeps its values; the
-    medal and unlock counters are recounted from all the courses and never lowered."""
+def _medal_target(ed, rng, tier, want):
+    """The highestmedal a course gets for a medal pick (MEDAL_PICK): 'none' is 1 (passed, no medal) on a course the
+    game has seen completed, 0 on one it hasn't, as game-written saves hold them (THE MEDAL SCALE)."""
+    if want:
+        return want
+    return PASSED if ed.get('timescompleted', tier, rng) >= 1 else 0
+
+
+def _settle(ed, k, was, now, label):
+    """A medal counter after a course pick: raised to its recount and never lowered when the recount went up (as
+    before 1.60.0); when a pick lowered a medal (1.60.0, experimental) it drops by what the recount dropped, never
+    below the recount, so a counter an older version left above its rows keeps that surplus and isn't zeroed."""
+    if now >= was:
+        _raise_to(ed, k[0], k[1], k[2], now, label)
+        return
+    cur = ed.get(*k)
+    new = max(now, cur - (was - now))
+    if new != cur:
+        ed.put(k[0], k[1], k[2], new, label)
+
+
+def _apply_shootingranges(ed, level, only=None, medals=None, changes=None):
+    """only: the course ids to write (choice['courses']), or None for all 42. medals (1.60.0, choice['medals']):
+    {course id: highestmedal wanted (MEDAL_PICK)}, the courses to set one by one; it replaces only. Every other course
+    keeps its values; the medal and unlock counters are recounted from all the courses: never lowered by a gold pick,
+    lowered by what a lowered medal takes away (_settle). changes: a list that gets (course id, old, new) per medal
+    written."""
     if level == 'counter':
         new = max(0, LINE['shootingranges'][4] - ed.get('shootingrangegoldmedals'))
         return _counter(ed, 'shootingranges', new), new
     before = {(r, t): ed.get('highestmedal', t, r) for _, r, t in _courses()}
     after = dict(before)
     for venue, rng, tier in _courses():
-        if only is not None and course_id(rng, tier) not in only:
+        cid = course_id(rng, tier)
+        if medals is not None:
+            if cid not in medals:
+                continue
+            want = _medal_target(ed, rng, tier, medals[cid])
+        elif only is not None and cid not in only:
             continue
-        after[(rng, tier)] = max(before[(rng, tier)], GOLD)
-        if before[(rng, tier)] < GOLD:
-            ed.put('highestmedal', tier, rng, GOLD, '%s %s: gold medal' % (rng, tier))
-        if not ed.get('unlocked', tier, rng):
-            ed.put('unlocked', tier, rng, True, '%s %s: unlocked' % (rng, tier))
-        if ed.get('timescompleted', tier, rng) < 1:
-            ed.put('timescompleted', tier, rng, 1, '%s %s: times completed' % (rng, tier))
-    # every medal counter is raised to its recount and never lowered: a game-written save holds the recount already
-    # (so this adds what changed), and one an older version wrote with gold = 3 is not counted twice
+        else:
+            want = GOLD
+        old = before[(rng, tier)]
+        # a gold pick never lowers (a course at gold stays there); a medal pick sets the medal asked for
+        new = max(old, want) if medals is None or want == GOLD else want
+        after[(rng, tier)] = new
+        if new != old:
+            ed.put('highestmedal', tier, rng, new, '%s %s: %s medal' % (rng, tier, _medal_name(new) or new))
+            if changes is not None:
+                changes.append((cid, old, new))
+        if new >= BRONZE:                       # a medal is won by completing the course: its unlock and one completion
+            if not ed.get('unlocked', tier, rng):
+                ed.put('unlocked', tier, rng, True, '%s %s: unlocked' % (rng, tier))
+            if ed.get('timescompleted', tier, rng) < 1:
+                ed.put('timescompleted', tier, rng, 1, '%s %s: times completed' % (rng, tier))
+    # every medal counter is raised to its recount and never lowered by a gold pick: a game-written save holds the
+    # recount already (so this adds what changed), and one an older version wrote with gold = 3 is not counted twice;
+    # a lowered medal takes off what it counted (_settle)
     r0, r1 = _medal_counts(before), _medal_counts(after)
     gold_new = r1[('shootingrangegoldmedals', 0, ST)] - r0[('shootingrangegoldmedals', 0, ST)]
     for k in sorted(r1, key=str):
         if k == ('shootingrangegoldmedals', 0, ST):
             continue
-        _raise_to(ed, k[0], k[1], k[2], r1[k], '%s %s' % (k[0], k[2] if not k[1] else '%s/%s' % (k[1], k[2])))
+        _settle(ed, k, r0[k], r1[k], '%s %s' % (k[0], k[2] if not k[1] else '%s/%s' % (k[1], k[2])))
     # unlocks, recounted from the courses (unlocked, completed once) and never lowered: a range or venue with an unlocked
     # course is unlocked, challengesunlocked counts its unlocked courses and uniquechallengescompleted its completed ones,
     # a venue's shootingrangecoursesunlocked its unlocked ranges (as a genuine completion holds them all: 3 or 4 a range,
@@ -1164,7 +1347,7 @@ def _apply_shootingranges(ed, level, only=None):
                     ('shootingrangechallengesunlocked', sum(unl[v] for v, _ in VENUES))):
         _raise_to(ed, base, 0, ST, n, 'Shooting ranges: ' + base)
     _, lab, (b, q, o), _, _, _ = LINE['shootingranges']
-    _raise_to(ed, b, q, o, r1[(b, q, o)], lab.capitalize())
+    _settle(ed, (b, q, o), r0[(b, q, o)], r1[(b, q, o)], lab.capitalize())
     cnt = ed.get(b, q, o)
     _percent(ed, 'shootingranges', cnt)
     return cnt, gold_new
@@ -1228,13 +1411,14 @@ def _apply_drones(ed, level):
 
 
 def _apply_bret(ed, level):
-    cur = ed.get(B_DECKS, BRET)
-    story = ed.get(B_DECKS)
-    new = max(0, LINE['bret'][4] - cur)
-    _counter(ed, 'bret', new, "Bret's target decks completed")
-    if story == cur:
-        ed.add(B_DECKS, 0, ST, new, "Target decks completed (all contacts)")
-    return ed.get(B_DECKS, BRET), new
+    """Both counters raised to 15, never lowered, each whatever the other holds: the progress menu reads the Total
+    (#251), the contact page the per-contact row. -> (the Total, the most either counter moved)."""
+    total = LINE['bret'][4]
+    contact = _raise_to(ed, B_DECKS, BRET, ST, total, "Bret's target decks completed (his contact page)")
+    story = _raise_to(ed, B_DECKS, 0, ST, total, "Target decks completed (the progress menu)")
+    cnt = ed.get(B_DECKS)
+    _percent(ed, 'bret', cnt)
+    return cnt, max(contact, story)
 
 
 COURSE_IDS = {course_id(r, t) for _, r, t in _courses()}
@@ -1277,10 +1461,11 @@ def _raise_unlocks(b, ids):
     found2, _ = weaponunlocks._lists(fl.Save(out))
     if any(found2[u][2] != old | UNLOCKED for u, (_, _, old) in todo.items()):
         raise fl.FeatureError('verify_failed')
+    names = {**UNLOCK_NAME, **REWARD_NAME}
     return out, [{'what': 'unlocks', 'label': 'Activity menus unlocked', 'from': '', 'to': len(todo),
-                  'ids': {fl.hexid(u): UNLOCK_NAME[u] for u in todo},
+                  'ids': {fl.hexid(u): names[u] for u in todo},
                   'states': {fl.hexid(u): [old, old | UNLOCKED] for u, (_, _, old) in todo.items()},
-                  'unlisted': [UNLOCK_NAME[u] for u in ids if u not in found]}]
+                  'unlisted': [names[u] for u in ids if u not in found]}]
 
 
 # ---------------------------------------------------------------------------------------------- mirrors
@@ -1333,7 +1518,13 @@ def apply(b, choice=None):
     other course keeps its values, and the medal and unlock counters are recounted from all 42, never lowered. The
     separate 'vc' pick takes 'full' and requires unverified_ok and the game's VC pool. 'full' on a line also raises that
     line's entries in the unlock lists. 'extras' (EXTRAS in the docstring) is a list, today only 'unlocks' (all 32
-    entries); an unknown extra is bad_request. With 'extras' and no 'lines', no line is written."""
+    entries); an unknown extra is bad_request. With 'extras' and no 'lines', no line is written.
+    'medals' (1.60.0, Discord FR 1581187025015414844): {course id: 'none' | 'bronze' | 'silver' | 'gold'}, each course's
+    medal set one by one (COURSE MEDALS in the docstring), instead of 'courses'; anything but 'gold' needs
+    'experimental': True (FeatureError range_medals_experimental), as lowering a medal or writing bronze or silver
+    hasn't been tested on a PS5.
+    Any shootingranges write also unlocks the range cheats whose story000 medal counter then reads 25 or more (Max
+    Ammo, Infinite Ammo, No Reload; RANGE CHEATS in the docstring, GitHub #366), never locking one."""
     choice = choice or {}
     extras = choice.get('extras', [])
     if not isinstance(extras, list) or any(not isinstance(x, str) or x not in EXTRA for x in extras):
@@ -1360,6 +1551,16 @@ def apply(b, choice=None):
                 or 'shootingranges' not in keys or levels['shootingranges'] != 'full':
             raise fl.FeatureError('bad_request')
         only = set(only)
+    picks = choice.get('medals')
+    if picks is not None:
+        if only is not None or not isinstance(picks, dict) or not picks \
+                or any(not isinstance(c, str) or c not in COURSE_IDS or not isinstance(v, str) or v not in MEDAL_PICK
+                       for c, v in picks.items()) \
+                or 'shootingranges' not in keys or levels['shootingranges'] != 'full':
+            raise fl.FeatureError('bad_request')
+        if any(v != 'gold' for v in picks.values()) and choice.get('experimental') is not True:
+            raise fl.FeatureError('range_medals_experimental')
+        picks = {c: MEDAL_PICK[v] for c, v in picks.items()}
     unverified = bool(choice.get('unverified_ok'))
     blocked = [k for k in keys if (LINE[k][5] in FULL_NEEDS_OK and levels[k] == 'full') or LINE[k][5] == 'counter_only']
     if (blocked or vc) and not unverified:
@@ -1375,6 +1576,9 @@ def apply(b, choice=None):
     # every course's own medals (SHOOTING RANGE RECORDS), when the whole line is written: which pool and ContentId is
     # which course isn't known, so a course-by-course pick writes the stats only
     ranges = levels.get('shootingranges') == 'full' and (only is None or only >= COURSE_IDS)
+    if ranges and picks is not None:    # a medal pick: only when every course reads gold after it (COURSE MEDALS)
+        ranges = all(picks[c] == GOLD if c in picks else (st.value('highestmedal', t, r) or 0) >= GOLD
+                     for c, r, t in ((course_id(r, t), r, t) for _, r, t in _courses()))
     if ranges:
         pools += list(RANGE_RECORDS)
     records, expect, rinfo = _race_records(s, pools, {VC_POOL_ID} if vc else set()) if pools else ({}, {}, None)
@@ -1411,6 +1615,14 @@ def apply(b, choice=None):
             expect[SCRIPT_PERSISTENT] = json.loads(new_t)
             log.append({'what': 'race_medals', 'ints': medals, 'confidence': 'experimental'})
     for k in keys:
+        if k == 'shootingranges' and picks is not None:
+            changes = []
+            value, new = _apply_shootingranges(ed, levels[k], medals=picks, changes=changes)
+            if changes:
+                log.append({'what': 'line', 'line': k, 'level': levels[k], 'added': new, 'counter': value, 'of': LINE[k][4],
+                            'confidence': LINE[k][5] if all(n == GOLD for _, _, n in changes) else 'experimental',
+                            'medals': {c: [_medal_name(o), _medal_name(n)] for c, o, n in changes}})
+            continue
         value, new = _apply_shootingranges(ed, levels[k], only) if k == 'shootingranges' else WRITERS[k](ed, levels[k])
         if new:
             log.append({'what': 'line', 'line': k, 'level': levels[k], 'added': new, 'counter': value, 'of': LINE[k][4],
@@ -1421,6 +1633,8 @@ def apply(b, choice=None):
     if records:
         _verify_records(out, expect, pools)
     ids = [fl.h(n) for n, line in UNLOCKS if 'unlocks' in extras or (line in keys and levels.get(line) == 'full')]
+    if 'racechallenges' in keys and levels.get('racechallenges') == 'full':
+        ids.append(RED_HEADLIGHTS)
     if ids:
         try:
             out, ulog = _raise_unlocks(out, ids)
@@ -1429,4 +1643,7 @@ def apply(b, choice=None):
                 raise
             ulog = []                   # a line's own write stands; read() reports the lists' problem
         log += ulog
+    if 'shootingranges' in keys:        # the range cheats at 25 medals (RANGE CHEATS, GitHub #366), also on a save that
+        out, clog = _range_cheats(out)  # already reads 25 or more, as the game checks them only when a medal is won
+        log += clog
     return (out, log) if log else (b, [])
