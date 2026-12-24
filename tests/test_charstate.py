@@ -555,16 +555,13 @@ class IntegrationTests(unittest.TestCase):
             'data-what="profileBothPro"',
             'data-what="relationshipLevel"',
             'data-world-rel-cap',
-            "what: 'cs_dirtiness'",
-            "what: 'cs_dirtinessSkin'",
-            "what: 'cs_sweatScale'",
             "what: 'armour'",
-            'function syncCharStateUi(',
-            'data-cs-acts=',
-            'data-cs-line=',
             "'world.charstate':",
         ):
             self.assertIn(marker, js, marker)
+        self.assertNotIn("what: 'cs_dirtiness'", js)
+        self.assertNotIn("what: 'cs_dirtinessSkin'", js)
+        self.assertNotIn("what: 'cs_sweatScale'", js)
         s = js.index('  function charStateGroup(s) {')
         e = js.index('  const PROFILE_PS5 = {', s)
         self.assertNotIn('—', js[s:e])

@@ -4735,6 +4735,11 @@ details.st3-acct[open] > summary { margin-bottom: var(--sg-space-3); }
 .wd3-intro-act .btn { min-height: 3rem; padding-inline: 1.3rem; }
 .wd3-intro-more { flex-basis: 100%; min-width: 0; padding-top: var(--sg-space-3); border-top: 1px solid var(--sg-line-1); }
 .wd3-bulk { display: grid; gap: .3rem; }
+.wd3-bulk details.note-fold > summary span { white-space: normal; overflow-wrap: anywhere; }
+/* On narrow or short screens, let the sticky bars scroll away while tabbing through the warning. */
+@media (max-width: 64rem), (max-height: 40rem) {
+  body:has(.wd3-bulk details.note-fold :focus-visible) :is(.mast, .edit-nav) { top: auto; }
+}
 .wd3-bulk > .row { margin: 0; }
 .wd3-bulk > .callout { margin: .3rem 0 0; }
 .wd3-bulk .wd-bulk-switches { display: flex; flex-wrap: wrap; gap: .6rem 1.4rem; }
@@ -4833,8 +4838,19 @@ details.st3-acct[open] > summary { margin-bottom: var(--sg-space-3); }
 .of-card-acts .btn { min-height: 2.75rem; }
 /* story outfits: a row of pictures in front of each */
 .wd3-slot-t { color: var(--sg-text-1); font-weight: 600; }
-.of-slot.wd3-has-pics, .of-srow.wd3-has-pics { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr) auto; align-items: center; }
-.of-srow.wd3-has-pics > .of-card-preview, .of-slot.wd3-has-pics > .of-card-preview { grid-column: 1 / -1; }
+/* A full set of actions and a long replacement menu can consume the whole
+   row. Let them wrap below the outfit before shrinking its name. */
+.of-slot.wd3-has-pics > .of-slot-held { flex: 1 1 15rem; }
+.of-slot.wd3-has-pics > .of-slot-acts { flex: 1 1 25rem; }
+.of-slot > .of-slot-acts .btn { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.of-slot .wd3-srow-pics, .of-slot .osh-menu { max-width: 100%; }
+@media (max-width: 600px) {
+  #panel[aria-labelledby="tab-wardrobe"] .wd-stage-card:has(.of-slots) { padding-inline: 3vw; }
+  .of-slots .of-slot { padding-inline: 2.5vw; }
+  .of-slots .of-slot-acts .btn { flex-wrap: wrap; padding-inline: .35rem; }
+}
+.of-srow.wd3-has-pics { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr) auto; align-items: center; }
+.of-srow.wd3-has-pics > .of-card-preview { grid-column: 1 / -1; }
 .wd3-srow-pics { display: block; width: 6.5rem; height: 4.6rem; padding: 0; border: 0; border-radius: var(--sg-radius-sm); overflow: hidden; background: var(--sg-surface-sunken); cursor: pointer; }
 .of-srow .of-slot-acts .btn { min-height: 2.75rem; }
 
@@ -4850,8 +4866,8 @@ details.st3-acct[open] > summary { margin-bottom: var(--sg-space-3); }
   .wd3-intro-act, .wd3-intro-act .btn { width: 100%; justify-content: center; }
   .wd3-who-card .wd-who-inner { min-height: 4rem; padding: .65rem .75rem; gap: .55rem; }
   .w3e .w3e-whob { min-width: 0; }
-  .of-srow.wd3-has-pics, .of-slot.wd3-has-pics { grid-template-columns: 5rem minmax(0, 1fr); }
-  .of-srow.wd3-has-pics > .of-slot-acts, .of-slot.wd3-has-pics > .of-slot-acts { grid-column: 1 / -1; }
+  .of-srow.wd3-has-pics { grid-template-columns: 5rem minmax(0, 1fr); }
+  .of-srow.wd3-has-pics > .of-slot-acts { grid-column: 1 / -1; }
   .wd3-srow-pics { width: 5rem; height: 4rem; }
   .wd3-views { grid-template-columns: minmax(0, 1fr); gap: var(--sg-space-2); }
   .wd3-sum .ga-hud { grid-template-columns: repeat(2, minmax(0, 1fr)); }

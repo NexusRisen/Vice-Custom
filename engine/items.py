@@ -1294,7 +1294,7 @@ def remove(b, choice):
 # remove_vests() takes out exactly those rows and nothing else (_drop_edit: every kept token stays the bytes the game
 # wrote), checks the result value by value against the expected inventory (_drop_verify) and checks the bytes outside
 # the edited inventories are unchanged. It refuses (armour_layout, nothing written) when a vest is anywhere unexpected.
-VEST_GARMENTS = frozenset({J('garment_s01_armortorsomilitary_%s_000_%03d' % (g, v)) for g in ('fr1', 'mr1') for v in (1, 2, 3, 4)}
+VEST_GARMENTS = frozenset({J('garment_s01_armortorsomilitary_%s_000_%03d' % (g, v)) for g in ('fr1', 'mr1') for v in (1, 2, 3, 4, 5, 6, 7, 8)}
                           | {0xc07229a3, 0x6ef3077f})        # the two unnamed vests at slotid_wardrobe_armor_torso (edited saves)
 OWNER_ONLY = VEST_GARMENTS
 VEST_SLOTS = frozenset(J(n) for n in ('slotid_wardrobe_armor_torso', 'slotid_locker_armor_01', 'slotid_locker_armor_02',

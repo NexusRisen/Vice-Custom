@@ -19809,42 +19809,8 @@
           `Now ${nf2.format(V.armour)} of ${nf.format(armMax)}.`);
       }
     }
-    const hc = CS?.hasRpg ? (CS.characters || []).find(x => x.key === c.key) : null;
-    if (hc && (hc.dirtiness != null || hc.dirtinessSkin != null || hc.sweatScale != null)) {
-      const dcCs = dcs[c.key] || {};
-      const dirtMax = CS.dirtMax ?? 3000, sweatMax = CS.sweatMax ?? 100;
-      const kinds = hc.kinds || {};
-      const hygHelp = `Adjust ${c.name}’s saved RPGData mud and grime (0 to ${nf.format(dirtMax)}), direct skin grime (0 to ${nf.format(dirtMax)}), and sweat scale (0% to ${nf.format(sweatMax)}%). Setting these to 0 cleans saved grime/sweat counters. Note: thick visible mud clumps and blood splatters on consoles come from projected body decals (clearable under Character Clean-Up below), and raised RPG dirt values may not visibly coat swapped NPC bodies or reset on safehouse spawn.`;
-      let hygCtl;
-      if (dcs.clearDirt) {
-        hygCtl = pp3Waiting('Will be set to 0 by Clear character dirt & sweat.', 'data-act="world-undo" data-what="cs-clearDirt"');
-      } else {
-        const hCells = [];
-        if (hc.dirtiness != null) {
-          const val = dcCs.dirtiness ?? hc.dirtiness;
-          const step = kinds.dirtiness === 'float' ? 'any' : 1;
-          hCells.push(worldCell({what: 'cs_dirtiness', who: c.key, label: 'Mud & grime', min: 0, max: dirtMax, step, sliderStep: 1, value: val, init: hc.dirtiness, was: nf2.format(hc.dirtiness), changed: dcCs.dirtiness != null, bar: barPct(val, dirtMax)}));
-        }
-        if (hc.dirtinessSkin != null) {
-          const val = dcCs.dirtinessSkin ?? hc.dirtinessSkin;
-          const step = kinds.dirtinessSkin === 'float' ? 'any' : 1;
-          hCells.push(worldCell({what: 'cs_dirtinessSkin', who: c.key, label: 'Skin grime', min: 0, max: dirtMax, step, sliderStep: 1, value: val, init: hc.dirtinessSkin, was: nf2.format(hc.dirtinessSkin), changed: dcCs.dirtinessSkin != null, bar: barPct(val, dirtMax)}));
-        }
-        if (hc.sweatScale != null) {
-          const val = dcCs.sweatScale ?? hc.sweatScale;
-          const step = kinds.sweatScale === 'int' ? 1 : 'any';
-          hCells.push(worldCell({what: 'cs_sweatScale', who: c.key, label: 'Sweat (%)', min: 0, max: sweatMax, step, sliderStep: 1, value: val, init: hc.sweatScale, was: `${nf2.format(hc.sweatScale)}%`, changed: dcCs.sweatScale != null, bar: barPct(val, sweatMax)}));
-        }
-        const effZero = (dcCs.dirtiness ?? hc.dirtiness ?? 0) === 0
-          && (dcCs.dirtinessSkin ?? hc.dirtinessSkin ?? 0) === 0
-          && (dcCs.sweatScale ?? hc.sweatScale ?? 0) === 0;
-        const hasStage = Object.keys(dcCs).length > 0;
-        const zeroLabel = effZero ? (hasStage ? 'All at 0' : 'Already spotless') : 'Set all to 0';
-        hygCtl = `<div class="caps-bars" data-cs-hyg="${c.key}">${hCells.join('')}</div><div class="world-acts" data-cs-acts="${c.key}"><button type="button" class="btn small" data-act="world-fill" data-what="cs-clean-who" data-who="${c.key}" ${effZero ? 'disabled' : ''}>${zeroLabel}</button><button type="button" class="btn small quiet" data-act="world-undo" data-what="cs-clean-who" data-who="${c.key}" ${hasStage ? '' : 'hidden'}>Undo</button></div>`;
-      }
-      rows += worldField('Dirt, grime & sweat', CS.risk?.hygiene || 'experimental', hygHelp, hygCtl,
-        `<span data-cs-line="${c.key}">${esc(hygSummaryText(hc, dcs.clearDirt ? {} : dcCs))}</span>`);
-    }
+    // Per-character Dirt, grime & sweat sliders removed: raising RPGData counters does not render visible
+    // mud/sweat on console (use Character Clean-Up below to clear saved dirt, sweat, wetness & body decals).
     // put the vest on in the save: writes the two marks a worn vest has (EquippedFlags and the vest in the outfit worn now)
     // so the armour shows without a wardrobe visit. Experimental, and offered only when the vest is off and has a wardrobe
     // row to equip (player.canWear); equipping in the save rather than at a wardrobe is the part the owner must PS5-test.
@@ -19938,15 +19904,12 @@
     const cards = [];
     if (CS && !CS.problem) {
       if (CS.hasRpg) {
-        const effDirty = csDirtyEff(CS, dcs);
-        const clearLbl = effDirty ? 'Clear dirt & sweat' : (CS.dirtyAny ? 'All at 0' : 'Already spotless');
-        const clearLine = effDirty
-          ? (CS.dirtyAny ? 'Dirt or sweat buildup found on Jason or Lucia.' : 'Non-zero dirt or sweat staged on Jason or Lucia.')
-          : (CS.dirtyAny ? 'Both characters are staged to 0.' : 'Both characters are already spotless.');
+        const clearLbl = CS.dirtyAny ? 'Clear dirt & sweat' : 'Already spotless';
+        const clearLine = CS.dirtyAny ? 'Dirt or sweat buildup found on Jason or Lucia.' : 'Both characters are already spotless.';
         cards.push(worldField('Clear character dirt & sweat', CS.risk?.hygiene || 'experimental',
-          'Sets mud and grime, skin grime, and sweat to zero for both Jason and Lucia at once. To pick a nonzero value instead, leave this off and use each character’s Dirt, grime & sweat card above.',
+          'Sets saved mud and grime, skin grime, and sweat counters to zero for both Jason and Lucia at once.',
           dcs.clearDirt ? pp3Waiting('Dirt, skin grime & sweat will be cleared to 0.', 'data-act="world-undo" data-what="cs-clearDirt"')
-            : `<button type="button" class="btn small" data-act="world-fill" data-what="cs-clearDirt" ${effDirty ? '' : 'disabled'}>${clearLbl}</button>`,
+            : `<button type="button" class="btn small" data-act="world-fill" data-what="cs-clearDirt" ${CS.dirtyAny ? '' : 'disabled'}>${clearLbl}</button>`,
           `<span data-cs-clear-line>${esc(clearLine)}</span>`));
         cards.push(worldField('Dry soaked clothes & neaten messy hair', CS.risk?.wetness || 'experimental',
           'Zeroes saved rain wetness, clothes wetness, hair wetness, and hair messiness values across both Jason and Lucia.',

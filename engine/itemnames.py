@@ -689,6 +689,7 @@ ITEM_LABELS = {
     0x1ae3c596: '"4.5"" Short"',
     0x1b00d542: 'Logger Beer',
     0x1b501757: 'Saved Outfit 2',
+    0x20f0b828: "The Hunt's necklace",
     0x2144350e: 'Frag Grenade',
     0x218cbd7d: 'Girardi Verro',
     0x241c85a2: 'Wortham W-10',
