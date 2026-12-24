@@ -4000,6 +4000,7 @@
                            ...(fsEdit(d.fursuit) ? {fursuit: {experimental: true, jason: fsEdit(d.fursuit)}} : {}),
                            ...(msCount(d.magazineStyles) ? {magazineStyles: msEdit(d.magazineStyles)} : {}),
                            ...(gaCount(d.garage) ? {garage: gaEdit(d.garage)} : {}),
+                           ...(cgCount(d.carGuns) ? {carGuns: cgEdit(d.carGuns)} : {}),
                            ...(consCount(d.consumables) ? {consumables: JSON.parse(JSON.stringify(d.consumables))} : {}),
                            ...(consCount(d.missingAmmo) ? {missingAmmo: JSON.parse(JSON.stringify(d.missingAmmo))} : {}),
                            ...(ofCount(d.outfits) ? {outfits: ofEdit(d.outfits)} : {}),
@@ -4077,7 +4078,7 @@
   const gunCount = g => ['lucia', 'jason'].reduce((n, w) => n + gunPicksOf(g, w).length, 0) + gunRemoveCount(g) + armoryCount(g) + legendaryCount(g)
     + (Array.isArray(g?.standout) ? g.standout.length : 0);
   const editCount = (d, file) => Object.keys(d.money).length + Object.keys(d.ammo).length + Object.keys(d.stats).length + worldCount(d.world)
-                         + Object.keys(d.raw || {}).length + compCount(d.completion, file) + gunCount(d.guns) + wdCount(d.items) + rmCount(d.removeItems) + rcCount(d.removeClothes) + (d.fixVariants ? 1 : 0) + gtCount(d.giveTools) + gaCount(d.garage)
+                         + Object.keys(d.raw || {}).length + compCount(d.completion, file) + gunCount(d.guns) + wdCount(d.items) + rmCount(d.removeItems) + rcCount(d.removeClothes) + (d.fixVariants ? 1 : 0) + gtCount(d.giveTools) + gaCount(d.garage) + cgCount(d.carGuns)
                          + shCount(d.storyHair) + ttCount(d.tattoos) + bbCount(d.barber) + nailsCount(d.nails) + (d.restoreSafehouse ? 1 : 0) + clCount(d.charLooks) + ndCount(d.npcDress) + nwCount(d.npcWear) + ecCount(d.eyeColour) + (fsEdit(d.fursuit) ? 1 : 0) + msCount(d.magazineStyles) + fiCount(d.fixInventory)
                          + consCount(d.consumables) + consCount(d.missingAmmo) + ofCount(d.outfits) + (d.clearTrunkOutfits ? 1 : 0) + eqCount(d.equip) + oeCount(d.outfitEditor);
   const stable = v => v && typeof v === 'object' && !Array.isArray(v) ? `{${Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + stable(v[k])).join(',')}}` : JSON.stringify(v);
@@ -12746,6 +12747,33 @@
     done: 'Randy’s Mamba mission is done in this save, so the game has unlocked it already.',
     too_early: 'Not available yet: this save is from before Randy’s showroom contact.',
     layout: 'This save’s unlock lists don’t look the way Vice Custom expects, so this is left alone.'};
+  // ---- Guns on Any Vehicle (carguns.py, experimental): mount armed turrets, rocket pods & nose cannons on parked road vehicles
+  function cgEdit(x) {
+    if (!x || typeof x !== 'object') return null;
+    const vehicles = Object.entries(x).filter(([, g]) => Array.isArray(g)).map(([key, guns]) => ({key, guns: [...guns]}));
+    return vehicles.length ? {experimental: true, vehicles} : null;
+  }
+  const cgCount = x => Object.keys(x || {}).length;
+  function gaCarGuns(s) {
+    const CG = S.garage[s.file]?.carGuns;
+    if (!CG || CG.problem || !CG.vehicles?.length) return '';
+    const d = draftOf(s.file).carGuns || {};
+    const cat = CG.catalog || [];
+    const rows = CG.vehicles.filter(v => v.allowed).map(v => {
+      const staged = Object.prototype.hasOwnProperty.call(d, v.key);
+      const cur = new Set(staged ? d[v.key] : (v.held || []));
+      const chips = cat.map(g => {
+        const on = cur.has(g.key);
+        return `<button type="button" class="btn small${on ? ' primary' : ' quiet'}" data-act="cg-toggle" data-key="${esc(v.key)}" data-gun="${esc(g.key)}" aria-pressed="${on}" title="${esc(`${g.label} (0x${g.word})`)}">${esc(g.label)}</button>`;
+      }).join(' ');
+      const undo = staged ? ` <button type="button" class="btn small quiet" data-act="cg-undo" data-key="${esc(v.key)}">Undo</button>` : '';
+      return `<div class="group" style="margin-top:.5rem"><p><strong>${esc(v.label)}</strong> <span class="note">(${esc(v.cls || 'Road vehicle')} · ${cur.size} mounted)</span>${undo}</p><div class="world-acts" style="flex-wrap:wrap;gap:.35rem">${chips}</div></div>`;
+    }).join('');
+    if (!rows) return '';
+    return `<div class="group ga-tracker"><div class="section-head"><h3>Guns on any vehicle</h3>${riskTag('experimental')}</div>
+      <p class="note">Mount turrets, rocket pods, or nose/machine guns from armed vehicles onto any parked car, truck, SUV, motorcycle, or bicycle (aircraft and boats excluded). Writes the weapon's single part hash into the vehicle record.</p>${rows}</div>`;
+  }
+
   function gaTracker(s) {
     const G = S.garage[s.file], g = gaDraft(s.file), st = G.tracker?.state;
     if (!st) return '';
@@ -12754,7 +12782,7 @@
       <label class="toggle"><input type="checkbox" role="switch" id="ga-tracker" data-ga-tracker aria-describedby="ga-tracker-help" ${on ? 'checked' : ''} ${st === 'available' ? '' : 'disabled'}><span class="track" aria-hidden="true"></span> Unlock tracker removal</label>
       <p class="note" id="ga-tracker-help">Lets a mod shop customise cars with an advanced tracker before Randy’s Mamba mission. Experimental: Randy may not offer that mission afterwards.</p>
       ${st === 'too_early' ? ga3Problem(GA_TRACKER_STATE[st], 'Play on until Randy’s showroom contact, save in the game, then open that save here.')
-        : GA_TRACKER_STATE[st] ? `<p class="note ga-tracker-state">${GA_TRACKER_STATE[st]}</p>` : ''}</div>`;
+        : GA_TRACKER_STATE[st] ? `<p class="note ga-tracker-state">${GA_TRACKER_STATE[st]}</p>` : ''}</div>${gaCarGuns(s)}`;
   }
   // a car's tracker (garage.py TRACKERS and REMOVE TRACKER; 1.50.0, Discord: mr.moony_'s Police '19 Buffalo, a V-STR):
   // a word in the car's record and, on some cars, one row under it, which a mod shop refuses. Save Garage adds cars
@@ -18253,6 +18281,16 @@
           return cp3Fold('compShopIntros', S.keep.compShopIntros ?? on, 'Mod shop intros', `${si.shops.length - unseen} / ${si.shops.length} seen`, `<div class="group"><p class="note">Records the first-visit tutorial intro for all ${si.shops.length} mod shops as seen.</p>${ctl}</div>`, on);
         })()}
         ${(() => {
+          const M = C.missions;
+          if (!M || M.problem || !M.chapters?.length) return '';
+          const chHtml = M.chapters.map(ch => {
+            const ms = (ch.missions || []).map(m => `<li><span class="nm">${esc(m.name || m.id)}</span> <span class="badge ${m.done ? 'ok' : ''}">${m.done ? 'Done' : m.active ? 'Active' : 'Ahead'}</span></li>`).join('');
+            return `<div class="group"><p><strong>${esc(ch.name || `Chapter ${ch.number || ''}`)}</strong> (${ch.done || 0}/${(ch.missions || []).length})</p><ul class="cp3-list">${ms}</ul></div>`;
+          }).join('');
+          const pct = M.percent != null ? `${M.percent}%` : `${M.chapters.length} chapters`;
+          return cp3Fold('compMissions', S.keep.compMissions ?? false, 'Story missions (chapter by chapter)', pct, chHtml, false);
+        })()}
+        ${(() => {
           const hr = C.houseRepairs;
           if (!hr?.supported) return '';
           const bag = hr.punchingBag?.installed === true ? 'Installed' : hr.punchingBag?.installed === false ? 'Not hung yet' : 'Unknown';
@@ -22725,6 +22763,10 @@
       .concat(bbReview(d.barber, s.file))
       .concat(nailsReview(d.nails, s.file))
       .concat(d.restoreSafehouse ? [{label: 'Restore Jason’s Key Lento safehouse (experimental)', value: '', newValue: 'restored'}] : [])
+      .concat(Object.entries(d.carGuns || {}).map(([k, gs]) => {
+        const v = S.garage[s.file]?.carGuns?.vehicles?.find(x => x.key === k);
+        return {label: `Vehicle guns (${v?.label || k})`, value: '', newValue: gs.length ? gs.join(', ') : 'cleared'};
+      }))
       .concat(clReview(d.charLooks, s.file))
       .concat(ndReview(d.npcDress))
       .concat(nwReview(d.npcWear, s.file))
@@ -23571,6 +23613,28 @@
     if (a === 'si-mark') {                      // mod shop intros seen (shopintros.py)
       const d = draftOf(S.slot).completion;
       if (b.dataset.on === '1') d.shopIntros = {experimental: true, mark: 'all'}; else delete d.shopIntros;
+      S.mainKey = ''; renderMain(); renderPending(); renderCounts();
+      return;
+    }
+    if (a === 'cg-toggle') {                    // Guns on any vehicle (carguns.py)
+      const d = draftOf(S.slot), CG = S.garage[S.slot]?.carGuns, key = b.dataset.key, gun = b.dataset.gun;
+      const v = CG?.vehicles?.find(x => x.key === key);
+      if (!v) return;
+      const cur = new Set(Object.prototype.hasOwnProperty.call(d.carGuns || {}, key) ? d.carGuns[key] : (v.held || []));
+      if (cur.has(gun)) cur.delete(gun); else cur.add(gun);
+      const next = [...cur];
+      const orig = [...(v.held || [])];
+      if (next.length === orig.length && next.every((x, i) => x === orig[i])) {
+        if (d.carGuns) { delete d.carGuns[key]; if (!Object.keys(d.carGuns).length) delete d.carGuns; }
+      } else {
+        (d.carGuns ||= {})[key] = next;
+      }
+      S.mainKey = ''; renderMain(); renderPending(); renderCounts();
+      return;
+    }
+    if (a === 'cg-undo') {
+      const d = draftOf(S.slot), key = b.dataset.key;
+      if (d.carGuns) { delete d.carGuns[key]; if (!Object.keys(d.carGuns).length) delete d.carGuns; }
       S.mainKey = ''; renderMain(); renderPending(); renderCounts();
       return;
     }

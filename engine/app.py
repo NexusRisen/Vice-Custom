@@ -82,7 +82,7 @@ elif os.name == 'nt':
     GT_DIR = Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
 else:
     GT_DIR = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'garlic-transfer'
-VERSION = '1.1.89'
+VERSION = '1.1.90'
 PORT = int(os.environ.get('SAVEGARAGE_PORT', '7283'))          # 7283 spells SAVE on a phone keypad
 # The UI listens on this computer only unless SAVEGARAGE_HOST says otherwise. SAVEGARAGE_ALLOW lists the client
 # networks that may use the UI and API (default: this computer). The Host and Origin checks below also accept
@@ -1863,7 +1863,7 @@ def is_ps5_session():
 def completion_readers(b, parts=None):
     """(key, reader) for every part of the Completion tab. The checklist comes last: run in order with parts = the dict
     the results go into, it checks each line against the other parts' items (itemsAgree) without reading them again."""
-    import compendium, discovery, challenges, gyms, activities, checklist, tasks, gangs, robberies, fencing, activities2, hoops, vehicles_compendium, socialposts, storyfixes, sidemissions, hideoutwatches, heistprep, houserepairs, shopintros, rangerewards, encounters
+    import compendium, discovery, challenges, gyms, activities, checklist, tasks, gangs, robberies, fencing, activities2, hoops, vehicles_compendium, socialposts, storyfixes, sidemissions, hideoutwatches, heistprep, houserepairs, shopintros, rangerewards, encounters, missions
     import collectibles2 as collectibles
     readers = [('stunts', lambda: savedit.stunts(savedit.section(b, money.SEC_STAT))), ('compendium', lambda: compendium.read(b)),
                ('discovery', lambda: discovery.read(b)), ('challenges', lambda: challenges.read(b)), ('gyms', lambda: gyms.read(b)),
@@ -1872,7 +1872,7 @@ def completion_readers(b, parts=None):
                ('activities2', lambda: activities2.read(b)), ('rangeRewards', lambda: rangerewards.read(b)), ('hoops', lambda: hoops.read(b)), ('vehicles', lambda: vehicles_compendium.read(b)),
                ('collectibles', lambda: collectibles.read(b)), ('missedEvents', lambda: socialposts.read(b)), ('storyFixes', lambda: storyfixes.read(b)),
                ('hideoutWatches', lambda: hideoutwatches.read(b)), ('heistPrep', lambda: heistprep.read(b)),
-               ('houseRepairs', lambda: houserepairs.read(b)),
+               ('houseRepairs', lambda: houserepairs.read(b)), ('missions', lambda: missions.read(b)),
                ('shopIntros', lambda: shopintros.read(b)), ('encounters', lambda: encounters.read(b)),
                ('cheats', lambda: challenges.read_cheats(b)),
                ('sidemissions', lambda: sidemissions.read(b))]
@@ -2089,8 +2089,13 @@ def slot_garage(slot):
     """The Garage section's data for one save (garage.read): its vehicles, garages and spots, every property, the model
     catalogue and the budgets, with the Autosave's size limit."""
     def build():
-        import garage
-        out = garage.read(slot_bytes(slot))
+        import carguns, garage
+        b = slot_bytes(slot)
+        out = garage.read(b)
+        try:
+            out['carGuns'] = carguns.read(b)
+        except Exception:
+            out['carGuns'] = None
         out['sizeLimit'] = slot.get('sizeLimit')
         return json.dumps(out, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
     return cached(('garage', slot['file']), build)
@@ -2978,6 +2983,10 @@ def patch_edits(body):
         if not isinstance(body['garage'], dict):
             raise ValueError('garage must be an object')
         edits['garage'] = body['garage']
+    if body.get('carGuns'):                     # Guns on any parked road vehicle (carguns.py, experimental)
+        if not isinstance(body['carGuns'], dict):
+            raise ValueError('carGuns must be an object')
+        edits['carGuns'] = body['carGuns']
     if body.get('raw'):
         if not isinstance(body['raw'], list):
             raise ValueError('raw must be a list')
@@ -6213,6 +6222,23 @@ class H(BaseHTTPRequestHandler):
             except Exception as e:
                 code = str(e) if type(e).__name__ == 'FeatureError' else 'internal'
                 return self._send(400 if code != 'internal' else 500, {'error': code, 'detail': repr(e)[:300]})
+        if path == '/api/hash-lookup':                 # Offline hash & dictionary lookup (works with no save loaded)
+            try:
+                import hashlookup
+                q = parse_qs(url.query)
+                return self._send(200, hashlookup.search(
+                    (q.get('q') or [''])[0][:120],
+                    category=(q.get('category') or ['all'])[0][:40],
+                    limit=int((q.get('limit') or ['60'])[0] or 60),
+                ))
+            except Exception as e:
+                return self._send(500, {'error': 'internal', 'detail': repr(e)[:300]})
+        if path == '/api/slot-notes':                  # Custom save slot names & notes (slotnotes.py)
+            try:
+                import slotnotes
+                return self._send(200, {'notes': slotnotes.read_key_file(DATA / 'slot_notes.json')})
+            except Exception as e:
+                return self._send(500, {'error': 'internal', 'detail': repr(e)[:300]})
         if path == '/api/npcswap/catalog':             # verified GTA VI ped catalog for NPC Swap (static, no save needed)
             try:
                 import npcswap

@@ -446,6 +446,10 @@ def apply(b, edits):
         import garage                                # {'give': [...]}, 'remove': [...], 'replace': [...], 'experimental': bool}); before Completion
         b, glog = _step('garage', garage.apply, b, edits['garage'])
         log += glog
+    if edits.get('carGuns'):                         # Guns on any parked road vehicle (carguns.py, experimental)
+        import carguns
+        b, cglog = _step('carGuns', carguns.apply, b, edits['carGuns'])
+        log += cglog
     if edits.get('guns'):                            # before the Completion parts: its compendium entries count there too
         import guns
         b, glog = _step('guns', guns.apply, b, edits['guns'])
