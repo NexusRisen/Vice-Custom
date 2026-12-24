@@ -3991,6 +3991,8 @@
                            ...(shCount(d.storyHair) ? {storyHair: shEdit(d.storyHair)} : {}),
                            ...(ttCount(d.tattoos) ? {tattoos: ttEdit(d.tattoos)} : {}),
                            ...(bbCount(d.barber) ? {barber: bbEdit(d.barber)} : {}),
+                           ...(nailsCount(d.nails) ? {nails: nailsEdit(d.nails)} : {}),
+                           ...(d.restoreSafehouse ? {restoreSafehouse: {experimental: true}} : {}),
                            ...(clCount(d.charLooks) ? {charLooks: clEdit(d.charLooks)} : {}),
                            ...(ndCount(d.npcDress) ? {npcDress: {experimental: true, ...(ndForce() ? {force: true} : {}), ...ndEdit(d.npcDress)}} : {}),
                            ...(nwCount(d.npcWear) ? {npcWear: {experimental: true, ...nwEdit(d.npcWear)}} : {}),
@@ -4026,9 +4028,12 @@
   // each missed event re-offered
   // the cell towers pick (heistprep.py, 1.55.0): one change
   const hpCount = c => c?.heistPrep?.towers ? 1 : 0;
-  const compCount = (c, file) => partCount(c) + meCount(c) + sfCount(c) + hwCount(c) + hpCount(c) + (c?.awards ? 1 : 0) + cheatPick(c?.cheats, S.comp[file]?.cheats).filter(Boolean).length;
+  const encCount = c => (c?.encounters?.families || []).length;
+  const rrCount = c => c?.rangeRewards?.give ? 1 : 0;
+  const siCount = c => c?.shopIntros?.mark ? 1 : 0;
+  const compCount = (c, file) => partCount(c) + meCount(c) + sfCount(c) + hwCount(c) + hpCount(c) + encCount(c) + rrCount(c) + siCount(c) + (c?.awards ? 1 : 0) + cheatPick(c?.cheats, S.comp[file]?.cheats).filter(Boolean).length;
   // what the checklist preview works with: the cheats, the missed events and the story fixes change no 100% line, so they're left out of it
-  const checklistPicks = c => Object.fromEntries(Object.entries(c || {}).filter(([k]) => k !== 'cheats' && k !== 'missedEvents' && k !== 'storyFixes' && k !== 'hideoutWatches' && k !== 'heistPrep' && k !== 'awards'));
+  const checklistPicks = c => Object.fromEntries(Object.entries(c || {}).filter(([k]) => k !== 'cheats' && k !== 'missedEvents' && k !== 'storyFixes' && k !== 'hideoutWatches' && k !== 'heistPrep' && k !== 'awards' && k !== 'encounters' && k !== 'rangeRewards' && k !== 'shopIntros'));
   // World edits: each key is one change, except a character's object ({meter, skills, profile, vest, armour}), where each counts,
   // levels/growth ({lucia: {...}, jason: {...}}), and charstate ({clearDirt, ..., lucia: {...}, jason: {...}}), where each counts
   // (1.55.0: phone contacts count one per contact put back or added; relationshipRaiseCap accompanies relationship)
@@ -4039,6 +4044,7 @@
     : k === 'worldstate' ? Object.values(v || {}).filter(Boolean).length
     : k === 'phone' ? ['jason', 'lucia'].reduce((m, c) => m + Object.keys(v?.[c] || {}).length, 0) + ['unlockApps', 'unlockGallery', 'unlockMods'].filter(bk => v?.[bk]).length
     : k === 'radio' ? (v?.unlock ? 1 : 0) + (v?.stations ? 1 : 0)
+    : k === 'news' ? (v?.read ? 1 : 0)
     : k === 'contacts' ? (v?.restore || []).length + (v?.add || []).length
     : k === 'fog' && Array.isArray(v?.regions) ? v.regions.length : 1), 0);
   // guns to add, copy or remove: {lucia?: [ids], jason?: [ids], experimental?: {...}, copy?: {...}, remove?: {...}}
@@ -4072,7 +4078,7 @@
     + (Array.isArray(g?.standout) ? g.standout.length : 0);
   const editCount = (d, file) => Object.keys(d.money).length + Object.keys(d.ammo).length + Object.keys(d.stats).length + worldCount(d.world)
                          + Object.keys(d.raw || {}).length + compCount(d.completion, file) + gunCount(d.guns) + wdCount(d.items) + rmCount(d.removeItems) + rcCount(d.removeClothes) + (d.fixVariants ? 1 : 0) + gtCount(d.giveTools) + gaCount(d.garage)
-                         + shCount(d.storyHair) + ttCount(d.tattoos) + bbCount(d.barber) + clCount(d.charLooks) + ndCount(d.npcDress) + nwCount(d.npcWear) + ecCount(d.eyeColour) + (fsEdit(d.fursuit) ? 1 : 0) + msCount(d.magazineStyles) + fiCount(d.fixInventory)
+                         + shCount(d.storyHair) + ttCount(d.tattoos) + bbCount(d.barber) + nailsCount(d.nails) + (d.restoreSafehouse ? 1 : 0) + clCount(d.charLooks) + ndCount(d.npcDress) + nwCount(d.npcWear) + ecCount(d.eyeColour) + (fsEdit(d.fursuit) ? 1 : 0) + msCount(d.magazineStyles) + fiCount(d.fixInventory)
                          + consCount(d.consumables) + consCount(d.missingAmmo) + ofCount(d.outfits) + (d.clearTrunkOutfits ? 1 : 0) + eqCount(d.equip) + oeCount(d.outfitEditor);
   const stable = v => v && typeof v === 'object' && !Array.isArray(v) ? `{${Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + stable(v[k])).join(',')}}` : JSON.stringify(v);
   const worldKey = w => stable(w || {});
@@ -8665,6 +8671,47 @@
     wdRender(true);
   }
 
+  function nailsEdit(x) {
+    const out = {};
+    for (const w of ['lucia', 'jason']) {
+      const cw = x?.[w];
+      if (!cw || typeof cw !== 'object') continue;
+      const pick = {};
+      for (const k of ['manicure', 'pedicure']) if (cw[k]) pick[k] = cw[k];
+      if (Object.keys(pick).length) out[w] = pick;
+    }
+    return Object.keys(out).length ? {experimental: true, ...out} : {};
+  }
+  function nailsCount(x) { return ['lucia', 'jason'].reduce((n, w) => n + Object.keys(nailsEdit(x)[w] || {}).length, 0); }
+  function nailsReview(x, file) {
+    const R = S.items[file]?.nails?.characters || {};
+    return ['lucia', 'jason'].flatMap(w => Object.entries(nailsEdit(x)[w] || {}).map(([k, val]) => {
+      const rows = R[w]?.kinds?.[k]?.rows || [];
+      const nm = val === 'clear' ? 'cleared' : (rows.find(r => r.id === val)?.name || val);
+      return {label: `Nail salon ${k} (${w === 'lucia' ? 'Lucia' : 'Jason'})`, value: '', newValue: nm};
+    }));
+  }
+  function nailsPanel(s, who) {
+    const R = S.items[s.file]?.nails?.characters?.[who];
+    if (!R || R.problem) return '';
+    const kinds = ['manicure', 'pedicure'].map(k => [k, R.kinds?.[k]]).filter(([, v]) => v && (v.count > 0 || v.applied));
+    if (!kinds.length) return '';
+    const d = draftOf(s.file).nails?.[who] || {};
+    const body = kinds.map(([k, info]) => {
+      const cur = d[k] || '';
+      const label = k === 'manicure' ? 'Manicure (fingernails)' : 'Pedicure (toenails)';
+      const btns = (info.rows || []).map(r => {
+        const on = cur === r.id;
+        return `<button type="button" class="btn small${on ? ' primary' : ''}" data-act="nails-pick" data-who="${who}" data-kind="${k}" data-val="${esc(r.id)}" aria-pressed="${on}">${esc(r.name || r.id)}${r.applied ? ' (worn)' : ''}</button>`;
+      }).join(' ');
+      const clrOn = cur === 'clear';
+      const clr = `<button type="button" class="btn small quiet${clrOn ? ' primary' : ''}" data-act="nails-pick" data-who="${who}" data-kind="${k}" data-val="clear" aria-pressed="${clrOn}">Clear all (${info.count})</button>`;
+      const undo = cur ? ` <button type="button" class="btn small quiet" data-act="nails-pick" data-who="${who}" data-kind="${k}" data-val="">Undo</button>` : '';
+      return `<div class="group"><p><strong>${esc(label)}</strong> · ${info.count} owned row${info.count === 1 ? '' : 's'}</p><div class="world-acts">${btns} ${clr}${undo}</div></div>`;
+    }).join('');
+    return `<section class="group vc-mag-card" aria-labelledby="vc-nails-h"><div class="vc-mag-head"><h3 id="vc-nails-h">${ic('sparkles')}<span>Nail Salon (Manicure &amp; Pedicure)</span></h3>${riskTag('experimental')}</div><p class="note">Keep a single nail polish (removing duplicates so the salon works cleanly) or clear all polish rows.</p>${body}</section>`;
+  }
+
   function wdBarberStage(s, who) {
     const R = S.items[s.file]?.barber, c = R?.characters?.find(x => x.key === who);
     const intro = wd3Intro('scissors', 'Pick a new hairstyle and hair colour, and for Jason a beard. A barber style is written the way the game writes one bought at a barber; a story style as the game wears it in a mission.');
@@ -8681,7 +8728,7 @@
     const several = rows.length ? `<div class="callout danger">${esc(who === 'jason' ? 'Jason has more than one row for a hair item, which only an edited save has. A barber pick there is refused: use “Remove Jason’s hair, make-up and tattoos” under Tools & hair first.' : 'Lucia has more than one row for a hair item, which only an edited save has. A barber pick there is refused: use “Remove Lucia’s hair, make-up and tattoos” under Tools & hair first.')}</div>` : '';
     const skipped = c.skipped?.length ? `<p class="note">${esc(c.skipped.length === 1 ? 'One look isn’t stored the way the game writes it, so it is left as it is. The others are changed.' : `${nf.format(c.skipped.length)} looks aren’t stored the way the game writes them, so they are left as they are. The others are changed.`)}</p>` : '';
     const story = who === 'lucia' && draftOf(s.file).storyHair?.lucia?.style ? `<p class="note">${esc('A story hairstyle is picked under Tools & hair. Picking a hairstyle or hair colour here replaces that pick.')}</p>` : '';
-    return intro + how + msPanel(s, who) + ecMain(s, who, true) + head + several + skipped + story + BB_KINDS[who].map(k => bbSection(s, who, k, R, c, on)).join('')
+    return intro + how + msPanel(s, who) + nailsPanel(s, who) + ecMain(s, who, true) + head + several + skipped + story + BB_KINDS[who].map(k => bbSection(s, who, k, R, c, on)).join('')
       + `<p class="note">${esc('After loading the save, check the hair, save in the game, load again, and visit a barber once to check it still works.')}</p>`;
   }
   function bbStaged(file, who) { return Object.keys(bbEdit(draftOf(file).barber)[who] || {}).length; }
@@ -18176,6 +18223,36 @@
         ${C.collectibles ? cp3Fold('compCollExp', S.keep.compCollExp ?? cePick, 'Card sets and Wyman’s shells', ceOk ? 'An undo is offered for this save' : '', collectibleExperiments(s), cePick) : ''}
         ${cp3Fold('compHeists', S.keep.compHeists ?? hpOk, 'Heist prep', !hp || hp.problem ? '' : hpOk ? 'Cell towers can be added in this save' : 'Read only for this save', heistPrep(s), !!d.heistPrep?.towers)}
         ${(() => {
+          const en = C.encounters;
+          if (!en || en.problem || !en.families?.length) return '';
+          const picked = new Set(d.encounters?.families || []);
+          const blocked = en.families.filter(f => f.never > 0).length;
+          const rows = en.families.map(f => {
+            const on = picked.has(f.id);
+            const st = f.never > 0 ? `${f.never} permanently blocked` : f.records > 0 ? `${f.records} record(s), active` : 'Not triggered yet';
+            return `<label class="opt-row"><input type="checkbox" data-act="enc-pick" data-id="${esc(f.id)}" ${on ? 'checked' : ''} ${exp || on ? '' : 'disabled'}><span class="opt-text"><span>${esc(f.name)}</span><small>${esc(st)}</small></span></label>`;
+          }).join('');
+          return cp3Fold('compEncounters', S.keep.compEncounters ?? (blocked > 0 || picked.size > 0), 'Street encounters re-offer', blocked ? `${blocked} blocked` : 'All active', `<div class="group"><p class="note">Clears the permanent cooldown on missed street encounters (such as the Key Lento VR guy or Dumpster Lawyer) so they can spawn again.</p>${rows}</div>`, picked.size > 0);
+        })()}
+        ${(() => {
+          const rr = C.rangeRewards;
+          if (!rr || rr.problem) return '';
+          const on = !!d.rangeRewards?.give;
+          const canGive = rr.missing > 0;
+          const ctl = on ? pp3Waiting(`Will grant ${rr.missing} missing shooting range reward(s).`, 'data-act="rr-give" data-on="0"')
+            : `<button type="button" class="btn small" data-act="rr-give" data-on="1" ${exp && canGive ? '' : 'disabled'}>${canGive ? `Grant missing rewards (${rr.missing} of ${rr.total})` : 'All rewards owned'}</button>`;
+          return cp3Fold('compRangeRewards', S.keep.compRangeRewards ?? on, 'Shooting range rewards', `${rr.given} / ${rr.total} owned · ${rr.gold} / ${rr.courses} gold`, `<div class="group"><p class="note">Grants the ${rr.total} shooting range weapon/equipment rewards when all ${rr.courses} range courses are gold.</p>${ctl}</div>`, on);
+        })()}
+        ${(() => {
+          const si = C.shopIntros;
+          if (!si || si.problem || !si.shops?.length) return '';
+          const unseen = si.shops.filter(x => !x.seen).length;
+          const on = !!d.shopIntros?.mark;
+          const ctl = on ? pp3Waiting(`Will mark ${unseen} mod shop intro(s) seen.`, 'data-act="si-mark" data-on="0"')
+            : `<button type="button" class="btn small" data-act="si-mark" data-on="1" ${exp && unseen ? '' : 'disabled'}>${unseen ? `Mark all mod shop intros seen (${unseen} unseen)` : 'All intros already seen'}</button>`;
+          return cp3Fold('compShopIntros', S.keep.compShopIntros ?? on, 'Mod shop intros', `${si.shops.length - unseen} / ${si.shops.length} seen`, `<div class="group"><p class="note">Records the first-visit tutorial intro for all ${si.shops.length} mod shops as seen.</p>${ctl}</div>`, on);
+        })()}
+        ${(() => {
           const hr = C.houseRepairs;
           if (!hr?.supported) return '';
           const bag = hr.punchingBag?.installed === true ? 'Installed' : hr.punchingBag?.installed === false ? 'Not hung yet' : 'Unknown';
@@ -19092,7 +19169,17 @@
         `<div class="ph-grid">${charCard('jason')}${charCard('lucia')}</div>${unlocksHtml}`,
         'Edits ScriptCellphoneSim, ScriptCellphoneGallery, and Inventory phone_mod_container in place.');
     }
-    return `<section class="group pp3-group vc-world-sec" aria-labelledby="pp3-radio-h"><div class="vc-world-sec-h"><h3 id="pp3-radio-h">${ic('phone')}Radio &amp; Phone</h3><span class="vc-sec-sub">Music unlocks, endgame stations, phone customization &amp; story contacts</span></div><div class="pp3-cards">${radio}${radioStations}${phoneCustomHtml}${phone}</div></section>`;
+    const NW = W.news;
+    let newsHtml = '';
+    if (NW && !NW.problem) {
+      const unread = NW.unread || 0;
+      const nctl = d.news?.read ? pp3Waiting(`Will mark ${nf.format(unread)} unread news article(s) as read.`, 'data-act="world-undo" data-what="news-read"')
+        : `<button type="button" class="btn small" data-act="world-fill" data-what="news-read" ${unread ? '' : 'disabled'}>${unread ? `Mark all read (${nf.format(unread)} unread)` : 'All articles read'}</button>`;
+      newsHtml = worldField('Phone news articles', 'experimental',
+        'Marks every saved news article in the smartphone news app as read.', nctl,
+        `${nf.format(NW.articles || 0)} saved article(s), ${nf.format(unread)} unread.`);
+    }
+    return `<section class="group pp3-group vc-world-sec" aria-labelledby="pp3-radio-h"><div class="vc-world-sec-h"><h3 id="pp3-radio-h">${ic('phone')}Radio &amp; Phone</h3><span class="vc-sec-sub">Music unlocks, endgame stations, phone customization, news &amp; story contacts</span></div><div class="pp3-cards">${radio}${radioStations}${phoneCustomHtml}${newsHtml}${phone}</div></section>`;
   }
 
   // ---- Teleport (teleport.py, experimental; its own tab since 1.50.0): where the player loads in. A 3D map of the
@@ -19954,6 +20041,14 @@
           allAlready ? 'Both Jason and Lucia are already at +4 (Professional).' : 'One click to set both protagonists to +4 (Professional).'));
       }
     }
+    const SH = W.safehouse, shPending = !!draftOf(s.file).restoreSafehouse;
+    if (SH && !SH.problem && (SH.restorable || SH.alreadyRestored)) {
+      const shCtl = shPending ? pp3Waiting('Jason’s Key Lento safehouse will be restored.', 'data-act="world-undo" data-what="restoreSafehouse"')
+        : `<button type="button" class="btn small" data-act="world-fill" data-what="restoreSafehouse" ${SH.alreadyRestored ? 'disabled' : ''}>${SH.alreadyRestored ? 'Already restored' : 'Restore Key Lento safehouse'}</button>`;
+      cards.push(worldField('Restore Jason’s Key Lento safehouse', 'experimental',
+        'Restores Jason’s Chapter 1 Key Lento house as an owned safehouse (map icon, bed, wardrobe, shower, and real-estate systems). Note: the burnt exterior is a runtime visual the save cannot repair.',
+        shCtl, SH.alreadyRestored ? 'Owned and switched on in real-estate records.' : 'Restorable in this save.'));
+    }
     if (!cards.length) return '';
     return `<section class="group pp3-group vc-world-sec" aria-labelledby="pp3-cs-h"><div class="vc-world-sec-h"><h3 id="pp3-cs-h">${ic('sparkles')}Character Clean-Up &amp; Records</h3><span class="vc-sec-sub">Hygiene, wetness, scars, cheat taint &amp; arrest stats</span></div><div class="pp3-cards">${cards.join('')}</div></section>`;
   }
@@ -19985,6 +20080,14 @@
       const ctl = dws[key] ? pp3Waiting(`${title} queued.`, `data-act="world-undo" data-what="ws-${key}"`)
         : `<button type="button" class="btn small" data-act="world-fill" data-what="ws-${key}" ${n ? '' : 'disabled'}>${n ? `${btnText} (${nf.format(n)})` : cleanText}</button>`;
       cards.push(worldField(title, 'experimental', help, ctl, n ? `${nf.format(n)} active item${n === 1 ? '' : 's'} ready to update.` : `${cleanText}.`));
+    }
+    const SH = W.safehouse, shPending = !!draftOf(s.file).restoreSafehouse;
+    if (SH && !SH.problem && (SH.restorable || SH.alreadyRestored)) {
+      const shCtl = shPending ? pp3Waiting('Jason’s Key Lento safehouse will be restored.', 'data-act="world-undo" data-what="restoreSafehouse"')
+        : `<button type="button" class="btn small" data-act="world-fill" data-what="restoreSafehouse" ${SH.alreadyRestored ? 'disabled' : ''}>${SH.alreadyRestored ? 'Already restored' : 'Restore Key Lento safehouse'}</button>`;
+      cards.push(worldField('Restore Jason’s Key Lento safehouse', 'experimental',
+        'Restores Jason’s Chapter 1 Key Lento house as an owned safehouse (map icon, bed, wardrobe, shower, and real-estate systems). Note: the burnt exterior is a runtime visual the save cannot repair.',
+        shCtl, SH.alreadyRestored ? 'Owned and switched on in real-estate records.' : 'Restorable in this save.'));
     }
     if (!cards.length) return '';
     return `<section class="group pp3-group vc-world-sec" aria-labelledby="pp3-ws-h"><div class="vc-world-sec-h"><h3 id="pp3-ws-h">${ic('world')}World Resets, Heat &amp; Unlocks</h3><span class="vc-sec-sub">Gang &amp; police heat, enterprise cooldowns, ambient events &amp; arcade</span></div><div class="pp3-cards">${cards.join('')}</div></section>`;
@@ -22593,6 +22696,9 @@
       cp.awards && {label: 'Profile awards: all ' + (S.trophies[s.file]?.awards?.of ?? 54), value: S.trophies[s.file]?.awards?.done ?? '', newValue: 'completed'},
       ...Object.keys(cp.storyFixes || {}).filter(k => cp.storyFixes[k]).map(k => ({label: 'Story fix: ' + (S.comp[s.file]?.storyFixes?.fixes?.find(f => f.key === k)?.name || k), value: '', newValue: 'applied'})),
       ...(cp.heistPrep?.towers ? [{label: 'Cell towers rigged (The Cartel Heist)', value: S.comp[s.file]?.heistPrep?.towers?.count ?? '', newValue: cp.heistPrep.towers}] : []),
+      ...(cp.encounters?.families?.length ? [{label: 'Street encounters re-offered (experimental)', value: '', newValue: cp.encounters.families.length}] : []),
+      ...(cp.rangeRewards?.give ? [{label: 'Shooting range rewards granted (experimental)', value: '', newValue: 'all'}] : []),
+      ...(cp.shopIntros?.mark ? [{label: 'Mod shop intros marked seen (experimental)', value: '', newValue: 'all'}] : []),
       ...(cp.hideoutWatches?.locations || []).map(o => ({label: 'Hideout watch repair: ' + (S.comp[s.file]?.hideoutWatches?.locations?.find(x => x.owner === o)?.label || o), value: '', newValue: 'watch removed'})),
       ...Object.entries(cp.hideoutWatches?.watches || {}).filter(([, v]) => v.length).map(([o, v]) => ({label: 'Hideout watch repair: ' + (S.comp[s.file]?.hideoutWatches?.locations?.find(x => x.owner === o)?.label || o), value: '', newValue: v.length + ' watches removed'})),
       ...cheatReview(cp.cheats, S.comp[s.file]?.cheats)].filter(Boolean);
@@ -22617,6 +22723,8 @@
       .concat(shReview(d.storyHair, s.file))
       .concat(ttReview(d.tattoos, s.file))
       .concat(bbReview(d.barber, s.file))
+      .concat(nailsReview(d.nails, s.file))
+      .concat(d.restoreSafehouse ? [{label: 'Restore Jason’s Key Lento safehouse (experimental)', value: '', newValue: 'restored'}] : [])
       .concat(clReview(d.charLooks, s.file))
       .concat(ndReview(d.npcDress))
       .concat(nwReview(d.npcWear, s.file))
@@ -23444,6 +23552,37 @@
       const d = draftOf(S.slot).completion, n = Number(b.dataset.n);
       if (n === 2 || n === 3) d.heistPrep = {towers: n}; else delete d.heistPrep;
       S.mainKey = ''; renderMain(); renderPending(); renderCounts();
+      return;
+    }
+    if (a === 'enc-pick') {                     // street encounters re-offer (encounters.py)
+      const d = draftOf(S.slot).completion, id = b.dataset.id;
+      const cur = new Set(d.encounters?.families || []);
+      if (b.checked) cur.add(id); else cur.delete(id);
+      if (cur.size) d.encounters = {experimental: true, families: [...cur]}; else delete d.encounters;
+      S.mainKey = ''; renderMain(); renderPending(); renderCounts();
+      return;
+    }
+    if (a === 'rr-give') {                      // shooting range rewards (rangerewards.py)
+      const d = draftOf(S.slot).completion;
+      if (b.dataset.on === '1') d.rangeRewards = {experimental: true, give: 'all'}; else delete d.rangeRewards;
+      S.mainKey = ''; renderMain(); renderPending(); renderCounts();
+      return;
+    }
+    if (a === 'si-mark') {                      // mod shop intros seen (shopintros.py)
+      const d = draftOf(S.slot).completion;
+      if (b.dataset.on === '1') d.shopIntros = {experimental: true, mark: 'all'}; else delete d.shopIntros;
+      S.mainKey = ''; renderMain(); renderPending(); renderCounts();
+      return;
+    }
+    if (a === 'nails-pick') {                   // Lucia's nail salon (nails.py)
+      const d = draftOf(S.slot), who = b.dataset.who, kind = b.dataset.kind, val = b.dataset.val;
+      if (val) ((d.nails ||= {})[who] ||= {})[kind] = val;
+      else if (d.nails?.[who]) {
+        delete d.nails[who][kind];
+        if (!Object.keys(d.nails[who]).length) delete d.nails[who];
+        if (!nailsCount(d.nails)) delete d.nails;
+      }
+      wdRender(true);
       return;
     }
     if (a === 'hw-pick') {                      // repair a stuck hideout's watch, or take it back (hideoutwatches.py)
@@ -24500,6 +24639,11 @@
         const cur = {...(d.radio || {})};
         if (a === 'world-fill') cur.stations = true; else delete cur.stations;
         if (Object.keys(cur).length) d.radio = cur; else delete d.radio;
+      } else if (what === 'news-read') {
+        if (a === 'world-undo') delete d.news; else d.news = {read: 'all'};
+      } else if (what === 'restoreSafehouse') {
+        const rootDraft = draftOf(s.file);
+        if (a === 'world-undo') delete rootDraft.restoreSafehouse; else rootDraft.restoreSafehouse = {experimental: true};
       } else if (what.startsWith('ws-')) {
         const key = what.slice(3), ws = {...(d.worldstate || {})};
         if (a === 'world-undo') delete ws[key]; else ws[key] = true;

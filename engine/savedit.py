@@ -511,10 +511,18 @@ def apply(b, edits):
         log += elog
     b, klog = _step('npcDress', npcdress.rekeep, b, looks_held)
     log += klog
+    if edits.get('restoreSafehouse'):                # restore Jason's Key Lento house as an owned safehouse after Chapter 1
+        import safehouse                             # (safehouse.py, experimental): own property 0x85e736e9 & switch state
+        b, shlog = _step('restoreSafehouse', safehouse.apply, b, edits['restoreSafehouse'])
+        log += shlog
     if edits.get('storyHair'):                       # Lucia's story hairstyle and colour (storyhair.py): a KitName swap in
         import storyhair                             # her game records, after the outfit parts (it never touches a saved outfit)
         b, hlog = _step('storyHair', storyhair.apply, b, edits['storyHair'])
         log += hlog
+    if edits.get('nails'):                           # Lucia's Nail Salon: manicure & pedicure (nails.py, experimental)
+        import nails
+        b, nlog = _step('nails', nails.apply, b, edits['nails'])
+        log += nlog
     if edits.get('barber'):                          # the Barber (barber.py, experimental): the hair rows and the look kits;
         import barber                                # after the story hairstyle, so a Barber pick is what she wears
         b, blog = _step('barber', barber.apply, b, edits['barber'])
@@ -603,18 +611,19 @@ def apply(b, edits):
         log += elog
     comp = edits.get('completion') or {}
     if comp:
-        import compendium, discovery, challenges, gyms, activities, checklist, robberies, fencing, activities2, hoops, vehicles_compendium, socialposts, storyfixes, tasks, gangs, sidemissions, hideoutwatches, heistprep
+        import compendium, discovery, challenges, gyms, activities, checklist, robberies, fencing, activities2, hoops, vehicles_compendium, socialposts, storyfixes, tasks, gangs, sidemissions, hideoutwatches, heistprep, shopintros, rangerewards, encounters
         import collectibles2 as collectibles
         steps = [('compendium', compendium.apply), ('discovery', discovery.apply), ('challenges', challenges.apply),
                  ('cheats', challenges.apply_cheats), ('awards', challenges.apply_awards), ('gyms', gyms.apply),
                  ('activities', activities.apply), ('robberies', robberies.apply), ('fencing', fencing.apply),
-                 ('activities2', activities2.apply), ('hoops', hoops.apply), ('vehicles', vehicles_compendium.apply),
+                 ('activities2', activities2.apply), ('rangeRewards', rangerewards.apply), ('hoops', hoops.apply), ('vehicles', vehicles_compendium.apply),
                  # gangs before collectibles: a hideout the gang clear takes the watch of (issue #116) then reads
                  # taken there, so the hideout watch key repair leaves its key found, as the game pairs them
                  ('gangs', gangs.apply), ('collectibles', collectibles.apply), ('tasks', tasks.apply),
                  ('sidemissions', sidemissions.apply),
                  ('missedEvents', socialposts.apply), ('storyFixes', storyfixes.apply),
-                 ('hideoutWatches', hideoutwatches.apply), ('heistPrep', heistprep.apply)]
+                 ('hideoutWatches', hideoutwatches.apply), ('heistPrep', heistprep.apply),
+                 ('shopIntros', shopintros.apply), ('encounters', encounters.apply)]
         steps = [(k, fn, comp.get(k)) for k, fn in steps]
         if comp.get('stuntDiscovery'):         # the stunt categories in the map's Discovery section follow the stunts
             try:
@@ -630,7 +639,7 @@ def apply(b, edits):
             b, clog = checklist.apply(b, {'overall': 'recompute'})     # the 100% figure, as the game works it out
             log += [dict(x, what='completion', step=x.get('what'), label='100% completion') for x in clog]
     if edits.get('world'):
-        import world, player, levels, growth, fog, teleport, radio, phonecontacts, charstate, worldstate, phonecustom, npcswap
+        import world, player, levels, growth, fog, teleport, radio, phonecontacts, charstate, worldstate, phonecustom, npcswap, newsapp
         w = edits['world']
         if w.get('teleport') is not None and not TELEPORT:     # see TELEPORT
             raise named(SaveError(BAD), 'world.teleport')
@@ -657,6 +666,7 @@ def apply(b, edits):
             ('world.fog', fog, w.get('fog')),
             ('world.radio', radio, w.get('radio')),
             ('world.contacts', phonecontacts, w.get('contacts')),
+            ('world.news', newsapp, w.get('news')),
             ('world.charstate', charstate, w.get('charstate')),
             ('world.worldstate', worldstate, w.get('worldstate')),
             ('world.phone', phonecustom, w.get('phone')),
@@ -1006,7 +1016,7 @@ COMPLETION_PARTS = ('compendium', 'discovery', 'challenges', 'gyms', 'activities
 # garments out of the wardrobe and changes no 100% line either.
 # 'heistPrep' (heistprep.py, 1.55.0, experimental) adds cell towers rigged in Hidden Charges (issue #123) before The
 # Cartel Heist's finale; it changes no 100% line either.
-COMPLETION_KEYS = COMPLETION_PARTS + ('stuntDiscovery', 'cheats', 'missedEvents', 'awards', 'storyFixes', 'hideoutWatches', 'heistPrep')
+COMPLETION_KEYS = COMPLETION_PARTS + ('stuntDiscovery', 'cheats', 'missedEvents', 'awards', 'storyFixes', 'hideoutWatches', 'heistPrep', 'shopIntros', 'rangeRewards', 'encounters')
 # Discovery section categories for each stunt type (their found bits mirror numfound.<type> in every game save)
 STUNT_DISCOVERY = {'jumps': 0x07b59c95, 'base': 0xec841e35, 'bridges': 0x0f25b442, 'knife': 0xc8c1866f}
 STUNT_DISCOVERY_IDS = {'jumps': ('jumps',), 'base': ('base',), 'bridges': ('bridges', 'knife')}

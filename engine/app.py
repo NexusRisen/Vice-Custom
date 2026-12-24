@@ -82,7 +82,7 @@ elif os.name == 'nt':
     GT_DIR = Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
 else:
     GT_DIR = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'garlic-transfer'
-VERSION = '1.1.88'
+VERSION = '1.1.89'
 PORT = int(os.environ.get('SAVEGARAGE_PORT', '7283'))          # 7283 spells SAVE on a phone keypad
 # The UI listens on this computer only unless SAVEGARAGE_HOST says otherwise. SAVEGARAGE_ALLOW lists the client
 # networks that may use the UI and API (default: this computer). The Host and Origin checks below also accept
@@ -119,7 +119,7 @@ GTA_TITLES = list(gtatitles.KNOWN)      # GTA VI title IDs (regions); PPSA29660:
 # radio tracks turned on) and phonecontacts.py (phone contacts put back or added), both experimental
 WORLD_KEYS = ('time', 'health', 'armour', 'lucia', 'jason', 'relationship', 'relationshipForce',
               'relationshipLevel', 'relationshipRaiseCap', 'levels', 'growth',
-              'fog', 'radio', 'contacts', 'charstate', 'worldstate', 'phone', 'npcswap') + (('teleport',) if savedit.TELEPORT else ())
+              'fog', 'radio', 'contacts', 'news', 'charstate', 'worldstate', 'phone', 'npcswap') + (('teleport',) if savedit.TELEPORT else ())
 NOWIN = 0x08000000 if os.name == 'nt' else 0
 PY = sys.executable
 LAST_SEEN = {'t': time.time()}
@@ -1863,16 +1863,17 @@ def is_ps5_session():
 def completion_readers(b, parts=None):
     """(key, reader) for every part of the Completion tab. The checklist comes last: run in order with parts = the dict
     the results go into, it checks each line against the other parts' items (itemsAgree) without reading them again."""
-    import compendium, discovery, challenges, gyms, activities, checklist, tasks, gangs, robberies, fencing, activities2, hoops, vehicles_compendium, socialposts, storyfixes, sidemissions, hideoutwatches, heistprep, houserepairs
+    import compendium, discovery, challenges, gyms, activities, checklist, tasks, gangs, robberies, fencing, activities2, hoops, vehicles_compendium, socialposts, storyfixes, sidemissions, hideoutwatches, heistprep, houserepairs, shopintros, rangerewards, encounters
     import collectibles2 as collectibles
     readers = [('stunts', lambda: savedit.stunts(savedit.section(b, money.SEC_STAT))), ('compendium', lambda: compendium.read(b)),
                ('discovery', lambda: discovery.read(b)), ('challenges', lambda: challenges.read(b)), ('gyms', lambda: gyms.read(b)),
                ('activities', lambda: activities.read(b)), ('tasks', lambda: tasks.read(b)),
                ('gangs', lambda: gangs.read(b)), ('robberies', lambda: robberies.read(b)), ('fencing', lambda: fencing.read(b)),
-               ('activities2', lambda: activities2.read(b)), ('hoops', lambda: hoops.read(b)), ('vehicles', lambda: vehicles_compendium.read(b)),
+               ('activities2', lambda: activities2.read(b)), ('rangeRewards', lambda: rangerewards.read(b)), ('hoops', lambda: hoops.read(b)), ('vehicles', lambda: vehicles_compendium.read(b)),
                ('collectibles', lambda: collectibles.read(b)), ('missedEvents', lambda: socialposts.read(b)), ('storyFixes', lambda: storyfixes.read(b)),
                ('hideoutWatches', lambda: hideoutwatches.read(b)), ('heistPrep', lambda: heistprep.read(b)),
                ('houseRepairs', lambda: houserepairs.read(b)),
+               ('shopIntros', lambda: shopintros.read(b)), ('encounters', lambda: encounters.read(b)),
                ('cheats', lambda: challenges.read_cheats(b)),
                ('sidemissions', lambda: sidemissions.read(b))]
     readers.append(('checklist', lambda: checklist.read(b, parts=parts)))
@@ -2030,6 +2031,12 @@ def slot_items(slot):
         except Exception as e:                  # a save this can't read leaves the rest of the section working
             out['barber'] = None
             out['errors']['barber'] = repr(e)[:200]
+        try:                                    # Lucia's Nail Salon: manicure & pedicure (nails.py)
+            import nails
+            out['nails'] = nails.read(b)
+        except Exception as e:
+            out['nails'] = None
+            out['errors']['nails'] = repr(e)[:200]
         try:                                    # Magazine beards, hairstyles and makeup shop unlocks (magstyles.py)
             import magstyles
             out['magazineStyles'] = magstyles.read(b)
@@ -2935,6 +2942,14 @@ def patch_edits(body):
         if not isinstance(body['barber'], dict):
             raise ValueError('barber must be an object')
         edits['barber'] = body['barber']
+    if body.get('nails'):                       # Lucia's Nail Salon: manicure & pedicure (nails.py, experimental)
+        if not isinstance(body['nails'], dict):
+            raise ValueError('nails must be an object')
+        edits['nails'] = body['nails']
+    if body.get('restoreSafehouse'):            # Restore Jason's Key Lento safehouse after Chapter 1 (safehouse.py)
+        if not isinstance(body['restoreSafehouse'], dict):
+            raise ValueError('restoreSafehouse must be an object')
+        edits['restoreSafehouse'] = body['restoreSafehouse']
     if body.get('magazineStyles'):              # Magazine beards, hairstyles and makeup unlocks (magstyles.py, experimental)
         if body['magazineStyles'] is not True and not isinstance(body['magazineStyles'], dict):
             raise ValueError('magazineStyles must be true or an object')
@@ -5970,14 +5985,15 @@ class H(BaseHTTPRequestHandler):
             if not slot:
                 return self._send(404, {'error': 'no_slot'})
             try:
-                import world, player, levels, growth, fog, discovery, teleport, radio, phonecontacts, charstate, worldstate, phonecustom, npcswap
+                import world, player, levels, growth, fog, discovery, teleport, radio, phonecontacts, charstate, worldstate, phonecustom, npcswap, newsapp, safehouse
                 b = slot_bytes(slot)
                 out = world.read(b)
             except Exception as e:
                 return self._send(500, {'error': 'internal', 'detail': repr(e)[:300]})
             out['errors'] = {}
             mods = (('player', player), ('levels', levels), ('growth', growth), ('fog', fog), ('discovery', discovery),
-                    ('radio', radio), ('contacts', phonecontacts), ('charstate', charstate), ('worldstate', worldstate),
+                    ('radio', radio), ('contacts', phonecontacts), ('news', newsapp), ('safehouse', safehouse),
+                    ('charstate', charstate), ('worldstate', worldstate),
                     ('phone', phonecustom), ('npcswap', npcswap)) \
                 + ((('teleport', teleport),) if savedit.TELEPORT else ())
             for key, mod in mods:   # each on its own: one that can't be read leaves the rest working
