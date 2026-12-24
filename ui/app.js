@@ -3666,6 +3666,7 @@
     if (S.tab === 'money') return panelMoney(s);
     if (S.tab === 'wardrobe') return S.catalog?.failed ? failed(S.catalog.failed) : S.items[s.file]?.failed ? failed(S.items[s.file].failed) : panelWardrobe(s);
     if (S.tab === 'garage') return S.garage[s.file]?.failed ? failed(S.garage[s.file].failed) : S.garage[s.file] ? panelGarage(s) : loading('Reading this save…');
+    if (S.tab === 'world') return S.world[s.file]?.failed ? failed(S.world[s.file].failed) : S.world[s.file] ? panelWorld(s) : loading('Reading this save…');
     if (S.tab === 'teleport') return S.world[s.file]?.failed ? failed(S.world[s.file].failed) : S.world[s.file] ? panelTeleport(s) : loading('Reading this save…');
     const d = S.detail[s.file];
     if (!d) return loading('Reading this save…');
@@ -3675,7 +3676,6 @@
     if (S.tab === 'consumables') { S.tab = 'ammo'; S.arm.sub = 'consumables'; return panelAmmo(s, d); }
     if (S.tab === 'stats') return panelStats(s, d);
     if (S.tab === 'data') return S.sd[s.file]?.failed ? failed(S.sd[s.file].failed) : S.sd[s.file] ? panelData(s) : loading('Reading this save…');
-    if (S.tab === 'world') return S.world[s.file]?.failed ? failed(S.world[s.file].failed) : S.world[s.file] ? panelWorld(s) : loading('Reading this save…');
     if (S.tab === 'completion') return S.comp[s.file]?.failed ? failed(S.comp[s.file].failed) : S.comp[s.file] ? panelCompletion(s) : loading('Reading this save…');
     if (S.tab === 'all') return S.stats[s.file] ? panelAll(s) : loading('Loading every stat in this save…');
     return '';
@@ -20178,7 +20178,7 @@
       </div>`);
     }
     return `<section class="group pp3-group vc-world-sec" aria-labelledby="pp3-sh-h" data-no-i18n>
-      <div class="vc-world-sec-h"><h3 id="pp3-sh-h">${ic('home')}Post-Game Story Homes</h3>${riskTag('experimental')}<span class="vc-sec-sub">Restore Jason’s Key Lento House &amp; reopen Chapter 2–4 safehouses after the story</span></div>
+      <div class="vc-world-sec-h"><h3 id="pp3-sh-h">${ic('world')}Post-Game Story Homes</h3>${riskTag('experimental')}<span class="vc-sec-sub">Restore Jason’s Key Lento House &amp; reopen Chapter 2–4 safehouses after the story</span></div>
       <div class="vc-homes-grid">${cards.join('')}</div>
       <p class="note" style="margin-top:8px">Keep a backup save before applying. Don’t leave cash in the Key Lento bedroom stash when switching characters.</p>
     </section>`;
@@ -20776,15 +20776,15 @@
       if (!S.garage[file].failed && !S.garage[file].problem) gaTidy(file);
       S.mainKey = ''; renderMain(); renderPending(); return;
     }
-    if (S.tab === 'teleport' && !S.world[file]) {                 // the position and the map come with World (read once: it takes seconds)
+    if ((S.tab === 'teleport' || S.tab === 'world') && !S.world[file]) {
       if (S.worldBusy?.[file]) return;
       (S.worldBusy ??= {})[file] = true;
       try { S.world[file] = await api('/api/world?file=' + encodeURIComponent(file)); } catch (e) { S.world[file] = {failed: e.code || 'request_failed'}; }
       delete S.worldBusy[file];
-      if (S.slot === file && S.tab === 'teleport') { S.mainKey = ''; renderMain(); }
+      if (S.slot === file && (S.tab === 'teleport' || S.tab === 'world')) { S.mainKey = ''; renderMain(); }
       return;
     }
-    if (S.tab !== 'money' && S.tab !== 'trophies' && S.tab !== 'wardrobe' && S.tab !== 'garage' && S.tab !== 'teleport' && !S.detail[file]) {
+    if (S.tab !== 'money' && S.tab !== 'trophies' && S.tab !== 'wardrobe' && S.tab !== 'garage' && S.tab !== 'teleport' && S.tab !== 'world' && !S.detail[file]) {
       try { S.detail[file] = await api('/api/slot?file=' + encodeURIComponent(file)); } catch (e) { S.detail[file] = {failed: e.code || 'request_failed', featured: [], ammo: []}; }
       S.mainKey = ''; renderMain(); return;
     }
@@ -20795,10 +20795,6 @@
     if (S.tab === 'data' && !S.sd[file]) {
       try { S.sd[file] = {sections: (await api('/api/savedata?file=' + encodeURIComponent(file))).sections, cur: null, node: null}; }
       catch (e) { S.sd[file] = {failed: e.code || 'request_failed'}; }
-      S.mainKey = ''; renderMain(); return;
-    }
-    if (S.tab === 'world' && !S.world[file]) {
-      try { S.world[file] = await api('/api/world?file=' + encodeURIComponent(file)); } catch (e) { S.world[file] = {failed: e.code || 'request_failed'}; }
       S.mainKey = ''; renderMain(); return;
     }
     if (S.tab === 'completion' && !S.comp[file]) {

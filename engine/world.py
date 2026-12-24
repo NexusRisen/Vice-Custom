@@ -11,6 +11,7 @@ fMaxHealth stays 100 (overpowered health), so edits stay within 1..250. Armour i
 characters' saved outfits, up to that part's fMaxArmour.
 """
 import calendar
+import json
 
 import jsonedit as je
 import money
@@ -72,13 +73,14 @@ def read(b):
         weather['season'] = ws
     ped = sec(PED)
     health = _num(je.get(ped, _code(PED) + [HEALTH]))
-    looks = sec(LOOKS)
+    looks_obj = json.loads(sec(LOOKS))[CODE]['$0x%08x' % LOOKS][OUTFITS]
+    _it = lambda o: enumerate(o) if isinstance(o, list) else (o.items() if isinstance(o, dict) else ())
     parts = []
-    for c, _ in je.members(looks, _code(LOOKS) + [OUTFITS]):
-        for p, _ in je.members(looks, _code(LOOKS) + [OUTFITS, c, ARMOUR_PARTS]):
-            base = _code(LOOKS) + [OUTFITS, c, ARMOUR_PARTS, p]
-            parts.append({'character': c, 'part': p, 'armour': _num(je.get(looks, base + [ARMOUR])),
-                          'max': _num(je.get(looks, base + [MAX_ARMOUR]))})
+    for c, entry in _it(looks_obj):
+        if isinstance(entry, dict):
+            for p, raw in _it(entry.get(ARMOUR_PARTS)):
+                if isinstance(raw, dict) and ARMOUR in raw and MAX_ARMOUR in raw:
+                    parts.append({'character': c, 'part': p, 'armour': raw[ARMOUR], 'max': raw[MAX_ARMOUR]})
     return {'clock': clock, 'weather': weather or None, 'health': health, 'healthMax': HEALTH_MAX,
             'armour': sum(x['armour'] for x in parts), 'armourMax': sum(x['max'] for x in parts)}
 
