@@ -777,8 +777,21 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
     .cmd-bar code{font:12px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;color:#a5f3fc;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     .cmd-copy{padding:5px 10px;font-size:11px;border-radius:7px;flex-shrink:0}
 
-    /* Live Fleet Node Cards Grid */
-    .fleet-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
+    /* Live Fleet Node Cards Grid (scales cleanly from 1 to 100+ workers) */
+    .fleet-scroll{max-height:310px;overflow-y:auto;padding-right:4px}
+    .fleet-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(275px,1fr));gap:11px}
+    .fleet-grid.is-compact{grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:8px}
+    .fleet-grid.is-compact .fleet-node{padding:9px 12px}
+    .fleet-grid.is-compact .fn-head{margin-bottom:5px}
+    .fleet-grid.is-compact .fn-ip{margin-bottom:5px;font-size:11px}
+    .fleet-grid.is-compact .fn-meta{padding-top:6px;gap:5px}
+    .fleet-grid.is-compact .fn-val{font-size:11.5px}
+    .fleet-search{
+      display:none;padding:5px 10px;border-radius:8px;border:1px solid var(--line);
+      background:rgba(5,8,16,.78);color:var(--txt);font:12px inherit;width:170px;outline:none;
+    }
+    .fleet-search.is-show{display:inline-block}
+    .fleet-search:focus{border-color:var(--cyan)}
     .fleet-node{
       position:relative;padding:14px 16px;border-radius:13px;
       background:linear-gradient(160deg,rgba(22,32,56,.78),rgba(11,16,31,.82));
@@ -918,6 +931,8 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
       <div class="node-top">
         <div class="node-title"><span class="dot warn" id="vcw-dot"></span>PS5 Worker Fleet <span class="badge b-op">Primary</span> <span class="badge b-ok" id="vcw-mode-badge">OPEN COMMUNITY</span></div>
         <div class="node-right">
+          <input type="search" id="vcw-search" class="fleet-search" placeholder="Filter nodes…" autocomplete="off">
+          <button type="button" id="vcw-compact-btn" class="btn-ghost" style="padding:5px 10px;font-size:11px" onclick="toggleFleetCompact()">Compact</button>
           <button type="button" class="btn-ghost" style="padding:5px 10px;font-size:11px" onclick="document.getElementById('vcw-cmd-wrap').classList.toggle('is-open')">Deploy Cmd</button>
           <span class="badge b-warn" id="vcw-ps5-badge">OFFLINE</span>
         </div>
@@ -928,7 +943,7 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
         <code id="vcw-cmd">cat vicesave-ps5.elf | nc -w 2 &lt;PS5_IP&gt; 9021</code>
         <button type="button" class="cmd-copy" onclick="navigator.clipboard?.writeText(document.getElementById('vcw-cmd').textContent);this.textContent='Copied!';setTimeout(()=>this.textContent='Copy',1400)">Copy</button>
       </div>
-      <div class="fleet-grid" id="vcw-nodes"></div>
+      <div class="fleet-scroll"><div class="fleet-grid" id="vcw-nodes"></div></div>
     </section>
 
     <section class="card">
@@ -978,6 +993,17 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
     let lastRecentKey = '';
     let lastKpiSig = '', lastInfSig = '', lastVcSig = '', lastErrSig = '', lastGsSig = '', slotLayoutSig = '';
     let sseConnected = false, sseEvents = 0, actFilter = 'all';
+    let fleetCompactManual = null, fleetQuery = '';
+    function toggleFleetCompact() {
+      const el = document.getElementById('vcw-nodes');
+      const cur = el ? el.classList.contains('is-compact') : false;
+      fleetCompactManual = !cur;
+      renderLive();
+    }
+    document.getElementById('vcw-search')?.addEventListener('input', (ev) => {
+      fleetQuery = (ev.target.value || '').trim().toLowerCase();
+      renderLive();
+    });
     document.getElementById('act-filters')?.addEventListener('click', (ev) => {
       const btn = ev.target.closest?.('.fbtn');
       if (!btn) return;
@@ -1126,7 +1152,16 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
       }
       const nodesEl = document.getElementById('vcw-nodes');
       if (nodesEl) {
-        const nodes = vcw.ps5_nodes || [];
+        const allNodes = vcw.ps5_nodes || [];
+        const useCompact = fleetCompactManual !== null ? fleetCompactManual : (allNodes.length > 6);
+        nodesEl.classList.toggle('is-compact', useCompact);
+        const cBtn = document.getElementById('vcw-compact-btn');
+        if (cBtn) cBtn.textContent = useCompact ? 'Cards' : 'Compact';
+        const sBox = document.getElementById('vcw-search');
+        if (sBox) sBox.classList.toggle('is-show', allNodes.length >= 6 || fleetQuery !== '');
+        const nodes = fleetQuery
+          ? allNodes.filter(n => `${n.id} ${n.ip} ${n.version || ''}`.toLowerCase().includes(fleetQuery))
+          : allNodes;
         const fmtUp = s => s >= 3600 ? Math.floor(s/3600) + 'h ' + Math.floor((s%3600)/60) + 'm' : s >= 60 ? Math.floor(s/60) + 'm ' + (s%60) + 's' : s + 's';
         nodesEl.innerHTML = nodes.length ? nodes.map(n => `
           <div class="fleet-node">
@@ -1143,7 +1178,7 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
               <div class="fn-stat"><span class="fn-lbl">Uptime</span><span class="fn-val">${esc(fmtUp(n.uptime || 0))}</span></div>
               <div class="fn-stat"><span class="fn-lbl">Polls</span><span class="fn-val">${Number(n.polls || 1).toLocaleString()}</span></div>
             </div>
-          </div>`).join('') : `<div class="fleet-empty">No PS5 workers connected right now — GarlicSaves backup is standing by automatically.</div>`;
+          </div>`).join('') : `<div class="fleet-empty">${fleetQuery ? 'No PS5 workers match your filter.' : 'No PS5 workers connected right now — GarlicSaves backup is standing by automatically.'}</div>`;
       }
       if (ps4Dot && ps4Sum) {
         const ps4Txt = vcw.ps4_online ? `Active · last heartbeat ${vcw.ps4_age}s ago` : (vcw.ps4_age != null ? `Offline · last seen ${vcw.ps4_age}s ago` : 'No PS4 worker connected yet · optional');
