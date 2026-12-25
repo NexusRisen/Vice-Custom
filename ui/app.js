@@ -3111,6 +3111,8 @@
     return m >= 60 ? `~${Math.floor(m / 60)}h ${m % 60}m` : `~${m} min`;
   };
   function gqPillHTML() {
+    const be = S.state?.backends;
+    if (be?.primary === 'vicecustom' && be?.vicecustom?.enabled) return '';
     const q = GQ.data;
     if (!q?.ok) return '';
     const isDonor = S.state?.garlic?.signedIn && S.state?.garlic?.authKind === 'apikey';
@@ -3138,6 +3140,24 @@
     const q = GQ.data;
     const g = S.state?.garlic || {};
     const be = S.state?.backends;
+    if (be?.primary === 'vicecustom' && be?.vicecustom?.enabled) {
+      return `<section class="vc-gq-card vc-gq--ready" aria-label="Vice Custom Server status">
+      <div class="vc-gq-head">
+        <div class="vc-gq-title">
+          <span class="dot ok"></span>
+          <strong>Vice Custom Server <code>vice-worker-v1</code></strong>
+          <span class="vc-gq-badge vc-gq-badge--ready">Active Primary</span>
+        </div>
+      </div>
+      <div class="vc-gq-grid">
+        <div class="vc-gq-stat"><span class="vc-gq-k">Primary Backend</span><strong class="vc-gq-v" data-no-i18n>Vice Custom Workers</strong><span class="vc-gq-m">No GarlicSaves sign-in required</span></div>
+        <div class="vc-gq-stat"><span class="vc-gq-k">Auto Backup</span><strong class="vc-gq-v" data-no-i18n>GarlicSaves</strong><span class="vc-gq-m">Fails over automatically if offline/busy</span></div>
+        <div class="vc-gq-stat"><span class="vc-gq-k">Transfer Keys</span><strong class="vc-gq-v" data-no-i18n>Ready</strong><span class="vc-gq-m">ppr_derive via vicecustom.net</span></div>
+        <div class="vc-gq-stat"><span class="vc-gq-k">Save Crypto</span><strong class="vc-gq-v" data-no-i18n>Ready</strong><span class="vc-gq-m">Decrypt · Encrypt · Resign</span></div>
+      </div>
+      <p class="vc-gq-verdict">Using Vice Custom Server as your primary backend (powered by Vice Custom workers). If Vice Custom workers are offline or busy, GarlicSaves steps in automatically as backup.</p>
+    </section>`;
+    }
     const hasAlt = (be?.chain || []).some(c => c.ready && c.id !== 'garlic');
     const isDonor = g.signedIn && g.authKind === 'apikey';
     if (!q) {
