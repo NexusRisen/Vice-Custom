@@ -660,6 +660,16 @@ PIECES = [
     _mask('bff7e672', 'lucia', 'dive_l', 'red'),
     _mask('897b8231', 'lucia', 'dive_l', 'white'),
     _mask('29af43ee', 'lucia', 'dive_l', 'yellow'),
+    # ---------------------------------------------------------------- Hyde Island Bomb Collars (mission accessories)
+    _p('41102f7b', 'lucia', 'other', 'Hyde Island Bomb Collar (Lucia)', 'collarbomb_fr1_000', 'collarbomb_fr1_000',
+       'The Hyde Island explosive collar worn by Lucia during The Hunt',
+       ['bomb collar', 'collar', 'hyde island', 'the hunt', 'neck', 'necklace', 'fallout', 'explosive']),
+    _p('20f0b828', 'lucia', 'other', 'Hyde Island Bomb Collar (The Hunt, Lucia)', 'collarbomb_fr1_001', 'collarbomb_fr1_001',
+       'The Hunt necklace / Hyde Island bomb collar variant worn by Lucia',
+       ['bomb collar', 'collar', 'hyde island', 'the hunt', 'neck', 'necklace', 'fallout', 'explosive']),
+    _p('84f74878', 'jason', 'other', 'Hyde Island Bomb Collar (Jason)', 'collarbomb_mr1_000', 'collarbomb_mr1_000',
+       'The Hyde Island explosive collar worn by Jason during The Hunt',
+       ['bomb collar', 'collar', 'hyde island', 'the hunt', 'neck', 'necklace', 'fallout', 'explosive']),
 ]
 BY_ID = {p['id']: p for p in PIECES}
 TRUNK = frozenset(int(p['id'], 16) for p in PIECES if p['trunk'])

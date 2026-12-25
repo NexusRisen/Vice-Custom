@@ -188,7 +188,8 @@ STORY = {w: [o for o in D.OUTFITS if o['who'] == w and o.get('story')] for w in 
 # garment and StateName pairs seen in a saved outfit on marczukmichal's PS5 (issue #104), kept by the game after a save and load (3 Dec 2026), that the
 # bundled outfits don't have: a tucked long-sleeved top and T-shirt, the black surgical mask, black tactical and sports gloves
 PS5_SEEN = {'jason': {(0xf8511dd0, 0x7374b376), (0xfbb41b17, 0xcf0f312f), (0x6fa0a94b, 0x44e21c90), (0x7b3dc03d, 0x44e21c90),
-                      (0xbe0ca13f, 0x44e21c90)}, 'lucia': set()}
+                      (0xbe0ca13f, 0x44e21c90), (0x84f74878, 0x44e21c90)},
+            'lucia': {(0x41102f7b, 0x44e21c90), (0x20f0b828, 0x44e21c90)}}
 # LAYERS (module docstring): pairs of wardrobe slots the game wears together in the bottoms area, which the page's picker
 # keeps together instead of replacing one piece with the other (tests/test_outfit_layers.py checks the game data)
 SLOT_LOWER = 0x7b3af719                                         # slotid_wardrobe_lower_layer_02
