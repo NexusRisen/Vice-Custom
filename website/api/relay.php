@@ -510,18 +510,23 @@ if ($endpoint === 'status') {
     }
     $live = vc_relay_live_snapshot();
     $vcWorkerOnline = vc_worker_is_online('ps5', 30);
+    $vcSlots = $vcWorkerOnline ? vc_worker_slot_usage('ps5', 30) : ['active' => 0, 'capacity' => 0, 'busy' => false];
     $state = $live['state'];
-    if ($vcWorkerOnline && ($state === 'off' || $state === 'down')) {
-        $state = 'idle';
-    } elseif (!$vcWorkerOnline) {
+    if (!$vcWorkerOnline) {
         $state = 'down';
+    } elseif ($vcSlots['busy']) {
+        $state = 'busy';
+    } elseif ($state === 'off' || $state === 'down') {
+        $state = 'idle';
     }
+    $activeOut = $vcWorkerOnline ? max((int)$live['active'], (int)$vcSlots['active']) : (int)$live['active'];
+    $capOut = $vcWorkerOnline ? max((int)$live['capacity'], (int)$vcSlots['capacity']) : (int)$live['capacity'];
     vc_relay_json(200, [
         'crypt' => $state,
-        'active' => $live['active'],
-        'active_saves' => $live['active_saves'],
+        'active' => $activeOut,
+        'active_saves' => max((int)$live['active_saves'], (int)$vcSlots['active']),
         'active_keys' => $live['active_keys'],
-        'capacity' => $live['capacity'],
+        'capacity' => $capOut,
         'worker_online' => $vcWorkerOnline,
         'service' => 'Vice Custom relay',
         'ts' => $live['ts'],
@@ -772,8 +777,9 @@ if ($endpoint === 'crypt') {
 
     $tmpFiles = [];
     $slotFp = null;
+    $vcSlotFp = null;
     $inflight = null;
-    register_shutdown_function(static function () use (&$tmpFiles, &$slotFp, &$inflight): void {
+    register_shutdown_function(static function () use (&$tmpFiles, &$slotFp, &$vcSlotFp, &$inflight): void {
         foreach ($tmpFiles as $f) {
             if (is_string($f) && $f !== '' && is_file($f)) {
                 @unlink($f);
@@ -781,6 +787,7 @@ if ($endpoint === 'crypt') {
         }
         vc_relay_inflight_end($inflight);
         vc_relay_release_slot($slotFp);
+        vc_worker_release_slot($vcSlotFp);
     });
 
     $reqId = bin2hex(random_bytes(10));
@@ -845,8 +852,17 @@ if ($endpoint === 'crypt') {
         vc_relay_text(429, 'rate_limited', ['Retry-After' => (string)min(60, max(5, $rl['retry_after']))]);
     }
 
-    // Primary: dispatch save job to Vice Custom's own PS5 worker when online; fall back to GarlicSaves backup pool if offline/failed.
+    // Primary: atomically acquire a Vice Custom PS5 worker slot when online.
+    // If all online PS5 workers are already busy, immediately return 503 busy so the client redirects straight to GarlicSaves.
     if (vc_worker_is_online('ps5', 30)) {
+        $vcSlotFp = vc_worker_try_acquire_slot('ps5', 30);
+        if ($vcSlotFp === null) {
+            if (count($cfg['pool']) === 0 || !function_exists('curl_init')) {
+                vc_relay_text(503, 'busy', ['Retry-After' => '5']);
+            }
+        }
+    }
+    if ($vcSlotFp !== null) {
         $vcInZip = VC_RELAY_TMP_DIR . DIRECTORY_SEPARATOR . 'vc_in_' . $reqId . '.zip';
         $tmpFiles[] = $vcInZip;
         $packed = false;
@@ -953,6 +969,7 @@ if ($endpoint === 'crypt') {
                 }
             }
         }
+        vc_worker_release_slot($vcSlotFp);
     }
 
     if (count($cfg['pool']) === 0 || !function_exists('curl_init')) {

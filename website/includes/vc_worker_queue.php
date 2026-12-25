@@ -185,6 +185,74 @@ function vc_worker_is_online(string $platform = 'ps5', int $maxAgeSec = 30): boo
     return ($ts > 0 && (time() - $ts) <= $maxAgeSec);
 }
 
+/**
+ * Atomically acquire one live crypt slot for an online Vice Custom worker (non-blocking flock).
+ * Capacity scales automatically with the number of online workers (1 slot per online worker).
+ * Returns the held lock file resource, or null if all online workers are currently busy.
+ */
+function vc_worker_try_acquire_slot(string $platform = 'ps5', int $maxAgeSec = 30)
+{
+    vc_worker_ensure_dirs();
+    $platform = ($platform === 'ps4') ? 'ps4' : 'ps5';
+    $nodes = vc_worker_online_nodes($platform, $maxAgeSec);
+    $cap = max(1, count($nodes));
+    for ($i = 0; $i < $cap; $i++) {
+        $lockPath = VC_WORKER_QUEUE_DIR . DIRECTORY_SEPARATOR . $platform . '_crypt_' . $i . '.lock';
+        $fp = @fopen($lockPath, 'c+b');
+        if (!$fp) {
+            continue;
+        }
+        if (@flock($fp, LOCK_EX | LOCK_NB)) {
+            @ftruncate($fp, 0);
+            @fwrite($fp, (string)time());
+            @fflush($fp);
+            return $fp;
+        }
+        @fclose($fp);
+    }
+    return null;
+}
+
+function vc_worker_release_slot(&$fp): void
+{
+    if (is_resource($fp)) {
+        @flock($fp, LOCK_UN);
+        @fclose($fp);
+    }
+    $fp = null;
+}
+
+/**
+ * Count how many worker crypt slots are currently held without blocking.
+ * Returns ['active' => int, 'capacity' => int, 'busy' => bool].
+ */
+function vc_worker_slot_usage(string $platform = 'ps5', int $maxAgeSec = 30): array
+{
+    vc_worker_ensure_dirs();
+    $platform = ($platform === 'ps4') ? 'ps4' : 'ps5';
+    $nodes = vc_worker_online_nodes($platform, $maxAgeSec);
+    $cap = max(1, count($nodes));
+    $active = 0;
+    for ($i = 0; $i < $cap; $i++) {
+        $lockPath = VC_WORKER_QUEUE_DIR . DIRECTORY_SEPARATOR . $platform . '_crypt_' . $i . '.lock';
+        if (!is_file($lockPath)) {
+            continue;
+        }
+        $fp = @fopen($lockPath, 'c+b');
+        if (!$fp) {
+            continue;
+        }
+        if (@flock($fp, LOCK_EX | LOCK_NB)) {
+            @flock($fp, LOCK_UN);
+            @fclose($fp);
+        } else {
+            @fclose($fp);
+            $active++;
+        }
+    }
+    return ['active' => $active, 'capacity' => $cap, 'busy' => ($active >= $cap)];
+}
+
 function vc_worker_job_dir(string $jobId): ?string
 {
     if (!preg_match('/^[a-f0-9]{16,40}$/', $jobId)) {

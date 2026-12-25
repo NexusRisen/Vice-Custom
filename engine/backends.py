@@ -439,12 +439,13 @@ class ChainCrypto:
                     if first_err is None:
                         first_err = garlic.NotSignedIn()
                     continue
-            # Skip Vice Custom Server immediately when live status already reports its PS5 worker offline
+            # Skip Vice Custom Server immediately when live status already reports its PS5 worker offline or busy
             if bid == 'vicecustom' and idx + 1 < len(self.entries):
                 vc_live = _vc_live_status(True, getattr(backend, 'url', ''))
-                if vc_live.get('workerOnline') is False or vc_live.get('liveState') in ('down', 'off'):
+                if vc_live.get('workerOnline') is False or vc_live.get('liveState') in ('down', 'off', 'busy'):
+                    why = 'Vice Custom worker is busy' if vc_live.get('liveState') == 'busy' else 'Vice Custom worker is offline'
                     if first_err is None:
-                        first_err = relayworker.BackupError('Vice Custom worker is offline')
+                        first_err = relayworker.BackupError(why)
                     last_err = first_err
                     continue
             if idx > 0:
@@ -532,9 +533,15 @@ class ChainCrypto:
                 if bid == 'vicecustom' and retryable:
                     surl = _vc_status_url(getattr(backend, 'url', ''))
                     if surl:
+                        msg = str(e).lower()
+                        is_busy = ('busy' in msg) or ('rate_limited' in msg) or isinstance(e, garlic.RateLimited)
                         with _VC_LIVE_LOCK:
                             if _VC_LIVE_CACHE['url'] in ('', surl):
-                                _VC_LIVE_CACHE.update({'url': surl, 'ts': time.monotonic(), 'state': 'down', 'workerOnline': False})
+                                if is_busy:
+                                    # Keep workerOnline=True and expire busy cache after 5s so next job snaps back to Vice Custom when free
+                                    _VC_LIVE_CACHE.update({'url': surl, 'ts': time.monotonic() - max(0.0, _VC_LIVE_TTL - 5.0), 'state': 'busy', 'workerOnline': True})
+                                else:
+                                    _VC_LIVE_CACHE.update({'url': surl, 'ts': time.monotonic(), 'state': 'down', 'workerOnline': False})
                 if idx > 0:
                     self._tell(op, 'failed', e, label)
                 if not retryable or idx + 1 >= len(self.entries):
