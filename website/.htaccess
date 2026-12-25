@@ -51,6 +51,11 @@ Options -Indexes
     # Vice Custom Priority Relay endpoints (/relay/status, /relay/keys, /relay/crypt)
     RewriteRule ^relay/(status|keys|crypt)/?$ api/relay.php?endpoint=$1 [L,QSA,NC,E=noabort:1,E=noconntimeout:1]
 
+    # Vice Custom Relay Admin Dashboard (https://vicecustom.net/admin)
+    RewriteCond %{THE_REQUEST} \s/+relay-admin\.php[\s?] [NC]
+    RewriteRule ^relay-admin\.php$ /admin [R=301,L,NC]
+    RewriteRule ^admin/?$ relay-admin.php [L,QSA,NC,E=noabort:1,E=noconntimeout:1]
+
     # Vice Custom Exclusive Worker HTTP API (/api/vc-worker/*)
     RewriteRule ^api/vc-worker/(.+)$ api/vc_worker.php?route=$1 [L,QSA,NC,E=noabort:1,E=noconntimeout:1]
 

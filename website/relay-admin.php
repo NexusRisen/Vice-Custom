@@ -18,6 +18,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/includes/config.php';
 require_once __DIR__ . '/includes/community.php';
 require_once __DIR__ . '/includes/relay_live.php';
+require_once __DIR__ . '/includes/vc_worker_queue.php';
 
 @ini_set('display_errors', '0');
 @ini_set('html_errors', '0');
@@ -123,7 +124,7 @@ function vc_admin_set_cookie(string $val, int $exp): void
 {
     setcookie(VC_ADMIN_COOKIE, $val, [
         'expires' => $exp,
-        'path' => '/relay-admin.php',
+        'path' => '/admin',
         'secure' => true,
         'httponly' => true,
         'samesite' => 'Strict',
@@ -136,7 +137,7 @@ if ($method === 'POST') {
     $action = (string)($_POST['action'] ?? 'login');
     if ($action === 'logout') {
         vc_admin_set_cookie('', time() - 3600);
-        header('Location: /relay-admin.php');
+        header('Location: /admin');
         exit;
     }
     if (!vc_admin_login_rl()) {
@@ -146,7 +147,7 @@ if ($method === 'POST') {
         if ($pass !== '' && hash_equals($adminSecret, $pass)) {
             $exp = time() + VC_ADMIN_TTL;
             vc_admin_set_cookie(vc_admin_cookie_token($exp, $adminSecret), $exp);
-            header('Location: /relay-admin.php');
+            header('Location: /admin');
             exit;
         }
         $loginError = 'Invalid admin passcode.';
@@ -219,9 +220,37 @@ function vc_admin_fast_snapshot(): array
         }
     }
 
+    $vcHb = [];
+    if (is_file(VC_WORKER_HB_FILE)) {
+        $hbRaw = @file_get_contents(VC_WORKER_HB_FILE);
+        $hbDec = is_string($hbRaw) ? json_decode($hbRaw, true) : null;
+        if (is_array($hbDec)) {
+            $vcHb = $hbDec;
+        }
+    }
+    $nowTs = time();
+    $ps5Ts = (int)($vcHb['ps5'] ?? 0);
+    $ps4Ts = (int)($vcHb['ps4'] ?? 0);
+    $vcQueued = 0;
+    if (is_dir(VC_WORKER_QUEUE_DIR)) {
+        foreach ((@scandir(VC_WORKER_QUEUE_DIR) ?: []) as $d) {
+            if ($d !== '.' && $d !== '..' && is_dir(VC_WORKER_QUEUE_DIR . DIRECTORY_SEPARATOR . $d)) {
+                $vcQueued++;
+            }
+        }
+    }
+
     return [
         'server_now' => microtime(true),
-        'generated_at' => time(),
+        'generated_at' => $nowTs,
+        'vc_workers' => [
+            'ps5_online' => ($ps5Ts > 0 && ($nowTs - $ps5Ts) <= 90),
+            'ps4_online' => ($ps4Ts > 0 && ($nowTs - $ps4Ts) <= 90),
+            'ps5_age' => $ps5Ts > 0 ? max(0, $nowTs - $ps5Ts) : null,
+            'ps4_age' => $ps4Ts > 0 ? max(0, $nowTs - $ps4Ts) : null,
+            'queued' => $vcQueued,
+            'open_mode' => (count(vc_worker_configured_keys()) === 0),
+        ],
         'relay' => [
             'enabled' => $live['enabled'],
             'state' => $live['state'],
@@ -487,7 +516,7 @@ $snap = $authed ? array_merge(vc_admin_fast_snapshot(), vc_admin_upstream_snapsh
 </head>
 <body>
 <?php if (!$authed): ?>
-  <form class="login" method="post" action="/relay-admin.php">
+  <form class="login" method="post" action="/admin">
     <input type="hidden" name="action" value="login">
     <h1>Priority Relay Admin</h1>
     <p>Enter your private Vice Custom relay passcode to inspect live jobs, queue health, and slot usage in ultra real time.</p>
@@ -504,7 +533,7 @@ $snap = $authed ? array_merge(vc_admin_fast_snapshot(), vc_admin_upstream_snapsh
         <span class="pill" id="state-pill"><span class="dot ok"></span><span>Connecting…</span></span>
       </div>
       <div class="actions">
-        <form method="post" action="/relay-admin.php" style="margin:0">
+        <form method="post" action="/admin" style="margin:0">
           <input type="hidden" name="action" value="logout">
           <button type="submit">Sign out</button>
         </form>
@@ -512,6 +541,12 @@ $snap = $authed ? array_merge(vc_admin_fast_snapshot(), vc_admin_upstream_snapsh
     </div>
 
     <div class="up-banner" id="upstream-banner"></div>
+    <section class="card" id="vc-worker-card" style="margin-bottom:14px">
+      <div class="sec-h">
+        <h2><span class="dot ok pulse" id="vcw-dot"></span>Vice Custom Workers (<code>vice-worker-v1</code> · Primary)</h2>
+        <span class="m" id="vcw-summary">Checking…</span>
+      </div>
+    </section>
     <div class="grid" id="kpis"></div>
 
     <section class="card">
@@ -713,6 +748,16 @@ $snap = $authed ? array_merge(vc_admin_fast_snapshot(), vc_admin_upstream_snapsh
           : `<span class="badge b-ok">0 relay errors recorded</span>`;
       }
       document.getElementById('updated-at').textContent = (sseConnected ? 'Stream live · ' : 'Fast sync · ') + fmtTime(STATE.generated_at);
+      const vcw = STATE.vc_workers || {};
+      const vcwDot = document.getElementById('vcw-dot');
+      const vcwSum = document.getElementById('vcw-summary');
+      if (vcwDot && vcwSum) {
+        const ps5Txt = vcw.ps5_online ? `PS5 online (${vcw.ps5_age}s ago)` : (vcw.ps5_age != null ? `PS5 offline (last ${vcw.ps5_age}s ago)` : 'PS5 offline');
+        const ps4Txt = vcw.ps4_online ? `PS4 online (${vcw.ps4_age}s ago)` : 'PS4 offline';
+        const modeTxt = vcw.open_mode ? 'Open community hosting' : 'Key-restricted';
+        vcwDot.className = 'dot ' + (vcw.ps5_online ? 'ok pulse' : 'warn');
+        vcwSum.textContent = `${ps5Txt} · ${ps4Txt} · ${vcw.queued || 0} active job(s) · ${modeTxt} · GarlicSaves auto-backup`;
+      }
     }
 
     function renderUpstream() {
@@ -742,6 +787,7 @@ $snap = $authed ? array_merge(vc_admin_fast_snapshot(), vc_admin_upstream_snapsh
     function applyFast(d) {
       if (!d || !d.relay) return;
       STATE.relay = d.relay;
+      if (d.vc_workers) STATE.vc_workers = d.vc_workers;
       STATE.generated_at = d.generated_at || Math.floor(Date.now() / 1000);
       if (d.server_now) clockSkewMs = (d.server_now * 1000) - Date.now();
       renderLive();
@@ -759,7 +805,7 @@ $snap = $authed ? array_merge(vc_admin_fast_snapshot(), vc_admin_upstream_snapsh
       if (fastBusy) return;
       fastBusy = true;
       try {
-        const res = await fetch('/relay-admin.php?json=fast', {cache:'no-store'});
+        const res = await fetch('/admin?json=fast', {cache:'no-store'});
         if (res.ok) applyFast(await res.json());
       } catch {} finally { fastBusy = false; }
     }
@@ -778,7 +824,7 @@ $snap = $authed ? array_merge(vc_admin_fast_snapshot(), vc_admin_upstream_snapsh
       if (es) { try { es.close(); } catch {} es = null; }
       if (typeof EventSource === 'undefined') { startFallback(); return; }
       let gotFirstEvent = false;
-      es = new EventSource('/relay-admin.php?stream=1');
+      es = new EventSource('/admin?stream=1');
       es.addEventListener('fast', (ev) => {
         gotFirstEvent = true;
         sseConnected = true;
@@ -812,7 +858,7 @@ $snap = $authed ? array_merge(vc_admin_fast_snapshot(), vc_admin_upstream_snapsh
       if (upBusy) return;
       upBusy = true;
       try {
-        const res = await fetch('/relay-admin.php?json=upstream', {cache:'no-store'});
+        const res = await fetch('/admin?json=upstream', {cache:'no-store'});
         if (res.ok) {
           const d = await res.json();
           STATE.upstream_status = d.upstream_status || {ok:true, http:200, cf_challenge:false};
