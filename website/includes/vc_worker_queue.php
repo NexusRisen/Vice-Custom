@@ -337,7 +337,7 @@ function vc_worker_enqueue_job(string $platform, string $operation, array $param
     return $jobId;
 }
 
-function vc_worker_claim_next(string $platform): ?array
+function vc_worker_claim_next(string $platform, string $workerNode = '', string $workerIp = ''): ?array
 {
     vc_worker_ensure_dirs();
     $platform = ($platform === 'ps4') ? 'ps4' : 'ps5';
@@ -380,6 +380,12 @@ function vc_worker_claim_next(string $platform): ?array
             $meta = $pick['meta'];
             $meta['status'] = 'claimed';
             $meta['updated_at'] = time();
+            if ($workerNode !== '') {
+                $meta['worker_node'] = $workerNode;
+            }
+            if ($workerIp !== '') {
+                $meta['worker_ip'] = $workerIp;
+            }
             @file_put_contents($pick['path'], json_encode($meta, JSON_UNESCAPED_SLASHES), LOCK_EX);
             $claimed = [
                 'id' => (string)$meta['id'],
@@ -450,7 +456,14 @@ function vc_worker_wait_job(string $jobId, float $timeoutSec): array
             if ($st === 'done') {
                 clearstatcache(true, $resultPath);
                 if (is_file($resultPath) && filesize($resultPath) > 0) {
-                    return ['ok' => true, 'status' => 'done', 'error' => '', 'result_path' => $resultPath];
+                    return [
+                        'ok' => true,
+                        'status' => 'done',
+                        'error' => '',
+                        'result_path' => $resultPath,
+                        'worker_node' => (string)($meta['worker_node'] ?? ''),
+                        'worker_ip' => (string)($meta['worker_ip'] ?? ''),
+                    ];
                 }
                 return ['ok' => false, 'status' => 'failed', 'error' => 'missing_result', 'result_path' => ''];
             }

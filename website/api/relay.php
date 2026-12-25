@@ -579,7 +579,7 @@ if ($endpoint === 'keys') {
                     if (preg_match('/^[0-9a-fA-F]{80}$/', $hex)) {
                         $rawKey = hex2bin($hex);
                         if ($rawKey !== false && strlen($rawKey) === 40) {
-                            $VC_RELAY_METRIC['pool'] = 'vice-worker';
+                            $VC_RELAY_METRIC['pool'] = trim((string)($vcRes['worker_ip'] ?? '')) ?: trim((string)($vcRes['worker_node'] ?? '')) ?: 'vice-worker';
                             vc_relay_record_metric(200, 'ok');
                             vc_relay_clear_buffers();
                             http_response_code(200);
@@ -868,7 +868,7 @@ if ($endpoint === 'crypt') {
                     $copied = @copy($vcRes['result_path'], $resZipPath);
                     vc_worker_cleanup_job($vcJobId);
                     if ($copied && is_file($resZipPath)) {
-                        $VC_RELAY_METRIC['pool'] = 'vice-worker';
+                        $VC_RELAY_METRIC['pool'] = trim((string)($vcRes['worker_ip'] ?? '')) ?: trim((string)($vcRes['worker_node'] ?? '')) ?: 'vice-worker';
                         if ($op === 'decrypt') {
                             $dlSize = (int)filesize($resZipPath);
                             $fh = @fopen($resZipPath, 'rb');

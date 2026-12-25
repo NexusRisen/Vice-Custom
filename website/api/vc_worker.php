@@ -104,7 +104,8 @@ if ($route === 'next') {
         : trim((string)($_SERVER['REMOTE_ADDR'] ?? ''));
     $ua = (string)($_SERVER['HTTP_USER_AGENT'] ?? '');
     vc_worker_touch_heartbeat($platform, $clientIp, $ua);
-    $job = vc_worker_claim_next($platform);
+    $nodeId = $platform . '-' . substr(hash('sha256', $platform . '|' . ($clientIp ?: 'unknown')), 0, 8);
+    $job = vc_worker_claim_next($platform, $nodeId, $clientIp);
     if ($job === null) {
         vcw_empty(204);
     }
