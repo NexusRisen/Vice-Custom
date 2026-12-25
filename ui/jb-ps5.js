@@ -286,8 +286,8 @@
           </div>
           <ul class="vc-jb-checklist">
             <li><span class="vc-jb-check-i">1</span><span><strong>Zero manual FTP:</strong> Enter your PS5 IP (from <em>Settings &rarr; Network &rarr; Connection Status</em>) and click <strong>Connect &amp; Scan Saves</strong>.</span></li>
-            <li><span class="vc-jb-check-i">2</span><span><strong>Read-only pulling:</strong> Opening a save mounts a temporary copy in <code>/data/savegarage/tmp</code> and writes an immutable backup ZIP on your PC first.</span></li>
-            <li><span class="vc-jb-check-i">3</span><span><strong>Safe atomic push:</strong> Close GTA VI before sending back. Your PS5 saves a backup to <code>/data/savegarage/backups/</code>, remount-verifies the keystone, and swaps atomically.</span></li>
+            <li><span class="vc-jb-check-i">2</span><span><strong>Read-only pulling:</strong> Opening a save mounts a temporary copy in <code>/data/vicecustom-jb/tmp</code> and writes an immutable backup ZIP on your PC first.</span></li>
+            <li><span class="vc-jb-check-i">3</span><span><strong>Safe atomic push:</strong> Close GTA VI before sending back. Your PS5 saves a backup to <code>/data/vicecustom-jb/backups/</code>, remount-verifies the keystone, and swaps atomically.</span></li>
           </ul>
         </aside>
       </div>
@@ -342,7 +342,7 @@
         <div class="vc-jb-hero-left">
           <span class="vc-jb-kicker"><span class="vc-jb-kicker-dot" aria-hidden="true"></span>Vice Custom JB · Step 3</span>
           <h1 class="vc-jb-title">Send Save Back to <span class="vc-jb-title-accent">PS5</span></h1>
-          <p class="vc-jb-sub">Rebuilds the PFS container natively on your PS5, backs up the target slot to <code>/data/savegarage/backups/</code>, remount-verifies the keystone, and swaps atomically.</p>
+          <p class="vc-jb-sub">Rebuilds the PFS container natively on your PS5, backs up the target slot to <code>/data/vicecustom-jb/backups/</code>, remount-verifies the keystone, and swaps atomically.</p>
         </div>
         <div class="vc-jb-ready-box">
           <div class="vc-jb-ready-row">
@@ -405,7 +405,7 @@
           </div>
           <ul class="vc-jb-checklist">
             <li><span class="vc-jb-check-i">1</span><span><strong>Close GTA VI completely</strong> on your PS5 so the game doesn't overwrite your edited slot from RAM.</span></li>
-            <li><span class="vc-jb-check-i">2</span><span><strong>Dual backups:</strong> Your original save is already backed up on this PC (<code class="vc-priv-path">${esc(info.backupPath || 'AppData/jb-ps5/backups')}</code>), and a pre-overwrite copy is saved to <code>/data/savegarage/backups/</code> on your PS5.</span></li>
+            <li><span class="vc-jb-check-i">2</span><span><strong>Dual backups:</strong> Your original save is already backed up on this PC (<code class="vc-priv-path">${esc(info.backupPath ? info.backupPath.split(/[\\/]/).pop() : 'jb-ps5/backups')}</code>), and a pre-overwrite copy is saved to <code>/data/vicecustom-jb/backups/</code> on your PS5.</span></li>
             <li><span class="vc-jb-check-i">3</span><span><strong>Remount verification:</strong> The rebuilt PFS container is remounted and its 96-byte <code>keystone</code> is checked before swapping atomically.</span></li>
           </ul>
         </aside>

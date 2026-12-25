@@ -55,8 +55,8 @@
 #define MAX_ZIP_UPLOAD (96u * 1024u * 1024u)
 #define MAX_ZIP_ENTRIES 4096
 #define MOUNT_DIR "/data/mount_sd"
-#define TMP_DIR "/data/savegarage/tmp"
-#define BACKUP_DIR "/data/savegarage/backups"
+#define TMP_DIR "/data/vicecustom-jb/tmp"
+#define BACKUP_DIR "/data/vicecustom-jb/backups"
 
 /* ── PS5 SDK imports ────────────────────────────────────────────── */
 int sceFsInitMountSaveDataOpt(MountOpt *opt);

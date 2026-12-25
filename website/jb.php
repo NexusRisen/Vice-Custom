@@ -78,7 +78,7 @@ vc_render_head([
         <div class="vc-kicker" style="margin-bottom:6px;">Step 3 · Verified Atomic Write</div>
         <h2 style="font-family:'Archivo',sans-serif;font-size:1.3rem;margin:0 0 10px;">Send Straight Back Over LAN</h2>
         <p class="vc-muted" style="margin:0;line-height:1.6;">
-          Close GTA VI on your PS5, pick your target slot, tick the confirmation box, and click <strong>Send Save to PS5 (LAN)</strong>. Your PS5 backs up the slot to <code>/data/savegarage/backups/</code>, rebuilds &amp; remount-verifies PFS, and swaps atomically.
+          Close GTA VI on your PS5, pick your target slot, tick the confirmation box, and click <strong>Send Save to PS5 (LAN)</strong>. Your PS5 backs up the slot to <code>/data/vicecustom-jb/backups/</code>, rebuilds &amp; remount-verifies PFS, and swaps atomically.
         </p>
       </div>
     </div>
