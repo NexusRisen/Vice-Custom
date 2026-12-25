@@ -49,17 +49,31 @@
   function chainHtml(be) {
     const chain = be?.chain || [];
     if (!chain.length) return '';
+    const vc = be?.vicecustom || {};
+    const vcOff = vc.workerOnline === false || vc.liveState === 'down' || vc.liveState === 'off';
+    const vcBusy = !vcOff && vc.liveState === 'busy';
     return `<div class="vc-be-chain" aria-label="Active failover order">
       <div class="vc-be-chain-hdr">Active PS5 Failover Chain</div>
-      <ol class="vc-be-chain-list">${chain.map((c, i) => `
-        <li class="vc-be-chain-item ${c.ready ? 'is-ready' : 'is-off'}">
+      <ol class="vc-be-chain-list">${chain.map((c, i) => {
+        const isVc = c.id === 'vicecustom';
+        const liveOff = isVc && vcOff;
+        const liveBusy = isVc && vcBusy;
+        const itemCls = liveOff ? 'is-off' : (c.ready ? 'is-ready' : 'is-off');
+        const badgeCls = liveOff ? 'is-err' : liveBusy ? 'is-warn' : (c.ready ? 'is-ok' : 'is-warn');
+        const badgeTxt = liveOff ? 'Worker Offline'
+          : liveBusy ? 'Worker Busy'
+          : c.ready ? (c.crypto && c.keys ? 'Full Crypto + Keys' : c.crypto ? 'Save Crypto Ready' : 'Keys Ready')
+          : 'Needs Setup';
+        return `
+        <li class="vc-be-chain-item ${itemCls}">
           <span class="vc-be-step">${i + 1}</span>
           <div class="vc-be-chain-txt">
             <strong data-no-i18n>${esc(c.label)}</strong>
             <span class="vc-be-chain-meta">${c.role === 'primary' ? 'Primary' : 'Auto-Failback'} · ${esc(c.detail || '')}</span>
           </div>
-          <span class="vc-be-badge ${c.ready ? 'is-ok' : 'is-warn'}">${c.ready ? (c.crypto && c.keys ? 'Full Crypto + Keys' : c.crypto ? 'Save Crypto Ready' : 'Keys Ready') : 'Needs Setup'}</span>
-        </li>`).join('')}
+          <span class="vc-be-badge ${badgeCls}">${badgeTxt}</span>
+        </li>`;
+      }).join('')}
       </ol>
     </div>`;
   }

@@ -1852,11 +1852,100 @@ details.log > summary::-webkit-details-marker {
 .vc-gq-stat {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  padding: 11px 13px;
-  border-radius: 12px;
-  background: rgba(6, 9, 18, 0.72);
+  gap: 4px;
+  padding: 13px 14px;
+  border-radius: 13px;
+  background: linear-gradient(160deg, rgba(12, 18, 34, 0.85), rgba(6, 9, 18, 0.92));
   border: 1px solid rgba(255, 255, 255, 0.08);
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+.vc-gq-stat.is-ok {
+  border-color: rgba(62, 232, 139, 0.24);
+  background: linear-gradient(160deg, rgba(16, 36, 34, 0.72), rgba(7, 13, 22, 0.92));
+}
+.vc-gq-stat.is-warn {
+  border-color: rgba(255, 180, 67, 0.28);
+  background: linear-gradient(160deg, rgba(38, 28, 16, 0.65), rgba(8, 11, 20, 0.92));
+}
+.vc-gq-stat.is-err {
+  border-color: rgba(255, 79, 154, 0.30);
+  background: linear-gradient(160deg, rgba(42, 16, 32, 0.68), rgba(9, 11, 22, 0.92));
+}
+.vc-gq-title .dot.ok { background: #3ee88b; box-shadow: 0 0 10px rgba(62, 232, 139, 0.7); }
+.vc-gq-title .dot.wait { background: #ffb443; box-shadow: 0 0 10px rgba(255, 180, 67, 0.7); }
+.vc-gq-title .dot.err { background: #ff3b8d; box-shadow: 0 0 10px rgba(255, 59, 141, 0.75); }
+
+/* Step 2 unified Account & Continue glass container */
+.vc-s2-action-card {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 20px;
+  border-radius: 18px;
+  background: linear-gradient(155deg, rgba(22, 31, 56, 0.88) 0%, rgba(12, 17, 32, 0.95) 65%, rgba(9, 12, 24, 0.98) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 16px 36px -18px rgba(0, 0, 0, 0.75);
+}
+.vc-s2-action-card.is-ok { border-color: rgba(62, 232, 139, 0.28); }
+.vc-s2-action-card.is-warn { border-color: rgba(255, 180, 67, 0.30); }
+.vc-s2-action-card.is-err { border-color: rgba(255, 79, 154, 0.36); }
+.vc-s2-action-info {
+  flex: 1 1 320px;
+  min-width: 0;
+  display: grid;
+  gap: 7px;
+}
+.vc-s2-acct-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.vc-s2-ready-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  background: rgba(62, 232, 139, 0.14);
+  border: 1px solid rgba(62, 232, 139, 0.36);
+  color: #8bf7be;
+}
+.vc-s2-action-card.is-warn .vc-s2-ready-pill {
+  background: rgba(255, 180, 67, 0.15);
+  border-color: rgba(255, 180, 67, 0.38);
+  color: #ffd78c;
+}
+.vc-s2-ready-pill svg { width: 14px; height: 14px; flex: none; }
+.vc-s2-user-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  color: #b7c8e6;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+}
+.vc-s2-user-pill strong { color: #fff; font-weight: 700; }
+.vc-s2-action-note {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: #9bb0d4;
+}
+.vc-s2-action-btns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
 }
 .vc-gq-k {
   font-size: 0.69rem;
@@ -9308,7 +9397,12 @@ p, li, h1, h2, h3, h4, .task, .task-d, .task-t, .vc-boost-d, .wd3-view, .mg3-car
   box-shadow: 0 0 0 3px rgba(56, 232, 218, 0.16);
 }
 .vc-be-panel {
-  margin-top: 20px;
+  margin-top: 4px;
+  padding: 20px 22px;
+  border-radius: 18px;
+  background: linear-gradient(158deg, rgba(18, 25, 46, 0.86) 0%, rgba(10, 14, 28, 0.94) 65%, rgba(7, 10, 20, 0.98) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 16px 38px -18px rgba(0, 0, 0, 0.75);
   display: grid;
   gap: 16px;
 }
@@ -9396,6 +9490,11 @@ p, li, h1, h2, h3, h4, .task, .task-d, .task-t, .vc-boost-d, .wd3-view, .mg3-car
   background: rgba(255, 179, 71, 0.14);
   color: #ffd085;
   border: 1px solid rgba(255, 179, 71, 0.32);
+}
+.vc-be-badge.is-err {
+  background: rgba(255, 42, 133, 0.16);
+  color: #ffaccf;
+  border: 1px solid rgba(255, 79, 154, 0.44);
 }
 .vc-be-primary {
   display: grid;

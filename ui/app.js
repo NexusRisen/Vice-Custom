@@ -2873,28 +2873,41 @@
     const bePanel = window.VCBackends ? window.VCBackends.renderPanel(st, busy || running()) : '';
     const vcInfo = be?.vicecustom || {};
     const vcDown = !!(vcInfo.enabled && (vcInfo.workerOnline === false || vcInfo.liveState === 'down' || vcInfo.liveState === 'off'));
+    const vcBusy = !!(vcInfo.enabled && !vcDown && vcInfo.liveState === 'busy');
     if (g.signedIn && !busy) {
       const vcPrim = !!(vcInfo.enabled && be?.primary === 'vicecustom');
       const headTitle = vcPrim
-        ? (vcDown ? 'Vice Custom Server Offline · Using GarlicSaves Backup' : 'Vice Custom Server Active')
+        ? (vcDown ? 'Using GarlicSaves Backup' : vcBusy ? 'Vice Custom Busy · Auto-Backup' : 'Vice Custom Server Ready')
         : 'Signed in to GarlicSaves';
-      const vcLead = !vcPrim ? ''
+      const headSub = !vcPrim
+        ? 'Your GarlicSaves account is connected (Free or Priority is detected automatically).'
         : vcDown
-          ? `<p><strong>Vice Custom’s PS5 worker is currently offline.</strong> Your GarlicSaves account is automatically handling saves until the worker comes back online.</p>`
-          : `<p>Using <strong>Vice Custom Server</strong> as your primary backend (powered by Vice Custom workers). Your GarlicSaves account stays ready as an automatic backup.</p>`;
+          ? 'Vice Custom’s PS5 worker is currently offline. Your GarlicSaves account is handling saves automatically until it returns.'
+          : vcBusy
+            ? 'Vice Custom’s PS5 worker is handling a job right now. New requests redirect automatically to GarlicSaves.'
+            : 'Vice Custom Server is online and active as your primary backend, with GarlicSaves standing by as automatic backup.';
+      const statusTone = g.refused ? 'is-err' : (vcPrim && vcDown) ? 'is-warn' : 'is-ok';
       return `
       <section class="title-card st3-head">${chip}<h1>${headTitle}</h1>
-        ${vcLead}
-        ${g.username ? `<p>GarlicSaves account: <strong class="vc-priv-id" data-no-i18n>${esc(g.username)}</strong> (Free or Priority is detected automatically from your account).</p>` : ''}
-        <p>Vice Custom uses <strong>Vice Custom Server</strong> and your <strong>GarlicSaves account</strong> with automatic failback — or you can switch to Velocity anytime below.</p></section>
+        <p>${headSub}</p></section>
       <div class="stack st3-body">
-        ${g.refused ? `<div class="pb-host" data-pb-key="signin-refused">${problemCard('key_disabled', {ctx: {kind: 'signin'}, noFix: true})}</div>` : `<p class="st3-done">${ic('check-circle')}<span>You’re ready to go. Continue below or configure your primary save backend.</span></p>`}
+        ${g.refused ? `<div class="pb-host" data-pb-key="signin-refused">${problemCard('key_disabled', {ctx: {kind: 'signin'}, noFix: true})}</div>` : ''}
         ${err}
-        <div class="row st3-go">${g.refused
-          ? `<button class="btn primary" data-act="signin">${ic('sign-in', 1)}Sign in again</button>`
-          : `<button class="btn primary" data-act="signin-done">Continue${ic('arrow-right', 1)}</button>`}
-          ${g.stored ? `<button class="btn" data-act="signout" ${running() ? 'disabled' : ''}>Sign out</button>` : ''}</div>
-        ${g.stored ? '<p class="note">Signing out only forgets your saved GarlicSaves sign-in on this computer.</p>' : ''}
+        <section class="vc-s2-action-card ${statusTone}" aria-label="Account and continue">
+          <div class="vc-s2-action-info">
+            <div class="vc-s2-acct-row">
+              <span class="vc-s2-ready-pill">${ic('check-circle')}<span>${g.refused ? 'Sign-in expired' : 'Ready to continue'}</span></span>
+              ${g.username ? `<span class="vc-s2-user-pill">GarlicSaves: <strong class="vc-priv-id" data-no-i18n>${esc(g.username)}</strong></span>` : ''}
+            </div>
+            <p class="vc-s2-action-note">${g.stored ? 'Free or Priority tier is detected automatically. Signing out only forgets your saved login on this computer.' : 'Free or Priority tier is detected automatically from your GarlicSaves account.'}</p>
+          </div>
+          <div class="vc-s2-action-btns">
+            ${g.refused
+              ? `<button class="btn primary" data-act="signin">${ic('sign-in', 1)}Sign in again</button>`
+              : `<button class="btn primary" data-act="signin-done">Continue${ic('arrow-right', 1)}</button>`}
+            ${g.stored ? `<button class="btn quiet" data-act="signout" ${running() ? 'disabled' : ''}>Sign out</button>` : ''}
+          </div>
+        </section>
         <div data-garlic-queue></div>
         ${bePanel}
         ${jobBox('signin')}
@@ -3150,31 +3163,35 @@
       const st = vc.liveState;
       const offline = vc.workerOnline === false || st === 'down' || st === 'off';
       const busy = !offline && st === 'busy';
-      const cardCls = offline ? 'vc-gq--closed' : busy ? 'vc-gq--busy' : 'vc-gq--ready';
+      const cardCls = offline ? 'vc-gq--offline' : busy ? 'vc-gq--busy' : 'vc-gq--ready';
       const dotCls = offline ? 'err' : busy ? 'wait' : 'ok';
-      const badgeCls = offline ? 'vc-gq-badge--closed' : busy ? 'vc-gq-badge--busy' : 'vc-gq-badge--ready';
-      const badgeTxt = offline ? 'Offline · GarlicSaves Active' : busy ? 'Busy · Auto-Failover' : 'Active Primary';
-      const keysVal = offline ? 'Via Backup' : 'Ready';
+      const badgeCls = offline ? 'vc-gq-badge--offline' : busy ? 'vc-gq-badge--busy' : 'vc-gq-badge--ready';
+      const badgeTxt = offline ? 'Offline · Backup Active' : busy ? 'Busy · Auto-Failover' : 'Online · Primary';
+      const keysVal = offline ? 'Backup' : 'Ready';
       const cryptoVal = offline ? 'Offline' : busy ? 'Busy' : 'Ready';
-      const cryptoSub = offline ? 'Routing straight to GarlicSaves' : busy ? 'Redirecting new jobs to GarlicSaves' : 'Decrypt · Encrypt · Resign';
+      const cryptoSub = offline ? 'Routing to GarlicSaves' : busy ? 'Redirecting to GarlicSaves' : 'Decrypt · Encrypt · Resign';
+      const cryptoCls = offline ? 'is-err' : busy ? 'is-warn' : 'is-ok';
+      const backupCls = (offline || busy) ? 'is-ok' : '';
       const verdict = offline
-        ? 'Vice Custom PS5 worker is currently offline. Save jobs automatically skip Vice Custom and route straight to GarlicSaves until it comes back online.'
+        ? 'Vice Custom PS5 worker is offline — saves automatically skip Vice Custom and route straight to GarlicSaves until it comes back online.'
         : busy
-        ? 'Vice Custom PS5 worker is currently handling a save job. New requests automatically redirect to GarlicSaves so nobody waits in line.'
-        : 'Using Vice Custom Server as your primary backend (powered by Vice Custom workers). If Vice Custom workers are offline or busy, GarlicSaves steps in automatically as backup.';
+        ? 'Vice Custom PS5 worker is currently handling a save — new requests redirect straight to GarlicSaves with zero wait.'
+        : 'Vice Custom Server is online and handling saves directly, with GarlicSaves ready as an instant automatic backup.';
       return `<section class="vc-gq-card ${cardCls}" aria-label="Vice Custom Server status">
       <div class="vc-gq-head">
         <div class="vc-gq-title">
           <span class="dot ${dotCls}"></span>
-          <strong>Vice Custom Server <code>vice-worker-v1</code></strong>
+          <strong>Vice Custom Server</strong>
+          <code>vice-worker-v1</code>
           <span class="vc-gq-badge ${badgeCls}">${badgeTxt}</span>
         </div>
+        <span class="vc-gq-sub">Live status · auto-updates</span>
       </div>
       <div class="vc-gq-grid">
-        <div class="vc-gq-stat"><span class="vc-gq-k">Primary Backend</span><strong class="vc-gq-v" data-no-i18n>Vice Custom Workers</strong><span class="vc-gq-m">${offline ? 'Currently offline' : busy ? 'Currently busy (1/1 slot)' : 'No GarlicSaves sign-in required'}</span></div>
-        <div class="vc-gq-stat"><span class="vc-gq-k">Auto Backup</span><strong class="vc-gq-v" data-no-i18n>GarlicSaves</strong><span class="vc-gq-m">${offline || busy ? 'Active right now' : 'Fails over automatically if offline/busy'}</span></div>
-        <div class="vc-gq-stat"><span class="vc-gq-k">Transfer Keys</span><strong class="vc-gq-v" data-no-i18n>${keysVal}</strong><span class="vc-gq-m">ppr_derive via vicecustom.net</span></div>
-        <div class="vc-gq-stat"><span class="vc-gq-k">Save Crypto</span><strong class="vc-gq-v" data-no-i18n>${cryptoVal}</strong><span class="vc-gq-m">${cryptoSub}</span></div>
+        <div class="vc-gq-stat ${offline ? 'is-err' : busy ? 'is-warn' : 'is-ok'}"><span class="vc-gq-k">Primary</span><strong class="vc-gq-v" data-no-i18n>Vice Custom</strong><span class="vc-gq-m">${offline ? 'PS5 worker offline' : busy ? 'Worker busy (1/1 slot)' : 'PS5 worker online'}</span></div>
+        <div class="vc-gq-stat ${backupCls}"><span class="vc-gq-k">Auto Backup</span><strong class="vc-gq-v" data-no-i18n>GarlicSaves</strong><span class="vc-gq-m">${offline || busy ? 'Active right now' : 'Standing by'}</span></div>
+        <div class="vc-gq-stat ${offline ? 'is-warn' : 'is-ok'}"><span class="vc-gq-k">Transfer Keys</span><strong class="vc-gq-v" data-no-i18n>${keysVal}</strong><span class="vc-gq-m">ppr_derive relay</span></div>
+        <div class="vc-gq-stat ${cryptoCls}"><span class="vc-gq-k">Save Crypto</span><strong class="vc-gq-v" data-no-i18n>${cryptoVal}</strong><span class="vc-gq-m">${cryptoSub}</span></div>
       </div>
       <p class="vc-gq-verdict">${verdict}</p>
     </section>`;
