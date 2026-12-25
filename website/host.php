@@ -6,7 +6,9 @@ require_once __DIR__ . '/includes/vc_worker_queue.php';
 
 $gh = vc_github_releases();
 $discord = vc_discord_stats();
-$ps5Online = vc_worker_is_online('ps5');
+$ps5Nodes = vc_worker_online_nodes('ps5', 90);
+$ps5Count = count($ps5Nodes);
+$ps5Online = $ps5Count > 0 || vc_worker_is_online('ps5');
 
 $breadcrumbs = [
     ['name' => 'Home', 'url' => '/'],
@@ -40,7 +42,7 @@ vc_render_head([
       <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:18px;">
         <span class="vc-pill" style="background:<?= $ps5Online ? 'rgba(52,211,153,0.18)' : 'rgba(251,191,36,0.18)' ?>;color:<?= $ps5Online ? '#6ee7b7' : '#fde68a' ?>;">
           <span class="vc-dot" style="background:<?= $ps5Online ? '#34d399' : '#fbbf24' ?>;"></span>
-          <?= $ps5Online ? 'PS5 Worker Network: Online' : 'PS5 Worker Network: Volunteers Welcome' ?>
+          <?= $ps5Online ? (($ps5Count > 0 ? $ps5Count : 1) . ' PS5 Worker' . ($ps5Count > 1 ? 's' : '') . ' Online') : 'PS5 Worker Network: Volunteers Welcome' ?>
         </span>
         <a class="vc-btn vc-btn-sunset" href="/worker/vice-worker-ps5.elf" download>
           Download vice-worker-ps5.elf

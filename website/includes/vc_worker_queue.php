@@ -74,10 +74,21 @@ function vc_worker_ensure_dirs(): void
     }
 }
 
-function vc_worker_touch_heartbeat(string $platform): void
+function vc_worker_touch_heartbeat(string $platform, string $clientIp = '', string $userAgent = ''): void
 {
     vc_worker_ensure_dirs();
     $platform = ($platform === 'ps4') ? 'ps4' : 'ps5';
+    $now = time();
+    $ver = '';
+    if (preg_match('#vice-custom-worker/([A-Za-z0-9._-]+)#i', $userAgent, $m)) {
+        $ver = $m[1];
+    }
+    $cleanIp = trim($clientIp);
+    if ($cleanIp === '' || !filter_var($cleanIp, FILTER_VALIDATE_IP)) {
+        $cleanIp = 'unknown';
+    }
+    $nodeKey = $platform . '-' . substr(hash('sha256', $platform . '|' . $cleanIp), 0, 8);
+
     $fp = @fopen(VC_WORKER_HB_FILE, 'c+');
     if (!$fp) {
         return;
@@ -88,13 +99,73 @@ function vc_worker_touch_heartbeat(string $platform): void
         if (!is_array($data)) {
             $data = [];
         }
-        $data[$platform] = time();
+        $data[$platform] = $now;
+        $nodes = isset($data['nodes']) && is_array($data['nodes']) ? $data['nodes'] : [];
+        $prev = isset($nodes[$nodeKey]) && is_array($nodes[$nodeKey]) ? $nodes[$nodeKey] : [];
+        $nodes[$nodeKey] = [
+            'id' => $nodeKey,
+            'platform' => $platform,
+            'ip' => $cleanIp,
+            'version' => $ver !== '' ? $ver : (string)($prev['version'] ?? ''),
+            'first_seen' => (int)($prev['first_seen'] ?? $now),
+            'last_seen' => $now,
+            'polls' => (int)($prev['polls'] ?? 0) + 1,
+        ];
+        // Prune nodes silent for >10 minutes
+        foreach ($nodes as $k => $info) {
+            if (!is_array($info) || ($now - (int)($info['last_seen'] ?? 0)) > 600) {
+                unset($nodes[$k]);
+            }
+        }
+        $data['nodes'] = $nodes;
         ftruncate($fp, 0);
         rewind($fp);
         fwrite($fp, json_encode($data, JSON_UNESCAPED_SLASHES));
         @flock($fp, LOCK_UN);
     }
     @fclose($fp);
+}
+
+function vc_worker_online_nodes(string $platform = 'ps5', int $maxAgeSec = 90): array
+{
+    if (!is_file(VC_WORKER_HB_FILE)) {
+        return [];
+    }
+    $raw = @file_get_contents(VC_WORKER_HB_FILE);
+    if (!is_string($raw) || $raw === '') {
+        return [];
+    }
+    $data = json_decode($raw, true);
+    if (!is_array($data) || !isset($data['nodes']) || !is_array($data['nodes'])) {
+        return [];
+    }
+    $now = time();
+    $out = [];
+    foreach ($data['nodes'] as $info) {
+        if (!is_array($info)) {
+            continue;
+        }
+        if ($platform !== 'all' && (($info['platform'] ?? 'ps5') !== $platform)) {
+            continue;
+        }
+        $last = (int)($info['last_seen'] ?? 0);
+        $age = max(0, $now - $last);
+        if ($last <= 0 || $age > $maxAgeSec) {
+            continue;
+        }
+        $out[] = [
+            'id' => (string)($info['id'] ?? ''),
+            'platform' => (string)($info['platform'] ?? 'ps5'),
+            'ip' => (string)($info['ip'] ?? 'unknown'),
+            'version' => (string)($info['version'] ?? ''),
+            'age' => $age,
+            'uptime' => max(0, $now - (int)($info['first_seen'] ?? $last)),
+            'polls' => (int)($info['polls'] ?? 1),
+            'last_seen' => $last,
+        ];
+    }
+    usort($out, static fn(array $a, array $b): int => $a['age'] <=> $b['age']);
+    return $out;
 }
 
 function vc_worker_is_online(string $platform = 'ps5', int $maxAgeSec = 90): bool

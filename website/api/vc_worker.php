@@ -98,7 +98,12 @@ if ($route === 'next') {
     if ($platform !== 'ps4') {
         $platform = 'ps5';
     }
-    vc_worker_touch_heartbeat($platform);
+    $cfIp = trim((string)($_SERVER['HTTP_CF_CONNECTING_IP'] ?? ''));
+    $clientIp = ($cfIp !== '' && filter_var($cfIp, FILTER_VALIDATE_IP))
+        ? $cfIp
+        : trim((string)($_SERVER['REMOTE_ADDR'] ?? ''));
+    $ua = (string)($_SERVER['HTTP_USER_AGENT'] ?? '');
+    vc_worker_touch_heartbeat($platform, $clientIp, $ua);
     $job = vc_worker_claim_next($platform);
     if ($job === null) {
         vcw_empty(204);

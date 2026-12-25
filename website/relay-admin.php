@@ -226,11 +226,14 @@ function vc_admin_fast_snapshot(): array
         $vcJobs = array_slice($vcJobs, 0, 60);
     }
 
+    $ps5Nodes = vc_worker_online_nodes('ps5', 90);
     return [
         'server_now' => microtime(true),
         'generated_at' => $nowTs,
         'vc_workers' => [
-            'ps5_online' => ($ps5Ts > 0 && ($nowTs - $ps5Ts) <= 90),
+            'ps5_online' => (count($ps5Nodes) > 0 || ($ps5Ts > 0 && ($nowTs - $ps5Ts) <= 90)),
+            'ps5_count' => count($ps5Nodes) > 0 ? count($ps5Nodes) : (($ps5Ts > 0 && ($nowTs - $ps5Ts) <= 90) ? 1 : 0),
+            'ps5_nodes' => $ps5Nodes,
             'ps4_online' => ($ps4Ts > 0 && ($nowTs - $ps4Ts) <= 90),
             'ps5_age' => $ps5Ts > 0 ? max(0, $nowTs - $ps5Ts) : null,
             'ps4_age' => $ps4Ts > 0 ? max(0, $nowTs - $ps4Ts) : null,
@@ -545,6 +548,12 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
         <code id="vcw-cmd">cat vice-worker-ps5.elf | nc -w 2 &lt;PS5_IP&gt; 9021</code>
         <button type="button" class="cmd-copy" onclick="navigator.clipboard?.writeText(document.getElementById('vcw-cmd').textContent);this.textContent='Copied!';setTimeout(()=>this.textContent='Copy',1400)">Copy</button>
       </div>
+      <div class="tscroll" style="margin-top:12px">
+        <table>
+          <thead><tr><th>PS5 Node</th><th>IP Address</th><th>Version</th><th>Last Check-in</th><th>Uptime</th><th>Polls</th><th>Status</th></tr></thead>
+          <tbody id="vcw-nodes"></tbody>
+        </table>
+      </div>
     </section>
 
     <div class="grid" id="kpis"></div>
@@ -673,11 +682,25 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
       const ps4Sum = document.getElementById('vcw-ps4-summary');
       const modeBadge = document.getElementById('vcw-mode-badge');
       if (vcwDot && vcwSum) {
-        const ps5Txt = vcw.ps5_online ? `Active · last heartbeat ${vcw.ps5_age}s ago · ${vcw.queued || 0} job(s) in queue` : (vcw.ps5_age != null ? `Offline · last seen ${vcw.ps5_age}s ago · auto-backup active` : 'No PS5 worker connected yet · auto-backup active');
+        const cnt = Number(vcw.ps5_count || 0);
+        const ps5Txt = vcw.ps5_online
+          ? `${cnt} PS5 worker${cnt === 1 ? '' : 's'} connected · last heartbeat ${vcw.ps5_age ?? 0}s ago · ${vcw.queued || 0} job(s) in queue`
+          : (vcw.ps5_age != null ? `0 PS5 workers online · last seen ${vcw.ps5_age}s ago · GarlicSaves backup active` : '0 PS5 workers connected · GarlicSaves backup active');
         vcwDot.className = 'dot ' + (vcw.ps5_online ? 'ok pulse' : 'warn');
         vcwSum.textContent = ps5Txt;
         if (ps5Node) ps5Node.classList.toggle('is-online', !!vcw.ps5_online);
-        if (ps5Badge) { ps5Badge.className = 'badge ' + (vcw.ps5_online ? 'b-ok' : 'b-warn'); ps5Badge.textContent = vcw.ps5_online ? 'ONLINE' : 'OFFLINE'; }
+        if (ps5Badge) {
+          ps5Badge.className = 'badge ' + (vcw.ps5_online ? 'b-ok' : 'b-warn');
+          ps5Badge.textContent = vcw.ps5_online ? `${cnt} PS5 ONLINE` : '0 PS5 OFFLINE';
+        }
+      }
+      const nodesEl = document.getElementById('vcw-nodes');
+      if (nodesEl) {
+        const nodes = vcw.ps5_nodes || [];
+        const fmtUp = s => s >= 3600 ? Math.floor(s/3600) + 'h ' + Math.floor((s%3600)/60) + 'm' : s >= 60 ? Math.floor(s/60) + 'm ' + (s%60) + 's' : s + 's';
+        nodesEl.innerHTML = nodes.length ? nodes.map(n =>
+          `<tr><td class="mono">${esc(n.id)}</td><td class="mono">${esc(n.ip)}</td><td class="mono">${esc(n.version || 'v1.8')}</td><td class="mono">${n.age}s ago</td><td class="mono">${esc(fmtUp(n.uptime || 0))}</td><td class="mono">${n.polls || 1}</td><td><span class="badge b-ok">ONLINE</span></td></tr>`
+        ).join('') : `<tr><td colspan="7" class="m">No PS5 workers connected right now.</td></tr>`;
       }
       if (ps4Dot && ps4Sum) {
         const ps4Txt = vcw.ps4_online ? `Active · last heartbeat ${vcw.ps4_age}s ago` : (vcw.ps4_age != null ? `Offline · last seen ${vcw.ps4_age}s ago` : 'No PS4 worker connected yet · optional');
