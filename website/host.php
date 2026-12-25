@@ -89,14 +89,23 @@ vc_render_head([
       </div>
 
       <div class="vc-card" style="padding:24px;">
-        <div class="vc-kicker" style="margin-bottom:6px;">Step 3 · Zero Config</div>
-        <h2 style="font-family:'Archivo',sans-serif;font-size:1.45rem;margin:0 0 12px;">Runs automatically in the background</h2>
-        <ul style="margin:0 0 16px;padding-left:20px;display:grid;gap:10px;color:var(--vc-muted,#b8c4e0);">
-          <li><strong>No key or sign-up needed:</strong> First launch automatically creates <code>/data/vice-worker/config.ini</code> pointed at <code>vicecustom.net:80</code> (<code>pollInterval=5</code>).</li>
-          <li><strong>No 24/7 requirement:</strong> Turn your PS5 off or put it in rest mode anytime — Vice Custom automatically fails over when you disconnect.</li>
-          <li><strong>Auto-start on boot (optional):</strong> Add <code>vice-worker-ps5.elf</code> to your Y2JB <code>autoloader.txt</code> so it starts silently while you play games.</li>
-          <li><strong>Live console logs:</strong> Stream logs anytime with <code>nc &lt;PS5_IP&gt; 9089</code> or view <code>/data/vice-worker/log.txt</code>.</li>
-        </ul>
+        <div class="vc-kicker" style="margin-bottom:6px;">Easy Alternative · No PC Commands</div>
+        <h2 style="font-family:'Archivo',sans-serif;font-size:1.45rem;margin:0 0 12px;">Launch from PS5 Homebrew (<code>/data/homebrew</code>)</h2>
+        <ol style="margin:0 0 14px;padding-left:20px;display:grid;gap:10px;color:var(--vc-muted,#b8c4e0);">
+          <li>Connect to your jailbroken PS5 via FTP (or open PS5-Xplorer) and open the <code>/data/</code> folder.</li>
+          <li>Create a folder labeled <code>homebrew</code> inside <code>/data/</code> so the path is <code>/data/homebrew</code>.</li>
+          <li>Copy <a href="/worker/vice-worker-ps5.elf" download style="color:#67e8f9;">vice-worker-ps5.elf</a> into <code>/data/homebrew/</code>.</li>
+          <li>Open your PS5 Homebrew Launcher — <code>vice-worker-ps5.elf</code> appears and launches right away with zero extra config.</li>
+        </ol>
+        <div style="border-top:1px solid rgba(255,255,255,0.09);padding-top:14px;margin-top:14px;">
+          <div class="vc-kicker" style="margin-bottom:6px;">Step 3 · Zero Config Background Service</div>
+          <ul style="margin:0;padding-left:20px;display:grid;gap:9px;color:var(--vc-muted,#b8c4e0);font-size:0.94rem;">
+            <li><strong>No key or sign-up needed:</strong> First launch creates <code>/data/vice-worker/config.ini</code> pointed at <code>vicecustom.net:80</code> (<code>pollInterval=5</code>).</li>
+            <li><strong>No 24/7 requirement:</strong> Turn your PS5 off or use rest mode anytime — Vice Custom automatically fails over to GarlicSaves when you disconnect or while busy.</li>
+            <li><strong>Auto-start on boot (optional):</strong> Add <code>vice-worker-ps5.elf</code> to your Y2JB <code>autoloader.txt</code> so it runs silently while you play.</li>
+            <li><strong>Live console logs:</strong> Stream logs with <code>nc &lt;PS5_IP&gt; 9089</code> or read <code>/data/vice-worker/log.txt</code>.</li>
+          </ul>
+        </div>
       </div>
     </div>
 
