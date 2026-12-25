@@ -387,6 +387,8 @@ class RelayCrypto:
             if stop is not None and stop.is_set():
                 raise garlic.Cancelled()
             status, headers, body = self._post(op, src, ctype, name, account, digest, dest, stop)
+            if status == 202:
+                status, headers, body = self._poll_async(body, dest, on_status, stop)
             if status == 200:
                 if on_status:
                     on_status("done by Vice Custom's priority relay")
@@ -433,6 +435,7 @@ class RelayCrypto:
         auth = hmac.new(bytes.fromhex(self.token), crypt_message(op, name, account, when, digest), hashlib.sha256).hexdigest()
         conf = ['header = "Content-Type: %s"' % ctype, 'header = "Expect:"',
                 'header = "X-VC-Client: %s"' % VC_CLIENT_ID, 'header = "X-VC-Protocol: %s"' % VC_PROTOCOL,
+                'header = "X-VC-Async: 1"',
                 'header = "X-SG-Op: %s"' % op,
                 'header = "X-SG-Time: %d"' % when, 'header = "X-SG-Auth: %s"' % auth,
                 'header = "X-SG-Ver: %s"' % ''.join(c for c in (self.version or '')[:16] if c.isalnum() or c in '.-')]
@@ -456,10 +459,84 @@ class RelayCrypto:
         if status != 200:
             try:
                 with open(dest, 'rb') as f:
-                    body = f.read(64)
+                    body = f.read(512 if status == 202 else 64)
             except OSError:
                 pass
         return status, headers, body
+
+    def _poll_async(self, init_body, dest, on_status=None, stop=None, max_wait=300):
+        """Poll GET <url>?job=<id> until the PS5 worker finishes (200) or fails (422/503)."""
+        import json as _json
+        try:
+            info = _json.loads(init_body.decode('utf-8', 'replace'))
+            job_id = str(info.get('job_id') or '')
+            poll_token = str(info.get('poll_token') or '')
+            poll_sec = max(1.0, min(5.0, float(info.get('poll_ms') or 1500) / 1000.0))
+        except Exception:
+            return 503, {}, b'unavailable'
+        if not job_id or not poll_token:
+            return 503, {}, b'unavailable'
+        sep = '&' if '?' in self.url else '?'
+        poll_url = '%s%sjob=%s' % (self.url, sep, job_id)
+        conf_bytes = (
+            'header = "X-VC-Client: %s"\n'
+            'header = "X-VC-Protocol: %s"\n'
+            'header = "X-VC-Poll-Token: %s"\n'
+        ) % (VC_CLIENT_ID, VC_PROTOCOL, poll_token)
+        conf_raw = conf_bytes.encode('ascii')
+        deadline = time.monotonic() + max_wait
+        transient_errs = 0
+        while time.monotonic() < deadline:
+            if stop is not None and stop.is_set():
+                raise garlic.Cancelled()
+            if stop is None or self.sleep is not time.sleep:
+                self.sleep(poll_sec)
+            elif stop.wait(poll_sec):
+                raise garlic.Cancelled()
+            if stop is not None and stop.is_set():
+                raise garlic.Cancelled()
+            cmd = [self.curl, '-q', '-sS', '-m', '60', '--connect-timeout', str(self.CONNECT_TIMEOUT),
+                   '-X', 'GET', '-D', '-', '-o', str(dest), '-w', r'\n%{http_code}', '-K', '-', poll_url]
+            try:
+                out, err, returncode = run_stoppable(cmd, conf_raw, 70, stop)
+            except (subprocess.SubprocessError, OSError):
+                transient_errs += 1
+                if transient_errs >= 5:
+                    raise BackupNetworkError('network: backup service poll failed') from None
+                continue
+            if returncode != 0:
+                transient_errs += 1
+                if transient_errs >= 5:
+                    raise BackupNetworkError('network: backup service: curl %d' % returncode)
+                continue
+            transient_errs = 0
+            out, _, code = out.rpartition(b'\n')
+            headers, _ = _headers(out)
+            status = int(code) if code.strip().isdigit() else 0
+            if status == 200:
+                return 200, headers, b''
+            body = b''
+            try:
+                with open(dest, 'rb') as f:
+                    body = f.read(512 if status == 202 else 64)
+            except OSError:
+                pass
+            if status == 202:
+                try:
+                    pinfo = _json.loads(body.decode('utf-8', 'replace'))
+                    st = str(pinfo.get('status') or '')
+                    pos = int(pinfo.get('position') or 0)
+                    if on_status:
+                        if st == 'queued' and pos > 1:
+                            on_status("waiting in Vice Custom queue (#%d)" % pos)
+                        elif st in ('claimed', 'running'):
+                            on_status("running on Vice Custom PS5")
+                except Exception:
+                    pass
+                poll_sec = min(2.5, poll_sec + 0.2)
+                continue
+            return status, headers, body
+        return 504, {}, b'timeout'
 
 
 def _headers(out):

@@ -743,16 +743,170 @@ if ($endpoint === 'keys') {
     exit;
 }
 
-// ---- 3. POST /relay/crypt (decrypt / encrypt / resign save images)
+// ---- 3. POST /relay/crypt (sync or async submit) & GET /relay/crypt?job=<id> (async poll)
 if ($endpoint === 'crypt') {
-    if ($method !== 'POST') {
-        vc_relay_text(405, 'method_not_allowed');
-    }
     if (!$cfg['enabled']) {
         vc_relay_text(503, 'off');
     }
     if (vc_relay_header('X-VC-Client') !== 'vice-custom' || vc_relay_header('X-VC-Protocol') !== VC_WORKER_PROTOCOL) {
         vc_relay_text(403, 'vice_custom_required');
+    }
+
+    // Async poll endpoint: GET /relay/crypt?job=<24-hex> with X-VC-Poll-Token: <32-hex>
+    if ($method === 'GET') {
+        $jobId = trim((string)($_GET['job'] ?? ''));
+        $pollToken = trim(vc_relay_header('X-VC-Poll-Token'));
+        if (!preg_match('/^[a-f0-9]{16,40}$/', $jobId) || !preg_match('/^[a-f0-9]{32}$/', $pollToken)) {
+            vc_relay_text(400, 'bad_request');
+        }
+        $meta = vc_worker_read_meta($jobId);
+        if (!is_array($meta)) {
+            vc_relay_text(404, 'job_not_found');
+        }
+        $expectedToken = (string)($meta['poll_token'] ?? '');
+        if ($expectedToken === '' || !hash_equals($expectedToken, $pollToken)) {
+            vc_relay_text(403, 'forbidden');
+        }
+        $op = strtolower((string)($meta['operation'] ?? ''));
+        $st = strtolower((string)($meta['status'] ?? ''));
+        $VC_RELAY_METRIC['op'] = $op;
+        $VC_RELAY_METRIC['bytes'] = (int)($meta['client_bytes'] ?? 0);
+        $VC_RELAY_METRIC['ver'] = (string)($meta['client_ver'] ?? '');
+        if (isset($meta['started_at']) && is_numeric($meta['started_at'])) {
+            $VC_RELAY_METRIC['start'] = (float)$meta['started_at'];
+        }
+        if (in_array($st, ['queued', 'claimed', 'running'], true)) {
+            $pos = ($st === 'queued') ? vc_worker_queue_position($jobId, (string)($meta['platform'] ?? 'ps5')) : 0;
+            vc_relay_clear_buffers();
+            http_response_code(202);
+            header('Date: ' . gmdate('D, d M Y H:i:s') . ' GMT');
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode([
+                'job_id' => $jobId,
+                'status' => $st,
+                'position' => $pos,
+                'poll_ms' => 1500,
+            ], JSON_UNESCAPED_SLASHES);
+            exit;
+        }
+        if ($st === 'failed') {
+            $vcErr = (string)($meta['error'] ?? '');
+            vc_worker_cleanup_job($jobId);
+            vc_relay_log_err('vc_worker_crypt_fallback', ['op' => $op, 'status' => 'failed', 'err' => $vcErr, 'async' => true]);
+            $asavKeys = vc_asav_load_keys();
+            if ($asavKeys !== null && preg_match('/copy files into pfs|out of space|missing or truncated/i', $vcErr)) {
+                vc_relay_text(422, 'pfs_full');
+            }
+            vc_relay_text(503, 'unavailable');
+        }
+        if ($st === 'done') {
+            $dir = vc_worker_job_dir($jobId);
+            $resultPath = $dir ? ($dir . DIRECTORY_SEPARATOR . 'result.bin') : '';
+            if ($resultPath === '' || !is_file($resultPath) || filesize($resultPath) <= 0) {
+                vc_worker_cleanup_job($jobId);
+                vc_relay_text(503, 'unavailable');
+            }
+            if (!is_dir(VC_RELAY_TMP_DIR)) {
+                @mkdir(VC_RELAY_TMP_DIR, 0755, true);
+            }
+            $tmpFiles = [];
+            register_shutdown_function(static function () use (&$tmpFiles): void {
+                foreach ($tmpFiles as $f) {
+                    if (is_string($f) && $f !== '' && is_file($f)) {
+                        @unlink($f);
+                    }
+                }
+            });
+            $reqId = bin2hex(random_bytes(8));
+            $resZipPath = VC_RELAY_TMP_DIR . DIRECTORY_SEPARATOR . 'res_' . $reqId . '.zip';
+            $tmpFiles[] = $resZipPath;
+            $copied = @copy($resultPath, $resZipPath);
+            vc_worker_cleanup_job($jobId);
+            if ($copied && is_file($resZipPath)) {
+                $VC_RELAY_METRIC['pool'] = trim((string)($meta['worker_ip'] ?? '')) ?: trim((string)($meta['worker_node'] ?? '')) ?: 'vice-worker';
+                $asavKeys = vc_asav_load_keys();
+                if ($op === 'decrypt') {
+                    if ($asavKeys !== null) {
+                        vc_asav_decode_zip_inplace($resZipPath, $asavKeys);
+                    }
+                    $dlSize = (int)filesize($resZipPath);
+                    $fh = @fopen($resZipPath, 'rb');
+                    $magic = $fh ? fread($fh, 2) : '';
+                    if ($fh) @fclose($fh);
+                    if ($magic === 'PK' && $dlSize >= 22) {
+                        vc_relay_record_metric(200, 'ok');
+                        vc_relay_clear_buffers();
+                        http_response_code(200);
+                        header('Date: ' . gmdate('D, d M Y H:i:s') . ' GMT');
+                        header('X-VC-Backend: vice-worker');
+                        header('Content-Type: application/zip');
+                        header('Content-Length: ' . $dlSize);
+                        readfile($resZipPath);
+                        exit;
+                    }
+                } else {
+                    $zip = new ZipArchive();
+                    if ($zip->open($resZipPath) === true) {
+                        $entryIndex = null;
+                        $fileCount = 0;
+                        for ($i = 0; $i < $zip->numFiles; $i++) {
+                            $stInfo = $zip->statIndex($i);
+                            $en = is_array($stInfo) ? (string)($stInfo['name'] ?? '') : '';
+                            if ($en !== '' && !str_ends_with($en, '/')) {
+                                $fileCount++;
+                                $entryIndex = $i;
+                            }
+                        }
+                        if ($fileCount === 1 && $entryIndex !== null) {
+                            $outBinPath = VC_RELAY_TMP_DIR . DIRECTORY_SEPARATOR . 'out_' . $reqId . '.bin';
+                            $tmpFiles[] = $outBinPath;
+                            $zStream = $zip->getStream($zip->getNameIndex($entryIndex));
+                            $outDst = @fopen($outBinPath, 'wb');
+                            $outBytes = 0;
+                            if ($zStream && $outDst) {
+                                while (!feof($zStream)) {
+                                    $chunk = fread($zStream, 262144);
+                                    if ($chunk === false) break;
+                                    $len = strlen($chunk);
+                                    if ($len > 0) {
+                                        $outBytes += $len;
+                                        fwrite($outDst, $chunk);
+                                    }
+                                }
+                            }
+                            if (is_resource($zStream)) @fclose($zStream);
+                            if (is_resource($outDst)) @fclose($outDst);
+                            $zip->close();
+                            @unlink($resZipPath);
+                            if ($outBytes >= 0x1000) {
+                                $fh = @fopen($outBinPath, 'rb');
+                                $head = $fh ? fread($fh, 2) : '';
+                                if ($fh) @fclose($fh);
+                                if ($head !== 'PK') {
+                                    vc_relay_record_metric(200, 'ok');
+                                    vc_relay_clear_buffers();
+                                    http_response_code(200);
+                                    header('Date: ' . gmdate('D, d M Y H:i:s') . ' GMT');
+                                    header('X-VC-Backend: vice-worker');
+                                    header('Content-Type: application/octet-stream');
+                                    header('Content-Length: ' . $outBytes);
+                                    readfile($outBinPath);
+                                    exit;
+                                }
+                            }
+                        } else {
+                            $zip->close();
+                        }
+                    }
+                }
+            }
+            vc_relay_text(503, 'unavailable');
+        }
+        vc_relay_text(503, 'unavailable');
+    }
+
+    if ($method !== 'POST') {
+        vc_relay_text(405, 'method_not_allowed');
     }
     if (!class_exists('CURLFile') || !class_exists('ZipArchive')) {
         vc_relay_text(503, 'unavailable');
@@ -868,17 +1022,34 @@ if ($endpoint === 'crypt') {
         vc_relay_text(429, 'rate_limited', ['Retry-After' => (string)min(60, max(5, $rl['retry_after']))]);
     }
 
-    // Primary: atomically acquire a Vice Custom PS5 worker slot when online.
-    // If all online PS5 workers are already busy, immediately return 503 busy so the client redirects straight to GarlicSaves.
-    if (vc_worker_is_online('ps5', 30)) {
-        $vcSlotFp = vc_worker_try_acquire_slot('ps5', 30);
-        if ($vcSlotFp === null) {
-            if (count($cfg['pool']) === 0 || !function_exists('curl_init')) {
-                vc_relay_text(503, 'busy', ['Retry-After' => '5']);
+    // Primary: route to Vice Custom PS5 worker when online.
+    // Async clients (X-VC-Async: 1) enqueue and return 202 Accepted immediately with zero held PHP workers.
+    // Legacy sync clients hold a slot and wait up to 78s.
+    $wantAsync = (vc_relay_header('X-VC-Async') === '1');
+    $vcOnline = vc_worker_is_online('ps5', 30);
+    $vcCanRun = false;
+    if ($vcOnline) {
+        if ($wantAsync) {
+            $usage = vc_worker_slot_usage('ps5', 30);
+            if ($usage['busy']) {
+                if (count($cfg['pool']) === 0 || !function_exists('curl_init')) {
+                    vc_relay_text(503, 'busy', ['Retry-After' => '5']);
+                }
+            } else {
+                $vcCanRun = true;
+            }
+        } else {
+            $vcSlotFp = vc_worker_try_acquire_slot('ps5', 30);
+            if ($vcSlotFp === null) {
+                if (count($cfg['pool']) === 0 || !function_exists('curl_init')) {
+                    vc_relay_text(503, 'busy', ['Retry-After' => '5']);
+                }
+            } else {
+                $vcCanRun = true;
             }
         }
     }
-    if ($vcSlotFp !== null) {
+    if ($vcCanRun) {
         $asavKeys = vc_asav_load_keys();
         $vcInZip = VC_RELAY_TMP_DIR . DIRECTORY_SEPARATOR . 'vc_in_' . $reqId . '.zip';
         $tmpFiles[] = $vcInZip;
@@ -913,10 +1084,37 @@ if ($endpoint === 'crypt') {
             $vcParams = ['account_id' => $account];
         }
         if ($packed) {
-            $vcJobId = vc_worker_enqueue_job('ps5', $op, $vcParams, $vcInZip);
-            @unlink($vcInZip);
-            if ($vcJobId !== null) {
-                $vcRes = vc_worker_wait_job($vcJobId, 78.0);
+            if ($wantAsync) {
+                $pollToken = bin2hex(random_bytes(16));
+                $vcJobId = vc_worker_enqueue_job('ps5', $op, $vcParams, $vcInZip, [
+                    'poll_token' => $pollToken,
+                    'client_bytes' => $totalBytes,
+                    'client_ver' => (string)$VC_RELAY_METRIC['ver'],
+                    'started_at' => (float)$VC_RELAY_METRIC['start'],
+                ]);
+                @unlink($vcInZip);
+                @unlink($inPath);
+                if ($vcJobId !== null) {
+                    $pos = vc_worker_queue_position($vcJobId, 'ps5');
+                    vc_relay_clear_buffers();
+                    http_response_code(202);
+                    header('Date: ' . gmdate('D, d M Y H:i:s') . ' GMT');
+                    header('X-VC-Backend: vice-worker');
+                    header('Content-Type: application/json; charset=utf-8');
+                    echo json_encode([
+                        'job_id' => $vcJobId,
+                        'poll_token' => $pollToken,
+                        'status' => 'queued',
+                        'position' => $pos,
+                        'poll_ms' => 1500,
+                    ], JSON_UNESCAPED_SLASHES);
+                    exit;
+                }
+            } else {
+                $vcJobId = vc_worker_enqueue_job('ps5', $op, $vcParams, $vcInZip);
+                @unlink($vcInZip);
+                if ($vcJobId !== null) {
+                    $vcRes = vc_worker_wait_job($vcJobId, 78.0);
                 if ($vcRes['ok'] && is_file($vcRes['result_path'])) {
                     $resZipPath = VC_RELAY_TMP_DIR . DIRECTORY_SEPARATOR . 'res_' . $reqId . '.zip';
                     $tmpFiles[] = $resZipPath;
@@ -1010,6 +1208,7 @@ if ($endpoint === 'crypt') {
                         vc_relay_text(422, 'pfs_full');
                     }
                 }
+            }
             }
         }
         vc_worker_release_slot($vcSlotFp);

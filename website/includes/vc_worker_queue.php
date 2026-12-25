@@ -19,7 +19,7 @@ const VC_WORKER_HB_FILE   = VC_CACHE_DIR . DIRECTORY_SEPARATOR . 'vc_worker_hear
 const VC_WORKER_LOCK_FILE = VC_CACHE_DIR . DIRECTORY_SEPARATOR . 'vc_worker_queue.lock';
 const VC_WORKER_JOB_TTL        = 600; // auto-prune abandoned jobs after 10 minutes
 const VC_WORKER_MAX_SIZE       = 64 * 1024 * 1024;
-const VC_WORKER_QUEUE_PER_NODE = 4;   // 1 running + up to 3 waiting in FIFO queue per online worker
+const VC_WORKER_QUEUE_PER_NODE = 6;   // 1 running + up to 5 waiting in FIFO queue per online worker
 
 function vc_worker_configured_keys(): array
 {
@@ -234,6 +234,54 @@ function vc_worker_release_slot(&$fp): void
 }
 
 /**
+ * Count active (queued/claimed/running) save jobs for a platform on disk.
+ * Covers async-polled jobs that do not hold a PHP flock while waiting.
+ */
+function vc_worker_count_active_jobs(string $platform = 'ps5', int $maxAgeSec = 300): int
+{
+    if (!is_dir(VC_WORKER_QUEUE_DIR)) {
+        return 0;
+    }
+    $platform = ($platform === 'ps4') ? 'ps4' : 'ps5';
+    $now = time();
+    $count = 0;
+    $entries = @scandir(VC_WORKER_QUEUE_DIR);
+    if (!is_array($entries)) {
+        return 0;
+    }
+    foreach ($entries as $d) {
+        if ($d === '.' || $d === '..') {
+            continue;
+        }
+        $metaPath = VC_WORKER_QUEUE_DIR . DIRECTORY_SEPARATOR . $d . DIRECTORY_SEPARATOR . 'meta.json';
+        if (!is_file($metaPath)) {
+            continue;
+        }
+        $raw = @file_get_contents($metaPath);
+        $meta = is_string($raw) ? json_decode($raw, true) : null;
+        if (!is_array($meta)) {
+            continue;
+        }
+        if (($meta['platform'] ?? 'ps5') !== $platform) {
+            continue;
+        }
+        if (($meta['operation'] ?? '') === 'ppr_derive') {
+            continue;
+        }
+        $st = strtolower((string)($meta['status'] ?? ''));
+        if (!in_array($st, ['queued', 'claimed', 'running'], true)) {
+            continue;
+        }
+        $upd = (int)($meta['updated_at'] ?? ($meta['created_at'] ?? 0));
+        if ($upd > 0 && ($now - $upd) > $maxAgeSec) {
+            continue;
+        }
+        $count++;
+    }
+    return $count;
+}
+
+/**
  * Count how many worker queue slots are currently held without blocking.
  * Returns ['active' => int, 'capacity' => int, 'workers' => int, 'busy' => bool].
  */
@@ -244,7 +292,7 @@ function vc_worker_slot_usage(string $platform = 'ps5', int $maxAgeSec = 30): ar
     $nodes = vc_worker_online_nodes($platform, $maxAgeSec);
     $workers = max(1, count($nodes));
     $cap = $workers * VC_WORKER_QUEUE_PER_NODE;
-    $active = 0;
+    $lockActive = 0;
     for ($i = 0; $i < $cap; $i++) {
         $lockPath = VC_WORKER_QUEUE_DIR . DIRECTORY_SEPARATOR . $platform . '_crypt_' . $i . '.lock';
         if (!is_file($lockPath)) {
@@ -259,10 +307,63 @@ function vc_worker_slot_usage(string $platform = 'ps5', int $maxAgeSec = 30): ar
             @fclose($fp);
         } else {
             @fclose($fp);
-            $active++;
+            $lockActive++;
         }
     }
+    $jobActive = vc_worker_count_active_jobs($platform);
+    $active = max($lockActive, $jobActive);
     return ['active' => $active, 'capacity' => $cap, 'workers' => $workers, 'busy' => ($active >= $cap)];
+}
+
+function vc_worker_read_meta(string $jobId): ?array
+{
+    $dir = vc_worker_job_dir($jobId);
+    if ($dir === null) {
+        return null;
+    }
+    $metaPath = $dir . DIRECTORY_SEPARATOR . 'meta.json';
+    if (!is_file($metaPath)) {
+        return null;
+    }
+    $raw = @file_get_contents($metaPath);
+    $meta = is_string($raw) ? json_decode($raw, true) : null;
+    return is_array($meta) ? $meta : null;
+}
+
+function vc_worker_queue_position(string $jobId, string $platform = 'ps5'): int
+{
+    if (!is_dir(VC_WORKER_QUEUE_DIR)) {
+        return 0;
+    }
+    $platform = ($platform === 'ps4') ? 'ps4' : 'ps5';
+    $targetMeta = vc_worker_read_meta($jobId);
+    if (!is_array($targetMeta) || strtolower((string)($targetMeta['status'] ?? '')) !== 'queued') {
+        return 0;
+    }
+    $targetCreated = (int)($targetMeta['created_at'] ?? 0);
+    $ahead = 0;
+    $entries = @scandir(VC_WORKER_QUEUE_DIR);
+    if (!is_array($entries)) {
+        return 1;
+    }
+    foreach ($entries as $d) {
+        if ($d === '.' || $d === '..' || $d === $jobId) {
+            continue;
+        }
+        $metaPath = VC_WORKER_QUEUE_DIR . DIRECTORY_SEPARATOR . $d . DIRECTORY_SEPARATOR . 'meta.json';
+        if (!is_file($metaPath)) {
+            continue;
+        }
+        $raw = @file_get_contents($metaPath);
+        $m = is_string($raw) ? json_decode($raw, true) : null;
+        if (!is_array($m) || ($m['platform'] ?? 'ps5') !== $platform) {
+            continue;
+        }
+        if (strtolower((string)($m['status'] ?? '')) === 'queued' && (int)($m['created_at'] ?? 0) <= $targetCreated) {
+            $ahead++;
+        }
+    }
+    return $ahead + 1;
 }
 
 function vc_worker_job_dir(string $jobId): ?string
@@ -380,7 +481,7 @@ function vc_worker_repack_stored_zip(string $srcZip, string $destZip): bool
     return is_file($destZip);
 }
 
-function vc_worker_enqueue_job(string $platform, string $operation, array $params, ?string $inputZipPath = null): ?string
+function vc_worker_enqueue_job(string $platform, string $operation, array $params, ?string $inputZipPath = null, array $extraMeta = []): ?string
 {
     vc_worker_ensure_dirs();
     vc_worker_prune_expired();
@@ -399,7 +500,7 @@ function vc_worker_enqueue_job(string $platform, string $operation, array $param
         }
     }
 
-    $meta = [
+    $meta = array_merge([
         'id' => $jobId,
         'platform' => ($platform === 'ps4') ? 'ps4' : 'ps5',
         'operation' => $operation,
@@ -408,7 +509,7 @@ function vc_worker_enqueue_job(string $platform, string $operation, array $param
         'error' => '',
         'created_at' => time(),
         'updated_at' => time(),
-    ];
+    ], $extraMeta);
     $metaPath = $dir . DIRECTORY_SEPARATOR . 'meta.json';
     if (@file_put_contents($metaPath, json_encode($meta, JSON_UNESCAPED_SLASHES), LOCK_EX) === false) {
         vc_worker_rmdir_recursive($dir);
