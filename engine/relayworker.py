@@ -299,6 +299,7 @@ class RelayCrypto:
             return None
         return {
             'state': d['crypt'],
+            'worker_online': bool(d['worker_online']) if isinstance(d.get('worker_online'), bool) else (d['crypt'] not in ('down', 'off')),
             'active': max(0, int(d.get('active', 0))) if isinstance(d.get('active'), int) else 0,
             'capacity': max(1, int(d.get('capacity', 18))) if isinstance(d.get('capacity'), int) else 18,
         }

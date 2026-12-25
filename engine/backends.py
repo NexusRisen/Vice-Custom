@@ -12,6 +12,7 @@ whenever the active backend is down, rate-limited (HTTP 429), overloaded (5xx), 
 Secrets (worker/API keys) stay strictly in config.json (mode 0600) and are NEVER returned to the browser UI.
 """
 import ipaddress
+import json
 import os
 import re
 import shutil
@@ -690,9 +691,75 @@ def build_runtime(cfg, garlic_client, codec_keys=None, proxy='', notify=None, au
     }
 
 
+_VC_LIVE_LOCK = threading.Lock()
+_VC_LIVE_CACHE = {'url': '', 'ts': 0.0, 'busy': False, 'state': None, 'workerOnline': None, 'active': 0, 'capacity': 0}
+_VC_LIVE_TTL = 15.0
+
+
+def _vc_status_url(crypt_url):
+    u = (crypt_url or relayworker.CRYPT_URL or '').rstrip('/')
+    if not u:
+        return ''
+    base = u[:-len('/crypt')] if u.endswith('/crypt') else u.rsplit('/', 1)[0]
+    return base + '/status'
+
+
+def _vc_live_probe(status_url):
+    """Background HTTP GET /relay/status (non-blocking for /api/state; 4s timeout)."""
+    res = None
+    try:
+        cmd = [_curl_path(), '-q', '-sS', '-m', '4', '--connect-timeout', '3',
+               '-H', 'Accept: application/json', '-o', '-', '-w', r'\n%{http_code}', status_url]
+        r = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, timeout=6,
+                           creationflags=relayworker.NOWIN, env=garlic.curl_env())
+        out, _, code = r.stdout.rpartition(b'\n')
+        if r.returncode == 0 and code.strip() == b'200':
+            d = json.loads(out[:4096])
+            if isinstance(d, dict) and d.get('crypt') in relayworker.STATES:
+                st = d['crypt']
+                wo = bool(d['worker_online']) if isinstance(d.get('worker_online'), bool) else (st not in ('down', 'off'))
+                res = {
+                    'state': st,
+                    'workerOnline': wo,
+                    'active': max(0, int(d.get('active', 0))) if isinstance(d.get('active'), int) else 0,
+                    'capacity': max(1, int(d.get('capacity', 1))) if isinstance(d.get('capacity'), int) else 1,
+                }
+    except Exception:
+        pass
+    with _VC_LIVE_LOCK:
+        _VC_LIVE_CACHE['busy'] = False
+        _VC_LIVE_CACHE['ts'] = time.monotonic()
+        if res is not None:
+            _VC_LIVE_CACHE.update(res)
+
+
+def _vc_live_status(enabled, crypt_url):
+    """Return cached live Vice Custom Server status and refresh in background every 15s."""
+    if not enabled:
+        return {'liveState': 'off', 'workerOnline': False, 'active': 0, 'capacity': 0}
+    surl = _vc_status_url(crypt_url)
+    if not surl:
+        return {'liveState': 'unknown', 'workerOnline': None, 'active': 0, 'capacity': 0}
+    now = time.monotonic()
+    with _VC_LIVE_LOCK:
+        if _VC_LIVE_CACHE['url'] != surl:
+            _VC_LIVE_CACHE.update({'url': surl, 'ts': 0.0, 'state': None, 'workerOnline': None, 'active': 0, 'capacity': 0})
+        need = (now - _VC_LIVE_CACHE['ts']) >= _VC_LIVE_TTL and not _VC_LIVE_CACHE['busy']
+        if need:
+            _VC_LIVE_CACHE['busy'] = True
+            threading.Thread(target=_vc_live_probe, args=(surl,), name='vc-relay-status', daemon=True).start()
+        return {
+            'liveState': _VC_LIVE_CACHE['state'],
+            'workerOnline': _VC_LIVE_CACHE['workerOnline'],
+            'active': _VC_LIVE_CACHE['active'],
+            'capacity': _VC_LIVE_CACHE['capacity'],
+        }
+
+
 def public_state(runtime, signin=None):
     """Sanitized backend status & config for GET /api/state and GET /api/backend/settings (zero secrets)."""
     bcfg = runtime['cfg']
+    vc_live = _vc_live_status(bcfg['vicecustom']['enabled'], bcfg['vicecustom']['cryptUrl'])
     return {
         'primary': bcfg['primary'],
         'hasCodecKeys': runtime['has_codec_keys'],
@@ -703,6 +770,10 @@ def public_state(runtime, signin=None):
             'enabled': bcfg['vicecustom']['enabled'],
             'keysUrl': bcfg['vicecustom']['keysUrl'],
             'cryptUrl': bcfg['vicecustom']['cryptUrl'],
+            'liveState': vc_live['liveState'],
+            'workerOnline': vc_live['workerOnline'],
+            'active': vc_live['active'],
+            'capacity': vc_live['capacity'],
         },
         'velocity': {
             'enabled': bcfg['velocity']['enabled'],
