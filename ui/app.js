@@ -3146,21 +3146,37 @@
     const g = S.state?.garlic || {};
     const be = S.state?.backends;
     if (be?.primary === 'vicecustom' && be?.vicecustom?.enabled) {
-      return `<section class="vc-gq-card vc-gq--ready" aria-label="Vice Custom Server status">
+      const vc = be.vicecustom || {};
+      const st = vc.liveState;
+      const offline = vc.workerOnline === false || st === 'down' || st === 'off';
+      const busy = !offline && st === 'busy';
+      const cardCls = offline ? 'vc-gq--closed' : busy ? 'vc-gq--busy' : 'vc-gq--ready';
+      const dotCls = offline ? 'err' : busy ? 'wait' : 'ok';
+      const badgeCls = offline ? 'vc-gq-badge--closed' : busy ? 'vc-gq-badge--busy' : 'vc-gq-badge--ready';
+      const badgeTxt = offline ? 'Offline · GarlicSaves Active' : busy ? 'Busy · Auto-Failover' : 'Active Primary';
+      const keysVal = offline ? 'Via Backup' : 'Ready';
+      const cryptoVal = offline ? 'Offline' : busy ? 'Busy' : 'Ready';
+      const cryptoSub = offline ? 'Routing straight to GarlicSaves' : busy ? 'Redirecting new jobs to GarlicSaves' : 'Decrypt · Encrypt · Resign';
+      const verdict = offline
+        ? 'Vice Custom PS5 worker is currently offline. Save jobs automatically skip Vice Custom and route straight to GarlicSaves until it comes back online.'
+        : busy
+        ? 'Vice Custom PS5 worker is currently handling a save job. New requests automatically redirect to GarlicSaves so nobody waits in line.'
+        : 'Using Vice Custom Server as your primary backend (powered by Vice Custom workers). If Vice Custom workers are offline or busy, GarlicSaves steps in automatically as backup.';
+      return `<section class="vc-gq-card ${cardCls}" aria-label="Vice Custom Server status">
       <div class="vc-gq-head">
         <div class="vc-gq-title">
-          <span class="dot ok"></span>
+          <span class="dot ${dotCls}"></span>
           <strong>Vice Custom Server <code>vice-worker-v1</code></strong>
-          <span class="vc-gq-badge vc-gq-badge--ready">Active Primary</span>
+          <span class="vc-gq-badge ${badgeCls}">${badgeTxt}</span>
         </div>
       </div>
       <div class="vc-gq-grid">
-        <div class="vc-gq-stat"><span class="vc-gq-k">Primary Backend</span><strong class="vc-gq-v" data-no-i18n>Vice Custom Workers</strong><span class="vc-gq-m">No GarlicSaves sign-in required</span></div>
-        <div class="vc-gq-stat"><span class="vc-gq-k">Auto Backup</span><strong class="vc-gq-v" data-no-i18n>GarlicSaves</strong><span class="vc-gq-m">Fails over automatically if offline/busy</span></div>
-        <div class="vc-gq-stat"><span class="vc-gq-k">Transfer Keys</span><strong class="vc-gq-v" data-no-i18n>Ready</strong><span class="vc-gq-m">ppr_derive via vicecustom.net</span></div>
-        <div class="vc-gq-stat"><span class="vc-gq-k">Save Crypto</span><strong class="vc-gq-v" data-no-i18n>Ready</strong><span class="vc-gq-m">Decrypt · Encrypt · Resign</span></div>
+        <div class="vc-gq-stat"><span class="vc-gq-k">Primary Backend</span><strong class="vc-gq-v" data-no-i18n>Vice Custom Workers</strong><span class="vc-gq-m">${offline ? 'Currently offline' : busy ? 'Currently busy (1/1 slot)' : 'No GarlicSaves sign-in required'}</span></div>
+        <div class="vc-gq-stat"><span class="vc-gq-k">Auto Backup</span><strong class="vc-gq-v" data-no-i18n>GarlicSaves</strong><span class="vc-gq-m">${offline || busy ? 'Active right now' : 'Fails over automatically if offline/busy'}</span></div>
+        <div class="vc-gq-stat"><span class="vc-gq-k">Transfer Keys</span><strong class="vc-gq-v" data-no-i18n>${keysVal}</strong><span class="vc-gq-m">ppr_derive via vicecustom.net</span></div>
+        <div class="vc-gq-stat"><span class="vc-gq-k">Save Crypto</span><strong class="vc-gq-v" data-no-i18n>${cryptoVal}</strong><span class="vc-gq-m">${cryptoSub}</span></div>
       </div>
-      <p class="vc-gq-verdict">Using Vice Custom Server as your primary backend (powered by Vice Custom workers). If Vice Custom workers are offline or busy, GarlicSaves steps in automatically as backup.</p>
+      <p class="vc-gq-verdict">${verdict}</p>
     </section>`;
     }
     const hasAlt = (be?.chain || []).some(c => c.ready && c.id !== 'garlic');
