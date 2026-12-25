@@ -509,10 +509,12 @@ if ($endpoint === 'status') {
         vc_relay_json(200, ['crypt' => 'off', 'active' => 0, 'active_saves' => 0, 'active_keys' => 0, 'capacity' => $cfg['max_concurrent'], 'service' => 'Vice Custom relay', 'ts' => time()]);
     }
     $live = vc_relay_live_snapshot();
-    $vcWorkerOnline = vc_worker_is_online('ps5');
+    $vcWorkerOnline = vc_worker_is_online('ps5', 30);
     $state = $live['state'];
     if ($vcWorkerOnline && ($state === 'off' || $state === 'down')) {
         $state = 'idle';
+    } elseif (!$vcWorkerOnline) {
+        $state = 'down';
     }
     vc_relay_json(200, [
         'crypt' => $state,
@@ -844,7 +846,7 @@ if ($endpoint === 'crypt') {
     }
 
     // Primary: dispatch save job to Vice Custom's own PS5 worker when online; fall back to GarlicSaves backup pool if offline/failed.
-    if (vc_worker_is_online('ps5')) {
+    if (vc_worker_is_online('ps5', 30)) {
         $vcInZip = VC_RELAY_TMP_DIR . DIRECTORY_SEPARATOR . 'vc_in_' . $reqId . '.zip';
         $tmpFiles[] = $vcInZip;
         $packed = false;

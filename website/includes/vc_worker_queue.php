@@ -168,7 +168,7 @@ function vc_worker_online_nodes(string $platform = 'ps5', int $maxAgeSec = 90): 
     return $out;
 }
 
-function vc_worker_is_online(string $platform = 'ps5', int $maxAgeSec = 90): bool
+function vc_worker_is_online(string $platform = 'ps5', int $maxAgeSec = 30): bool
 {
     if (!is_file(VC_WORKER_HB_FILE)) {
         return false;
