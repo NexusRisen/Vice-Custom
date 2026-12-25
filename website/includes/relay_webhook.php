@@ -373,6 +373,10 @@ function vc_relay_webhook_send_test(): array
  */
 function vc_relay_webhook_maybe_notify(array $entry): void
 {
+    $op = strtolower((string)($entry['op'] ?? ''));
+    if (!in_array($op, ['encrypt', 'decrypt', 'resign'], true)) {
+        return;
+    }
     $cfg = vc_relay_webhook_read_cfg();
     if (!$cfg['auto_send'] || vc_relay_webhook_url() === '') {
         return;
