@@ -224,10 +224,10 @@ function vc_admin_set_cookie(string $val, int $exp): void
 {
     setcookie(VC_ADMIN_COOKIE, $val, [
         'expires' => $exp,
-        'path' => '/admin',
+        'path' => '/',
         'secure' => true,
         'httponly' => true,
-        'samesite' => 'Strict',
+        'samesite' => 'Lax',
     ]);
 }
 
@@ -235,7 +235,7 @@ function vc_admin_set_state_cookie(string $val, int $exp): void
 {
     setcookie(VC_ADMIN_STATE_COOKIE, $val, [
         'expires' => $exp,
-        'path' => '/admin',
+        'path' => '/',
         'secure' => true,
         'httponly' => true,
         'samesite' => 'Lax',
@@ -290,7 +290,8 @@ if ($method === 'GET' && isset($_GET['error']) && !isset($_GET['json']) && !isse
         );
         $accessToken = (string)($tokRes['json']['access_token'] ?? '');
         if (!$tokRes['ok'] || $accessToken === '') {
-            $loginError = 'Could not verify Discord login (check Redirect URI: https://vicecustom.net/admin).';
+            $dErr = (string)($tokRes['json']['error_description'] ?? $tokRes['json']['error'] ?? ('HTTP ' . $tokRes['status']));
+            $loginError = 'Discord token error: ' . $dErr . ' (make sure https://vicecustom.net/admin is in OAuth2 Redirects).';
         } else {
             $authHdr = ['Authorization: Bearer ' . $accessToken];
             $meRes = vc_admin_discord_http('GET', 'https://discord.com/api/v10/users/@me', $authHdr);
@@ -445,18 +446,7 @@ if ($method === 'POST') {
             exit;
         }
     }
-    if (!vc_admin_login_rl()) {
-        $loginError = 'Too many login attempts. Please wait 5 minutes.';
-    } else {
-        $pass = trim((string)($_POST['passcode'] ?? ''));
-        if ($pass !== '' && hash_equals($adminSecret, $pass)) {
-            $exp = time() + VC_ADMIN_TTL;
-            vc_admin_set_cookie(vc_admin_cookie_token($exp, $adminSecret), $exp);
-            header('Location: /admin');
-            exit;
-        }
-        $loginError = 'Invalid admin passcode.';
-    }
+    $loginError = 'Please sign in with Discord.';
 }
 
 $adminSession = vc_admin_session($adminSecret);
@@ -824,20 +814,8 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
         Sign in with Discord
       </a>
       <div class="login-sub">Restricted to authorized Vice Customs Discord admins</div>
-      <details class="login-alt"<?= (isset($_POST['passcode']) ? ' open' : '') ?>>
-        <summary>Or sign in with admin passcode</summary>
-        <form method="post" action="/admin">
-          <input type="hidden" name="action" value="login">
-          <input type="password" name="passcode" placeholder="Admin passcode" autocomplete="current-password" required>
-          <button type="submit" class="btn-primary" style="width:100%;padding:11px 14px;font-size:14px">Unlock Mission Control</button>
-        </form>
-      </details>
     <?php else: ?>
-      <form method="post" action="/admin">
-        <input type="hidden" name="action" value="login">
-        <input type="password" name="passcode" placeholder="Admin passcode" autocomplete="current-password" autofocus required>
-        <button type="submit" class="btn-primary" style="width:100%;padding:11px 14px;font-size:14px">Unlock Mission Control</button>
-      </form>
+      <div class="err">Discord login is not configured on the server.</div>
     <?php endif; ?>
   </div>
 <?php else: ?>
