@@ -82,7 +82,7 @@ elif os.name == 'nt':
     GT_DIR = Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
 else:
     GT_DIR = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'garlic-transfer'
-VERSION = '1.1.99'
+VERSION = '2.0.0'
 PORT = int(os.environ.get('SAVEGARAGE_PORT', '7283'))          # 7283 spells SAVE on a phone keypad
 # The UI listens on this computer only unless SAVEGARAGE_HOST says otherwise. SAVEGARAGE_ALLOW lists the client
 # networks that may use the UI and API (default: this computer). The Host and Origin checks below also accept
@@ -1864,14 +1864,16 @@ def is_ps5_session():
 def completion_readers(b, parts=None):
     """(key, reader) for every part of the Completion tab. The checklist comes last: run in order with parts = the dict
     the results go into, it checks each line against the other parts' items (itemsAgree) without reading them again."""
-    import compendium, discovery, challenges, gyms, activities, checklist, tasks, gangs, robberies, fencing, activities2, hoops, vehicles_compendium, socialposts, storyfixes, sidemissions, hideoutwatches, heistprep, houserepairs, shopintros, rangerewards, encounters, missions
+    import compendium, discovery, challenges, gyms, activities, checklist, tasks, gangs, robberies, fencing, activities2, hoops, vehicles_compendium, socialposts, storyfixes, sidemissions, hideoutwatches, heistprep, houserepairs, shopintros, rangerewards, encounters, missions, racetrials, trackraces, stylescans
     import collectibles2 as collectibles
     readers = [('stunts', lambda: savedit.stunts(savedit.section(b, money.SEC_STAT))), ('compendium', lambda: compendium.read(b)),
                ('discovery', lambda: discovery.read(b)), ('challenges', lambda: challenges.read(b)), ('gyms', lambda: gyms.read(b)),
                ('activities', lambda: activities.read(b)), ('tasks', lambda: tasks.read(b)),
                ('gangs', lambda: gangs.read(b)), ('robberies', lambda: robberies.read(b)), ('fencing', lambda: fencing.read(b)),
-               ('activities2', lambda: activities2.read(b)), ('rangeRewards', lambda: rangerewards.read(b)), ('hoops', lambda: hoops.read(b)), ('vehicles', lambda: vehicles_compendium.read(b)),
-               ('collectibles', lambda: collectibles.read(b)), ('missedEvents', lambda: socialposts.read(b)), ('storyFixes', lambda: storyfixes.read(b)),
+               ('activities2', lambda: activities2.read(b)), ('raceTrials', lambda: racetrials.read(b)), ('trackRaces', lambda: trackraces.read(b)),
+               ('rangeRewards', lambda: rangerewards.read(b)), ('hoops', lambda: hoops.read(b)), ('vehicles', lambda: vehicles_compendium.read(b)),
+               ('collectibles', lambda: collectibles.read(b)), ('styleScans', lambda: stylescans.read(b)),
+               ('missedEvents', lambda: socialposts.read(b)), ('storyFixes', lambda: storyfixes.read(b)),
                ('hideoutWatches', lambda: hideoutwatches.read(b)), ('heistPrep', lambda: heistprep.read(b)),
                ('houseRepairs', lambda: houserepairs.read(b)), ('missions', lambda: missions.read(b)),
                ('shopIntros', lambda: shopintros.read(b)), ('encounters', lambda: encounters.read(b)),

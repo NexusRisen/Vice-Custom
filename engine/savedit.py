@@ -621,16 +621,17 @@ def apply(b, edits):
         log += elog
     comp = edits.get('completion') or {}
     if comp:
-        import compendium, discovery, challenges, gyms, activities, checklist, robberies, fencing, activities2, hoops, vehicles_compendium, socialposts, storyfixes, tasks, gangs, sidemissions, hideoutwatches, heistprep, shopintros, rangerewards, encounters
+        import compendium, discovery, challenges, gyms, activities, checklist, robberies, fencing, activities2, hoops, vehicles_compendium, socialposts, storyfixes, tasks, gangs, sidemissions, hideoutwatches, heistprep, shopintros, rangerewards, encounters, racetrials, trackraces, stylescans
         import collectibles2 as collectibles
         steps = [('compendium', compendium.apply), ('discovery', discovery.apply), ('challenges', challenges.apply),
                  ('cheats', challenges.apply_cheats), ('awards', challenges.apply_awards), ('gyms', gyms.apply),
                  ('activities', activities.apply), ('robberies', robberies.apply), ('fencing', fencing.apply),
-                 ('activities2', activities2.apply), ('rangeRewards', rangerewards.apply), ('hoops', hoops.apply), ('vehicles', vehicles_compendium.apply),
+                 ('activities2', activities2.apply), ('raceTrials', racetrials.apply), ('trackRaces', trackraces.apply),
+                 ('rangeRewards', rangerewards.apply), ('hoops', hoops.apply), ('vehicles', vehicles_compendium.apply),
                  # gangs before collectibles: a hideout the gang clear takes the watch of (issue #116) then reads
                  # taken there, so the hideout watch key repair leaves its key found, as the game pairs them
-                 ('gangs', gangs.apply), ('collectibles', collectibles.apply), ('tasks', tasks.apply),
-                 ('sidemissions', sidemissions.apply),
+                 ('gangs', gangs.apply), ('collectibles', collectibles.apply), ('styleScans', stylescans.apply),
+                 ('tasks', tasks.apply), ('sidemissions', sidemissions.apply),
                  ('missedEvents', socialposts.apply), ('storyFixes', storyfixes.apply),
                  ('hideoutWatches', hideoutwatches.apply), ('heistPrep', heistprep.apply),
                  ('shopIntros', shopintros.apply), ('encounters', encounters.apply)]
@@ -1026,7 +1027,7 @@ COMPLETION_PARTS = ('compendium', 'discovery', 'challenges', 'gyms', 'activities
 # garments out of the wardrobe and changes no 100% line either.
 # 'heistPrep' (heistprep.py, 1.55.0, experimental) adds cell towers rigged in Hidden Charges (issue #123) before The
 # Cartel Heist's finale; it changes no 100% line either.
-COMPLETION_KEYS = COMPLETION_PARTS + ('stuntDiscovery', 'cheats', 'missedEvents', 'awards', 'storyFixes', 'hideoutWatches', 'heistPrep', 'shopIntros', 'rangeRewards', 'encounters')
+COMPLETION_KEYS = COMPLETION_PARTS + ('stuntDiscovery', 'cheats', 'missedEvents', 'awards', 'storyFixes', 'hideoutWatches', 'heistPrep', 'shopIntros', 'rangeRewards', 'encounters', 'raceTrials', 'trackRaces', 'styleScans')
 # Discovery section categories for each stunt type (their found bits mirror numfound.<type> in every game save)
 STUNT_DISCOVERY = {'jumps': 0x07b59c95, 'base': 0xec841e35, 'bridges': 0x0f25b442, 'knife': 0xc8c1866f}
 STUNT_DISCOVERY_IDS = {'jumps': ('jumps',), 'base': ('base',), 'bridges': ('bridges', 'knife')}

@@ -860,7 +860,10 @@ def apply(b, edit):
         level = rel_level(value, rel['level'])
         # at the cap already (and not disabled): keep any story lock so the relationship does not decay (issue #640)
         full = not rel['disabled'] and rel['value'] >= rel['cap']
-        if not (full and rel['level'] == level):
+        # a finished save (the top level with a score that goes with it, and the lock) already shows 4/4: leave it alone
+        finished = (rel['locked'] and not rel['disabled'] and rel['level'] == REL_FORCE_LEVEL
+                    and rel['value'] >= REL_LEVELS[0][0])
+        if not finished and not (full and rel['level'] == level):
             lock = b'true' if rel['locked'] else b'false'
             targets = ((K_REL_LOCKED, lock, lock if full else b'false'),
                        (K_REL_OFF, b'true' if rel['disabled'] else b'false', b'false'),

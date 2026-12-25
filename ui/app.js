@@ -4058,13 +4058,16 @@
   // Completion picks as changes: one per part, the cheats up to two (unlocking them, using them before the ending), and
   // each missed event re-offered
   // the cell towers pick (heistprep.py, 1.55.0): one change
-  const hpCount = c => c?.heistPrep?.towers ? 1 : 0;
+  const hpCount = c => c?.heistPrep ? (c.heistPrep.towers ? 1 : 0) + (c.heistPrep.intel ? 1 : 0) + (c.heistPrep.crates ? 1 : 0) : 0;
   const encCount = c => (c?.encounters?.families || []).length;
   const rrCount = c => c?.rangeRewards?.give ? 1 : 0;
   const siCount = c => c?.shopIntros?.mark ? 1 : 0;
-  const compCount = (c, file) => partCount(c) + meCount(c) + sfCount(c) + hwCount(c) + hpCount(c) + encCount(c) + rrCount(c) + siCount(c) + (c?.awards ? 1 : 0) + cheatPick(c?.cheats, S.comp[file]?.cheats).filter(Boolean).length;
+  const rtCount = c => Object.keys(c?.raceTrials?.trials || {}).length;
+  const trCount = c => (c?.trackRaces?.tracks || []).length;
+  const ssCount = c => (c?.styleScans?.sets || []).length;
+  const compCount = (c, file) => partCount(c) + meCount(c) + sfCount(c) + hwCount(c) + hpCount(c) + encCount(c) + rrCount(c) + siCount(c) + rtCount(c) + trCount(c) + ssCount(c) + (c?.awards ? 1 : 0) + cheatPick(c?.cheats, S.comp[file]?.cheats).filter(Boolean).length;
   // what the checklist preview works with: the cheats, the missed events and the story fixes change no 100% line, so they're left out of it
-  const checklistPicks = c => Object.fromEntries(Object.entries(c || {}).filter(([k]) => k !== 'cheats' && k !== 'missedEvents' && k !== 'storyFixes' && k !== 'hideoutWatches' && k !== 'heistPrep' && k !== 'awards' && k !== 'encounters' && k !== 'rangeRewards' && k !== 'shopIntros'));
+  const checklistPicks = c => Object.fromEntries(Object.entries(c || {}).filter(([k]) => k !== 'cheats' && k !== 'missedEvents' && k !== 'storyFixes' && k !== 'hideoutWatches' && k !== 'heistPrep' && k !== 'awards' && k !== 'encounters' && k !== 'rangeRewards' && k !== 'shopIntros' && k !== 'raceTrials' && k !== 'trackRaces' && k !== 'styleScans'));
   // World edits: each key is one change, except a character's object ({meter, skills, profile, vest, armour}), where each counts,
   // levels/growth ({lucia: {...}, jason: {...}}), and charstate ({clearDirt, ..., lucia: {...}, jason: {...}}), where each counts
   // (1.55.0: phone contacts count one per contact put back or added; relationshipRaiseCap accompanies relationship)
@@ -18343,6 +18346,82 @@
           return cp3Fold('compEncounters', S.keep.compEncounters ?? (blocked > 0 || picked.size > 0), 'Street encounters re-offer', blocked ? `${blocked} blocked` : 'All active', `<div class="group"><p class="note">Clears the permanent cooldown on missed street encounters (such as the Key Lento VR guy or Dumpster Lawyer) so they can spawn again.</p>${rows}</div>`, picked.size > 0);
         })()}
         ${(() => {
+          const SS = C.styleScans;
+          if (!SS || SS.problem || !SS.sets?.length) return '';
+          const picked = new Set(d.styleScans?.sets || []);
+          const doneCnt = SS.sets.filter(x => x.done).length;
+          const groups = [
+            ['style', 'Hair, Beards & Make-Up'],
+            ['tattoo', 'Tattoo Magazines (17)'],
+            ['playlist', 'Playlist Posters'],
+          ].map(([kind, title]) => {
+            const rows = SS.sets.filter(x => x.kind === kind);
+            if (!rows.length) return '';
+            const items = rows.map(x => {
+              const on = picked.has(x.id);
+              const badge = x.done ? '<span class="vc-home-badge is-ok">Unlocked</span>'
+                : on ? '<span class="vc-home-badge is-queued">Queued</span>'
+                : `<span class="vc-home-badge is-avail">${x.scanned}/${x.of}</span>`;
+              const btn = x.done ? '<span class="note">Already scanned</span>'
+                : !x.available ? '<span class="note">Not available in this save</span>'
+                : `<button type="button" class="btn small${on ? ' quiet' : ''}" data-act="ss-pick" data-id="${esc(x.id)}" data-on="${on ? '0' : '1'}" ${exp ? '' : 'disabled'}>${on ? 'Undo' : 'Scan & unlock'}</button>`;
+              return `<div class="vc-home-card${on ? ' is-picked' : ''}${x.done ? ' is-owned' : ''}" data-no-i18n>
+                <div class="vc-home-top"><strong>${esc(x.label)}</strong>${badge}</div>
+                <div class="vc-home-act">${btn}</div>
+              </div>`;
+            }).join('');
+            return `<div class="group"><p><strong>${esc(title)}</strong></p><div class="vc-homes-grid">${items}</div></div>`;
+          }).join('');
+          return cp3Fold('compStyleScans', S.keep.compStyleScans ?? (picked.size > 0), 'Tattoo magazines, Jason’s beards & playlists', `${doneCnt} / ${SS.sets.length} complete`,
+            `<p class="note">Marks individual tattoo magazines, hair/beard/make-up style sets (including Jason’s 6 beards), and playlist posters as scanned and unlocks them in shops. Requires Experimental on.</p>${groups}`, picked.size > 0);
+        })()}
+        ${(() => {
+          const TR = C.trackRaces;
+          if (!TR || TR.problem || !TR.tracks?.length) return '';
+          const picked = new Set(d.trackRaces?.tracks || []);
+          const doneTracks = TR.tracks.filter(t => t.done).length;
+          const cards = TR.tracks.map(t => {
+            const on = picked.has(t.id);
+            const badge = t.done ? '<span class="vc-home-badge is-ok">All Won</span>'
+              : on ? '<span class="vc-home-badge is-queued">Queued</span>'
+              : `<span class="vc-home-badge is-avail">${t.won}/${t.of} won</span>`;
+            const btn = t.done ? '<span class="note">Every race won</span>'
+              : !t.available ? '<span class="note">Track not reached yet</span>'
+              : `<button type="button" class="btn small${on ? ' quiet' : ''}" data-act="tr-pick" data-id="${esc(t.id)}" data-on="${on ? '0' : '1'}" ${exp ? '' : 'disabled'}>${on ? 'Undo' : 'Mark track won'}</button>`;
+            return `<div class="vc-home-card${on ? ' is-picked' : ''}${t.done ? ' is-owned' : ''}" data-no-i18n>
+              <div class="vc-home-top"><strong>${esc(t.label)}</strong>${badge}</div>
+              <p class="vc-home-sub">${t.of} races · ${(t.races || []).slice(0, 4).map(r => esc(r.name)).join(', ')}${(t.races || []).length > 4 ? '…' : ''}</p>
+              <div class="vc-home-act">${btn}</div>
+            </div>`;
+          }).join('');
+          return cp3Fold('compTrackRaces', S.keep.compTrackRaces ?? (picked.size > 0), 'Track races (track by track)', `${doneTracks} / ${TR.tracks.length} tracks won`,
+            `<p class="note">Marks every race on a chosen track as won (including the map marker). Requires Experimental on.</p><div class="vc-homes-grid">${cards}</div>`, picked.size > 0);
+        })()}
+        ${(() => {
+          const RT = C.raceTrials;
+          if (!RT || RT.problem || !RT.trials?.length) return '';
+          const picked = d.raceTrials?.trials || {};
+          const goldCnt = RT.trials.filter(t => t.medal === 'gold').length;
+          const cards = RT.trials.map(t => {
+            const curPick = picked[t.id];
+            const medalLbl = t.medal ? t.medal.toUpperCase() : 'None';
+            const badge = curPick ? `<span class="vc-home-badge is-queued">${esc(curPick.medal.toUpperCase())}</span>`
+              : t.medal === 'gold' ? '<span class="vc-home-badge is-ok">GOLD</span>'
+              : `<span class="vc-home-badge is-avail">${esc(medalLbl)}</span>`;
+            const ctl = !t.available ? '<span class="note">Finish once in-game first</span>'
+              : curPick ? `<button type="button" class="btn small quiet" data-act="rt-pick" data-id="${esc(t.id)}" data-medal="">Undo</button>`
+              : ['gold', 'silver', 'bronze'].filter(m => m !== t.medal).map(m =>
+                  `<button type="button" class="btn small" data-act="rt-pick" data-id="${esc(t.id)}" data-medal="${m}" ${exp ? '' : 'disabled'}>${m[0].toUpperCase() + m.slice(1)}</button>`
+                ).join(' ');
+            return `<div class="vc-home-card${curPick ? ' is-picked' : ''}${t.medal === 'gold' ? ' is-owned' : ''}" data-no-i18n>
+              <div class="vc-home-top"><strong>${esc(t.label)}</strong>${badge}</div>
+              <div class="vc-home-act">${ctl}</div>
+            </div>`;
+          }).join('');
+          return cp3Fold('compRaceTrials', S.keep.compRaceTrials ?? (Object.keys(picked).length > 0), 'Race trials (individual medals)', `${goldCnt} / ${RT.trials.length} gold`,
+            `<p class="note">Set the medal and matching target time/score for individual race trials already finished in your save. Requires Experimental on.</p><div class="vc-homes-grid">${cards}</div>`, Object.keys(picked).length > 0);
+        })()}
+        ${(() => {
           const rr = C.rangeRewards;
           if (!rr || rr.problem) return '';
           const on = !!d.rangeRewards?.give;
@@ -20063,7 +20142,8 @@
     // when the story has locked or switched the relationship off, the value can't be set, but the override can max it out —
     // except an endgame save already maxed and story-locked, which should keep its lock so it doesn't decay in free roam
     const brokenLvl = R.level != null && R.level > lvl;
-    const alreadyMaxLocked = R.problem === 'relationship_locked' && !R.disabled && R.value != null && R.cap != null && R.value >= R.cap && (R.level ?? 0) === lvl;
+    const alreadyMaxLocked = R.problem === 'relationship_locked' && !R.disabled && R.value != null && R.cap != null
+      && (R.level ?? 0) === lvl && (R.value >= R.cap || R.value >= 90);
     const canForce = (brokenLvl || R.problem === 'relationship_locked' || R.problem === 'relationship_disabled') && R.value != null && !alreadyMaxLocked;
     let help, ctl = '';
     if (brokenLvl) {
@@ -23786,6 +23866,30 @@
     if (a === 'si-mark') {                      // mod shop intros seen (shopintros.py)
       const d = draftOf(S.slot).completion;
       if (b.dataset.on === '1') d.shopIntros = {experimental: true, mark: 'all'}; else delete d.shopIntros;
+      S.mainKey = ''; renderMain(); renderPending(); renderCounts();
+      return;
+    }
+    if (a === 'ss-pick') {                      // tattoo magazines, beards & playlists (stylescans.py)
+      const d = draftOf(S.slot).completion, id = b.dataset.id;
+      const cur = new Set(d.styleScans?.sets || []);
+      if (b.dataset.on === '1') cur.add(id); else cur.delete(id);
+      if (cur.size) d.styleScans = {experimental: true, sets: [...cur]}; else delete d.styleScans;
+      S.mainKey = ''; renderMain(); renderPending(); renderCounts();
+      return;
+    }
+    if (a === 'tr-pick') {                      // track races won track-by-track (trackraces.py)
+      const d = draftOf(S.slot).completion, id = b.dataset.id;
+      const cur = new Set(d.trackRaces?.tracks || []);
+      if (b.dataset.on === '1') cur.add(id); else cur.delete(id);
+      if (cur.size) d.trackRaces = {experimental: true, tracks: [...cur]}; else delete d.trackRaces;
+      S.mainKey = ''; renderMain(); renderPending(); renderCounts();
+      return;
+    }
+    if (a === 'rt-pick') {                      // individual race trial medals (racetrials.py)
+      const d = draftOf(S.slot).completion, id = b.dataset.id, medal = b.dataset.medal || '';
+      const cur = {...(d.raceTrials?.trials || {})};
+      if (medal) cur[id] = {medal}; else delete cur[id];
+      if (Object.keys(cur).length) d.raceTrials = {experimental: true, trials: cur}; else delete d.raceTrials;
       S.mainKey = ''; renderMain(); renderPending(); renderCounts();
       return;
     }

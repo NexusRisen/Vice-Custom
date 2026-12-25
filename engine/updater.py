@@ -458,13 +458,15 @@ class Fetcher:
         self.proxy = proxy or ''
         self.curl = curl or curl_path()
 
-    def get(self, url, limit, timeout, accept='*/*', sink=None, progress=None, stop=None):
+    def get(self, url, limit, timeout, accept='*/*', sink=None, progress=None, stop=None, _tls12=False):
         """stop(): checked as the body arrives; when it says so the download ends with UpdateError('cancelled')."""
         check_url(url)
         proto = '=https' if url.startswith('https://') else '=http'
         cmd = [self.curl, '-q', '-sS', '-f', '-L', '--max-redirs', '5', '--proto', proto, '--proto-redir', proto,
                '--connect-timeout', '10', '-m', str(int(timeout)), '--speed-limit', '1000', '--speed-time', '60',
                '--max-filesize', str(limit), '-A', USER_AGENT, '-H', 'Accept: ' + accept]
+        if _tls12 and proto == '=https':
+            cmd += ['--tlsv1.2', '--tls-max', '1.2']
         if self.proxy:
             cmd += ['-x', self.proxy]
         cmd.append(url)
@@ -501,6 +503,9 @@ class Fetcher:
                 p.wait()
             p.stdout.close()
             p.stderr.close()
+        if rc == 28 and got == 0 and os.name == 'nt' and proto == '=https' and not _tls12:
+            # Windows Schannel curl.exe can hang on TLS 1.3 with 0 bytes received; retry cleanly over TLS 1.2.
+            return self.get(url, limit, timeout, accept=accept, sink=sink, progress=progress, stop=stop, _tls12=True)
         if rc == 63:
             raise UpdateError('too_large', 'over %d bytes' % limit)
         if rc != 0:
