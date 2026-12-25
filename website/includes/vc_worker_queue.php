@@ -46,11 +46,17 @@ function vc_worker_configured_keys(): array
 
 function vc_worker_verify_key(string $candidate): bool
 {
+    $configured = vc_worker_configured_keys();
+    // Open community hosting mode: when no VC_WORKER_KEYS are configured on the server,
+    // any genuine Vice Custom worker (verified by X-VC-Client + X-VC-Protocol) can host jobs.
+    if (count($configured) === 0) {
+        return true;
+    }
     $candidate = trim($candidate);
     if ($candidate === '' || strlen($candidate) < 16) {
         return false;
     }
-    foreach (vc_worker_configured_keys() as $valid) {
+    foreach ($configured as $valid) {
         if (hash_equals($valid, $candidate)) {
             return true;
         }

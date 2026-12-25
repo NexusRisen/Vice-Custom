@@ -181,7 +181,7 @@ function vc_relay_config(): array
         }
     }
     $maxConc = vc_relay_live_max_concurrent();
-    $hasVcWorker = count(vc_worker_configured_keys()) > 0;
+    $hasVcWorker = true; // Open community Vice Custom workers (or restricted if VC_WORKER_KEYS is set)
     return [
         'enabled' => ($enabled && ($hasVcWorker || count($pool) > 0) && count($tokens) > 0),
         'has_vc_worker' => $hasVcWorker,
