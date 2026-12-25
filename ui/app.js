@@ -170,8 +170,8 @@
     garlic_key_disabled: 'GarlicSaves refused your sign-in for decrypting and encrypting saves. It may have been turned off, or it may have expired. Sign in again, then try once more.',
     // GarlicSaves (or Cloudflare in front of it) answered a decrypt, encrypt or re-sign with an HTTP 5xx
     garlic_unavailable: 'Wait a few minutes, then try again. GarlicSaves’ servers are down or overloaded right now. Nothing is wrong with your PS5 or Vice Custom.',
-    free_queue_closed: 'GarlicSaves has temporarily closed or paused its free queue right now. Your free sign-in is fine — Vice Custom will work automatically as soon as GarlicSaves reopens the free queue, or you can optionally switch to a Priority Donor API key or backup backend under Sign in & Save Backend.',
-    not_signed_in: 'Sign in to GarlicSaves (or configure a Local PS5 or Secondary Backup backend) first. Vice Custom needs a save backend to pair, download, save edits and send saves back.',
+    free_queue_closed: 'GarlicSaves has temporarily closed or paused its free queue right now. Your sign-in is fine — Vice Custom will work automatically as soon as GarlicSaves reopens the free queue, or you can use Vice Custom Server or Velocity under Sign in & Save Backend.',
+    not_signed_in: 'Sign in to GarlicSaves (or enable Vice Custom Server / Velocity) first. Vice Custom needs a save backend to pair, download, save edits and send saves back.',
     console_timeout: 'Go back to the PS5 home screen, make sure no other tool is using Data Transfer, and try again. The PS5 didn’t answer.',
     console_rejected: 'The PS5 refused the request. Sign in with the account you paired with, or pair again.',
     no_gta_save: 'No GTA VI save was found on the PS5. Save once in the game, then try again.',
@@ -556,24 +556,24 @@
       steps: ['Check that Vice Custom is still running.', 'If you closed it, start it again.', 'Then reload this page.']},
     busy: {tone: 'warn', title: 'Vice Custom is still busy', why: 'Another task is still running.', steps: ['Wait for it to finish.', 'Try again.']},
     // GarlicSaves and the sign-in
-    garlic_unreachable: {title: 'Can’t reach GarlicSaves', why: 'Vice Custom needs the internet to reach GarlicSaves (or a configured Local PS5 / Secondary Backup backend). It got no answer.',
-      steps: ['Check that this computer is online: open any website.', 'Turn off a VPN or proxy if you use one.', 'Or configure a Local Exploited PS5 / Secondary Backup Provider on the Sign in step.', 'Try again.'], fix: {retry: true}},
+    garlic_unreachable: {title: 'Can’t reach GarlicSaves', why: 'Vice Custom needs the internet to reach GarlicSaves (or Vice Custom Server / Velocity). It got no answer.',
+      steps: ['Check that this computer is online: open any website.', 'Turn off a VPN or proxy if you use one.', 'Try again.'], fix: {retry: true}},
     garlic_unavailable: {title: 'GarlicSaves is down right now', why: 'GarlicSaves’ servers are down or overloaded. Nothing is wrong with your PS5 or Vice Custom.',
-      steps: ['Wait a few minutes and try again.', 'Or configure a Local Exploited PS5 (garlic-local-worker.elf) or Secondary Backup Provider on the Sign in step for automatic failback.'], fix: {retry: true}},
-    free_queue_closed: {tone: 'warn', title: 'GarlicSaves’ free queue is temporarily closed', why: 'Your free GarlicSaves sign-in is still valid — GarlicSaves has paused free queue jobs right now. As soon as GarlicSaves reopens the free queue, Vice Custom switches to Free Queue Open automatically.',
-      steps: ['Wait for GarlicSaves to reopen the free queue (Vice Custom checks automatically every 20 seconds).', 'Or optionally switch to your own $5/mo GarlicSaves Priority Donor API key, a Local Exploited PS5, or a Secondary Backup Provider under Sign in & Save Backend.'],
+      steps: ['Wait a few minutes and try again.', 'Or use Vice Custom Server / Velocity on the Sign in step for automatic failback.'], fix: {retry: true}},
+    free_queue_closed: {tone: 'warn', title: 'GarlicSaves’ free queue is temporarily closed', why: 'Your GarlicSaves sign-in is still valid — GarlicSaves has paused free queue jobs right now. Priority accounts bypass the free queue automatically when signed in.',
+      steps: ['Wait for GarlicSaves to reopen the free queue (Vice Custom checks automatically every 20 seconds).', 'Or use Vice Custom Server / Velocity under Sign in & Save Backend.'],
       fix: {go: {view: 'signin'}, label: 'Sign in & Save Backend'}},
     key_timeout: {title: 'GarlicSaves is too busy right now', why: 'GarlicSaves didn’t answer in time, because it is busy. Nothing is wrong with your PS5 or Vice Custom.',
-      steps: ['Wait a minute and try again.', 'Or use a $5 GarlicSaves Priority Donor key, Local Exploited PS5, or Secondary Backup Provider on the Sign in step.'], fix: {retry: true}},
+      steps: ['Wait a minute and try again.', 'Or use Vice Custom Server on the Sign in step.'], fix: {retry: true}},
     key_rate_limited: {tone: 'warn', title: 'Too many requests for now', why: RATE_LIMITED,
-      steps: ['Wait a minute and try again.', 'Or use a $5 GarlicSaves Priority Donor key or a Local Exploited PS5 / Secondary Backup backend on the Sign in step.'], fix: {retry: true}},
-    key_disabled: {title: 'Your GarlicSaves sign-in stopped working', why: 'GarlicSaves turned down your sign-in or API key. It may have expired, or it may have been turned off.',
-      steps: ['Sign in to GarlicSaves again or update your Donor API key on the Sign in step.', 'Try once more.'], fix: {act: 'signin', label: 'Sign in again', back: true}},
+      steps: ['Wait a minute and try again.', 'Or use Vice Custom Server on the Sign in step.'], fix: {retry: true}},
+    key_disabled: {title: 'Your GarlicSaves sign-in stopped working', why: 'GarlicSaves turned down your sign-in. It may have expired, or it may have been turned off.',
+      steps: ['Sign in to GarlicSaves again on the Sign in step.', 'Try once more.'], fix: {act: 'signin', label: 'Sign in again', back: true}},
     backup_clock: {tone: 'warn', title: 'Check your computer’s date and time', why: 'Your computer’s date and time look wrong, so the backup backend refused the request.',
       steps: [['Set the date and time to automatic.', 'Windows: Settings, Time and language. Mac: System Settings, General, Date and time.'], 'Try again.'], fix: {retry: true}},
-    backup_refused: {title: 'The backup backend refused this request', why: 'Your configured backup backend rejected the request or credentials.',
-      steps: ['Check your Secondary Backup Provider URL and API key on the Sign in step.', 'Test the connection or disable it to use GarlicSaves directly, then try again.'], fix: {go: {view: 'signin'}, label: 'Open Save Backend settings'}},
-    not_signed_in: {tone: 'warn', title: 'Sign in or configure a save backend', why: ERR.not_signed_in, steps: ['Sign in with your own GarlicSaves account (or paste a Priority Donor API key), or configure a Local Exploited PS5 / Secondary Backup Provider.', 'Come back here and try again.'],
+    backup_refused: {title: 'The backup backend refused this request', why: 'Your configured backup backend rejected the request.',
+      steps: ['Check your Save Backend settings on the Sign in step.', 'Test the connection or switch back to GarlicSaves directly, then try again.'], fix: {go: {view: 'signin'}, label: 'Open Save Backend settings'}},
+    not_signed_in: {tone: 'warn', title: 'Sign in or configure a save backend', why: ERR.not_signed_in, steps: ['Sign in with your GarlicSaves account (Free or Priority), or use Vice Custom Server / Velocity.', 'Come back here and try again.'],
       fix: {go: {view: 'signin'}, label: 'Sign in & Save Backend'}},
     signin_expired: {tone: 'warn', title: 'The sign-in code ran out of time', why: 'The code expired before it was approved on GarlicSaves.',
       steps: ['Start the sign-in again for a new code.', 'Approve it on GarlicSaves within a few minutes.'], fix: {act: 'signin', label: 'Get a new code'}},
@@ -2870,17 +2870,14 @@
     const busy = s.status === 'starting' || s.status === 'waiting';
     const err = s.status === 'error' ? `<div class="pb-host" data-pb-key="${esc('signin|' + s.error + '|' + (s.at || s.code || ''))}">${problemCard({code: 'signin_' + (s.error || 'internal'), detail: Number.isInteger(s.http) ? 'HTTP ' + s.http : ''},
       {ctx: {kind: 'signin', errText: () => signinError(s)}})}</div>` : '';
-    const tierBox = window.VCBackends ? window.VCBackends.renderTierSwitcher(g, busy || running()) : '';
-    const donorBox = window.VCBackends ? window.VCBackends.renderDonorKeyBox(g, busy || running()) : '';
     const bePanel = window.VCBackends ? window.VCBackends.renderPanel(st, busy || running()) : '';
     const vcInfo = be?.vicecustom || {};
     const vcDown = !!(vcInfo.enabled && (vcInfo.workerOnline === false || vcInfo.liveState === 'down' || vcInfo.liveState === 'off'));
     if (g.signedIn && !busy) {
-      const isApiKey = g.authKind === 'apikey';
       const vcPrim = !!(vcInfo.enabled && be?.primary === 'vicecustom');
       const headTitle = vcPrim
         ? (vcDown ? 'Vice Custom Server Offline · Using GarlicSaves Backup' : 'Vice Custom Server Active')
-        : (isApiKey ? 'GarlicSaves Priority Active (Optional)' : 'Signed in to GarlicSaves (Free)');
+        : 'Signed in to GarlicSaves';
       const vcLead = !vcPrim ? ''
         : vcDown
           ? `<p><strong>Vice Custom’s PS5 worker is currently offline.</strong> Your GarlicSaves account is automatically handling saves until the worker comes back online.</p>`
@@ -2888,22 +2885,17 @@
       return `
       <section class="title-card st3-head">${chip}<h1>${headTitle}</h1>
         ${vcLead}
-        ${isApiKey ? `<p>Using your optional GarlicSaves Priority Donor API key: <code data-no-i18n>${esc(g.keyHint || 'saved')}</code>${g.hasFree ? ` · Free account (<strong class="vc-priv-id" data-no-i18n>${esc(g.freeUsername || 'saved')}</strong>) is saved for 1-click switching.` : ''}</p>`
-          : g.username ? `<p>Free GarlicSaves account: <strong class="vc-priv-id" data-no-i18n>${esc(g.username)}</strong>${g.hasPriority ? ` · Optional Priority key (<code data-no-i18n>${esc(g.priorityKeyHint || 'saved')}</code>) also saved.` : ''}</p>` : ''}
-        <p>Vice Custom uses your <strong>free GarlicSaves account by default</strong> and lets you optionally switch to your own $5/mo Priority Donor key anytime — or add a Local Exploited PS5 / Secondary Backup Provider below.</p></section>
+        ${g.username ? `<p>GarlicSaves account: <strong class="vc-priv-id" data-no-i18n>${esc(g.username)}</strong> (Free or Priority is detected automatically from your account).</p>` : ''}
+        <p>Vice Custom uses <strong>Vice Custom Server</strong> and your <strong>GarlicSaves account</strong> with automatic failback — or you can switch to Velocity anytime below.</p></section>
       <div class="stack st3-body">
-        ${g.refused ? `<div class="pb-host" data-pb-key="signin-refused">${problemCard('key_disabled', {ctx: {kind: 'signin'}, noFix: true})}</div>` : `<p class="st3-done">${ic('check-circle')}<span>You’re ready to go. Continue below, switch between Free and Priority, or configure optional backup backends.</span></p>`}
+        ${g.refused ? `<div class="pb-host" data-pb-key="signin-refused">${problemCard('key_disabled', {ctx: {kind: 'signin'}, noFix: true})}</div>` : `<p class="st3-done">${ic('check-circle')}<span>You’re ready to go. Continue below or configure your primary save backend.</span></p>`}
         ${err}
         <div class="row st3-go">${g.refused
-          ? (isApiKey
-            ? `<button class="btn primary" data-act="be-garlic-mode" data-mode="apikey" ${running() ? 'disabled' : ''}>Retry Priority Key</button>`
-            : `<button class="btn primary" data-act="signin">${ic('sign-in', 1)}Sign in again</button>`)
+          ? `<button class="btn primary" data-act="signin">${ic('sign-in', 1)}Sign in again</button>`
           : `<button class="btn primary" data-act="signin-done">Continue${ic('arrow-right', 1)}</button>`}
           ${g.stored ? `<button class="btn" data-act="signout" ${running() ? 'disabled' : ''}>Sign out</button>` : ''}</div>
-        ${g.stored ? '<p class="note">Signing out only forgets your saved GarlicSaves keys on this computer.</p>' : ''}
+        ${g.stored ? '<p class="note">Signing out only forgets your saved GarlicSaves sign-in on this computer.</p>' : ''}
         <div data-garlic-queue></div>
-        ${tierBox}
-        ${isApiKey || g.hasPriority ? donorBox : advanced('donorKeyFold', false, donorBox, 'Optional: Use a $5/mo GarlicSaves Priority Donor API key')}
         ${bePanel}
         ${jobBox('signin')}
       </div>`;
@@ -2921,34 +2913,33 @@
     return `
       <section class="title-card st3-head">${chip}<h1>${vcActive ? (vcDown ? 'Vice Custom Server Offline' : 'Vice Custom Server Active') : 'Sign in &amp; Save Backend'}</h1>
         <p>${vcActive
-          ? (vcDown ? '<strong>Vice Custom’s PS5 worker is currently offline.</strong> Sign in to your free GarlicSaves account below to keep editing right away, or wait until the worker comes back online.'
+          ? (vcDown ? '<strong>Vice Custom’s PS5 worker is currently offline.</strong> Sign in to your GarlicSaves account below to keep editing right away, or wait until the worker comes back online.'
             : 'Connected to <strong>Vice Custom Server</strong> (powered by Vice Custom workers) — no GarlicSaves sign-in required. You can optionally sign in to GarlicSaves below as an extra backup.')
-          : 'Sign in with your <strong>free GarlicSaves account</strong> (default) — or optionally use your own $5/mo Priority Donor key, Local Exploited PS5, or Secondary Backup Provider below.'}</p></section>
+          : 'Sign in with your <strong>GarlicSaves account</strong> (Free or Priority is built into your account automatically) — or use Velocity below.'}</p></section>
       <div class="stack st3-body">
-        ${vcActive && vcDown ? `<div class="callout" role="status">Vice Custom’s PS5 worker is currently offline. Sign in to GarlicSaves below (or configure a local/secondary backend) to process saves immediately.</div>` : ''}
+        ${vcActive && vcDown ? `<div class="callout" role="status">Vice Custom’s PS5 worker is currently offline. Sign in to GarlicSaves below (or enable Velocity) to process saves immediately.</div>` : ''}
         ${be.cryptoReady && !busy && (!vcActive || vcReadyNow) ? `<p class="st3-done">${ic('check-circle')}<span>${vcReadyNow ? 'Vice Custom Server is active and ready. Continue right away without signing in to GarlicSaves.' : 'Your configured backup backend is ready. You can continue right away without signing in to GarlicSaves, or sign in below to add GarlicSaves to your failover chain.'}</span></p>
         <div class="row st3-go"><button class="btn primary" data-act="signin-done">${vcReadyNow ? 'Continue with Vice Custom Server' : 'Continue with configured backend'}${ic('arrow-right', 1)}</button></div>` : ''}
         ${S.signinFor && !busy && !be.cryptoReady ? `<div class="callout">${esc(ERR.not_signed_in)}</div>` : ''}
         ${err}
         <div data-garlic-queue></div>
-        ${busy ? '' : st3Ready(['Free GarlicSaves sign-in is the default and works automatically whenever GarlicSaves’ free queue is open.', 'Want to skip the free queue? Optionally paste a $5/mo Priority Donor key below — you can switch between Free and Priority in 1 click anytime.'])}
+        ${busy ? '' : st3Ready(['Sign in with your GarlicSaves account — both Free and Priority accounts are detected automatically.', 'No manual API key needed.'])}
         ${busy ? `${waiting}
         <div class="job" role="status"><div class="stage">${s.status === 'waiting' ? 'Waiting for you to approve the sign-in on GarlicSaves' : 'Asking GarlicSaves for a sign-in code…'}</div>
           ${s.status === 'waiting' ? '<div class="detail" data-signin-left></div>' : ''}
           <div class="bar"><span></span></div>
           <div class="row"><button class="link" data-act="signin-cancel">Cancel</button></div></div>` : `
         <div class="st3-steps"><ol class="how">
-          <li><strong>Click Sign in to GarlicSaves (Free) below.</strong><span class="path">Vice Custom asks GarlicSaves for a one-time device code.</span></li>
-          <li><strong>Open the GarlicSaves page, sign in and enter the code.</strong><span class="path">Works with your free GarlicSaves account (Priority accounts work too).</span></li>
+          <li><strong>Click Sign in to GarlicSaves below.</strong><span class="path">Vice Custom asks GarlicSaves for a one-time device code.</span></li>
+          <li><strong>Open the GarlicSaves page, sign in and enter the code.</strong><span class="path">Works with both Free and Priority GarlicSaves accounts automatically.</span></li>
           <li><strong>Come back here.</strong><span class="path">Vice Custom carries on automatically once approved.</span></li>
         </ol></div>
         ${st3Trap('Keep this page open while you sign in.')}
-        <div class="row st3-go"><button class="btn primary" data-act="signin">${ic('sign-in', 1)}Sign in to GarlicSaves (Free)</button></div>
-        ${advanced('donorKeyFold', false, donorBox, 'Optional: Paste a $5/mo GarlicSaves Priority Donor API key instead')}`}
+        <div class="row st3-go"><button class="btn primary" data-act="signin">${ic('sign-in', 1)}Sign in to GarlicSaves</button></div>`}
         ${bePanel}
         ${jobBox('signin')}
         <details class="other-save adv st3-fold" data-keep="signinKey" ${S.keep.signinKey ? 'open' : ''}><summary>${ic('chevron-down')}Where your credentials are kept</summary>
-          <div class="adv-body"><p class="note">Your GarlicSaves free token, optional Priority Donor API key, and optional Secondary Provider key stay privately in Vice Custom’s local data folder (<code>config.json</code>, mode 0600) and are sent only to the backend you configured. Nothing is routed through vicecustom.net.</p></div></details>
+          <div class="adv-body"><p class="note">Your GarlicSaves sign-in token stays privately in Vice Custom’s local data folder (<code>config.json</code>, mode 0600) and is sent only to GarlicSaves.</p></div></details>
       </div>`;
   }
 
@@ -21292,8 +21283,8 @@
     // 1.37.0: tips, through the Support dialog (its links open the website; Help itself links out only to the guide)
     ['privacy', 'Privacy', 'lock', 0, [
       ['relay', 'Save Backends & Privacy: where do my saves and PSN account ID go?',
-        () => para('Vice Custom never sends your saves, credentials, or PSN account ID through vicecustom.net. By default, PS5 save decrypt, encrypt, resign and transfer-key requests go directly from your PC to GarlicSaves using your own free OAuth sign-in or $5/mo Priority Donor API key.',
-          'For extra resilience during GarlicSaves outages, you can also configure a Local Exploited PS5 running garlic-local-worker.elf (100% on your home LAN) and/or a Secondary GarlicSaves-compatible Backup Provider on the Sign in step. Vice Custom fails over automatically in your chosen order.')],
+        () => para('Vice Custom routes PS5 save decrypt, encrypt, resign and transfer-key requests through Vice Custom Server (powered by Vice Custom workers), GarlicSaves (using your signed-in GarlicSaves account — Free or Priority automatically), or Velocity.',
+          'You can choose your primary backend and automatic failback order anytime on the Sign in & Save Backend step.')],
       ['models3d', '3D: where do the models come from?',
         () => para('The 3D views (View in 3D, the Mod shop showroom, and Police previews) check Vice Custom’s static assets at vicecustom.net/assets3d/ first and fall back to on-demand 3D vehicle and garment models from GTA VI Explorer (six.mics.dev by Mic Scripts, used with permission). When you open a 3D preview, Vice Custom fetches only that one allowlisted .glb file with nothing about you or your save, verifies it locally before display, and lets your browser cache it.')
           + para('You can disable GTA VI Explorer 3D fetching anytime by setting "models3d": {"six": false} in config.json. An item without a model is marked “No 3D model yet”. Without the models (no internet, or a browser without WebGL) an outfit shows as a list.')]]],
@@ -21405,7 +21396,7 @@
     ['Type the PS5’s IP address instead', ['Connect'], 'ip address manual network connection status not found', {view: 'connect', open: 'ipFold'}],
     ['Open a save on this computer', ['Download'], 'victory whiplash vodka xbox pc file folder zip decrypted memory.dat sarc import local offline earlier downloads backup', {view: 'download', open: 'localPick', find: 'Open a save on this computer'}],
     ['Sign in & Save Backend', ['Sign in'], 'garlicsaves login account code sign out donor api key priority gsp', {view: 'signin'}],
-    ['Secondary Failback & Local Exploited PS5 Worker', ['Sign in'], 'failback fallback backup provider local ps5 worker garlic-local-worker.elf lan jailbroken offline 9022 9023', {view: 'signin', find: 'Secondary Failback'}],
+    ['Save Backend & Automatic Failback', ['Sign in'], 'failback fallback backup velocity vice custom server garlicsaves priority', {view: 'signin', find: 'Save Backend'}],
     ['Pair', ['Pair'], 'pairing vice custom pairing data transfer ps5', {view: 'pair'}],
     ['Allow Vice Custom through Windows Firewall', ['Pair'], 'firewall windows ports 1004 1005 1006 ce-112025-1 private network blocked python avast', {view: 'pair', find: 'Windows Firewall'}],
     ['Download save', ['Download'], 'download get save from ps5 power button', {view: 'download'}],
