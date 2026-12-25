@@ -980,7 +980,12 @@ if ($endpoint === 'crypt') {
                     }
                 } else {
                     vc_worker_cleanup_job($vcJobId);
-                    vc_relay_log_err('vc_worker_crypt_fallback', ['op' => $op, 'status' => $vcRes['status'], 'err' => $vcRes['error']]);
+                    $vcErr = (string)($vcRes['error'] ?? '');
+                    vc_relay_log_err('vc_worker_crypt_fallback', ['op' => $op, 'status' => $vcRes['status'], 'err' => $vcErr]);
+                    if ($vcRes['status'] === 'failed' && preg_match('/copy files into pfs|out of space|missing or truncated/i', $vcErr)) {
+                        vc_worker_release_slot($vcSlotFp);
+                        vc_relay_text(422, 'pfs_full');
+                    }
                 }
             }
         }

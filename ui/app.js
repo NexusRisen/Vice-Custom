@@ -573,6 +573,8 @@
       steps: [['Set the date and time to automatic.', 'Windows: Settings, Time and language. Mac: System Settings, General, Date and time.'], 'Try again.'], fix: {retry: true}},
     backup_refused: {title: 'The backup backend refused this request', why: 'Your configured backup backend rejected the request.',
       steps: ['Check your Save Backend settings on the Sign in step.', 'Test the connection or switch back to GarlicSaves directly, then try again.'], fix: {go: {view: 'signin'}, label: 'Open Save Backend settings'}},
+    pfs_full: {tone: 'warn', title: 'Save didn’t fit in its PS5 container', why: 'This edited save was too large for the slot’s PS5 container (PFS copy failed).',
+      steps: ['Undo a few large edits (or avoid replacing a smaller slot with a bigger save) and try again.', 'If you edited the Autosave, try saving to a Manual save slot in-game first and editing that slot instead.'], fix: {retry: true}},
     not_signed_in: {tone: 'warn', title: 'Sign in or configure a save backend', why: ERR.not_signed_in, steps: ['Sign in with your GarlicSaves account (Free or Priority), or use Vice Custom Server / Velocity.', 'Come back here and try again.'],
       fix: {go: {view: 'signin'}, label: 'Sign in & Save Backend'}},
     signin_expired: {tone: 'warn', title: 'The sign-in code ran out of time', why: 'The code expired before it was approved on GarlicSaves.',
@@ -721,6 +723,7 @@
     // Save Garage's backup service, whatever step it was asked for (relayworker.RelayCrypto._error)
     if (/backup service: .*\(HTTP 401\b/.test(d)) return 'backup_clock';
     if (/backup service: .*\(HTTP 403\b/.test(d)) return 'backup_refused';
+    if (/backup service: .*\(pfs_full\)/.test(d)) return 'pfs_full';
     return code;
   }
   function problemOf(err, ctx = {}) {

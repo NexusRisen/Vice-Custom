@@ -543,8 +543,10 @@ class ChainCrypto:
                 if first_err is None:
                     first_err = e
                 last_err = e
-                retryable = isinstance(e, self.RETRYABLE) or (
-                    isinstance(e, garlic.JobFailed) and any(t in str(e) for t in self.WORKER_FAILED)
+                retryable = (not isinstance(e, relayworker.BackupJobFailed)) and (
+                    isinstance(e, self.RETRYABLE) or (
+                        isinstance(e, garlic.JobFailed) and any(t in str(e) for t in self.WORKER_FAILED)
+                    )
                 )
                 if bid == 'vicecustom' and retryable:
                     surl = _vc_status_url(getattr(backend, 'url', ''))
