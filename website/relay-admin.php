@@ -156,47 +156,6 @@ if ($method === 'POST') {
 
 $authed = vc_admin_authed($adminSecret);
 
-function vc_admin_garlic_get(string $path, int $timeout = 8, ?array $backend = null): array
-{
-    if (!function_exists('curl_init')) {
-        return ['ok' => false, 'code' => 0, 'cf_challenge' => false, 'data' => null];
-    }
-    $headers = [
-        'Accept: application/json',
-        'User-Agent: ViceCustomRelayAdmin/1.0 (+https://vicecustom.net)',
-    ];
-    if ($backend !== null) {
-        $key = trim((string)($backend['key'] ?? ''));
-        $iid = trim((string)($backend['install_id'] ?? ''));
-        if ($key === '' || $iid === '') {
-            return ['ok' => false, 'code' => 0, 'cf_challenge' => false, 'data' => null];
-        }
-        $headers[] = 'X-Worker-Key: ' . $key;
-        $headers[] = 'X-Installation-Id: ' . $iid;
-    }
-    $ch = curl_init('https://garlicsaves.com' . $path);
-    curl_setopt_array($ch, [
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_TIMEOUT => $timeout,
-        CURLOPT_CONNECTTIMEOUT => min(5, $timeout),
-        CURLOPT_SSL_VERIFYPEER => true,
-        CURLOPT_HTTPHEADER => $headers,
-    ]);
-    $res = curl_exec($ch);
-    $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
-    if ($res === false || $code < 200 || $code >= 300) {
-        $body = is_string($res) ? $res : '';
-        $cf = ($code === 403 && (str_contains($body, 'challenges.cloudflare.com') || str_contains($body, '<title>Just a moment...</title>')));
-        return ['ok' => false, 'code' => $code, 'cf_challenge' => $cf, 'data' => null];
-    }
-    $decoded = json_decode((string)$res, true);
-    return ['ok' => is_array($decoded), 'code' => $code, 'cf_challenge' => false, 'data' => is_array($decoded) ? $decoded : null];
-}
-
-/**
- * Fast local-only snapshot (<10ms): live active slots, live in-flight jobs, recent relay activity & errors.
- */
 function vc_admin_fast_snapshot(): array
 {
     $live = vc_relay_live_snapshot();
@@ -231,13 +190,33 @@ function vc_admin_fast_snapshot(): array
     $nowTs = time();
     $ps5Ts = (int)($vcHb['ps5'] ?? 0);
     $ps4Ts = (int)($vcHb['ps4'] ?? 0);
-    $vcQueued = 0;
+    $vcJobs = [];
     if (is_dir(VC_WORKER_QUEUE_DIR)) {
         foreach ((@scandir(VC_WORKER_QUEUE_DIR) ?: []) as $d) {
-            if ($d !== '.' && $d !== '..' && is_dir(VC_WORKER_QUEUE_DIR . DIRECTORY_SEPARATOR . $d)) {
-                $vcQueued++;
+            if ($d === '.' || $d === '..') {
+                continue;
             }
+            $metaPath = VC_WORKER_QUEUE_DIR . DIRECTORY_SEPARATOR . $d . DIRECTORY_SEPARATOR . 'meta.json';
+            if (!is_file($metaPath)) {
+                continue;
+            }
+            $mRaw = @file_get_contents($metaPath);
+            $meta = is_string($mRaw) ? json_decode($mRaw, true) : null;
+            if (!is_array($meta)) {
+                continue;
+            }
+            $vcJobs[] = [
+                'id' => substr((string)($meta['id'] ?? $d), 0, 8),
+                'platform' => (string)($meta['platform'] ?? 'ps5'),
+                'operation' => (string)($meta['operation'] ?? ''),
+                'status' => (string)($meta['status'] ?? ''),
+                'created_at' => (int)($meta['created_at'] ?? 0),
+                'updated_at' => (int)($meta['updated_at'] ?? 0),
+                'error' => (string)($meta['error'] ?? ''),
+            ];
         }
+        usort($vcJobs, static fn(array $a, array $b): int => $b['created_at'] <=> $a['created_at']);
+        $vcJobs = array_slice($vcJobs, 0, 60);
     }
 
     return [
@@ -248,8 +227,9 @@ function vc_admin_fast_snapshot(): array
             'ps4_online' => ($ps4Ts > 0 && ($nowTs - $ps4Ts) <= 90),
             'ps5_age' => $ps5Ts > 0 ? max(0, $nowTs - $ps5Ts) : null,
             'ps4_age' => $ps4Ts > 0 ? max(0, $nowTs - $ps4Ts) : null,
-            'queued' => $vcQueued,
+            'queued' => count($vcJobs),
             'open_mode' => (count(vc_worker_configured_keys()) === 0),
+            'jobs' => $vcJobs,
         ],
         'relay' => [
             'enabled' => $live['enabled'],
@@ -266,96 +246,6 @@ function vc_admin_fast_snapshot(): array
             'recent' => $relayStats['recent'],
             'errors' => $errors,
         ],
-    ];
-}
-
-/**
- * Fresh uncached upstream GarlicSaves snapshot across all pooled Service accounts.
- */
-function vc_admin_upstream_snapshot(): array
-{
-    $pool = vc_relay_pool_backends();
-    $statsRes = vc_admin_garlic_get('/api/v1/stats', 6, null);
-
-    $accounts = [];
-    $safeJobs = [];
-    $anyCf = !empty($statsRes['cf_challenge']);
-    $anyOk = !empty($statsRes['ok']);
-    $lastErrCode = !$statsRes['ok'] ? (int)$statsRes['code'] : 0;
-
-    foreach ($pool as $be) {
-        $acctRes = vc_admin_garlic_get('/api/v1/account', 7, $be);
-        $jobsRes = vc_admin_garlic_get('/api/v1/jobs', 8, $be);
-        if (!empty($acctRes['cf_challenge']) || !empty($jobsRes['cf_challenge'])) {
-            $anyCf = true;
-        }
-        if ($acctRes['ok'] || $jobsRes['ok']) {
-            $anyOk = true;
-        } else {
-            $lastErrCode = (int)($jobsRes['code'] ?: $acctRes['code'] ?: $lastErrCode);
-        }
-        if ($acctRes['ok'] && is_array($acctRes['data'])) {
-            $a = $acctRes['data'];
-            $accounts[] = [
-                'id' => $be['id'],
-                'label' => $be['label'],
-                'username' => (string)($a['username'] ?? $be['label']),
-                'tier' => (string)($a['tier'] ?? ''),
-                'supporter' => !empty($a['supporter']),
-                'next_renewal' => (string)($a['next_renewal'] ?? $a['supporter_until'] ?? ''),
-                'save_concurrency' => (int)($a['limits']['save_concurrency'] ?? $be['capacity']),
-                'ppr_concurrency' => $a['limits']['ppr_concurrency'] ?? null,
-                'deployment_limit' => $a['limits']['deployment_limit'] ?? null,
-            ];
-        }
-        if ($jobsRes['ok'] && is_array($jobsRes['data'])) {
-            foreach (array_slice($jobsRes['data'], 0, 35) as $j) {
-                if (!is_array($j)) {
-                    continue;
-                }
-                $id = (string)($j['id'] ?? '');
-                $safeJobs[] = [
-                    'id' => substr($id, 0, 8),
-                    'pool' => $be['label'],
-                    'operation' => (string)($j['operation'] ?? ''),
-                    'status' => (string)($j['status'] ?? ''),
-                    'created_at' => (string)($j['created_at'] ?? ''),
-                ];
-            }
-        }
-    }
-
-    usort($safeJobs, static fn(array $a, array $b): int => strcmp($b['created_at'], $a['created_at']));
-    $safeJobs = array_slice($safeJobs, 0, 60);
-
-    $gs = ['ok' => false];
-    if ($statsRes['ok'] && is_array($statsRes['data'])) {
-        $d = $statsRes['data'];
-        $gs = [
-            'ok' => true,
-            'queued' => (int)($d['queued'] ?? 0),
-            'free_queued' => (int)($d['free_queued'] ?? ($d['queued'] ?? 0)),
-            'free_running' => (int)($d['free_running'] ?? 0),
-            'priority_queued' => (int)($d['priority_queued'] ?? 0),
-            'priority_running' => (int)($d['priority_running'] ?? 0),
-            'workers_online' => (int)($d['workers_online'] ?? 0),
-            'online_now' => (int)($d['online_now'] ?? 0),
-            'spm' => isset($d['stats']['spm']) ? (float)$d['stats']['spm'] : 0.0,
-            'ppr_per_min' => isset($d['stats']['ppr_submissions_per_min']) ? (float)$d['stats']['ppr_submissions_per_min'] : 0.0,
-        ];
-    }
-
-    return [
-        'upstream_at' => time(),
-        'upstream_status' => [
-            'ok' => $anyOk,
-            'http' => $anyOk ? 200 : $lastErrCode,
-            'cf_challenge' => $anyCf,
-        ],
-        'account' => $accounts[0] ?? null,
-        'accounts' => $accounts,
-        'garlic_jobs' => $safeJobs,
-        'garlic_stats' => $gs,
     ];
 }
 
@@ -401,9 +291,11 @@ if (isset($_GET['stream'])) {
         foreach ($r['inflight'] as $it) {
             $infSig[] = $it['id'] . ':' . ($it['slot'] ?? 'k') . ':' . $it['stage'] . ':' . $it['pool'];
         }
+        $vcw = $fast['vc_workers'] ?? [];
         $sig = $r['state'] . '|' . $r['active'] . '|' . $r['active_keys'] . '|'
             . implode(',', $r['busy_slots']) . '|' . implode(';', $infSig) . '|'
             . json_encode($r['counts']) . '|' . count($r['errors']) . '|'
+            . json_encode($vcw) . '|'
             . (isset($r['recent'][0]['ts']) ? $r['recent'][0]['ts'] . ':' . ($r['recent'][0]['ms'] ?? 0) : '');
 
         $now = microtime(true);
@@ -431,19 +323,12 @@ if (isset($_GET['json'])) {
         echo json_encode(['error' => 'unauthorized']);
         exit;
     }
-    $mode = strtolower(trim((string)$_GET['json']));
     header('Content-Type: application/json; charset=utf-8');
-    if ($mode === 'fast') {
-        echo json_encode(vc_admin_fast_snapshot(), JSON_UNESCAPED_SLASHES);
-    } elseif ($mode === 'upstream') {
-        echo json_encode(vc_admin_upstream_snapshot(), JSON_UNESCAPED_SLASHES);
-    } else {
-        echo json_encode(array_merge(vc_admin_fast_snapshot(), vc_admin_upstream_snapshot()), JSON_UNESCAPED_SLASHES);
-    }
+    echo json_encode(vc_admin_fast_snapshot(), JSON_UNESCAPED_SLASHES);
     exit;
 }
 
-$snap = $authed ? array_merge(vc_admin_fast_snapshot(), vc_admin_upstream_snapshot()) : null;
+$snap = $authed ? vc_admin_fast_snapshot() : null;
 ?><!doctype html>
 <html lang="en">
 <head>
@@ -566,13 +451,13 @@ $snap = $authed ? array_merge(vc_admin_fast_snapshot(), vc_admin_upstream_snapsh
     <div class="cols">
       <section class="card">
         <div class="sec-h">
-          <h2>GarlicSaves Service API Jobs</h2>
-          <span class="m" id="gs-jobs-count">—</span>
+          <h2>Vice Custom Worker API Queue (<code>/api/vc-worker/*</code>)</h2>
+          <span class="m" id="vcw-jobs-count">—</span>
         </div>
         <div class="tscroll">
           <table>
-            <thead><tr><th>Time</th><th>Account</th><th>Job ID</th><th>Op</th><th>Status</th></tr></thead>
-            <tbody id="gs-jobs"></tbody>
+            <thead><tr><th>Time</th><th>Platform</th><th>Job ID</th><th>Op</th><th>Status</th></tr></thead>
+            <tbody id="vcw-jobs"></tbody>
           </table>
         </div>
       </section>
@@ -584,7 +469,7 @@ $snap = $authed ? array_merge(vc_admin_fast_snapshot(), vc_admin_upstream_snapsh
         </div>
         <div class="tscroll">
           <table>
-            <thead><tr><th>Time</th><th>Account</th><th>Op</th><th>Result</th><th>Duration</th><th>Size</th><th>Ver</th></tr></thead>
+            <thead><tr><th>Time</th><th>Backend</th><th>Op</th><th>Result</th><th>Duration</th><th>Size</th><th>Ver</th></tr></thead>
             <tbody id="vc-jobs"></tbody>
           </table>
         </div>
@@ -602,7 +487,7 @@ $snap = $authed ? array_merge(vc_admin_fast_snapshot(), vc_admin_upstream_snapsh
 
   <script>
     const STATE = Object.assign(
-      {relay:null, account:null, accounts:[], garlic_jobs:[], garlic_stats:{}, upstream_status:{ok:true,http:200,cf_challenge:false}, server_now:Date.now()/1000},
+      {relay:null, vc_workers:{ps5_online:false,ps4_online:false,queued:0,open_mode:true,jobs:[]}, server_now:Date.now()/1000},
       <?= json_encode($snap, JSON_UNESCAPED_SLASHES) ?>
     );
     let clockSkewMs = (STATE.server_now * 1000) - Date.now();
@@ -653,20 +538,19 @@ $snap = $authed ? array_merge(vc_admin_fast_snapshot(), vc_admin_upstream_snapsh
       const okSum = (c.keys_ok||0) + (c.decrypt_ok||0) + (c.encrypt_ok||0) + (c.resign_ok||0);
       const saveErrSum = (c.decrypt_err||0) + (c.encrypt_err||0) + (c.resign_err||0);
       const errSum = (c.keys_err||0) + saveErrSum;
-      const activeWorkers = (g.workers_online > 0) ? g.workers_online : ((g.free_running || 0) + (g.priority_running || 0));
-      const accts = (STATE.accounts && STATE.accounts.length) ? STATE.accounts : (STATE.account ? [STATE.account] : []);
-      const totalSlotsTier = accts.reduce((s, x) => s + (Number(x.save_concurrency) || 20), 0);
-      const acctDesc = accts.length
-        ? accts.map(x => `${x.username || x.label} (${x.save_concurrency || 20})`).join(' + ') + ' · PPR: Unlimited'
-        : 'Checking tier…';
-      const kpiSig = `${activeSaves}|${activeKeys}|${cap}|${r.state}|${g.priority_queued}|${g.priority_running}|${activeWorkers}|${g.free_queued}|${g.online_now}|${g.spm}|${totalSlotsTier}|${acctDesc}|${c.keys_ok}|${c.keys_err}|${c.decrypt_ok}|${c.encrypt_ok}|${c.resign_ok}|${saveErrSum}`;
+      const vcw = STATE.vc_workers || {};
+      const ps5State = vcw.ps5_online ? 'ONLINE' : 'OFFLINE';
+      const ps4State = vcw.ps4_online ? 'ONLINE' : 'OFFLINE';
+      const ps5Meta = vcw.ps5_age != null ? `Last check-in ${vcw.ps5_age}s ago` : 'Waiting for vice-worker-ps5.elf';
+      const ps4Meta = vcw.ps4_age != null ? `Last check-in ${vcw.ps4_age}s ago` : 'Waiting for vice-worker-ps4.elf';
+      const kpiSig = `${activeSaves}|${activeKeys}|${cap}|${r.state}|${ps5State}|${ps4State}|${vcw.ps5_age}|${vcw.ps4_age}|${vcw.queued}|${vcw.open_mode}|${c.keys_ok}|${c.keys_err}|${c.decrypt_ok}|${c.encrypt_ok}|${c.resign_ok}|${saveErrSum}`;
       if (kpiSig !== lastKpiSig) {
         lastKpiSig = kpiSig;
         document.getElementById('kpis').innerHTML = [
-          {k:'Save Slots Active', v:`${activeSaves} / ${cap}`, m:`${activeKeys} live key${activeKeys===1?'':'s'} · State: ${r.state}`},
-          {k:'Priority Queue', v:g.priority_queued ?? '—', m:`${g.priority_running ?? 0} running · ${activeWorkers || '—'} workers`},
-          {k:'Free Queue (Bypassed)', v:g.free_queued ?? '—', m:`${g.online_now ?? '—'} online · ${g.spm ? g.spm + '/min' : 'Users skip'}`},
-          {k:'GarlicSaves Service Pool', v:accts.length ? `${totalSlotsTier} slots` : `${cap} slots`, m:acctDesc},
+          {k:'PS5 Worker (Primary)', v:ps5State, m:ps5Meta},
+          {k:'PS4 Worker', v:ps4State, m:ps4Meta},
+          {k:'Worker API Queue', v:vcw.queued || 0, m:(vcw.open_mode ? 'Open community hosting' : 'Key-restricted') + ' · vice-worker-v1'},
+          {k:'Relay Slots Active', v:`${activeSaves} / ${cap}`, m:`${activeKeys} live key${activeKeys===1?'':'s'} · State: ${r.state}`},
           {k:'Relay Keys (PPR)', v:c.keys_ok || 0, m:`${c.keys_err || 0} errors since telemetry start`},
           {k:'Relay Save Jobs', v:(c.decrypt_ok||0)+(c.encrypt_ok||0)+(c.resign_ok||0), m:`D:${c.decrypt_ok||0} · E:${c.encrypt_ok||0} · R:${c.resign_ok||0} · Err:${saveErrSum}`},
         ].map(x => `<div class="card"><div class="k">${esc(x.k)}</div><div class="v">${esc(x.v)}</div><div class="m">${esc(x.m)}</div></div>`).join('');
@@ -748,7 +632,6 @@ $snap = $authed ? array_merge(vc_admin_fast_snapshot(), vc_admin_upstream_snapsh
           : `<span class="badge b-ok">0 relay errors recorded</span>`;
       }
       document.getElementById('updated-at').textContent = (sseConnected ? 'Stream live · ' : 'Fast sync · ') + fmtTime(STATE.generated_at);
-      const vcw = STATE.vc_workers || {};
       const vcwDot = document.getElementById('vcw-dot');
       const vcwSum = document.getElementById('vcw-summary');
       if (vcwDot && vcwSum) {
@@ -756,32 +639,17 @@ $snap = $authed ? array_merge(vc_admin_fast_snapshot(), vc_admin_upstream_snapsh
         const ps4Txt = vcw.ps4_online ? `PS4 online (${vcw.ps4_age}s ago)` : 'PS4 offline';
         const modeTxt = vcw.open_mode ? 'Open community hosting' : 'Key-restricted';
         vcwDot.className = 'dot ' + (vcw.ps5_online ? 'ok pulse' : 'warn');
-        vcwSum.textContent = `${ps5Txt} · ${ps4Txt} · ${vcw.queued || 0} active job(s) · ${modeTxt} · GarlicSaves auto-backup`;
+        vcwSum.textContent = `${ps5Txt} · ${ps4Txt} · ${vcw.queued || 0} active job(s) · ${modeTxt}`;
       }
-    }
-
-    function renderUpstream() {
-      const u = STATE.upstream_status || {ok:true, http:200, cf_challenge:false};
-      const banner = document.getElementById('upstream-banner');
-      if (!u.ok) {
-        banner.classList.add('is-show');
-        banner.innerHTML = u.cf_challenge
-          ? `<strong>GarlicSaves Upstream Blocked by Cloudflare Challenge (HTTP 403):</strong> garlicsaves.com is currently serving a Cloudflare human-verification gate on <code>/api/v1/*</code>. Your Service API keys and Vice Custom relay are fine — auto-checking every 20s.`
-          : `<strong>GarlicSaves Upstream Unavailable (HTTP ${esc(u.http || 0)}):</strong> Could not fetch live Service API stats from garlicsaves.com. Local relay slot stream stays live; auto-checking upstream every 20s.`;
-      } else {
-        banner.classList.remove('is-show');
-        banner.innerHTML = '';
+      const wj = vcw.jobs || [];
+      const wjSig = wj.map(j => `${j.id}:${j.platform}:${j.operation}:${j.status}:${j.updated_at}`).join(',');
+      if (wjSig !== lastGsSig) {
+        lastGsSig = wjSig;
+        document.getElementById('vcw-jobs-count').textContent = `${wj.length} active in queue`;
+        document.getElementById('vcw-jobs').innerHTML = wj.length ? wj.map(j =>
+          `<tr><td>${esc(fmtTime(j.created_at))}</td><td class="mono">${esc((j.platform || 'ps5').toUpperCase())}</td><td class="mono">${esc(j.id)}…</td><td><span class="badge b-op">${esc(j.operation)}</span></td><td>${statusBadge(j.status)}</td></tr>`
+        ).join('') : `<tr><td colspan="5" class="m">No jobs currently queued on /api/vc-worker/*.</td></tr>`;
       }
-      const gj = STATE.garlic_jobs || [];
-      const gsSig = `${u.ok}|${u.http}|${u.cf_challenge}|` + gj.map(j => `${j.id}:${j.status}:${j.pool}`).join(',');
-      if (gsSig === lastGsSig) return;
-      lastGsSig = gsSig;
-      document.getElementById('gs-jobs-count').textContent = !u.ok
-        ? (u.cf_challenge ? 'Blocked by Cloudflare (HTTP 403)' : `Upstream HTTP ${u.http || 0}`)
-        : `${gj.length} shown · live auto-sync`;
-      document.getElementById('gs-jobs').innerHTML = gj.length ? gj.map(j =>
-        `<tr><td>${esc(fmtTime(j.created_at))}</td><td class="mono">${esc(j.pool || '—')}</td><td class="mono">${esc(j.id)}…</td><td><span class="badge b-op">${esc(j.operation)}</span></td><td>${statusBadge(j.status)}</td></tr>`
-      ).join('') : `<tr><td colspan="5" class="m">${!u.ok && u.cf_challenge ? 'Waiting for GarlicSaves to lift Cloudflare HTTP 403 challenge on /api/v1/jobs.' : 'No recent Service API save jobs returned.'}</td></tr>`;
     }
 
     function applyFast(d) {
@@ -854,24 +722,6 @@ $snap = $authed ? array_merge(vc_admin_fast_snapshot(), vc_admin_upstream_snapsh
       setTimeout(() => { if (!gotFirstEvent) startFallback(); }, 3000);
     }
 
-    async function pollUpstream() {
-      if (upBusy) return;
-      upBusy = true;
-      try {
-        const res = await fetch('/admin?json=upstream', {cache:'no-store'});
-        if (res.ok) {
-          const d = await res.json();
-          STATE.upstream_status = d.upstream_status || {ok:true, http:200, cf_challenge:false};
-          if (d.account) STATE.account = d.account;
-          if (d.accounts && d.accounts.length) STATE.accounts = d.accounts;
-          if (STATE.upstream_status.ok || (d.garlic_jobs && d.garlic_jobs.length)) STATE.garlic_jobs = d.garlic_jobs || [];
-          if (d.garlic_stats && d.garlic_stats.ok) STATE.garlic_stats = d.garlic_stats;
-          renderUpstream();
-          renderLive();
-        }
-      } catch {} finally { upBusy = false; }
-    }
-
     // Smooth 10fps (100ms) live elapsed timer ticker for in-flight jobs
     setInterval(() => {
       const cells = document.querySelectorAll('#live-jobs td[data-started]');
@@ -884,12 +734,9 @@ $snap = $authed ? array_merge(vc_admin_fast_snapshot(), vc_admin_upstream_snapsh
     }, 100);
 
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) { pollFastOnce(); pollUpstream(); }
+      if (!document.hidden) { pollFastOnce(); }
     });
 
-    setInterval(() => { if (!document.hidden) pollUpstream(); }, 20000);
-
-    renderUpstream();
     renderLive();
     connectStream();
   </script>
