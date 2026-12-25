@@ -35,10 +35,10 @@
     jb_bad_path: 'That PS5 save path is not valid.',
     jb_unreachable: 'Could not reach the Vice Custom JB payload on your PS5. Start Payload Manager (:8084) or elfldr (:9021) and click Connect & Scan Saves.',
     jb_wrong_service: 'Something answered on that port, but it is not the Vice Custom JB payload.',
-    jb_elf_missing: 'The bundled savegarage-jb-ps5.elf payload file was not found.',
+    jb_elf_missing: 'The bundled vicecustom-jb-ps5.elf payload file was not found.',
     jb_elfldr_unreachable: 'Could not connect to elfldr on your PS5.',
     jb_pldmgr_unreachable: 'Could not connect to Payload Manager on your PS5.',
-    jb_auto_deploy_unavailable: 'Could not auto-start the payload via elfldr (:9021) or Payload Manager (:8084). Make sure one of them is running on your PS5, or launch savegarage-jb-ps5.elf manually.',
+    jb_auto_deploy_unavailable: 'Could not auto-start the payload via elfldr (:9021) or Payload Manager (:8084). Make sure one of them is running on your PS5, or launch vicecustom-jb-ps5.elf manually.',
     jb_overwrite_not_confirmed: 'Tick the confirmation checkbox before writing back to your PS5.',
     jb_not_story: 'Only GTA VI story saves (Autosave and manual slots SARC0000–SARC0014) can be edited.',
     jb_not_open: 'No Vice Custom JB save is currently open.',
@@ -205,7 +205,7 @@
 
       <section class="panel">
         <h2 class="h3">1. Connect to your jailbroken PS5</h2>
-        <p class="detail">Start <strong>Payload Manager</strong> (<code>:8084</code>) or <strong>elfldr</strong> (<code>:9021</code>) on your PS5. Vice Custom JB will auto-upload and launch <code>savegarage-jb-ps5.elf</code> if port <code>9024</code> isn't running yet.</p>
+        <p class="detail">Start <strong>Payload Manager</strong> (<code>:8084</code>) or <strong>elfldr</strong> (<code>:9021</code>) on your PS5. Vice Custom JB will auto-upload and launch <code>vicecustom-jb-ps5.elf</code> if port <code>9024</code> isn't running yet.</p>
         <div class="vc-jb-grid" style="margin-top:12px;">
           <div class="vc-jb-field">
             <label for="vc-jb-host">PS5 Local IP Address</label>
@@ -230,7 +230,7 @@
           </div>
           <div class="row" style="margin-top:12px;">
             <button type="button" class="btn small" data-jb-act="deploy" ${busy ? 'disabled' : ''}>${JB.busy === 'deploy' ? 'Deploying ELF…' : 'Deploy / Update Payload'}</button>
-            <a class="btn small quiet" href="/api/jb-ps5/elf" download="savegarage-jb-ps5.elf">Download ELF</a>
+            <a class="btn small quiet" href="/api/jb-ps5/elf" download="vicecustom-jb-ps5.elf">Download ELF</a>
             <button type="button" class="btn small quiet" data-jb-act="open-elf-folder">Open ELF Folder</button>
           </div>
         </details>
@@ -418,7 +418,7 @@
     }
     JB.busy = 'deploy';
     JB.statusKind = 'info';
-    JB.statusMsg = 'Uploading & starting savegarage-jb-ps5.elf on ' + JB.host + '…';
+    JB.statusMsg = 'Uploading & starting vicecustom-jb-ps5.elf on ' + JB.host + '…';
     ctx.refresh();
     try {
       const dep = await ctx.request('/api/jb-ps5/deploy', {

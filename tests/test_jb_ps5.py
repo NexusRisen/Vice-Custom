@@ -413,7 +413,7 @@ class JbPs5Tests(unittest.TestCase):
             app.LOCAL_PREVIOUS.update(orig_local)
 
     def test_send_elfldr_streams_real_elf(self):
-        elf_path = ROOT / 'assets' / 'ps5' / 'savegarage-jb-ps5.elf'
+        elf_path = ROOT / 'assets' / 'ps5' / 'vicecustom-jb-ps5.elf'
         self.assertTrue(elf_path.is_file())
         raw_img, bundle = make_ps5_bundle()
         mock_ps5 = MockPs5Payload(raw_img, bundle)
@@ -444,7 +444,7 @@ class JbPs5Tests(unittest.TestCase):
         self.assertEqual(received[0], elf_path.read_bytes())
 
     def test_auto_deploy_falls_back_to_payload_manager_api(self):
-        elf_path = ROOT / 'assets' / 'ps5' / 'savegarage-jb-ps5.elf'
+        elf_path = ROOT / 'assets' / 'ps5' / 'vicecustom-jb-ps5.elf'
         raw_img, bundle = make_ps5_bundle()
         mock_ps5 = MockPs5Payload(raw_img, bundle)
         mock_ps5.start()
@@ -462,10 +462,10 @@ class JbPs5Tests(unittest.TestCase):
                     body = json.dumps({
                         'self': {'id': 'pldmgr', 'running_version': '1.0', 'pending_version': ''},
                         'items': [{
-                            'slot': 'local/savegarage-jb',
-                            'path': '/data/pldmgr/payloads/local/savegarage-jb/savegarage-jb-ps5.elf',
+                            'slot': 'local/vicecustom-jb',
+                            'path': '/data/pldmgr/payloads/local/vicecustom-jb/vicecustom-jb-ps5.elf',
                             'kind': 'local',
-                            'filename': 'savegarage-jb-ps5.elf',
+                            'filename': 'vicecustom-jb-ps5.elf',
                         }],
                     }).encode()
                     self.send_response(200)
@@ -511,7 +511,7 @@ class JbPs5Tests(unittest.TestCase):
                     return
                 if self.path.startswith('/loadpayload:'):
                     arg = urllib.parse.unquote(self.path[len('/loadpayload:'):])
-                    if arg != 'local/savegarage-jb' and arg != 'savegarage-jb-ps5.elf':
+                    if arg != 'local/vicecustom-jb' and arg != 'vicecustom-jb-ps5.elf':
                         err = b'Invalid payload name\n'
                         self.send_response(400)
                         self.send_header('Content-Type', 'text/plain')
@@ -543,14 +543,14 @@ class JbPs5Tests(unittest.TestCase):
         self.assertEqual(res['method'], 'pldmgr')
         self.assertEqual(res['port'], pm_port)
         self.assertEqual(uploaded['marker'], '1')
-        self.assertIn('filename=savegarage-jb-ps5.elf', uploaded['query'])
+        self.assertIn('filename=vicecustom-jb-ps5.elf', uploaded['query'])
         self.assertIn('mode=replace', uploaded['query'])
         self.assertEqual(uploaded['data'], elf_path.read_bytes())
         self.assertEqual(uploaded.get('killed'), ['/process_kill?pid=42'])
-        self.assertEqual(uploaded['launch'], '/loadpayload:local/savegarage-jb')
+        self.assertEqual(uploaded['launch'], '/loadpayload:local/vicecustom-jb')
         self.assertEqual(uploaded['launch_marker'], '1')
-        self.assertEqual(jbps5._pldmgr_slug('savegarage-jb-ps5.elf'), 'savegarage-jb')
-        self.assertEqual(jbps5._find_pldmgr_slot({}, 'savegarage-jb-ps5.elf'), 'local/savegarage-jb')
+        self.assertEqual(jbps5._pldmgr_slug('vicecustom-jb-ps5.elf'), 'vicecustom-jb')
+        self.assertEqual(jbps5._find_pldmgr_slot({}, 'vicecustom-jb-ps5.elf'), 'local/vicecustom-jb')
 
     def test_release_versions_stay_in_sync_and_detect_outdated_elf(self):
         import re

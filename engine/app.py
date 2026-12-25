@@ -5716,7 +5716,8 @@ def _jb_record_health(host, port, info):
 
 
 def jb_elf_path():
-    return ROOT / 'assets' / 'ps5' / 'savegarage-jb-ps5.elf'
+    p = ROOT / 'assets' / 'ps5' / 'vicecustom-jb-ps5.elf'
+    return p if p.is_file() else ROOT / 'assets' / 'ps5' / 'savegarage-jb-ps5.elf'
 
 
 def jb_backups_root():

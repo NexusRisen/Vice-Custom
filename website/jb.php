@@ -25,7 +25,7 @@ vc_render_head([
     'path' => '/jb',
     'title' => 'Vice Custom JB - Direct-LAN GTA VI Save Editor for Jailbroken PS5',
     'description' => 'Edit GTA 6 / GTA VI story saves directly on your jailbroken PS5 over Wi-Fi or LAN with Vice Custom JB. No PS5 Data Transfer, no cloud queues, no manual FTP. Supports FW <= 13.60 and 14.00-14.42.',
-    'keywords' => 'Vice Custom JB, jailbroken PS5 GTA 6 save editor, PS5 JB save editor, savegarage-jb-ps5.elf, PS5 Payload Manager, elfldr 9021, GTA VI PS5 LAN save editor',
+    'keywords' => 'Vice Custom JB, jailbroken PS5 GTA 6 save editor, PS5 JB save editor, vicecustom-jb-ps5.elf, PS5 Payload Manager, elfldr 9021, GTA VI PS5 LAN save editor',
     'breadcrumbs' => $breadcrumbs,
 ]);
 ?>
@@ -47,8 +47,8 @@ vc_render_head([
         <a class="vc-btn vc-btn-sunset" href="<?= vc_e($installerUrl) ?>">
           Download Vice Custom v<?= vc_e($version) ?>
         </a>
-        <a class="vc-btn vc-btn-glass" href="/worker/savegarage-jb-ps5.elf" download="savegarage-jb-ps5.elf">
-          Download savegarage-jb-ps5.elf
+        <a class="vc-btn vc-btn-glass" href="/worker/vicecustom-jb-ps5.elf" download="vicecustom-jb-ps5.elf">
+          Download vicecustom-jb-ps5.elf
         </a>
         <a class="vc-btn vc-btn-glass" href="/host">
           <span class="vc-dot" style="background:<?= $ps5Online ? '#34d399' : '#fbbf24' ?>;"></span>
@@ -62,7 +62,7 @@ vc_render_head([
         <div class="vc-kicker" style="margin-bottom:6px;">Step 1 · Auto-Starts for You</div>
         <h2 style="font-family:'Archivo',sans-serif;font-size:1.3rem;margin:0 0 10px;">Run Payload Manager or <code>elfldr</code></h2>
         <p class="vc-muted" style="margin:0;line-height:1.6;">
-          Start <strong>Payload Manager</strong> (<code>:8084</code>) or <strong>elfldr</strong> (<code>:9021</code>) on your jailbroken PS5. When you click <strong>Connect &amp; Scan Saves</strong> inside Vice Custom JB, it automatically uploads and starts the bundled <code>savegarage-jb-ps5.elf</code> for you.
+          Start <strong>Payload Manager</strong> (<code>:8084</code>) or <strong>elfldr</strong> (<code>:9021</code>) on your jailbroken PS5. When you click <strong>Connect &amp; Scan Saves</strong> inside Vice Custom JB, it automatically uploads and starts the bundled <code>vicecustom-jb-ps5.elf</code> for you.
         </p>
       </div>
 
@@ -86,7 +86,7 @@ vc_render_head([
     <div class="vc-grid-2" style="margin-bottom:28px;">
       <div class="vc-card" style="padding:24px;">
         <div class="vc-kicker" style="margin-bottom:6px;">Optional Manual Launch</div>
-        <h2 style="font-family:'Archivo',sans-serif;font-size:1.45rem;margin:0 0 12px;">Send <code>savegarage-jb-ps5.elf</code> manually</h2>
+        <h2 style="font-family:'Archivo',sans-serif;font-size:1.45rem;margin:0 0 12px;">Send <code>vicecustom-jb-ps5.elf</code> manually</h2>
         <p class="vc-muted" style="margin:0 0 12px;line-height:1.6;">
           Vice Custom JB auto-deploys the ELF for you, but if you prefer sending it manually via <code>elfldr</code> (<code>:9021</code>) or dropping it into <code>/data/homebrew/</code>:
         </p>
@@ -96,19 +96,19 @@ vc_render_head([
         </div>
         <div style="font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:#93a6c8;font-weight:700;margin-bottom:5px;">Mac / Linux / Git Bash</div>
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:rgba(6,9,18,0.82);border:1px solid rgba(255,255,255,0.12);border-radius:12px;padding:10px 14px;margin-bottom:10px;">
-          <code id="vc-jb-cmd" style="font-family:ui-monospace,Consolas,monospace;font-size:13px;color:#a5f3fc;overflow-x:auto;white-space:nowrap;">cat savegarage-jb-ps5.elf | nc -w 2 192.168.1.50 9021</code>
+          <code id="vc-jb-cmd" style="font-family:ui-monospace,Consolas,monospace;font-size:13px;color:#a5f3fc;overflow-x:auto;white-space:nowrap;">cat vicecustom-jb-ps5.elf | nc -w 2 192.168.1.50 9021</code>
           <button type="button" class="vc-btn vc-btn-sm vc-btn-glass" style="flex-shrink:0;" onclick="navigator.clipboard?.writeText(document.getElementById('vc-jb-cmd').textContent);this.textContent='Copied!';setTimeout(()=>this.textContent='Copy',1500)">Copy</button>
         </div>
         <div style="font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:#93a6c8;font-weight:700;margin-bottom:5px;">Windows PowerShell</div>
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:rgba(6,9,18,0.82);border:1px solid rgba(255,255,255,0.12);border-radius:12px;padding:10px 14px;margin-bottom:12px;">
-          <code id="vc-jb-ps" style="font-family:ui-monospace,Consolas,monospace;font-size:12.5px;color:#a5f3fc;overflow-x:auto;white-space:nowrap;">$b=[IO.File]::ReadAllBytes("savegarage-jb-ps5.elf");$c=New-Object Net.Sockets.TcpClient("192.168.1.50",9021);$s=$c.GetStream();$s.Write($b,0,$b.Length);$s.Close();$c.Close()</code>
+          <code id="vc-jb-ps" style="font-family:ui-monospace,Consolas,monospace;font-size:12.5px;color:#a5f3fc;overflow-x:auto;white-space:nowrap;">$b=[IO.File]::ReadAllBytes("vicecustom-jb-ps5.elf");$c=New-Object Net.Sockets.TcpClient("192.168.1.50",9021);$s=$c.GetStream();$s.Write($b,0,$b.Length);$s.Close();$c.Close()</code>
           <button type="button" class="vc-btn vc-btn-sm vc-btn-glass" style="flex-shrink:0;" onclick="navigator.clipboard?.writeText(document.getElementById('vc-jb-ps').textContent);this.textContent='Copied!';setTimeout(()=>this.textContent='Copy',1500)">Copy</button>
         </div>
         <script>
           document.getElementById('vc-jb-site-ip')?.addEventListener('input', function () {
             const ip = (this.value || '').trim().replace(/[^0-9a-fA-F.:]/g, '') || '192.168.1.50';
-            document.getElementById('vc-jb-cmd').textContent = `cat savegarage-jb-ps5.elf | nc -w 2 ${ip} 9021`;
-            document.getElementById('vc-jb-ps').textContent = `$b=[IO.File]::ReadAllBytes("savegarage-jb-ps5.elf");$c=New-Object Net.Sockets.TcpClient("${ip}",9021);$s=$c.GetStream();$s.Write($b,0,$b.Length);$s.Close();$c.Close()`;
+            document.getElementById('vc-jb-cmd').textContent = `cat vicecustom-jb-ps5.elf | nc -w 2 ${ip} 9021`;
+            document.getElementById('vc-jb-ps').textContent = `$b=[IO.File]::ReadAllBytes("vicecustom-jb-ps5.elf");$c=New-Object Net.Sockets.TcpClient("${ip}",9021);$s=$c.GetStream();$s.Write($b,0,$b.Length);$s.Close();$c.Close()`;
           });
         </script>
         <p class="vc-muted" style="margin:0;font-size:0.9rem;">
@@ -144,7 +144,7 @@ vc_render_head([
         <a href="https://github.com/chewlord76/save-garage-jb-ps5" target="_blank" rel="noopener noreferrer" style="color:#67e8f9;">chewlord76/save-garage-jb-ps5</a>
         and <code>garlic-savemgr</code> CMP modules by <strong>earthonion</strong>, built on <strong>Save Garage</strong> by
         <a href="https://github.com/NotHGM/save-garage" target="_blank" rel="noopener noreferrer" style="color:#67e8f9;">NotHGM</a>.
-        Full source for <code>savegarage-jb-ps5.elf</code> is included in <code>ps5-payload/</code> in the Vice Custom repository.
+        Full source for <code>vicecustom-jb-ps5.elf</code> is included in <code>ps5-payload/</code> in the Vice Custom repository.
       </p>
     </div>
   </div>

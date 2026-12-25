@@ -250,7 +250,7 @@ Switch to **Xbox** anytime using the **PS5 | Xbox** button in the top bar. Teste
 Have a jailbroken PS5? Switch to **PS5 JB** right in the Vice Custom top bar — or see the full guide at **[vicecustom.net/jb](https://vicecustom.net/jb)** and the companion repo at **[NexusRisen/vice-custom-jb-ps5](https://github.com/NexusRisen/vice-custom-jb-ps5)**.
 
 - **100% Local LAN (`:9024`):** Pull, edit, and push GTA VI story saves directly over Wi-Fi / LAN — **no PS5 Data Transfer, no cloud queues, no GarlicSaves account, and no manual FTP**. Works on **Windows, macOS, and Linux**.
-- **Auto-starts the ELF for you:** Start **Payload Manager** (`:8084`) or **`elfldr`** (`:9021`) on your PS5 and click **Connect & Scan Saves** — Vice Custom JB automatically uploads and launches the bundled `savegarage-jb-ps5.elf` (universal binary supporting **FW `<= 13.60` and `14.00–14.42`**, including ElNino without `kstuff`/ShadowMount).
+- **Auto-starts the ELF for you:** Start **Payload Manager** (`:8084`) or **`elfldr`** (`:9021`) on your PS5 and click **Connect & Scan Saves** — Vice Custom JB automatically uploads and launches the bundled `vicecustom-jb-ps5.elf` (universal binary supporting **FW `<= 13.60` and `14.00–14.42`**, including ElNino without `kstuff`/ShadowMount).
 - **Strict safety invariants:** Scanning and pulling only mount temporary copies under `/data/savegarage/tmp` and save an immutable timestamped backup ZIP on your PC first. Pushing requires explicit confirmation, backs up the target slot to `/data/savegarage/backups/` on the PS5, rebuilds & remount-verifies the PFS container and 96-byte `keystone`, and swaps atomically via `rename()`.
 - **Credits:** Built on [chewlord76/save-garage-jb-ps5](https://github.com/chewlord76/save-garage-jb-ps5) and `garlic-savemgr` CMP modules by **earthonion** (GPL-3.0; full payload source included in `ps5-payload/`).
 
@@ -400,7 +400,7 @@ Vice Custom is built on **Save Garage** by NotHGM and the open-source projects i
 | **[GTA-VI-61-CheatCodes-Unlocker](https://github.com/Eizovoid/GTA-VI-61-CheatCodes-Unlocker)** | [EizoVoid](https://github.com/Eizovoid) | GPL-3.0 | Story cheat unlock mappings. |
 | **[gta6-ps5-to-victory](https://github.com/Noamb15/gta6-ps5-to-victory)** | [Noamb15](https://github.com/Noamb15) | MIT | Save container handling for Xbox, VIctory, and Whiplash saves. |
 | **[GTA 6 hash database](https://github.com/NotHGM/gta6-hash-database)** | Community / NotHGM | Open Data | Decoded GTA VI stat, item, vehicle, mission, and save keys. |
-| **[save-garage-jb-ps5](https://github.com/chewlord76/save-garage-jb-ps5)** | [chewlord76](https://github.com/chewlord76) & [earthonion](https://github.com/earthonion) | GPL-3.0 | **Vice Custom JB** direct-LAN jailbroken PS5 bridge (`engine/jbps5.py`) and companion payload (`ps5-payload/`, `assets/ps5/savegarage-jb-ps5.elf`, using `garlic-savemgr` CMP modules). |
+| **[save-garage-jb-ps5](https://github.com/chewlord76/save-garage-jb-ps5)** | [chewlord76](https://github.com/chewlord76) & [earthonion](https://github.com/earthonion) | GPL-3.0 | **Vice Custom JB** direct-LAN jailbroken PS5 bridge (`engine/jbps5.py`) and companion payload (`ps5-payload/`, `assets/ps5/vicecustom-jb-ps5.elf`, using `garlic-savemgr` CMP modules). |
 
 ### Community Contributors
 

@@ -288,7 +288,7 @@ def _stop_old_pldmgr_process(base, filename):
     """Stop any already-running SaveGarage payload process via Payload Manager before launching the replacement."""
     stem = _pldmgr_slug(filename).lower()
     full_stem = re.sub(r'\.(?:elf|bin)$', '', filename, flags=re.I).lower()
-    names = {filename.lower(), full_stem, stem, stem + '.elf'}
+    names = {filename.lower(), full_stem, stem, stem + '.elf', 'savegarage-jb-ps5.elf', 'savegarage-jb-ps5', 'savegarage-jb', 'savegarage-jb.elf'}
     try:
         _, raw_procs = _request('GET', base + '/processes_list', timeout=4)
         doc = json.loads(raw_procs.decode('utf-8', 'replace'))
@@ -342,7 +342,7 @@ def send_pldmgr(host, elf_path, pldmgr_port=DEFAULT_PLDMGR_PORT, jb_port=DEFAULT
     if not isinstance(list_doc, (list, dict)):
         raise JbPs5Error('jb_pldmgr_unreachable', 'Port %d did not answer as Payload Manager' % port)
 
-    fname = p.name if p.name.endswith('.elf') else 'savegarage-jb-ps5.elf'
+    fname = p.name if p.name.endswith('.elf') else 'vicecustom-jb-ps5.elf'
     up_url = base + '/manage:upload?' + urllib.parse.urlencode({'filename': fname, 'mode': 'replace'})
     _request(
         'POST',
