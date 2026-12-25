@@ -19,6 +19,7 @@ require_once __DIR__ . '/../includes/community.php';
 require_once __DIR__ . '/../includes/relay_live.php';
 require_once __DIR__ . '/../includes/relay_webhook.php';
 require_once __DIR__ . '/../includes/vc_worker_queue.php';
+require_once __DIR__ . '/../includes/asav_codec.php';
 
 @ini_set('display_errors', '0');
 @ini_set('html_errors', '0');
@@ -878,6 +879,7 @@ if ($endpoint === 'crypt') {
         }
     }
     if ($vcSlotFp !== null) {
+        $asavKeys = vc_asav_load_keys();
         $vcInZip = VC_RELAY_TMP_DIR . DIRECTORY_SEPARATOR . 'vc_in_' . $reqId . '.zip';
         $tmpFiles[] = $vcInZip;
         $packed = false;
@@ -886,7 +888,25 @@ if ($endpoint === 'crypt') {
             $packed = vc_worker_pack_stored_zip($inPath, $name, $vcInZip);
             $vcParams = ['include_sce_sys' => true];
         } elseif ($op === 'encrypt') {
-            $packed = vc_worker_repack_stored_zip($inPath, $vcInZip);
+            if ($asavKeys !== null) {
+                $packed = vc_asav_encode_zip_to_stored($inPath, $vcInZip, $asavKeys);
+            } else {
+                // Without gtavi_keys.json on the server, we cannot encode JSAV + chives.dat -> ASAV;
+                // skip straight to 503 failover if chives.dat is present so GarlicSaves/Velocity handles it cleanly.
+                $hasChivesDat = false;
+                $ztmp = new ZipArchive();
+                if ($ztmp->open($inPath) === true) {
+                    for ($zi = 0; $zi < $ztmp->numFiles; $zi++) {
+                        $zn = (string)$ztmp->getNameIndex($zi);
+                        if (basename($zn) === 'chives.dat') {
+                            $hasChivesDat = true;
+                            break;
+                        }
+                    }
+                    $ztmp->close();
+                }
+                $packed = $hasChivesDat ? false : vc_worker_repack_stored_zip($inPath, $vcInZip);
+            }
             $vcParams = ['account_id' => $account];
         } else {
             $packed = vc_worker_pack_stored_zip($inPath, $name, $vcInZip);
@@ -905,6 +925,9 @@ if ($endpoint === 'crypt') {
                     if ($copied && is_file($resZipPath)) {
                         $VC_RELAY_METRIC['pool'] = trim((string)($vcRes['worker_ip'] ?? '')) ?: trim((string)($vcRes['worker_node'] ?? '')) ?: 'vice-worker';
                         if ($op === 'decrypt') {
+                            if ($asavKeys !== null) {
+                                vc_asav_decode_zip_inplace($resZipPath, $asavKeys);
+                            }
                             $dlSize = (int)filesize($resZipPath);
                             $fh = @fopen($resZipPath, 'rb');
                             $magic = $fh ? fread($fh, 2) : '';
@@ -982,7 +1005,7 @@ if ($endpoint === 'crypt') {
                     vc_worker_cleanup_job($vcJobId);
                     $vcErr = (string)($vcRes['error'] ?? '');
                     vc_relay_log_err('vc_worker_crypt_fallback', ['op' => $op, 'status' => $vcRes['status'], 'err' => $vcErr]);
-                    if ($vcRes['status'] === 'failed' && preg_match('/copy files into pfs|out of space|missing or truncated/i', $vcErr)) {
+                    if ($asavKeys !== null && $vcRes['status'] === 'failed' && preg_match('/copy files into pfs|out of space|missing or truncated/i', $vcErr)) {
                         vc_worker_release_slot($vcSlotFp);
                         vc_relay_text(422, 'pfs_full');
                     }
