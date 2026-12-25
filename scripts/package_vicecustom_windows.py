@@ -256,6 +256,8 @@ def build_release(out_dir: Path, sign: bool = True, fresh_runtime: bool = False)
     # 1. Copy clean app files (no __pycache__, no local relay.token, no data/)
     for name in APP_FILES:
         copy_clean_tree(ROOT / name, app_dir / name)
+    if (ROOT / 'assets' / 'ps5').is_dir():
+        copy_clean_tree(ROOT / 'assets' / 'ps5', app_dir / 'assets' / 'ps5')
     assert not (app_dir / 'relay.token').exists()
     assert not (app_dir / 'data').exists()
 

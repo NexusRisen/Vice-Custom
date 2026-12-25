@@ -50,6 +50,9 @@ vc_render_head([
         <a class="vc-btn vc-btn-glass" href="https://github.com/NexusRisen/garlic-worker/releases/latest" target="_blank" rel="noopener noreferrer">
           GitHub Release &amp; Source
         </a>
+        <a class="vc-btn vc-btn-glass" href="/jb">
+          Edit Your Own Saves (Vice Custom JB)
+        </a>
       </div>
     </div>
 

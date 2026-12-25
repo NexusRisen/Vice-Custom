@@ -81,6 +81,18 @@ $pages = [
         ],
     ],
     [
+        'loc' => VC_BASE_URL . '/jb',
+        'changefreq' => 'weekly',
+        'priority' => '0.92',
+        'images' => [],
+    ],
+    [
+        'loc' => VC_BASE_URL . '/host',
+        'changefreq' => 'weekly',
+        'priority' => '0.85',
+        'images' => [],
+    ],
+    [
         'loc' => VC_BASE_URL . '/support.php',
         'changefreq' => 'weekly',
         'priority' => '0.80',

@@ -17,6 +17,8 @@
 <p align="center">
   <a href="https://github.com/NexusRisen/Vice-Custom/releases/latest"><b>Download (Windows / macOS / Linux)</b></a> &nbsp;·&nbsp;
   <a href="https://vicecustom.net"><b>Website</b></a> &nbsp;·&nbsp;
+  <a href="https://vicecustom.net/jb"><b>Vice Custom JB</b></a> &nbsp;·&nbsp;
+  <a href="https://vicecustom.net/host"><b>Host a PS5 Worker</b></a> &nbsp;·&nbsp;
   <a href="https://vicecustom.net/showcase"><b>Community Showcase</b></a> &nbsp;·&nbsp;
   <a href="https://discord.gg/vicecustom"><b>Discord Support</b></a> &nbsp;·&nbsp;
   <a href="CREDITS.md"><b>Credits</b></a> &nbsp;·&nbsp;
@@ -36,7 +38,7 @@ Every edit touches only the exact values you change and leaves the rest of your 
 
 - [Quick Start](#quick-start) · [What Vice Custom Adds](#what-vice-custom-adds) · [App Screenshots](#app-screenshots)
 - [In-Game PS5 Results](#in-game-ps5-results) · [What You Can Edit](#what-you-can-edit) · [Vehicles](#vehicles)
-- [Xbox Cloud and Other Platforms](#xbox-cloud-and-other-platforms) · [How PS5 Transfers Work](#how-ps5-transfers-work)
+- [Xbox Cloud and Other Platforms](#xbox-cloud-and-other-platforms) · [How PS5 Transfers Work](#how-ps5-transfers-work) · [Vice Custom JB (Jailbroken PS5)](#vice-custom-jb-jailbroken-ps5) · [Host a PS5 Worker (ViceSave)](#host-a-ps5-worker-vicesave)
 - [Privacy and GarlicSaves Sign-In](#privacy-and-garlicsaves-sign-in) · [Auto-Updates and Signature Verification](#auto-updates-and-signature-verification)
 - [Good to Know](#good-to-know) · [Troubleshooting](#troubleshooting) · [Linux and Source Builds](#linux-and-source-builds)
 - [Support and Discord](#support-and-discord) · [Credits and Licence](#credits-and-licence)
@@ -97,7 +99,7 @@ Vice Custom builds on NotHGM's Save Garage save engine and focuses on making eve
 - **Community Showcase & Creator Codes:** Upload custom Lucia & Jason outfits (`VO-XXXX-XXXX`) and modded cars with all upgrades, rims, paint, body kits, and plates (`VV-XXXX-XXXX`) straight from Vice Custom. You get a permanent Creator Code (`VC-XXXX-XXXX`) with no login needed so friends can browse everything you've shared inside the app or on [vicecustom.net/showcase](https://vicecustom.net/showcase) and import it into their save in one click.
 - **Visual Rim Picker & GTA VI Explorer Previews:** Browse 497 Mod Shop rims with live WebP wheel thumbnails, plus fallback clothing and vehicle previews powered lazily via [GTA VI Explorer](https://six.mics.dev) (`six.mics.dev`) with Streamer Mode blur compliance.
 - **Cross-Platform Builds (Windows, macOS & Linux):** Native Windows `.EXE` + Setup installer (bundled Python + WebView2, animated startup splash, `F11` fullscreen), universal macOS Apple Silicon/Intel auto-updating ZIP + native `.dmg`, and a self-contained Linux x64 / Steam Deck bundle with a desktop menu installer.
-- **1-Click PS5 / Xbox Console Switcher:** A **PS5 | Xbox** toggle sits in the top bar on every screen on Windows, so you can jump between PS5 Data Transfer and Xbox Series Cloud saves whenever you need to.
+- **1-Click PS5 / PS5 JB / Xbox Console Switcher:** A **PS5 | PS5 JB | Xbox** toggle sits in the top bar on every screen, letting you jump between PS5 Data Transfer, **Vice Custom JB** (direct-LAN jailbroken PS5 on Windows, macOS, and Linux), and Xbox Series Cloud saves (Windows) whenever you need to.
 - **Streamer Mode (Desktop App):** One toggle in the top bar blurs undressed 3D character previews and swimwear/underwear thumbnails, hides PS5/Xbox LAN IP addresses, console names, PSN Account IDs, Xbox Gamertags/XUIDs, GarlicSaves usernames, local file paths, and redacts IPs inside `Show details` logs.
 - **28 WAiNK Magazine Beards, Hairstyles & Makeup Unlocks:** Unlock all 28 magazine-scan barber & salon styles (Jason's 6 beards including the Cowboy Horseshoe Mustache, Jason's 7 hairstyles, Lucia's 7 hairstyles, and Lucia's 8 makeup styles) in one click.
 - **Persistent Save File Button & Dated Recent Saves:** Save a copy of your work at any time while editing so you can stop and finish later. Sending an edited save to PS5 or Xbox (or saving a copy) automatically archives a dated copy into **Recent Saves** and `Downloads/Vice Custom Saves/<Date>_<Action>_<Slot>/` with the exact game filename (`SARCxxxx` / `memory.dat`) and a summary of your edits.
@@ -243,6 +245,28 @@ Switch to **Xbox** anytime using the **PS5 | Xbox** button in the top bar. Teste
 
 ---
 
+## Vice Custom JB (Jailbroken PS5)
+
+Have a jailbroken PS5? Switch to **PS5 JB** right in the Vice Custom top bar — or see the full guide at **[vicecustom.net/jb](https://vicecustom.net/jb)** and the companion repo at **[NexusRisen/vice-custom-jb-ps5](https://github.com/NexusRisen/vice-custom-jb-ps5)**.
+
+- **100% Local LAN (`:9024`):** Pull, edit, and push GTA VI story saves directly over Wi-Fi / LAN — **no PS5 Data Transfer, no cloud queues, no GarlicSaves account, and no manual FTP**. Works on **Windows, macOS, and Linux**.
+- **Auto-starts the ELF for you:** Start **Payload Manager** (`:8084`) or **`elfldr`** (`:9021`) on your PS5 and click **Connect & Scan Saves** — Vice Custom JB automatically uploads and launches the bundled `savegarage-jb-ps5.elf` (universal binary supporting **FW `<= 13.60` and `14.00–14.42`**, including ElNino without `kstuff`/ShadowMount).
+- **Strict safety invariants:** Scanning and pulling only mount temporary copies under `/data/savegarage/tmp` and save an immutable timestamped backup ZIP on your PC first. Pushing requires explicit confirmation, backs up the target slot to `/data/savegarage/backups/` on the PS5, rebuilds & remount-verifies the PFS container and 96-byte `keystone`, and swaps atomically via `rename()`.
+- **Credits:** Built on [chewlord76/save-garage-jb-ps5](https://github.com/chewlord76/save-garage-jb-ps5) and `garlic-savemgr` CMP modules by **earthonion** (GPL-3.0; full payload source included in `ps5-payload/`).
+
+---
+
+## Host a PS5 Worker (ViceSave)
+
+Already jailbroken and want to help retail PS5 players pair, decrypt, and re-sign GTA VI saves faster? Visit **[vicecustom.net/host](https://vicecustom.net/host)** to run **`vicesave-ps5.elf`** in the background with **zero config and no worker key or account required**:
+
+1. Download `vicesave-ps5.elf` from **[vicecustom.net/host](https://vicecustom.net/host)** (or [NexusRisen/garlic-worker](https://github.com/NexusRisen/garlic-worker/releases/latest)).
+2. Send it to your jailbroken PS5 via **`elfldr` (`:9021`)**, drop it into **`/data/homebrew/`** to launch from PS5 Homebrew Launcher, or add it to your Y2JB `autoloader.txt`.
+3. **Zero-config & safe:** First launch creates `/data/vicesave/config.ini` locked strictly to `vicecustom.net` (`vice-worker-v1`), processes jobs in isolated temporary directories under `/data/vicesave/work`, and never touches your personal console saves. Turn your PS5 off anytime — Vice Custom automatically fails over when a worker disconnects.
+4. **Best of both worlds:** Host `vicesave-ps5.elf` for the community when you're idle, and use **Vice Custom JB** (`:9024`) for instant direct-LAN editing on your own console!
+
+---
+
 ## Privacy and GarlicSaves Sign-In
 
 - **Local by default:** Everything runs on your own PC (`127.0.0.1`). Your saves, backups, drafts, and Recent Saves stay in `%LOCALAPPDATA%\ViceCustom` and `Downloads/Vice Custom Saves`.
@@ -376,6 +400,7 @@ Vice Custom is built on **Save Garage** by NotHGM and the open-source projects i
 | **[GTA-VI-61-CheatCodes-Unlocker](https://github.com/Eizovoid/GTA-VI-61-CheatCodes-Unlocker)** | [EizoVoid](https://github.com/Eizovoid) | GPL-3.0 | Story cheat unlock mappings. |
 | **[gta6-ps5-to-victory](https://github.com/Noamb15/gta6-ps5-to-victory)** | [Noamb15](https://github.com/Noamb15) | MIT | Save container handling for Xbox, VIctory, and Whiplash saves. |
 | **[GTA 6 hash database](https://github.com/NotHGM/gta6-hash-database)** | Community / NotHGM | Open Data | Decoded GTA VI stat, item, vehicle, mission, and save keys. |
+| **[save-garage-jb-ps5](https://github.com/chewlord76/save-garage-jb-ps5)** | [chewlord76](https://github.com/chewlord76) & [earthonion](https://github.com/earthonion) | GPL-3.0 | **Vice Custom JB** direct-LAN jailbroken PS5 bridge (`engine/jbps5.py`) and companion payload (`ps5-payload/`, `assets/ps5/savegarage-jb-ps5.elf`, using `garlic-savemgr` CMP modules). |
 
 ### Community Contributors
 

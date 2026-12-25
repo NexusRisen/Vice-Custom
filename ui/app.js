@@ -139,7 +139,11 @@
     console_connected: 'PS5 connected. Keep this page open.', transferring: 'Sending your save', uploaded: 'Your save is back on the PS5', starting: 'Starting',
     // an encrypted PS5 save (jailbroken PS5 or no Data Transfer): opening it, and encrypting it again
     enc_decrypting: 'Decrypting your save', enc_checking: 'Checking the save', enc_opened: 'Your save is ready to edit',
-    enc_preparing: 'Preparing the save', enc_exported: 'Your encrypted save is ready to download'};
+    enc_preparing: 'Preparing the save', enc_exported: 'Your encrypted save is ready to download',
+    jb_backing_up: 'Backing up original PS5 save to this PC', jb_pulling: 'Decrypting temporary copy on jailbroken PS5',
+    jb_opening: 'Opening save in Vice Custom', jb_opened: 'Your PS5 JB save is ready to edit',
+    jb_packing: 'Packing edited save for PS5', jb_exported: 'Edited PS5 ZIP is ready to download',
+    jb_pushing: 'Backing up, rebuilding PFS, and verifying on PS5', jb_pushed: 'Save verified and written back to your PS5'};
   // GarlicSaves limits the jobs it takes from each sign-in's key: in a download's key requests (key_rate_limited) or in
   // decrypting and encrypting a save (garlic_rate_limited)
   const RATE_LIMITED = 'Wait a minute and try again. GarlicSaves is getting too many requests right now, so it is briefly limiting them. Nothing is wrong with your PS5 or Vice Custom.';
@@ -993,8 +997,10 @@
   // the experimental Xbox cloud transfer (pull request #120, ui/xbox-download.js): only on Windows, once chosen there;
   // everywhere else this is false and the steps below are the PS5's, as before
   const xboxUI = () => window.SGPlatformChoice?.getPlatform() === 'xbox';
+  const jbUI = () => window.SGPlatformChoice?.getPlatform() === 'jbps5' || !!(S.state?.localEdit && S.state?.jbPs5);
   const viewFor = st => SIDE.includes(S.manualView) ? S.manualView : flowView(st);
   function flowView(st) {
+    if (jbUI()) return window.VCJbFlow.getStep(st);
     if (xboxUI()) return window.SGXboxFlow.getStep();
     if (st.xboxCloudSession) return 'connect';
     if (st.localEdit) return 'edit';
@@ -1302,12 +1308,12 @@
   function syncPlatformSwitch() {
     const sw = $('#platform-switch');
     if (!sw || !window.SGPlatformChoice) return;
-    const ok = window.SGPlatformChoice.isSupported();
-    sw.hidden = !ok;
-    if (!ok) return;
-    const cur = window.SGPlatformChoice.getPlatform();
+    const xboxOk = window.SGPlatformChoice.isSupported();
+    sw.hidden = false;
+    const cur = jbUI() ? 'jbps5' : (window.SGPlatformChoice.getPlatform() || 'playstation');
     const busyNow = running();
     for (const btn of $$('[data-vc-plat]', sw)) {
+      if (btn.dataset.vcPlat === 'xbox') btn.hidden = !xboxOk;
       const on = btn.dataset.vcPlat === cur;
       btn.classList.toggle('is-on', on);
       btn.setAttribute('aria-pressed', String(on));
@@ -1315,20 +1321,23 @@
     }
   }
   function switchConsolePlatform(target) {
-    if (!window.SGPlatformChoice?.isSupported?.()) return;
-    if (!['playstation', 'xbox'].includes(target)) return;
+    if (!['playstation', 'xbox', 'jbps5'].includes(target)) return;
+    if (target === 'xbox' && !window.SGPlatformChoice?.isSupported?.()) return;
     if (running()) { toast('Wait for the current operation to finish.', 'info'); return; }
     const cur = window.SGPlatformChoice.getPlatform();
     if (cur === target && !SIDE.includes(S.manualView) && !window.SGPlatformChoice.needsChoice()) return;
-    if (target === 'playstation' && S.state?.xboxCloudSession) {
+    if (target !== 'xbox' && S.state?.xboxCloudSession) {
       S.manualView = 'connect';
       api('/api/xbox-cloud/leave', {}).catch(() => {});
+    } else if (target !== 'jbps5' && S.state?.localEdit && S.state?.jbPs5 && S.state?.selectionId) {
+      S.manualView = null;
+      api('/api/local-close', {selectionId: S.state.selectionId}).catch(() => {});
     } else {
       S.manualView = null;
     }
     window.SGPlatformChoice.selectPlatform(target);
     window.scrollTo(0, 0);
-    toast(target === 'xbox' ? 'Switched to Xbox Series X|S mode.' : 'Switched to PS5 mode.', 'ok');
+    toast(target === 'xbox' ? 'Switched to Xbox Series X|S mode.' : target === 'jbps5' ? 'Switched to Vice Custom JB (Jailbroken PS5) mode.' : 'Switched to PS5 mode.', 'ok');
   }
   document.addEventListener('click', e => {
     const pBtn = e.target.closest?.('[data-vc-plat]');
@@ -1338,6 +1347,7 @@
   });
   function renderStatus() {
     syncPlatformSwitch();
+    if (jbUI()) { window.VCJbFlow.renderStatus(statusEl, S.state); return; }
     if (xboxUI()) { window.SGXboxFlow.renderStatus(statusEl); return; }
     const st = S.state || {};
     const c = st.console;
@@ -1379,6 +1389,7 @@
     $('#help-pill').setAttribute('aria-current', viewFor(st) === 'help' ? 'page' : 'false');
     const view = flowView(st);
     const steps = stepsOf(st);
+    if (jbUI()) { window.VCJbFlow.renderRoute(routeEl, st); placeSun(); mastArt(view); return; }
     if (xboxUI()) { window.SGXboxFlow.renderRoute(routeEl); placeSun(); mastArt(view); return; }
     const idx = steps.findIndex(x => x[0] === view);
     const html = steps.map(([id, name], i) => {
@@ -1646,6 +1657,14 @@
   function renderMain() {
     const st = S.state;
     const view = viewFor(st);
+    if (jbUI() && !SIDE.includes(view) && view !== 'edit') {
+      const nextJb = 'jb-' + view;
+      const jbChanged = nextJb !== S.shownView;
+      S.shownView = nextJb; S.shownTab = null; S.mainKey = '';
+      main.innerHTML = view === 'send' ? window.VCJbFlow.viewSend(st) : window.VCJbFlow.viewConnect(st);
+      if (jbChanged) window.scrollTo(0, 0);
+      return;
+    }
     if (xboxUI() && !SIDE.includes(view) && (view !== 'edit' || !st.xboxCloud?.editorActive)) {
       const nextXbox = 'xbox-' + view;
       const xboxChanged = nextXbox !== S.shownView;
@@ -1749,7 +1768,34 @@
       }
     }
   });
-  Object.assign(ERR, window.SGXboxFlow.errors);
+  Object.assign(ERR, window.SGXboxFlow.errors, window.VCJbFlow?.errors || {});
+  window.VCJbFlow?.bind({
+    refresh: () => { S.manualView = null; S.mainKey = ''; renderStatus(); renderRoute(); renderMain(); renderPending(); },
+    request: api,
+    getState: () => S.state,
+    toast,
+    hasDrafts: () => !!S.state && dirtySlots(S.state).length > 0,
+    saveDrafts: async () => {
+      if (running()) throw new Error('Wait for the current operation to finish.');
+      const s = slotOf(S.slot);
+      if (!s) return;
+      const d = draftOf(s.file);
+      if (!dirtyCount(d)) return;
+      await api('/api/patch', {slot: s.file, selectionId: S.state.selectionId, ...draftList(d)});
+      while (true) {
+        await new Promise(r => setTimeout(r, 250));
+        const st = await api('/api/state');
+        if (st.job.status === 'running') continue;
+        if (st.job.status !== 'done') {
+          const e = new Error(ERR[st.job.error?.code] || st.job.error?.detail || ERR.internal);
+          e.code = st.job.error?.code; e.detail = st.job.error?.detail;
+          throw e;
+        }
+        onState(st);
+        return;
+      }
+    },
+  });
 
   // a selector that finds the same control again after a re-render: its id, or its action and the data it acts on
   function focusKey(el) {
@@ -23050,12 +23096,17 @@
     // a PS5 save opened on its own goes straight to the PS5 from the bar (pull request #87); an encrypted one (a jailbroken
     // PS5's, encrypted again on the Edit step) and one from another platform (its destinations there) keep the Edit step
     const isXbox = xboxUI();
-    const direct = !isXbox && st.localEdit && !st.encrypted && !otherPlatform(st.platform?.source);
-    const canSwitchXbox = !isXbox && st.localEdit && !!window.SGPlatformChoice?.isSupported?.();
+    const isJb = !!(st.localEdit && st.jbPs5);
+    const direct = !isXbox && !isJb && st.localEdit && !st.encrypted && !otherPlatform(st.platform?.source);
+    const canSwitchXbox = !isXbox && !isJb && st.localEdit && !!window.SGPlatformChoice?.isSupported?.();
+    const jbSendBtn = `<button class="btn primary vc-btn-jb" data-jb-step="send" ${busy ? 'disabled' : ''} data-no-i18n>${ic('send', 1)}${isDirty ? 'Send to PS5 JB' : 'Send to PS5 JB'}</button>`;
     const xboxSendBtn = `<button class="btn primary vc-btn-xbox" data-xbox-action="send-edits" ${busy ? 'disabled' : ''} data-no-i18n>${ic('send', 1)}${isDirty ? 'Save &amp; Send to Xbox' : 'Send straight to Xbox'}</button>`;
     const ps5SaveSendBtn = `<button class="btn primary vc-btn-ps5" data-act="save-and-send" ${busy ? 'disabled' : ''}${saving ? ' aria-busy="true"' : ''} data-no-i18n>${ic(saving ? 'spinner' : 'send', saving ? 0 : 1)}${saving ? 'Saving…' : 'Save &amp; Send to PS5'}</button>`;
     const saveDownloadBtn = `<button class="btn vc-btn-save-copy" data-act="vc-save-download" ${busy ? 'disabled' : ''} data-no-i18n>${ic('download')}${isDirty ? 'Save &amp; Download file' : 'Download saved copy'}</button>`;
-    const html = st.localEdit && !isDirty && isXbox
+    const html = isJb && !isDirty
+      ? `<div class="sum"><span id="pending-title">Edits saved &amp; ready for PS5 JB</span>${slotLine(s)}<small>Download a dated copy or send straight back to your jailbroken PS5 over LAN.</small></div>
+         <div class="row">${saveDownloadBtn}${jbSendBtn}</div>`
+      : st.localEdit && !isDirty && isXbox
       ? `<div class="sum"><span id="pending-title">Edits saved &amp; ready for Xbox</span>${slotLine(s)}<small>Download a dated copy to keep editing later, or send straight to Xbox.</small></div>
          <div class="row">${saveDownloadBtn}<button class="btn quiet" data-xbox-go="send" data-no-i18n>Send screen</button>${xboxSendBtn}</div>`
       : st.localEdit && !isDirty && direct
@@ -23074,7 +23125,7 @@
            <button class="btn quiet" data-act="discard">Discard</button>${copyButton(st)}${saveAllButton(st, busy)}
            <button class="btn" data-act="save" ${busy ? 'disabled' : ''}${saving ? ' aria-busy="true"' : ''}>${ic(saving ? 'spinner' : 'save')}${saving ? 'Saving…' : 'Save edits'}</button>
            ${saveDownloadBtn}
-           ${isXbox ? xboxSendBtn : ((!st.localEdit || direct) ? ps5SaveSendBtn : '')}</div>`
+           ${isJb ? jbSendBtn : isXbox ? xboxSendBtn : ((!st.localEdit || direct) ? ps5SaveSendBtn : '')}</div>`
       : `<div class="sum"><span id="pending-title">Edits saved &amp; ready</span>${slotLine(s)}<small>${n === 1 ? '1 change saved.' : `${n} changes saved.`} Download a dated copy anytime, or send to your console.</small></div>
          <div class="row"><button class="btn quiet" data-act="review" aria-expanded="${S.reviewOpen}">${S.reviewOpen ? 'Hide list' : 'Review'}</button>${copyButton(st)}${saveAllButton(st, busy)}
            ${saveDownloadBtn}

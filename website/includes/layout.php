@@ -124,6 +124,7 @@ function vc_render_head(array $opts = []): void
         <a href="/showcase" class="<?= $active === 'showcase' ? 'active' : '' ?>">Showcase</a>
         <a href="/gta-6-save-editor" class="<?= $active === 'guides' ? 'active' : '' ?>">Guides</a>
         <a href="/releases.php" class="<?= $active === 'releases' ? 'active' : '' ?>">Releases</a>
+        <a href="/jb" class="<?= $active === 'jb' ? 'active' : '' ?>">PS5 JB</a>
         <a href="/host" class="<?= $active === 'host' ? 'active' : '' ?>">Host Worker</a>
         <a href="/support.php" class="<?= $active === 'support' ? 'active' : '' ?>">Support</a>
         <div class="vc-drawer-extras">

@@ -1,0 +1,204 @@
+/* Vice Custom JB — Direct-LAN Jailbroken PS5 UI (ui/jb-ps5.css) */
+.vc-plat-jb.is-on {
+  background: linear-gradient(135deg, rgba(250, 40, 137, 0.48), rgba(255, 148, 60, 0.34));
+  border-color: rgba(255, 132, 180, 0.8);
+  color: #fff0f7;
+  box-shadow: 0 0 16px -4px rgba(250, 40, 137, 0.62);
+}
+
+.vc-jb-wrap {
+  display: grid;
+  gap: 16px;
+}
+
+.vc-jb-hero {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(250, 40, 137, 0.32);
+  background: linear-gradient(145deg, rgba(250, 40, 137, 0.12), rgba(255, 148, 60, 0.07) 55%, rgba(12, 16, 30, 0.92));
+}
+
+.vc-jb-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.vc-jb-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #dbe7ff;
+}
+
+.vc-jb-badge.is-ok {
+  background: rgba(52, 211, 153, 0.14);
+  border-color: rgba(52, 211, 153, 0.42);
+  color: #86efac;
+}
+
+.vc-jb-badge.is-warn {
+  background: rgba(251, 191, 36, 0.14);
+  border-color: rgba(251, 191, 36, 0.42);
+  color: #fde68a;
+}
+
+.vc-jb-badge.is-accent {
+  background: rgba(250, 40, 137, 0.18);
+  border-color: rgba(250, 40, 137, 0.48);
+  color: #fbcfe8;
+}
+
+.vc-jb-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 120px;
+  gap: 12px;
+  align-items: end;
+}
+
+.vc-jb-field {
+  display: grid;
+  gap: 6px;
+}
+
+.vc-jb-field label {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--sg-text-2, #b8c4e0);
+}
+
+.vc-jb-field input,
+.vc-jb-field select {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(8, 12, 24, 0.86);
+  color: var(--sg-text-1, #f3f7ff);
+  font: inherit;
+}
+
+.vc-jb-field input:focus,
+.vc-jb-field select:focus {
+  outline: 2px solid rgba(250, 40, 137, 0.65);
+  outline-offset: 1px;
+}
+
+.vc-jb-adv {
+  margin-top: 10px;
+}
+
+.vc-jb-adv-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.vc-jb-slots {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.vc-jb-slot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(12, 17, 32, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.vc-jb-slot:hover {
+  border-color: rgba(250, 40, 137, 0.45);
+  background: rgba(18, 24, 44, 0.86);
+}
+
+.vc-jb-slot-main {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.vc-jb-slot-title {
+  font-weight: 700;
+  color: var(--sg-text-1, #f3f7ff);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.vc-jb-slot-meta {
+  font-size: 0.82rem;
+  color: var(--sg-text-2, #9db0d1);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.vc-jb-confirm {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(251, 191, 36, 0.09);
+  border: 1px solid rgba(251, 191, 36, 0.34);
+  cursor: pointer;
+}
+
+.vc-jb-confirm input[type="checkbox"] {
+  margin-top: 3px;
+  width: 18px;
+  height: 18px;
+  accent-color: #fa2889;
+  flex-shrink: 0;
+}
+
+.vc-btn-jb {
+  background: linear-gradient(135deg, #fa2889, #ff7b3a) !important;
+  border-color: rgba(255, 178, 210, 0.5) !important;
+  color: #ffffff !important;
+  box-shadow: 0 8px 22px -10px rgba(250, 40, 137, 0.75);
+}
+
+.vc-btn-jb:hover:not(:disabled) {
+  filter: brightness(1.07);
+}
+
+.vc-jb-log {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(4, 7, 16, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.78rem;
+  color: #b7c8e6;
+  max-height: 150px;
+  overflow: auto;
+  white-space: pre-wrap;
+}
+
+@media (max-width: 680px) {
+  .vc-jb-grid,
+  .vc-jb-adv-grid {
+    grid-template-columns: 1fr;
+  }
+  .vc-jb-slot {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

@@ -23,6 +23,7 @@ Vice Custom and Save Garage build on the work of the projects and people below. 
 | **[Neon Tide](https://github.com/NeonTideVI/neon-tide)** | [NeonTideVI](https://github.com/NeonTideVI) | GPL-3.0-or-later | Base wear-row findings, shared community vehicle part lists for `garage_seen` models absent from the native catalog and `garagedata.DONORS`, and the police look: the patrol Tempesta's and '19 Buffalo's part lists, the rows of a game-made Tempesta and the record number in bytes 24-25 (`engine/garagepolice.py`). |
 | **[GTAVIMap](https://jeanropke.github.io/GTAVIMap/)** | [jeanropke](https://github.com/jeanropke) | Its data may be reused, subject to the rights of the game's owners (its code may not) | Map data: the places on the Teleport map (`ui/map/places.json`, `ui/map/places-vehicles.json`): their positions, categories, names and notes. |
 | **[gta6-hash-database](https://github.com/NotHGM/gta6-hash-database)** | [NotHGM](https://github.com/NotHGM) | MIT | The clothing data (`engine/garmentdata.py`) names garments by hashing over the game's model file names it lists, and links each garment to its model. |
+| **[save-garage-jb-ps5](https://github.com/chewlord76/save-garage-jb-ps5)** | [chewlord76](https://github.com/chewlord76) & [earthonion](https://github.com/earthonion) | GPL-3.0 | **Vice Custom JB** direct-LAN jailbroken PS5 bridge (`engine/jbps5.py`) and companion payload (`ps5-payload/`, `assets/ps5/savegarage-jb-ps5.elf`, using `garlic-savemgr` CMP modules). |
 
 In detail:
 

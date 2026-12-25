@@ -65,6 +65,16 @@ def inner_name(image):
     return 'memory.dat' if image == AUTOSAVE_IMAGE else image.replace('sdimg_SAVEDATA', '')
 
 
+def canon_image(name):
+    """A story save image's name as the PS5 writes it (sdimg_SAVEDATASARC0001, sdimg_sce_sdmemory), from its own name in
+    any case, or None."""
+    n = str(name or '').replace('\\', '/').rsplit('/', 1)[-1]
+    m = re.fullmatch(r'sdimg_(savedatasarc([0-9]{4})|sce_sdmemory)', n, re.I)
+    if not m:
+        return None
+    return 'sdimg_SAVEDATASARC' + m.group(2) if m.group(2) else AUTOSAVE_IMAGE
+
+
 # ---------------------------------------------------------------- what the player chose
 def is_image(data):
     """Whether data looks like an encrypted PFS save image as it came off the PS5: the PFS magic at 0x08, and a whole

@@ -60,6 +60,7 @@ fi
   --paths "$ROOT/engine" --paths "$ROOT/engine/workers" --paths "$ROOT/vendor" \
   --add-data "$ROOT/vendor:vendor" \
   --add-data "$ROOT/ui:ui" \
+  --add-data "$ROOT/assets/ps5:assets/ps5" \
   --add-data "$ROOT/docs:docs" \
   --add-data "$ROOT/engine/workers:engine/workers" \
   --add-data "$ROOT/engine/bodysliders.json:engine" \

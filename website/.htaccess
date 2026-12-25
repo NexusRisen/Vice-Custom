@@ -43,6 +43,12 @@ Options -Indexes
     RewriteRule ^host\.php$ /host [R=301,L,NC]
     RewriteRule ^host/?$ host.php [L,QSA,NC]
 
+    # Vice Custom JB (Jailbroken PS5 direct-LAN page: https://vicecustom.net/jb)
+    RewriteCond %{THE_REQUEST} \s/+jb\.php[\s?] [NC]
+    RewriteRule ^jb\.php$ /jb [R=301,L,NC]
+    RewriteRule ^(vice-custom-jb|ps5-jb|jailbreak|jb-ps5)/?$ /jb [R=301,L,NC]
+    RewriteRule ^jb/?$ jb.php [L,QSA,NC]
+
     # Community Showcase clean routes (/showcase, /code/VO-XXXX-XXXX, /creator/VC-XXXX-XXXX)
     RewriteCond %{THE_REQUEST} \s/+showcase\.php[\s?] [NC]
     RewriteRule ^showcase\.php$ /showcase [R=301,L,NC]

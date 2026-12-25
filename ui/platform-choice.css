@@ -1,5 +1,7 @@
 /* Save Garage - the console choice on Connect (Windows only, ui/platform-choice.js). Uses the page's own tokens. */
 .sgpm-platforms { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sg-space-4, 1rem); margin-top: var(--sg-space-4, 1rem); }
+.sgpm-platforms--3 { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.sgpm-choice--jb { border-color: rgba(250, 40, 137, 0.36); background: linear-gradient(155deg, rgba(250, 40, 137, 0.1), var(--sg-surface-1)); }
 .sgpm-choice {
   appearance: none; display: flex; flex-direction: column; align-items: flex-start; gap: .55rem; text-align: start;
   padding: var(--sg-space-5, 1.5rem); border-radius: var(--sg-radius-lg, 16px); cursor: pointer; color: var(--sg-text-1);
