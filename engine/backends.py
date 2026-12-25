@@ -362,6 +362,7 @@ class ChainCrypto:
         garlic.ResultRefused,
         localworker.LocalWorkerError,
         velocity.VelocityError,
+        relayworker.BackupError,
     )
     WORKER_FAILED = ('populated CoW image',)
 
@@ -438,6 +439,14 @@ class ChainCrypto:
                     if first_err is None:
                         first_err = garlic.NotSignedIn()
                     continue
+            # Skip Vice Custom Server immediately when live status already reports its PS5 worker offline
+            if bid == 'vicecustom' and idx + 1 < len(self.entries):
+                vc_live = _vc_live_status(True, getattr(backend, 'url', ''))
+                if vc_live.get('workerOnline') is False or vc_live.get('liveState') in ('down', 'off'):
+                    if first_err is None:
+                        first_err = relayworker.BackupError('Vice Custom worker is offline')
+                    last_err = first_err
+                    continue
             if idx > 0:
                 with self._lock:
                     self.failovers[op] += 1
@@ -462,6 +471,13 @@ class ChainCrypto:
                     call_kw['stop'] = user_stop
                 if progress is not None:
                     call_kw['on_progress'] = lambda info: self._report(progress, 'velocity', info, bid != 'garlic')
+            elif isinstance(backend, relayworker.RelayCrypto):
+                if user_stop is not None:
+                    call_kw['stop'] = user_stop
+                if idx + 1 < len(self.entries):
+                    call_kw['busy_tries'] = 1
+                if progress is not None:
+                    self._report(progress, 'backup', {'status': 'running', 'waited': 0.0}, True)
             elif progress is not None and isinstance(backend, garlic.Garlic):
                 svc = 'garlic' if bid == 'garlic' else 'backup'
                 call_kw['on_progress'] = lambda info, _s=svc, _b=(bid != 'garlic'): self._report(progress, _s, info, _b)
@@ -513,6 +529,12 @@ class ChainCrypto:
                 retryable = isinstance(e, self.RETRYABLE) or (
                     isinstance(e, garlic.JobFailed) and any(t in str(e) for t in self.WORKER_FAILED)
                 )
+                if bid == 'vicecustom' and retryable:
+                    surl = _vc_status_url(getattr(backend, 'url', ''))
+                    if surl:
+                        with _VC_LIVE_LOCK:
+                            if _VC_LIVE_CACHE['url'] in ('', surl):
+                                _VC_LIVE_CACHE.update({'url': surl, 'ts': time.monotonic(), 'state': 'down', 'workerOnline': False})
                 if idx > 0:
                     self._tell(op, 'failed', e, label)
                 if not retryable or idx + 1 >= len(self.entries):
