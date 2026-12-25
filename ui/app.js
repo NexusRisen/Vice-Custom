@@ -10520,8 +10520,7 @@
     waitress: '(waitress)', bunny_pyjamas: '(bunny pyjamas)', blue_crop_jeans: '(blue crop top, jeans)', blue_crop_shorts: '(blue crop top, shorts)',
     mandy_pink_bikini: '(Mandy’s Pink Leopard Bikini & Slippers · Boyley1996)',
     hooded_raincoat_poncho: '(Hooded Raincoat / Poncho)',
-    hyde_island_bomb_collar: '(Hyde Island Bomb Collar)',
-    hyde_island_bomb_collar_hunt: '(Hyde Island Bomb Collar - The Hunt)'};
+    hyde_island_bomb_collar: '(Hyde Island Bomb Collar)'};
   const OF_DISCORD = 'https://discord.gg/vicecustom';   // the Save Garage Discord (README), whose outfit showcase shows every outfit
   const ofLimit = file => ofData(file)?.limit || 10;   // the most saved outfits the game lists a character
   const ofData = file => { const R = S.items[file]; return R && !R.failed ? R.outfits || null : null; };
