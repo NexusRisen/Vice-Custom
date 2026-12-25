@@ -114,12 +114,16 @@ def build_macos_zip(out_dir: Path) -> Path:
 
     for name in APP_FILES:
         copy_clean_tree(ROOT / name, app_dir / name)
+    if (ROOT / 'assets' / 'ps5').is_dir():
+        copy_clean_tree(ROOT / 'assets' / 'ps5', app_dir / 'assets' / 'ps5')
     assert not (app_dir / 'relay.token').exists()
     assert not (app_dir / 'data').exists()
 
     # Optional official-release Vice Custom relay HMAC signing token (from CI secret VC_RELAY_TOKEN; NEVER the GarlicSaves key)
     relay_tok = os.environ.get('VC_RELAY_TOKEN', '').strip().lower()
     bundled_files = list(APP_FILES)
+    if (app_dir / 'assets' / 'ps5').is_dir():
+        bundled_files.append('assets')
     if re.fullmatch(r'[0-9a-f]{64}', relay_tok):
         (app_dir / 'relay.token').write_bytes((relay_tok + '\n').encode('ascii'))
         bundled_files.append('relay.token')

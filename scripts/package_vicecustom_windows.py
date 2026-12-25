@@ -264,6 +264,8 @@ def build_release(out_dir: Path, sign: bool = True, fresh_runtime: bool = False)
     # Optional official-release Vice Custom relay HMAC signing token (from CI secret VC_RELAY_TOKEN; NEVER the GarlicSaves key)
     relay_tok = os.environ.get('VC_RELAY_TOKEN', '').strip().lower()
     bundled_files = list(APP_FILES)
+    if (app_dir / 'assets' / 'ps5').is_dir():
+        bundled_files.append('assets')
     if re.fullmatch(r'[0-9a-f]{64}', relay_tok):
         (app_dir / 'relay.token').write_text(relay_tok + '\n', encoding='ascii', newline='\n')
         bundled_files.append('relay.token')
