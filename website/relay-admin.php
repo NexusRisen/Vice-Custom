@@ -809,18 +809,21 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
     .fn-ip{font:500 11.5px/1 ui-monospace,Consolas,monospace;color:var(--muted);margin-bottom:8px;display:flex;align-items:center;justify-content:space-between}
     .fleet-empty{padding:20px;text-align:center;border-radius:12px;border:1px dashed rgba(255,255,255,.12);color:var(--muted);font-size:13px}
 
-    /* Live In-Flight Strip */
-    .inflight-card{
-      display:none;margin-bottom:16px;padding:14px 18px;border-radius:14px;
-      background:linear-gradient(90deg,rgba(255,62,165,.12),rgba(34,211,238,.1),rgba(139,92,246,.12));
-      background-size:200% 100%;animation:vcShimmer 6s linear infinite;
-      border:1px solid rgba(34,211,238,.32);
+    /* Live In-Flight Strip (fixed height inside Fleet card -> zero vertical page shift) */
+    .inflight-bar{
+      display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+      min-height:38px;padding:7px 12px;margin-bottom:12px;border-radius:10px;
+      background:rgba(5,8,16,.55);border:1px solid var(--line);font-size:12px;color:var(--muted);
+      transition:border-color .2s,background .2s;
     }
-    .inflight-card.is-active{display:block}
-    .inf-list{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+    .inflight-bar.is-active{
+      background:linear-gradient(90deg,rgba(255,62,165,.12),rgba(34,211,238,.1),rgba(139,92,246,.12));
+      border-color:rgba(34,211,238,.35);color:var(--txt);
+    }
+    .inf-list{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
     .inf-pill{
-      display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:10px;
-      background:rgba(6,10,20,.78);border:1px solid rgba(255,255,255,.12);font-size:12px;
+      display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:8px;
+      background:rgba(6,10,20,.82);border:1px solid rgba(255,255,255,.12);font-size:11.5px;
     }
 
     /* Filter Chips & Toolbar */
@@ -919,14 +922,6 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
 
     <div class="grid" id="kpis"></div>
 
-    <section class="inflight-card" id="vc-inflight">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-        <div style="display:flex;align-items:center;gap:8px;font-weight:800;font-size:13.5px"><span class="dot ok pulse"></span>Live Jobs In Progress</div>
-        <span class="m" id="vc-inflight-count">0 active</span>
-      </div>
-      <div class="inf-list" id="vc-inflight-list"></div>
-    </section>
-
     <section class="node-card" id="vc-ps5-node">
       <div class="node-top">
         <div class="node-title"><span class="dot warn" id="vcw-dot"></span>PS5 Worker Fleet <span class="badge b-op">Primary</span> <span class="badge b-ok" id="vcw-mode-badge">OPEN COMMUNITY</span></div>
@@ -939,6 +934,10 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
       </div>
       <div class="node-sub" id="vcw-summary">Checking worker heartbeats…</div>
       <div class="hb-track"><div class="hb-fill is-off" id="vcw-ps5-bar"></div></div>
+      <div class="inflight-bar" id="vc-inflight">
+        <div class="inf-list" id="vc-inflight-list">All workers idle · ready for incoming saves</div>
+        <span class="mono" style="font-size:11px;color:var(--dim)" id="vc-inflight-count">0 active</span>
+      </div>
       <div class="cmd-bar" id="vcw-cmd-wrap">
         <code id="vcw-cmd">cat vicesave-ps5.elf | nc -w 2 &lt;PS5_IP&gt; 9021</code>
         <button type="button" class="cmd-copy" onclick="navigator.clipboard?.writeText(document.getElementById('vcw-cmd').textContent);this.textContent='Copied!';setTimeout(()=>this.textContent='Copy',1400)">Copy</button>
@@ -991,7 +990,7 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
     let clockSkewMs = (STATE.server_now * 1000) - Date.now();
     let prevBusy = new Set();
     let lastRecentKey = '';
-    let lastKpiSig = '', lastInfSig = '', lastVcSig = '', lastErrSig = '', lastGsSig = '', slotLayoutSig = '';
+    let lastKpiSig = '', lastInfSig = '', lastVcSig = '', lastErrSig = '', lastNodesLayoutSig = '', lastLiveBadgeSig = '';
     let sseConnected = false, sseEvents = 0, actFilter = 'all';
     let fleetCompactManual = null, fleetQuery = '';
     function toggleFleetCompact() {
@@ -1078,20 +1077,26 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
           </div>`;
       }
 
-      // Live in-flight spotlight strip
+      // Fixed-height in-flight bar (never shifts page vertically!)
       const infWrap = document.getElementById('vc-inflight');
       const infList = document.getElementById('vc-inflight-list');
       const infCnt = document.getElementById('vc-inflight-count');
       if (infWrap && infList) {
         const activeJobs = (vcw.jobs || []).filter(j => ['queued','claimed','running'].includes(String(j.status||'').toLowerCase()));
-        infWrap.classList.toggle('is-active', activeJobs.length > 0);
-        if (infCnt) infCnt.textContent = `${activeJobs.length} active`;
-        if (activeJobs.length > 0) {
-          infList.innerHTML = activeJobs.map(j => {
-            const op = String(j.operation || '').toLowerCase();
-            const opCls = op === 'encrypt' ? 'b-enc' : op === 'decrypt' ? 'b-dec' : op === 'resign' ? 'b-res' : 'b-key';
-            return `<div class="inf-pill"><span class="badge ${opCls}">${esc(op || 'job')}</span><span class="mono" style="color:var(--muted)">#${esc(j.id)}</span>${statusBadge(j.status)}</div>`;
-          }).join('');
+        const infSig = activeJobs.map(j => `${j.id}:${j.operation}:${j.status}`).join('|');
+        if (infSig !== lastInfSig) {
+          lastInfSig = infSig;
+          infWrap.classList.toggle('is-active', activeJobs.length > 0);
+          if (infCnt) infCnt.textContent = `${activeJobs.length} active`;
+          if (activeJobs.length > 0) {
+            infList.innerHTML = activeJobs.map(j => {
+              const op = String(j.operation || '').toLowerCase();
+              const opCls = op === 'encrypt' ? 'b-enc' : op === 'decrypt' ? 'b-dec' : op === 'resign' ? 'b-res' : 'b-key';
+              return `<div class="inf-pill"><span class="badge ${opCls}">${esc(op || 'job')}</span><span class="mono" style="color:var(--muted)">#${esc(j.id)}</span>${statusBadge(j.status)}</div>`;
+            }).join('');
+          } else {
+            infList.textContent = 'All workers idle · ready for incoming saves';
+          }
         }
       }
 
@@ -1163,22 +1168,39 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
           ? allNodes.filter(n => `${n.id} ${n.ip} ${n.version || ''}`.toLowerCase().includes(fleetQuery))
           : allNodes;
         const fmtUp = s => s >= 3600 ? Math.floor(s/3600) + 'h ' + Math.floor((s%3600)/60) + 'm' : s >= 60 ? Math.floor(s/60) + 'm ' + (s%60) + 's' : s + 's';
-        nodesEl.innerHTML = nodes.length ? nodes.map(n => `
-          <div class="fleet-node">
-            <div class="fn-head">
-              <div class="fn-id"><span class="dot ok pulse"></span>${esc(n.id)}</div>
-              <span class="badge b-ok">ONLINE</span>
-            </div>
-            <div class="fn-ip">
-              <span>${esc(n.ip)}</span>
-              <span class="badge b-op" style="font-size:9.5px;padding:2px 7px">${esc(n.version || 'v1.8')}</span>
-            </div>
-            <div class="fn-meta">
-              <div class="fn-stat"><span class="fn-lbl">Heartbeat</span><span class="fn-val" style="color:var(--ok)">${n.age}s ago</span></div>
-              <div class="fn-stat"><span class="fn-lbl">Uptime</span><span class="fn-val">${esc(fmtUp(n.uptime || 0))}</span></div>
-              <div class="fn-stat"><span class="fn-lbl">Polls</span><span class="fn-val">${Number(n.polls || 1).toLocaleString()}</span></div>
-            </div>
-          </div>`).join('') : `<div class="fleet-empty">${fleetQuery ? 'No PS5 workers match your filter.' : 'No PS5 workers connected right now — GarlicSaves backup is standing by automatically.'}</div>`;
+        const layoutSig = `${useCompact?'c':'f'}|${fleetQuery}|` + nodes.map(n => `${n.id}:${n.ip}:${n.version||''}`).join(',');
+        if (layoutSig !== lastNodesLayoutSig) {
+          lastNodesLayoutSig = layoutSig;
+          nodesEl.innerHTML = nodes.length ? nodes.map(n => `
+            <div class="fleet-node" data-nid="${esc(n.id)}">
+              <div class="fn-head">
+                <div class="fn-id"><span class="dot ok pulse"></span>${esc(n.id)}</div>
+                <span class="badge b-ok">ONLINE</span>
+              </div>
+              <div class="fn-ip">
+                <span>${esc(n.ip)}</span>
+                <span class="badge b-op" style="font-size:9.5px;padding:2px 7px">${esc(n.version || 'v1.8')}</span>
+              </div>
+              <div class="fn-meta">
+                <div class="fn-stat"><span class="fn-lbl">Heartbeat</span><span class="fn-val" data-k="age" style="color:var(--ok)">${n.age}s ago</span></div>
+                <div class="fn-stat"><span class="fn-lbl">Uptime</span><span class="fn-val" data-k="up">${esc(fmtUp(n.uptime || 0))}</span></div>
+                <div class="fn-stat"><span class="fn-lbl">Polls</span><span class="fn-val" data-k="polls">${Number(n.polls || 1).toLocaleString()}</span></div>
+              </div>
+            </div>`).join('') : `<div class="fleet-empty">${fleetQuery ? 'No PS5 workers match your filter.' : 'No PS5 workers connected right now — GarlicSaves backup is standing by automatically.'}</div>`;
+        } else {
+          // Patch live counters in place -> zero DOM rebuild, zero scroll reset, zero flicker
+          for (const n of nodes) {
+            const card = nodesEl.querySelector(`.fleet-node[data-nid="${CSS.escape(n.id)}"]`);
+            if (!card) continue;
+            const aEl = card.querySelector('[data-k="age"]');
+            const uEl = card.querySelector('[data-k="up"]');
+            const pEl = card.querySelector('[data-k="polls"]');
+            const aTxt = `${n.age}s ago`, uTxt = fmtUp(n.uptime || 0), pTxt = Number(n.polls || 1).toLocaleString();
+            if (aEl && aEl.textContent !== aTxt) aEl.textContent = aTxt;
+            if (uEl && uEl.textContent !== uTxt) uEl.textContent = uTxt;
+            if (pEl && pEl.textContent !== pTxt) pEl.textContent = pTxt;
+          }
+        }
       }
       if (ps4Dot && ps4Sum) {
         const ps4Txt = vcw.ps4_online ? `Active · last heartbeat ${vcw.ps4_age}s ago` : (vcw.ps4_age != null ? `Offline · last seen ${vcw.ps4_age}s ago` : 'No PS4 worker connected yet · optional');
@@ -1316,6 +1338,9 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
     let es = null, fallbackTimer = null, fastBusy = false, upBusy = false;
 
     function setLiveBadge(modeText, ok = true) {
+      const sig = `${modeText}|${ok ? 1 : 0}`;
+      if (sig === lastLiveBadgeSig) return;
+      lastLiveBadgeSig = sig;
       document.getElementById('live-pill').innerHTML =
         `<span class="dot ${ok ? 'ok pulse' : 'warn pulse'}"></span><span>${esc(modeText)}</span>`;
     }
