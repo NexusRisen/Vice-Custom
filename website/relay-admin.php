@@ -650,6 +650,7 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
             <button type="button" class="fbtn" id="wh-toggle">Discord Auto: —</button>
             <button type="button" class="fbtn" id="wh-send-batch">Send to Discord</button>
             <button type="button" class="fbtn" id="wh-test">Test</button>
+            <button type="button" class="fbtn" id="wh-set-url" title="Set or change Discord webhook URL">Set URL</button>
           </div>
           <span class="m" id="wh-msg" style="font-size:12px"></span>
           <span class="m" id="vc-jobs-count">—</span>
@@ -869,6 +870,17 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
         setWhMsg(d.ok ? 'Test sent to Discord!' : (d.error || d.reason || 'Test failed'), !!d.ok);
       } catch { setWhMsg('Test failed', false); }
       finally { renderWebhookBar(); }
+    });
+
+    document.getElementById('wh-set-url')?.addEventListener('click', async () => {
+      const url = prompt('Paste Discord Webhook URL (leave blank to use server secret):', '');
+      if (url === null) return;
+      try {
+        const d = await postAdmin({action: 'webhook_save_url', webhook_url: url.trim()});
+        if (d.webhook) STATE.webhook = d.webhook;
+        renderWebhookBar();
+        setWhMsg(d.ok ? (url.trim() ? 'Webhook URL saved' : 'Cleared override URL') : (d.error || 'Save failed'), !!d.ok);
+      } catch { setWhMsg('Save failed', false); }
     });
 
     document.getElementById('vc-jobs')?.addEventListener('click', async (ev) => {
