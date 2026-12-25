@@ -29,7 +29,10 @@
     if (!be) return;
     if (!S.dirty || !S.draft) {
       S.draft = {
-        primary: be.primary || 'garlic',
+        primary: be.primary || (be.vicecustom?.enabled ? 'vicecustom' : 'garlic'),
+        vicecustom: {
+          enabled: !!be.vicecustom?.enabled,
+        },
         velocity: {
           enabled: be.velocity?.enabled !== false,
           url: be.velocity?.url || 'https://api.vty.dev',
@@ -142,6 +145,7 @@
     const be = st?.backends || {};
     syncFromState(be);
     const d = S.draft;
+    const canVcPrim = !!d.vicecustom?.enabled;
     const canVelPrim = !!d.velocity.enabled;
     const canLocalPrim = !!(d.local.enabled && d.local.host.trim());
     const canSecPrim = !!(d.secondary.enabled && d.secondary.url.trim());
@@ -160,6 +164,10 @@
       <div class="vc-be-primary">
         <span class="vc-be-lbl">Primary PS5 backend:</span>
         <div class="vc-be-radios" role="radiogroup" aria-label="Primary PS5 backend">
+          ${canVcPrim ? `<label class="vc-be-radio${d.primary === 'vicecustom' ? ' is-on' : ''}">
+            <input type="radio" name="vc-be-primary" value="vicecustom" data-be-primary="vicecustom"${d.primary === 'vicecustom' ? ' checked' : ''}${busy ? ' disabled' : ''}>
+            <span><strong>Vice Custom Server</strong><small>No sign-in needed · GarlicSaves auto-backup</small></span>
+          </label>` : ''}
           <label class="vc-be-radio${d.primary === 'garlic' ? ' is-on' : ''}">
             <input type="radio" name="vc-be-primary" value="garlic" data-be-primary="garlic"${d.primary === 'garlic' ? ' checked' : ''}${busy ? ' disabled' : ''}>
             <span><strong>GarlicSaves Account</strong><small>Free by default · optional $5 Priority</small></span>

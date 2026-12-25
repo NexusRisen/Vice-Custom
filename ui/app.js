@@ -1341,8 +1341,10 @@
     const net = st.network;
     const g = st.garlic;
     const be = st.backends;
+    const vcPrimary = !!(be?.vicecustom?.enabled && be?.primary === 'vicecustom');
     const altReady = (be?.chain || []).filter(x => x.ready && x.id !== 'garlic');
     const sign = !g ? null
+      : vcPrimary ? ['ok', 'Vice Custom Server' + (g.signedIn ? ' + GarlicSaves Backup' : '')]
       : g.signedIn && g.refused ? ['bad', 'GarlicSaves sign-in refused']
       : g.signedIn ? ['ok', (g.authKind === 'apikey' ? 'GarlicSaves Priority' : 'GarlicSaves Free') + (altReady.length ? ' + Failback' : '')]
       : be?.cryptoReady ? ['ok', `${altReady[0]?.label || 'Backup backend'} ready`]
@@ -2873,8 +2875,10 @@
     const bePanel = window.VCBackends ? window.VCBackends.renderPanel(st, busy || running()) : '';
     if (g.signedIn && !busy) {
       const isApiKey = g.authKind === 'apikey';
+      const vcPrim = !!(be?.vicecustom?.enabled && be?.primary === 'vicecustom');
       return `
-      <section class="title-card st3-head">${chip}<h1>${isApiKey ? 'GarlicSaves Priority Active (Optional)' : 'Signed in to GarlicSaves (Free)'}</h1>
+      <section class="title-card st3-head">${chip}<h1>${vcPrim ? 'Vice Custom Server Active' : isApiKey ? 'GarlicSaves Priority Active (Optional)' : 'Signed in to GarlicSaves (Free)'}</h1>
+        ${vcPrim ? `<p>Using <strong>Vice Custom Server</strong> as your primary backend (powered by Vice Custom workers). Your GarlicSaves account stays ready as an automatic backup.</p>` : ''}
         ${isApiKey ? `<p>Using your optional GarlicSaves Priority Donor API key: <code data-no-i18n>${esc(g.keyHint || 'saved')}</code>${g.hasFree ? ` · Free account (<strong class="vc-priv-id" data-no-i18n>${esc(g.freeUsername || 'saved')}</strong>) is saved for 1-click switching.` : ''}</p>`
           : g.username ? `<p>Free GarlicSaves account: <strong class="vc-priv-id" data-no-i18n>${esc(g.username)}</strong>${g.hasPriority ? ` · Optional Priority key (<code data-no-i18n>${esc(g.priorityKeyHint || 'saved')}</code>) also saved.` : ''}</p>` : ''}
         <p>Vice Custom uses your <strong>free GarlicSaves account by default</strong> and lets you optionally switch to your own $5/mo Priority Donor key anytime — or add a Local Exploited PS5 / Secondary Backup Provider below.</p></section>
@@ -2903,12 +2907,13 @@
           ${link ? `<a class="btn primary" data-signin-open href="${esc(link)}" target="_blank" rel="noopener noreferrer">Open GarlicSaves${ic('external', 1)}</a>
           <p class="note">To use another device, open this address there: <span class="addr" data-no-i18n>${esc(link)}</span></p>${qrOf(link, 'QR code of the GarlicSaves address', 'Or scan it with your phone’s camera.')}` : ''}
         </div>` : '';
+    const vcActive = !!(be?.vicecustom?.enabled);
     return `
-      <section class="title-card st3-head">${chip}<h1>Sign in &amp; Save Backend</h1>
-        <p>Sign in with your <strong>free GarlicSaves account</strong> (default) — or optionally use your own $5/mo Priority Donor key, Local Exploited PS5, or Secondary Backup Provider below.</p></section>
+      <section class="title-card st3-head">${chip}<h1>${vcActive ? 'Vice Custom Server Active' : 'Sign in &amp; Save Backend'}</h1>
+        <p>${vcActive ? 'Connected to <strong>Vice Custom Server</strong> (powered by Vice Custom workers) — no GarlicSaves sign-in required. You can optionally sign in to GarlicSaves below as an extra backup.' : 'Sign in with your <strong>free GarlicSaves account</strong> (default) — or optionally use your own $5/mo Priority Donor key, Local Exploited PS5, or Secondary Backup Provider below.'}</p></section>
       <div class="stack st3-body">
-        ${be.cryptoReady && !busy ? `<p class="st3-done">${ic('check-circle')}<span>Your configured backup backend is ready. You can continue right away without signing in to GarlicSaves, or sign in below to add GarlicSaves to your failover chain.</span></p>
-        <div class="row st3-go"><button class="btn primary" data-act="signin-done">Continue with configured backend${ic('arrow-right', 1)}</button></div>` : ''}
+        ${be.cryptoReady && !busy ? `<p class="st3-done">${ic('check-circle')}<span>${vcActive ? 'Vice Custom Server is active and ready. Continue right away without signing in to GarlicSaves.' : 'Your configured backup backend is ready. You can continue right away without signing in to GarlicSaves, or sign in below to add GarlicSaves to your failover chain.'}</span></p>
+        <div class="row st3-go"><button class="btn primary" data-act="signin-done">${vcActive ? 'Continue with Vice Custom Server' : 'Continue with configured backend'}${ic('arrow-right', 1)}</button></div>` : ''}
         ${S.signinFor && !busy && !be.cryptoReady ? `<div class="callout">${esc(ERR.not_signed_in)}</div>` : ''}
         ${err}
         <div data-garlic-queue></div>
