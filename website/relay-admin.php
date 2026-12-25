@@ -43,8 +43,10 @@ if ($adminSecret === '' || strlen($adminSecret) < 8) {
     exit;
 }
 
-const VC_ADMIN_COOKIE = 'vc_relay_admin';
-const VC_ADMIN_TTL    = 2592000; // 30 days (stays unlocked continuously on a monitoring display)
+const VC_ADMIN_COOKIE       = 'vc_relay_admin';
+const VC_ADMIN_STATE_COOKIE = 'vc_discord_state';
+const VC_ADMIN_TTL          = 2592000; // 30 days (stays unlocked continuously on a monitoring display)
+const VC_DISCORD_REDIRECT   = 'https://vicecustom.net/admin';
 
 function vc_admin_ip(): string
 {
@@ -97,28 +99,125 @@ function vc_admin_login_rl(): bool
     return $ok;
 }
 
-function vc_admin_cookie_token(int $exp, string $secret): string
+function vc_admin_b64u_enc(string $s): string
 {
+    return rtrim(strtr(base64_encode($s), '+/', '-_'), '=');
+}
+
+function vc_admin_b64u_dec(string $s): ?string
+{
+    $pad = strlen($s) % 4;
+    if ($pad > 0) {
+        $s .= str_repeat('=', 4 - $pad);
+    }
+    $d = base64_decode(strtr($s, '-_', '+/'), true);
+    return is_string($d) ? $d : null;
+}
+
+function vc_admin_cookie_token(int $exp, string $secret, ?array $user = null): string
+{
+    if (is_array($user)) {
+        $payload = vc_admin_b64u_enc(json_encode([
+            'exp' => $exp,
+            'uid' => (string)($user['uid'] ?? ''),
+            'name' => substr((string)($user['name'] ?? 'Admin'), 0, 48),
+            'avatar' => substr((string)($user['avatar'] ?? ''), 0, 160),
+        ], JSON_UNESCAPED_SLASHES));
+        $sig = hash_hmac('sha256', 'vc-relay-admin-v2|' . $payload, $secret);
+        return 'v2.' . $payload . '.' . $sig;
+    }
     $sig = hash_hmac('sha256', 'vc-relay-admin-v1|' . $exp, $secret);
     return $exp . '.' . $sig;
 }
 
-function vc_admin_authed(string $secret): bool
+function vc_admin_session(string $secret): ?array
 {
     $raw = trim((string)($_COOKIE[VC_ADMIN_COOKIE] ?? ''));
     if ($raw === '' || !str_contains($raw, '.')) {
-        return false;
+        return null;
+    }
+    if (str_starts_with($raw, 'v2.')) {
+        $parts = explode('.', $raw, 3);
+        if (count($parts) !== 3 || !preg_match('/^[0-9a-f]{64}$/', $parts[2])) {
+            return null;
+        }
+        $expected = hash_hmac('sha256', 'vc-relay-admin-v2|' . $parts[1], $secret);
+        if (!hash_equals($expected, $parts[2])) {
+            return null;
+        }
+        $json = vc_admin_b64u_dec($parts[1]);
+        $data = is_string($json) ? json_decode($json, true) : null;
+        if (!is_array($data)) {
+            return null;
+        }
+        $exp = (int)($data['exp'] ?? 0);
+        if ($exp < time() || $exp > time() + VC_ADMIN_TTL + 60) {
+            return null;
+        }
+        return [
+            'method' => 'discord',
+            'uid' => (string)($data['uid'] ?? ''),
+            'name' => (string)($data['name'] ?? 'Admin'),
+            'avatar' => (string)($data['avatar'] ?? ''),
+        ];
     }
     [$expStr, $sig] = explode('.', $raw, 2);
     if (!ctype_digit($expStr) || !preg_match('/^[0-9a-f]{64}$/', $sig)) {
-        return false;
+        return null;
     }
     $exp = (int)$expStr;
     if ($exp < time() || $exp > time() + VC_ADMIN_TTL + 60) {
-        return false;
+        return null;
     }
     $expected = hash_hmac('sha256', 'vc-relay-admin-v1|' . $exp, $secret);
-    return hash_equals($expected, $sig);
+    if (!hash_equals($expected, $sig)) {
+        return null;
+    }
+    return ['method' => 'passcode', 'uid' => '', 'name' => 'Admin', 'avatar' => ''];
+}
+
+function vc_admin_authed(string $secret): bool
+{
+    return vc_admin_session($secret) !== null;
+}
+
+function vc_admin_discord_cfg(): ?array
+{
+    $cid = defined('VC_DISCORD_CLIENT_ID') ? trim((string)VC_DISCORD_CLIENT_ID) : '';
+    $csec = defined('VC_DISCORD_CLIENT_SECRET') ? trim((string)VC_DISCORD_CLIENT_SECRET) : '';
+    $gid = defined('VC_DISCORD_GUILD_ID') ? trim((string)VC_DISCORD_GUILD_ID) : '1579938998250643559';
+    $roles = defined('VC_DISCORD_ADMIN_ROLES') && is_array(VC_DISCORD_ADMIN_ROLES)
+        ? array_values(array_filter(array_map('strval', VC_DISCORD_ADMIN_ROLES)))
+        : [];
+    if ($cid === '' || $csec === '' || $gid === '') {
+        return null;
+    }
+    return ['client_id' => $cid, 'client_secret' => $csec, 'guild_id' => $gid, 'roles' => $roles];
+}
+
+function vc_admin_discord_http(string $method, string $url, array $headers = [], ?string $body = null): array
+{
+    if (!function_exists('curl_init')) {
+        return ['ok' => false, 'status' => 0, 'json' => null];
+    }
+    $ch = curl_init($url);
+    $opts = [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CONNECTTIMEOUT => 8,
+        CURLOPT_TIMEOUT => 15,
+        CURLOPT_USERAGENT => 'ViceCustomAdmin/2.0 (https://vicecustom.net)',
+        CURLOPT_HTTPHEADER => $headers,
+    ];
+    if ($method === 'POST') {
+        $opts[CURLOPT_POST] = true;
+        $opts[CURLOPT_POSTFIELDS] = (string)$body;
+    }
+    curl_setopt_array($ch, $opts);
+    $raw = curl_exec($ch);
+    $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    $dec = is_string($raw) ? json_decode($raw, true) : null;
+    return ['ok' => ($status >= 200 && $status < 300 && is_array($dec)), 'status' => $status, 'json' => is_array($dec) ? $dec : null];
 }
 
 function vc_admin_set_cookie(string $val, int $exp): void
@@ -132,8 +231,130 @@ function vc_admin_set_cookie(string $val, int $exp): void
     ]);
 }
 
+function vc_admin_set_state_cookie(string $val, int $exp): void
+{
+    setcookie(VC_ADMIN_STATE_COOKIE, $val, [
+        'expires' => $exp,
+        'path' => '/admin',
+        'secure' => true,
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
+}
+
+$discordCfg = vc_admin_discord_cfg();
 $loginError = '';
 $method = strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+
+// Discord OAuth2 start: GET /admin?discord_login=1
+if ($method === 'GET' && isset($_GET['discord_login']) && $discordCfg !== null) {
+    $state = bin2hex(random_bytes(16));
+    vc_admin_set_state_cookie($state, time() + 600);
+    $params = http_build_query([
+        'client_id' => $discordCfg['client_id'],
+        'response_type' => 'code',
+        'redirect_uri' => VC_DISCORD_REDIRECT,
+        'scope' => 'identify guilds guilds.members.read',
+        'state' => $state,
+    ], '', '&', PHP_QUERY_RFC3986);
+    header('Location: https://discord.com/oauth2/authorize?' . $params);
+    exit;
+}
+
+// Discord OAuth2 callback: GET /admin?code=...&state=...
+if ($method === 'GET' && isset($_GET['error']) && !isset($_GET['json']) && !isset($_GET['stream'])) {
+    vc_admin_set_state_cookie('', time() - 3600);
+    $loginError = 'Discord sign-in was cancelled.';
+} elseif ($method === 'GET' && isset($_GET['code'], $_GET['state']) && $discordCfg !== null) {
+    $code = trim((string)$_GET['code']);
+    $state = trim((string)$_GET['state']);
+    $savedState = trim((string)($_COOKIE[VC_ADMIN_STATE_COOKIE] ?? ''));
+    vc_admin_set_state_cookie('', time() - 3600);
+
+    if ($code === '' || $state === '' || $savedState === '' || !hash_equals($savedState, $state)) {
+        $loginError = 'Discord login session expired or invalid. Please try again.';
+    } elseif (!vc_admin_login_rl()) {
+        $loginError = 'Too many login attempts. Please wait 5 minutes.';
+    } else {
+        $tokRes = vc_admin_discord_http(
+            'POST',
+            'https://discord.com/api/v10/oauth2/token',
+            ['Content-Type: application/x-www-form-urlencoded'],
+            http_build_query([
+                'client_id' => $discordCfg['client_id'],
+                'client_secret' => $discordCfg['client_secret'],
+                'grant_type' => 'authorization_code',
+                'code' => $code,
+                'redirect_uri' => VC_DISCORD_REDIRECT,
+            ])
+        );
+        $accessToken = (string)($tokRes['json']['access_token'] ?? '');
+        if (!$tokRes['ok'] || $accessToken === '') {
+            $loginError = 'Could not verify Discord login (check Redirect URI: https://vicecustom.net/admin).';
+        } else {
+            $authHdr = ['Authorization: Bearer ' . $accessToken];
+            $meRes = vc_admin_discord_http('GET', 'https://discord.com/api/v10/users/@me', $authHdr);
+            $me = $meRes['json'] ?? null;
+            if (!$meRes['ok'] || !is_array($me) || empty($me['id'])) {
+                $loginError = 'Could not read your Discord profile. Please try again.';
+            } else {
+                $uid = (string)$me['id'];
+                $displayName = trim((string)($me['global_name'] ?? '')) ?: trim((string)($me['username'] ?? 'Admin'));
+                $avatarHash = trim((string)($me['avatar'] ?? ''));
+                $avatarUrl = $avatarHash !== ''
+                    ? 'https://cdn.discordapp.com/avatars/' . rawurlencode($uid) . '/' . rawurlencode($avatarHash) . '.png?size=64'
+                    : '';
+
+                $authorized = false;
+                $gid = $discordCfg['guild_id'];
+
+                // 1. Check Vice Customs guild member roles via guilds.members.read
+                $memRes = vc_admin_discord_http(
+                    'GET',
+                    'https://discord.com/api/v10/users/@me/guilds/' . rawurlencode($gid) . '/member',
+                    $authHdr
+                );
+                if ($memRes['ok'] && is_array($memRes['json'])) {
+                    $userRoles = is_array($memRes['json']['roles'] ?? null)
+                        ? array_map('strval', $memRes['json']['roles'])
+                        : [];
+                    if (count(array_intersect($userRoles, $discordCfg['roles'])) > 0) {
+                        $authorized = true;
+                    }
+                }
+
+                // 2. Also allow Vice Customs Server Owner or Discord Administrator permission (bit 0x8)
+                if (!$authorized) {
+                    $gRes = vc_admin_discord_http('GET', 'https://discord.com/api/v10/users/@me/guilds', $authHdr);
+                    if ($gRes['ok'] && is_array($gRes['json'])) {
+                        foreach ($gRes['json'] as $g) {
+                            if (is_array($g) && (string)($g['id'] ?? '') === $gid) {
+                                $isOwner = !empty($g['owner']);
+                                $perms = (int)($g['permissions'] ?? 0);
+                                if ($isOwner || (($perms & 0x8) === 0x8)) {
+                                    $authorized = true;
+                                }
+                                break;
+                            }
+                        }
+                    }
+                }
+
+                if ($authorized) {
+                    $exp = time() + VC_ADMIN_TTL;
+                    vc_admin_set_cookie(vc_admin_cookie_token($exp, $adminSecret, [
+                        'uid' => $uid,
+                        'name' => $displayName,
+                        'avatar' => $avatarUrl,
+                    ]), $exp);
+                    header('Location: /admin');
+                    exit;
+                }
+                $loginError = 'Signed in as ' . $displayName . ', but you do not have an authorized Vice Customs admin role.';
+            }
+        }
+    }
+}
 if ($method === 'POST') {
     $action = (string)($_POST['action'] ?? 'login');
     if ($action === 'logout') {
@@ -238,7 +459,8 @@ if ($method === 'POST') {
     }
 }
 
-$authed = vc_admin_authed($adminSecret);
+$adminSession = vc_admin_session($adminSecret);
+$authed = ($adminSession !== null);
 
 function vc_admin_fast_snapshot(): array
 {
@@ -578,19 +800,46 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
     .login p{margin:0 0 18px;color:var(--muted);font-size:13px;line-height:1.55}
     .login input{width:100%;padding:12px 14px;border-radius:11px;border:1px solid var(--line);background:rgba(6,9,17,.85);color:var(--txt);font:14px inherit;margin-bottom:12px;outline:none;transition:.15s}
     .login input:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(34,211,238,.18)}
-    .login .err{color:var(--bad);font-size:13px;margin-bottom:10px}
+    .login .err{color:var(--bad);font-size:13px;margin-bottom:12px;padding:9px 12px;border-radius:10px;background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.28)}
+    .btn-discord{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:12px 16px;border-radius:11px;background:#5865F2;color:#fff;font-weight:700;font-size:14.5px;text-decoration:none;border:1px solid rgba(255,255,255,.16);box-shadow:0 10px 24px -10px rgba(88,101,242,.75);transition:background .15s,transform .1s}
+    .btn-discord:hover{background:#4752C4;transform:translateY(-1px)}
+    .login-sub{font-size:12px;color:var(--muted);text-align:center;margin:10px 0 0}
+    .login-alt{margin-top:18px;padding-top:14px;border-top:1px solid rgba(255,255,255,.08)}
+    .login-alt summary{font-size:12.5px;color:var(--muted);cursor:pointer;text-align:center;list-style:none}
+    .login-alt summary::-webkit-details-marker{display:none}
+    .login-alt[open] summary{margin-bottom:12px}
+    .admin-user{display:inline-flex;align-items:center;gap:8px;padding:4px 11px 4px 5px;border-radius:999px;background:rgba(88,101,242,.14);border:1px solid rgba(88,101,242,.34);font-size:12.5px;font-weight:600;color:#e0e7ff}
+    .admin-user img{width:22px;height:22px;border-radius:50%;object-fit:cover;display:block}
   </style>
 </head>
 <body>
 <?php if (!$authed): ?>
-  <form class="login" method="post" action="/admin">
-    <input type="hidden" name="action" value="login">
+  <div class="login">
     <div class="login-brand"><span class="logo-mark">VC</span><h1>Vice Custom Admin</h1></div>
-    <p>Enter your admin passcode to monitor live Vice Custom workers, queue throughput, and relay telemetry.</p>
+    <p>Sign in to monitor live Vice Custom workers, queue throughput, and relay telemetry.</p>
     <?php if ($loginError !== ''): ?><div class="err"><?= vc_e($loginError) ?></div><?php endif; ?>
-    <input type="password" name="passcode" placeholder="Admin passcode" autocomplete="current-password" autofocus required>
-    <button type="submit" class="btn-primary" style="width:100%;padding:11px 14px;font-size:14px">Unlock Mission Control</button>
-  </form>
+    <?php if ($discordCfg !== null): ?>
+      <a class="btn-discord" href="/admin?discord_login=1">
+        <svg width="20" height="20" viewBox="0 0 127.14 96.36" fill="currentColor" aria-hidden="true"><path d="M107.7,8.07A105.15,105.15,0,0,0,81.47,0a72.06,72.06,0,0,0-3.36,6.83A97.68,97.68,0,0,0,49,6.83,72.37,72.37,0,0,0,45.64,0,105.89,105.89,0,0,0,19.39,8.09C2.79,32.65-1.71,56.6.54,80.21h0A105.73,105.73,0,0,0,32.71,96.36,77.7,77.7,0,0,0,39.6,85.25a68.42,68.42,0,0,1-10.85-5.18c.91-.66,1.8-1.34,2.66-2a75.57,75.57,0,0,0,64.32,0c.87.71,1.76,1.39,2.66,2a68.68,68.68,0,0,1-10.87,5.19,77,77,0,0,0,6.89,11.1A105.25,105.25,0,0,0,126.6,80.22h0C129.24,52.84,122.09,29.11,107.7,8.07ZM42.45,65.69C36.18,65.69,31,60,31,53s5-12.74,11.43-12.74S54,46,53.89,53,48.84,65.69,42.45,65.69Zm42.24,0C78.41,65.69,73.25,60,73.25,53s5-12.74,11.44-12.74S96.23,46,96.12,53,91.08,65.69,84.69,65.69Z"/></svg>
+        Sign in with Discord
+      </a>
+      <div class="login-sub">Restricted to authorized Vice Customs Discord admins</div>
+      <details class="login-alt"<?= (isset($_POST['passcode']) ? ' open' : '') ?>>
+        <summary>Or sign in with admin passcode</summary>
+        <form method="post" action="/admin">
+          <input type="hidden" name="action" value="login">
+          <input type="password" name="passcode" placeholder="Admin passcode" autocomplete="current-password" required>
+          <button type="submit" class="btn-primary" style="width:100%;padding:11px 14px;font-size:14px">Unlock Mission Control</button>
+        </form>
+      </details>
+    <?php else: ?>
+      <form method="post" action="/admin">
+        <input type="hidden" name="action" value="login">
+        <input type="password" name="passcode" placeholder="Admin passcode" autocomplete="current-password" autofocus required>
+        <button type="submit" class="btn-primary" style="width:100%;padding:11px 14px;font-size:14px">Unlock Mission Control</button>
+      </form>
+    <?php endif; ?>
+  </div>
 <?php else: ?>
   <div class="wrap">
     <div class="top">
@@ -603,6 +852,12 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
         <span class="pill pill-live" id="live-pill"><span class="dot ok pulse"></span><span id="live-mode">LIVE · 200ms</span></span>
       </div>
       <div class="actions">
+        <?php if (!empty($adminSession['method']) && $adminSession['method'] === 'discord'): ?>
+          <span class="admin-user">
+            <?php if (!empty($adminSession['avatar'])): ?><img src="<?= vc_e($adminSession['avatar']) ?>" alt=""><?php endif; ?>
+            <?= vc_e($adminSession['name']) ?>
+          </span>
+        <?php endif; ?>
         <a class="pill pill-dl" href="/worker/vicesave-ps5.elf" download>↓ ViceSave PS5 ELF</a>
         <form method="post" action="/admin" style="margin:0" onsubmit="return confirm('Clear relay activity and diagnostic logs?')">
           <input type="hidden" name="action" value="clear_logs">
