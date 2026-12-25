@@ -646,144 +646,196 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
   <title>Vice Custom · Relay Mission Control</title>
   <style>
     :root{
-      --bg:#060911;--bg2:#0b1120;--panel:rgba(14,20,36,.86);--panel2:rgba(22,31,54,.9);
-      --line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.16);
-      --txt:#f3f6ff;--muted:#8fa3c6;--dim:#5d7094;
-      --pink:#ff3ea5;--coral:#ff6b6b;--cyan:#22d3ee;--violet:#8b5cf6;
+      --bg:#05070e;--bg2:#0a0f1d;--panel:rgba(13,19,35,.82);--panel2:rgba(20,29,52,.88);
+      --line:rgba(255,255,255,.075);--line2:rgba(255,255,255,.15);
+      --txt:#f4f7ff;--muted:#8a9ec2;--dim:#5a6e94;
+      --pink:#ff3ea5;--coral:#ff6b6b;--cyan:#22d3ee;--violet:#a78bfa;
       --ok:#34d399;--warn:#fbbf24;--bad:#fb7185;
     }
     *{box-sizing:border-box}
+    html{scrollbar-color:rgba(148,163,184,.28) transparent;scrollbar-width:thin}
+    ::-webkit-scrollbar{width:7px;height:7px}
+    ::-webkit-scrollbar-track{background:transparent}
+    ::-webkit-scrollbar-thumb{background:rgba(148,163,184,.24);border-radius:999px}
+    ::-webkit-scrollbar-thumb:hover{background:rgba(148,163,184,.42)}
     body{
       margin:0;min-height:100vh;color:var(--txt);
       font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-serif;
       background:
-        radial-gradient(ellipse 55% 40% at 10% -8%,rgba(255,62,165,.20),transparent 65%),
-        radial-gradient(ellipse 50% 38% at 90% -6%,rgba(34,211,238,.17),transparent 65%),
-        radial-gradient(ellipse 60% 45% at 50% 108%,rgba(139,92,246,.14),transparent 60%),
+        radial-gradient(ellipse 52% 36% at 8% -6%,rgba(255,62,165,.18),transparent 65%),
+        radial-gradient(ellipse 48% 34% at 92% -4%,rgba(34,211,238,.16),transparent 65%),
+        radial-gradient(ellipse 55% 42% at 50% 108%,rgba(139,92,246,.14),transparent 62%),
         var(--bg);
       -webkit-font-smoothing:antialiased;
     }
-    .wrap{max-width:1280px;margin:0 auto;padding:22px 20px 56px}
+    .wrap{max-width:1320px;margin:0 auto;padding:18px 20px 52px}
 
-    /* Top Navigation Bar */
+    /* Top Command Bar */
     .top{
-      display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
-      margin-bottom:20px;padding:12px 16px;border-radius:16px;
-      background:var(--panel);backdrop-filter:blur(16px);
-      border:1px solid var(--line);box-shadow:0 14px 36px rgba(0,0,0,.38);
+      display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+      margin-bottom:18px;padding:11px 16px;border-radius:16px;
+      background:linear-gradient(180deg,rgba(19,27,49,.88),rgba(12,18,34,.84));
+      backdrop-filter:blur(18px);
+      border:1px solid var(--line);box-shadow:0 16px 40px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.05);
     }
     .brand{display:flex;align-items:center;gap:11px;flex-wrap:wrap}
     .logo-mark{
-      width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex-shrink:0;
+      width:36px;height:36px;border-radius:11px;display:grid;place-items:center;flex-shrink:0;
       font:800 13px/1 inherit;letter-spacing:-.03em;color:#fff;
-      background:linear-gradient(135deg,var(--pink),var(--violet) 55%,var(--cyan));
-      box-shadow:0 0 18px rgba(255,62,165,.35);
+      background:linear-gradient(135deg,var(--pink),#9333ea 55%,var(--cyan));
+      box-shadow:0 0 22px rgba(255,62,165,.38),inset 0 1px 0 rgba(255,255,255,.28);
     }
     .brand-txt{display:flex;flex-direction:column;gap:1px}
     .brand h1{
-      margin:0;font-size:17px;font-weight:800;letter-spacing:-.02em;
-      background:linear-gradient(90deg,#fff 15%,#ffd2ec 60%,#a5f3fc 100%);
+      margin:0;font-size:17px;font-weight:800;letter-spacing:-.025em;
+      background:linear-gradient(90deg,#fff 20%,#ffd4ec 62%,#a5f3fc 100%);
       -webkit-background-clip:text;background-clip:text;color:transparent;
     }
-    .brand-sub{font-size:11px;color:var(--muted);letter-spacing:.04em;text-transform:uppercase;font-weight:600}
+    .brand-sub{font-size:10.5px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;font-weight:700}
 
     .pill{
       display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;
-      font-size:12px;font-weight:600;background:rgba(255,255,255,.05);
+      font-size:11.5px;font-weight:700;letter-spacing:.02em;background:rgba(255,255,255,.045);
       border:1px solid var(--line);text-decoration:none;color:var(--txt);transition:.15s;
     }
-    .pill-live{background:rgba(52,211,153,.12);border-color:rgba(52,211,153,.35);color:var(--ok)}
+    .pill-live{background:rgba(52,211,153,.11);border-color:rgba(52,211,153,.32);color:#6ee7b7;box-shadow:0 0 18px rgba(52,211,153,.14)}
     .pill-dl{background:rgba(34,211,238,.09);border-color:rgba(34,211,238,.28);color:#a5f3fc}
-    .pill-dl:hover{background:rgba(34,211,238,.2);border-color:rgba(34,211,238,.55);color:#fff;transform:translateY(-1px)}
+    .pill-dl:hover{background:rgba(34,211,238,.18);border-color:rgba(34,211,238,.55);color:#fff;transform:translateY(-1px)}
     .dot{width:8px;height:8px;border-radius:50%;background:var(--dim);flex-shrink:0}
     .dot.ok{background:var(--ok);box-shadow:0 0 10px var(--ok)}
     .dot.warn{background:var(--warn);box-shadow:0 0 10px var(--warn)}
     .dot.bad{background:var(--bad);box-shadow:0 0 10px var(--bad)}
-    .dot.pulse{animation:vcPulse 1.3s ease-in-out infinite}
-    @keyframes vcPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.82)}}
+    .dot.pulse{animation:vcPulse 1.4s ease-in-out infinite}
+    @keyframes vcPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.38;transform:scale(.82)}}
     @keyframes vcRowFlash{0%{background:rgba(34,211,238,.22)}100%{background:transparent}}
-    @keyframes vcDoneGlow{0%{background:rgba(52,211,153,.45);border-color:var(--ok);box-shadow:0 0 14px rgba(52,211,153,.55);color:#fff}100%{background:rgba(255,255,255,.045);border-color:rgba(255,255,255,.08);box-shadow:none;color:rgba(255,255,255,.32)}}
+    @keyframes vcShimmer{0%{background-position:-200% 0}100%{background-position:200% 0}}
 
     .actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
     button,.btn{
-      appearance:none;border:1px solid var(--line);background:var(--panel2);color:var(--txt);
-      padding:7px 13px;border-radius:10px;font:600 12.5px/1 inherit;cursor:pointer;transition:.15s;
+      appearance:none;border:1px solid var(--line);background:rgba(255,255,255,.045);color:var(--txt);
+      padding:7px 12px;border-radius:10px;font:600 12px/1 inherit;cursor:pointer;transition:.15s;
     }
-    button:hover{border-color:var(--line2);background:#1f2e4e}
+    button:hover{border-color:var(--line2);background:rgba(255,255,255,.1)}
+    .btn-ghost{background:transparent;border-color:var(--line);color:var(--muted)}
+    .btn-ghost:hover{color:var(--txt);background:rgba(255,255,255,.06)}
     .btn-primary{background:linear-gradient(135deg,var(--pink),var(--coral));border:0;color:#fff;box-shadow:0 8px 20px rgba(255,62,165,.3)}
     .btn-primary:hover{filter:brightness(1.08);transform:translateY(-1px)}
 
-    /* Hero Worker Node Cards */
-    .nodes{display:grid;grid-template-columns:1.15fr 1fr;gap:14px;margin-bottom:16px}
-    @media (max-width:860px){.nodes{grid-template-columns:1fr}}
-    .node-card{
-      position:relative;overflow:hidden;background:var(--panel);backdrop-filter:blur(14px);
-      border:1px solid var(--line);border-radius:16px;padding:18px 20px;
-      box-shadow:0 12px 32px rgba(0,0,0,.3);transition:border-color .2s;
-    }
-    .node-card::before{content:"";position:absolute;inset:0 0 auto 0;height:3px;background:linear-gradient(90deg,var(--pink),var(--violet),var(--cyan));opacity:.75}
-    .node-card.is-online{border-color:rgba(52,211,153,.28)}
-    .node-card.is-online::before{background:linear-gradient(90deg,var(--ok),var(--cyan));opacity:1}
-    .node-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
-    .node-title{display:flex;align-items:center;gap:9px;font-size:15px;font-weight:700;letter-spacing:-.01em}
-    .node-sub{font-size:13px;color:var(--muted);margin-bottom:11px}
-    .hb-track{height:4px;border-radius:999px;background:rgba(255,255,255,.07);overflow:hidden;margin-bottom:12px}
-    .hb-fill{height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,var(--ok),var(--cyan));transition:width .4s ease}
-    .hb-fill.is-off{background:rgba(251,191,36,.45)}
-    .cmd-bar{
-      display:flex;align-items:center;justify-content:space-between;gap:10px;
-      background:rgba(6,9,17,.8);border:1px solid var(--line);border-radius:10px;padding:8px 11px;
-    }
-    .cmd-bar code{font:12px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;color:#a5f3fc;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-    .cmd-copy{padding:5px 10px;font-size:11px;border-radius:7px;flex-shrink:0}
-
-    /* 4-Card KPI Strip */
+    /* 4-Column KPI Hero Strip */
     .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
     @media (max-width:960px){.grid{grid-template-columns:repeat(2,1fr)}}
     @media (max-width:520px){.grid{grid-template-columns:1fr}}
     .card{
-      background:var(--panel);backdrop-filter:blur(14px);border:1px solid var(--line);
-      border-radius:16px;padding:16px 18px;box-shadow:0 10px 26px rgba(0,0,0,.24);transition:border-color .15s;
+      background:var(--panel);backdrop-filter:blur(16px);border:1px solid var(--line);
+      border-radius:16px;padding:16px 18px;
+      box-shadow:0 12px 30px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.04);
+      transition:border-color .18s,transform .18s;
     }
     .card:hover{border-color:var(--line2)}
-    .kpi{position:relative;overflow:hidden}
-    .kpi::after{content:"";position:absolute;inset:auto 0 0 0;height:2px;background:linear-gradient(90deg,rgba(255,62,165,.55),rgba(34,211,238,.55));opacity:.45}
-    .k{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700}
-    .v{font-size:28px;font-weight:800;margin:6px 0 4px;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-    .v.is-ok{color:var(--ok)}.v.is-warn{color:var(--warn)}.v.is-cyan{color:var(--cyan)}.v.is-pink{color:#ff82c8}
+    .kpi{position:relative;overflow:hidden;padding:16px 18px 15px}
+    .kpi::before{content:"";position:absolute;inset:0 0 auto 0;height:2px;background:var(--accent,linear-gradient(90deg,var(--pink),var(--cyan)));opacity:.85}
+    .kpi.k-ok{--accent:linear-gradient(90deg,#10b981,#22d3ee)}
+    .kpi.k-cyan{--accent:linear-gradient(90deg,#06b6d4,#818cf8)}
+    .kpi.k-pink{--accent:linear-gradient(90deg,#ec4899,#a855f7)}
+    .kpi.k-amber{--accent:linear-gradient(90deg,#f59e0b,#ff3ea5)}
+    .kpi-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+    .k{font-size:10.5px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);font-weight:700}
+    .v{font-size:30px;font-weight:800;margin:6px 0 6px;letter-spacing:-.035em;line-height:1.05;font-variant-numeric:tabular-nums}
+    .v.is-ok{color:var(--ok)}.v.is-warn{color:var(--warn)}.v.is-cyan{color:var(--cyan)}.v.is-pink{color:#ff7ac6}
     .m{font-size:12px;color:var(--muted)}
+    .kpi-bar{height:4px;border-radius:999px;background:rgba(255,255,255,.06);overflow:hidden;margin-top:10px}
+    .kpi-bar > i{display:block;height:100%;border-radius:999px;background:var(--accent);transition:width .4s ease}
+    .mini-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:2px}
+    .mchip{font:700 11px/1 ui-monospace,Consolas,monospace;padding:3px 7px;border-radius:6px;background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--muted)}
+    .mchip.c-d{color:#67e8f9;border-color:rgba(34,211,238,.25);background:rgba(34,211,238,.08)}
+    .mchip.c-e{color:#f9a8d4;border-color:rgba(255,62,165,.25);background:rgba(255,62,165,.08)}
+    .mchip.c-r{color:#fde68a;border-color:rgba(251,191,36,.25);background:rgba(251,191,36,.08)}
 
-    /* Filter Chips */
-    .filters{display:inline-flex;gap:5px;background:rgba(6,9,17,.65);padding:3px;border-radius:10px;border:1px solid var(--line)}
-    .fbtn{padding:4px 10px;border:0;background:transparent;color:var(--muted);border-radius:7px;font-size:11.5px;font-weight:700;cursor:pointer}
-    .fbtn:hover{color:var(--txt);background:rgba(255,255,255,.06)}
-    .fbtn.is-on{background:linear-gradient(135deg,rgba(255,62,165,.28),rgba(34,211,238,.25));color:#fff}
+    /* PS5 Fleet Section */
+    .node-card{
+      position:relative;overflow:hidden;background:var(--panel);backdrop-filter:blur(16px);
+      border:1px solid var(--line);border-radius:16px;padding:18px 20px;margin-bottom:16px;
+      box-shadow:0 14px 36px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.04);
+      transition:border-color .2s;
+    }
+    .node-card::before{content:"";position:absolute;inset:0 0 auto 0;height:2px;background:linear-gradient(90deg,var(--pink),var(--violet),var(--cyan));opacity:.8}
+    .node-card.is-online{border-color:rgba(52,211,153,.24)}
+    .node-card.is-online::before{background:linear-gradient(90deg,var(--ok),var(--cyan));opacity:1}
+    .node-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+    .node-title{display:flex;align-items:center;gap:9px;font-size:15.5px;font-weight:800;letter-spacing:-.015em}
+    .node-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    .node-sub{font-size:12.5px;color:var(--muted);margin-bottom:12px}
+    .hb-track{height:3px;border-radius:999px;background:rgba(255,255,255,.06);overflow:hidden;margin-bottom:14px}
+    .hb-fill{height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,var(--ok),var(--cyan));transition:width .4s ease}
+    .hb-fill.is-off{background:rgba(251,191,36,.45)}
 
-    /* Slot Matrix & Tables */
-    .slot-group{margin-top:10px}
-    .slot-group-h{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--muted);margin-bottom:6px;letter-spacing:.05em;text-transform:uppercase;font-weight:700}
-    .slot-bar{display:grid;grid-template-columns:repeat(20,1fr);gap:5px}
-    @media (max-width:720px){.slot-bar{grid-template-columns:repeat(10,1fr)}}
-    .slot-pip{height:24px;border-radius:6px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);display:flex;align-items:center;justify-content:center;font:600 10px/1 ui-monospace,Consolas,monospace;color:rgba(255,255,255,.28);transition:.15s}
-    .slot-pip.is-busy{background:linear-gradient(135deg,rgba(255,62,165,.55),rgba(34,211,238,.52));border-color:rgba(34,211,238,.9);color:#fff;box-shadow:0 0 14px rgba(34,211,238,.45)}
-    .slot-pip.is-done-flash{animation:vcDoneGlow 1.6s ease-out}
+    .cmd-bar{
+      display:none;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;
+      background:rgba(5,8,16,.85);border:1px solid var(--line);border-radius:10px;padding:8px 12px;
+    }
+    .cmd-bar.is-open{display:flex}
+    .cmd-bar code{font:12px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;color:#a5f3fc;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .cmd-copy{padding:5px 10px;font-size:11px;border-radius:7px;flex-shrink:0}
 
-    .cols{display:grid;grid-template-columns:1fr 1.45fr;gap:14px;margin-top:14px}
-    @media (max-width:960px){.cols{grid-template-columns:1fr}}
+    /* Live Fleet Node Cards Grid */
+    .fleet-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
+    .fleet-node{
+      position:relative;padding:14px 16px;border-radius:13px;
+      background:linear-gradient(160deg,rgba(22,32,56,.78),rgba(11,16,31,.82));
+      border:1px solid rgba(52,211,153,.2);
+      box-shadow:0 8px 22px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.04);
+      transition:border-color .18s,transform .18s;
+    }
+    .fleet-node:hover{border-color:rgba(52,211,153,.45);transform:translateY(-1px)}
+    .fn-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+    .fn-id{display:flex;align-items:center;gap:8px;font:700 13.5px/1 ui-monospace,Consolas,monospace;color:#fff}
+    .fn-meta{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding-top:10px;border-top:1px solid rgba(255,255,255,.06)}
+    .fn-stat{display:flex;flex-direction:column;gap:2px}
+    .fn-lbl{font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:var(--dim);font-weight:700}
+    .fn-val{font:600 12.5px/1.2 ui-monospace,Consolas,monospace;color:#dbe7ff}
+    .fn-ip{font:500 11.5px/1 ui-monospace,Consolas,monospace;color:var(--muted);margin-bottom:8px;display:flex;align-items:center;justify-content:space-between}
+    .fleet-empty{padding:20px;text-align:center;border-radius:12px;border:1px dashed rgba(255,255,255,.12);color:var(--muted);font-size:13px}
+
+    /* Live In-Flight Strip */
+    .inflight-card{
+      display:none;margin-bottom:16px;padding:14px 18px;border-radius:14px;
+      background:linear-gradient(90deg,rgba(255,62,165,.12),rgba(34,211,238,.1),rgba(139,92,246,.12));
+      background-size:200% 100%;animation:vcShimmer 6s linear infinite;
+      border:1px solid rgba(34,211,238,.32);
+    }
+    .inflight-card.is-active{display:block}
+    .inf-list{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+    .inf-pill{
+      display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:10px;
+      background:rgba(6,10,20,.78);border:1px solid rgba(255,255,255,.12);font-size:12px;
+    }
+
+    /* Filter Chips & Toolbar */
+    .filters{display:inline-flex;gap:4px;background:rgba(5,8,16,.72);padding:3px;border-radius:10px;border:1px solid var(--line)}
+    .fbtn{padding:5px 10px;border:0;background:transparent;color:var(--muted);border-radius:7px;font-size:11.5px;font-weight:700;cursor:pointer;transition:.14s}
+    .fbtn:hover{color:var(--txt);background:rgba(255,255,255,.07)}
+    .fbtn.is-on{background:linear-gradient(135deg,rgba(255,62,165,.32),rgba(34,211,238,.28));color:#fff;box-shadow:0 2px 10px rgba(255,62,165,.2)}
+
+    /* Activity Table */
     .sec-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px;flex-wrap:wrap}
-    .sec-h h2{margin:0;font-size:15px;font-weight:700;display:flex;align-items:center;gap:8px;letter-spacing:-.01em}
+    .sec-h h2{margin:0;font-size:15.5px;font-weight:800;display:flex;align-items:center;gap:8px;letter-spacing:-.015em}
     table{width:100%;border-collapse:collapse;font-size:13px}
-    th,td{text-align:left;padding:8px 9px;border-bottom:1px solid var(--line);white-space:nowrap}
-    th{position:sticky;top:0;background:#0e1526;font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);z-index:1}
-    tbody tr:hover{background:rgba(255,255,255,.03)}
+    th,td{text-align:left;padding:9px 11px;border-bottom:1px solid rgba(255,255,255,.055);white-space:nowrap}
+    th{position:sticky;top:0;background:#0c1324;font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--dim);font-weight:700;z-index:1;border-bottom:1px solid var(--line)}
+    tbody tr{transition:background .12s}
+    tbody tr:hover{background:rgba(255,255,255,.035)}
     tr.is-new{animation:vcRowFlash 1.8s ease-out}
-    .tscroll{overflow-x:auto;max-height:380px;overflow-y:auto;border-radius:10px}
+    .tscroll{overflow-x:auto;max-height:420px;overflow-y:auto;border-radius:11px;border:1px solid rgba(255,255,255,.05);background:rgba(6,10,20,.45)}
 
     .badge{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em}
-    .b-ok{background:rgba(52,211,153,.14);color:var(--ok);border:1px solid rgba(52,211,153,.3)}
-    .b-warn{background:rgba(251,191,36,.14);color:var(--warn);border:1px solid rgba(251,191,36,.3)}
-    .b-bad{background:rgba(251,113,133,.15);color:var(--bad);border:1px solid rgba(251,113,133,.3)}
-    .b-op{background:rgba(34,211,238,.12);color:var(--cyan);border:1px solid rgba(34,211,238,.26)}
+    .b-ok{background:rgba(52,211,153,.13);color:#6ee7b7;border:1px solid rgba(52,211,153,.3)}
+    .b-warn{background:rgba(251,191,36,.13);color:#fde68a;border:1px solid rgba(251,191,36,.3)}
+    .b-bad{background:rgba(251,113,133,.15);color:#fda4af;border:1px solid rgba(251,113,133,.32)}
+    .b-op{background:rgba(34,211,238,.12);color:#67e8f9;border:1px solid rgba(34,211,238,.28)}
+    .b-dec{background:rgba(34,211,238,.12);color:#67e8f9;border:1px solid rgba(34,211,238,.3)}
+    .b-enc{background:rgba(255,62,165,.14);color:#f9a8d4;border:1px solid rgba(255,62,165,.34)}
+    .b-res{background:rgba(251,191,36,.14);color:#fde68a;border:1px solid rgba(251,191,36,.34)}
+    .b-key{background:rgba(167,139,250,.14);color:#c4b5fd;border:1px solid rgba(167,139,250,.32)}
     .b-live{background:rgba(255,62,165,.16);color:#ff88cc;border:1px solid rgba(255,62,165,.32)}
     .mono{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;font-variant-numeric:tabular-nums}
     .errbox{background:rgba(6,9,17,.85);border:1px solid var(--line);border-radius:11px;padding:12px 14px;font:12px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;color:#fda4af;max-height:190px;overflow:auto;white-space:pre-wrap;word-break:break-word}
@@ -796,18 +848,13 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
     .login-brand{display:flex;align-items:center;gap:11px;margin-bottom:14px}
     .login h1{margin:0;font-size:20px;font-weight:800;background:linear-gradient(90deg,#fff,#ff9ed2,#a5f3fc);-webkit-background-clip:text;background-clip:text;color:transparent}
     .login p{margin:0 0 18px;color:var(--muted);font-size:13px;line-height:1.55}
-    .login input{width:100%;padding:12px 14px;border-radius:11px;border:1px solid var(--line);background:rgba(6,9,17,.85);color:var(--txt);font:14px inherit;margin-bottom:12px;outline:none;transition:.15s}
-    .login input:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(34,211,238,.18)}
     .login .err{color:var(--bad);font-size:13px;margin-bottom:12px;padding:9px 12px;border-radius:10px;background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.28)}
     .btn-discord{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:12px 16px;border-radius:11px;background:#5865F2;color:#fff;font-weight:700;font-size:14.5px;text-decoration:none;border:1px solid rgba(255,255,255,.16);box-shadow:0 10px 24px -10px rgba(88,101,242,.75);transition:background .15s,transform .1s}
     .btn-discord:hover{background:#4752C4;transform:translateY(-1px)}
     .login-sub{font-size:12px;color:var(--muted);text-align:center;margin:10px 0 0}
-    .login-alt{margin-top:18px;padding-top:14px;border-top:1px solid rgba(255,255,255,.08)}
-    .login-alt summary{font-size:12.5px;color:var(--muted);cursor:pointer;text-align:center;list-style:none}
-    .login-alt summary::-webkit-details-marker{display:none}
-    .login-alt[open] summary{margin-bottom:12px}
-    .admin-user{display:inline-flex;align-items:center;gap:8px;padding:4px 11px 4px 5px;border-radius:999px;background:rgba(88,101,242,.14);border:1px solid rgba(88,101,242,.34);font-size:12.5px;font-weight:600;color:#e0e7ff}
+    .admin-user{display:inline-flex;align-items:center;gap:8px;padding:4px 11px 4px 5px;border-radius:999px;background:rgba(88,101,242,.15);border:1px solid rgba(88,101,242,.36);font-size:12px;font-weight:700;color:#e0e7ff}
     .admin-user img{width:22px;height:22px;border-radius:50%;object-fit:cover;display:block}
+    .admin-role-tag{font-size:9.5px;text-transform:uppercase;letter-spacing:.07em;padding:2px 6px;border-radius:999px;background:rgba(52,211,153,.18);color:#6ee7b7;border:1px solid rgba(52,211,153,.32)}
   </style>
 </head>
 <body>
@@ -842,40 +889,47 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
           <span class="admin-user">
             <?php if (!empty($adminSession['avatar'])): ?><img src="<?= vc_e($adminSession['avatar']) ?>" alt=""><?php endif; ?>
             <?= vc_e($adminSession['name']) ?>
+            <span class="admin-role-tag">Staff</span>
           </span>
         <?php endif; ?>
-        <a class="pill pill-dl" href="/worker/vicesave-ps5.elf" download>↓ ViceSave PS5 ELF</a>
+        <a class="pill pill-dl" href="/worker/vicesave-ps5.elf" download>↓ PS5 ELF</a>
         <form method="post" action="/admin" style="margin:0" onsubmit="return confirm('Clear relay activity and diagnostic logs?')">
           <input type="hidden" name="action" value="clear_logs">
-          <button type="submit">Clear logs</button>
+          <button type="submit" class="btn-ghost">Clear logs</button>
         </form>
         <form method="post" action="/admin" style="margin:0">
           <input type="hidden" name="action" value="logout">
-          <button type="submit">Sign out</button>
+          <button type="submit" class="btn-ghost">Sign out</button>
         </form>
       </div>
     </div>
 
-    <section class="node-card" id="vc-ps5-node" style="margin-bottom:16px">
+    <div class="grid" id="kpis"></div>
+
+    <section class="inflight-card" id="vc-inflight">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+        <div style="display:flex;align-items:center;gap:8px;font-weight:800;font-size:13.5px"><span class="dot ok pulse"></span>Live Jobs In Progress</div>
+        <span class="m" id="vc-inflight-count">0 active</span>
+      </div>
+      <div class="inf-list" id="vc-inflight-list"></div>
+    </section>
+
+    <section class="node-card" id="vc-ps5-node">
       <div class="node-top">
-        <div class="node-title"><span class="dot warn" id="vcw-dot"></span>PS5 Worker Node <span class="badge b-op">Primary</span> <span class="badge b-ok" id="vcw-mode-badge">OPEN COMMUNITY</span></div>
-        <span class="badge b-warn" id="vcw-ps5-badge">OFFLINE</span>
+        <div class="node-title"><span class="dot warn" id="vcw-dot"></span>PS5 Worker Fleet <span class="badge b-op">Primary</span> <span class="badge b-ok" id="vcw-mode-badge">OPEN COMMUNITY</span></div>
+        <div class="node-right">
+          <button type="button" class="btn-ghost" style="padding:5px 10px;font-size:11px" onclick="document.getElementById('vcw-cmd-wrap').classList.toggle('is-open')">Deploy Cmd</button>
+          <span class="badge b-warn" id="vcw-ps5-badge">OFFLINE</span>
+        </div>
       </div>
       <div class="node-sub" id="vcw-summary">Checking worker heartbeats…</div>
       <div class="hb-track"><div class="hb-fill is-off" id="vcw-ps5-bar"></div></div>
-      <div class="cmd-bar">
+      <div class="cmd-bar" id="vcw-cmd-wrap">
         <code id="vcw-cmd">cat vicesave-ps5.elf | nc -w 2 &lt;PS5_IP&gt; 9021</code>
         <button type="button" class="cmd-copy" onclick="navigator.clipboard?.writeText(document.getElementById('vcw-cmd').textContent);this.textContent='Copied!';setTimeout(()=>this.textContent='Copy',1400)">Copy</button>
       </div>
-      <div class="tscroll" style="margin-top:12px">
-        <table>
-          <thead><tr><th>PS5 Node</th><th>IP Address</th><th>Version</th><th>Last Check-in</th><th>Uptime</th><th>Polls</th><th>Status</th></tr></thead>
-          <tbody id="vcw-nodes"></tbody>
-        </table>
-      </div>
+      <div class="fleet-grid" id="vcw-nodes"></div>
     </section>
-
-    <div class="grid" id="kpis"></div>
 
     <section class="card">
       <div class="sec-h">
@@ -959,19 +1013,68 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
       const errSum = (c.keys_err||0) + saveErrSum;
       const vcw = STATE.vc_workers || {};
       const totOps = okSum + errSum;
-      const ratePct = totOps > 0 ? ((okSum / totOps) * 100).toFixed(1) + '%' : '100%';
-      const kpiSig = `${activeKeys}|${vcw.queued}|${c.keys_ok}|${c.keys_err}|${c.decrypt_ok}|${c.encrypt_ok}|${c.resign_ok}|${saveErrSum}`;
+      const rateNum = totOps > 0 ? (okSum / totOps) * 100 : 100;
+      const ratePct = totOps > 0 ? rateNum.toFixed(1) + '%' : '100%';
+      const ps5Cnt = Number(vcw.ps5_count || 0);
+      const capTotal = Math.max(6, ps5Cnt * 6);
+      const qCount = Number(vcw.queued || 0);
+      const qPct = Math.min(100, Math.round((qCount / capTotal) * 100));
+      const saveTotal = (c.decrypt_ok||0)+(c.encrypt_ok||0)+(c.resign_ok||0);
+      const kpiSig = `${activeKeys}|${qCount}|${capTotal}|${c.keys_ok}|${c.keys_err}|${c.decrypt_ok}|${c.encrypt_ok}|${c.resign_ok}|${saveErrSum}`;
       if (kpiSig !== lastKpiSig) {
         lastKpiSig = kpiSig;
-        document.getElementById('kpis').innerHTML = [
-          {k:'Success Rate', v:ratePct, cls:errSum===0?'is-ok':'is-cyan', m:`${okSum} succeeded · ${errSum} errors`},
-          {k:'Transfer Keys (PPR)', v:c.keys_ok || 0, cls:'is-cyan', m:`${activeKeys} live · ${c.keys_err || 0} errors`},
-          {k:'Save Jobs', v:(c.decrypt_ok||0)+(c.encrypt_ok||0)+(c.resign_ok||0), cls:'is-ok', m:`D:${c.decrypt_ok||0} · E:${c.encrypt_ok||0} · R:${c.resign_ok||0}`},
-          {k:'Active Queue', v:vcw.queued || 0, cls:'is-pink', m:vcw.queued ? 'Processing on PS5 worker' : 'Idle · ready for jobs'},
-        ].map(x => `<div class="card kpi"><div class="k">${esc(x.k)}</div><div class="v ${x.cls||''}">${esc(x.v)}</div><div class="m">${esc(x.m)}</div></div>`).join('');
+        document.getElementById('kpis').innerHTML = `
+          <div class="card kpi k-ok">
+            <div class="kpi-head"><span class="k">Success Rate</span><span class="badge ${errSum===0?'b-ok':'b-warn'}">${errSum===0?'Healthy':'Check'}</span></div>
+            <div class="v ${errSum===0?'is-ok':'is-cyan'}">${esc(ratePct)}</div>
+            <div class="m">${okSum.toLocaleString()} succeeded · ${errSum} errors</div>
+            <div class="kpi-bar"><i style="width:${rateNum.toFixed(1)}%"></i></div>
+          </div>
+          <div class="card kpi k-pink">
+            <div class="kpi-head"><span class="k">Save Jobs</span><span class="badge b-enc">ASAV + PFS</span></div>
+            <div class="v is-ok">${saveTotal.toLocaleString()}</div>
+            <div class="mini-chips">
+              <span class="mchip c-d">D:${c.decrypt_ok||0}</span>
+              <span class="mchip c-e">E:${c.encrypt_ok||0}</span>
+              <span class="mchip c-r">R:${c.resign_ok||0}</span>
+            </div>
+          </div>
+          <div class="card kpi k-cyan">
+            <div class="kpi-head"><span class="k">Transfer Keys (PPR)</span><span class="badge b-key">Fast Lane</span></div>
+            <div class="v is-cyan">${(c.keys_ok||0).toLocaleString()}</div>
+            <div class="m">${activeKeys} live · ${c.keys_err || 0} errors</div>
+          </div>
+          <div class="card kpi k-amber">
+            <div class="kpi-head"><span class="k">Live Queue</span><span class="badge ${qCount>0?'b-live':'b-ok'}">${qCount>0?'Active':'Idle'}</span></div>
+            <div class="v is-pink">${qCount} <span style="font-size:15px;font-weight:700;color:var(--muted)">/ ${capTotal}</span></div>
+            <div class="m">${qCount ? 'Processing on PS5 fleet' : 'Ready for instant jobs'}</div>
+            <div class="kpi-bar"><i style="width:${qPct}%"></i></div>
+          </div>`;
       }
 
-      // Recent activity table (with live filter chips + flash on new arrivals!)
+      // Live in-flight spotlight strip
+      const infWrap = document.getElementById('vc-inflight');
+      const infList = document.getElementById('vc-inflight-list');
+      const infCnt = document.getElementById('vc-inflight-count');
+      if (infWrap && infList) {
+        const activeJobs = (vcw.jobs || []).filter(j => ['queued','claimed','running'].includes(String(j.status||'').toLowerCase()));
+        infWrap.classList.toggle('is-active', activeJobs.length > 0);
+        if (infCnt) infCnt.textContent = `${activeJobs.length} active`;
+        if (activeJobs.length > 0) {
+          infList.innerHTML = activeJobs.map(j => {
+            const op = String(j.operation || '').toLowerCase();
+            const opCls = op === 'encrypt' ? 'b-enc' : op === 'decrypt' ? 'b-dec' : op === 'resign' ? 'b-res' : 'b-key';
+            return `<div class="inf-pill"><span class="badge ${opCls}">${esc(op || 'job')}</span><span class="mono" style="color:var(--muted)">#${esc(j.id)}</span>${statusBadge(j.status)}</div>`;
+          }).join('');
+        }
+      }
+
+      // Recent activity table (with color-coded op pills + flash on new arrivals!)
+      const opBadge = op => {
+        const s = String(op || '').toLowerCase();
+        const cls = s === 'encrypt' ? 'b-enc' : s === 'decrypt' ? 'b-dec' : s === 'resign' ? 'b-res' : s === 'keys' ? 'b-key' : 'b-op';
+        return `<span class="badge ${cls}">${esc(s || '—')}</span>`;
+      };
       const vjAll = r.recent || [];
       const vj = vjAll.filter(j => actFilter === 'all' ? true
         : actFilter === 'keys' ? j.op === 'keys'
@@ -985,7 +1088,7 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
         lastVcSig = vcSig;
         document.getElementById('vc-jobs-count').textContent = `${vj.length} shown`;
         document.getElementById('vc-jobs').innerHTML = vj.length ? vj.map((j, idx) =>
-          `<tr class="${isNewArrival && idx === 0 ? 'is-new' : ''}"><td>${esc(fmtTime(j.ts))}</td><td class="mono">${esc(j.pool || '—')}</td><td><span class="badge b-op">${esc(j.op)}</span></td><td>${j.ok ? statusBadge('ok') : `<span class="badge b-bad">${esc(j.status)} ${esc(j.code)}</span>`}</td><td class="mono">${esc(fmtMs(j.ms))}</td><td class="mono">${esc(fmtSize(j.bytes))}</td><td class="mono">${esc(j.ver || '—')}</td><td><button type="button" class="fbtn wh-row-btn" data-ts="${j.ts||0}" data-op="${esc(j.op||'')}" data-ok="${j.ok?1:0}" data-status="${j.status||200}" data-code="${esc(j.code||'')}" data-ms="${j.ms||0}" data-bytes="${j.bytes||0}">Send</button></td></tr>`
+          `<tr class="${isNewArrival && idx === 0 ? 'is-new' : ''}"><td>${esc(fmtTime(j.ts))}</td><td class="mono">${esc(j.pool || '—')}</td><td>${opBadge(j.op)}</td><td>${j.ok ? statusBadge('ok') : `<span class="badge b-bad">${esc(j.status)} ${esc(j.code)}</span>`}</td><td class="mono">${esc(fmtMs(j.ms))}</td><td class="mono">${esc(fmtSize(j.bytes))}</td><td class="mono">${esc(j.ver || '—')}</td><td><button type="button" class="fbtn wh-row-btn" data-ts="${j.ts||0}" data-op="${esc(j.op||'')}" data-ok="${j.ok?1:0}" data-status="${j.status||200}" data-code="${esc(j.code||'')}" data-ms="${j.ms||0}" data-bytes="${j.bytes||0}">Send</button></td></tr>`
         ).join('') : `<tr><td colspan="8" class="m">No matching relay activity recorded.</td></tr>`;
       }
       renderWebhookBar();
@@ -1025,9 +1128,22 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
       if (nodesEl) {
         const nodes = vcw.ps5_nodes || [];
         const fmtUp = s => s >= 3600 ? Math.floor(s/3600) + 'h ' + Math.floor((s%3600)/60) + 'm' : s >= 60 ? Math.floor(s/60) + 'm ' + (s%60) + 's' : s + 's';
-        nodesEl.innerHTML = nodes.length ? nodes.map(n =>
-          `<tr><td class="mono">${esc(n.id)}</td><td class="mono">${esc(n.ip)}</td><td class="mono">${esc(n.version || 'v1.8')}</td><td class="mono">${n.age}s ago</td><td class="mono">${esc(fmtUp(n.uptime || 0))}</td><td class="mono">${n.polls || 1}</td><td><span class="badge b-ok">ONLINE</span></td></tr>`
-        ).join('') : `<tr><td colspan="7" class="m">No PS5 workers connected right now.</td></tr>`;
+        nodesEl.innerHTML = nodes.length ? nodes.map(n => `
+          <div class="fleet-node">
+            <div class="fn-head">
+              <div class="fn-id"><span class="dot ok pulse"></span>${esc(n.id)}</div>
+              <span class="badge b-ok">ONLINE</span>
+            </div>
+            <div class="fn-ip">
+              <span>${esc(n.ip)}</span>
+              <span class="badge b-op" style="font-size:9.5px;padding:2px 7px">${esc(n.version || 'v1.8')}</span>
+            </div>
+            <div class="fn-meta">
+              <div class="fn-stat"><span class="fn-lbl">Heartbeat</span><span class="fn-val" style="color:var(--ok)">${n.age}s ago</span></div>
+              <div class="fn-stat"><span class="fn-lbl">Uptime</span><span class="fn-val">${esc(fmtUp(n.uptime || 0))}</span></div>
+              <div class="fn-stat"><span class="fn-lbl">Polls</span><span class="fn-val">${Number(n.polls || 1).toLocaleString()}</span></div>
+            </div>
+          </div>`).join('') : `<div class="fleet-empty">No PS5 workers connected right now — GarlicSaves backup is standing by automatically.</div>`;
       }
       if (ps4Dot && ps4Sum) {
         const ps4Txt = vcw.ps4_online ? `Active · last heartbeat ${vcw.ps4_age}s ago` : (vcw.ps4_age != null ? `Offline · last seen ${vcw.ps4_age}s ago` : 'No PS4 worker connected yet · optional');
