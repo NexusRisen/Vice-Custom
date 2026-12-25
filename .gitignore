@@ -19,6 +19,12 @@ relay.token
 gta6-hash-database*/
 # local FTP files, MySQL credentials & server-only secrets
 FTP/
+ftp/
+.ftpconfig
+sftp.json
+*ftp*.env
+*ftp*.json
+*ftp*.txt
 MySQL/
 website/includes/webhook_secret.php
 website/includes/db_secret.php
@@ -30,6 +36,7 @@ website/cache/tmp_saves/
 website/cache/relay_locks/
 website/cache/relay_rl/
 website/cache/relay_tmp/
+website/cache/vc_worker_queue/
 # local scratch/release staging files
 scratch/
 ui/mm-hq/
