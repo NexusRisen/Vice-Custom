@@ -17,6 +17,8 @@ require_once __DIR__ . '/../includes/vc_worker_queue.php';
 
 @ini_set('display_errors', '0');
 @ini_set('html_errors', '0');
+@set_time_limit(120);
+@ignore_user_abort(true);
 
 $secretFile = __DIR__ . '/../includes/garlic_secret.php';
 if (is_file($secretFile)) {
@@ -294,7 +296,13 @@ if (preg_match('#^jobs/([a-f0-9]{16,40})/result/complete$#', $route, $m)) {
         vcw_json(400, ['error' => 'invalid_upload']);
     }
     $upDir = $dir . DIRECTORY_SEPARATOR . 'up_' . $uploadId;
+    $outPath = $dir . DIRECTORY_SEPARATOR . 'result.bin';
     if (!is_dir($upDir)) {
+        // Idempotent retry: if a previous /complete succeeded and cleaned up $upDir
+        // before the response reached the PS5, return 200 instead of 404.
+        if (is_file($outPath) && filesize($outPath) > 0) {
+            vcw_json(200, ['ok' => true, 'bytes' => (int)filesize($outPath), 'idempotent' => true]);
+        }
         vcw_json(404, ['error' => 'upload_not_found']);
     }
     $chunks = @glob($upDir . DIRECTORY_SEPARATOR . 'chunk_*.bin');
@@ -302,7 +310,6 @@ if (preg_match('#^jobs/([a-f0-9]{16,40})/result/complete$#', $route, $m)) {
         vcw_json(400, ['error' => 'no_chunks']);
     }
     sort($chunks, SORT_STRING);
-    $outPath = $dir . DIRECTORY_SEPARATOR . 'result.bin';
     $dst = @fopen($outPath, 'wb');
     if (!$dst) {
         vcw_json(500, ['error' => 'io_error']);
