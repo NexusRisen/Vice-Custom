@@ -1,28 +1,102 @@
 /* Vice Custom JB — Direct-LAN Jailbroken PS5 UI (ui/jb-ps5.css) */
 .vc-plat-jb.is-on {
-  background: linear-gradient(135deg, rgba(250, 40, 137, 0.48), rgba(255, 148, 60, 0.34));
-  border-color: rgba(255, 132, 180, 0.8);
-  color: #fff0f7;
-  box-shadow: 0 0 16px -4px rgba(250, 40, 137, 0.62);
+  background: linear-gradient(135deg, rgba(250, 40, 137, 0.5), rgba(255, 148, 60, 0.36));
+  border-color: rgba(255, 132, 180, 0.85);
+  color: #fff2f8;
+  box-shadow: 0 0 18px -4px rgba(250, 40, 137, 0.68);
 }
 
 .vc-jb-wrap {
   display: grid;
-  gap: 16px;
+  gap: 18px;
+  max-width: 1120px;
+  margin: 0 auto;
 }
 
+/* ── Hero Card ──────────────────────────────────────────────────── */
 .vc-jb-hero {
   position: relative;
   overflow: hidden;
-  border: 1px solid rgba(250, 40, 137, 0.32);
-  background: linear-gradient(145deg, rgba(250, 40, 137, 0.12), rgba(255, 148, 60, 0.07) 55%, rgba(12, 16, 30, 0.92));
+  border-radius: 20px;
+  padding: 26px 28px;
+  border: 1px solid rgba(255, 110, 175, 0.28);
+  background:
+    radial-gradient(620px 260px at 8% 0%, rgba(250, 40, 137, 0.22), transparent 68%),
+    radial-gradient(520px 260px at 96% 100%, rgba(38, 230, 216, 0.14), transparent 70%),
+    linear-gradient(155deg, rgba(16, 20, 38, 0.94), rgba(10, 13, 25, 0.96));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 20px 44px -26px rgba(0, 0, 0, 0.9);
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(260px, 0.85fr);
+  gap: 22px;
+  align-items: center;
+}
+
+.vc-jb-hero-left {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.vc-jb-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #ffd1e6;
+  background: rgba(250, 40, 137, 0.18);
+  border: 1px solid rgba(250, 40, 137, 0.42);
+}
+
+.vc-jb-kicker-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ff4fa3;
+  box-shadow: 0 0 10px #ff4fa3;
+}
+
+.vc-jb-title {
+  margin: 0;
+  font-family: var(--sg-font-display, 'Archivo', sans-serif);
+  font-size: clamp(1.75rem, 2.8vw, 2.35rem);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+}
+
+.vc-jb-title-accent {
+  background: linear-gradient(120deg, #ff4fa3 0%, #ff944d 55%, #38e8df 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.vc-jb-sub {
+  margin: 0;
+  font-size: 0.96rem;
+  line-height: 1.55;
+  color: #b9c7e4;
+  max-width: 60ch;
+}
+
+.vc-jb-sub strong {
+  color: #eef4ff;
 }
 
 .vc-jb-badges {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 10px;
+  margin-top: 2px;
 }
 
 .vc-jb-badge {
@@ -31,11 +105,11 @@
   gap: 6px;
   padding: 4px 10px;
   border-radius: 999px;
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-weight: 700;
-  background: rgba(255, 255, 255, 0.07);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  color: #dbe7ff;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  color: #d6e3fa;
 }
 
 .vc-jb-badge.is-ok {
@@ -50,15 +124,111 @@
   color: #fde68a;
 }
 
-.vc-jb-badge.is-accent {
-  background: rgba(250, 40, 137, 0.18);
-  border-color: rgba(250, 40, 137, 0.48);
-  color: #fbcfe8;
+.vc-jb-badge.is-cyan {
+  background: rgba(38, 230, 216, 0.13);
+  border-color: rgba(38, 230, 216, 0.38);
+  color: #8df6ef;
+}
+
+/* ── Hero Readiness Box (Right Column) ──────────────────────────── */
+.vc-jb-ready-box {
+  display: grid;
+  gap: 10px;
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: rgba(7, 10, 20, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  backdrop-filter: blur(12px);
+}
+
+.vc-jb-ready-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.84rem;
+}
+
+.vc-jb-ready-label {
+  color: #9db0d1;
+  font-weight: 600;
+}
+
+.vc-jb-ready-val {
+  font-weight: 700;
+  color: #eef4ff;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.vc-jb-ready-val.is-ok { color: #6ee7b7; }
+.vc-jb-ready-val.is-warn { color: #fde68a; }
+
+.vc-jb-ready-sep {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* ── 2-Column Workspace Cards ───────────────────────────────────── */
+.vc-jb-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.9fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.vc-jb-card {
+  border-radius: 18px;
+  padding: 22px 24px;
+  background: linear-gradient(165deg, rgba(16, 21, 38, 0.88), rgba(10, 14, 26, 0.92));
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 16px 34px -26px rgba(0, 0, 0, 0.85);
+}
+
+.vc-jb-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.vc-jb-card-title {
+  margin: 0;
+  font-family: var(--sg-font-display, 'Archivo', sans-serif);
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #f4f8ff;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.vc-jb-step-num {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #fff;
+  background: linear-gradient(135deg, #fa2889, #ff853d);
+  box-shadow: 0 4px 12px -4px rgba(250, 40, 137, 0.7);
+}
+
+.vc-jb-desc {
+  margin: 0 0 16px;
+  font-size: 0.88rem;
+  line-height: 1.55;
+  color: #9db0d1;
 }
 
 .vc-jb-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 120px;
+  grid-template-columns: minmax(0, 1fr) 124px;
   gap: 12px;
   align-items: end;
 }
@@ -69,43 +239,155 @@
 }
 
 .vc-jb-field label {
-  font-size: 0.82rem;
+  font-size: 0.78rem;
   font-weight: 700;
-  color: var(--sg-text-2, #b8c4e0);
+  letter-spacing: 0.02em;
+  color: #b4c4e2;
 }
 
 .vc-jb-field input,
 .vc-jb-field select {
   width: 100%;
-  padding: 10px 12px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(8, 12, 24, 0.86);
-  color: var(--sg-text-1, #f3f7ff);
+  padding: 11px 13px;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: rgba(6, 9, 19, 0.88);
+  color: #f4f8ff;
   font: inherit;
+  font-size: 0.94rem;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .vc-jb-field input:focus,
 .vc-jb-field select:focus {
-  outline: 2px solid rgba(250, 40, 137, 0.65);
-  outline-offset: 1px;
+  outline: none;
+  border-color: rgba(250, 40, 137, 0.75);
+  box-shadow: 0 0 0 3px rgba(250, 40, 137, 0.18);
+}
+
+.vc-jb-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.vc-jb-found-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.vc-jb-found-item {
+  appearance: none;
+  width: 100%;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 13px;
+  border-radius: 12px;
+  background: rgba(8, 12, 24, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #f0f6ff;
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.vc-jb-found-item:hover:not(:disabled),
+.vc-jb-found-item.is-selected {
+  border-color: rgba(250, 40, 137, 0.6);
+  background: rgba(250, 40, 137, 0.12);
+}
+
+.vc-jb-found-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.9rem;
+}
+
+.vc-jb-found-tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .vc-jb-adv {
-  margin-top: 10px;
+  margin-top: 14px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(6, 9, 19, 0.52);
+  border: 1px solid rgba(255, 255, 255, 0.08);
 }
+
+.vc-jb-adv > summary {
+  cursor: pointer;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #b8c8e6;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.vc-jb-adv > summary::-webkit-details-marker { display: none; }
 
 .vc-jb-adv-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
-  margin-top: 10px;
+  margin-top: 12px;
 }
 
+/* ── Quick Checklist (Right Column) ─────────────────────────────── */
+.vc-jb-checklist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.vc-jb-checklist li {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  gap: 11px;
+  align-items: start;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  color: #b5c4e0;
+}
+
+.vc-jb-check-i {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: #8df6ef;
+  background: rgba(38, 230, 216, 0.14);
+  border: 1px solid rgba(38, 230, 216, 0.34);
+  margin-top: 1px;
+}
+
+.vc-jb-checklist strong {
+  color: #f0f6ff;
+}
+
+/* ── Save Slots Grid ────────────────────────────────────────────── */
 .vc-jb-slots {
   display: grid;
-  gap: 10px;
-  margin-top: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 12px;
+  margin-top: 14px;
 }
 
 .vc-jb-slot {
@@ -113,76 +395,93 @@
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  padding: 12px 14px;
-  border-radius: 12px;
-  background: rgba(12, 17, 32, 0.78);
-  border: 1px solid rgba(255, 255, 255, 0.11);
-  transition: border-color 0.15s ease, background 0.15s ease;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: rgba(8, 12, 24, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
 }
 
 .vc-jb-slot:hover {
-  border-color: rgba(250, 40, 137, 0.45);
-  background: rgba(18, 24, 44, 0.86);
+  transform: translateY(-1px);
+  border-color: rgba(250, 40, 137, 0.48);
+  background: rgba(16, 22, 42, 0.9);
 }
 
 .vc-jb-slot-main {
   display: grid;
-  gap: 3px;
+  gap: 5px;
   min-width: 0;
 }
 
 .vc-jb-slot-title {
   font-weight: 700;
-  color: var(--sg-text-1, #f3f7ff);
+  font-size: 0.96rem;
+  color: #f4f8ff;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
+}
+
+.vc-jb-slot-mission {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #67e8f9;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .vc-jb-slot-meta {
-  font-size: 0.82rem;
-  color: var(--sg-text-2, #9db0d1);
+  font-size: 0.78rem;
+  color: #8fa3c7;
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
 }
 
+/* ── Send Back Confirmation & Buttons ───────────────────────────── */
 .vc-jb-confirm {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
-  padding: 12px 14px;
-  border-radius: 12px;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 13px;
   background: rgba(251, 191, 36, 0.09);
-  border: 1px solid rgba(251, 191, 36, 0.34);
+  border: 1px solid rgba(251, 191, 36, 0.36);
   cursor: pointer;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: #f3e8c8;
 }
 
 .vc-jb-confirm input[type="checkbox"] {
-  margin-top: 3px;
-  width: 18px;
-  height: 18px;
+  margin-top: 2px;
+  width: 19px;
+  height: 19px;
   accent-color: #fa2889;
   flex-shrink: 0;
 }
 
 .vc-btn-jb {
-  background: linear-gradient(135deg, #fa2889, #ff7b3a) !important;
-  border-color: rgba(255, 178, 210, 0.5) !important;
+  background: linear-gradient(135deg, #fa2889 0%, #ff7b3a 100%) !important;
+  border: 1px solid rgba(255, 186, 214, 0.45) !important;
   color: #ffffff !important;
-  box-shadow: 0 8px 22px -10px rgba(250, 40, 137, 0.75);
+  font-weight: 800 !important;
+  box-shadow: 0 10px 24px -10px rgba(250, 40, 137, 0.78);
 }
 
 .vc-btn-jb:hover:not(:disabled) {
-  filter: brightness(1.07);
+  filter: brightness(1.08);
+  transform: translateY(-1px);
 }
 
 .vc-jb-log {
-  margin-top: 10px;
+  margin: 10px 0 0;
   padding: 10px 12px;
   border-radius: 10px;
-  background: rgba(4, 7, 16, 0.82);
+  background: rgba(4, 7, 16, 0.85);
   border: 1px solid rgba(255, 255, 255, 0.1);
   font-family: ui-monospace, Consolas, monospace;
   font-size: 0.78rem;
@@ -192,9 +491,21 @@
   white-space: pre-wrap;
 }
 
-@media (max-width: 680px) {
+@media (max-width: 860px) {
+  .vc-jb-hero,
+  .vc-jb-cols {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 620px) {
+  .vc-jb-hero,
+  .vc-jb-card {
+    padding: 18px;
+  }
   .vc-jb-grid,
-  .vc-jb-adv-grid {
+  .vc-jb-adv-grid,
+  .vc-jb-slots {
     grid-template-columns: 1fr;
   }
   .vc-jb-slot {

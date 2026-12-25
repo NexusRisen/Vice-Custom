@@ -1660,7 +1660,9 @@
     if (jbUI() && !SIDE.includes(view) && view !== 'edit') {
       const nextJb = 'jb-' + view;
       const jbChanged = nextJb !== S.shownView;
-      S.shownView = nextJb; S.shownTab = null; S.mainKey = '';
+      const nextKey = 'jb|' + window.VCJbFlow.renderKey(st, view);
+      if (!jbChanged && (nextKey === S.mainKey || window.VCJbFlow.isEditingInput(main))) return;
+      S.shownView = nextJb; S.shownTab = null; S.mainKey = nextKey;
       main.innerHTML = view === 'send' ? window.VCJbFlow.viewSend(st) : window.VCJbFlow.viewConnect(st);
       if (jbChanged) window.scrollTo(0, 0);
       return;

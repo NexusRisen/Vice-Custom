@@ -82,7 +82,7 @@ elif os.name == 'nt':
     GT_DIR = Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
 else:
     GT_DIR = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'garlic-transfer'
-VERSION = '2.0.9'
+VERSION = '2.0.10'
 PORT = int(os.environ.get('SAVEGARAGE_PORT', '7283'))          # 7283 spells SAVE on a phone keypad
 # The UI listens on this computer only unless SAVEGARAGE_HOST says otherwise. SAVEGARAGE_ALLOW lists the client
 # networks that may use the UI and API (default: this computer). The Host and Origin checks below also accept
@@ -5847,6 +5847,21 @@ def jb_settings(body):
     return jb_status_public()
 
 
+def jb_discover(body=None):
+    c = jb_cfg()
+    body = body if isinstance(body, dict) else {}
+    jb_port = jbps5.check_port(body.get('port'), c['port'])
+    elf_port = jbps5.check_port(body.get('elfldrPort'), c['elfldrPort'])
+    pm_port = jbps5.check_port(body.get('pldmgrPort'), c['pldmgrPort'])
+    known = []
+    try:
+        known = discover() or []
+    except Exception:
+        pass
+    consoles = jbps5.discover_jb_ps5(known_consoles=known, jb_port=jb_port, elfldr_port=elf_port, pldmgr_port=pm_port)
+    return {'ok': True, 'consoles': consoles}
+
+
 def jb_test(body):
     cfg = jbps5.normalize_cfg(body if isinstance(body, dict) and body.get('host') else jb_cfg())
     if not cfg['host']:
@@ -6364,6 +6379,8 @@ class H(BaseHTTPRequestHandler):
                 body = self._json_body(n) if n > 0 else {}
                 if path == '/api/jb-ps5/settings':
                     return self._send(200, jb_settings(body))
+                if path == '/api/jb-ps5/discover':
+                    return self._send(200, jb_discover(body))
                 if path == '/api/jb-ps5/test':
                     return self._send(200, jb_test(body))
                 if path == '/api/jb-ps5/deploy':

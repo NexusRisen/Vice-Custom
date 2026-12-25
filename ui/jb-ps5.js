@@ -24,17 +24,18 @@
     statusKind: 'info',   // 'info' | 'ok' | 'err'
     health: null,
     saves: null,          // null | Array
+    foundConsoles: null,  // null | Array of discovered JB PS5s
+    autoDiscovered: false,
     targetPath: '',
     accountHex: '',
     confirmOverwrite: false,
-    showOtherGames: false,
   };
 
   const ERRORS = {
     jb_bad_host: 'Enter a valid IP address or hostname for your jailbroken PS5.',
     jb_bad_path: 'That PS5 save path is not valid.',
     jb_unreachable: 'Could not reach the Vice Custom JB payload on your PS5. Start Payload Manager (:8084) or elfldr (:9021) and click Connect & Scan Saves.',
-    jb_wrong_service: 'Something answered on that port, but it is not the Vice Custom JB payload.',
+    jb_wrong_service: 'Port answered, but it is not vicecustom-jb-ps5.elf. Click Deploy / Update Payload to start Vice Custom JB.',
     jb_elf_missing: 'The bundled vicecustom-jb-ps5.elf payload file was not found.',
     jb_elfldr_unreachable: 'Could not connect to elfldr on your PS5.',
     jb_pldmgr_unreachable: 'Could not connect to Payload Manager on your PS5.',
@@ -70,6 +71,10 @@
       if (js.elfldrPort) JB.elfldrPort = js.elfldrPort;
       if (js.pldmgrPort) JB.pldmgrPort = js.pldmgrPort;
       JB.initialized = true;
+    }
+    if (JB.initialized && !JB.autoDiscovered && !JB.host && !JB.busy && !(st?.localEdit && st?.jbPs5)) {
+      JB.autoDiscovered = true;
+      setTimeout(() => { if (!JB.host && !JB.busy) doDiscover(true); }, 80);
     }
     if (st?.jbPs5 && !JB.targetPath) {
       JB.targetPath = st.jbPs5.ps5Path || '';
@@ -127,17 +132,19 @@
       {id: 'edit', n: 2, label: 'Edit Save', ok: hasOpen},
       {id: 'send', n: 3, label: 'Send Back to PS5', ok: hasOpen},
     ];
-    const ol = routeEl.querySelector('.steps');
+    const ol = routeEl.querySelector('ol');
     if (!ol) return;
-    ol.innerHTML = items.map(it => {
+    const html = items.map(it => {
       const cur = it.id === step;
       const done = (it.id === 'connect' && hasOpen) || (it.id === 'edit' && step === 'send');
-      return `<li class="${cur ? 'is-cur' : done ? 'is-done' : ''}">
-        <button type="button" data-jb-step="${it.id}" ${cur ? 'aria-current="step"' : ''} ${!it.ok && !cur ? 'disabled' : ''}>
-          <span class="num">${done ? '✓' : it.n}</span><span>${esc(it.label)}</span>
-        </button>
-      </li>`;
+      const cls = cur ? 'current' : done ? 'done' : '';
+      return `<li><button type="button" class="step ${cls}" data-jb-step="${it.id}" ${!it.ok && !cur ? 'disabled' : ''} aria-current="${cur ? 'step' : 'false'}"><span class="n">${it.n}</span>${esc(it.label)}</button></li>`;
     }).join('');
+    if (ol.dataset.html !== html) {
+      ol.innerHTML = html;
+      ol.dataset.html = html;
+      ol.style.setProperty('--count', String(items.length));
+    }
   }
 
   function jobPanelHTML(st, kinds) {
@@ -180,74 +187,118 @@
     const otherSaves = allSaves.filter(s => !(s.isGta && s.isStory));
 
     return `<div class="vc-jb-wrap" data-no-i18n>
-      <section class="title-card st3-head vc-jb-hero">
-        <span class="step-chips"><span class="chip"><span class="st3-here">Vice Custom JB</span> · <span>Direct LAN</span></span></span>
-        <h1>Vice Custom JB <span style="opacity:.72;font-weight:600;font-size:.72em;">for Jailbroken PS5</span></h1>
-        <p>Pull, edit, and push GTA VI story saves straight over Wi-Fi / LAN — <strong>no PS5 Data Transfer, no cloud queue, no GarlicSaves account, and no manual FTP</strong>.</p>
-        <div class="vc-jb-badges">
-          <span class="vc-jb-badge is-accent">100% Local LAN (:9024)</span>
-          <span class="vc-jb-badge">FW &le;13.60 &amp; 14.00–14.42</span>
-          <span class="vc-jb-badge ${keysReady ? 'is-ok' : 'is-warn'}">${keysReady ? 'GTA VI keys.json ready' : 'keys.json needed'}</span>
-          <span class="vc-jb-badge ${elfReady ? 'is-ok' : 'is-warn'}">${elfReady ? 'Payload ELF v' + esc(js.payloadVersion || '1.68.6') + ' bundled' : 'ELF missing'}</span>
+      <section class="vc-jb-hero">
+        <div class="vc-jb-hero-left">
+          <span class="vc-jb-kicker"><span class="vc-jb-kicker-dot" aria-hidden="true"></span>Vice Custom JB · Direct LAN</span>
+          <h1 class="vc-jb-title"><span class="vc-jb-title-accent">Vice Custom JB</span> for Jailbroken PS5</h1>
+          <p class="vc-jb-sub">Pull, edit, and push GTA VI story saves straight over Wi-Fi / LAN — <strong>no PS5 Data Transfer, no cloud queue, no GarlicSaves account, and no manual FTP</strong>.</p>
+          <div class="vc-jb-badges">
+            <span class="vc-jb-badge is-cyan">100% Local LAN (:9024)</span>
+            <span class="vc-jb-badge">FW &le;13.60 &amp; 14.00–14.42</span>
+            <span class="vc-jb-badge">Locked to Vice Custom</span>
+          </div>
+        </div>
+        <div class="vc-jb-ready-box">
+          <div class="vc-jb-ready-row">
+            <span class="vc-jb-ready-label">GTA VI Save Keys</span>
+            <span class="vc-jb-ready-val ${keysReady ? 'is-ok' : 'is-warn'}">${keysReady ? '● Ready' : '● Needed'}</span>
+          </div>
+          ${!keysReady ? `<button type="button" class="btn primary small vc-btn-jb" data-jb-act="fetch-keys" ${busy ? 'disabled' : ''}>${JB.busy === 'keys' ? 'Downloading keys…' : 'Download GTA VI Key File'}</button>` : ''}
+          <div class="vc-jb-ready-sep"></div>
+          <div class="vc-jb-ready-row">
+            <span class="vc-jb-ready-label">PS5 Payload ELF</span>
+            <span class="vc-jb-ready-val ${elfReady ? 'is-ok' : 'is-warn'}">${elfReady ? '● v' + esc(js.payloadVersion || '1.68.6') + ' Ready' : '● Missing'}</span>
+          </div>
+          <div class="vc-jb-ready-row">
+            <span class="vc-jb-ready-label">Connection</span>
+            <span class="vc-jb-ready-val ${JB.health ? 'is-ok' : ''}">${JB.health ? '● Connected' : 'Not scanned yet'}</span>
+          </div>
         </div>
       </section>
-
-      ${!keysReady ? `<div class="callout warn">
-        <p><strong>GTA VI save key file (<code>keys.json</code>) is required</strong> to decrypt and re-encrypt PS5 saves locally without a cloud relay.</p>
-        <div class="row" style="margin-top:8px;">
-          <button type="button" class="btn primary small" data-jb-act="fetch-keys" ${busy ? 'disabled' : ''}>${JB.busy === 'keys' ? 'Downloading keys…' : 'Download GTA VI key file'}</button>
-        </div>
-      </div>` : ''}
 
       ${outdated ? `<div class="callout warn">
-        <p><strong>Outdated PS5 payload detected</strong> (running <code>v${esc(js.ps5PayloadVersion || '?')}</code>, bundled <code>v${esc(js.payloadVersion)}</code>). Click <strong>Deploy / Update Payload</strong> to upgrade it on your PS5.</p>
+        <p><strong>Outdated PS5 payload detected</strong> (running <code>v${esc(js.ps5PayloadVersion || '?')}</code>, bundled <code>v${esc(js.payloadVersion)}</code>). Click <strong>Deploy / Update Payload</strong> under Advanced Tools to upgrade it on your PS5.</p>
       </div>` : ''}
 
-      <section class="panel">
-        <h2 class="h3">1. Connect to your jailbroken PS5</h2>
-        <p class="detail">Start <strong>Payload Manager</strong> (<code>:8084</code>) or <strong>elfldr</strong> (<code>:9021</code>) on your PS5. Vice Custom JB will auto-upload and launch <code>vicecustom-jb-ps5.elf</code> if port <code>9024</code> isn't running yet.</p>
-        <div class="vc-jb-grid" style="margin-top:12px;">
-          <div class="vc-jb-field">
-            <label for="vc-jb-host">PS5 Local IP Address</label>
-            <input id="vc-jb-host" class="vc-priv-ip" type="text" placeholder="192.168.1.50" value="${esc(JB.host)}" autocomplete="off" ${busy ? 'disabled' : ''}>
+      <div class="vc-jb-cols">
+        <section class="vc-jb-card">
+          <div class="vc-jb-card-head">
+            <h2 class="vc-jb-card-title"><span class="vc-jb-step-num">1</span>Connect to your jailbroken PS5</h2>
           </div>
-          <div class="vc-jb-field">
-            <label for="vc-jb-port">Payload Port</label>
-            <input id="vc-jb-port" type="number" min="1" max="65535" value="${esc(JB.port)}" ${busy ? 'disabled' : ''}>
-          </div>
-        </div>
-        <details class="other-save vc-jb-adv">
-          <summary>Advanced ports &amp; manual ELF tools</summary>
-          <div class="vc-jb-adv-grid">
+          <p class="vc-jb-desc">Start <strong>Payload Manager</strong> (<code>:8084</code>) or <strong>elfldr</strong> (<code>:9021</code>) on your PS5. Vice Custom JB automatically uploads and starts <code>vicecustom-jb-ps5.elf</code> if port <code>9024</code> isn't running yet.</p>
+
+          <div class="vc-jb-grid">
             <div class="vc-jb-field">
-              <label for="vc-jb-elfldr">elfldr Port (default 9021)</label>
-              <input id="vc-jb-elfldr" type="number" min="1" max="65535" value="${esc(JB.elfldrPort)}" ${busy ? 'disabled' : ''}>
+              <label for="vc-jb-host">PS5 Local IP Address</label>
+              <input id="vc-jb-host" class="vc-priv-ip" type="text" placeholder="192.168.1.50" value="${esc(JB.host)}" autocomplete="off" ${busy ? 'disabled' : ''}>
             </div>
             <div class="vc-jb-field">
-              <label for="vc-jb-pldmgr">Payload Manager Port (default 8084)</label>
-              <input id="vc-jb-pldmgr" type="number" min="1" max="65535" value="${esc(JB.pldmgrPort)}" ${busy ? 'disabled' : ''}>
+              <label for="vc-jb-port">Payload Port</label>
+              <input id="vc-jb-port" type="number" min="1" max="65535" value="${esc(JB.port)}" ${busy ? 'disabled' : ''}>
             </div>
           </div>
-          <div class="row" style="margin-top:12px;">
-            <button type="button" class="btn small" data-jb-act="deploy" ${busy ? 'disabled' : ''}>${JB.busy === 'deploy' ? 'Deploying ELF…' : 'Deploy / Update Payload'}</button>
-            <a class="btn small quiet" href="/api/jb-ps5/elf" download="vicecustom-jb-ps5.elf">Download ELF</a>
-            <button type="button" class="btn small quiet" data-jb-act="open-elf-folder">Open ELF Folder</button>
+
+          <div class="vc-jb-actions">
+            <button type="button" class="btn primary vc-btn-jb" data-jb-act="connect" ${busy ? 'disabled' : ''}>${JB.busy === 'connect' ? 'Connecting & scanning…' : 'Connect & Scan Saves'}</button>
+            <button type="button" class="btn" data-jb-act="discover" ${busy ? 'disabled' : ''}>${JB.busy === 'discover' ? 'Scanning LAN…' : 'Find PS5 Automatically'}</button>
+            ${JB.saves ? `<button type="button" class="btn quiet" data-jb-act="peek" ${busy ? 'disabled' : ''}>${JB.busy === 'peek' ? 'Reading mission names…' : 'Load mission names'}</button>` : ''}
           </div>
-        </details>
-        <div class="row" style="margin-top:14px;">
-          <button type="button" class="btn primary vc-btn-jb" data-jb-act="connect" ${busy ? 'disabled' : ''}>${JB.busy === 'connect' ? 'Connecting & scanning…' : 'Connect & Scan Saves'}</button>
-          ${JB.saves ? `<button type="button" class="btn quiet" data-jb-act="peek" ${busy ? 'disabled' : ''}>${JB.busy === 'peek' ? 'Reading mission names…' : 'Load mission names'}</button>` : ''}
-        </div>
-        ${JB.statusMsg ? `<div class="callout ${JB.statusKind === 'err' ? 'danger' : JB.statusKind === 'ok' ? 'ok' : 'info'}" style="margin-top:12px;"><p>${esc(JB.statusMsg)}</p></div>` : ''}
-      </section>
+
+          ${Array.isArray(JB.foundConsoles) && JB.foundConsoles.length ? `<div class="vc-jb-found-list">
+            ${JB.foundConsoles.map(c => `<button type="button" class="vc-jb-found-item${c.host === JB.host ? ' is-selected' : ''}" data-jb-pick="${esc(c.host)}" ${busy ? 'disabled' : ''}>
+              <span class="vc-jb-found-main">
+                <strong>${esc(c.name || 'Jailbroken PS5')}</strong>
+                <code class="vc-priv-ip">${esc(c.host)}</code>
+              </span>
+              <span class="vc-jb-found-tags">
+                ${c.jbReady ? '<span class="vc-jb-badge is-ok">Vice Custom JB :9024</span>' : ''}
+                ${c.pldmgr ? '<span class="vc-jb-badge is-cyan">Payload Mgr :8084</span>' : ''}
+                ${c.elfldr ? '<span class="vc-jb-badge">elfldr :9021</span>' : ''}
+              </span>
+            </button>`).join('')}
+          </div>` : ''}
+
+          ${JB.statusMsg ? `<div class="callout ${JB.statusKind === 'err' ? 'danger' : JB.statusKind === 'ok' ? 'ok' : 'info'}" style="margin-top:14px;"><p>${esc(JB.statusMsg)}</p></div>` : ''}
+
+          <details class="vc-jb-adv">
+            <summary>Advanced ports &amp; manual ELF tools</summary>
+            <div class="vc-jb-adv-grid">
+              <div class="vc-jb-field">
+                <label for="vc-jb-elfldr">elfldr Port (default 9021)</label>
+                <input id="vc-jb-elfldr" type="number" min="1" max="65535" value="${esc(JB.elfldrPort)}" ${busy ? 'disabled' : ''}>
+              </div>
+              <div class="vc-jb-field">
+                <label for="vc-jb-pldmgr">Payload Manager Port (default 8084)</label>
+                <input id="vc-jb-pldmgr" type="number" min="1" max="65535" value="${esc(JB.pldmgrPort)}" ${busy ? 'disabled' : ''}>
+              </div>
+            </div>
+            <div class="vc-jb-actions">
+              <button type="button" class="btn small" data-jb-act="deploy" ${busy ? 'disabled' : ''}>${JB.busy === 'deploy' ? 'Deploying ELF…' : 'Deploy / Update Payload'}</button>
+              <a class="btn small quiet" href="/api/jb-ps5/elf" download="vicecustom-jb-ps5.elf">Download ELF</a>
+              <button type="button" class="btn small quiet" data-jb-act="open-elf-folder">Open ELF Folder</button>
+            </div>
+          </details>
+        </section>
+
+        <aside class="vc-jb-card">
+          <div class="vc-jb-card-head">
+            <h2 class="vc-jb-card-title">How Direct-LAN Works</h2>
+          </div>
+          <ul class="vc-jb-checklist">
+            <li><span class="vc-jb-check-i">1</span><span><strong>Zero manual FTP:</strong> Enter your PS5 IP (from <em>Settings &rarr; Network &rarr; Connection Status</em>) and click <strong>Connect &amp; Scan Saves</strong>.</span></li>
+            <li><span class="vc-jb-check-i">2</span><span><strong>Read-only pulling:</strong> Opening a save mounts a temporary copy in <code>/data/savegarage/tmp</code> and writes an immutable backup ZIP on your PC first.</span></li>
+            <li><span class="vc-jb-check-i">3</span><span><strong>Safe atomic push:</strong> Close GTA VI before sending back. Your PS5 saves a backup to <code>/data/savegarage/backups/</code>, remount-verifies the keystone, and swaps atomically.</span></li>
+          </ul>
+        </aside>
+      </div>
 
       ${jobPanelHTML(st, ['jb-open'])}
 
-      ${JB.saves !== null ? `<section class="panel">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+      ${JB.saves !== null ? `<section class="vc-jb-card">
+        <div class="vc-jb-card-head">
           <div>
-            <h2 class="h3" style="margin:0;">2. Pick a GTA VI story save</h2>
-            <p class="detail" style="margin:4px 0 0;">Opening a save never modifies your PS5 — an immutable backup ZIP is saved on your PC first.</p>
+            <h2 class="vc-jb-card-title"><span class="vc-jb-step-num">2</span>Pick a GTA VI story save</h2>
+            <p class="vc-jb-desc" style="margin:6px 0 0;">Opening a save never modifies your PS5 — an immutable backup ZIP is saved on your PC first.</p>
           </div>
           <button type="button" class="btn small quiet" data-jb-act="peek" ${busy ? 'disabled' : ''}>${JB.busy === 'peek' ? 'Loading…' : 'Refresh mission names'}</button>
         </div>
@@ -257,9 +308,9 @@
               <div class="vc-jb-slot-title">
                 <span>${esc(slotNiceName(s))}</span>
                 <span class="vc-jb-badge">${esc(s.inner)}</span>
-                <span class="vc-jb-badge">${esc(s.titleId)}</span>
-                ${s.subtitle ? `<span style="color:#67e8f9;">— ${esc(s.subtitle)}</span>` : ''}
+                <span class="vc-jb-badge is-cyan">${esc(s.titleId)}</span>
               </div>
+              ${s.subtitle ? `<div class="vc-jb-slot-mission">${esc(s.subtitle)}</div>` : ''}
               <div class="vc-jb-slot-meta">
                 <span>User <code class="vc-priv-id">${esc(s.uid)}</code></span>
                 <span>${esc(fmtSize(s.size))}</span>
@@ -287,63 +338,80 @@
     const dirty = ctx.hasDrafts();
 
     return `<div class="vc-jb-wrap" data-no-i18n>
-      <section class="title-card st3-head vc-jb-hero">
-        <span class="step-chips"><span class="chip"><span class="st3-here">Vice Custom JB</span> · <span>Step 3</span></span></span>
-        <h1>Send Save Back to PS5</h1>
-        <p>Rebuilds the PFS container natively on your PS5, backs up the target slot to <code>/data/savegarage/backups/</code>, remount-verifies the keystone, and swaps atomically.</p>
+      <section class="vc-jb-hero">
+        <div class="vc-jb-hero-left">
+          <span class="vc-jb-kicker"><span class="vc-jb-kicker-dot" aria-hidden="true"></span>Vice Custom JB · Step 3</span>
+          <h1 class="vc-jb-title">Send Save Back to <span class="vc-jb-title-accent">PS5</span></h1>
+          <p class="vc-jb-sub">Rebuilds the PFS container natively on your PS5, backs up the target slot to <code>/data/savegarage/backups/</code>, remount-verifies the keystone, and swaps atomically.</p>
+        </div>
+        <div class="vc-jb-ready-box">
+          <div class="vc-jb-ready-row">
+            <span class="vc-jb-ready-label">Console</span>
+            <span class="vc-jb-ready-val is-ok"><span class="vc-priv-ip">${esc(info.host)}:${esc(info.port)}</span></span>
+          </div>
+          <div class="vc-jb-ready-row">
+            <span class="vc-jb-ready-label">Opened Slot</span>
+            <span class="vc-jb-ready-val">${esc(info.inner)} · ${esc(info.titleId)}</span>
+          </div>
+          <div class="vc-jb-ready-sep"></div>
+          <div class="vc-jb-ready-row">
+            <span class="vc-jb-ready-label">Unsaved Edits</span>
+            <span class="vc-jb-ready-val ${dirty ? 'is-warn' : 'is-ok'}">${dirty ? 'Auto-saved on send' : 'All saved'}</span>
+          </div>
+        </div>
       </section>
 
-      <div class="callout warn">
-        <p><strong>Close GTA VI completely on your PS5 before sending</strong> so the game doesn't overwrite your slot from memory.</p>
+      <div class="vc-jb-cols">
+        <section class="vc-jb-card">
+          <div class="vc-jb-card-head">
+            <h2 class="vc-jb-card-title"><span class="vc-jb-step-num">3</span>Target PS5 Slot</h2>
+            <button type="button" class="btn small quiet" data-jb-act="refresh-slots" ${busy ? 'disabled' : ''}>${JB.busy === 'connect' ? 'Refreshing…' : 'Refresh PS5 slots'}</button>
+          </div>
+
+          <div class="vc-jb-field" style="margin-bottom:14px;">
+            <label for="vc-jb-target">PS5 Slot to Write</label>
+            <select id="vc-jb-target" ${busy ? 'disabled' : ''}>
+              ${options.map(s => `<option value="${esc(s.path)}" ${s.path === selectedTarget ? 'selected' : ''}>${esc(slotNiceName(s))} (${esc(s.inner)} · ${esc(s.titleId)})${s.subtitle ? ' — ' + esc(s.subtitle) : ''}${s.path === info.ps5Path ? ' [Opened slot]' : ''}</option>`).join('')}
+            </select>
+          </div>
+
+          <details class="vc-jb-adv" style="margin:0 0 14px;">
+            <summary>Optional: Cross-account resign (Account ID)</summary>
+            <div class="vc-jb-field" style="margin-top:10px;">
+              <label for="vc-jb-acct">Target PSN Account ID (16 hex digits, leave blank to keep <code>${esc(info.account || 'original')}</code>)</label>
+              <input id="vc-jb-acct" class="vc-priv-id" type="text" maxlength="16" placeholder="${esc(info.account || '0000000000000000')}" value="${esc(JB.accountHex)}" autocomplete="off" ${busy ? 'disabled' : ''}>
+            </div>
+          </details>
+
+          <label class="vc-jb-confirm">
+            <input type="checkbox" id="vc-jb-confirm" ${JB.confirmOverwrite ? 'checked' : ''} ${busy ? 'disabled' : ''}>
+            <span><strong>I closed GTA VI on my PS5</strong> and confirm overwriting the selected slot (an automatic pre-overwrite backup will be saved on my PS5 first).</span>
+          </label>
+
+          <div class="vc-jb-actions">
+            <button type="button" class="btn primary vc-btn-jb" data-jb-act="push" ${busy || !JB.confirmOverwrite ? 'disabled' : ''}>${JB.busy === 'push' ? 'Sending to PS5…' : 'Send Save to PS5 (LAN)'}</button>
+            <button type="button" class="btn" data-jb-act="export" ${busy ? 'disabled' : ''}>${JB.busy === 'export' ? 'Packing ZIP…' : 'Export Edited ZIP'}</button>
+            ${exp?.upToDate ? `<a class="btn small ok" href="/api/jb-ps5/download?selectionId=${encodeURIComponent(st.selectionId || '')}">Download Edited ZIP</a>` : ''}
+            <button type="button" class="btn quiet" data-jb-step="edit" ${busy ? 'disabled' : ''}>Back to Editor</button>
+            <button type="button" class="btn quiet" data-jb-act="close-save" ${busy ? 'disabled' : ''}>Open Another Save</button>
+          </div>
+
+          ${JB.statusMsg ? `<div class="callout ${JB.statusKind === 'err' ? 'danger' : JB.statusKind === 'ok' ? 'ok' : 'info'}" style="margin-top:14px;"><p>${esc(JB.statusMsg)}</p></div>` : ''}
+        </section>
+
+        <aside class="vc-jb-card">
+          <div class="vc-jb-card-head">
+            <h2 class="vc-jb-card-title">Before You Push</h2>
+          </div>
+          <ul class="vc-jb-checklist">
+            <li><span class="vc-jb-check-i">1</span><span><strong>Close GTA VI completely</strong> on your PS5 so the game doesn't overwrite your edited slot from RAM.</span></li>
+            <li><span class="vc-jb-check-i">2</span><span><strong>Dual backups:</strong> Your original save is already backed up on this PC (<code class="vc-priv-path">${esc(info.backupPath || 'AppData/jb-ps5/backups')}</code>), and a pre-overwrite copy is saved to <code>/data/savegarage/backups/</code> on your PS5.</span></li>
+            <li><span class="vc-jb-check-i">3</span><span><strong>Remount verification:</strong> The rebuilt PFS container is remounted and its 96-byte <code>keystone</code> is checked before swapping atomically.</span></li>
+          </ul>
+        </aside>
       </div>
 
-      ${dirty ? `<div class="callout info">
-        <p>You have unsaved edits in the editor. Clicking <strong>Send Save to PS5 (LAN)</strong> will save them automatically first.</p>
-      </div>` : ''}
-
-      <section class="panel">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
-          <h2 class="h3" style="margin:0;">Target PS5 Slot</h2>
-          <button type="button" class="btn small quiet" data-jb-act="refresh-slots" ${busy ? 'disabled' : ''}>${JB.busy === 'connect' ? 'Refreshing…' : 'Refresh PS5 slots'}</button>
-        </div>
-
-        <div class="vc-jb-field" style="margin-bottom:14px;">
-          <label for="vc-jb-target">PS5 Slot to Write (<span class="vc-priv-ip">${esc(info.host)}:${esc(info.port)}</span>)</label>
-          <select id="vc-jb-target" ${busy ? 'disabled' : ''}>
-            ${options.map(s => `<option value="${esc(s.path)}" ${s.path === selectedTarget ? 'selected' : ''}>${esc(slotNiceName(s))} (${esc(s.inner)} · ${esc(s.titleId)})${s.subtitle ? ' — ' + esc(s.subtitle) : ''}${s.path === info.ps5Path ? ' [Opened slot]' : ''}</option>`).join('')}
-          </select>
-        </div>
-
-        <details class="other-save" style="margin-bottom:14px;">
-          <summary>Optional: Cross-account resign (Account ID)</summary>
-          <div class="vc-jb-field" style="margin-top:10px;">
-            <label for="vc-jb-acct">Target PSN Account ID (16 hex digits, leave blank to keep <code>${esc(info.account || 'original')}</code>)</label>
-            <input id="vc-jb-acct" class="vc-priv-id" type="text" maxlength="16" placeholder="${esc(info.account || '0000000000000000')}" value="${esc(JB.accountHex)}" autocomplete="off" ${busy ? 'disabled' : ''}>
-          </div>
-        </details>
-
-        <label class="vc-jb-confirm">
-          <input type="checkbox" id="vc-jb-confirm" ${JB.confirmOverwrite ? 'checked' : ''} ${busy ? 'disabled' : ''}>
-          <span><strong>I closed GTA VI on my PS5</strong> and confirm overwriting the selected slot (an automatic pre-overwrite backup will be saved on my PS5 first).</span>
-        </label>
-
-        <div class="row" style="margin-top:16px;">
-          <button type="button" class="btn primary vc-btn-jb" data-jb-act="push" ${busy || !JB.confirmOverwrite ? 'disabled' : ''}>${JB.busy === 'push' ? 'Sending to PS5…' : 'Send Save to PS5 (LAN)'}</button>
-          <button type="button" class="btn" data-jb-act="export" ${busy ? 'disabled' : ''}>${JB.busy === 'export' ? 'Packing ZIP…' : 'Export Edited ZIP'}</button>
-          ${exp?.upToDate ? `<a class="btn small ok" href="/api/jb-ps5/download?selectionId=${encodeURIComponent(st.selectionId || '')}">Download Edited ZIP</a>` : ''}
-          <button type="button" class="btn quiet" data-jb-step="edit" ${busy ? 'disabled' : ''}>Back to Editor</button>
-          <button type="button" class="btn quiet" data-jb-act="close-save" ${busy ? 'disabled' : ''}>Open Another Save</button>
-        </div>
-
-        ${JB.statusMsg ? `<div class="callout ${JB.statusKind === 'err' ? 'danger' : JB.statusKind === 'ok' ? 'ok' : 'info'}" style="margin-top:12px;"><p>${esc(JB.statusMsg)}</p></div>` : ''}
-      </section>
-
       ${jobPanelHTML(st, ['jb-push', 'jb-export'])}
-
-      <section class="panel">
-        <h2 class="h3">Backup &amp; Safety Info</h2>
-        <p class="detail">PC immutable backup saved at: <code class="vc-priv-path">${esc(info.backupPath || 'AppData/jb-ps5/backups')}</code></p>
-      </section>
     </div>`;
   }
 
@@ -366,6 +434,48 @@
 
   function errMsg(e) {
     return ERRORS[e?.code] || e?.detail || e?.message || 'Request failed.';
+  }
+
+  async function doDiscover(silentIfEmpty = false) {
+    readInputs();
+    JB.busy = 'discover';
+    JB.statusKind = 'info';
+    JB.statusMsg = 'Scanning your home LAN for jailbroken PS5s (:9024, :8084, :9021)…';
+    ctx.refresh();
+    let autoConnect = false;
+    try {
+      const res = await ctx.request('/api/jb-ps5/discover', {
+        port: JB.port, elfldrPort: JB.elfldrPort, pldmgrPort: JB.pldmgrPort,
+      });
+      const list = res?.consoles || [];
+      JB.foundConsoles = list;
+      if (list.length) {
+        const best = list[0];
+        JB.host = best.host || JB.host;
+        const caps = [best.jbReady && 'Vice Custom JB', best.pldmgr && 'Payload Manager', best.elfldr && 'elfldr'].filter(Boolean).join(' + ');
+        JB.statusKind = 'ok';
+        JB.statusMsg = `Found ${best.name || 'PS5'} at ${best.host}${caps ? ' (' + caps + ')' : ''}.`;
+        if (best.jbReady) autoConnect = true;
+      } else if (!silentIfEmpty) {
+        JB.statusKind = 'info';
+        JB.statusMsg = 'No jailbroken PS5 detected automatically. Make sure Payload Manager (:8084) or elfldr (:9021) is running, or enter your PS5 IP manually.';
+      } else {
+        JB.statusMsg = '';
+      }
+    } catch (e) {
+      if (!silentIfEmpty) {
+        JB.statusKind = 'err';
+        JB.statusMsg = errMsg(e);
+      } else {
+        JB.statusMsg = '';
+      }
+    } finally {
+      JB.busy = '';
+      ctx.refresh();
+    }
+    if (autoConnect && JB.host) {
+      doConnect(false);
+    }
   }
 
   async function doConnect(autoDeploy = true) {
@@ -569,6 +679,13 @@
       setStep(stepBtn.dataset.jbStep);
       return;
     }
+    const pickBtn = e.target.closest?.('[data-jb-pick]');
+    if (pickBtn && !pickBtn.disabled) {
+      e.preventDefault();
+      JB.host = pickBtn.dataset.jbPick;
+      doConnect(true);
+      return;
+    }
     const openBtn = e.target.closest?.('[data-jb-open]');
     if (openBtn && !openBtn.disabled) {
       e.preventDefault();
@@ -580,6 +697,7 @@
     e.preventDefault();
     const act = actBtn.dataset.jbAct;
     if (act === 'connect' || act === 'refresh-slots') doConnect(act === 'connect');
+    else if (act === 'discover') doDiscover();
     else if (act === 'deploy') doDeploy();
     else if (act === 'peek') doPeek();
     else if (act === 'fetch-keys') doFetchKeys();
@@ -599,14 +717,50 @@
   });
 
   document.addEventListener('input', e => {
-    if (e.target?.id === 'vc-jb-host') JB.host = e.target.value.trim();
-    else if (e.target?.id === 'vc-jb-acct') JB.accountHex = e.target.value.trim();
+    const id = e.target?.id;
+    if (id === 'vc-jb-host') JB.host = e.target.value.trim();
+    else if (id === 'vc-jb-port' && e.target.value) JB.port = parseInt(e.target.value, 10) || 9024;
+    else if (id === 'vc-jb-elfldr' && e.target.value) JB.elfldrPort = parseInt(e.target.value, 10) || 9021;
+    else if (id === 'vc-jb-pldmgr' && e.target.value) JB.pldmgrPort = parseInt(e.target.value, 10) || 8084;
+    else if (id === 'vc-jb-acct') JB.accountHex = e.target.value.trim();
   });
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && (e.target?.id === 'vc-jb-host' || e.target?.id === 'vc-jb-port')) {
+      e.preventDefault();
+      doConnect(true);
+    }
+  });
+
+  function renderKey(st, view) {
+    syncFromState(st);
+    const js = st?.jbPs5Status || {};
+    const job = st?.job || {};
+    const info = st?.jbPs5 || {};
+    return JSON.stringify([
+      view, JB.busy, JB.statusKind, JB.statusMsg, !!JB.health,
+      JB.host, JB.foundConsoles ? JB.foundConsoles.map(c => [c.host, !!c.jbReady, !!c.pldmgr, !!c.elfldr]) : null,
+      JB.saves ? JB.saves.map(s => [s.path, s.subtitle || '', s.savedAt || '']) : null,
+      JB.confirmOverwrite, JB.targetPath,
+      !!js.keysReady, !!js.elfReady, js.payloadVersion, js.ps5PayloadVersion, !!js.ps5PayloadOutdated,
+      job.kind, job.status, job.stage, (job.log || []).length, job.error?.code || '',
+      info.ps5Path || '', info.export?.upToDate || false, info.lastWrite?.writtenAt || 0,
+      ctx.hasDrafts(),
+    ]);
+  }
+
+  function isEditingInput(root) {
+    const a = document.activeElement;
+    if (!a || !root || !root.contains(a)) return false;
+    return a.tagName === 'INPUT' && a.type !== 'checkbox';
+  }
 
   window.VCJbFlow = Object.freeze({
     bind(next) { ctx = Object.assign(ctx, next || {}); },
     getStep,
     setStep,
+    renderKey,
+    isEditingInput,
     renderStatus,
     renderRoute,
     viewConnect,

@@ -25,6 +25,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import zipfile
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 import encsave
@@ -579,3 +580,129 @@ def build_push_zip(bundle_bytes, asav_template, inner_file, jsav, keys, account_
         'inner': inner_file,
         'packedSize': len(packed_save),
     }
+
+
+def _local_ipv4_subnets():
+    """Return local private /24 IPv4 networks attached to this computer (excluding loopback & link-local)."""
+    nets = []
+    seen = set()
+    ips = []
+    try:
+        import psutil
+        for addrs in psutil.net_if_addrs().values():
+            for a in addrs:
+                if a.family == socket.AF_INET and a.address:
+                    ips.append(a.address)
+    except Exception:
+        pass
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(('192.0.2.1', 80))
+            ips.append(s.getsockname()[0])
+    except OSError:
+        pass
+    for raw in ips:
+        try:
+            ip = ipaddress.IPv4Address(raw)
+        except ValueError:
+            continue
+        if ip.is_loopback or ip.is_link_local or not ip.is_private:
+            continue
+        net = ipaddress.IPv4Network(f'{ip}/24', strict=False)
+        if str(net) not in seen:
+            seen.add(str(net))
+            nets.append((net, str(ip)))
+    return nets[:3]
+
+
+def _tcp_open(host, port, timeout=0.35):
+    try:
+        with socket.create_connection((host, port), timeout=timeout):
+            return True
+    except OSError:
+        return False
+
+
+def _probe_jb_host(host, jb_port=DEFAULT_PORT, elfldr_port=DEFAULT_ELFLDR_PORT, pldmgr_port=DEFAULT_PLDMGR_PORT):
+    """Probe a single LAN IP for Vice Custom JB (:9024), Payload Manager (:8084), or elfldr (:9021)."""
+    has_jb = _tcp_open(host, jb_port, timeout=0.32)
+    has_pm = _tcp_open(host, pldmgr_port, timeout=0.32)
+    has_elf = _tcp_open(host, elfldr_port, timeout=0.32)
+    if not (has_jb or has_pm or has_elf):
+        return None
+    jb_ok = False
+    jb_ver = None
+    if has_jb:
+        try:
+            doc = health(host, jb_port)
+            jb_ok = True
+            jb_ver = doc.get('version')
+        except JbPs5Error:
+            pass
+    pm_ok = False
+    if has_pm:
+        try:
+            _, raw = _request('GET', _base_url(host, pldmgr_port) + '/list_payloads', timeout=1.2)
+            doc = json.loads(raw.decode('utf-8', 'replace'))
+            pm_ok = isinstance(doc, (list, dict))
+        except (JbPs5Error, ValueError):
+            pass
+    if not (jb_ok or pm_ok or has_elf):
+        return None
+    return {
+        'host': host,
+        'jbReady': jb_ok,
+        'jbVersion': jb_ver,
+        'pldmgr': pm_ok,
+        'elfldr': has_elf,
+    }
+
+
+def discover_jb_ps5(known_consoles=None, jb_port=DEFAULT_PORT, elfldr_port=DEFAULT_ELFLDR_PORT, pldmgr_port=DEFAULT_PLDMGR_PORT):
+    """Automatically find jailbroken PS5s on the local LAN via PS5 discovery + fast parallel port probe."""
+    found = {}
+    for c in (known_consoles or []):
+        h = str((c or {}).get('host') or '').strip()
+        if h and valid_host(h):
+            found[h] = {
+                'host': h,
+                'name': str(c.get('name') or 'PS5'),
+                'firmware': str(c.get('firmware') or ''),
+                'jbReady': False,
+                'jbVersion': None,
+                'pldmgr': False,
+                'elfldr': False,
+            }
+    targets = []
+    seen_t = set()
+    for h in list(found):
+        seen_t.add(h)
+        targets.append(h)
+    for net, self_ip in _local_ipv4_subnets():
+        for ip in net.hosts():
+            s = str(ip)
+            if s != self_ip and s not in seen_t:
+                seen_t.add(s)
+                targets.append(s)
+
+    if targets:
+        with ThreadPoolExecutor(max_workers=64) as ex:
+            futs = {ex.submit(_probe_jb_host, h, jb_port, elfldr_port, pldmgr_port): h for h in targets}
+            for fut in as_completed(futs):
+                try:
+                    res = fut.result()
+                except Exception:
+                    continue
+                if not res:
+                    continue
+                h = res['host']
+                if h in found:
+                    found[h].update(res)
+                else:
+                    res.setdefault('name', 'Jailbroken PS5')
+                    res.setdefault('firmware', '')
+                    found[h] = res
+
+    out = list(found.values())
+    out.sort(key=lambda x: (not x['jbReady'], not x['pldmgr'], not x['elfldr'], x['host']))
+    return out
