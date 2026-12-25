@@ -109,7 +109,8 @@ def read_config(cfg):
 
     primary = raw.get('primary')
     has_vc_token = bool(relayworker.load_token())
-    rvc = raw.get('vicecustom') if isinstance(raw.get('vicecustom'), dict) else {}
+    has_explicit_vc = isinstance(raw.get('vicecustom'), dict)
+    rvc = raw.get('vicecustom') if has_explicit_vc else {}
     vc_enabled = bool(rvc.get('enabled', has_vc_token)) and has_vc_token
     try:
         vc_keys_url = valid_server_url(rvc.get('keysUrl') or relayworker.RELAY_URL) or relayworker.RELAY_URL
@@ -121,6 +122,10 @@ def read_config(cfg):
         vc_crypt_url = relayworker.CRYPT_URL
     if primary not in MODES:
         primary = 'vicecustom' if vc_enabled else 'garlic'
+    elif vc_enabled and not has_explicit_vc and primary == 'garlic':
+        # Auto-migrate existing users upgrading from pre-v1.1.94 configs (which saved primary='garlic'
+        # before Vice Custom Server existed) so Vice Custom workers become primary with GarlicSaves as backup.
+        primary = 'vicecustom'
 
     rloc = raw.get('local') if isinstance(raw.get('local'), dict) else {}
     if not rloc and legacy_w.get('host'):

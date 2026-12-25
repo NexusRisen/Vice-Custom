@@ -80,6 +80,18 @@ class ViceCustomWorkerProtocolTests(unittest.TestCase):
             self.assertTrue(rt['keys_ready'])
             self.assertTrue(rt['prefer_local'])
 
+    def test_legacy_garlic_primary_auto_migrates_to_vicecustom(self):
+        with patch.dict(os.environ, {'VC_RELAY_TOKEN': TOKEN}):
+            g = garlic.Garlic('https://garlicsaves.com', 'gsp_backup_key_1234567890', '')
+            legacy_cfg = {'backends': {'primary': 'garlic'}}
+            rt = backends.build_runtime(legacy_cfg, g)
+            self.assertEqual(rt['cfg']['primary'], 'vicecustom')
+            self.assertEqual(rt['chain'][0]['id'], 'vicecustom')
+            # Once user explicitly saves vicecustom settings with primary='garlic', respect it
+            explicit_cfg = {'backends': {'primary': 'garlic', 'vicecustom': {'enabled': True}}}
+            rt2 = backends.build_runtime(explicit_cfg, g)
+            self.assertEqual(rt2['cfg']['primary'], 'garlic')
+
 
 if __name__ == '__main__':
     unittest.main()
