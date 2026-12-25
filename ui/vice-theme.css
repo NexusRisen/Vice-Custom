@@ -1947,6 +1947,184 @@ details.log > summary::-webkit-details-marker {
   align-items: center;
   gap: 10px;
 }
+
+/* Step 1 Connect (Find your PS5) modern glass containers */
+.vc-s1-card,
+.vc-s1-other-card {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  gap: 16px;
+  padding: 20px 22px;
+  border-radius: 18px;
+  background: linear-gradient(158deg, rgba(20, 28, 52, 0.88) 0%, rgba(11, 16, 30, 0.95) 62%, rgba(8, 11, 22, 0.98) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 16px 38px -18px rgba(0, 0, 0, 0.78);
+}
+.vc-s1-card::before {
+  content: "";
+  position: absolute;
+  inset-inline: 20px;
+  top: 0;
+  height: 2px;
+  border-radius: 0 0 999px 999px;
+  background: linear-gradient(90deg, transparent, #26e6d8, #ff3b8d, transparent);
+}
+.vc-s1-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.vc-s1-intro {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+}
+.vc-s1-kicker {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #7ef7ee;
+}
+.vc-s1-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.vc-s1-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 0.79rem;
+  font-weight: 600;
+  color: #cfe0fb;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+}
+.vc-s1-pill svg {
+  width: 14px;
+  height: 14px;
+  color: #3ee88b;
+  flex: none;
+}
+.vc-s1-find {
+  margin: 0 !important;
+}
+.vc-s1-searching .st3-time {
+  margin: 0;
+}
+.vc-s1-found {
+  display: grid;
+  gap: 10px;
+}
+.vc-s1-console {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: linear-gradient(155deg, rgba(16, 36, 46, 0.72), rgba(8, 13, 26, 0.92));
+  border: 1px solid rgba(38, 230, 216, 0.34);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.vc-s1-console-ic {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  background: rgba(38, 230, 216, 0.14);
+  border: 1px solid rgba(38, 230, 216, 0.32);
+  color: #7ef7ee;
+  flex: none;
+}
+.vc-s1-console-ic svg { width: 20px; height: 20px; }
+.vc-s1-console-info {
+  flex: 1 1 200px;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+.vc-s1-console-info strong {
+  font-size: 0.98rem;
+  color: #fff;
+}
+.vc-s1-console-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.vc-s1-console-meta code {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.80rem;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #dce8ff;
+}
+.vc-s1-fw {
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(62, 232, 139, 0.14);
+  border: 1px solid rgba(62, 232, 139, 0.30);
+  color: #8bf7be;
+}
+.vc-s1-ipfold {
+  margin: 0 !important;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.vc-s1-ipform {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.vc-s1-ipform .ip {
+  flex: 1 1 200px;
+  max-width: 260px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: rgba(6, 9, 18, 0.85);
+  border: 1px solid rgba(154, 180, 226, 0.24);
+  color: #fff;
+  font-family: ui-monospace, Consolas, monospace;
+}
+.vc-s1-other-card {
+  margin-top: 0 !important;
+  padding-top: 18px !important;
+  gap: 12px;
+}
+.vc-s1-other-head {
+  display: grid;
+  gap: 4px;
+}
+.vc-s1-other-head .st3-other-h {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: #f4f7ff;
+}
+.vc-s1-other-head .olp-d {
+  margin: 0;
+}
+.vc-s1-caps {
+  padding: 18px 20px;
+  border-radius: 18px;
+  background: linear-gradient(158deg, rgba(18, 25, 46, 0.78) 0%, rgba(10, 14, 28, 0.90) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
 .vc-gq-k {
   font-size: 0.69rem;
   font-weight: 700;

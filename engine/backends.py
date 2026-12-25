@@ -331,6 +331,11 @@ class ChainKeyDeriver:
         for idx, (bid, label, backend) in enumerate(self.entries):
             if wanted is not None and not wanted():
                 raise garlic.GarlicError('derive cancelled')
+            if bid == 'vicecustom':
+                vc_live = _vc_live_status(True, getattr(backend, 'url', ''))
+                if vc_live.get('workerOnline') is False or vc_live.get('liveState') in ('down', 'off'):
+                    last_err = garlic.Unavailable(503)
+                    continue
             try:
                 self.SERVICE = label
                 kw = {'on_request': on_request if idx == 0 else None, 'on_status': on_status, 'wanted': wanted}
@@ -340,6 +345,12 @@ class ChainKeyDeriver:
             except garlic.Cancelled:
                 raise
             except Exception as e:
+                if bid == 'vicecustom' and isinstance(e, (garlic.Unavailable, garlic.NetworkError)):
+                    surl = _vc_status_url(getattr(backend, 'url', ''))
+                    if surl:
+                        with _VC_LIVE_LOCK:
+                            if _VC_LIVE_CACHE['url'] in ('', surl):
+                                _VC_LIVE_CACHE.update({'url': surl, 'ts': time.monotonic(), 'state': 'down', 'workerOnline': False})
                 last_err = e
         raise last_err
 

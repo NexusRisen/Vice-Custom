@@ -76,6 +76,11 @@ function vc_relay_record_metric(int $status, string $code = ''): void
         return;
     }
     $VC_RELAY_METRIC['done'] = true;
+    // Do not spam the Relay Activity dashboard or Discord webhook with expected 503 failover signals
+    // (worker offline/busy redirects to GarlicSaves).
+    if ($status === 503 && in_array(strtolower($code), ['unavailable', 'off', 'busy'], true)) {
+        return;
+    }
     if (!is_dir(VC_CACHE_DIR)) {
         @mkdir(VC_CACHE_DIR, 0755, true);
     }

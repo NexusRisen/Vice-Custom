@@ -1342,9 +1342,15 @@
     const g = st.garlic;
     const be = st.backends;
     const vcPrimary = !!(be?.vicecustom?.enabled && be?.primary === 'vicecustom');
+    const vcInfo = be?.vicecustom || {};
+    const vcDown = vcPrimary && (vcInfo.workerOnline === false || vcInfo.liveState === 'down' || vcInfo.liveState === 'off');
+    const vcBusy = vcPrimary && !vcDown && vcInfo.liveState === 'busy';
     const altReady = (be?.chain || []).filter(x => x.ready && x.id !== 'garlic');
     const sign = !g ? null
-      : vcPrimary ? ['ok', 'Vice Custom Server' + (g.signedIn ? ' + GarlicSaves Backup' : '')]
+      : vcPrimary ? (vcDown
+        ? (g.signedIn ? ['ok', 'GarlicSaves · Active'] : ['bad', 'Vice Custom · Offline'])
+        : vcBusy ? ['wait', 'Vice Custom · Busy']
+        : ['ok', 'Vice Custom · Online'])
       : g.signedIn && g.refused ? ['bad', 'GarlicSaves sign-in refused']
       : g.signedIn ? ['ok', (g.authKind === 'apikey' ? 'GarlicSaves Priority' : 'GarlicSaves Free') + (altReady.length ? ' + Failback' : '')]
       : be?.cryptoReady ? ['ok', `${altReady[0]?.label || 'Backup backend'} ready`]
