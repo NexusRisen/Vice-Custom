@@ -11,8 +11,9 @@ Options -Indexes
     RewriteCond %{HTTP_HOST} ^vicecustom\.net$ [NC]
     RewriteCond %{HTTPS} !=on
     RewriteCond %{HTTP:X-Forwarded-Proto} !https [NC]
-    # Allow plain HTTP/1.0 PS5/PS4 vice-worker polling without 301 redirect
+    # Allow plain HTTP/1.0 PS5/PS4 vice-worker polling without 301 redirect (both external & rewritten paths)
     RewriteCond %{REQUEST_URI} !^/api/vc-worker/ [NC]
+    RewriteCond %{REQUEST_URI} !^/api/vc_worker\.php [NC]
     RewriteRule ^(.*)$ https://vicecustom.net/$1 [R=301,L]
 
     # Force clean root URL instead of /index.php or legacy /index.html
