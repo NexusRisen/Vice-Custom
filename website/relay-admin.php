@@ -140,6 +140,13 @@ if ($method === 'POST') {
         header('Location: /admin');
         exit;
     }
+    if ($action === 'clear_logs' && vc_admin_authed($adminSecret)) {
+        @unlink(VC_RELAY_ERR_LOG);
+        @unlink(VC_RELAY_ERR_LOG . '.old');
+        @unlink(VC_RELAY_STATS_FILE);
+        header('Location: /admin');
+        exit;
+    }
     if (!vc_admin_login_rl()) {
         $loginError = 'Too many login attempts. Please wait 5 minutes.';
     } else {
@@ -509,15 +516,17 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
       <div class="brand">
         <span class="logo-mark">VC</span>
         <div class="brand-txt">
-          <h1>Vice Custom · Relay Mission Control</h1>
-          <span class="brand-sub">vice-worker-v1 · Live Telemetry</span>
+          <h1>Vice Custom · Admin</h1>
+          <span class="brand-sub">vice-worker-v1 · Live Monitor</span>
         </div>
         <span class="pill pill-live" id="live-pill"><span class="dot ok pulse"></span><span id="live-mode">LIVE · 200ms</span></span>
-        <span class="pill" id="state-pill"><span class="dot ok"></span><span>Connecting…</span></span>
       </div>
       <div class="actions">
-        <a class="pill pill-dl" href="/worker/vice-worker-ps5.elf" download>↓ PS5 ELF</a>
-        <a class="pill pill-dl" href="/worker/vice-worker-ps4.elf" download>↓ PS4 ELF</a>
+        <a class="pill pill-dl" href="/worker/vice-worker-ps5.elf" download>↓ PS5 Worker ELF</a>
+        <form method="post" action="/admin" style="margin:0" onsubmit="return confirm('Clear relay activity and diagnostic logs?')">
+          <input type="hidden" name="action" value="clear_logs">
+          <button type="submit">Clear logs</button>
+        </form>
         <form method="post" action="/admin" style="margin:0">
           <input type="hidden" name="action" value="logout">
           <button type="submit">Sign out</button>
@@ -525,89 +534,45 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
       </div>
     </div>
 
-    <div class="nodes">
-      <section class="node-card" id="vc-ps5-node">
-        <div class="node-top">
-          <div class="node-title"><span class="dot warn" id="vcw-dot"></span>PS5 Worker Node <span class="badge b-op">Primary</span></div>
-          <span class="badge b-warn" id="vcw-ps5-badge">OFFLINE</span>
-        </div>
-        <div class="node-sub" id="vcw-summary">Checking worker heartbeats…</div>
-        <div class="hb-track"><div class="hb-fill is-off" id="vcw-ps5-bar"></div></div>
-        <div class="cmd-bar">
-          <code id="vcw-cmd">cat vice-worker-ps5.elf | nc -w 2 &lt;PS5_IP&gt; 9021</code>
-          <button type="button" class="cmd-copy" onclick="navigator.clipboard?.writeText(document.getElementById('vcw-cmd').textContent);this.textContent='Copied!';setTimeout(()=>this.textContent='Copy',1400)">Copy</button>
-        </div>
-      </section>
-
-      <section class="node-card" id="vc-ps4-node">
-        <div class="node-top">
-          <div class="node-title"><span class="dot warn" id="vcw-ps4-dot"></span>PS4 Worker &amp; Access Mode</div>
-          <span class="badge b-warn" id="vcw-ps4-badge">OFFLINE</span>
-        </div>
-        <div class="node-sub" id="vcw-ps4-summary">Waiting for PS4 worker check-in…</div>
-        <div class="hb-track"><div class="hb-fill is-off" id="vcw-ps4-bar"></div></div>
-        <div class="cmd-bar">
-          <code>http://vicecustom.net/api/vc-worker/next</code>
-          <span class="badge b-ok" id="vcw-mode-badge">OPEN COMMUNITY</span>
-        </div>
-      </section>
-    </div>
+    <section class="node-card" id="vc-ps5-node" style="margin-bottom:16px">
+      <div class="node-top">
+        <div class="node-title"><span class="dot warn" id="vcw-dot"></span>PS5 Worker Node <span class="badge b-op">Primary</span> <span class="badge b-ok" id="vcw-mode-badge">OPEN COMMUNITY</span></div>
+        <span class="badge b-warn" id="vcw-ps5-badge">OFFLINE</span>
+      </div>
+      <div class="node-sub" id="vcw-summary">Checking worker heartbeats…</div>
+      <div class="hb-track"><div class="hb-fill is-off" id="vcw-ps5-bar"></div></div>
+      <div class="cmd-bar">
+        <code id="vcw-cmd">cat vice-worker-ps5.elf | nc -w 2 &lt;PS5_IP&gt; 9021</code>
+        <button type="button" class="cmd-copy" onclick="navigator.clipboard?.writeText(document.getElementById('vcw-cmd').textContent);this.textContent='Copied!';setTimeout(()=>this.textContent='Copy',1400)">Copy</button>
+      </div>
+    </section>
 
     <div class="grid" id="kpis"></div>
 
-    <div class="cols">
-      <section class="card">
-        <div class="sec-h">
-          <h2><span class="dot ok pulse" id="vcw-q-dot"></span>Worker API Queue</h2>
-          <span class="m" id="vcw-jobs-count">—</span>
-        </div>
-        <div class="tscroll">
-          <table>
-            <thead><tr><th>Time</th><th>Platform</th><th>Job ID</th><th>Op</th><th>Status</th></tr></thead>
-            <tbody id="vcw-jobs"></tbody>
-          </table>
-        </div>
-      </section>
-
-      <section class="card">
-        <div class="sec-h">
-          <h2>Relay Activity</h2>
-          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-            <div class="filters" id="act-filters">
-              <button type="button" class="fbtn is-on" data-f="all">All</button>
-              <button type="button" class="fbtn" data-f="keys">Keys</button>
-              <button type="button" class="fbtn" data-f="saves">Saves</button>
-              <button type="button" class="fbtn" data-f="err">Errors</button>
-            </div>
-            <span class="m" id="vc-jobs-count">—</span>
+    <section class="card">
+      <div class="sec-h">
+        <h2>Relay Activity</h2>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <div class="filters" id="act-filters">
+            <button type="button" class="fbtn is-on" data-f="all">All</button>
+            <button type="button" class="fbtn" data-f="keys">Keys</button>
+            <button type="button" class="fbtn" data-f="saves">Saves</button>
+            <button type="button" class="fbtn" data-f="err">Errors</button>
           </div>
+          <span class="m" id="vc-jobs-count">—</span>
         </div>
-        <div class="tscroll">
-          <table>
-            <thead><tr><th>Time</th><th>Backend</th><th>Op</th><th>Result</th><th>Duration</th><th>Size</th><th>Ver</th></tr></thead>
-            <tbody id="vc-jobs"></tbody>
-          </table>
-        </div>
-      </section>
-    </div>
-
-    <details class="card fold" open>
-      <summary>
-        <span style="display:inline-flex;align-items:center;gap:8px"><span class="dot ok pulse" id="inflight-dot"></span>Live Active Slots &amp; In-Flight Jobs</span>
-        <span class="m" id="inflight-summary">—</span>
-      </summary>
-      <div id="slot-bar"></div>
-      <div class="tscroll" style="margin-top:12px">
+      </div>
+      <div class="tscroll">
         <table>
-          <thead><tr><th>Slot</th><th>Backend</th><th>Type</th><th>Operation</th><th>Stage</th><th>Elapsed</th><th>Payload</th><th>Client</th></tr></thead>
-          <tbody id="live-jobs"></tbody>
+          <thead><tr><th>Time</th><th>Backend</th><th>Op</th><th>Result</th><th>Duration</th><th>Size</th><th>Ver</th></tr></thead>
+          <tbody id="vc-jobs"></tbody>
         </table>
       </div>
-    </details>
+    </section>
 
     <details class="card fold">
       <summary>
-        <span>Relay Diagnostic Log (Redacted)</span>
+        <span>Diagnostic Log</span>
         <span class="m" id="updated-at">—</span>
       </summary>
       <div id="err-area"></div>
@@ -647,103 +612,28 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
       return `<span class="badge ${cls}">${esc(s || '—')}</span>`;
     };
 
-    function ensureSlotBars(pools, cap) {
-      const sig = pools.map(p => `${p.label}:${p.slot_start}:${p.capacity}`).join('|') + ':' + cap;
-      if (sig === slotLayoutSig) return;
-      slotLayoutSig = sig;
-      document.getElementById('slot-bar').innerHTML = pools.map((p, idx) => {
-        let pips = '';
-        for (let i = p.slot_start; i < p.slot_start + p.capacity; i++) {
-          pips += `<div class="slot-pip" id="slot-pip-${i}" title="${esc(p.label)} · Slot #${i + 1} (idle)">${i + 1}</div>`;
-        }
-        return `<div class="slot-group"><div class="slot-group-h"><span>${esc(p.label)} · Slots ${p.slot_start + 1}–${p.slot_start + p.capacity}</span><span id="slot-pool-cnt-${idx}">0 / ${p.capacity} active</span></div><div class="slot-bar">${pips}</div></div>`;
-      }).join('');
-    }
-
     function renderLive() {
       const r = STATE.relay;
       if (!r) return;
-      const g = STATE.garlic_stats || {}, c = r.counts || {};
-      const stDot = r.state === 'idle' ? 'ok' : (r.state === 'queued' || r.state === 'busy') ? 'warn' : 'bad';
-      const activeSaves = r.active_saves ?? r.active ?? 0;
+      const c = r.counts || {};
       const activeKeys = r.active_keys ?? 0;
-      const cap = r.capacity ?? 40;
-      document.getElementById('state-pill').innerHTML =
-        `<span class="dot ${stDot}"></span><span>Relay ${esc(r.state.toUpperCase())} · ${activeSaves}/${cap} saves${activeKeys ? ` · ${activeKeys} key${activeKeys===1?'':'s'} live` : ''}</span>`;
 
       // KPIs (diff-patched only when values actually change -> zero DOM thrash)
       const okSum = (c.keys_ok||0) + (c.decrypt_ok||0) + (c.encrypt_ok||0) + (c.resign_ok||0);
       const saveErrSum = (c.decrypt_err||0) + (c.encrypt_err||0) + (c.resign_err||0);
       const errSum = (c.keys_err||0) + saveErrSum;
       const vcw = STATE.vc_workers || {};
-      const ps5State = vcw.ps5_online ? 'ONLINE' : 'OFFLINE';
-      const ps4State = vcw.ps4_online ? 'ONLINE' : 'OFFLINE';
-      const ps5Meta = vcw.ps5_age != null ? `Last check-in ${vcw.ps5_age}s ago` : 'Waiting for vice-worker-ps5.elf';
-      const ps4Meta = vcw.ps4_age != null ? `Last check-in ${vcw.ps4_age}s ago` : 'Waiting for vice-worker-ps4.elf';
       const totOps = okSum + errSum;
       const ratePct = totOps > 0 ? ((okSum / totOps) * 100).toFixed(1) + '%' : '100%';
-      const kpiSig = `${activeSaves}|${activeKeys}|${cap}|${r.state}|${vcw.queued}|${vcw.open_mode}|${c.keys_ok}|${c.keys_err}|${c.decrypt_ok}|${c.encrypt_ok}|${c.resign_ok}|${saveErrSum}`;
+      const kpiSig = `${activeKeys}|${vcw.queued}|${c.keys_ok}|${c.keys_err}|${c.decrypt_ok}|${c.encrypt_ok}|${c.resign_ok}|${saveErrSum}`;
       if (kpiSig !== lastKpiSig) {
         lastKpiSig = kpiSig;
         document.getElementById('kpis').innerHTML = [
           {k:'Success Rate', v:ratePct, cls:errSum===0?'is-ok':'is-cyan', m:`${okSum} succeeded · ${errSum} errors`},
           {k:'Transfer Keys (PPR)', v:c.keys_ok || 0, cls:'is-cyan', m:`${activeKeys} live · ${c.keys_err || 0} errors`},
-          {k:'Save Jobs Completed', v:(c.decrypt_ok||0)+(c.encrypt_ok||0)+(c.resign_ok||0), cls:'is-ok', m:`D:${c.decrypt_ok||0} · E:${c.encrypt_ok||0} · R:${c.resign_ok||0} · Err:${saveErrSum}`},
-          {k:'Worker Queue & Slots', v:`${vcw.queued || 0} queued`, cls:'is-pink', m:`${activeSaves}/${cap} relay slots · ${r.state.toUpperCase()}`},
+          {k:'Save Jobs', v:(c.decrypt_ok||0)+(c.encrypt_ok||0)+(c.resign_ok||0), cls:'is-ok', m:`D:${c.decrypt_ok||0} · E:${c.encrypt_ok||0} · R:${c.resign_ok||0}`},
+          {k:'Active Queue', v:vcw.queued || 0, cls:'is-pink', m:vcw.queued ? 'Processing on PS5 worker' : 'Idle · ready for jobs'},
         ].map(x => `<div class="card kpi"><div class="k">${esc(x.k)}</div><div class="v ${x.cls||''}">${esc(x.v)}</div><div class="m">${esc(x.m)}</div></div>`).join('');
-      }
-
-      // In-place 40-slot pip updates with completion glow animation (never rebuilds DOM!)
-      const pools = (r.pools && r.pools.length) ? r.pools : [{label:'Primary', slot_start:0, capacity:cap, active:activeSaves}];
-      ensureSlotBars(pools, cap);
-      const busySet = new Set(r.busy_slots || []);
-      pools.forEach((p, idx) => {
-        const cntEl = document.getElementById(`slot-pool-cnt-${idx}`);
-        if (cntEl) cntEl.textContent = `${p.active} / ${p.capacity} active`;
-        for (let i = p.slot_start; i < p.slot_start + p.capacity; i++) {
-          const pip = document.getElementById(`slot-pip-${i}`);
-          if (!pip) continue;
-          const isBusy = busySet.has(i);
-          const wasBusy = prevBusy.has(i);
-          if (isBusy && !wasBusy) {
-            pip.classList.remove('is-done-flash');
-            pip.classList.add('is-busy');
-            pip.title = `${p.label} · Slot #${i + 1} (ACTIVE)`;
-          } else if (!isBusy && wasBusy) {
-            pip.classList.remove('is-busy');
-            pip.classList.remove('is-done-flash');
-            void pip.offsetWidth; // restart glow animation
-            pip.classList.add('is-done-flash');
-            pip.title = `${p.label} · Slot #${i + 1} (idle)`;
-          }
-        }
-      });
-      prevBusy = busySet;
-
-      // Live in-flight table (only rebuilt when rows/stages change; elapsed ticks smoothly at 100ms)
-      const inf = r.inflight || [];
-      document.getElementById('inflight-summary').textContent = inf.length
-        ? `${activeSaves} save slot${activeSaves===1?'':'s'} + ${activeKeys} key derivation${activeKeys===1?'':'s'} running right now`
-        : `All ${cap} save slots idle · instant push stream active`;
-      document.getElementById('inflight-dot').className = 'dot pulse ' + (inf.length ? 'warn' : 'ok');
-
-      const infSig = inf.map(it => `${it.id}|${it.slot}|${it.pool}|${it.kind}|${it.op}|${it.stage}|${it.bytes}|${it.ver}`).join(';');
-      if (infSig !== lastInfSig) {
-        lastInfSig = infSig;
-        const nowSrv = Date.now() + clockSkewMs;
-        document.getElementById('live-jobs').innerHTML = inf.length ? inf.map(it => {
-          const elMs = Math.max(0, nowSrv - (it.started * 1000));
-          return `<tr>
-            <td class="mono">${it.slot != null ? '#' + (it.slot + 1) : 'PPR'}</td>
-            <td class="mono">${esc(it.pool || '—')}</td>
-            <td><span class="badge ${it.kind==='keys'?'b-op':'b-live'}">${esc(it.kind)}</span></td>
-            <td><span class="badge b-op">${esc(it.op)}</span></td>
-            <td><span class="badge b-warn">${esc(it.stage)}</span></td>
-            <td class="mono" data-started="${it.started}">${esc(fmtMs(elMs))}</td>
-            <td class="mono">${esc(fmtSize(it.bytes))}</td>
-            <td class="mono">${esc(it.ver || '—')}</td>
-          </tr>`;
-        }).join('') : `<tr><td colspan="8" class="m">No jobs currently in flight — any active save decrypt/encrypt/resign or transfer key streams in here within ~200ms.</td></tr>`;
       }
 
       // Recent activity table (with live filter chips + flash on new arrivals!)
@@ -811,15 +701,6 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
       if (modeBadge) {
         modeBadge.className = 'badge ' + (vcw.open_mode ? 'b-ok' : 'b-live');
         modeBadge.textContent = vcw.open_mode ? 'OPEN COMMUNITY' : 'KEY-RESTRICTED';
-      }
-      const wj = vcw.jobs || [];
-      const wjSig = wj.map(j => `${j.id}:${j.platform}:${j.operation}:${j.status}:${j.updated_at}`).join(',');
-      if (wjSig !== lastGsSig) {
-        lastGsSig = wjSig;
-        document.getElementById('vcw-jobs-count').textContent = `${wj.length} active in queue`;
-        document.getElementById('vcw-jobs').innerHTML = wj.length ? wj.map(j =>
-          `<tr><td>${esc(fmtTime(j.created_at))}</td><td class="mono">${esc((j.platform || 'ps5').toUpperCase())}</td><td class="mono">${esc(j.id)}…</td><td><span class="badge b-op">${esc(j.operation)}</span></td><td>${statusBadge(j.status)}</td></tr>`
-        ).join('') : `<tr><td colspan="5" class="m">No jobs currently queued on /api/vc-worker/*.</td></tr>`;
       }
     }
 
