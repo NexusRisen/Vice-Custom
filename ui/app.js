@@ -1779,11 +1779,10 @@
     hasDrafts: () => !!S.state && dirtySlots(S.state).length > 0,
     saveDrafts: async () => {
       if (running()) throw new Error('Wait for the current operation to finish.');
-      const s = slotOf(S.slot);
-      if (!s) return;
-      const d = draftOf(s.file);
-      if (!dirtyCount(d)) return;
-      await api('/api/patch', {slot: s.file, selectionId: S.state.selectionId, ...draftList(d)});
+      const dirty = dirtySlots(S.state);
+      if (!dirty.length) return;
+      const s = dirty[0];
+      await api('/api/patch', {slot: s.file, selectionId: S.state.selectionId, ...draftList(draftOf(s.file))});
       while (true) {
         await new Promise(r => setTimeout(r, 250));
         const st = await api('/api/state');
