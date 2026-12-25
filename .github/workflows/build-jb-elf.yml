@@ -1,0 +1,36 @@
+name: Build Vice Custom JB PS5 Payload ELF
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-elf:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install clang-18 and build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-18 lld-18 llvm-18 llvm-18-dev make git python3
+
+      - name: Build official ps5-payload-dev/sdk (dfcd88c5)
+        run: |
+          git clone https://github.com/ps5-payload-dev/sdk.git /tmp/ps5-sdk-src
+          git -C /tmp/ps5-sdk-src checkout --detach dfcd88c5b30c6afd60a8ee771e46fef23e6a6aa0
+          make -C /tmp/ps5-sdk-src LLVM_CONFIG=llvm-config-18 DESTDIR=/tmp/ps5-payload-sdk install
+
+      - name: Build vicecustom-jb-ps5.elf
+        run: |
+          make -C ps5-payload clean
+          make -C ps5-payload PS5_PAYLOAD_SDK=/tmp/ps5-payload-sdk
+          python3 ps5-payload/patch_fw_1423.py ps5-payload/vicecustom-jb-ps5.elf
+          ls -lh ps5-payload/vicecustom-jb-ps5.elf
+          sha256sum ps5-payload/vicecustom-jb-ps5.elf
+
+      - name: Upload ELF artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vicecustom-jb-ps5-elf
+          path: ps5-payload/vicecustom-jb-ps5.elf
+          if-no-files-found: error

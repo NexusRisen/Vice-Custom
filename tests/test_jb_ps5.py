@@ -101,11 +101,19 @@ class MockPs5Payload:
                 self.end_headers()
                 self.wfile.write(b)
 
+            def _check_vc_header(self):
+                if self.headers.get('X-ViceCustom-JB') != 'vice-jb-v1':
+                    self._json(403, {'ok': False, 'error': 'vicecustom_only', 'detail': 'Vice Custom only'})
+                    return False
+                return True
+
             def do_GET(self):
+                if not self._check_vc_header():
+                    return
                 u = urllib.parse.urlsplit(self.path)
                 q = urllib.parse.parse_qs(u.query)
                 if u.path == '/api/jb/health':
-                    return self._json(200, {'ok': True, 'service': 'savegarage-jb-ps5', 'version': '1.0.0', 'pprCreate': True})
+                    return self._json(200, {'ok': True, 'service': 'vicecustom-jb-ps5', 'protocol': 'vice-jb-v1', 'version': '1.0.0', 'pprCreate': True})
                 if u.path == '/api/jb/saves':
                     saves = []
                     for spath, (sraw, _) in parent.slots.items():
@@ -135,6 +143,8 @@ class MockPs5Payload:
                 self._json(404, {'ok': False, 'error': 'not_found'})
 
             def do_POST(self):
+                if not self._check_vc_header():
+                    return
                 u = urllib.parse.urlsplit(self.path)
                 q = urllib.parse.parse_qs(u.query)
                 n = int(self.headers.get('Content-Length') or 0)

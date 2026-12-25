@@ -34,6 +34,9 @@ DEFAULT_PORT = 9024
 DEFAULT_ELFLDR_PORT = 9021
 DEFAULT_PLDMGR_PORT = 8084
 PAYLOAD_VERSION = '1.68.6'
+JB_SERVICE_NAME = 'vicecustom-jb-ps5'
+JB_PROTOCOL_HEADER = 'X-ViceCustom-JB'
+JB_PROTOCOL_VALUE = 'vice-jb-v1'
 CONNECT_TIMEOUT = 5
 PULL_TIMEOUT = 120
 PUSH_TIMEOUT = 240
@@ -121,7 +124,10 @@ def _base_url(host, port):
 
 
 def _request(method, url, body=None, headers=None, timeout=CONNECT_TIMEOUT):
-    req = urllib.request.Request(url, data=body, method=method, headers=headers or {})
+    hdrs = dict(headers or {})
+    if '/api/jb/' in url:
+        hdrs.setdefault(JB_PROTOCOL_HEADER, JB_PROTOCOL_VALUE)
+    req = urllib.request.Request(url, data=body, method=method, headers=hdrs)
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     try:
         with opener.open(req, timeout=timeout) as resp:
@@ -145,8 +151,8 @@ def health(host, port=DEFAULT_PORT):
         doc = json.loads(raw.decode('utf-8'))
     except ValueError as e:
         raise JbPs5Error('jb_bad_response', str(e)) from None
-    if not isinstance(doc, dict) or doc.get('service') != 'savegarage-jb-ps5':
-        raise JbPs5Error('jb_wrong_service', 'Port %d did not answer as savegarage-jb-ps5' % port)
+    if not isinstance(doc, dict) or doc.get('service') != JB_SERVICE_NAME:
+        raise JbPs5Error('jb_wrong_service', 'Port %d did not answer as %s' % (port, JB_SERVICE_NAME))
     return doc
 
 

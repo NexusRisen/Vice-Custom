@@ -1038,7 +1038,7 @@ static void handle_health(int sock) {
     sceUserServiceGetForegroundUser(&fg_uid);
     char out[256];
     snprintf(out, sizeof(out),
-        "{\"ok\":true,\"service\":\"savegarage-jb-ps5\",\"version\":\"" JB_PAYLOAD_VERSION "\","
+        "{\"ok\":true,\"service\":\"vicecustom-jb-ps5\",\"protocol\":\"vice-jb-v1\",\"version\":\"" JB_PAYLOAD_VERSION "\","
         "\"pprCreate\":%s,\"foregroundUser\":\"%x\"}",
         g_pprCreate ? "true" : "false", (uint32_t)fg_uid);
     http_json(sock, 200, "OK", out);
@@ -1466,6 +1466,22 @@ static void *client_thread(void *arg) {
     char method[16] = {0}, url[2048] = {0};
     sscanf(req, "%15s %2047s", method, url);
 
+    /* Lock payload strictly to Vice Custom (vice-jb-v1) */
+    int vc_ok = 0;
+    const char *vc_hdr = strcasestr(req, "\r\nX-ViceCustom-JB:");
+    if (vc_hdr && vc_hdr < hdr_end) {
+        vc_hdr += 18;
+        while (*vc_hdr == ' ' || *vc_hdr == '\t') vc_hdr++;
+        if (strncmp(vc_hdr, "vice-jb-v1", 10) == 0 && (vc_hdr[10] == '\r' || vc_hdr[10] == '\n' || vc_hdr[10] == ' ' || vc_hdr[10] == '\0'))
+            vc_ok = 1;
+    }
+    if (!vc_ok) {
+        http_err(sock, 403, "vicecustom_only", "This payload only accepts connections from Vice Custom (https://vicecustom.net/jb)");
+        free(req);
+        close(sock);
+        return NULL;
+    }
+
     if (!strcmp(method, "GET") && !strcmp(url, "/api/jb/health")) {
         handle_health(sock);
     } else if (!strcmp(method, "GET") && !strcmp(url, "/api/jb/saves")) {
@@ -1508,7 +1524,7 @@ int main(void) {
 
     g_srvfd = socket(AF_INET, SOCK_STREAM, 0);
     if (g_srvfd < 0) {
-        notify("Save Garage PS5: socket failed");
+        notify("Vice Custom JB: socket failed");
         return 1;
     }
     int opt = 1;
@@ -1519,13 +1535,13 @@ int main(void) {
     addr.sin_addr.s_addr = INADDR_ANY;
     addr.sin_port = htons(JB_PORT);
     if (bind(g_srvfd, (struct sockaddr *)&addr, sizeof(addr)) < 0 || listen(g_srvfd, 16) < 0) {
-        notify("Save Garage PS5: port %d busy", JB_PORT);
+        notify("Vice Custom JB: port %d busy", JB_PORT);
         close(g_srvfd);
         return 1;
     }
 
-    notify("Save Garage PS5 ready on port %d", JB_PORT);
-    printf("[SaveGaragePS5] Listening on port %d\n", JB_PORT);
+    notify("Vice Custom JB ready on port %d", JB_PORT);
+    printf("[ViceCustomJB] Listening on port %d (vice-jb-v1)\n", JB_PORT);
 
     for (;;) {
         struct sockaddr_in cli;

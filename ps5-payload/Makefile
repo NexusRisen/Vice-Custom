@@ -16,15 +16,15 @@ CMP_SRCS := \
 	src/CMP/ps5param.c \
 	src/CMP/upload_io.c
 
-all: savegarage-jb-ps5.elf
+all: vicecustom-jb-ps5.elf
 
 src/miniz_tinfl.o: src/miniz_tinfl.c
 	$(PS5_CC) -O2 -D_BSD_SOURCE -std=gnu11 -Isrc -I$(PS5_INCDIR) -w -c -o $@ $<
 
-savegarage-jb-ps5.elf: src/main.c src/miniz_tinfl.o $(CMP_SRCS)
+vicecustom-jb-ps5.elf: src/main.c src/miniz_tinfl.o $(CMP_SRCS)
 	$(PS5_CC) $(CFLAGS) $(LDFLAGS) -o $@ src/main.c src/miniz_tinfl.o $(CMP_SRCS) $(LIBS)
 
 clean:
-	rm -f savegarage-jb-ps5.elf src/miniz_tinfl.o
+	rm -f vicecustom-jb-ps5.elf src/miniz_tinfl.o
 
 .PHONY: all clean
