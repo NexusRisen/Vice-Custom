@@ -17,6 +17,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../includes/config.php';
 require_once __DIR__ . '/../includes/community.php';
 require_once __DIR__ . '/../includes/relay_live.php';
+require_once __DIR__ . '/../includes/relay_webhook.php';
 require_once __DIR__ . '/../includes/vc_worker_queue.php';
 
 @ini_set('display_errors', '0');
@@ -121,6 +122,7 @@ function vc_relay_record_metric(int $status, string $code = ''): void
         @flock($fp, LOCK_UN);
     }
     @fclose($fp);
+    vc_relay_webhook_maybe_notify($entry);
 }
 
 function vc_relay_text(int $status, string $code, array $extraHeaders = []): never

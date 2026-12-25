@@ -18,6 +18,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/includes/config.php';
 require_once __DIR__ . '/includes/community.php';
 require_once __DIR__ . '/includes/relay_live.php';
+require_once __DIR__ . '/includes/relay_webhook.php';
 require_once __DIR__ . '/includes/vc_worker_queue.php';
 
 @ini_set('display_errors', '0');
@@ -147,6 +148,82 @@ if ($method === 'POST') {
         header('Location: /admin');
         exit;
     }
+    if (in_array($action, ['webhook_toggle', 'webhook_save_url', 'webhook_send_batch', 'webhook_send_row', 'webhook_test'], true)) {
+        header('Content-Type: application/json; charset=utf-8');
+        if (!vc_admin_authed($adminSecret)) {
+            http_response_code(401);
+            echo json_encode(['ok' => false, 'error' => 'unauthorized']);
+            exit;
+        }
+        if ($action === 'webhook_toggle') {
+            $on = ((string)($_POST['auto_send'] ?? '1')) === '1';
+            vc_relay_webhook_save_cfg(['auto_send' => $on]);
+            echo json_encode(['ok' => true, 'webhook' => vc_relay_webhook_status()], JSON_UNESCAPED_SLASHES);
+            exit;
+        }
+        if ($action === 'webhook_save_url') {
+            $url = trim((string)($_POST['webhook_url'] ?? ''));
+            if ($url !== '' && !vc_relay_webhook_is_valid_url($url)) {
+                http_response_code(400);
+                echo json_encode(['ok' => false, 'error' => 'Invalid Discord webhook URL.']);
+                exit;
+            }
+            vc_relay_webhook_save_cfg(['webhook_url' => $url]);
+            echo json_encode(['ok' => true, 'webhook' => vc_relay_webhook_status()], JSON_UNESCAPED_SLASHES);
+            exit;
+        }
+        if ($action === 'webhook_test') {
+            $res = vc_relay_webhook_send_test();
+            echo json_encode($res + ['webhook' => vc_relay_webhook_status()], JSON_UNESCAPED_SLASHES);
+            exit;
+        }
+        if ($action === 'webhook_send_row') {
+            // Strictly accept ONLY Timestamp, Op, Result (ok/status/code), Duration (ms), Size (bytes).
+            // Never accept or forward IP address or backend/pool!
+            $entry = [
+                'ts' => max(0, (int)($_POST['ts'] ?? time())),
+                'op' => (string)($_POST['op'] ?? 'unknown'),
+                'ok' => ((string)($_POST['ok'] ?? '0')) === '1',
+                'status' => (int)($_POST['status'] ?? 200),
+                'code' => (string)($_POST['code'] ?? ''),
+                'ms' => max(0, (int)($_POST['ms'] ?? 0)),
+                'bytes' => max(0, (int)($_POST['bytes'] ?? 0)),
+            ];
+            $res = vc_relay_webhook_send_entry($entry);
+            echo json_encode($res, JSON_UNESCAPED_SLASHES);
+            exit;
+        }
+        if ($action === 'webhook_send_batch') {
+            $filter = (string)($_POST['filter'] ?? 'all');
+            $recent = [];
+            if (is_file(VC_RELAY_STATS_FILE)) {
+                $raw = @file_get_contents(VC_RELAY_STATS_FILE);
+                $dec = is_string($raw) ? json_decode($raw, true) : null;
+                if (is_array($dec) && is_array($dec['recent'] ?? null)) {
+                    $recent = $dec['recent'];
+                }
+            }
+            $filtered = array_values(array_filter($recent, static function ($j) use ($filter): bool {
+                if (!is_array($j)) {
+                    return false;
+                }
+                if ($filter === 'keys') {
+                    return (string)($j['op'] ?? '') === 'keys';
+                }
+                if ($filter === 'saves') {
+                    return (string)($j['op'] ?? '') !== 'keys';
+                }
+                if ($filter === 'err') {
+                    return empty($j['ok']);
+                }
+                return true;
+            }));
+            $labels = ['all' => 'All', 'keys' => 'Keys', 'saves' => 'Saves', 'err' => 'Errors'];
+            $res = vc_relay_webhook_send_batch($filtered, $labels[$filter] ?? 'All');
+            echo json_encode($res + ['count' => min(15, count($filtered))], JSON_UNESCAPED_SLASHES);
+            exit;
+        }
+    }
     if (!vc_admin_login_rl()) {
         $loginError = 'Too many login attempts. Please wait 5 minutes.';
     } else {
@@ -256,6 +333,7 @@ function vc_admin_fast_snapshot(): array
             'recent' => $relayStats['recent'],
             'errors' => $errors,
         ],
+        'webhook' => vc_relay_webhook_status(),
     ];
 }
 
@@ -568,12 +646,18 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
             <button type="button" class="fbtn" data-f="saves">Saves</button>
             <button type="button" class="fbtn" data-f="err">Errors</button>
           </div>
+          <div class="filters" id="wh-bar" title="Sends Timestamp, Op, Result, Duration &amp; Size to Discord (never IP or Backend)">
+            <button type="button" class="fbtn" id="wh-toggle">Discord Auto: —</button>
+            <button type="button" class="fbtn" id="wh-send-batch">Send to Discord</button>
+            <button type="button" class="fbtn" id="wh-test">Test</button>
+          </div>
+          <span class="m" id="wh-msg" style="font-size:12px"></span>
           <span class="m" id="vc-jobs-count">—</span>
         </div>
       </div>
       <div class="tscroll">
         <table>
-          <thead><tr><th>Time</th><th>Backend</th><th>Op</th><th>Result</th><th>Duration</th><th>Size</th><th>Ver</th></tr></thead>
+          <thead><tr><th>Time</th><th>Backend</th><th>Op</th><th>Result</th><th>Duration</th><th>Size</th><th>Ver</th><th>Discord</th></tr></thead>
           <tbody id="vc-jobs"></tbody>
         </table>
       </div>
@@ -659,9 +743,10 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
         lastVcSig = vcSig;
         document.getElementById('vc-jobs-count').textContent = `${vj.length} shown`;
         document.getElementById('vc-jobs').innerHTML = vj.length ? vj.map((j, idx) =>
-          `<tr class="${isNewArrival && idx === 0 ? 'is-new' : ''}"><td>${esc(fmtTime(j.ts))}</td><td class="mono">${esc(j.pool || '—')}</td><td><span class="badge b-op">${esc(j.op)}</span></td><td>${j.ok ? statusBadge('ok') : `<span class="badge b-bad">${esc(j.status)} ${esc(j.code)}</span>`}</td><td class="mono">${esc(fmtMs(j.ms))}</td><td class="mono">${esc(fmtSize(j.bytes))}</td><td class="mono">${esc(j.ver || '—')}</td></tr>`
-        ).join('') : `<tr><td colspan="7" class="m">No matching relay activity recorded.</td></tr>`;
+          `<tr class="${isNewArrival && idx === 0 ? 'is-new' : ''}"><td>${esc(fmtTime(j.ts))}</td><td class="mono">${esc(j.pool || '—')}</td><td><span class="badge b-op">${esc(j.op)}</span></td><td>${j.ok ? statusBadge('ok') : `<span class="badge b-bad">${esc(j.status)} ${esc(j.code)}</span>`}</td><td class="mono">${esc(fmtMs(j.ms))}</td><td class="mono">${esc(fmtSize(j.bytes))}</td><td class="mono">${esc(j.ver || '—')}</td><td><button type="button" class="fbtn wh-row-btn" data-ts="${j.ts||0}" data-op="${esc(j.op||'')}" data-ok="${j.ok?1:0}" data-status="${j.status||200}" data-code="${esc(j.code||'')}" data-ms="${j.ms||0}" data-bytes="${j.bytes||0}">Send</button></td></tr>`
+        ).join('') : `<tr><td colspan="8" class="m">No matching relay activity recorded.</td></tr>`;
       }
+      renderWebhookBar();
 
       const errs = r.errors || [];
       const errSig = errs.join('\n');
@@ -727,10 +812,97 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
       }
     }
 
+    function renderWebhookBar() {
+      const wh = STATE.webhook || {configured: false, auto_send: false};
+      const tog = document.getElementById('wh-toggle');
+      const sendBtn = document.getElementById('wh-send-batch');
+      const testBtn = document.getElementById('wh-test');
+      if (tog) {
+        tog.textContent = !wh.configured ? 'Discord: Not Set' : (wh.auto_send ? 'Discord Auto: ON' : 'Discord Auto: OFF');
+        tog.classList.toggle('is-on', !!(wh.configured && wh.auto_send));
+        tog.disabled = !wh.configured;
+      }
+      if (sendBtn) sendBtn.disabled = !wh.configured;
+      if (testBtn) testBtn.disabled = !wh.configured;
+    }
+
+    function setWhMsg(text, ok = true) {
+      const el = document.getElementById('wh-msg');
+      if (!el) return;
+      el.textContent = text;
+      el.style.color = ok ? '#4ade80' : '#f87171';
+      clearTimeout(setWhMsg._t);
+      setWhMsg._t = setTimeout(() => { el.textContent = ''; }, 4000);
+    }
+
+    async function postAdmin(params) {
+      const body = new URLSearchParams(params);
+      const res = await fetch('/admin', {method: 'POST', body, cache: 'no-store'});
+      return res.json();
+    }
+
+    document.getElementById('wh-toggle')?.addEventListener('click', async () => {
+      const cur = !!(STATE.webhook && STATE.webhook.auto_send);
+      try {
+        const d = await postAdmin({action: 'webhook_toggle', auto_send: cur ? '0' : '1'});
+        if (d.webhook) STATE.webhook = d.webhook;
+        renderWebhookBar();
+        setWhMsg(STATE.webhook?.auto_send ? 'Auto-send ON' : 'Auto-send OFF', true);
+      } catch { setWhMsg('Toggle failed', false); }
+    });
+
+    document.getElementById('wh-send-batch')?.addEventListener('click', async (ev) => {
+      const btn = ev.currentTarget;
+      btn.disabled = true;
+      try {
+        const d = await postAdmin({action: 'webhook_send_batch', filter: actFilter});
+        setWhMsg(d.ok ? `Sent ${d.count ?? 0} rows to Discord` : (d.error || d.reason || 'Send failed'), !!d.ok);
+      } catch { setWhMsg('Send failed', false); }
+      finally { renderWebhookBar(); }
+    });
+
+    document.getElementById('wh-test')?.addEventListener('click', async (ev) => {
+      const btn = ev.currentTarget;
+      btn.disabled = true;
+      try {
+        const d = await postAdmin({action: 'webhook_test'});
+        setWhMsg(d.ok ? 'Test sent to Discord!' : (d.error || d.reason || 'Test failed'), !!d.ok);
+      } catch { setWhMsg('Test failed', false); }
+      finally { renderWebhookBar(); }
+    });
+
+    document.getElementById('vc-jobs')?.addEventListener('click', async (ev) => {
+      const btn = ev.target.closest?.('.wh-row-btn');
+      if (!btn) return;
+      btn.disabled = true;
+      const orig = btn.textContent;
+      btn.textContent = '…';
+      try {
+        const d = await postAdmin({
+          action: 'webhook_send_row',
+          ts: btn.dataset.ts || '0',
+          op: btn.dataset.op || '',
+          ok: btn.dataset.ok || '0',
+          status: btn.dataset.status || '200',
+          code: btn.dataset.code || '',
+          ms: btn.dataset.ms || '0',
+          bytes: btn.dataset.bytes || '0',
+        });
+        btn.textContent = d.ok ? 'Sent!' : 'Err';
+        setWhMsg(d.ok ? 'Row sent to Discord' : (d.error || d.reason || 'Send failed'), !!d.ok);
+      } catch {
+        btn.textContent = 'Err';
+        setWhMsg('Send failed', false);
+      } finally {
+        setTimeout(() => { btn.textContent = orig; btn.disabled = false; }, 1600);
+      }
+    });
+
     function applyFast(d) {
       if (!d || !d.relay) return;
       STATE.relay = d.relay;
       if (d.vc_workers) STATE.vc_workers = d.vc_workers;
+      if (d.webhook) STATE.webhook = d.webhook;
       STATE.generated_at = d.generated_at || Math.floor(Date.now() / 1000);
       if (d.server_now) clockSkewMs = (d.server_now * 1000) - Date.now();
       renderLive();
