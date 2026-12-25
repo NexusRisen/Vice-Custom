@@ -170,10 +170,11 @@ function vc_worker_online_nodes(string $platform = 'ps5', int $maxAgeSec = 90): 
             'age' => $age,
             'uptime' => max(0, $now - $first),
             'polls' => max(1, (int)($info['polls'] ?? 1)),
+            'first_seen' => $first,
             'last_seen' => $last,
         ];
     }
-    usort($out, static fn(array $a, array $b): int => $a['age'] <=> $b['age']);
+    usort($out, static fn(array $a, array $b): int => ($a['first_seen'] <=> $b['first_seen']) ?: strcmp($a['id'], $b['id']));
     return $out;
 }
 
