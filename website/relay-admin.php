@@ -360,6 +360,14 @@ if ($method === 'POST') {
     $action = (string)($_POST['action'] ?? 'login');
     if ($action === 'logout') {
         vc_admin_set_cookie('', time() - 3600);
+        // Also clear any legacy cookie previously scoped to /admin
+        setcookie(VC_ADMIN_COOKIE, '', [
+            'expires' => time() - 3600,
+            'path' => '/admin',
+            'secure' => true,
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ]);
         header('Location: /admin');
         exit;
     }
