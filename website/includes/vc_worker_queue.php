@@ -17,8 +17,9 @@ const VC_WORKER_SERVER_ID = 'vice-custom-v1';
 const VC_WORKER_QUEUE_DIR = VC_CACHE_DIR . DIRECTORY_SEPARATOR . 'vc_worker_queue';
 const VC_WORKER_HB_FILE   = VC_CACHE_DIR . DIRECTORY_SEPARATOR . 'vc_worker_heartbeats.json';
 const VC_WORKER_LOCK_FILE = VC_CACHE_DIR . DIRECTORY_SEPARATOR . 'vc_worker_queue.lock';
-const VC_WORKER_JOB_TTL   = 600; // auto-prune abandoned jobs after 10 minutes
-const VC_WORKER_MAX_SIZE  = 64 * 1024 * 1024;
+const VC_WORKER_JOB_TTL        = 600; // auto-prune abandoned jobs after 10 minutes
+const VC_WORKER_MAX_SIZE       = 64 * 1024 * 1024;
+const VC_WORKER_QUEUE_PER_NODE = 4;   // 1 running + up to 3 waiting in FIFO queue per online worker
 
 function vc_worker_configured_keys(): array
 {
@@ -194,16 +195,18 @@ function vc_worker_is_online(string $platform = 'ps5', int $maxAgeSec = 30): boo
 }
 
 /**
- * Atomically acquire one live crypt slot for an online Vice Custom worker (non-blocking flock).
- * Capacity scales automatically with the number of online workers (1 slot per online worker).
- * Returns the held lock file resource, or null if all online workers are currently busy.
+ * Atomically acquire one queue slot for online Vice Custom workers (non-blocking flock).
+ * Allows up to VC_WORKER_QUEUE_PER_NODE concurrent/queued jobs per online worker so users
+ * wait briefly in the ViceSave FIFO queue instead of immediately bouncing to GarlicSaves.
+ * Returns the held lock file resource, or null if the queue is completely full.
  */
 function vc_worker_try_acquire_slot(string $platform = 'ps5', int $maxAgeSec = 30)
 {
     vc_worker_ensure_dirs();
     $platform = ($platform === 'ps4') ? 'ps4' : 'ps5';
     $nodes = vc_worker_online_nodes($platform, $maxAgeSec);
-    $cap = max(1, count($nodes));
+    $workers = max(1, count($nodes));
+    $cap = $workers * VC_WORKER_QUEUE_PER_NODE;
     for ($i = 0; $i < $cap; $i++) {
         $lockPath = VC_WORKER_QUEUE_DIR . DIRECTORY_SEPARATOR . $platform . '_crypt_' . $i . '.lock';
         $fp = @fopen($lockPath, 'c+b');
@@ -231,15 +234,16 @@ function vc_worker_release_slot(&$fp): void
 }
 
 /**
- * Count how many worker crypt slots are currently held without blocking.
- * Returns ['active' => int, 'capacity' => int, 'busy' => bool].
+ * Count how many worker queue slots are currently held without blocking.
+ * Returns ['active' => int, 'capacity' => int, 'workers' => int, 'busy' => bool].
  */
 function vc_worker_slot_usage(string $platform = 'ps5', int $maxAgeSec = 30): array
 {
     vc_worker_ensure_dirs();
     $platform = ($platform === 'ps4') ? 'ps4' : 'ps5';
     $nodes = vc_worker_online_nodes($platform, $maxAgeSec);
-    $cap = max(1, count($nodes));
+    $workers = max(1, count($nodes));
+    $cap = $workers * VC_WORKER_QUEUE_PER_NODE;
     $active = 0;
     for ($i = 0; $i < $cap; $i++) {
         $lockPath = VC_WORKER_QUEUE_DIR . DIRECTORY_SEPARATOR . $platform . '_crypt_' . $i . '.lock';
@@ -258,7 +262,7 @@ function vc_worker_slot_usage(string $platform = 'ps5', int $maxAgeSec = 30): ar
             $active++;
         }
     }
-    return ['active' => $active, 'capacity' => $cap, 'busy' => ($active >= $cap)];
+    return ['active' => $active, 'capacity' => $cap, 'workers' => $workers, 'busy' => ($active >= $cap)];
 }
 
 function vc_worker_job_dir(string $jobId): ?string
@@ -449,7 +453,15 @@ function vc_worker_claim_next(string $platform, string $workerNode = '', string 
                 $candidates[] = ['path' => $metaPath, 'meta' => $meta];
             }
         }
-        usort($candidates, static fn(array $a, array $b): int => ((int)($a['meta']['created_at'] ?? 0)) <=> ((int)($b['meta']['created_at'] ?? 0)));
+        // Prioritize fast transfer-key derivations (ppr_derive) ahead of save jobs, then FIFO by created_at
+        usort($candidates, static function (array $a, array $b): int {
+            $pa = (($a['meta']['operation'] ?? '') === 'ppr_derive') ? 0 : 1;
+            $pb = (($b['meta']['operation'] ?? '') === 'ppr_derive') ? 0 : 1;
+            if ($pa !== $pb) {
+                return $pa <=> $pb;
+            }
+            return ((int)($a['meta']['created_at'] ?? 0)) <=> ((int)($b['meta']['created_at'] ?? 0));
+        });
 
         if (count($candidates) > 0) {
             $pick = $candidates[0];
@@ -547,7 +559,7 @@ function vc_worker_wait_job(string $jobId, float $timeoutSec): array
                 return ['ok' => false, 'status' => 'failed', 'error' => (string)($meta['error'] ?? 'worker_failed'), 'result_path' => ''];
             }
         }
-        usleep(250000);
+        usleep(100000);
     }
 
     return ['ok' => false, 'status' => 'timeout', 'error' => 'worker_timeout', 'result_path' => ''];

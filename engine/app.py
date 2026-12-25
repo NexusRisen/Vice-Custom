@@ -82,7 +82,7 @@ elif os.name == 'nt':
     GT_DIR = Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
 else:
     GT_DIR = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'garlic-transfer'
-VERSION = '2.0.5'
+VERSION = '2.0.6'
 PORT = int(os.environ.get('SAVEGARAGE_PORT', '7283'))          # 7283 spells SAVE on a phone keypad
 # The UI listens on this computer only unless SAVEGARAGE_HOST says otherwise. SAVEGARAGE_ALLOW lists the client
 # networks that may use the UI and API (default: this computer). The Host and Origin checks below also accept
@@ -310,7 +310,7 @@ def rebuild_backends():
     """Rebuild the live PS5 crypto + transfer-key backend chain from CFG and G (hot-reloaded, zero restart)."""
     global BACKENDS_RT, LOCAL_WORKER, _CRYPTO_FALLBACK, W
     ak = (ACCOUNT.get('signin') or {}).get('authKind')
-    rt = backends.build_runtime(CFG, G, codec_keys=_codec_keys(), proxy=CFG.get('proxy') or '', notify=crypto_failover, auth_kind=ak)
+    rt = backends.build_runtime(CFG, G, codec_keys=_codec_keys(), proxy=CFG.get('proxy') or '', notify=crypto_failover, auth_kind=ak, version=VERSION)
     BACKENDS_RT = rt
     LOCAL_WORKER = rt['key_fallback']
     _CRYPTO_FALLBACK = (rt['local_worker'] if rt['has_codec_keys'] and rt['local_worker'] is not None else None) or rt['secondary']
@@ -345,7 +345,7 @@ def has_key_backend():
 def backend_state():
     """Sanitized multi-backend failover status for /api/state and /api/backend/settings (zero secrets)."""
     ak = (ACCOUNT.get('signin') or {}).get('authKind')
-    rt = backends.build_runtime(CFG, G, codec_keys=_codec_keys(), proxy=CFG.get('proxy') or '', notify=crypto_failover, auth_kind=ak)
+    rt = backends.build_runtime(CFG, G, codec_keys=_codec_keys(), proxy=CFG.get('proxy') or '', notify=crypto_failover, auth_kind=ak, version=VERSION)
     return backends.public_state(rt, ACCOUNT.get('signin'))
 
 

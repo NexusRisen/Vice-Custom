@@ -89,6 +89,34 @@ if ($route === '') {
     }
 }
 
+function vcw_client_ip(): string
+{
+    $cfIp = trim((string)($_SERVER['HTTP_CF_CONNECTING_IP'] ?? ''));
+    return ($cfIp !== '' && filter_var($cfIp, FILTER_VALIDATE_IP))
+        ? $cfIp
+        : trim((string)($_SERVER['REMOTE_ADDR'] ?? ''));
+}
+
+function vcw_touch_hb(string $platform = 'ps5'): void
+{
+    vc_worker_touch_heartbeat($platform, vcw_client_ip(), (string)($_SERVER['HTTP_USER_AGENT'] ?? ''));
+}
+
+function vcw_job_platform(string $jobId): string
+{
+    $dir = vc_worker_job_dir($jobId);
+    if ($dir !== null) {
+        $raw = @file_get_contents($dir . DIRECTORY_SEPARATOR . 'meta.json');
+        if (is_string($raw) && $raw !== '') {
+            $meta = json_decode($raw, true);
+            if (is_array($meta) && (($meta['platform'] ?? '') === 'ps4')) {
+                return 'ps4';
+            }
+        }
+    }
+    return 'ps5';
+}
+
 // 1. GET /api/vc-worker/next?platform=ps5|ps4
 if ($route === 'next') {
     if ($method !== 'GET') {
@@ -98,18 +126,37 @@ if ($route === 'next') {
     if ($platform !== 'ps4') {
         $platform = 'ps5';
     }
-    $cfIp = trim((string)($_SERVER['HTTP_CF_CONNECTING_IP'] ?? ''));
-    $clientIp = ($cfIp !== '' && filter_var($cfIp, FILTER_VALIDATE_IP))
-        ? $cfIp
-        : trim((string)($_SERVER['REMOTE_ADDR'] ?? ''));
+    $clientIp = vcw_client_ip();
     $ua = (string)($_SERVER['HTTP_USER_AGENT'] ?? '');
     vc_worker_touch_heartbeat($platform, $clientIp, $ua);
     $nodeId = $platform . '-' . substr(hash('sha256', $platform . '|' . ($clientIp ?: 'unknown')), 0, 8);
     $job = vc_worker_claim_next($platform, $nodeId, $clientIp);
-    if ($job === null) {
-        vcw_empty(204);
+    if ($job !== null) {
+        vcw_json(200, $job);
     }
-    vcw_json(200, $job);
+    // Instant pickup via short server-side long-poll for PS5 jobs (up to 8s, 100ms check interval).
+    // PS4 returns 204 immediately so PS5 workers alternating platforms never stall on PS4.
+    if ($platform === 'ps5') {
+        $deadline = microtime(true) + 8.0;
+        $lastHb = time();
+        while (microtime(true) < $deadline) {
+            if (connection_aborted()) {
+                exit;
+            }
+            usleep(100000);
+            $job = vc_worker_claim_next($platform, $nodeId, $clientIp);
+            if ($job !== null) {
+                vc_worker_touch_heartbeat($platform, $clientIp, $ua);
+                vcw_json(200, $job);
+            }
+            if ((time() - $lastHb) >= 5) {
+                vc_worker_touch_heartbeat($platform, $clientIp, $ua);
+                $lastHb = time();
+            }
+        }
+        vc_worker_touch_heartbeat($platform, $clientIp, $ua);
+    }
+    vcw_empty(204);
 }
 
 // 2. GET /api/vc-worker/jobs/{id}/files
@@ -117,6 +164,7 @@ if (preg_match('#^jobs/([a-f0-9]{16,40})/files$#', $route, $m)) {
     if ($method !== 'GET') {
         vcw_json(405, ['error' => 'method_not_allowed']);
     }
+    vcw_touch_hb(vcw_job_platform($m[1]));
     $dir = vc_worker_job_dir($m[1]);
     $inZip = $dir ? ($dir . DIRECTORY_SEPARATOR . 'input.zip') : '';
     if (!$inZip || !is_file($inZip)) {
@@ -138,6 +186,7 @@ if (preg_match('#^jobs/([a-f0-9]{16,40})/log$#', $route, $m)) {
     if ($method !== 'POST') {
         vcw_json(405, ['error' => 'method_not_allowed']);
     }
+    vcw_touch_hb(vcw_job_platform($m[1]));
     $dir = vc_worker_job_dir($m[1]);
     if (!$dir || !is_dir($dir)) {
         vcw_json(404, ['error' => 'job_not_found']);
@@ -150,6 +199,7 @@ if (preg_match('#^jobs/([a-f0-9]{16,40})/status$#', $route, $m)) {
     if ($method !== 'POST') {
         vcw_json(405, ['error' => 'method_not_allowed']);
     }
+    vcw_touch_hb(vcw_job_platform($m[1]));
     $body = json_decode((string)file_get_contents('php://input', false, null, 0, 8192), true);
     $status = is_array($body) ? strtolower(trim((string)($body['status'] ?? ''))) : '';
     $err = is_array($body) ? trim((string)($body['error'] ?? '')) : '';
@@ -167,6 +217,7 @@ if (preg_match('#^jobs/([a-f0-9]{16,40})/result/init$#', $route, $m)) {
     if ($method !== 'POST') {
         vcw_json(405, ['error' => 'method_not_allowed']);
     }
+    vcw_touch_hb(vcw_job_platform($m[1]));
     $dir = vc_worker_job_dir($m[1]);
     if (!$dir || !is_dir($dir)) {
         vcw_json(404, ['error' => 'job_not_found']);
@@ -190,6 +241,7 @@ if (preg_match('#^jobs/([a-f0-9]{16,40})/result/chunk/([0-9]{1,4})$#', $route, $
     if ($method !== 'POST') {
         vcw_json(405, ['error' => 'method_not_allowed']);
     }
+    vcw_touch_hb(vcw_job_platform($m[1]));
     $dir = vc_worker_job_dir($m[1]);
     $uploadId = trim((string)($_GET['upload_id'] ?? ''));
     if (!$dir || !preg_match('/^[a-f0-9]{16}$/', $uploadId)) {
@@ -234,6 +286,7 @@ if (preg_match('#^jobs/([a-f0-9]{16,40})/result/complete$#', $route, $m)) {
     if ($method !== 'POST') {
         vcw_json(405, ['error' => 'method_not_allowed']);
     }
+    vcw_touch_hb(vcw_job_platform($m[1]));
     $dir = vc_worker_job_dir($m[1]);
     $body = json_decode((string)file_get_contents('php://input', false, null, 0, 4096), true);
     $uploadId = is_array($body) ? trim((string)($body['upload_id'] ?? '')) : '';

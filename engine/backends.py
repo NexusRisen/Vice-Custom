@@ -333,7 +333,7 @@ class ChainKeyDeriver:
                 raise garlic.GarlicError('derive cancelled')
             if bid == 'vicecustom':
                 vc_live = _vc_live_status(True, getattr(backend, 'url', ''))
-                if vc_live.get('workerOnline') is False or vc_live.get('liveState') in ('down', 'off'):
+                if vc_live.get('workerOnline') is False or vc_live.get('liveState') in ('down', 'off', 'busy'):
                     last_err = garlic.Unavailable(503)
                     continue
             try:
@@ -345,12 +345,17 @@ class ChainKeyDeriver:
             except garlic.Cancelled:
                 raise
             except Exception as e:
-                if bid == 'vicecustom' and isinstance(e, (garlic.Unavailable, garlic.NetworkError)):
+                if bid == 'vicecustom' and isinstance(e, (garlic.Unavailable, garlic.RateLimited, garlic.NetworkError)):
                     surl = _vc_status_url(getattr(backend, 'url', ''))
                     if surl:
+                        msg = str(e).lower()
+                        is_busy = ('busy' in msg) or ('rate_limited' in msg) or isinstance(e, garlic.RateLimited)
                         with _VC_LIVE_LOCK:
                             if _VC_LIVE_CACHE['url'] in ('', surl):
-                                _VC_LIVE_CACHE.update({'url': surl, 'ts': time.monotonic(), 'state': 'down', 'workerOnline': False})
+                                if is_busy:
+                                    _VC_LIVE_CACHE.update({'url': surl, 'ts': time.monotonic() - max(0.0, _VC_LIVE_TTL - 5.0), 'state': 'busy', 'workerOnline': True})
+                                else:
+                                    _VC_LIVE_CACHE.update({'url': surl, 'ts': time.monotonic(), 'state': 'down', 'workerOnline': False})
                 last_err = e
         raise last_err
 
@@ -583,7 +588,7 @@ class ChainCrypto:
         return self._run('resign', args, kw)
 
 
-def build_runtime(cfg, garlic_client, codec_keys=None, proxy='', notify=None, auth_kind=None):
+def build_runtime(cfg, garlic_client, codec_keys=None, proxy='', notify=None, auth_kind=None, version=''):
     """Construct live backend objects from config.json + current Garlic client.
     Returns dict with:
       cfg          : normalized config dict
@@ -603,9 +608,9 @@ def build_runtime(cfg, garlic_client, codec_keys=None, proxy='', notify=None, au
     vc_keys = None
     vc_crypt = None
     if bcfg.get('vicecustom', {}).get('enabled') and relayworker.load_token():
-        vc_keys = relayworker.RelayWorker(url=bcfg['vicecustom']['keysUrl'])
+        vc_keys = relayworker.RelayWorker(url=bcfg['vicecustom']['keysUrl'], version=version)
         vc_keys.SERVICE = 'Vice Custom Server'
-        vc_crypt = relayworker.RelayCrypto(url=bcfg['vicecustom']['cryptUrl'])
+        vc_crypt = relayworker.RelayCrypto(url=bcfg['vicecustom']['cryptUrl'], version=version)
         vc_crypt.SERVICE = 'Vice Custom Server'
 
     vel = None
@@ -882,6 +887,40 @@ def test_http_provider(url, api_key='', proxy='', timeout=8):
 def test_backend(kind, body, cfg, garlic_client, codec_keys_ok=False):
     """Live connectivity test for POST /api/backend/test."""
     bcfg = read_config(cfg)
+    if kind == 'vicecustom':
+        crypt_url = (body.get('cryptUrl') if isinstance(body, dict) and body.get('cryptUrl') else bcfg['vicecustom']['cryptUrl'])
+        surl = _vc_status_url(crypt_url)
+        if not surl:
+            return {'ok': False, 'status': 0, 'detail': 'Vice Custom relay URL is not configured.', 'latencyMs': 0}
+        t0 = time.monotonic()
+        try:
+            cmd = [_curl_path(), '-q', '-sS', '-m', '6', '--connect-timeout', '4',
+                   '-H', 'Accept: application/json', '-o', '-', '-w', r'\n%{http_code}', surl]
+            r = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, timeout=8,
+                               creationflags=relayworker.NOWIN, env=garlic.curl_env())
+            ms = int((time.monotonic() - t0) * 1000)
+            out, _, code_b = r.stdout.rpartition(b'\n')
+            code = int(code_b.strip()) if code_b.strip().isdigit() else 0
+            if r.returncode != 0 or code != 200:
+                return {'ok': False, 'status': code, 'detail': 'Could not reach Vice Custom Server (HTTP %d)' % code, 'latencyMs': ms}
+            d = json.loads(out[:4096])
+            st = d.get('crypt') if isinstance(d, dict) else None
+            wo = bool(d.get('worker_online')) if isinstance(d, dict) and isinstance(d.get('worker_online'), bool) else (st not in ('down', 'off', None))
+            active = max(0, int(d.get('active', 0))) if isinstance(d, dict) and isinstance(d.get('active'), int) else 0
+            cap = max(1, int(d.get('capacity', 1))) if isinstance(d, dict) and isinstance(d.get('capacity'), int) else 1
+            with _VC_LIVE_LOCK:
+                _VC_LIVE_CACHE.update({'url': surl, 'ts': time.monotonic(), 'state': st, 'workerOnline': wo, 'active': active, 'capacity': cap})
+            if not wo or st in ('down', 'off'):
+                detail = 'Vice Custom Server reached (%d ms), but no PS5 worker is online right now' % ms
+            elif st == 'busy':
+                detail = 'Vice Custom Server online (%d ms) · busy (%d/%d slots)' % (ms, active, cap)
+            else:
+                detail = 'Vice Custom Server online (%d ms) · %s (%d/%d slots)' % (ms, st or 'idle', active, cap)
+            return {'ok': bool(wo and st not in ('down', 'off')), 'status': code, 'detail': detail, 'latencyMs': ms,
+                    'workerOnline': wo, 'liveState': st, 'active': active, 'capacity': cap}
+        except Exception as e:
+            ms = int((time.monotonic() - t0) * 1000)
+            return {'ok': False, 'status': 0, 'detail': 'Could not reach Vice Custom Server (%s)' % type(e).__name__, 'latencyMs': ms}
     if kind == 'garlic':
         raw_key = body.get('apiKey') if isinstance(body, dict) and body.get('apiKey') not in (None, '') else (getattr(garlic_client, 'key', '') or '')
         res = test_http_provider(garlic_client.server, raw_key, getattr(garlic_client, 'proxy', '') or '')
@@ -955,4 +994,4 @@ def test_backend(kind, body, cfg, garlic_client, codec_keys_ok=False):
         except ValueError as e:
             return {'ok': False, 'status': 0, 'detail': str(e), 'latencyMs': 0}
         return test_http_provider(url, raw_key or '', getattr(garlic_client, 'proxy', '') or '')
-    raise ValueError('kind must be garlic, local, or secondary')
+    raise ValueError('kind must be vicecustom, garlic, velocity, local, or secondary')

@@ -603,7 +603,7 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
         <span class="pill pill-live" id="live-pill"><span class="dot ok pulse"></span><span id="live-mode">LIVE · 200ms</span></span>
       </div>
       <div class="actions">
-        <a class="pill pill-dl" href="/worker/vice-worker-ps5.elf" download>↓ PS5 Worker ELF</a>
+        <a class="pill pill-dl" href="/worker/vicesave-ps5.elf" download>↓ ViceSave PS5 ELF</a>
         <form method="post" action="/admin" style="margin:0" onsubmit="return confirm('Clear relay activity and diagnostic logs?')">
           <input type="hidden" name="action" value="clear_logs">
           <button type="submit">Clear logs</button>
@@ -623,7 +623,7 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
       <div class="node-sub" id="vcw-summary">Checking worker heartbeats…</div>
       <div class="hb-track"><div class="hb-fill is-off" id="vcw-ps5-bar"></div></div>
       <div class="cmd-bar">
-        <code id="vcw-cmd">cat vice-worker-ps5.elf | nc -w 2 &lt;PS5_IP&gt; 9021</code>
+        <code id="vcw-cmd">cat vicesave-ps5.elf | nc -w 2 &lt;PS5_IP&gt; 9021</code>
         <button type="button" class="cmd-copy" onclick="navigator.clipboard?.writeText(document.getElementById('vcw-cmd').textContent);this.textContent='Copied!';setTimeout(()=>this.textContent='Copy',1400)">Copy</button>
       </div>
       <div class="tscroll" style="margin-top:12px">

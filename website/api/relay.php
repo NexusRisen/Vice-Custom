@@ -521,6 +521,8 @@ if ($endpoint === 'status') {
         $state = 'down';
     } elseif ($vcSlots['busy']) {
         $state = 'busy';
+    } elseif ($vcSlots['active'] > 0) {
+        $state = 'queued';
     } elseif ($state === 'off' || $state === 'down') {
         $state = 'idle';
     }
@@ -577,38 +579,46 @@ if ($endpoint === 'keys') {
     $clientHex = bin2hex(substr($body, 0, 16));
     $serverHex = bin2hex(substr($body, 16, 16));
 
-    // Primary: dispatch to Vice Custom's own PS5 worker when online; fall back to GarlicSaves pool if offline/failed.
-    if (vc_worker_is_online('ps5')) {
-        $vcJobId = vc_worker_enqueue_job('ps5', 'ppr_derive', [
-            'client_value' => $clientHex,
-            'server_value' => $serverHex,
-        ]);
-        if ($vcJobId !== null) {
-            $vcRes = vc_worker_wait_job($vcJobId, 20.0);
-            if ($vcRes['ok'] && is_file($vcRes['result_path'])) {
-                $r = json_decode((string)@file_get_contents($vcRes['result_path']), true);
-                vc_worker_cleanup_job($vcJobId);
-                if (is_array($r) && isset($r['key1'], $r['key2'], $r['nonce1'], $r['nonce2'])) {
-                    $hex = (string)$r['key1'] . (string)$r['key2'] . (string)$r['nonce1'] . (string)$r['nonce2'];
-                    if (preg_match('/^[0-9a-fA-F]{80}$/', $hex)) {
-                        $rawKey = hex2bin($hex);
-                        if ($rawKey !== false && strlen($rawKey) === 40) {
-                            $VC_RELAY_METRIC['pool'] = trim((string)($vcRes['worker_ip'] ?? '')) ?: trim((string)($vcRes['worker_node'] ?? '')) ?: 'vice-worker';
-                            vc_relay_record_metric(200, 'ok');
-                            vc_relay_clear_buffers();
-                            http_response_code(200);
-                            header('Date: ' . gmdate('D, d M Y H:i:s') . ' GMT');
-                            header('X-VC-Backend: vice-worker');
-                            header('Content-Type: application/octet-stream');
-                            header('Content-Length: 40');
-                            echo $rawKey;
-                            exit;
+    // Primary: dispatch to Vice Custom's own PS5 worker when online and not saturated;
+    // fail fast with 503 busy (or fall through to GarlicSaves pool) instead of stalling 20s behind a save job.
+    if (vc_worker_is_online('ps5', 30)) {
+        $vcKeySlots = vc_worker_slot_usage('ps5', 30);
+        if ($vcKeySlots['busy']) {
+            if (count($cfg['pool']) === 0 || !function_exists('curl_init')) {
+                vc_relay_text(503, 'busy', ['Retry-After' => '5']);
+            }
+        } else {
+            $vcJobId = vc_worker_enqueue_job('ps5', 'ppr_derive', [
+                'client_value' => $clientHex,
+                'server_value' => $serverHex,
+            ]);
+            if ($vcJobId !== null) {
+                $vcRes = vc_worker_wait_job($vcJobId, 14.0);
+                if ($vcRes['ok'] && is_file($vcRes['result_path'])) {
+                    $r = json_decode((string)@file_get_contents($vcRes['result_path']), true);
+                    vc_worker_cleanup_job($vcJobId);
+                    if (is_array($r) && isset($r['key1'], $r['key2'], $r['nonce1'], $r['nonce2'])) {
+                        $hex = (string)$r['key1'] . (string)$r['key2'] . (string)$r['nonce1'] . (string)$r['nonce2'];
+                        if (preg_match('/^[0-9a-fA-F]{80}$/', $hex)) {
+                            $rawKey = hex2bin($hex);
+                            if ($rawKey !== false && strlen($rawKey) === 40) {
+                                $VC_RELAY_METRIC['pool'] = trim((string)($vcRes['worker_ip'] ?? '')) ?: trim((string)($vcRes['worker_node'] ?? '')) ?: 'vice-worker';
+                                vc_relay_record_metric(200, 'ok');
+                                vc_relay_clear_buffers();
+                                http_response_code(200);
+                                header('Date: ' . gmdate('D, d M Y H:i:s') . ' GMT');
+                                header('X-VC-Backend: vice-worker');
+                                header('Content-Type: application/octet-stream');
+                                header('Content-Length: 40');
+                                echo $rawKey;
+                                exit;
+                            }
                         }
                     }
+                } else {
+                    vc_worker_cleanup_job($vcJobId);
+                    vc_relay_log_err('vc_worker_keys_fallback', ['status' => $vcRes['status'], 'err' => $vcRes['error']]);
                 }
-            } else {
-                vc_worker_cleanup_job($vcJobId);
-                vc_relay_log_err('vc_worker_keys_fallback', ['status' => $vcRes['status'], 'err' => $vcRes['error']]);
             }
         }
     }
