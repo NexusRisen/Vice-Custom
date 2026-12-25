@@ -38,6 +38,11 @@ Options -Indexes
     RewriteRule ^ps5-gta-6-save-editor/?$ ps5-gta-6-save-editor.php [L,NC]
     RewriteRule ^xbox-gta-6-save-editor/?$ xbox-gta-6-save-editor.php [L,NC]
 
+    # Community PS5 Worker Hosting page (https://vicecustom.net/host)
+    RewriteCond %{THE_REQUEST} \s/+host\.php[\s?] [NC]
+    RewriteRule ^host\.php$ /host [R=301,L,NC]
+    RewriteRule ^host/?$ host.php [L,QSA,NC]
+
     # Community Showcase clean routes (/showcase, /code/VO-XXXX-XXXX, /creator/VC-XXXX-XXXX)
     RewriteCond %{THE_REQUEST} \s/+showcase\.php[\s?] [NC]
     RewriteRule ^showcase\.php$ /showcase [R=301,L,NC]
