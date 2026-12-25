@@ -303,7 +303,7 @@ function vc_admin_fast_snapshot(): array
         $vcJobs = array_slice($vcJobs, 0, 60);
     }
 
-    $ps5Nodes = vc_worker_online_nodes('ps5', 90);
+    $ps5Nodes = vc_worker_online_nodes('ps5', 30);
     return [
         'server_now' => microtime(true),
         'generated_at' => $nowTs,

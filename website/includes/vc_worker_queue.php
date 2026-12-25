@@ -102,18 +102,22 @@ function vc_worker_touch_heartbeat(string $platform, string $clientIp = '', stri
         $data[$platform] = $now;
         $nodes = isset($data['nodes']) && is_array($data['nodes']) ? $data['nodes'] : [];
         $prev = isset($nodes[$nodeKey]) && is_array($nodes[$nodeKey]) ? $nodes[$nodeKey] : [];
+        $prevLast = (int)($prev['last_seen'] ?? 0);
+        $prevFirst = (int)($prev['first_seen'] ?? 0);
+        // Treat a gap > 60s (or invalid first_seen) as a fresh worker session so uptime & polls reset cleanly.
+        $freshSession = ($prevLast <= 0 || ($now - $prevLast) > 60 || $prevFirst <= 0 || $prevFirst > $now);
         $nodes[$nodeKey] = [
             'id' => $nodeKey,
             'platform' => $platform,
             'ip' => $cleanIp,
             'version' => $ver !== '' ? $ver : (string)($prev['version'] ?? ''),
-            'first_seen' => (int)($prev['first_seen'] ?? $now),
+            'first_seen' => $freshSession ? $now : $prevFirst,
             'last_seen' => $now,
-            'polls' => (int)($prev['polls'] ?? 0) + 1,
+            'polls' => $freshSession ? 1 : ((int)($prev['polls'] ?? 0) + 1),
         ];
-        // Prune nodes silent for >10 minutes
+        // Prune nodes silent for >2 minutes
         foreach ($nodes as $k => $info) {
-            if (!is_array($info) || ($now - (int)($info['last_seen'] ?? 0)) > 600) {
+            if (!is_array($info) || ($now - (int)($info['last_seen'] ?? 0)) > 120) {
                 unset($nodes[$k]);
             }
         }
@@ -153,14 +157,18 @@ function vc_worker_online_nodes(string $platform = 'ps5', int $maxAgeSec = 90): 
         if ($last <= 0 || $age > $maxAgeSec) {
             continue;
         }
+        $first = (int)($info['first_seen'] ?? $last);
+        if ($first <= 0 || $first > $last) {
+            $first = $last;
+        }
         $out[] = [
             'id' => (string)($info['id'] ?? ''),
             'platform' => (string)($info['platform'] ?? 'ps5'),
             'ip' => (string)($info['ip'] ?? 'unknown'),
             'version' => (string)($info['version'] ?? ''),
             'age' => $age,
-            'uptime' => max(0, $now - (int)($info['first_seen'] ?? $last)),
-            'polls' => (int)($info['polls'] ?? 1),
+            'uptime' => max(0, $now - $first),
+            'polls' => max(1, (int)($info['polls'] ?? 1)),
             'last_seen' => $last,
         ];
     }
