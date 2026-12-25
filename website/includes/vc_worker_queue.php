@@ -1,0 +1,396 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * Vice Custom Exclusive Worker Queue (protocol: vice-worker-v1)
+ *
+ * File-backed job queue bridging website/api/relay.php (Vice Custom desktop app)
+ * and website/api/vc_worker.php (PS5/PS4 vice-worker ELF).
+ *
+ * All transient files live under VC_CACHE_DIR/vc_worker_queue (blocked by .htaccess)
+ * and are deleted immediately after job completion or expiry.
+ */
+
+const VC_WORKER_PROTOCOL  = 'vice-worker-v1';
+const VC_WORKER_CLIENT_ID = 'vice-custom-worker';
+const VC_WORKER_SERVER_ID = 'vice-custom-v1';
+const VC_WORKER_QUEUE_DIR = VC_CACHE_DIR . DIRECTORY_SEPARATOR . 'vc_worker_queue';
+const VC_WORKER_HB_FILE   = VC_CACHE_DIR . DIRECTORY_SEPARATOR . 'vc_worker_heartbeats.json';
+const VC_WORKER_LOCK_FILE = VC_CACHE_DIR . DIRECTORY_SEPARATOR . 'vc_worker_queue.lock';
+const VC_WORKER_JOB_TTL   = 600; // auto-prune abandoned jobs after 10 minutes
+const VC_WORKER_MAX_SIZE  = 64 * 1024 * 1024;
+
+function vc_worker_configured_keys(): array
+{
+    $keys = [];
+    if (defined('VC_WORKER_KEYS') && is_array(VC_WORKER_KEYS)) {
+        foreach (VC_WORKER_KEYS as $k) {
+            $s = trim((string)$k);
+            if (strlen($s) >= 16) {
+                $keys[] = $s;
+            }
+        }
+    }
+    if (defined('VC_WORKER_KEY')) {
+        $s = trim((string)VC_WORKER_KEY);
+        if (strlen($s) >= 16) {
+            $keys[] = $s;
+        }
+    }
+    $env = trim((string)(getenv('VC_WORKER_KEY') ?: ''));
+    if (strlen($env) >= 16) {
+        $keys[] = $env;
+    }
+    return array_values(array_unique($keys));
+}
+
+function vc_worker_verify_key(string $candidate): bool
+{
+    $candidate = trim($candidate);
+    if ($candidate === '' || strlen($candidate) < 16) {
+        return false;
+    }
+    foreach (vc_worker_configured_keys() as $valid) {
+        if (hash_equals($valid, $candidate)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function vc_worker_ensure_dirs(): void
+{
+    if (!is_dir(VC_CACHE_DIR)) {
+        @mkdir(VC_CACHE_DIR, 0755, true);
+    }
+    if (!is_dir(VC_WORKER_QUEUE_DIR)) {
+        @mkdir(VC_WORKER_QUEUE_DIR, 0755, true);
+    }
+}
+
+function vc_worker_touch_heartbeat(string $platform): void
+{
+    vc_worker_ensure_dirs();
+    $platform = ($platform === 'ps4') ? 'ps4' : 'ps5';
+    $fp = @fopen(VC_WORKER_HB_FILE, 'c+');
+    if (!$fp) {
+        return;
+    }
+    if (@flock($fp, LOCK_EX)) {
+        $raw = stream_get_contents($fp);
+        $data = is_string($raw) && $raw !== '' ? json_decode($raw, true) : null;
+        if (!is_array($data)) {
+            $data = [];
+        }
+        $data[$platform] = time();
+        ftruncate($fp, 0);
+        rewind($fp);
+        fwrite($fp, json_encode($data, JSON_UNESCAPED_SLASHES));
+        @flock($fp, LOCK_UN);
+    }
+    @fclose($fp);
+}
+
+function vc_worker_is_online(string $platform = 'ps5', int $maxAgeSec = 90): bool
+{
+    if (!is_file(VC_WORKER_HB_FILE)) {
+        return false;
+    }
+    $raw = @file_get_contents(VC_WORKER_HB_FILE);
+    if (!is_string($raw) || $raw === '') {
+        return false;
+    }
+    $data = json_decode($raw, true);
+    if (!is_array($data)) {
+        return false;
+    }
+    $ts = (int)($data[$platform] ?? 0);
+    return ($ts > 0 && (time() - $ts) <= $maxAgeSec);
+}
+
+function vc_worker_job_dir(string $jobId): ?string
+{
+    if (!preg_match('/^[a-f0-9]{16,40}$/', $jobId)) {
+        return null;
+    }
+    return VC_WORKER_QUEUE_DIR . DIRECTORY_SEPARATOR . $jobId;
+}
+
+function vc_worker_rmdir_recursive(string $dir): void
+{
+    if (!is_dir($dir)) {
+        return;
+    }
+    $items = @scandir($dir);
+    if (!is_array($items)) {
+        return;
+    }
+    foreach ($items as $item) {
+        if ($item === '.' || $item === '..') {
+            continue;
+        }
+        $p = $dir . DIRECTORY_SEPARATOR . $item;
+        if (is_dir($p) && !is_link($p)) {
+            vc_worker_rmdir_recursive($p);
+        } else {
+            @unlink($p);
+        }
+    }
+    @rmdir($dir);
+}
+
+function vc_worker_prune_expired(): void
+{
+    if (!is_dir(VC_WORKER_QUEUE_DIR)) {
+        return;
+    }
+    $now = time();
+    $dirs = @scandir(VC_WORKER_QUEUE_DIR);
+    if (!is_array($dirs)) {
+        return;
+    }
+    foreach ($dirs as $d) {
+        if ($d === '.' || $d === '..') {
+            continue;
+        }
+        $p = VC_WORKER_QUEUE_DIR . DIRECTORY_SEPARATOR . $d;
+        if (!is_dir($p)) {
+            continue;
+        }
+        $mt = @filemtime($p);
+        if ($mt !== false && ($now - $mt) > VC_WORKER_JOB_TTL) {
+            vc_worker_rmdir_recursive($p);
+        }
+    }
+}
+
+function vc_worker_pack_stored_zip(string $srcPath, string $entryName, string $destZip): bool
+{
+    if (!class_exists('ZipArchive') || !is_file($srcPath)) {
+        return false;
+    }
+    $zip = new ZipArchive();
+    if ($zip->open($destZip, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
+        return false;
+    }
+    $ok = $zip->addFile($srcPath, $entryName);
+    if ($ok) {
+        $zip->setCompressionName($entryName, ZipArchive::CM_STORE);
+    }
+    $zip->close();
+    return $ok && is_file($destZip);
+}
+
+function vc_worker_repack_stored_zip(string $srcZip, string $destZip): bool
+{
+    if (!class_exists('ZipArchive') || !is_file($srcZip)) {
+        return false;
+    }
+    $zin = new ZipArchive();
+    if ($zin->open($srcZip) !== true) {
+        return false;
+    }
+    $zout = new ZipArchive();
+    if ($zout->open($destZip, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
+        $zin->close();
+        return false;
+    }
+    for ($i = 0; $i < $zin->numFiles; $i++) {
+        $stat = $zin->statIndex($i);
+        if (!is_array($stat)) {
+            continue;
+        }
+        $name = (string)($stat['name'] ?? '');
+        if ($name === '' || str_contains($name, '..') || str_starts_with($name, '/')) {
+            continue;
+        }
+        if (str_ends_with($name, '/')) {
+            $zout->addEmptyDir($name);
+        } else {
+            $data = $zin->getFromIndex($i);
+            if ($data === false) {
+                $zin->close();
+                $zout->close();
+                @unlink($destZip);
+                return false;
+            }
+            $zout->addFromString($name, $data);
+            $zout->setCompressionName($name, ZipArchive::CM_STORE);
+        }
+    }
+    $zin->close();
+    $zout->close();
+    return is_file($destZip);
+}
+
+function vc_worker_enqueue_job(string $platform, string $operation, array $params, ?string $inputZipPath = null): ?string
+{
+    vc_worker_ensure_dirs();
+    vc_worker_prune_expired();
+
+    $jobId = bin2hex(random_bytes(12));
+    $dir = vc_worker_job_dir($jobId);
+    if ($dir === null || !@mkdir($dir, 0755, true)) {
+        return null;
+    }
+
+    if ($inputZipPath !== null) {
+        $destInput = $dir . DIRECTORY_SEPARATOR . 'input.zip';
+        if (!@copy($inputZipPath, $destInput)) {
+            vc_worker_rmdir_recursive($dir);
+            return null;
+        }
+    }
+
+    $meta = [
+        'id' => $jobId,
+        'platform' => ($platform === 'ps4') ? 'ps4' : 'ps5',
+        'operation' => $operation,
+        'params' => $params,
+        'status' => 'queued',
+        'error' => '',
+        'created_at' => time(),
+        'updated_at' => time(),
+    ];
+    $metaPath = $dir . DIRECTORY_SEPARATOR . 'meta.json';
+    if (@file_put_contents($metaPath, json_encode($meta, JSON_UNESCAPED_SLASHES), LOCK_EX) === false) {
+        vc_worker_rmdir_recursive($dir);
+        return null;
+    }
+    return $jobId;
+}
+
+function vc_worker_claim_next(string $platform): ?array
+{
+    vc_worker_ensure_dirs();
+    $platform = ($platform === 'ps4') ? 'ps4' : 'ps5';
+
+    $lockFp = @fopen(VC_WORKER_LOCK_FILE, 'c+');
+    if (!$lockFp) {
+        return null;
+    }
+    $claimed = null;
+    if (@flock($lockFp, LOCK_EX)) {
+        $entries = @scandir(VC_WORKER_QUEUE_DIR);
+        $candidates = [];
+        if (is_array($entries)) {
+            foreach ($entries as $d) {
+                if ($d === '.' || $d === '..') {
+                    continue;
+                }
+                $metaPath = VC_WORKER_QUEUE_DIR . DIRECTORY_SEPARATOR . $d . DIRECTORY_SEPARATOR . 'meta.json';
+                if (!is_file($metaPath)) {
+                    continue;
+                }
+                $raw = @file_get_contents($metaPath);
+                $meta = is_string($raw) ? json_decode($raw, true) : null;
+                if (!is_array($meta)) {
+                    continue;
+                }
+                if (($meta['status'] ?? '') !== 'queued') {
+                    continue;
+                }
+                if (($meta['platform'] ?? 'ps5') !== $platform) {
+                    continue;
+                }
+                $candidates[] = ['path' => $metaPath, 'meta' => $meta];
+            }
+        }
+        usort($candidates, static fn(array $a, array $b): int => ((int)($a['meta']['created_at'] ?? 0)) <=> ((int)($b['meta']['created_at'] ?? 0)));
+
+        if (count($candidates) > 0) {
+            $pick = $candidates[0];
+            $meta = $pick['meta'];
+            $meta['status'] = 'claimed';
+            $meta['updated_at'] = time();
+            @file_put_contents($pick['path'], json_encode($meta, JSON_UNESCAPED_SLASHES), LOCK_EX);
+            $claimed = [
+                'id' => (string)$meta['id'],
+                'operation' => (string)$meta['operation'],
+                'params' => is_array($meta['params'] ?? null) ? $meta['params'] : new stdClass(),
+            ];
+        }
+        @flock($lockFp, LOCK_UN);
+    }
+    @fclose($lockFp);
+    return $claimed;
+}
+
+function vc_worker_update_status(string $jobId, string $status, string $error = ''): bool
+{
+    $dir = vc_worker_job_dir($jobId);
+    if ($dir === null) {
+        return false;
+    }
+    $metaPath = $dir . DIRECTORY_SEPARATOR . 'meta.json';
+    if (!is_file($metaPath)) {
+        return false;
+    }
+    $fp = @fopen($metaPath, 'c+');
+    if (!$fp) {
+        return false;
+    }
+    $ok = false;
+    if (@flock($fp, LOCK_EX)) {
+        $raw = stream_get_contents($fp);
+        $meta = is_string($raw) ? json_decode($raw, true) : null;
+        if (is_array($meta)) {
+            $meta['status'] = $status;
+            if ($error !== '') {
+                $meta['error'] = substr($error, 0, 500);
+            }
+            $meta['updated_at'] = time();
+            ftruncate($fp, 0);
+            rewind($fp);
+            fwrite($fp, json_encode($meta, JSON_UNESCAPED_SLASHES));
+            $ok = true;
+        }
+        @flock($fp, LOCK_UN);
+    }
+    @fclose($fp);
+    return $ok;
+}
+
+function vc_worker_wait_job(string $jobId, float $timeoutSec): array
+{
+    $dir = vc_worker_job_dir($jobId);
+    if ($dir === null) {
+        return ['ok' => false, 'status' => 'failed', 'error' => 'invalid_job_id', 'result_path' => ''];
+    }
+    $metaPath = $dir . DIRECTORY_SEPARATOR . 'meta.json';
+    $resultPath = $dir . DIRECTORY_SEPARATOR . 'result.bin';
+    $deadline = microtime(true) + $timeoutSec;
+
+    while (microtime(true) < $deadline) {
+        if (connection_aborted()) {
+            return ['ok' => false, 'status' => 'aborted', 'error' => 'client_aborted', 'result_path' => ''];
+        }
+        clearstatcache(true, $metaPath);
+        $raw = @file_get_contents($metaPath);
+        $meta = is_string($raw) ? json_decode($raw, true) : null;
+        if (is_array($meta)) {
+            $st = strtolower((string)($meta['status'] ?? ''));
+            if ($st === 'done') {
+                clearstatcache(true, $resultPath);
+                if (is_file($resultPath) && filesize($resultPath) > 0) {
+                    return ['ok' => true, 'status' => 'done', 'error' => '', 'result_path' => $resultPath];
+                }
+                return ['ok' => false, 'status' => 'failed', 'error' => 'missing_result', 'result_path' => ''];
+            }
+            if ($st === 'failed') {
+                return ['ok' => false, 'status' => 'failed', 'error' => (string)($meta['error'] ?? 'worker_failed'), 'result_path' => ''];
+            }
+        }
+        usleep(250000);
+    }
+
+    return ['ok' => false, 'status' => 'timeout', 'error' => 'worker_timeout', 'result_path' => ''];
+}
+
+function vc_worker_cleanup_job(string $jobId): void
+{
+    $dir = vc_worker_job_dir($jobId);
+    if ($dir !== null) {
+        vc_worker_rmdir_recursive($dir);
+    }
+}

@@ -23,10 +23,11 @@ import uuid
 
 import garlic
 import localworker
+import relayworker
 import velocity
 
 SETTING = 'backends'
-MODES = ('garlic', 'velocity', 'local', 'secondary')
+MODES = ('vicecustom', 'garlic', 'velocity', 'local', 'secondary')
 NOWIN = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 
 
@@ -107,8 +108,19 @@ def read_config(cfg):
     legacy_w = cfg.get('worker') if isinstance(cfg.get('worker'), dict) else {}
 
     primary = raw.get('primary')
+    has_vc_token = bool(relayworker.load_token())
+    rvc = raw.get('vicecustom') if isinstance(raw.get('vicecustom'), dict) else {}
+    vc_enabled = bool(rvc.get('enabled', has_vc_token)) and has_vc_token
+    try:
+        vc_keys_url = valid_server_url(rvc.get('keysUrl') or relayworker.RELAY_URL) or relayworker.RELAY_URL
+    except ValueError:
+        vc_keys_url = relayworker.RELAY_URL
+    try:
+        vc_crypt_url = valid_server_url(rvc.get('cryptUrl') or relayworker.CRYPT_URL) or relayworker.CRYPT_URL
+    except ValueError:
+        vc_crypt_url = relayworker.CRYPT_URL
     if primary not in MODES:
-        primary = 'garlic'
+        primary = 'vicecustom' if vc_enabled else 'garlic'
 
     rloc = raw.get('local') if isinstance(raw.get('local'), dict) else {}
     if not rloc and legacy_w.get('host'):
@@ -154,6 +166,11 @@ def read_config(cfg):
 
     return {
         'primary': primary,
+        'vicecustom': {
+            'enabled': vc_enabled,
+            'keysUrl': vc_keys_url,
+            'cryptUrl': vc_crypt_url,
+        },
         'velocity': {
             'enabled': vel_enabled,
             'url': vel_url,
@@ -180,6 +197,7 @@ def merge_settings(cur, patch):
         raise ValueError('settings must be an object')
     out = {
         'primary': cur['primary'],
+        'vicecustom': dict(cur.get('vicecustom') or {'enabled': False, 'keysUrl': relayworker.RELAY_URL, 'cryptUrl': relayworker.CRYPT_URL}),
         'velocity': dict(cur.get('velocity') or {'enabled': True, 'url': velocity.DEFAULT_BASE_URL}),
         'local': dict(cur['local']),
         'secondary': dict(cur['secondary']),
@@ -187,8 +205,23 @@ def merge_settings(cur, patch):
     if 'primary' in patch:
         p = patch['primary']
         if p not in MODES:
-            raise ValueError('primary must be garlic, velocity, local, or secondary')
+            raise ValueError('primary must be vicecustom, garlic, velocity, local, or secondary')
         out['primary'] = p
+
+    if 'vicecustom' in patch:
+        vc = patch['vicecustom']
+        if not isinstance(vc, dict):
+            raise ValueError('vicecustom must be an object')
+        if 'enabled' in vc:
+            if not isinstance(vc['enabled'], bool):
+                raise ValueError('vicecustom.enabled must be true or false')
+            out['vicecustom']['enabled'] = vc['enabled'] and bool(relayworker.load_token())
+        if 'keysUrl' in vc:
+            u = str(vc['keysUrl'] or '').strip()
+            out['vicecustom']['keysUrl'] = valid_server_url(u) if u else relayworker.RELAY_URL
+        if 'cryptUrl' in vc:
+            u = str(vc['cryptUrl'] or '').strip()
+            out['vicecustom']['cryptUrl'] = valid_server_url(u) if u else relayworker.CRYPT_URL
 
     if 'velocity' in patch:
         vel = patch['velocity']
@@ -245,7 +278,9 @@ def merge_settings(cur, patch):
         if out['secondary']['enabled'] and not out['secondary']['url']:
             raise ValueError('Enter a Secondary Backup Server URL before enabling it')
 
-    # Keep primary coherent: if user picked velocity/local/secondary as primary while disabled, auto-validate
+    # Keep primary coherent: if user picked vicecustom/velocity/local/secondary as primary while disabled, auto-validate
+    if out['primary'] == 'vicecustom' and not out['vicecustom']['enabled']:
+        raise ValueError('Enable Vice Custom Server (with relay token) before selecting it as Primary')
     if out['primary'] == 'velocity' and not out['velocity']['enabled']:
         raise ValueError('Enable Velocity before selecting it as Primary')
     if out['primary'] == 'local' and not (out['local']['enabled'] and out['local']['host']):
@@ -519,6 +554,14 @@ def build_runtime(cfg, garlic_client, codec_keys=None, proxy='', notify=None, au
     bcfg = read_config(cfg)
     has_codec = codec_keys is not None
 
+    vc_keys = None
+    vc_crypt = None
+    if bcfg.get('vicecustom', {}).get('enabled') and relayworker.load_token():
+        vc_keys = relayworker.RelayWorker(url=bcfg['vicecustom']['keysUrl'])
+        vc_keys.SERVICE = 'Vice Custom Server'
+        vc_crypt = relayworker.RelayCrypto(url=bcfg['vicecustom']['cryptUrl'])
+        vc_crypt.SERVICE = 'Vice Custom Server'
+
     vel = None
     if bcfg['velocity']['enabled']:
         vel = velocity.VelocityCrypt(bcfg['velocity']['url'])
@@ -546,7 +589,20 @@ def build_runtime(cfg, garlic_client, codec_keys=None, proxy='', notify=None, au
     chain_info = []
 
     for bid in order:
-        if bid == 'garlic':
+        if bid == 'vicecustom' and vc_crypt is not None and vc_keys is not None:
+            lbl = 'Vice Custom Server'
+            crypto_entries.append(('vicecustom', lbl, vc_crypt))
+            key_entries.append(('vicecustom', lbl, vc_keys))
+            chain_info.append({
+                'id': 'vicecustom',
+                'label': lbl,
+                'role': 'primary' if bid == bcfg['primary'] else 'fallback',
+                'crypto': True,
+                'keys': True,
+                'ready': True,
+                'detail': 'Vice Custom worker primary (GarlicSaves automatic backup)',
+            })
+        elif bid == 'garlic':
             has_key = bool(getattr(garlic_client, 'key', None))
             g_label = 'GarlicSaves (Priority Donor Key)' if (has_key and auth_kind == 'apikey') else 'GarlicSaves (Free Account)' if has_key else 'GarlicSaves (your account)'
             g_detail = 'Priority Donor API key active' if (has_key and auth_kind == 'apikey') else 'Free OAuth account signed in' if has_key else 'Not signed in'
@@ -638,6 +694,11 @@ def public_state(runtime, signin=None):
         'cryptoReady': runtime['crypto_ready'],
         'keysReady': runtime['keys_ready'],
         'chain': runtime['chain'],
+        'vicecustom': {
+            'enabled': bcfg['vicecustom']['enabled'],
+            'keysUrl': bcfg['vicecustom']['keysUrl'],
+            'cryptUrl': bcfg['vicecustom']['cryptUrl'],
+        },
         'velocity': {
             'enabled': bcfg['velocity']['enabled'],
             'url': bcfg['velocity']['url'],

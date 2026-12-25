@@ -17,6 +17,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../includes/config.php';
 require_once __DIR__ . '/../includes/community.php';
 require_once __DIR__ . '/../includes/relay_live.php';
+require_once __DIR__ . '/../includes/vc_worker_queue.php';
 
 @ini_set('display_errors', '0');
 @ini_set('html_errors', '0');
@@ -180,8 +181,10 @@ function vc_relay_config(): array
         }
     }
     $maxConc = vc_relay_live_max_concurrent();
+    $hasVcWorker = count(vc_worker_configured_keys()) > 0;
     return [
-        'enabled' => ($enabled && count($pool) > 0 && count($tokens) > 0 && function_exists('curl_init')),
+        'enabled' => ($enabled && ($hasVcWorker || count($pool) > 0) && count($tokens) > 0),
+        'has_vc_worker' => $hasVcWorker,
         'pool' => $pool,
         'tokens' => $tokens,
         'max_concurrent' => $maxConc,
@@ -504,12 +507,18 @@ if ($endpoint === 'status') {
         vc_relay_json(200, ['crypt' => 'off', 'active' => 0, 'active_saves' => 0, 'active_keys' => 0, 'capacity' => $cfg['max_concurrent'], 'service' => 'Vice Custom relay', 'ts' => time()]);
     }
     $live = vc_relay_live_snapshot();
+    $vcWorkerOnline = vc_worker_is_online('ps5');
+    $state = $live['state'];
+    if ($vcWorkerOnline && ($state === 'off' || $state === 'down')) {
+        $state = 'idle';
+    }
     vc_relay_json(200, [
-        'crypt' => $live['state'],
+        'crypt' => $state,
         'active' => $live['active'],
         'active_saves' => $live['active_saves'],
         'active_keys' => $live['active_keys'],
         'capacity' => $live['capacity'],
+        'worker_online' => $vcWorkerOnline,
         'service' => 'Vice Custom relay',
         'ts' => $live['ts'],
     ]);
@@ -522,6 +531,9 @@ if ($endpoint === 'keys') {
     }
     if (!$cfg['enabled']) {
         vc_relay_text(503, 'off');
+    }
+    if (vc_relay_header('X-VC-Client') !== 'vice-custom' || vc_relay_header('X-VC-Protocol') !== VC_WORKER_PROTOCOL) {
+        vc_relay_text(403, 'vice_custom_required');
     }
 
     $when = vc_relay_header('X-SG-Time');
@@ -548,6 +560,49 @@ if ($endpoint === 'keys') {
     }
 
     @set_time_limit(55);
+    $clientHex = bin2hex(substr($body, 0, 16));
+    $serverHex = bin2hex(substr($body, 16, 16));
+
+    // Primary: dispatch to Vice Custom's own PS5 worker when online; fall back to GarlicSaves pool if offline/failed.
+    if (vc_worker_is_online('ps5')) {
+        $vcJobId = vc_worker_enqueue_job('ps5', 'ppr_derive', [
+            'client_value' => $clientHex,
+            'server_value' => $serverHex,
+        ]);
+        if ($vcJobId !== null) {
+            $vcRes = vc_worker_wait_job($vcJobId, 20.0);
+            if ($vcRes['ok'] && is_file($vcRes['result_path'])) {
+                $r = json_decode((string)@file_get_contents($vcRes['result_path']), true);
+                vc_worker_cleanup_job($vcJobId);
+                if (is_array($r) && isset($r['key1'], $r['key2'], $r['nonce1'], $r['nonce2'])) {
+                    $hex = (string)$r['key1'] . (string)$r['key2'] . (string)$r['nonce1'] . (string)$r['nonce2'];
+                    if (preg_match('/^[0-9a-fA-F]{80}$/', $hex)) {
+                        $rawKey = hex2bin($hex);
+                        if ($rawKey !== false && strlen($rawKey) === 40) {
+                            $VC_RELAY_METRIC['pool'] = 'vice-worker';
+                            vc_relay_record_metric(200, 'ok');
+                            vc_relay_clear_buffers();
+                            http_response_code(200);
+                            header('Date: ' . gmdate('D, d M Y H:i:s') . ' GMT');
+                            header('X-VC-Backend: vice-worker');
+                            header('Content-Type: application/octet-stream');
+                            header('Content-Length: 40');
+                            echo $rawKey;
+                            exit;
+                        }
+                    }
+                }
+            } else {
+                vc_worker_cleanup_job($vcJobId);
+                vc_relay_log_err('vc_worker_keys_fallback', ['status' => $vcRes['status'], 'err' => $vcRes['error']]);
+            }
+        }
+    }
+
+    if (count($cfg['pool']) === 0 || !function_exists('curl_init')) {
+        vc_relay_text(503, 'unavailable');
+    }
+
     $poolOrder = $cfg['pool'];
     if (count($poolOrder) > 1) {
         $startIdx = random_int(0, count($poolOrder) - 1);
@@ -559,8 +614,6 @@ if ($endpoint === 'keys') {
     register_shutdown_function(static function () use (&$inflight): void {
         vc_relay_inflight_end($inflight);
     });
-    $clientHex = bin2hex(substr($body, 0, 16));
-    $serverHex = bin2hex(substr($body, 16, 16));
 
     // GarlicSaves frequently executes ppr_derive synchronously inside POST /api/v1/jobs (returning 201 status=done),
     // which can take 1-25s under load. Give the single POST up to 30s; if another pooled key exists and the first
@@ -673,6 +726,9 @@ if ($endpoint === 'crypt') {
     if (!$cfg['enabled']) {
         vc_relay_text(503, 'off');
     }
+    if (vc_relay_header('X-VC-Client') !== 'vice-custom' || vc_relay_header('X-VC-Protocol') !== VC_WORKER_PROTOCOL) {
+        vc_relay_text(403, 'vice_custom_required');
+    }
     if (!class_exists('CURLFile') || !class_exists('ZipArchive')) {
         vc_relay_text(503, 'unavailable');
     }
@@ -783,6 +839,120 @@ if ($endpoint === 'crypt') {
     $rl = vc_relay_rate_limit('crypt', 20, 300);
     if (!$rl['ok']) {
         vc_relay_text(429, 'rate_limited', ['Retry-After' => (string)min(60, max(5, $rl['retry_after']))]);
+    }
+
+    // Primary: dispatch save job to Vice Custom's own PS5 worker when online; fall back to GarlicSaves backup pool if offline/failed.
+    if (vc_worker_is_online('ps5')) {
+        $vcInZip = VC_RELAY_TMP_DIR . DIRECTORY_SEPARATOR . 'vc_in_' . $reqId . '.zip';
+        $tmpFiles[] = $vcInZip;
+        $packed = false;
+        $vcParams = [];
+        if ($op === 'decrypt') {
+            $packed = vc_worker_pack_stored_zip($inPath, $name, $vcInZip);
+            $vcParams = ['include_sce_sys' => true];
+        } elseif ($op === 'encrypt') {
+            $packed = vc_worker_repack_stored_zip($inPath, $vcInZip);
+            $vcParams = ['account_id' => $account];
+        } else {
+            $packed = vc_worker_pack_stored_zip($inPath, $name, $vcInZip);
+            $vcParams = ['account_id' => $account];
+        }
+        if ($packed) {
+            $vcJobId = vc_worker_enqueue_job('ps5', $op, $vcParams, $vcInZip);
+            @unlink($vcInZip);
+            if ($vcJobId !== null) {
+                $vcRes = vc_worker_wait_job($vcJobId, 78.0);
+                if ($vcRes['ok'] && is_file($vcRes['result_path'])) {
+                    $resZipPath = VC_RELAY_TMP_DIR . DIRECTORY_SEPARATOR . 'res_' . $reqId . '.zip';
+                    $tmpFiles[] = $resZipPath;
+                    $copied = @copy($vcRes['result_path'], $resZipPath);
+                    vc_worker_cleanup_job($vcJobId);
+                    if ($copied && is_file($resZipPath)) {
+                        $VC_RELAY_METRIC['pool'] = 'vice-worker';
+                        if ($op === 'decrypt') {
+                            $dlSize = (int)filesize($resZipPath);
+                            $fh = @fopen($resZipPath, 'rb');
+                            $magic = $fh ? fread($fh, 2) : '';
+                            if ($fh) @fclose($fh);
+                            if ($magic === 'PK' && $dlSize >= 22) {
+                                @unlink($inPath);
+                                vc_relay_record_metric(200, 'ok');
+                                vc_relay_clear_buffers();
+                                http_response_code(200);
+                                header('Date: ' . gmdate('D, d M Y H:i:s') . ' GMT');
+                                header('X-VC-Backend: vice-worker');
+                                header('Content-Type: application/zip');
+                                header('Content-Length: ' . $dlSize);
+                                readfile($resZipPath);
+                                exit;
+                            }
+                        } else {
+                            $zip = new ZipArchive();
+                            if ($zip->open($resZipPath) === true) {
+                                $entryIndex = null;
+                                $fileCount = 0;
+                                for ($i = 0; $i < $zip->numFiles; $i++) {
+                                    $stInfo = $zip->statIndex($i);
+                                    $en = is_array($stInfo) ? (string)($stInfo['name'] ?? '') : '';
+                                    if ($en !== '' && !str_ends_with($en, '/')) {
+                                        $fileCount++;
+                                        $entryIndex = $i;
+                                    }
+                                }
+                                if ($fileCount === 1 && $entryIndex !== null) {
+                                    $outBinPath = VC_RELAY_TMP_DIR . DIRECTORY_SEPARATOR . 'out_' . $reqId . '.bin';
+                                    $tmpFiles[] = $outBinPath;
+                                    $zStream = $zip->getStream($zip->getNameIndex($entryIndex));
+                                    $outDst = @fopen($outBinPath, 'wb');
+                                    $outBytes = 0;
+                                    if ($zStream && $outDst) {
+                                        while (!feof($zStream)) {
+                                            $chunk = fread($zStream, 262144);
+                                            if ($chunk === false) break;
+                                            $len = strlen($chunk);
+                                            if ($len > 0) {
+                                                $outBytes += $len;
+                                                fwrite($outDst, $chunk);
+                                            }
+                                        }
+                                    }
+                                    if (is_resource($zStream)) @fclose($zStream);
+                                    if (is_resource($outDst)) @fclose($outDst);
+                                    $zip->close();
+                                    @unlink($resZipPath);
+                                    if ($outBytes >= 0x1000) {
+                                        $fh = @fopen($outBinPath, 'rb');
+                                        $head = $fh ? fread($fh, 2) : '';
+                                        if ($fh) @fclose($fh);
+                                        if ($head !== 'PK') {
+                                            @unlink($inPath);
+                                            vc_relay_record_metric(200, 'ok');
+                                            vc_relay_clear_buffers();
+                                            http_response_code(200);
+                                            header('Date: ' . gmdate('D, d M Y H:i:s') . ' GMT');
+                                            header('X-VC-Backend: vice-worker');
+                                            header('Content-Type: application/octet-stream');
+                                            header('Content-Length: ' . $outBytes);
+                                            readfile($outBinPath);
+                                            exit;
+                                        }
+                                    }
+                                } else {
+                                    $zip->close();
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    vc_worker_cleanup_job($vcJobId);
+                    vc_relay_log_err('vc_worker_crypt_fallback', ['op' => $op, 'status' => $vcRes['status'], 'err' => $vcRes['error']]);
+                }
+            }
+        }
+    }
+
+    if (count($cfg['pool']) === 0 || !function_exists('curl_init')) {
+        vc_relay_text(503, 'unavailable');
     }
 
     $slotFp = vc_relay_acquire_pool_slot($cfg['pool']);

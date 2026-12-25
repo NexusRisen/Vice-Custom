@@ -27,6 +27,8 @@ import garlic
 RELAY_URL = os.environ.get('SAVEGARAGE_RELAY_URL') or 'https://vicecustom.net/relay/keys'
 RELAY_TOKEN_ENV = 'SAVEGARAGE_RELAY_TOKEN'
 VC_RELAY_TOKEN_ENV = 'VC_RELAY_TOKEN'
+VC_CLIENT_ID = 'vice-custom'
+VC_PROTOCOL = 'vice-worker-v1'
 TOKEN_RE = __import__('re').compile(r'[0-9a-f]{64}\Z')          # a token is 32 bytes as 64 hex chars
 TIME_WINDOW = 90                                               # seconds a signed request stays valid, server-side
 NOWIN = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
@@ -88,6 +90,7 @@ class RelayWorker:
         # the request bytes go to curl on stdin (--data-binary @-), never on the command line
         cmd = [self.curl, '-q', '-sS', '-m', str(timeout), '--connect-timeout', str(self.CONNECT_TIMEOUT),
                '-X', 'POST', '-H', 'Content-Type: application/octet-stream',
+               '-H', 'X-VC-Client: ' + VC_CLIENT_ID, '-H', 'X-VC-Protocol: ' + VC_PROTOCOL,
                '-H', 'X-SG-Time: %d' % when, '-H', 'X-SG-Auth: ' + sign(self.token, body, when),
                '-H', 'X-SG-Ver: ' + (self.version or '')[:16], '--data-binary', '@-',
                '-D', '-', '-o', '-', '-w', r'\n%{http_code}', self.url]
@@ -427,7 +430,9 @@ class RelayCrypto:
         """One signed POST. Returns (status, headers with lower-case names, body of a non-200, at most 64 bytes)."""
         when = int(time.time())
         auth = hmac.new(bytes.fromhex(self.token), crypt_message(op, name, account, when, digest), hashlib.sha256).hexdigest()
-        conf = ['header = "Content-Type: %s"' % ctype, 'header = "Expect:"', 'header = "X-SG-Op: %s"' % op,
+        conf = ['header = "Content-Type: %s"' % ctype, 'header = "Expect:"',
+                'header = "X-VC-Client: %s"' % VC_CLIENT_ID, 'header = "X-VC-Protocol: %s"' % VC_PROTOCOL,
+                'header = "X-SG-Op: %s"' % op,
                 'header = "X-SG-Time: %d"' % when, 'header = "X-SG-Auth: %s"' % auth,
                 'header = "X-SG-Ver: %s"' % ''.join(c for c in (self.version or '')[:16] if c.isalnum() or c in '.-')]
         if name:

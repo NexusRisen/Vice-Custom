@@ -323,11 +323,12 @@ def rebuild_backends():
 
 
 def _alt_crypto_ready():
-    """Whether a non-GarlicSaves crypto backend (Local PS5 with codec keys, or Secondary Backup Provider) is enabled."""
+    """Whether a non-GarlicSaves crypto backend (Vice Custom Server, Local PS5 with codec keys, or Secondary Backup Provider) is enabled."""
     rt = BACKENDS_RT
     if not rt:
         return False
-    return bool((rt['local_worker'] is not None and rt['has_codec_keys']) or rt['secondary'] is not None)
+    vc_ready = any(c['id'] == 'vicecustom' and c['ready'] for c in rt.get('chain', []))
+    return bool(vc_ready or (rt['local_worker'] is not None and rt['has_codec_keys']) or rt['secondary'] is not None)
 
 
 def has_crypto_backend():

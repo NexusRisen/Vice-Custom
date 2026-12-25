@@ -11,6 +11,8 @@ Options -Indexes
     RewriteCond %{HTTP_HOST} ^vicecustom\.net$ [NC]
     RewriteCond %{HTTPS} !=on
     RewriteCond %{HTTP:X-Forwarded-Proto} !https [NC]
+    # Allow plain HTTP/1.0 PS5/PS4 vice-worker polling without 301 redirect
+    RewriteCond %{REQUEST_URI} !^/api/vc-worker/ [NC]
     RewriteRule ^(.*)$ https://vicecustom.net/$1 [R=301,L]
 
     # Force clean root URL instead of /index.php or legacy /index.html
@@ -47,6 +49,9 @@ Options -Indexes
 
     # Vice Custom Priority Relay endpoints (/relay/status, /relay/keys, /relay/crypt)
     RewriteRule ^relay/(status|keys|crypt)/?$ api/relay.php?endpoint=$1 [L,QSA,NC,E=noabort:1,E=noconntimeout:1]
+
+    # Vice Custom Exclusive Worker HTTP API (/api/vc-worker/*)
+    RewriteRule ^api/vc-worker/(.+)$ api/vc_worker.php?route=$1 [L,QSA,NC,E=noabort:1,E=noconntimeout:1]
 
     # Block direct browsing of internal PHP libraries & cache
     RewriteRule ^(includes|cache)/ - [F,L]
