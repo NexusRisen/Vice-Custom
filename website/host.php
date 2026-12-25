@@ -57,16 +57,34 @@ vc_render_head([
       <div class="vc-card" style="padding:24px;">
         <div class="vc-kicker" style="margin-bottom:6px;">Step 1 &amp; 2 · 60-Second Setup</div>
         <h2 style="font-family:'Archivo',sans-serif;font-size:1.45rem;margin:0 0 12px;">Send the ELF to your jailbroken PS5</h2>
-        <ol style="margin:0 0 16px;padding-left:20px;display:grid;gap:10px;color:var(--vc-muted,#b8c4e0);">
+        <ol style="margin:0 0 14px;padding-left:20px;display:grid;gap:10px;color:var(--vc-muted,#b8c4e0);">
           <li>Make sure your jailbroken PS5 is running <strong>elfldr</strong> on port <code>9021</code> (included with Y2JB / etaHEN).</li>
-          <li>Download <a href="/worker/vice-worker-ps5.elf" download style="color:#67e8f9;">vice-worker-ps5.elf</a> and send it from your PC (replace <code>&lt;PS5_IP&gt;</code> with your console's IP):</li>
+          <li>Download <a href="/worker/vice-worker-ps5.elf" download style="color:#67e8f9;">vice-worker-ps5.elf</a> (no need to edit the file itself).</li>
+          <li>Type your PS5's local IP below (from <em>Settings → Network → View Connection Status</em>) and run the command from your PC to send the file to your PS5:</li>
         </ol>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:rgba(6,9,18,0.82);border:1px solid rgba(255,255,255,0.12);border-radius:12px;padding:10px 14px;margin-bottom:14px;">
-          <code id="vc-host-cmd" style="font-family:ui-monospace,Consolas,monospace;font-size:13px;color:#a5f3fc;overflow-x:auto;white-space:nowrap;">cat vice-worker-ps5.elf | nc -w 2 &lt;PS5_IP&gt; 9021</code>
+        <div style="margin-bottom:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <label for="vc-ps5-ip" style="font-size:12.5px;font-weight:600;color:#cbd5f5;">Your PS5 IP:</label>
+          <input id="vc-ps5-ip" type="text" placeholder="192.168.1.50" inputmode="decimal" autocomplete="off" style="padding:7px 11px;border-radius:9px;border:1px solid rgba(255,255,255,0.16);background:rgba(6,9,18,0.85);color:#fff;font:13px ui-monospace,Consolas,monospace;width:165px;">
+        </div>
+        <div style="font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:#93a6c8;font-weight:700;margin-bottom:5px;">Mac / Linux / Git Bash</div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:rgba(6,9,18,0.82);border:1px solid rgba(255,255,255,0.12);border-radius:12px;padding:10px 14px;margin-bottom:10px;">
+          <code id="vc-host-cmd" style="font-family:ui-monospace,Consolas,monospace;font-size:13px;color:#a5f3fc;overflow-x:auto;white-space:nowrap;">cat vice-worker-ps5.elf | nc -w 2 192.168.1.50 9021</code>
           <button type="button" class="vc-btn vc-btn-sm vc-btn-glass" style="flex-shrink:0;" onclick="navigator.clipboard?.writeText(document.getElementById('vc-host-cmd').textContent);this.textContent='Copied!';setTimeout(()=>this.textContent='Copy',1500)">Copy</button>
         </div>
+        <div style="font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:#93a6c8;font-weight:700;margin-bottom:5px;">Windows PowerShell</div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:rgba(6,9,18,0.82);border:1px solid rgba(255,255,255,0.12);border-radius:12px;padding:10px 14px;margin-bottom:14px;">
+          <code id="vc-host-ps" style="font-family:ui-monospace,Consolas,monospace;font-size:12.5px;color:#a5f3fc;overflow-x:auto;white-space:nowrap;">$b=[IO.File]::ReadAllBytes("vice-worker-ps5.elf");$c=New-Object Net.Sockets.TcpClient("192.168.1.50",9021);$s=$c.GetStream();$s.Write($b,0,$b.Length);$s.Close();$c.Close()</code>
+          <button type="button" class="vc-btn vc-btn-sm vc-btn-glass" style="flex-shrink:0;" onclick="navigator.clipboard?.writeText(document.getElementById('vc-host-ps').textContent);this.textContent='Copied!';setTimeout(()=>this.textContent='Copy',1500)">Copy</button>
+        </div>
+        <script>
+          document.getElementById('vc-ps5-ip')?.addEventListener('input', function () {
+            const ip = (this.value || '').trim().replace(/[^0-9a-fA-F.:]/g, '') || '192.168.1.50';
+            document.getElementById('vc-host-cmd').textContent = `cat vice-worker-ps5.elf | nc -w 2 ${ip} 9021`;
+            document.getElementById('vc-host-ps').textContent = `$b=[IO.File]::ReadAllBytes("vice-worker-ps5.elf");$c=New-Object Net.Sockets.TcpClient("${ip}",9021);$s=$c.GetStream();$s.Write($b,0,$b.Length);$s.Close();$c.Close()`;
+          });
+        </script>
         <p class="vc-muted" style="margin:0;font-size:0.93rem;">
-          On Windows you can also send <code>vice-worker-ps5.elf</code> using any PS5 payload sender (NetCat GUI, Payload Guest, or elfldr sender) on port <strong>9021</strong>. A PS5 notification pops up confirming <em>Vice Custom Worker started</em>.
+          You can also send <code>vice-worker-ps5.elf</code> using any PS5 payload sender GUI (NetCat GUI / Payload Sender) on port <strong>9021</strong>, or drop it directly into your PS5's Y2JB <code>autoloader.txt</code>. A PS5 notification pops up confirming <em>Vice Custom Worker started</em>.
         </p>
       </div>
 
