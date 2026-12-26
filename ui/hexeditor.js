@@ -1,10 +1,13 @@
-// Vice Custom — ImHex Pro 3 AM Dark Hex Editor for GTA VI Saves (JSAV / PSF / Raw)
+// Vice Custom — Pro Hex Studio (60 FPS Virtualized 3 AM Dark Hex Editor for GTA VI Saves)
 // Exposes window.VCHexEditor = { renderHtml(slotFile), mount(container, slotFile) }
 (() => {
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const hex2 = b => b.toString(16).toUpperCase().padStart(2, '0');
   const hex8 = n => '0x' + (n >>> 0).toString(16).toUpperCase().padStart(8, '0');
   const fmtSize = b => b >= 1048576 ? (b / 1048576).toFixed(2) + ' MB' : b >= 1024 ? (b / 1024).toFixed(1) + ' KB' : b + ' B';
+
+  const ROW_H = 26;       // fixed pixel height per 16-byte row for 60 FPS virtual scrolling
+  const OVERSCAN = 8;     // extra rows rendered above & below viewport
 
   const CRC_TABLE = (() => {
     const t = new Uint32Array(256);
@@ -31,30 +34,36 @@
     regions: [],
     entropy: null,
     localEdit: false,
-    pageSize: 4096,
+    pageSize: 16384,       // 16 KB default — instant with virtual scrolling
     pageOffset: 0,
     sliceBytes: new Uint8Array(0),
     cursor: 0,
-    selAnchor: null,  // multi-byte selection anchor (Shift+Click or drag)
+    selAnchor: null,       // multi-byte selection anchor (Shift+Click or drag)
     dragging: false,
-    nibble: 0,        // 0 = high nibble, 1 = low nibble
-    focusPane: 'hex', // 'hex' | 'ascii'
+    nibble: 0,             // 0 = high nibble, 1 = low nibble
+    focusPane: 'hex',      // 'hex' | 'ascii'
     littleEndian: true,
-    unlocked: false,  // MUST stay false until user explicitly checks expert warning!
-    leftTab: 'regions', // 'regions' | 'bookmarks'
+    unlocked: false,       // MUST stay false until user explicitly unlocks expert warning!
+    leftTab: 'regions',    // 'regions' | 'bookmarks'
+    dockTab: 'entropy',    // 'entropy' | 'patterns'
+    dockOpen: true,
     regFilter: '',
-    edits: new Map(), // offset -> {orig, val}
-    bookmarks: [],    // [{offset, label}]
+    edits: new Map(),      // offset -> {orig, val}
+    bookmarks: [],         // [{offset, label}]
     undoStack: [],
     redoStack: [],
     searchQuery: '',
     searchMode: 'hex',
     matches: [],
+    matchSet: new Set(),
     matchIdx: -1,
     statusMsg: '',
     statusTone: '',
     busy: false,
     root: null,
+    winStart: -1,
+    winEnd: -1,
+    scrollRaf: 0,
   };
 
   function b64ToBytes(b64) {
@@ -78,11 +87,30 @@
     return 0;
   }
 
+  // O(log N) binary search over sorted regions
   function regionAt(off) {
-    for (const r of ST.regions) {
-      if (off >= r.offset && off < r.offset + r.length) return r;
+    const regs = ST.regions;
+    let lo = 0, hi = regs.length - 1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >>> 1;
+      const r = regs[mid];
+      if (off < r.offset) hi = mid - 1;
+      else if (off >= r.offset + r.length) lo = mid + 1;
+      else return r;
     }
     return null;
+  }
+
+  function rebuildMatchSet() {
+    const s = new Set();
+    const p0 = ST.pageOffset;
+    const p1 = p0 + ST.sliceBytes.length;
+    for (const m of ST.matches) {
+      if (m.offset + m.length >= p0 && m.offset < p1) {
+        for (let k = 0; k < m.length; k++) s.add(m.offset + k);
+      }
+    }
+    ST.matchSet = s;
   }
 
   function selRange() {
@@ -116,13 +144,16 @@
       ST.target = d.target || '';
       ST.size = d.size || 0;
       ST.format = d.format || 'RAW';
-      ST.regions = (d.regions || []).map((r, i) => ({...r, color: REG_COLORS[i % REG_COLORS.length]}));
+      ST.regions = (d.regions || [])
+        .map((r, i) => ({...r, color: REG_COLORS[i % REG_COLORS.length]}))
+        .sort((a, b) => a.offset - b.offset);
       ST.entropy = d.entropy || null;
       ST.localEdit = !!d.localEdit;
       ST.edits.clear();
       ST.undoStack = [];
       ST.redoStack = [];
       ST.matches = [];
+      ST.matchSet.clear();
       ST.matchIdx = -1;
       ST.pageOffset = 0;
       ST.cursor = 0;
@@ -145,6 +176,26 @@
     ST.pageOffset = d.offset || 0;
     ST.size = d.total ?? ST.size;
     ST.sliceBytes = b64ToBytes(d.b64);
+    ST.winStart = -1;
+    ST.winEnd = -1;
+    rebuildMatchSet();
+  }
+
+  function scrollCursorIntoView(instant = true) {
+    const grid = ST.root?.querySelector('#hx-grid');
+    if (!grid) return;
+    const rel = ST.cursor - ST.pageOffset;
+    if (rel < 0 || rel >= ST.sliceBytes.length) return;
+    const rowIdx = Math.floor(rel / 16);
+    const rowTop = rowIdx * ROW_H;
+    const rowBot = rowTop + ROW_H;
+    const viewTop = grid.scrollTop;
+    const viewBot = viewTop + grid.clientHeight;
+    if (rowTop < viewTop) {
+      grid.scrollTo({top: Math.max(0, rowTop - ROW_H), behavior: instant ? 'instant' : 'smooth'});
+    } else if (rowBot > viewBot) {
+      grid.scrollTo({top: Math.max(0, rowBot - grid.clientHeight + ROW_H), behavior: instant ? 'instant' : 'smooth'});
+    }
   }
 
   async function jumpTo(offset, extendSel = false) {
@@ -156,20 +207,26 @@
     }
     ST.cursor = targetOff;
     ST.nibble = 0;
+    let reloaded = false;
     if (targetOff < ST.pageOffset || targetOff >= ST.pageOffset + ST.sliceBytes.length) {
-      const pageStart = Math.max(0, Math.floor((targetOff - 128) / 16) * 16);
+      const pageStart = Math.max(0, Math.floor((targetOff - 256) / 16) * 16);
       await loadSlice(pageStart);
+      reloaded = true;
     }
-    drawGrid();
+    scrollCursorIntoView(true);
+    if (reloaded) drawGrid(true);
+    else {
+      drawGrid(false);
+      syncSelectionClasses();
+    }
     drawInspector();
+    highlightActiveRegion();
     drawToolbarState();
-    const cell = ST.root?.querySelector(`.hx-b[data-off="${targetOff}"]`);
-    if (cell) cell.scrollIntoView({block: 'nearest', behavior: 'instant'});
   }
 
   function writeByte(off, newVal) {
     if (!ST.unlocked) {
-      setStatus('Read-only mode: tick the expert warning checkbox above to unlock editing.', 'warn');
+      setStatus('Read-only mode: click Unlock Raw Editing above to modify bytes.', 'warn');
       return;
     }
     const orig = origByteAt(off);
@@ -179,7 +236,7 @@
     ST.redoStack = [];
     if (newVal === orig) ST.edits.delete(off);
     else ST.edits.set(off, {orig, val: newVal});
-    drawGrid();
+    drawGrid(true);
     drawInspector();
     drawToolbarState();
   }
@@ -193,7 +250,8 @@
     ST.cursor = op.off;
     ST.selAnchor = null;
     ST.nibble = 0;
-    drawGrid(); drawInspector(); drawToolbarState();
+    scrollCursorIntoView(true);
+    drawGrid(true); drawInspector(); highlightActiveRegion(); drawToolbarState();
   }
 
   function doRedo() {
@@ -205,7 +263,8 @@
     ST.cursor = op.off;
     ST.selAnchor = null;
     ST.nibble = 0;
-    drawGrid(); drawInspector(); drawToolbarState();
+    scrollCursorIntoView(true);
+    drawGrid(true); drawInspector(); highlightActiveRegion(); drawToolbarState();
   }
 
   async function doSearch() {
@@ -213,7 +272,7 @@
     const mode = ST.root?.querySelector('#hx-mode')?.value || 'hex';
     ST.searchQuery = q;
     ST.searchMode = mode;
-    if (!q) { ST.matches = []; ST.matchIdx = -1; drawGrid(); drawToolbarState(); return; }
+    if (!q) { ST.matches = []; ST.matchSet.clear(); ST.matchIdx = -1; drawGrid(true); drawToolbarState(); return; }
     setStatus(`Searching ${mode === 'hex' ? 'hex pattern' : 'text'}…`);
     try {
       const d = await apiJson('/api/hex/search', {
@@ -223,10 +282,13 @@
       });
       ST.matches = d.matches || [];
       ST.matchIdx = ST.matches.length ? 0 : -1;
+      rebuildMatchSet();
       if (ST.matches.length) {
         await jumpTo(ST.matches[0].offset);
+        drawGrid(true);
         setStatus(`Found ${ST.matches.length}${d.truncated ? '+' : ''} match(es)`, 'ok');
       } else {
+        drawGrid(true);
         setStatus('No matches found.', 'warn');
       }
       drawToolbarState();
@@ -339,24 +401,23 @@
     if (!wrap) return;
     if (ST.unlocked) {
       wrap.innerHTML = `
-        <div class="hx-unlocked-bar" role="status">
-          <div class="hx-unlocked-left">
-            <span class="hx-danger-badge">UNLOCKED · EDITING</span>
-            <span>Raw Hex &amp; ASCII editing active — pre-edit <code>.bak</code> backup &amp; <code>JSAV</code> + JSON integrity check enforced on save.</span>
+        <div class="hx-safety-ribbon is-unlocked" role="status">
+          <div class="hx-safety-left">
+            <span class="hx-danger-badge is-live">UNLOCKED · LIVE EDIT</span>
+            <span class="hx-safety-msg">Raw Hex &amp; ASCII editing active. Automatic pre-edit <code>.bak</code> backup &amp; <code>JSAV</code> + JSON validation enforced before saving.</span>
           </div>
-          <button type="button" class="btn small hx-lock-btn" id="hx-lock-btn">Lock (Read-Only)</button>
+          <button type="button" class="hx-ribbon-btn is-lock" id="hx-lock-btn">Lock Read-Only</button>
         </div>`;
     } else {
       wrap.innerHTML = `
-        <div class="hx-danger-banner" role="alert">
-          <div class="hx-danger-head">
-            <span class="hx-danger-badge">EXPERTS ONLY · RAW HEX EDITOR</span>
-            <strong>Do NOT touch this if you do not know what you are doing!</strong>
+        <div class="hx-safety-ribbon is-locked" role="alert">
+          <div class="hx-safety-left">
+            <span class="hx-danger-badge">EXPERTS ONLY · RAW HEX</span>
+            <span class="hx-safety-msg"><strong>Do not touch unless you know what you’re doing.</strong> Breaking a <code>JSAV</code> header, offset, or JSON byte can corrupt your save. Auto-backup &amp; validation stay on.</span>
           </div>
-          <p>Editing raw hex bytes directly modifies your decrypted GTA VI save file. Breaking a <code>JSAV</code> header, section offset, length, or JSON syntax can <strong>permanently corrupt your save</strong> or prevent GTA VI from loading it. Vice Custom automatically keeps a pre-edit backup and runs a <code>JSAV</code> + JSON integrity check before saving.</p>
-          <label class="hx-unlock-row">
+          <label class="hx-unlock-pill" title="Acknowledge warning to enable byte editing">
             <input type="checkbox" id="hx-unlock">
-            <span>I know what I’m doing — unlock raw Hex &amp; ASCII editing</span>
+            <span>Unlock Raw Editing</span>
           </label>
         </div>`;
     }
@@ -381,81 +442,131 @@
     if (mInfo) mInfo.textContent = ST.matches.length ? `${ST.matchIdx + 1}/${ST.matches.length}` : '';
     if (pgInfo) {
       const end = Math.min(ST.size, ST.pageOffset + ST.sliceBytes.length);
-      pgInfo.textContent = `${hex8(ST.pageOffset)} – ${hex8(Math.max(0, end - 1))} of ${fmtSize(ST.size)}`;
+      pgInfo.textContent = `${hex8(ST.pageOffset)} – ${hex8(Math.max(0, end - 1))} / ${fmtSize(ST.size)}`;
     }
     if (selInfo) {
       const [s0, s1] = selRange();
       const len = s1 - s0 + 1;
-      if (len > 1 && len <= 4096) {
+      if (len > 1 && len <= 8192) {
         const bytes = [];
         for (let o = s0; o <= s1; o++) {
           const v = byteAt(o);
           if (v != null) bytes.push(v);
         }
         const crc = bytes.length ? hex8(crc32Bytes(bytes)) : '—';
-        selInfo.innerHTML = `Sel: <b>${hex8(s0)}–${hex8(s1)}</b> (${len} B · CRC32 ${crc})`;
+        selInfo.innerHTML = `Sel <b>${hex8(s0)}–${hex8(s1)}</b> · ${len} B · CRC32 <b>${crc}</b>`;
       } else {
-        selInfo.innerHTML = `Cursor: <b>${hex8(ST.cursor)}</b> (${ST.focusPane.toUpperCase()})`;
+        selInfo.innerHTML = `Cursor <b>${hex8(ST.cursor)}</b> · ${ST.focusPane.toUpperCase()}`;
       }
     }
   }
 
-  function drawGrid() {
+  // Fast O(visible) class toggle without rebuilding DOM on click / drag / arrow navigation
+  function syncSelectionClasses() {
     const grid = ST.root?.querySelector('#hx-grid');
     if (!grid) return;
-    const matchSet = new Set();
-    for (const m of ST.matches) {
-      if (m.offset + m.length >= ST.pageOffset && m.offset < ST.pageOffset + ST.sliceBytes.length) {
-        for (let k = 0; k < m.length; k++) matchSet.add(m.offset + k);
-      }
-    }
     const [sel0, sel1] = selRange();
     const hasSel = sel1 > sel0;
-    const rows = [];
+    const cells = grid.querySelectorAll('.hx-b:not(.is-pad), .hx-a:not(.is-pad)');
+    for (let i = 0; i < cells.length; i++) {
+      const el = cells[i];
+      const off = Number(el.dataset.off);
+      el.classList.toggle('is-cur', off === ST.cursor);
+      el.classList.toggle('is-sel', hasSel && off >= sel0 && off <= sel1);
+    }
+  }
+
+  // 60 FPS Virtualized Grid Renderer — renders ONLY the visible viewport rows + overscan
+  function drawGrid(force = false) {
+    const grid = ST.root?.querySelector('#hx-grid');
+    if (!grid) return;
     const totalRows = Math.ceil(ST.sliceBytes.length / 16);
-    for (let r = 0; r < totalRows; r++) {
+    if (!totalRows) {
+      grid.innerHTML = '<div class="hx-empty">Empty file.</div>';
+      ST.winStart = -1;
+      ST.winEnd = -1;
+      return;
+    }
+
+    const viewH = grid.clientHeight || 540;
+    const scrollTop = grid.scrollTop || 0;
+    const startRow = Math.max(0, Math.floor(scrollTop / ROW_H) - OVERSCAN);
+    const endRow = Math.min(totalRows, Math.ceil((scrollTop + viewH) / ROW_H) + OVERSCAN);
+
+    if (!force && startRow === ST.winStart && endRow === ST.winEnd) {
+      return;
+    }
+    ST.winStart = startRow;
+    ST.winEnd = endRow;
+
+    const topPad = startRow * ROW_H;
+    const botPad = Math.max(0, (totalRows - endRow) * ROW_H);
+    const [sel0, sel1] = selRange();
+    const hasSel = sel1 > sel0;
+    const matchSet = ST.matchSet;
+    const rows = [];
+
+    if (topPad > 0) rows.push(`<div class="hx-spacer" style="height:${topPad}px"></div>`);
+
+    for (let r = startRow; r < endRow; r++) {
       const rowOff = ST.pageOffset + r * 16;
       const rowReg = regionAt(rowOff);
       const stripe = rowReg ? ` style="--reg-c:${rowReg.color}"` : '';
+      const zebra = (r & 1) ? ' is-alt' : '';
       let hexCols = '';
       let ascCols = '';
       for (let c = 0; c < 16; c++) {
+        const idx = r * 16 + c;
         const off = rowOff + c;
-        if (r * 16 + c >= ST.sliceBytes.length) {
+        if (idx >= ST.sliceBytes.length) {
           hexCols += '<span class="hx-b is-pad">  </span>';
           ascCols += '<span class="hx-a is-pad"> </span>';
           continue;
         }
         const edited = ST.edits.has(off);
-        const val = edited ? ST.edits.get(off).val : ST.sliceBytes[r * 16 + c];
+        const val = edited ? ST.edits.get(off).val : ST.sliceBytes[idx];
         const inSel = hasSel && off >= sel0 && off <= sel1;
+        const isHit = matchSet.has(off);
         const cls = ['hx-b'];
         if (off === ST.cursor) cls.push('is-cur');
         if (inSel) cls.push('is-sel');
         if (edited) cls.push('is-mod');
-        else if (matchSet.has(off)) cls.push('is-hit');
+        else if (isHit) cls.push('is-hit');
         else if (val === 0) cls.push('is-zero');
         else if (val >= 32 && val <= 126) cls.push('is-asc');
         else cls.push('is-hi');
         if (c === 7) cls.push('is-gap');
-        const reg = regionAt(off);
-        const bgTint = (!edited && !inSel && !matchSet.has(off) && off !== ST.cursor && reg && (reg.kind === 'header' || reg.kind === 'table'))
-          ? ` style="background:${reg.color}22"` : '';
-        const tip = edited ? ` title="Modified: ${hex2(ST.edits.get(off).orig)} → ${hex2(val)}"` : (reg ? ` title="${esc(reg.name)} · ${hex8(off)}"` : '');
-        hexCols += `<span class="${cls.join(' ')}" data-off="${off}" data-pane="hex"${bgTint}${tip}>${hex2(val)}</span>`;
+
+        const reg = (rowReg && off < rowReg.offset + rowReg.length) ? rowReg : regionAt(off);
+        const bgTint = (!edited && !inSel && !isHit && off !== ST.cursor && reg && (reg.kind === 'header' || reg.kind === 'table'))
+          ? ` style="background:${reg.color}20"` : '';
+        hexCols += `<span class="${cls.join(' ')}" data-off="${off}" data-pane="hex"${bgTint}>${hex2(val)}</span>`;
 
         const ch = (val >= 32 && val <= 126) ? esc(String.fromCharCode(val)) : '·';
         const acls = ['hx-a'];
         if (off === ST.cursor) acls.push('is-cur');
         if (inSel) acls.push('is-sel');
         if (edited) acls.push('is-mod');
-        else if (matchSet.has(off)) acls.push('is-hit');
+        else if (isHit) acls.push('is-hit');
         else if (val < 32 || val > 126) acls.push('is-zero');
         ascCols += `<span class="${acls.join(' ')}" data-off="${off}" data-pane="ascii">${ch}</span>`;
       }
-      rows.push(`<div class="hx-row"${stripe}><span class="hx-off">${hex8(rowOff)}</span><span class="hx-hex">${hexCols}</span><span class="hx-ascii">${ascCols}</span></div>`);
+      rows.push(`<div class="hx-row${zebra}"${stripe}><span class="hx-off">${hex8(rowOff)}</span><span class="hx-hex">${hexCols}</span><span class="hx-ascii">${ascCols}</span></div>`);
     }
-    grid.innerHTML = rows.join('') || '<div class="hx-empty">Empty file.</div>';
+
+    if (botPad > 0) rows.push(`<div class="hx-spacer" style="height:${botPad}px"></div>`);
+    grid.innerHTML = rows.join('');
+  }
+
+  function highlightActiveRegion() {
+    const reg = regionAt(ST.cursor);
+    const list = ST.root?.querySelector('#hx-regions');
+    if (!list) return;
+    list.querySelectorAll('.hx-reg-btn.is-active').forEach(b => b.classList.remove('is-active'));
+    if (reg) {
+      const btn = list.querySelector(`.hx-reg-btn[data-jump="${reg.offset}"]`);
+      if (btn) btn.classList.add('is-active');
+    }
   }
 
   function drawInspector() {
@@ -467,17 +578,20 @@
     ins.innerHTML = `
       <div class="hx-pane-h hx-pane-flex">
         <span>Data Inspector</span>
-        <button type="button" class="hx-end-btn" id="hx-endian" title="Toggle Little / Big Endian">${ST.littleEndian ? 'LE' : 'BE'}</button>
+        <button type="button" class="hx-end-btn" id="hx-endian" title="Toggle Little / Big Endian">${ST.littleEndian ? 'LITTLE ENDIAN' : 'BIG ENDIAN'}</button>
       </div>
       <div class="hx-cur-meta">
         <div><span>Offset</span><code>${hex8(ST.cursor)} (${ST.cursor.toLocaleString()})</code></div>
-        <div><span>Region</span><code style="color:${reg ? reg.color : '#e2ebff'}">${esc(reg ? reg.name : '—')}</code></div>
-        <div><span>Mode</span><code style="color:${ST.unlocked ? '#fb7185' : '#6ee7b7'}">${ST.unlocked ? 'UNLOCKED' : 'READ-ONLY'}</code></div>
+        <div><span>Region</span><code style="color:${reg ? reg.color : '#e2ebff'}" title="${esc(reg ? reg.name : '')}">${esc(reg ? reg.name : '—')}</code></div>
+        <div><span>Mode</span><code class="hx-mode-chip ${ST.unlocked ? 'is-live' : 'is-ro'}">${ST.unlocked ? 'UNLOCKED' : 'READ-ONLY'}</code></div>
       </div>
       <div class="hx-ins-table">
         ${rows.map(r => `<div class="hx-ins-row"><span>${esc(r.k)}</span><span class="hx-ins-v">${r.swatch ? `<i class="hx-swatch" style="background:${r.swatch}"></i>` : ''}<code class="hx-copy-val" data-copy-v="${esc(r.v)}" title="Click to copy">${esc(r.v)}</code>${r.edit && ST.unlocked ? `<button type="button" class="hx-ed-btn" data-edit-type="${r.edit}" title="Edit ${esc(r.k)} at cursor">✎</button>` : ''}</span></div>`).join('')}
       </div>
-      <div class="hx-pane-h" style="margin-top:auto">Modified Bytes (${patches.length})</div>
+      <div class="hx-pane-h hx-pane-flex" style="margin-top:auto">
+        <span>Modified Bytes</span>
+        <span class="hx-count-pill${patches.length ? ' is-hot' : ''}">${patches.length}</span>
+      </div>
       <div class="hx-patches">
         ${patches.length ? patches.slice(0, 80).map(([off, e]) =>
           `<div class="hx-patch-row"><button type="button" class="hx-jump-btn" data-jump="${off}">${hex8(off)}</button><code>${hex2(e.orig)} → ${hex2(e.val)}</code><button type="button" class="hx-rev-btn" data-rev="${off}" title="Revert byte">×</button></div>`
@@ -492,19 +606,20 @@
     const filtered = q
       ? ST.regions.filter(r => `${r.name} ${r.hash || ''} ${r.kind || ''}`.toLowerCase().includes(q))
       : ST.regions;
+    const curReg = regionAt(ST.cursor);
     el.innerHTML = `
       <div class="hx-left-tabs">
-        <button type="button" class="hx-ltab${ST.leftTab === 'regions' ? ' is-on' : ''}" data-ltab="regions">Regions (${ST.regions.length})</button>
-        <button type="button" class="hx-ltab${ST.leftTab === 'bookmarks' ? ' is-on' : ''}" data-ltab="bookmarks">Pins (${ST.bookmarks.length})</button>
+        <button type="button" class="hx-ltab${ST.leftTab === 'regions' ? ' is-on' : ''}" data-ltab="regions">Regions <em>${ST.regions.length}</em></button>
+        <button type="button" class="hx-ltab${ST.leftTab === 'bookmarks' ? ' is-on' : ''}" data-ltab="bookmarks">Pins <em>${ST.bookmarks.length}</em></button>
       </div>
       ${ST.leftTab === 'regions' ? `
         <div class="hx-reg-filter"><input id="hx-reg-q" class="hx-inp" style="width:100%" placeholder="Filter sections or hash…" value="${esc(ST.regFilter)}"></div>
         <div class="hx-reg-list">
           ${filtered.map(r => `
-            <button type="button" class="hx-reg-btn" data-jump="${r.offset}" style="--reg-c:${r.color}">
+            <button type="button" class="hx-reg-btn${curReg && curReg.offset === r.offset ? ' is-active' : ''}" data-jump="${r.offset}" style="--reg-c:${r.color}">
               <span class="hx-reg-top"><strong>${esc(r.name)}</strong><span class="hx-tag is-${esc(r.kind)}">${esc(r.kind)}</span></span>
               <span class="hx-reg-sub">${hex8(r.offset)} · ${fmtSize(r.length)}</span>
-            </button>`).join('') || '<div class="hx-muted" style="padding:10px">No matching regions.</div>'}
+            </button>`).join('') || '<div class="hx-muted" style="padding:12px">No matching regions.</div>'}
         </div>
       ` : `
         <div class="hx-reg-list">
@@ -512,7 +627,7 @@
             <div class="hx-bm-row">
               <button type="button" class="hx-bm-jump" data-jump="${bm.offset}"><strong>${esc(bm.label)}</strong><span>${hex8(bm.offset)}</span></button>
               <button type="button" class="hx-rev-btn" data-del-bm="${i}" title="Remove pin">×</button>
-            </div>`).join('') || '<div class="hx-muted" style="padding:10px">No pinned offsets yet. Click <b>★ Pin</b> in the toolbar to bookmark the current offset.</div>'}
+            </div>`).join('') || '<div class="hx-muted" style="padding:12px">No pinned offsets yet. Click <b>★ Pin</b> in the toolbar to bookmark the current offset.</div>'}
         </div>
       `}`;
   }
@@ -555,56 +670,75 @@
           <span><i style="background:#334155"></i>Null ${c.null}%</span>
         </div>`;
     }
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const cssW = cvs.clientWidth || 720;
+    const cssH = 104;
+    cvs.width = Math.round(cssW * dpr);
+    cvs.height = Math.round(cssH * dpr);
     const ctx = cvs.getContext('2d');
-    const w = cvs.width = cvs.clientWidth || 420;
-    const h = cvs.height = 114;
-    ctx.clearRect(0, 0, w, h);
-    ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, cssW, cssH);
+
+    ctx.strokeStyle = 'rgba(255,255,255,0.05)';
     ctx.lineWidth = 1;
     for (let g = 1; g < 4; g++) {
-      const y = Math.round((h / 4) * g);
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+      const y = Math.round((cssH / 4) * g) + 0.5;
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(cssW, y); ctx.stroke();
     }
     const bins = ent.bins || [];
     if (!bins.length) return;
-    const grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, 'rgba(255,62,165,0.45)');
-    grad.addColorStop(0.55, 'rgba(34,211,238,0.28)');
+    const grad = ctx.createLinearGradient(0, 0, 0, cssH);
+    grad.addColorStop(0, 'rgba(255,62,165,0.42)');
+    grad.addColorStop(0.55, 'rgba(34,211,238,0.26)');
     grad.addColorStop(1, 'rgba(34,211,238,0.02)');
     ctx.beginPath();
-    ctx.moveTo(0, h);
+    ctx.moveTo(0, cssH);
     bins.forEach((b, i) => {
-      const x = (i / Math.max(1, bins.length - 1)) * w;
-      const y = h - Math.max(2, b.e * (h - 10)) - 4;
+      const x = (i / Math.max(1, bins.length - 1)) * cssW;
+      const y = cssH - Math.max(2, b.e * (cssH - 10)) - 4;
       ctx.lineTo(x, y);
     });
-    ctx.lineTo(w, h);
+    ctx.lineTo(cssW, cssH);
     ctx.closePath();
     ctx.fillStyle = grad;
     ctx.fill();
 
     ctx.beginPath();
     bins.forEach((b, i) => {
-      const x = (i / Math.max(1, bins.length - 1)) * w;
-      const y = h - Math.max(2, b.e * (h - 10)) - 4;
+      const x = (i / Math.max(1, bins.length - 1)) * cssW;
+      const y = cssH - Math.max(2, b.e * (cssH - 10)) - 4;
       if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
     });
     ctx.strokeStyle = '#38bdf8';
     ctx.lineWidth = 1.6;
     ctx.stroke();
 
-    if (hoverX != null && hoverX >= 0 && hoverX <= w && ST.size > 0) {
-      const frac = hoverX / Math.max(1, w);
+    if (hoverX != null && hoverX >= 0 && hoverX <= cssW && ST.size > 0) {
+      const frac = hoverX / Math.max(1, cssW);
       const binIdx = Math.min(bins.length - 1, Math.max(0, Math.round(frac * (bins.length - 1))));
       const off = Math.floor(frac * (ST.size - 1));
       const reg = regionAt(off);
-      ctx.strokeStyle = 'rgba(255, 62, 165, 0.85)';
+      ctx.strokeStyle = 'rgba(255, 62, 165, 0.9)';
       ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(hoverX, 0); ctx.lineTo(hoverX, h); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(hoverX, 0); ctx.lineTo(hoverX, cssH); ctx.stroke();
       if (meta) {
         meta.textContent = `${hex8(off)} · ${(bins[binIdx].e * 8).toFixed(2)} bits${reg ? ' · ' + reg.name : ''}`;
       }
     }
+  }
+
+  function syncDockState() {
+    const dock = ST.root?.querySelector('#hx-dock');
+    if (!dock) return;
+    dock.classList.toggle('is-collapsed', !ST.dockOpen);
+    dock.querySelectorAll('[data-dtab]').forEach(b => b.classList.toggle('is-on', b.dataset.dtab === ST.dockTab));
+    const pEnt = dock.querySelector('#hx-dock-entropy');
+    const pPat = dock.querySelector('#hx-dock-patterns');
+    if (pEnt) pEnt.hidden = ST.dockTab !== 'entropy';
+    if (pPat) pPat.hidden = ST.dockTab !== 'patterns';
+    const tog = dock.querySelector('#hx-dock-toggle');
+    if (tog) tog.textContent = ST.dockOpen ? '▾ Hide' : '▴ Expand';
+    if (ST.dockOpen && ST.dockTab === 'entropy') requestAnimationFrame(() => drawEntropyCanvas());
   }
 
   function editInspectorValue(type) {
@@ -650,14 +784,25 @@
     }
     ST.root?.querySelector('.hx-workbench')?.classList.toggle('is-unlocked', ST.unlocked);
     drawRegions();
-    drawGrid();
+    drawGrid(true);
     drawInspector();
     drawPatternTable();
-    drawEntropyCanvas();
+    syncDockState();
     drawToolbarState();
   }
 
   function bindEvents(root) {
+    const grid = root.querySelector('#hx-grid');
+    if (grid) {
+      grid.addEventListener('scroll', () => {
+        if (ST.scrollRaf) return;
+        ST.scrollRaf = requestAnimationFrame(() => {
+          ST.scrollRaf = 0;
+          drawGrid(false);
+        });
+      }, {passive: true});
+    }
+
     root.addEventListener('change', async (ev) => {
       if (ev.target.id === 'hx-unlock') {
         ST.unlocked = !!ev.target.checked;
@@ -673,9 +818,9 @@
         }
         await loadMeta(ST.slotFile, ev.target.value);
       } else if (ev.target.id === 'hx-pgsize') {
-        ST.pageSize = Number(ev.target.value) || 4096;
+        ST.pageSize = Number(ev.target.value) || 16384;
         await loadSlice(ST.pageOffset);
-        drawGrid();
+        drawGrid(true);
         drawToolbarState();
       }
     });
@@ -704,10 +849,11 @@
         ST.dragging = true;
       }
       ST.nibble = 0;
-      drawGrid();
+      syncSelectionClasses();
       drawInspector();
+      highlightActiveRegion();
       drawToolbarState();
-      root.querySelector('#hx-grid')?.focus();
+      root.querySelector('#hx-grid')?.focus({preventScroll: true});
     });
 
     root.addEventListener('mouseover', (ev) => {
@@ -717,7 +863,7 @@
       const off = Number(cell.dataset.off);
       if (off !== ST.cursor) {
         ST.cursor = off;
-        drawGrid();
+        syncSelectionClasses();
         drawToolbarState();
       }
     });
@@ -726,7 +872,9 @@
       if (ST.dragging) {
         ST.dragging = false;
         if (ST.selAnchor === ST.cursor) ST.selAnchor = null;
+        syncSelectionClasses();
         drawInspector();
+        highlightActiveRegion();
         drawToolbarState();
       }
     });
@@ -752,6 +900,18 @@
       if (ltab) {
         ST.leftTab = ltab.dataset.ltab;
         drawRegions();
+        return;
+      }
+      const dtab = ev.target.closest('[data-dtab]');
+      if (dtab) {
+        ST.dockTab = dtab.dataset.dtab;
+        ST.dockOpen = true;
+        syncDockState();
+        return;
+      }
+      if (ev.target.id === 'hx-dock-toggle') {
+        ST.dockOpen = !ST.dockOpen;
+        syncDockState();
         return;
       }
       const delBm = ev.target.closest('[data-del-bm]');
@@ -789,7 +949,7 @@
         const off = Number(rev.dataset.rev);
         if (ST.edits.has(off)) {
           ST.edits.delete(off);
-          drawGrid(); drawInspector(); drawToolbarState();
+          drawGrid(true); drawInspector(); drawToolbarState();
         }
         return;
       }
@@ -812,11 +972,17 @@
       } else if (btn.id === 'hx-find-btn') await doSearch();
       else if (btn.id === 'hx-prev-hit') await stepMatch(-1);
       else if (btn.id === 'hx-next-hit') await stepMatch(1);
-      else if (btn.id === 'hx-pg-prev') { await loadSlice(Math.max(0, ST.pageOffset - ST.pageSize)); drawGrid(); drawToolbarState(); }
-      else if (btn.id === 'hx-pg-next') { await loadSlice(Math.min(Math.max(0, ST.size - 16), ST.pageOffset + ST.pageSize)); drawGrid(); drawToolbarState(); }
-      else if (btn.id === 'hx-undo') doUndo();
+      else if (btn.id === 'hx-pg-prev') {
+        await loadSlice(Math.max(0, ST.pageOffset - ST.pageSize));
+        if (grid) grid.scrollTop = 0;
+        drawGrid(true); drawToolbarState();
+      } else if (btn.id === 'hx-pg-next') {
+        await loadSlice(Math.min(Math.max(0, ST.size - 16), ST.pageOffset + ST.pageSize));
+        if (grid) grid.scrollTop = 0;
+        drawGrid(true); drawToolbarState();
+      } else if (btn.id === 'hx-undo') doUndo();
       else if (btn.id === 'hx-redo') doRedo();
-      else if (btn.id === 'hx-discard') { ST.edits.clear(); ST.undoStack = []; ST.redoStack = []; drawGrid(); drawInspector(); drawToolbarState(); setStatus('Discarded unsaved hex edits.', 'ok'); }
+      else if (btn.id === 'hx-discard') { ST.edits.clear(); ST.undoStack = []; ST.redoStack = []; drawGrid(true); drawInspector(); drawToolbarState(); setStatus('Discarded unsaved hex edits.', 'ok'); }
       else if (btn.id === 'hx-apply') await applyHexEdits(false);
     });
 
@@ -843,10 +1009,12 @@
       if (ev.key === 'ArrowLeft') { ev.preventDefault(); await jumpTo(ST.cursor - 1, ev.shiftKey); return; }
       if (ev.key === 'ArrowDown') { ev.preventDefault(); await jumpTo(ST.cursor + 16, ev.shiftKey); return; }
       if (ev.key === 'ArrowUp') { ev.preventDefault(); await jumpTo(ST.cursor - 16, ev.shiftKey); return; }
+      if (ev.key === 'PageDown') { ev.preventDefault(); await jumpTo(ST.cursor + 256, ev.shiftKey); return; }
+      if (ev.key === 'PageUp') { ev.preventDefault(); await jumpTo(ST.cursor - 256, ev.shiftKey); return; }
 
       if (ST.focusPane === 'hex' && /^[0-9a-fA-F]$/.test(ev.key)) {
         ev.preventDefault();
-        if (!ST.unlocked) { setStatus('Read-only mode: tick the expert warning checkbox to edit bytes.', 'warn'); return; }
+        if (!ST.unlocked) { setStatus('Read-only mode: click Unlock Raw Editing to modify bytes.', 'warn'); return; }
         const cur = byteAt(ST.cursor);
         if (cur == null) return;
         const nib = parseInt(ev.key, 16);
@@ -862,7 +1030,7 @@
         const code = ev.key.charCodeAt(0);
         if (code >= 32 && code <= 126) {
           ev.preventDefault();
-          if (!ST.unlocked) { setStatus('Read-only mode: tick the expert warning checkbox to edit bytes.', 'warn'); return; }
+          if (!ST.unlocked) { setStatus('Read-only mode: click Unlock Raw Editing to modify bytes.', 'warn'); return; }
           writeByte(ST.cursor, code);
           if (ST.cursor + 1 < ST.size) await jumpTo(ST.cursor + 1);
         }
@@ -876,79 +1044,87 @@
         <div id="hx-danger-wrap"></div>
 
         <div class="hx-toolbar">
-          <select id="hx-file" class="hx-sel" title="Select file inside save"></select>
-          <div class="hx-group">
-            <input id="hx-goto" class="hx-inp" placeholder="Offset 0x0000" title="Jump to offset (Ctrl+G)" style="width:112px">
-            <button type="button" class="btn small" id="hx-go-btn">Jump</button>
+          <div class="hx-tb-left">
+            <select id="hx-file" class="hx-sel hx-file-sel" title="Select file inside save"></select>
+            <div class="hx-seg-input">
+              <input id="hx-goto" class="hx-inp" placeholder="0x0000" title="Jump to offset (Ctrl+G)">
+              <button type="button" class="hx-tbtn" id="hx-go-btn">Go</button>
+            </div>
+            <div class="hx-seg-input hx-search-box">
+              <select id="hx-mode" class="hx-sel-inline" title="Search mode">
+                <option value="hex"${ST.searchMode === 'hex' ? ' selected' : ''}>HEX</option>
+                <option value="text"${ST.searchMode === 'text' ? ' selected' : ''}>TXT</option>
+              </select>
+              <input id="hx-q" class="hx-inp" placeholder="4A 53 ?? 56 (Ctrl+F)" value="${esc(ST.searchQuery)}">
+              <button type="button" class="hx-tbtn" id="hx-find-btn">Find</button>
+              <button type="button" class="hx-tbtn hx-icon-btn" id="hx-prev-hit" title="Previous match">↑</button>
+              <button type="button" class="hx-tbtn hx-icon-btn" id="hx-next-hit" title="Next match">↓</button>
+              <span class="hx-match-pill" id="hx-match-info"></span>
+            </div>
           </div>
-          <div class="hx-group">
-            <select id="hx-mode" class="hx-sel" style="width:68px">
-              <option value="hex"${ST.searchMode === 'hex' ? ' selected' : ''}>Hex</option>
-              <option value="text"${ST.searchMode === 'text' ? ' selected' : ''}>Text</option>
-            </select>
-            <input id="hx-q" class="hx-inp" placeholder="4A 53 ?? 56 (Ctrl+F)" value="${esc(ST.searchQuery)}" style="width:170px">
-            <button type="button" class="btn small" id="hx-find-btn">Find</button>
-            <button type="button" class="btn small" id="hx-prev-hit" title="Previous match">↑</button>
-            <button type="button" class="btn small" id="hx-next-hit" title="Next match">↓</button>
-            <span class="hx-muted" id="hx-match-info"></span>
-          </div>
-          <div class="hx-group" style="margin-left:auto">
-            <button type="button" class="btn small" id="hx-pin-btn" title="Pin current offset to Bookmarks">★ Pin</button>
-            <button type="button" class="btn small" id="hx-undo" title="Undo (Ctrl+Z)" disabled>Undo</button>
-            <button type="button" class="btn small" id="hx-redo" title="Redo (Ctrl+Y)" disabled>Redo</button>
-            <button type="button" class="btn small" id="hx-discard" disabled>Discard</button>
-            <a class="btn small" id="hx-export" href="#" download>Export</a>
-            <button type="button" class="btn small primary" id="hx-apply" disabled>Apply Hex</button>
-          </div>
-        </div>
 
-        <div class="hx-bar-meta">
-          <div class="hx-group">
-            <button type="button" class="btn small" id="hx-pg-prev">← Prev</button>
-            <span class="hx-muted" id="hx-page-info">—</span>
-            <button type="button" class="btn small" id="hx-pg-next">Next →</button>
-            <select id="hx-pgsize" class="hx-sel" style="padding:3px 6px;font-size:11px" title="Bytes per window">
-              <option value="4096"${ST.pageSize === 4096 ? ' selected' : ''}>4 KB</option>
-              <option value="8192"${ST.pageSize === 8192 ? ' selected' : ''}>8 KB</option>
-              <option value="16384"${ST.pageSize === 16384 ? ' selected' : ''}>16 KB</option>
-            </select>
+          <div class="hx-tb-right">
+            <button type="button" class="hx-tbtn" id="hx-pin-btn" title="Pin current offset to Bookmarks">★ Pin</button>
+            <div class="hx-btn-cluster">
+              <button type="button" class="hx-tbtn" id="hx-undo" title="Undo (Ctrl+Z)" disabled>Undo</button>
+              <button type="button" class="hx-tbtn" id="hx-redo" title="Redo (Ctrl+Y)" disabled>Redo</button>
+            </div>
+            <button type="button" class="hx-tbtn" id="hx-discard" disabled>Discard</button>
+            <a class="hx-tbtn" id="hx-export" href="#" download>Export</a>
+            <button type="button" class="hx-apply-btn" id="hx-apply" disabled>Apply Hex</button>
           </div>
-          <span class="hx-sel-info" id="hx-sel-info">—</span>
-          <span class="hx-status" id="hx-status">Ready</span>
         </div>
 
         <div class="hx-workbench${ST.unlocked ? ' is-unlocked' : ''}">
           <aside class="hx-pane hx-left" id="hx-regions"></aside>
+
           <div class="hx-pane hx-center">
             <div class="hx-grid-head">
               <span class="hx-off">OFFSET</span>
-              <span class="hx-hex">00 01 02 03 04 05 06 07  │  08 09 0A 0B 0C 0D 0E 0F</span>
-              <span class="hx-ascii">ASCII</span>
+              <span class="hx-hex-hdr"><span>00 01 02 03 04 05 06 07</span><i class="hx-mid-div"></i><span>08 09 0A 0B 0C 0D 0E 0F</span></span>
+              <span class="hx-ascii-hdr">ASCII</span>
             </div>
             <div class="hx-grid" id="hx-grid" tabindex="0"></div>
+            <div class="hx-center-foot">
+              <div class="hx-foot-nav">
+                <button type="button" class="hx-fbtn" id="hx-pg-prev">← Prev</button>
+                <span class="hx-muted" id="hx-page-info">—</span>
+                <button type="button" class="hx-fbtn" id="hx-pg-next">Next →</button>
+                <select id="hx-pgsize" class="hx-sel hx-sel-mini" title="Bytes per loaded window">
+                  <option value="16384"${ST.pageSize === 16384 ? ' selected' : ''}>16 KB</option>
+                  <option value="32768"${ST.pageSize === 32768 ? ' selected' : ''}>32 KB</option>
+                  <option value="65536"${ST.pageSize === 65536 ? ' selected' : ''}>64 KB</option>
+                </select>
+              </div>
+              <span class="hx-sel-info" id="hx-sel-info">—</span>
+              <span class="hx-status" id="hx-status">Ready</span>
+            </div>
           </div>
+
           <aside class="hx-pane hx-right" id="hx-inspector"></aside>
         </div>
 
-        <div class="hx-bottom-grid">
-          <div class="hx-pane">
-            <div class="hx-pane-h">Pattern Data · GTA VI Structure</div>
-            <div class="hx-pt-scroll">
+        <div class="hx-dock" id="hx-dock">
+          <div class="hx-dock-bar">
+            <div class="hx-dock-tabs">
+              <button type="button" class="hx-dtab is-on" data-dtab="entropy">Entropy &amp; Byte Map</button>
+              <button type="button" class="hx-dtab" data-dtab="patterns">Structure Table (JSAV)</button>
+            </div>
+            <div class="hx-dock-right">
+              <span class="hx-muted" id="hx-entropy-meta">—</span>
+              <button type="button" class="hx-fbtn" id="hx-dock-toggle">▾ Hide</button>
+            </div>
+          </div>
+          <div class="hx-dock-body">
+            <div id="hx-dock-entropy" class="hx-ent-wrap">
+              <div id="hx-byte-classes"></div>
+              <canvas id="hx-entropy-cvs" class="hx-entropy-cvs" title="Hover to inspect entropy, click anywhere to jump"></canvas>
+            </div>
+            <div id="hx-dock-patterns" class="hx-pt-scroll" hidden>
               <table class="hx-pt-table">
                 <thead><tr><th>Name</th><th>Start</th><th>End</th><th>Size</th><th>Type</th><th>ID / Hash</th></tr></thead>
                 <tbody id="hx-pattern-body"></tbody>
               </table>
-            </div>
-          </div>
-          <div class="hx-pane">
-            <div class="hx-pane-h hx-pane-flex">
-              <span>Data Information · Shannon Entropy</span>
-              <span class="hx-muted" id="hx-entropy-meta">—</span>
-            </div>
-            <div class="hx-ent-wrap">
-              <div id="hx-byte-classes"></div>
-              <canvas id="hx-entropy-cvs" class="hx-entropy-cvs" title="Hover to inspect entropy, click to jump to offset"></canvas>
-              <div class="hx-muted" style="font-size:10.5px;margin-top:5px">Hover to inspect offset &amp; section · Click anywhere to jump · Drag or Shift+Click bytes to select.</div>
             </div>
           </div>
         </div>
