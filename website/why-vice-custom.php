@@ -2,11 +2,12 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/includes/layout.php';
-require_once __DIR__ . '/includes/relay_live.php';
+require_once __DIR__ . '/includes/vc_worker_queue.php';
 
 $gh = vc_github_releases();
 $discord = vc_discord_stats();
-$relayLive = vc_relay_live_snapshot();
+$ps5Nodes = vc_worker_online_nodes('ps5', 90);
+$onlineWorkers = count($ps5Nodes);
 
 $latest = $gh['latest'];
 $version = $latest['version'] ?? VC_FALLBACK_VERSION;
@@ -27,16 +28,14 @@ foreach ($vtRows as $vr) {
 $vtSealUrl = $vtSetupRow['vt_url'] ?? '/releases.php';
 $vtSetupHash = $vtSetupRow['hash'] ?? '';
 
-$onlineWorkers = (int)($relayLive['workers_online'] ?? 0);
-
 $rows = [
     [
         'id' => 'backend',
         'tag' => 'Infrastructure',
         'feature' => 'Save Backend & Failover',
-        'vc_lead' => 'Independent PS5 Worker Relay + Multi-Tier Failover',
-        'vc' => 'Operates an independent Vice Custom PS5 worker server (hosts &amp; processes PS5 saves the same way GarlicSaves does via community <code>vicesave-ps5.elf</code> nodes), backed by an async PHP relay, server-side secret isolation, automatic multi-tier failover to GarlicSaves, and an optional local exploited PS5 worker (<code>garlic-local-worker.elf</code> on ports <code>9022/9023</code>).',
-        'sg' => 'Client-side routing to GarlicSaves.',
+        'vc_lead' => 'Independent ViceSave PS5 Server + Multi-Tier Failover',
+        'vc' => 'Runs its own independent <strong>ViceSave PS5 worker server</strong> (<code>vice-worker-v1</code> async PHP relay + community <code>vicesave-ps5.elf</code> nodes) that hosts &amp; processes PS5 transfer keys, decrypt, encrypt, and re-sign jobs the exact same way GarlicSaves does — with server-side secret isolation, automatic failover to GarlicSaves when busy, plus optional home-LAN local worker support (<code>garlic-local-worker.elf</code> on ports <code>9022/9023</code>).',
+        'sg' => 'Client-side routing to GarlicSaves (plus optional home-LAN local worker).',
     ],
     [
         'id' => 'hex',
