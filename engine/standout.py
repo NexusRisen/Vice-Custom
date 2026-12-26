@@ -101,8 +101,8 @@ WRONG_FACING_CAPTURES = frozenset({
     (0xd3be5f0c, 0x9cf77514),   # '97 Penumbra FF (Snapmatic)
     (0x0bba2261, 0x0f7cea84),   # Yago's Elegy
 })
-# a capture of the plain dark Toros the old recipe gave (standoutplayers.py, GitHub #766): not the car that is added now
-OLD_CAPTURES = frozenset({(0xba5334ac, 0x842a9a8f)})
+# captures of old recipes replaced in standoutplayers.py (Charred Toros #766, Firebug Dominator #831)
+OLD_CAPTURES = frozenset({(0xba5334ac, 0x842a9a8f), (0x04ce68ac, 0x52d5b685)})
 
 
 def picture(model, preset):

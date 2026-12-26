@@ -20009,7 +20009,7 @@
   const LEVELS = ['muscle', 'cardio', 'focus'];
   const LEVEL_LABEL = {muscle: 'Strength', cardio: 'Cardio', focus: 'Focus'};
   const LEVEL_REVIEW = {muscle: n => `Strength level (${n})`, cardio: n => `Cardio level (${n})`, focus: n => `Focus level (${n})`, weight: n => `Weight level (${n})`,
-                       body: n => `Repair body (${n})`};
+                       body: n => `Repair body (${n})`, freeze: n => `No hunger, tiredness or fitness loss (${n})`};
   const CAPACITIES = ['healthmax', 'staminamax', 'meleestaminamax', 'specialabilitymax'];
   const CAPACITY_LABEL = {healthmax: 'Health bar', staminamax: 'Stamina bar', meleestaminamax: 'Melee bar', specialabilitymax: 'Focus bar'};
   const CAPACITY_REVIEW = {healthmax: 'Health capacity', staminamax: 'Stamina capacity', meleestaminamax: 'Melee stamina capacity', specialabilitymax: 'Focus capacity'};
@@ -20060,6 +20060,20 @@
     const help = `Weight level ${x.value + 1} of ${top + 1}. Choosing a level writes it with strength, the body value and the body fat and muscle values the game works out from them, so every copy agrees. The game still moves the weight up or down over time, from what they eat and how much they train. A weight at the top can’t go higher in the game. Not tested on a PS5 yet.`;
     const note = pick != null ? ` <span class="note">Will be set to ${pick + 1}. Save edits to apply it.</span> <button class="btn small" data-act="world-undo" data-what="weight" data-who="${key}">Undo</button>` : '';
     return worldField('Weight', 'experimental', help, `<div class="world-acts">${opts}${note}</div>`);
+  }
+
+  // No hunger, tiredness or fitness loss (levels.py TIMERS, experimental, PS5-tested): pushes decay, sleep & meal
+  // timers ~10 game years ahead and clears workout cooldowns. Eating, sleeping, or finishing a gym session restarts its own timer.
+  function freezeField(L, key, dl) {
+    const c = L && !L.problem ? L.characters.find(x => x.key === key) : null, F = c?.freeze;
+    if (!F || !F.available) return '';
+    const pick = dl.freeze, cur = pick ?? F.frozen, changed = pick != null;
+    const help = 'Stops strength/cardio decay, hunger and tiredness by pushing physique timers 10 game years ahead and clearing gym cooldowns. Eating a meal, sleeping, or finishing a gym session restarts that specific timer (energy drinks leave it frozen). Experimental — PS5-tested.';
+    const ctl = `<div class="world-acts"><label class="toggle"><input type="checkbox" role="switch" data-act="world-fill" data-what="freeze" data-who="${key}" ${cur ? 'checked' : ''}><span class="track" aria-hidden="true"></span> ${cur ? 'Frozen (no decay, hunger or tiredness)' : 'Off (normal decay, hunger & tiredness)'}</label>`
+      + (changed ? ` <span class="note">Will be turned ${pick ? 'on' : 'off'}. Save edits to apply it.</span> <button type="button" class="btn small" data-act="world-undo" data-what="freeze" data-who="${key}">Undo</button>` : '')
+      + `</div>`;
+    return worldField('No hunger, tiredness or fitness loss', 'experimental', help, ctl,
+      cur ? 'Strength/cardio decay, hunger and tiredness are frozen.' : 'Normal decay, hunger and tiredness.');
   }
 
   // Repair body after an edit (levels.py BODY STUCK, experimental): the body value, the strength and the weight written
@@ -20156,7 +20170,7 @@
     const pending = (what, text) => pp3Waiting(text, `data-act="world-undo" data-what="${what}" data-who="${c.key}"`);
     const key = c.key === 'jason' ? 'jason' : 'lucia';
     // body and skills first, then the meter and attribute skills, the criminal profile and the vest
-    let rows = levelsField(L, c.key, dl) + capacityField(G, c.key, dg) + weightField(L, c.key, dl) + bodyField(L, c.key, dl);
+    let rows = levelsField(L, c.key, dl) + freezeField(L, c.key, dl) + capacityField(G, c.key, dg) + weightField(L, c.key, dl) + bodyField(L, c.key, dl);
     if (c.attributesProblem || !c.skills) rows += worldField('Special meter and skills', 'experimental', ERR['save_' + c.attributesProblem] || ERR.save_layout_changed, '');
     else {
       const full = c.meter >= P.meterFull, lo = Math.min(...c.skills), hi = Math.max(...c.skills), now = lo === hi ? String(lo) : `${lo} to ${hi}`;
@@ -22989,7 +23003,9 @@
       }),
       ...Object.entries(w.levels || {}).flatMap(([k, ch]) => {
         const c = now?.levels?.characters?.find(x => x.key === k), name = c?.name || (k === 'lucia' ? 'Lucia' : 'Jason');
-        return Object.entries(ch || {}).map(([a, v]) => { const x = a === 'weight' ? c?.weight : c?.levels?.[a === 'body' ? 'muscle' : a];   // body: the strength it repairs at
+        return Object.entries(ch || {}).map(([a, v]) => {
+          if (a === 'freeze') return {label: LEVEL_REVIEW.freeze(name), value: c?.freeze?.frozen ? 'on' : 'off', newValue: v ? 'on' : 'off'};
+          const x = a === 'weight' ? c?.weight : c?.levels?.[a === 'body' ? 'muscle' : a];   // body: the strength it repairs at
           return {label: LEVEL_REVIEW[a] ? LEVEL_REVIEW[a](name) : a, value: x ? (a === 'weight' ? x.raw ?? x.value : x.value) + 1 : '', newValue: v + 1}; });
       }),
       ...Object.entries(w.growth || {}).flatMap(([k, ch]) => {
@@ -25054,6 +25070,12 @@
         const to = Number(b.dataset.to);
         if (a === 'world-undo' || !c?.body || !Number.isInteger(to) || to < 0 || to > c.levels.muscle.max) delete ch.body;
         else { ch.body = to; delete ch.muscle; }
+        if (Object.keys(ch).length) all[who] = ch; else delete all[who];
+        if (Object.keys(all).length) d.levels = all; else delete d.levels;
+      } else if (what === 'freeze') {             // No hunger, tiredness or fitness loss (levels.py TIMERS)
+        const c = w.levels?.characters?.find(x => x.key === who), F = c?.freeze, all = d.levels || {}, ch = all[who] || {};
+        const to = b.type === 'checkbox' ? !!b.checked : !F?.frozen;
+        if (a === 'world-undo' || !F?.available || to === F.frozen) delete ch.freeze; else ch.freeze = to;
         if (Object.keys(ch).length) all[who] = ch; else delete all[who];
         if (Object.keys(all).length) d.levels = all; else delete d.levels;
       } else if (what === 'capacities') {         // one character's four bars, each to the maximum the game writes

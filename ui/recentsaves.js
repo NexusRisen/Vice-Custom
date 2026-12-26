@@ -35,6 +35,7 @@
   }
 
   function badgeClass(action) {
+    if (action === 'original_backup') return 'is-copy';
     if (action === 'sent_ps5') return 'is-ps5';
     if (action === 'sent_xbox') return 'is-xbox';
     if (action === 'saved_copy') return 'is-copy';
@@ -58,7 +59,7 @@
   function filteredEntries() {
     const list = data.entries || [];
     if (filter === 'all') return list;
-    if (filter === 'saved') return list.filter(e => e.action === 'saved_copy' || e.action === 'saved_edit');
+    if (filter === 'saved') return list.filter(e => e.action === 'saved_copy' || e.action === 'saved_edit' || e.action === 'original_backup');
     return list.filter(e => e.action === filter);
   }
 
@@ -69,7 +70,7 @@
       all: all.length,
       sent_ps5: all.filter(e => e.action === 'sent_ps5').length,
       sent_xbox: all.filter(e => e.action === 'sent_xbox').length,
-      saved: all.filter(e => e.action === 'saved_copy' || e.action === 'saved_edit').length,
+      saved: all.filter(e => e.action === 'saved_copy' || e.action === 'saved_edit' || e.action === 'original_backup').length,
     };
     const tab = (k, label) => `<button type="button" class="vc-rs-tab${filter === k ? ' is-on' : ''}" data-vc-rs-filter="${k}" aria-pressed="${filter === k}">${esc(label)} <span class="n">${counts[k]}</span></button>`;
 
@@ -98,7 +99,7 @@
             ${chHtml}
             ${e.downloadsPath ? `<div class="vc-rs-path"><span>Saved in Downloads:</span> <code class="vc-priv-id">${esc(e.downloadsPath)}</code></div>` : ''}
             <div class="vc-rs-acts">
-              <button type="button" class="btn small primary" data-vc-rs-reopen="${esc(e.id)}" ${busy ? 'disabled' : ''}>${busy ? 'Opening…' : 'Edit again'}</button>
+              <button type="button" class="btn small primary" data-vc-rs-reopen="${esc(e.id)}" ${busy ? 'disabled' : ''}>${busy ? 'Opening…' : (e.action === 'original_backup' ? 'Restore / Load Original' : 'Edit again')}</button>
               <a class="btn small" href="/api/recent-saves/download?${new URLSearchParams({id: e.id})}" download="${esc(e.innerName)}">Download file</a>
               <button type="button" class="btn small quiet" data-vc-rs-folder="${esc(e.id)}">Open folder</button>
               <button type="button" class="btn small quiet vc-rs-del" data-vc-rs-delete="${esc(e.id)}" title="Delete from Recent Saves">Delete</button>

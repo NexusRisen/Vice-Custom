@@ -218,6 +218,16 @@ METER = {'muscle': '$0x9e5680ec', 'cardio': '$0x62d12a89'}
 SLOT_MUSCLE, SLOT_WEIGHT = 29, 14                    # slot 14 is BodyWeight by the game's own name
 MUSCLE_LOOK = {'lucia': (40, 60, 80, 90, 100), 'jason': (40, 60, 80, 100)}   # by strength (body value // 4)
 WEIGHT_LOOK = (40, 60, 80, 100)                      # by weight (body value % 4)
+# Timers in ScriptCharacterPhysique (PS5-tested freeze of decay, hunger and tiredness, GitHub #817):
+# 0 = cardio decay, 1 = strength decay, 3/4 = training cooldowns, 8 = last sleep (48h -> Tired), 9 = last meal (28h -> Hungry)
+TIMERS = {'lucia': '$0x539625d9', 'jason': '$0x2c2a78ac'}
+K_CLOCK = '$0x119dc4e7'
+K_TTIME, K_TTYPE = '$0x84e05b57', '$0xdc34ebfa'
+FREEZE_TYPES = (9, 8, 1, 0)
+COOLDOWN_TYPES = (3, 4)
+FREEZE_AHEAD = 315_360_000                           # ~10 game years in seconds (safe from int32 overflow)
+FREEZE_THRESHOLD = 30 * 86400                        # >= 30 game days ahead counts as frozen
+UNFREEZE_DECAY = 72 * 3600                           # 72h normal decay window when unfreezing
 _INT = re.compile(rb'-?(?:0|[1-9][0-9]*)')
 
 
@@ -247,7 +257,32 @@ def _physique(t):
             out[who]['weight'] = {'level': _token(t, who, WEIGHT_LEVEL), 'points': _token(t, who, WEIGHT_POINTS)}
         except fl.FeatureError:
             out[who]['weight'] = None
+        out[who]['timers'] = _timers(t, who)          # optional: timer list for freeze of decay/hunger/tiredness
     return out
+
+
+def _timers(t, who):
+    """{'span': (s, e), 'clock': int, 'entries': [(time, type), ...], 'frozen': bool}, or None when unreadable."""
+    try:
+        _, clock = _token(t, who, K_CLOCK)
+        arr_s, arr_e = fl.walk(t, *PATH, TIMERS[who])
+        arr = json.loads(t[arr_s:arr_e])
+        if not isinstance(arr, list):
+            return None
+        entries = []
+        for item in arr:
+            if not isinstance(item, dict) or set(item) != {K_TTIME, K_TTYPE}:
+                return None
+            tm, tp = item[K_TTIME], item[K_TTYPE]
+            if type(tm) is not int or type(tp) is not int:
+                return None
+            entries.append((tm, tp))
+        by_type = {tp: tm for tm, tp in entries}
+        frozen = (all(tp in by_type and by_type[tp] >= clock + FREEZE_THRESHOLD for tp in FREEZE_TYPES)
+                  and not any(tp in by_type for tp in COOLDOWN_TYPES))
+        return {'span': (arr_s, arr_e), 'clock': clock, 'entries': entries, 'frozen': frozen}
+    except (fl.FeatureError, IndexError, ValueError, TypeError, KeyError):
+        return None
 
 
 def _load(b):
@@ -366,7 +401,9 @@ def read(b):
             weight = {'value': _in_range(wv), 'raw': wv, 'stat': stat, 'max': WEIGHT_MAX, 'outOfRange': out,
                       'inShape': prog % 4, 'consistent': prog % 4 == wv, 'bodyShape': prog}
             body = _body(ph, st, who, looks.get(who))
-        chars.append({'key': who, 'name': NAME[who], 'levels': lv, 'weight': weight, 'body': body})
+        tm = None if problem else ph[who].get('timers')
+        freeze = {'available': True, 'frozen': tm['frozen']} if tm is not None else None
+        chars.append({'key': who, 'name': NAME[who], 'levels': lv, 'weight': weight, 'body': body, 'freeze': freeze})
     return {'feature': FEATURE, 'characters': chars, 'max': LEVEL_MAX, 'charMax': CHAR_MAX, 'weightMax': WEIGHT_MAX,
             'weightOffered': WEIGHT_OFFERED, 'problem': problem, 'repair': _repair_choice(chars), 'risk': 'experimental'}
 
@@ -393,9 +430,14 @@ def _checked(choice):
         raise fl.FeatureError('bad_request')
     out = {}
     for who, c in choice.items():
-        if not isinstance(c, dict) or set(c) - set(ATTRS) - {'weight', 'body'}:
+        if not isinstance(c, dict) or set(c) - set(ATTRS) - {'weight', 'body', 'freeze'}:
             raise fl.FeatureError('bad_request')
         for a, v in c.items():
+            if a == 'freeze':
+                if type(v) is not bool:
+                    raise fl.FeatureError('bad_request')
+                out.setdefault(who, {})[a] = v
+                continue
             if isinstance(v, bool) or not isinstance(v, int):
                 raise fl.FeatureError('bad_request')
             if a == 'weight' and not WEIGHT_OFFERED:
@@ -420,9 +462,11 @@ def apply(b, choice):
     s, ph, st = _load(b)
     if any(('body' in c or 'weight' in c) and ph[who]['weight'] is None for who, c in want.items()):
         raise fl.FeatureError('levels_layout', "this save doesn't hold the weight where the game keeps it")
+    if any('freeze' in c and ph[who].get('timers') is None for who, c in want.items()):
+        raise fl.FeatureError('levels_layout', "this save doesn't hold the physique timers where the game keeps them")
     t = s.text(SEC)
     looks = _looks(s)
-    edits, log, look_edits = [], [], []
+    edits, raw_edits, log, look_edits = [], [], [], []
 
     def meter(who, a):                                # a level moved: its sessions toward the next level start again
         m = ph[who][a].get('meter')
@@ -432,6 +476,40 @@ def apply(b, choice):
     for who, c in want.items():
         o = OWNER[who]
         c = dict(c)
+        if 'freeze' in c:
+            want_freeze = c.pop('freeze')
+            tm = ph[who]['timers']
+            if tm['frozen'] != want_freeze:
+                clock = tm['clock']
+                if want_freeze:
+                    target = clock + FREEZE_AHEAD
+                    new_entries = []
+                    seen = set()
+                    for ev_t, ev_tp in tm['entries']:
+                        if ev_tp in COOLDOWN_TYPES:
+                            continue
+                        if ev_tp in FREEZE_TYPES:
+                            if ev_tp not in seen:
+                                new_entries.append((target, ev_tp))
+                                seen.add(ev_tp)
+                        else:
+                            new_entries.append((ev_t, ev_tp))
+                    for tp in FREEZE_TYPES:
+                        if tp not in seen:
+                            new_entries.append((target, tp))
+                else:
+                    new_entries = []
+                    for ev_t, ev_tp in tm['entries']:
+                        if ev_tp in (8, 9):
+                            new_entries.append((clock, ev_tp))
+                        elif ev_tp in (0, 1):
+                            new_entries.append((clock + UNFREEZE_DECAY, ev_tp))
+                        else:
+                            new_entries.append((ev_t, ev_tp))
+                arr_bytes = json.dumps([{K_TTIME: ev_t, K_TTYPE: ev_tp} for ev_t, ev_tp in new_entries], separators=(',', ':')).encode('ascii')
+                raw_edits.append((tm['span'], arr_bytes))
+                log.append({'what': 'world', 'label': 'No hunger, tiredness or fitness loss (%s)' % NAME[who],
+                            'from': 'on' if tm['frozen'] else 'off', 'to': 'on' if want_freeze else 'off'})
         if 'body' in c:
             c['muscle'] = c.pop('body')
         w = ph[who]['weight']
@@ -497,8 +575,9 @@ def apply(b, choice):
                 log.append({'what': 'world', 'label': label, 'from': now + 1, 'to': v + 1})
     if not log:
         return b, []
-    for (vs, ve), v in sorted(edits, reverse=True):      # from the end, so the earlier spans stay valid
-        t = fl.splice(t, vs, ve, b'%d' % v)
+    all_splices = [(span, b'%d' % v) for span, v in edits] + raw_edits
+    for (vs, ve), val_bytes in sorted(all_splices, key=lambda x: x[0], reverse=True):      # from the end, so earlier spans stay valid
+        t = fl.splice(t, vs, ve, val_bytes)
     json.loads(t)
     s.set_text(SEC, t)
     if look_edits:
@@ -518,6 +597,10 @@ def apply(b, choice):
         if 'body' in c:
             c['muscle'] = c.pop('body')
         for a, v in c.items():
+            if a == 'freeze':
+                if not ch.get('freeze') or ch['freeze']['frozen'] != v:
+                    raise fl.FeatureError('verify_failed')
+                continue
             if a == 'weight':
                 if not ch['weight'] or ch['weight']['raw'] != v or ch['weight']['stat'] != v:
                     raise fl.FeatureError('verify_failed')

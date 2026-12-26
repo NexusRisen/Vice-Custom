@@ -349,6 +349,26 @@ class CopyBetweenCharacters(unittest.TestCase):
         self.assertEqual(skipped2, [])
         self.assertEqual(set(copied2['guns']['copy']['jason']) & set(copied2['guns']['experimental']['jason']), set())
 
+    def test_copy_keeps_the_finish_part_and_discovery_switches(self):
+        both = {'lucia': 'all', 'jason': 'all'}
+        switches = {'variants': both, 'mods': both, 'discover': True, 'named': True}
+        gun = [fl.hexid(J('weaponspec_pistol_service_default'))]
+        dst = make_save(lucia_w=[], jason_w=[], comp_weapons=[self.rifle])
+        copied, skipped = copyedits.translate(self.b, dst, {'guns': switches})
+        self.assertEqual((copied['guns'], skipped), (switches, []))
+        self.assertEqual(copyedits.count(copied), 3)               # named isn't counted, as on the page
+        # another edit that save refuses doesn't take the switches with it
+        copied, skipped = copyedits.translate(self.b, dst, {'guns': switches, 'completion': {'gyms': 'all'}})
+        self.assertEqual((copied['guns'], [x['label'] for x in skipped]), (switches, ['gyms']))
+        # no room for them (the Autosave's limit): the guns are still copied, and each switch is reported as left out
+        full = {'variants': both, 'mods': both, 'discover': True}
+        guns_only = {'money': [], 'ammo': [], 'stats': [], 'guns': {'lucia': gun}}
+        limit = len(savedit.apply(dst, guns_only)[0])
+        copied, skipped = copyedits.translate(self.b, dst, {'guns': {**full, 'lucia': gun}}, limit=limit)
+        self.assertEqual(copied['guns'], {'lucia': gun})
+        self.assertEqual([(x['label'], x['why']) for x in skipped],
+                         [(copyedits.GUN_SWITCHES[k], 'autosave_too_big') for k in full])
+
 
 if __name__ == '__main__':
     unittest.main()

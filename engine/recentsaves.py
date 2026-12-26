@@ -23,6 +23,7 @@ INNER_RE = re.compile(r'^(?:SARC[0-9]{4}|memory\.dat)$')
 MAX_ENTRIES = 60
 
 ACTION_LABELS = {
+    'original_backup': 'Original backup (unedited)',
     'sent_ps5': 'Sent to PS5',
     'sent_xbox': 'Sent to Xbox',
     'saved_copy': 'Saved copy',
@@ -122,6 +123,7 @@ def _mirror_to_downloads(raw_bytes, inner_name, meta, dl_root):
         stamp_txt = dt_local.strftime('%Y-%m-%d_%H-%M-%S')
         tag = PLATFORM_TAGS.get(meta['platform'], 'Save')
         act_tag = {
+            'original_backup': 'Original-Backup',
             'sent_ps5': 'Sent-PS5',
             'sent_xbox': 'Sent-Xbox',
             'saved_copy': 'Saved',
@@ -203,7 +205,13 @@ def record(data_dir, raw_bytes, inner_name, *, action='saved_copy', platform='lo
     # so the user never sees two duplicate cards for the exact same save moment.
     reuse_id = None
     existing_list = list_entries(data_path)
-    if action == 'saved_edit' and session_key:
+    if action == 'original_backup':
+        for existing in existing_list:
+            if (existing.get('action') == 'original_backup'
+                    and existing.get('innerName') == inner_name
+                    and existing.get('sha256') == digest):
+                return existing
+    elif action == 'saved_edit' and session_key:
         for existing in existing_list:
             if (existing.get('action') == 'saved_edit'
                     and existing.get('sessionKey') == session_key
@@ -245,7 +253,7 @@ def record(data_dir, raw_bytes, inner_name, *, action='saved_copy', platform='lo
         'sessionKey': str(session_key or '') if action == 'saved_edit' else '',
     }
 
-    if mirror_downloads and action in ('sent_ps5', 'sent_xbox', 'saved_copy'):
+    if mirror_downloads and action in ('original_backup', 'sent_ps5', 'sent_xbox', 'saved_copy'):
         dl = downloads_root(downloads_dir)
         meta['downloadsPath'] = _mirror_to_downloads(raw, inner_name, meta, dl)
 

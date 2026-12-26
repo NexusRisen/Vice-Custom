@@ -82,7 +82,7 @@ elif os.name == 'nt':
     GT_DIR = Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
 else:
     GT_DIR = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'garlic-transfer'
-VERSION = '2.0.16'
+VERSION = '2.0.17'
 PORT = int(os.environ.get('SAVEGARAGE_PORT', '7283'))          # 7283 spells SAVE on a phone keypad
 # The UI listens on this computer only unless SAVEGARAGE_HOST says otherwise. SAVEGARAGE_ALLOW lists the client
 # networks that may use the UI and API (default: this computer). The Host and Origin checks below also accept
@@ -1776,6 +1776,27 @@ def record_recent_slot(slot, action='saved_copy', platform=None, mirror_download
     )
 
 
+def backup_original_slots(slots, platform='ps5'):
+    """Automatically archive untouched original saves before any edit (deduplicated by SHA-256)."""
+    backed = 0
+    for sl in (slots or []):
+        try:
+            raw = slot_bytes(sl)
+            if not raw:
+                continue
+            ent = record_recent_bytes(
+                raw, sl['inner'],
+                action='original_backup', platform=platform, slot_file=sl.get('file', ''),
+                mission=sl.get('subtitle') or '', changes=[],
+                mirror_downloads=True, session_key=STATE.get('selectionId') or '',
+            )
+            if ent:
+                backed += 1
+        except Exception:
+            pass
+    return backed
+
+
 def open_folder_in_os(path_target):
     """Open a local folder (or select a file) in Explorer/Finder/xdg-open. Best effort."""
     p = Path(path_target)
@@ -2539,6 +2560,7 @@ def _decrypt_download(sess, lib, entry_id, owner, uname, title, imgs, reuse_sour
                                  'sourceDate': reuse_source, 'localGroup': bool(local_group)}
         STATE.update(selectionId=secrets.token_hex(12), session=str(sess), user={'id': owner, 'name': uname}, entryId=entry_id, title=title, slots=slots, skipped=skipped,
                      users=ps5_users(lib), readyToUpload=False, fileCount=len(imgs), titleCopy=title_copy(lib, title))
+    backup_original_slots(slots, platform='ps5')
     remember_recovery(None)
     stage('ready')
 
@@ -3312,6 +3334,8 @@ def open_decrypted(filename, data, subtitle='', platform=None, saved_at=None, en
                      selectionId=secrets.token_hex(12), entryId=None, readyToUpload=False, skipped=[], reuseSummary=None,
                      platform=public, encrypted=enc, jbPs5=jb, titleCopy=None)
         CACHE.clear()
+        orig_plat = 'ps5' if (jb is not None or enc is not None) else ('xbox' if (platform and str(platform.get('kind', '')).startswith('xbox')) else 'local')
+        backup_original_slots([slot], platform=orig_plat)
 
 
 def offline_backups():
