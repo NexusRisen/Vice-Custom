@@ -449,6 +449,14 @@ vc_render_head([
           Teleport Map
         </button>
         <button class="vc-tab-btn" type="button" data-showcase-tab
+          data-img="/assets/screens/hex-editor.png?v=2016"
+          data-badge="ImHex-Style GTA VI Hex Editor"
+          data-title="Inspect &amp; edit raw JSAV bytes, Data Inspector, Pattern Data &amp; Entropy Graph"
+          data-desc="Built-in reverse-engineering workspace for decrypted GTA VI saves. Browse color-coded JSAV sections, inspect Little/Big Endian integers, floats, JOAAT hashes, and RGBA8 colors inline, search wildcard hex patterns, and jump directly on the Shannon Entropy graph — protected by an expert-only safety gate and automatic pre-edit backups."
+          data-bullets="Expert-only safety gate defaults to Read-Only, creates automatic .bak backups, and validates JSAV + JSON integrity before saving|Live Little/Big Endian Data Inspector (u8–u64, i8–i64, f32/f64, JOAAT hash, RGBA8 color swatch) with inline editing|Clickable JSAV Regions sidebar &amp; Pattern Data GTA VI structure table plus interactive Shannon Entropy canvas graph|Wildcard hex pattern search (e.g. 4A 53 ?? 56), UTF-8 text search, Undo/Redo, and 1-click Export Raw">
+          Hex Editor
+        </button>
+        <button class="vc-tab-btn" type="button" data-showcase-tab
           data-img="/assets/screens/garage-fleet.png?v=1167"
           data-badge="Car Quick Actions &amp; 25 Radio Stations"
           data-title="Repair every car, Full fuel, Clean cars, Bigger trunk &amp; Fleet Radio"

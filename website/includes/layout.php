@@ -115,7 +115,7 @@ function vc_render_head(array $opts = []): void
         <img class="vc-brand-logo" src="/assets/art/icon.svg" alt="Vice Custom logo" width="38" height="38">
         <span class="vc-brand-text">
           <span class="vc-brand-name">Vice Custom</span>
-          <span class="vc-brand-sub">GTA 6 &amp; GTA VI SAVE EDITOR</span>
+          <span class="vc-brand-sub">GTA VI SAVE EDITOR</span>
         </span>
       </a>
 
@@ -219,7 +219,7 @@ function vc_render_footer(array $gh = [], string $active = ''): void
             <img class="vc-brand-logo" src="/assets/art/icon.svg" alt="Vice Custom logo" width="36" height="36">
             <span class="vc-brand-text">
               <span class="vc-brand-name">Vice Custom</span>
-              <span class="vc-brand-sub">GTA 6 &amp; GTA VI SAVE EDITOR</span>
+              <span class="vc-brand-sub">GTA VI SAVE EDITOR</span>
             </span>
           </a>
           <p class="vc-muted" style="max-width:340px;font-size:0.9rem;margin:0 0 14px;">
