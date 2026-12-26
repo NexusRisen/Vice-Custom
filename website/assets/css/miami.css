@@ -621,27 +621,28 @@ code, pre {
 }
 
 .vc-hero-thumbs {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 8px;
   margin-top: 12px;
 }
 
 .vc-hero-thumb {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 8px 10px;
-  border-radius: 12px;
+  padding: 7px 14px;
+  border-radius: 999px;
   background: rgba(9, 13, 30, 0.78);
   border: 1px solid rgba(255, 255, 255, 0.1);
   color: var(--text-soft);
-  font-size: 0.77rem;
+  font-size: 0.78rem;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
-  overflow: hidden;
+  flex: 0 0 auto;
   text-overflow: ellipsis;
   transition: all 0.18s ease;
 }
