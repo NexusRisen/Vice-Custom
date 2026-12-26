@@ -601,6 +601,7 @@ if (isset($_GET['stream'])) {
         if (connection_aborted()) {
             break;
         }
+        clearstatcache(true);
         $fast = vc_admin_fast_snapshot();
         $r = $fast['relay'];
         // Build lightweight change signature ignoring volatile elapsed_ms
@@ -1737,7 +1738,7 @@ $loginQueuedCount = !$authed ? vc_worker_count_active_jobs('ps5') : 0;
       renderLive();
     }
 
-    let es = null, fallbackTimer = null, fastBusy = false;
+    let es = null, fallbackTimer = null, fastBusy = false, lastEventAt = Date.now(), reconnectTimer = null;
     function setLiveBadge(modeText, ok = true) {
       const sig = `${modeText}|${ok ? 1 : 0}`;
       if (sig === lastLiveBadgeSig) return;
@@ -1748,18 +1749,35 @@ $loginQueuedCount = !$authed ? vc_worker_count_active_jobs('ps5') : 0;
     async function pollFastOnce() {
       if (fastBusy) return;
       fastBusy = true;
+      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const tid = ctrl ? setTimeout(() => ctrl.abort(), 6000) : null;
       try {
-        const res = await fetch('/admin?json=fast', {cache:'no-store'});
-        if (res.ok) applyFast(await res.json());
-      } catch {} finally { fastBusy = false; }
+        const res = await fetch('/admin?json=fast&_=' + Date.now(), {cache:'no-store', signal: ctrl ? ctrl.signal : undefined});
+        if (res.status === 401) { window.location.reload(); return; }
+        if (res.ok) {
+          lastEventAt = Date.now();
+          applyFast(await res.json());
+        }
+      } catch {} finally {
+        if (tid) clearTimeout(tid);
+        fastBusy = false;
+      }
     }
     function startFallback() {
       if (fallbackTimer) return;
       setLiveBadge('Live · Polling', true);
-      fallbackTimer = setInterval(() => { if (!document.hidden) pollFastOnce(); }, 500);
+      pollFastOnce();
+      fallbackTimer = setInterval(() => { if (!document.hidden) pollFastOnce(); }, 1000);
     }
     function stopFallback() {
       if (fallbackTimer) { clearInterval(fallbackTimer); fallbackTimer = null; }
+    }
+    function scheduleReconnect(delayMs = 4000) {
+      if (reconnectTimer) return;
+      reconnectTimer = setTimeout(() => {
+        reconnectTimer = null;
+        if (!document.hidden && (!es || es.readyState === 2)) connectStream();
+      }, delayMs);
     }
     function connectStream() {
       if (es) { try { es.close(); } catch {} es = null; }
@@ -1767,24 +1785,46 @@ $loginQueuedCount = !$authed ? vc_worker_count_active_jobs('ps5') : 0;
       let gotFirst = false;
       es = new EventSource('/admin?stream=1');
       es.addEventListener('fast', (ev) => {
-        gotFirst = true; sseConnected = true; stopFallback();
+        gotFirst = true; sseConnected = true; lastEventAt = Date.now(); stopFallback();
         setLiveBadge('Live', true);
         try { applyFast(JSON.parse(ev.data)); } catch {}
       });
       es.addEventListener('ping', (ev) => {
-        gotFirst = true; sseConnected = true; stopFallback();
+        gotFirst = true; sseConnected = true; lastEventAt = Date.now(); stopFallback();
         setLiveBadge('Live', true);
         try {
           const p = JSON.parse(ev.data);
           if (p.server_now) clockSkewMs = (p.server_now * 1000) - Date.now();
           STATE.generated_at = p.ts || Math.floor(Date.now() / 1000);
-          document.getElementById('updated-at').textContent = 'Live · ' + fmtTime(STATE.generated_at);
+          const tsTxt = 'Live · ' + fmtTime(STATE.generated_at);
+          document.getElementById('updated-at').textContent = tsTxt;
+          const du = document.getElementById('diag-updated');
+          if (du) du.textContent = tsTxt;
         } catch {}
       });
-      es.onerror = () => { sseConnected = false; startFallback(); };
+      es.onerror = () => {
+        sseConnected = false;
+        startFallback();
+        if (es && es.readyState === 2) scheduleReconnect(4000);
+      };
       setTimeout(() => { if (!gotFirst) startFallback(); }, 3000);
     }
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) pollFastOnce(); });
+    // Watchdog: if no SSE frame or poll arrived in >12s while tab is visible, recover automatically
+    setInterval(() => {
+      if (document.hidden) return;
+      if ((Date.now() - lastEventAt) > 12000) {
+        sseConnected = false;
+        startFallback();
+        pollFastOnce();
+        if (!es || es.readyState === 2) connectStream();
+      }
+    }, 5000);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) {
+        pollFastOnce();
+        if (!es || es.readyState === 2) connectStream();
+      }
+    });
     renderLive();
     connectStream();
   </script>
