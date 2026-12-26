@@ -511,18 +511,23 @@ code, pre {
 .vc-eyebrow {
   display: inline-flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 10px;
-  padding: 7px 14px 7px 10px;
+  flex-wrap: nowrap;
+  gap: 9px;
+  padding: 6px 14px 6px 8px;
   border-radius: 999px;
   background: rgba(11, 16, 36, 0.8);
   border: 1px solid var(--border-pink);
   color: #ffe3f1;
-  font-size: 0.82rem;
+  font-size: 0.78rem;
   font-weight: 700;
   margin-bottom: 20px;
   max-width: 100%;
+  white-space: nowrap;
   box-shadow: 0 8px 26px rgba(255, 46, 147, 0.22);
+}
+.vc-eyebrow > span:not(.vc-eyebrow-tag) {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .vc-eyebrow-tag {
