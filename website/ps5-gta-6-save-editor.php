@@ -24,7 +24,7 @@ $schema = json_encode([
     '@graph' => [
         [
             '@type' => 'HowTo',
-            'name' => 'How to Edit a GTA 6 / GTA VI Story Save on PS5 with Vice Custom',
+            'name' => 'How to Edit a GTA VI Story Save on PS5 with Vice Custom',
             'description' => 'Step-by-step guide to downloading, editing, and sending back a GTA 6 (GTA VI) PlayStation 5 story save over home Wi-Fi using Vice Custom and GarlicSaves.',
             'image' => VC_BASE_URL . '/assets/screens/console-connect.png?v=1167',
             'totalTime' => 'PT10M',
@@ -101,8 +101,8 @@ vc_render_head([
     'discord' => $discord,
     'active' => 'guides',
     'path' => '/ps5-gta-6-save-editor',
-    'title' => 'PS5 GTA 6 & GTA VI Save Editor - Wi-Fi Transfer Guide & Free App | Vice Custom',
-    'description' => 'Step-by-step PS5 GTA 6 / GTA VI save editor guide for retail and jailbroken PlayStation 5 consoles. Learn Wi-Fi Data Transfer, GarlicSaves queue tips, Windows Firewall setup, and fixes for CE-112025-1, CE-120064-3, and NW-102248-7.',
+    'title' => 'PS5 GTA VI Save Editor - Wi-Fi Transfer Guide & Free App | Vice Custom',
+    'description' => 'Step-by-step PS5 GTA VI save editor guide for retail and jailbroken PlayStation 5 consoles. Learn Wi-Fi Data Transfer, GarlicSaves queue tips, Windows Firewall setup, and fixes for CE-112025-1, CE-120064-3, and NW-102248-7.',
     'keywords' => 'PS5 GTA 6 save editor, PS5 GTA VI save editor, GTA 6 PS5 save transfer, edit GTA 6 save on PS5, PS5 Data Transfer save editor, GarlicSaves PS5 GTA 6, CE-120064-3 GTA 6, CE-112025-1 fix',
     'og_image' => VC_BASE_URL . '/assets/screens/console-connect.png?v=1167',
     'og_image_width' => 1440,
@@ -121,7 +121,7 @@ vc_render_head([
       <div style="max-width:760px;">
         <div class="vc-kicker cyan">PlayStation 5 Guide &middot; Retail &amp; Jailbroken PS5</div>
         <h1 style="font-family:'Archivo',sans-serif;font-size:clamp(2.05rem,4.2vw,3.15rem);line-height:1.06;margin:0 0 12px;">
-          PS5 <span class="vc-text-lagoon">GTA 6 &amp; GTA VI</span> Save Editor
+          PS5 <span class="vc-text-lagoon">GTA VI</span> Save Editor
         </h1>
         <p class="vc-muted" style="margin:0;font-size:1.01rem;">
           Edit your PlayStation 5 GTA 6 story save (<code>PPSA01547</code>, <code>PPSA38500</code>, or <code>PPSA29660</code>) straight over home Wi-Fi or Ethernet without needing a jailbroken console. Works with any retail PS5, a <strong>Windows, macOS, or Linux / Steam Deck</strong> computer, and a free GarlicSaves account.

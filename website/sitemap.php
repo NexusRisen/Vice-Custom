@@ -18,7 +18,7 @@ $pages = [
         'changefreq' => 'daily',
         'priority' => '1.0',
         'images' => [
-            ['loc' => VC_BASE_URL . '/assets/screens/og-card.png', 'title' => 'Vice Custom GTA 6 & GTA VI Save Editor for PS5, Xbox Series, and PC'],
+            ['loc' => VC_BASE_URL . '/assets/screens/og-card.png', 'title' => 'Vice Custom GTA VI Save Editor for PS5, Xbox Series, and PC'],
             ['loc' => VC_BASE_URL . '/assets/screens/garage-studio.png', 'title' => 'Vice Custom 3D Garage and Car Editor Studio for GTA 6'],
             ['loc' => VC_BASE_URL . '/assets/screens/npc-swap.png', 'title' => 'Vice Custom 1,300+ NPC Swap Looks for Lucia and Jason in GTA 6'],
             ['loc' => VC_BASE_URL . '/assets/screens/body-sliders.png', 'title' => 'Vice Custom 35 PS5-Tested Body Sliders with Live 3D Preview'],
@@ -50,7 +50,7 @@ $pages = [
             ['loc' => VC_BASE_URL . '/assets/screens/trunk-editor.png', 'title' => 'GTA 6 Car Trunk Editor with Stash Bags and Commodities'],
             ['loc' => VC_BASE_URL . '/assets/screens/guns-consumables.png', 'title' => 'GTA 6 Pocket Consumables Zombix Adrenaline Manifesticks 0 to 10'],
             ['loc' => VC_BASE_URL . '/assets/screens/world-map-regions.png', 'title' => 'GTA 6 30 Leonida Map Region Fog Unlocks'],
-            ['loc' => VC_BASE_URL . '/assets/screens/studio-editor.png', 'title' => 'GTA 6 and GTA VI Save Editor Overview in Vice Custom'],
+            ['loc' => VC_BASE_URL . '/assets/screens/studio-editor.png', 'title' => 'GTA VI Save Editor Overview in Vice Custom'],
             ['loc' => VC_BASE_URL . '/assets/screens/magazine-styles.png', 'title' => 'GTA 6 WAiNK Magazine 28 Beards Hairstyles and Makeup Unlocks'],
             ['loc' => VC_BASE_URL . '/assets/screens/recent-saves.png', 'title' => 'Vice Custom Dated Recent Saves and Downloads Backup Manager'],
             ['loc' => VC_BASE_URL . '/assets/screens/streamer-mode.png', 'title' => 'Vice Custom Streamer Mode Privacy Settings for GTA 6'],

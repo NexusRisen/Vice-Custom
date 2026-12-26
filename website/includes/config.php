@@ -7,7 +7,7 @@ declare(strict_types=1);
  */
 
 define('VC_SITE_NAME', 'Vice Custom');
-define('VC_TAGLINE', 'GTA 6 & GTA VI Story Save Editor for Windows, macOS, Linux, PS5 & Xbox');
+define('VC_TAGLINE', 'GTA VI Story Save Editor for Windows, macOS, Linux, PS5 & Xbox');
 define('VC_DOMAIN', 'vicecustom.net');
 define('VC_BASE_URL', 'https://vicecustom.net');
 define('VC_GITHUB_OWNER', 'NexusRisen');

@@ -54,11 +54,11 @@ $schema = json_encode([
         [
             '@type' => 'WebSite',
             '@id' => VC_BASE_URL . '/#website',
-            'name' => 'Vice Custom - GTA 6 & GTA VI Save Editor',
+            'name' => 'Vice Custom - GTA VI Save Editor',
             'alternateName' => ['GTA 6 Save Editor', 'GTA VI Save Editor', 'Vice Custom'],
             'url' => VC_BASE_URL . '/',
             'publisher' => ['@id' => VC_BASE_URL . '/#organization'],
-            'description' => 'Vice Custom is a free, open-source GTA 6 and GTA VI story save editor for PS5, Xbox Series X|S, VODKA, VIctory, and Whiplash saves on Windows, macOS, and Linux.',
+            'description' => 'Vice Custom is a free, open-source GTA VI story save editor for PS5, Xbox Series X|S, VODKA, VIctory, and Whiplash saves on Windows, macOS, and Linux.',
         ],
         [
             '@type' => 'SoftwareApplication',
@@ -99,7 +99,7 @@ $schema = json_encode([
                 VC_BASE_URL . '/assets/screens/streamer-mode.png?v=1167',
             ],
             'featureList' => [
-                'GTA 6 and GTA VI story save editing for PS5, Xbox Series X|S, VODKA, VIctory, and Whiplash',
+                'GTA VI story save editing for PS5, Xbox Series X|S, VODKA, VIctory, and Whiplash',
                 '3D Garage & Car Studio with Shared / Jason / Lucia vehicle ownership on every garage flow, Bulletproof Vehicles (stackable 5-part armour), Police Spec options, Experimental Rim Sizing (28-40), Stance, Condition, and 25 Car Radio Stations',
                 '1,300+ NPC Swap looks for Lucia and Jason (Mud Park Party, Vicki, Mandy, Valentina, Niko) with Skin Tone, Hair Swap, and Face Complexion controls',
                 '35 PS5-tested Body Sliders with Live 3D Body Preview and automatic worn/render-cache reconciliation',
@@ -130,7 +130,7 @@ $schema = json_encode([
             'mainEntity' => [
                 [
                     '@type' => 'Question',
-                    'name' => 'Does Vice Custom work as a GTA 6 / GTA VI save editor on PS5 and Xbox?',
+                    'name' => 'Does Vice Custom work as a GTA VI save editor on PS5 and Xbox?',
                     'acceptedAnswer' => [
                         '@type' => 'Answer',
                         'text' => 'Yes. Vice Custom edits GTA 6 (GTA VI) story saves for PlayStation 5 (via home Wi-Fi Data Transfer and GarlicSaves), Xbox Series X|S (via Windows Xbox Cloud sync), VODKA, VIctory, and Whiplash. You can switch between PS5 and Xbox in one click from the top bar.',
@@ -186,8 +186,8 @@ vc_render_head([
     'discord' => $discord,
     'active' => 'home',
     'path' => '/',
-    'title' => 'Vice Custom v' . $version . ' - Free GTA 6 & GTA VI Save Editor (Windows, macOS, Linux, PS5 & Xbox)',
-    'description' => 'Download Vice Custom v' . $version . ' for Windows, macOS (Apple Silicon & Intel), and Linux (openSUSE, Fedora, Ubuntu, Steam Deck). Free GTA 6 & GTA VI story save editor for PS5, Xbox Series X|S, VODKA, VIctory, and Whiplash with 3D Garage Studio, Jason/Lucia car ownership, 1,300+ NPC Swap, 3D Body Sliders, NPC chains, Eye Colour, and 1,764 Teleport POIs.',
+    'title' => 'Vice Custom v' . $version . ' - Free GTA VI Save Editor (Windows, macOS, Linux, PS5 & Xbox)',
+    'description' => 'Download Vice Custom v' . $version . ' for Windows, macOS (Apple Silicon & Intel), and Linux (openSUSE, Fedora, Ubuntu, Steam Deck). Free GTA VI story save editor for PS5, Xbox Series X|S, VODKA, VIctory, and Whiplash with 3D Garage Studio, Jason/Lucia car ownership, 1,300+ NPC Swap, 3D Body Sliders, NPC chains, Eye Colour, and 1,764 Teleport POIs.',
     'keywords' => 'GTA 6 save editor, GTA VI save editor, GTA 6 save editor PS5, GTA 6 save editor Xbox, GTA 6 NPC swap, GTA 6 body sliders, GTA 6 eye colour, GTA 6 Jason Lucia garage owner, GTA 6 save editor Mac, macOS GTA 6 save editor, Linux GTA 6 save editor, Steam Deck GTA 6 save editor, Vice Custom',
     'schema' => $schema,
 ]);
@@ -215,7 +215,7 @@ vc_render_head([
           </h1>
 
           <p class="vc-hero-lead">
-            The flagship free, open-source <strong>GTA 6 / GTA VI story save editor</strong> for <strong>PS5, Xbox Series X|S, VODKA, VIctory, and Whiplash</strong>. Featuring a <strong>3D Garage Studio</strong>, <strong>1,300+ NPC Swaps &amp; 3D Body Sliders</strong>, <strong>1,764 Teleport POIs</strong>, <strong>Built-in Hex Editor</strong>, and <strong>Bulletproof Vehicles</strong> — natively on Windows, macOS, and Linux.
+            The flagship free, open-source <strong>GTA VI story save editor</strong> for <strong>PS5, Xbox Series X|S, VODKA, VIctory, and Whiplash</strong>. Featuring a <strong>3D Garage Studio</strong>, <strong>1,300+ NPC Swaps &amp; 3D Body Sliders</strong>, <strong>1,764 Teleport POIs</strong>, <strong>Built-in Hex Editor</strong>, and <strong>Bulletproof Vehicles</strong> — natively on Windows, macOS, and Linux.
           </p>
 
           <div class="vc-os-dl-bar" role="group" aria-label="Download Vice Custom for Windows, macOS, or Linux">
@@ -359,7 +359,7 @@ vc_render_head([
         <a class="vc-guide-card" href="/gta-6-save-editor">
           <div>
             <span class="vc-pill pink">Complete Feature Guide</span>
-            <h3>GTA 6 &amp; GTA VI Save Editor</h3>
+            <h3>GTA VI Save Editor</h3>
             <p>Full breakdown of money, BuckMe, 330+ vehicles with Jason/Lucia ownership, NPC Swap, Body Sliders, NPC chains &amp; eye colour, 28 WAiNK styles, and 100% completion.</p>
           </div>
           <span class="vc-guide-link">Explore GTA 6 features &rarr;</span>
@@ -1034,7 +1034,7 @@ vc_render_head([
     <div class="vc-wrap" style="max-width:920px;">
       <div class="vc-sec-head center vc-reveal">
         <div class="vc-kicker">Quick Answers</div>
-        <h2>GTA 6 &amp; GTA VI Save Editor FAQ</h2>
+        <h2>GTA VI Save Editor FAQ</h2>
       </div>
 
       <div class="vc-faq vc-reveal">

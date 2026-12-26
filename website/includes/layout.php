@@ -16,8 +16,8 @@ function vc_render_head(array $opts = []): void
     $version = $latest['version'] ?? VC_FALLBACK_VERSION;
     $active = $opts['active'] ?? 'home';
 
-    $title = $opts['title'] ?? (VC_SITE_NAME . ' - Free GTA 6 & GTA VI Save Editor for Windows, macOS, Linux, PS5 & Xbox');
-    $desc  = $opts['description'] ?? 'Vice Custom is a free GTA 6 and GTA VI story save editor for Windows, macOS (Apple Silicon & Intel), and Linux / Steam Deck. Edits PS5, Xbox Series X|S, VODKA, VIctory, and Whiplash saves safely on your computer.';
+    $title = $opts['title'] ?? (VC_SITE_NAME . ' - Free GTA VI Save Editor for Windows, macOS, Linux, PS5 & Xbox');
+    $desc  = $opts['description'] ?? 'Vice Custom is a free GTA VI story save editor for Windows, macOS (Apple Silicon & Intel), and Linux / Steam Deck. Edits PS5, Xbox Series X|S, VODKA, VIctory, and Whiplash saves safely on your computer.';
     $keywords = $opts['keywords'] ?? 'GTA 6 save editor, GTA VI save editor, Vice Custom, PS5 GTA 6 save editor, Xbox GTA 6 save editor, GTA 6 NPC swap, GTA 6 body sliders, GTA 6 Jason Lucia car owner, GTA 6 eye colour, macOS GTA 6 save editor, Linux GTA 6 save editor, Steam Deck GTA 6 save editor';
     $path  = $opts['path'] ?? '/';
     $canonical = VC_BASE_URL . $path;
@@ -25,7 +25,7 @@ function vc_render_head(array $opts = []): void
     $ogImg = $opts['og_image'] ?? (VC_BASE_URL . '/assets/screens/og-card.png?v=1167');
     $ogImgW = (int)($opts['og_image_width'] ?? 1200);
     $ogImgH = (int)($opts['og_image_height'] ?? 630);
-    $ogImgAlt = $opts['og_image_alt'] ?? 'Vice Custom GTA 6 and GTA VI Save Editor for PS5, Xbox Series X|S, and PC';
+    $ogImgAlt = $opts['og_image_alt'] ?? 'Vice Custom GTA VI Save Editor for PS5, Xbox Series X|S, and PC';
     $schemaJson = $opts['schema'] ?? '';
     $breadcrumbs = is_array($opts['breadcrumbs'] ?? null) ? $opts['breadcrumbs'] : [];
     $installerUrl = $latest['installer']['url'] ?? VC_GITHUB_RELEASES_URL;
@@ -111,7 +111,7 @@ function vc_render_head(array $opts = []): void
   <div class="vc-deco-bar" aria-hidden="true"></div>
   <header class="vc-nav">
     <div class="vc-wrap vc-nav-inner">
-      <a class="vc-brand" href="/" aria-label="Vice Custom GTA 6 and GTA VI Save Editor Home">
+      <a class="vc-brand" href="/" aria-label="Vice Custom GTA VI Save Editor Home">
         <img class="vc-brand-logo" src="/assets/art/icon.svg" alt="Vice Custom logo" width="38" height="38">
         <span class="vc-brand-text">
           <span class="vc-brand-name">Vice Custom</span>
@@ -223,7 +223,7 @@ function vc_render_footer(array $gh = [], string $active = ''): void
             </span>
           </a>
           <p class="vc-muted" style="max-width:340px;font-size:0.9rem;margin:0 0 14px;">
-            Free, open-source GTA 6 and GTA VI story save editor for PS5, Xbox Series X|S, VODKA, VIctory, and Whiplash saves. Runs natively on Windows, macOS, and Linux / Steam Deck.
+            Free, open-source GTA VI story save editor for PS5, Xbox Series X|S, VODKA, VIctory, and Whiplash saves. Runs natively on Windows, macOS, and Linux / Steam Deck.
           </p>
           <div style="display:flex;flex-wrap:wrap;gap:8px;">
             <span class="vc-pill pink">v<?= vc_e($version) ?> Live</span>
@@ -237,7 +237,7 @@ function vc_render_footer(array $gh = [], string $active = ''): void
           <ul>
             <li><a href="/">Vice Custom Home</a></li>
             <li><a href="/showcase">Community Showcase (Codes)</a></li>
-            <li><a href="/gta-6-save-editor">GTA 6 &amp; GTA VI Save Editor</a></li>
+            <li><a href="/gta-6-save-editor">GTA VI Save Editor</a></li>
             <li><a href="/releases.php">Downloads &amp; Changelogs</a></li>
             <li><a href="<?= vc_e($installerUrl) ?>">Download for Windows (Setup.exe)</a></li>
             <li><a href="<?= vc_e($macosUrl) ?>">Download for macOS (M1-M4 &amp; Intel)</a></li>

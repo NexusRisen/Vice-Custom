@@ -15,7 +15,7 @@ $publishedIso = !empty($latest['published_at']) ? gmdate('Y-m-d', strtotime($lat
 
 $breadcrumbs = [
     ['name' => 'Home', 'url' => '/'],
-    ['name' => 'GTA 6 & GTA VI Save Editor', 'url' => '/gta-6-save-editor'],
+    ['name' => 'GTA VI Save Editor', 'url' => '/gta-6-save-editor'],
 ];
 
 $schema = json_encode([
@@ -23,7 +23,7 @@ $schema = json_encode([
     '@graph' => [
         [
             '@type' => 'SoftwareApplication',
-            'name' => 'Vice Custom - GTA 6 & GTA VI Save Editor',
+            'name' => 'Vice Custom - GTA VI Save Editor',
             'alternateName' => ['GTA 6 Save Editor', 'GTA VI Save Editor', 'Grand Theft Auto 6 Save Editor', 'Leonida Save Editor'],
             'operatingSystem' => 'Windows 10, Windows 11, macOS, Linux',
             'applicationCategory' => 'UtilitiesApplication',
@@ -80,8 +80,8 @@ vc_render_head([
     'discord' => $discord,
     'active' => 'guides',
     'path' => '/gta-6-save-editor',
-    'title' => 'GTA 6 & GTA VI Save Editor (PS5, Xbox Series & PC) - Free Download | Vice Custom',
-    'description' => 'Complete guide to Vice Custom, the free open-source GTA 6 & GTA VI story save editor for Windows, macOS, and Linux (openSUSE, Fedora, Ubuntu, Steam Deck). Edit PS5, Xbox Series X|S, VODKA, VIctory, and Whiplash saves: money, BuckMe, 330+ cars with Jason/Lucia ownership, 1,300+ NPC Swap, 3D Body Sliders, NPC chains, Eye Colour, 28 WAiNK styles, and 100% completion.',
+    'title' => 'GTA VI Save Editor (PS5, Xbox Series & PC) - Free Download | Vice Custom',
+    'description' => 'Complete guide to Vice Custom, the free open-source GTA VI story save editor for Windows, macOS, and Linux (openSUSE, Fedora, Ubuntu, Steam Deck). Edit PS5, Xbox Series X|S, VODKA, VIctory, and Whiplash saves: money, BuckMe, 330+ cars with Jason/Lucia ownership, 1,300+ NPC Swap, 3D Body Sliders, NPC chains, Eye Colour, 28 WAiNK styles, and 100% completion.',
     'keywords' => 'GTA 6 save editor, GTA VI save editor, Grand Theft Auto 6 save editor, GTA 6 money editor, GTA 6 garage editor, GTA 6 Jason Lucia car owner, GTA 6 eye colour, GTA 6 NPC chains, macOS GTA 6 save editor, Linux GTA 6 save editor, Steam Deck GTA 6 save editor, GTA 6 WAiNK magazine beards hairstyles, GTA VI PS5 save editor, GTA 6 Xbox save editor',
     'breadcrumbs' => $breadcrumbs,
     'schema' => $schema,
@@ -96,7 +96,7 @@ vc_render_head([
       <div style="max-width:760px;">
         <div class="vc-kicker pink">Complete Feature Hub &middot; v<?= vc_e($version) ?></div>
         <h1 style="font-family:'Archivo',sans-serif;font-size:clamp(2.05rem,4.2vw,3.2rem);line-height:1.06;margin:0 0 12px;">
-          GTA 6 &amp; GTA VI <span class="vc-text-sunset">Save Editor</span>
+          GTA VI <span class="vc-text-sunset">Save Editor</span>
         </h1>
         <p class="vc-muted" style="margin:0;font-size:1.02rem;">
           Vice Custom is a free, open-source story save editor for <strong>Grand Theft Auto VI (GTA 6)</strong> on <strong>PS5, Xbox Series X|S, VODKA, VIctory, and Whiplash</strong>. Runs natively on <strong>Windows, macOS (Apple Silicon &amp; Intel), and Linux (openSUSE, Fedora, Ubuntu, Steam Deck)</strong> so encrypted console saves stay in the right format with automatic backups.

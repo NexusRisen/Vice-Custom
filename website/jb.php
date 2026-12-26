@@ -24,7 +24,7 @@ vc_render_head([
     'active' => 'jb',
     'path' => '/jb',
     'title' => 'Vice Custom JB - Direct-LAN GTA VI Save Editor for Jailbroken PS5',
-    'description' => 'Edit GTA 6 / GTA VI story saves directly on your jailbroken PS5 over Wi-Fi or LAN with Vice Custom JB. No PS5 Data Transfer, no cloud queues, no manual FTP. Supports FW <= 13.60 and 14.00-14.42.',
+    'description' => 'Edit GTA VI story saves directly on your jailbroken PS5 over Wi-Fi or LAN with Vice Custom JB. No PS5 Data Transfer, no cloud queues, no manual FTP. Supports FW <= 13.60 and 14.00-14.42.',
     'keywords' => 'Vice Custom JB, jailbroken PS5 GTA 6 save editor, PS5 JB save editor, vicecustom-jb-ps5.elf, PS5 Payload Manager, elfldr 9021, GTA VI PS5 LAN save editor',
     'breadcrumbs' => $breadcrumbs,
 ]);
