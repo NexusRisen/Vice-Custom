@@ -31,7 +31,7 @@ function vc_render_head(array $opts = []): void
     $installerUrl = $latest['installer']['url'] ?? VC_GITHUB_RELEASES_URL;
     $macosUrl = $latest['macos']['url'] ?? VC_GITHUB_RELEASES_URL;
     $linuxUrl = $latest['linux']['url'] ?? VC_GITHUB_RELEASES_URL;
-    $assetV = $version . '.24';
+    $assetV = $version . '.25';
 
     $breadcrumbSchema = '';
     if (!empty($breadcrumbs)) {
@@ -121,6 +121,7 @@ function vc_render_head(array $opts = []): void
 
       <nav class="vc-nav-links" aria-label="Main navigation">
         <a href="/" class="<?= $active === 'home' ? 'active' : '' ?>">Home</a>
+        <a href="/why-vice-custom" class="<?= $active === 'compare' ? 'active' : '' ?>">Why VC</a>
         <a href="/showcase" class="<?= $active === 'showcase' ? 'active' : '' ?>">Showcase</a>
         <a href="/gta-6-save-editor" class="<?= $active === 'guides' ? 'active' : '' ?>">Guides</a>
         <a href="/releases.php" class="<?= $active === 'releases' ? 'active' : '' ?>">Releases</a>
@@ -128,6 +129,7 @@ function vc_render_head(array $opts = []): void
         <a href="/host" class="<?= $active === 'host' ? 'active' : '' ?>">Host Worker</a>
         <a href="/support.php" class="<?= $active === 'support' ? 'active' : '' ?>">Support</a>
         <div class="vc-drawer-extras">
+          <a class="vc-btn vc-btn-sm vc-btn-glass" href="/why-vice-custom">Why Vice Custom (Comparison)</a>
           <a class="vc-btn vc-btn-sm vc-btn-glass" href="/ps5-gta-6-save-editor">PS5 Save Editor Guide</a>
           <a class="vc-btn vc-btn-sm vc-btn-glass" href="/xbox-gta-6-save-editor">Xbox &amp; PC Save Guide</a>
           <a class="vc-btn vc-btn-sm vc-btn-discord" href="<?= vc_e(VC_DISCORD_URL) ?>" target="_blank" rel="noopener noreferrer">
@@ -199,11 +201,12 @@ function vc_render_footer(array $gh = [], string $active = ''): void
     $installerUrl = $latest['installer']['url'] ?? VC_GITHUB_RELEASES_URL;
     $macosUrl = $latest['macos']['url'] ?? VC_GITHUB_RELEASES_URL;
     $linuxUrl = $latest['linux']['url'] ?? VC_GITHUB_RELEASES_URL;
-    $assetV = $version . '.24';
+    $assetV = $version . '.25';
     $script = basename((string)($_SERVER['SCRIPT_NAME'] ?? 'index.php'));
     if ($active === '') {
         $active = match ($script) {
             'showcase.php' => 'showcase',
+            'why-vice-custom.php' => 'compare',
             'releases.php' => 'releases',
             'support.php'  => 'support',
             'gta-6-save-editor.php', 'ps5-gta-6-save-editor.php', 'xbox-gta-6-save-editor.php' => 'guides',
@@ -236,6 +239,7 @@ function vc_render_footer(array $gh = [], string $active = ''): void
           <h4>Save Editor</h4>
           <ul>
             <li><a href="/">Vice Custom Home</a></li>
+            <li><a href="/why-vice-custom">Why Vice Custom (vs Save Garage)</a></li>
             <li><a href="/showcase">Community Showcase (Codes)</a></li>
             <li><a href="/gta-6-save-editor">GTA VI Save Editor</a></li>
             <li><a href="/releases.php">Downloads &amp; Changelogs</a></li>

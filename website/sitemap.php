@@ -32,6 +32,12 @@ $pages = [
         ],
     ],
     [
+        'loc' => VC_BASE_URL . '/why-vice-custom',
+        'changefreq' => 'weekly',
+        'priority' => '0.94',
+        'images' => [],
+    ],
+    [
         'loc' => VC_BASE_URL . '/showcase',
         'changefreq' => 'daily',
         'priority' => '0.96',

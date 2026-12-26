@@ -243,6 +243,9 @@ vc_render_head([
           </div>
 
           <div class="vc-cta-row">
+            <a class="vc-btn vc-btn-glass" href="/why-vice-custom">
+              Why Vice Custom?
+            </a>
             <a class="vc-btn vc-btn-glass" href="/releases.php">
               All Downloads &amp; Checksums
             </a>
