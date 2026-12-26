@@ -182,7 +182,7 @@ function vc_garlic_ui(array $g): array
         ];
     }
     return [
-        'headline' => 'Free Open · ' . $w . ' workers',
+        'headline' => $w . ' Workers',
         'sub' => 'Free Q: ' . $fq . ' · Priority Q: ' . $pq . ' (optional)',
         'free_value' => 'Open (' . $fq . ')',
         'free_sub' => $fq <= 25 ? 'Free queue open and fast' : 'Free queue open · busy right now',

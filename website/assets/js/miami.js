@@ -522,7 +522,7 @@
         };
       }
       return {
-        headline: `Free Open · ${w} workers`,
+        headline: `${w} Workers`,
         sub: `Free Q: ${fq} · Priority Q: ${pq} (optional)`,
         freeValue: `Open (${fq})`,
         freeSub: fq <= 25 ? 'Free queue open and fast' : 'Free queue open · busy right now',

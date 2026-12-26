@@ -1313,9 +1313,13 @@ code, pre {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
   font-weight: 700;
   transition: background 0.16s ease;
+}
+.vc-release-item summary > div:first-child {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 .vc-release-item summary:hover {
   background: rgba(255, 255, 255, 0.035);
