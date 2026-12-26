@@ -90,9 +90,9 @@ $rows = [
 $schema = json_encode([
     '@context' => 'https://schema.org',
     '@type' => 'WebPage',
-    'name' => 'Why Vice Custom? Vice Custom v' . $version . ' vs Save Garage',
+    'name' => 'Why Vice Custom? Vice Custom vs Save Garage',
     'url' => VC_BASE_URL . '/why-vice-custom',
-    'description' => 'Side-by-side comparison of Vice Custom v' . $version . ' and upstream Save Garage by NotHGM. Independent PS5 worker relay hosting, built-in ImHex-style hex editor, VirusTotal verification, and seamless backup migration.',
+    'description' => 'Side-by-side comparison of Vice Custom and upstream Save Garage by NotHGM. Independent PS5 worker relay hosting, built-in ImHex-style hex editor, VirusTotal verification, and seamless backup migration.',
     'isPartOf' => ['@id' => VC_BASE_URL . '/#website'],
 ], JSON_UNESCAPED_SLASHES);
 
@@ -101,9 +101,9 @@ vc_render_head([
     'discord' => $discord,
     'active' => 'compare',
     'path' => '/why-vice-custom',
-    'title' => 'Why Vice Custom? (v' . $version . ' vs Save Garage by NotHGM) - GTA VI Save Editor',
-    'description' => 'See how Vice Custom v' . $version . ' builds on upstream Save Garage by NotHGM with an independent PS5 worker relay server, built-in ImHex-style hex editor, VirusTotal verification, JB direct-LAN payload, and seamless backup migration.',
-    'keywords' => 'Why Vice Custom, Vice Custom vs Save Garage, Save Garage comparison, GTA VI save editor comparison, PS5 save relay, built-in hex editor GTA 6, Vice Custom v' . $version,
+    'title' => 'Why Vice Custom? (vs Save Garage by NotHGM) - GTA VI Save Editor',
+    'description' => 'See how Vice Custom builds on upstream Save Garage by NotHGM with an independent PS5 worker relay server, built-in ImHex-style hex editor, VirusTotal verification, JB direct-LAN payload, and seamless backup migration.',
+    'keywords' => 'Why Vice Custom, Vice Custom vs Save Garage, Save Garage comparison, GTA VI save editor comparison, PS5 save relay, built-in hex editor GTA 6',
     'schema' => $schema,
     'breadcrumbs' => [
         ['name' => 'Home', 'url' => '/'],
@@ -122,7 +122,7 @@ vc_render_head([
       ]); ?>
 
       <div class="vc-eyebrow">
-        <span class="vc-eyebrow-tag">Side-by-Side &middot; v<?= vc_e($version) ?></span>
+        <span class="vc-eyebrow-tag">Side-by-Side Comparison</span>
         <span>Built on upstream Save Garage &middot; Evolved for power users</span>
       </div>
 
@@ -155,7 +155,7 @@ vc_render_head([
           <small>Keeps your Save Garage pairings &amp; creates automatic pre-edit originals</small>
         </div>
         <div class="vc-wvc-pill-card">
-          <span class="vc-pill gold">v<?= vc_e($version) ?> Live</span>
+          <span class="vc-pill gold">Built-In Tooling</span>
           <strong>ImHex-Style Hex Editor</strong>
           <small>Inspect bytes, live CRC32, bookmarks &amp; entropy right inside the app</small>
         </div>
@@ -167,9 +167,9 @@ vc_render_head([
   <section class="vc-section" id="comparison">
     <div class="vc-wrap">
       <div class="vc-sec-head center vc-reveal">
-        <div class="vc-kicker">Vice Custom v<?= vc_e($version) ?> vs Save Garage</div>
+        <div class="vc-kicker">Vice Custom vs Save Garage</div>
         <h2>Keep your Save Garage backups. Lose the queue bottlenecks.</h2>
-        <p>Every feature below reflects the current live <strong>Vice Custom v<?= vc_e($version) ?></strong> release compared side-by-side with upstream Save Garage by NotHGM.</p>
+        <p>Every feature below reflects the latest <strong>Vice Custom</strong> release compared side-by-side with upstream Save Garage by NotHGM.</p>
       </div>
 
       <!-- Desktop Wide Table (hidden on mobile <= 820px) -->
@@ -182,7 +182,7 @@ vc_render_head([
                 <th class="col-vc" scope="col">
                   <div class="vc-wvc-th-brand">
                     <span class="vc-wvc-th-title">Vice Custom</span>
-                    <span class="vc-pill pink">v<?= vc_e($version) ?></span>
+                    <span class="vc-pill pink">Power-User Edition</span>
                   </div>
                 </th>
                 <th class="col-sg" scope="col">
@@ -233,7 +233,7 @@ vc_render_head([
           <div class="vc-wvc-mcard-body">
             <div class="vc-wvc-mblock is-vc">
               <div class="vc-wvc-mblock-label">
-                <span class="vc-pill pink">Vice Custom v<?= vc_e($version) ?></span>
+                <span class="vc-pill pink">Vice Custom</span>
               </div>
               <strong class="vc-wvc-cell-lead"><?= $row['vc_lead'] ?></strong>
               <p><?= $row['vc'] ?></p>
@@ -272,14 +272,14 @@ vc_render_head([
       <div class="vc-wvc-cta-card vc-reveal">
         <div class="vc-wvc-cta-main">
           <span class="vc-pill green" style="margin-bottom:12px;">Safe Drop-In Upgrade</span>
-          <h2>Ready to try Vice Custom v<?= vc_e($version) ?>?</h2>
+          <h2>Ready to try Vice Custom?</h2>
           <p class="vc-wvc-cta-note">
             <strong>Existing Save Garage users can install Vice Custom without losing their pairings or save backups.</strong> On first launch, Vice Custom detects and migrates your existing Save Garage console pairings and backup history automatically — and every save you pull gets an automatic pre-edit original backup so you can always restore it in one click.
           </p>
 
           <div class="vc-wvc-cta-buttons">
             <a class="vc-btn vc-btn-lg vc-btn-sunset" href="<?= vc_e($installerUrl) ?>">
-              Download Vice Custom v<?= vc_e($version) ?> (Windows<?= $installerSize ? ' &middot; ' . vc_e($installerSize) : '' ?>)
+              Download Vice Custom (Windows<?= $installerSize ? ' &middot; ' . vc_e($installerSize) : '' ?>)
             </a>
             <a class="vc-btn vc-btn-lg vc-btn-glass" href="/releases.php">
               macOS, Linux &amp; Checksums
@@ -296,19 +296,19 @@ vc_render_head([
         </div>
 
         <div class="vc-wvc-cta-trust">
-          <a class="vc-vt-seal vc-wvc-vt-seal" href="<?= vc_e($vtSealUrl) ?>" <?= $vtSetupRow ? 'target="_blank" rel="noopener noreferrer"' : '' ?> aria-label="View live VirusTotal scan report for Vice Custom v<?= vc_e($version) ?>">
+          <a class="vc-vt-seal vc-wvc-vt-seal" href="<?= vc_e($vtSealUrl) ?>" <?= $vtSetupRow ? 'target="_blank" rel="noopener noreferrer"' : '' ?> aria-label="View live VirusTotal scan report for latest Vice Custom release">
             <span class="vc-vt-seal-icon" aria-hidden="true">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
             </span>
             <span class="vc-vt-seal-body">
               <strong>VirusTotal Verified Clean <span class="vc-vt-seal-pill">0 / 67</span></strong>
-              <small>v<?= vc_e($version) ?> Setup.exe &middot; Inspect live SHA-256 report &rarr;</small>
+              <small>Latest Setup.exe &middot; Inspect live SHA-256 report &rarr;</small>
             </span>
           </a>
 
           <?php if ($vtSetupHash !== ''): ?>
-          <div class="vc-wvc-sha-chip" title="SHA-256 checksum for ViceCustom-<?= vc_e($version) ?>-Setup.exe">
-            <span class="vc-wvc-sha-label">SHA-256 (v<?= vc_e($version) ?>)</span>
+          <div class="vc-wvc-sha-chip" title="SHA-256 checksum for latest Vice Custom Setup.exe">
+            <span class="vc-wvc-sha-label">Latest SHA-256</span>
             <code><?= vc_e(substr($vtSetupHash, 0, 16) . '...' . substr($vtSetupHash, -16)) ?></code>
           </div>
           <?php endif; ?>
