@@ -33,9 +33,9 @@ $rows = [
         'id' => 'backend',
         'tag' => 'Infrastructure',
         'feature' => 'Save Backend & Failover',
-        'vc_lead' => 'Independent ViceSave PS5 Server + Multi-Tier Failover',
-        'vc' => 'Runs its own independent <strong>ViceSave PS5 worker server</strong> (<code>vice-worker-v1</code> async PHP relay + community <code>vicesave-ps5.elf</code> nodes) that hosts &amp; processes PS5 transfer keys, decrypt, encrypt, and re-sign jobs the exact same way GarlicSaves does — with server-side secret isolation, automatic failover to GarlicSaves when busy, plus optional home-LAN local worker support (<code>garlic-local-worker.elf</code> on ports <code>9022/9023</code>).',
-        'sg' => 'Client-side routing to GarlicSaves (plus optional home-LAN local worker).',
+        'vc_lead' => 'Independent ViceSave PS5 Server + 3-Tier Failover',
+        'vc' => 'Runs its own independent <strong>ViceSave PS5 worker server</strong> (<code>vice-worker-v1</code> async PHP relay + community <code>vicesave-ps5.elf</code> nodes) that hosts &amp; processes PS5 transfer keys, decrypt, encrypt, and re-sign jobs the exact same way GarlicSaves does — with server-side secret isolation and automatic 3-tier failover (<strong>Vice Custom Server &rarr; GarlicSaves &rarr; Velocity Save Crypto</strong>).',
+        'sg' => 'Client-side routing to GarlicSaves.',
     ],
     [
         'id' => 'hex',
@@ -255,7 +255,7 @@ vc_render_head([
           <span class="vc-pill cyan" style="margin-bottom:8px;">Independent Hosting Infrastructure</span>
           <h3>Community PS5 Worker Hosting — Same Workflow, Zero Single-Point Bottleneck</h3>
           <p class="vc-muted">
-            Vice Custom runs its own open-community PS5 worker relay server capable of hosting and processing PS5 save decrypt/encrypt jobs the exact same way GarlicSaves does. If our community PS5 fleet is busy or offline, Vice Custom fails over cleanly to GarlicSaves or your own local exploited PS5 worker on your LAN — automatically.
+            Vice Custom runs its own open-community PS5 worker relay server capable of hosting and processing PS5 save decrypt/encrypt jobs the exact same way GarlicSaves does. If our community PS5 fleet is busy or offline, Vice Custom automatically fails over across its 3-tier chain — <strong>Vice Custom Server &rarr; GarlicSaves &rarr; Velocity Save Crypto</strong>.
           </p>
         </div>
         <div class="vc-wvc-relay-actions">
