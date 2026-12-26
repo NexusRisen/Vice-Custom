@@ -2764,6 +2764,12 @@
       <p class="detail">Save your edits, then encrypt the save again. It comes out as a file with the same name and size as the one you opened, to copy back over the original.</p>
       <label class="plat-slot enc-acct"><span>PS5 account ID</span>
         <input class="ip vc-priv-input" id="enc-acct" type="text" maxlength="16" spellcheck="false" autocomplete="off" autocapitalize="off" value="${esc(acct)}" data-enc-account ${busy ? 'disabled' : ''}></label>
+      <div class="row" style="gap:6px;flex-wrap:wrap;margin:-4px 0 8px">
+        <button type="button" class="btn small quiet" data-act="enc-read-sfo" ${busy ? 'disabled' : ''} title="Extract exact 16-hex PS5 Account ID from any param.sfo file">Read from param.sfo</button>
+        <button type="button" class="btn small quiet" data-act="enc-flip-acct" ${busy ? 'disabled' : ''} title="Swap Little-Endian / Big-Endian byte order if copied from a PSN lookup site">Flip LE ↔ BE</button>
+        <button type="button" class="btn small quiet" data-act="enc-zero-acct" ${busy ? 'disabled' : ''} title="Set 0000000000000000 for offline / unactivated jailbroken PS5 profiles">Offline (0000…0000)</button>
+      </div>
+      <p class="note" id="enc-sfo-status" style="color:#67e8f9"></p>
       <p class="note">${e.account === '0000000000000000' ? 'From the save’s param.sfo. All zeros is a PS5 user that was never signed in to PSN, which is usual on a jailbroken PS5, and right for it.' : 'From the save’s param.sfo.'} Change it only to sign the save for another PS5 user: 16 hex digits, in the order param.sfo keeps them.</p>
       <p class="note" data-enc-bad ${ok ? 'hidden' : ''}>An account ID is 16 hex digits, 0 to 9 and A to F.</p>
       ${dirty(s) ? '<p class="note">Save your edits first: the encrypted file takes the save as it was last saved.</p>' : ''}
@@ -3518,6 +3524,7 @@
           <div class="sh-meta">${slotTag(s)}<span class="vc-dest-pill ${xboxUI() ? 'vc-dest-pill--xbox' : 'vc-dest-pill--ps5'}" data-no-i18n>${ic('console')}${xboxUI() ? 'Xbox Series X|S Cloud' : st.localEdit ? 'Local Save · PS5 / Xbox' : 'PS5 Data Transfer'}</span>${saved(s.savedAt, newest)}${s.modified && !st.localEdit ? '<span class="m">Edited</span>' : ''}</div>
           ${home ? `<div class="vc-hero-acts" data-no-i18n>
             <button type="button" class="btn small vc-btn-save-copy" data-act="vc-save-copy" ${running() ? 'disabled' : ''} title="Save a dated backup copy to Recent Saves & Downloads">${ic('save')}Save to Recent</button>
+            <button type="button" class="btn small vc-btn-transfer" data-act="vc-transfer-open" ${running() ? 'disabled' : ''} title="Re-region or transfer any GTA VI save into this slot (keeps this account ID, region &amp; keystone)">⇄ Transfer / Re-Region</button>
             <button type="button" class="btn small" data-act="vc-save-download" ${running() ? 'disabled' : ''} title="Apply edits and download a copy of this save file">${ic('download')}Save &amp; Download</button>
             <button type="button" class="btn small quiet" data-act="recent-open" title="Browse your recently saved files">${ic('time')}Recent Saves</button>
           </div>` : ''}
@@ -3769,6 +3776,7 @@
           <span class="en-save">${slotTag(s)}<h1 class="en-t" id="save-h" data-no-i18n>${esc(missionName(s))}</h1>${saved(s.savedAt)}</span>
           <span class="vc-en-acts" data-no-i18n>
             <button type="button" class="btn small vc-btn-save-copy" data-act="vc-save-copy" ${running() ? 'disabled' : ''} title="Save a dated copy to Recent Saves and Downloads so you can resume editing later">${ic('save')}<span>Save file</span></button>
+            <button type="button" class="btn small vc-btn-transfer" data-act="vc-transfer-open" ${running() ? 'disabled' : ''} title="Re-region or transfer another save into this slot"><span>⇄ Transfer</span></button>
             <button type="button" class="btn small quiet" data-act="vc-save-download" ${running() ? 'disabled' : ''} title="Save edits and download the save file">${ic('download')}<span>Download</span></button>
             <button type="button" class="btn small quiet vc-en-find" data-act="find-open" title="Quick search across every feature (/)">${ic('search')}<span>Find</span><kbd>/</kbd></button>
           </span></div>
@@ -23396,6 +23404,24 @@
     if (a === 'recent-open') { window.VCRecentSaves?.openDialog(b); return; }
     if (a === 'recent-folder') { api('/api/recent-saves/open-folder', {}).catch(e => toast(e?.detail || 'Could not open Downloads folder.', 'bad')); return; }
     if (a === 'vc-save-copy' || a === 'vc-save-download') { vcSaveFileCopy(a === 'vc-save-download'); return; }
+    if (a === 'vc-transfer-open') {
+      const sl = slotOf(S.slot);
+      if (sl && window.VCSaveTransfer) window.VCSaveTransfer.open({file: sl.file, inner: sl.inner, label: missionName(sl)});
+      return;
+    }
+    if (a === 'enc-read-sfo') {
+      window.VCSaveTransfer?.readSfoInto(document.getElementById('enc-acct'), document.getElementById('enc-sfo-status'));
+      return;
+    }
+    if (a === 'enc-flip-acct') {
+      window.VCSaveTransfer?.flipAccountInput(document.getElementById('enc-acct'));
+      return;
+    }
+    if (a === 'enc-zero-acct') {
+      const inp = document.getElementById('enc-acct');
+      if (inp) { inp.value = '0000000000000000'; inp.dispatchEvent(new Event('input', {bubbles: true})); }
+      return;
+    }
     if (a === 'support') { openSupport('panel', b); return; }   // the masthead pill, the footer link, Help's button
     if (a === 'support-open') { supportPanel(); return; }       // the question's Support Vice Custom: the tip choices
     if (a === 'support-later' || a === 'support-close') { supportClose(); return; }
