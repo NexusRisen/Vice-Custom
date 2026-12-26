@@ -2814,6 +2814,7 @@ ITEMS = (
     {"id":"39e0fc2f","k":"clothing","l":4,"c":"L","s":"7b3af719","cat":"bottoms","tg":["itemdb"]},
     {"id":"39eb0114","k":"clothing","l":4,"c":"L","s":"671df70d","cat":"glasses","tg":["itemdb"]},
     {"id":"39f52873","k":"clothing","l":4,"c":"J","s":"025dd593","cat":"tops","tg":["itemdb"]},
+    {"id":"39fc8baa","k":"clothing","l":4,"c":"L","s":"9fd13851","cat":"other","tg":["itemdb"]},
     {"id":"39fef31e","k":"clothing","l":4,"c":"J","s":"106d71ba","cat":"tops","tg":["edited"],"n":"garment_s01_hoodiepullover_mr1_013_008"},
     {"id":"3a0882ec","k":"clothing","l":4,"c":"L","s":"85fc2386","cat":"shoes","tg":["game"],"n":"garment_s01_shoesflipflops_fr1_001_001"},
     {"id":"3a24d03b","k":"clothing","l":4,"c":"J","s":"025dd593","cat":"tops","tg":["edited"]},

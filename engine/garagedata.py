@@ -1358,4 +1358,5 @@ PROPERTIES = (
     (0x93e591d7, 'impound', 'property_impound_vice_city', '', 0xf773fc77, ((0x7bcb4aba, 0x8d67a626, 1, 0x46e1135f, 2), (0x3d306c43, 0xbbaa729f, 3, 0x5919b7d0, 4), (0x5d9de759, 0xefae1e3a, 5, None, None)), 'game', 0x7f587594, 0, False, False, False),
     (0x007845b8, 'impound', 'property_impound_vice_dale', 'Vice-Dale Police Impound', 0xf773fc77, ((0x7bcb4aba, 0x8d67a626, 1, 0x46e1135f, 2), (0x3d306c43, 0xbbaa729f, 3, 0x5919b7d0, 4), (0x5d9de759, 0xefae1e3a, 5, None, None)), 'game', 0x6df5d2cf, 0, False, False, False),
     (0xdf585731, 'impound', 'property_impound_lumox', '', 0xf773fc77, ((0x7bcb4aba, 0x8d67a626, 1, 0x46e1135f, 2), (0x3d306c43, 0xbbaa729f, 3, 0x5919b7d0, 4), (0x5d9de759, 0xefae1e3a, 5, None, None)), 'game', 0x6df5d2cf, 0, False, False, False),
+    (0x16aaabe0, 'safehouse', 'property_apartment_key', "Apartment parking", 0xbad2e902, ((0x29a5f3a0, 0xbbaa729f, 1, 0xb614395b, 2),), 'game', None, None, False, False, False),
 )

@@ -85,6 +85,7 @@ import challenges
 import checklist
 import compendium
 import featurelib as fl
+from collections import Counter
 
 FEATURE = 'vehicles_compendium'
 SEC = compendium.SEC
@@ -100,10 +101,22 @@ GAME_NAMES = {'airgator': 'airboat', 'bombora': 's23', 'willard': 'transient', '
               'mobilityscooter': 'mobility', 'lurepredator': 'l35p', 'seashark': 'hydroblast', 'seaenchantress': 'seaenchantr',
               'dominatorbuggy': 'dominatorbu', 'supervolito': 'svolito'}
 
+# Historical catalogues used the model hash for these rows. Discovery uses only the paired key.
+KEY_ALIASES = {
+    'rentalbus': (0xbe819c63, fl.joaat('rentbus')),
+    'transgressor': (0x59b35f0c, 0x31ff82bb),
+    '216cstreamer': (0x8316534f, 0xd88841ab),
+    'furrowtc2350': (0x375e35b9, 0x35d92731),
+    'calder': (0x6c2bb75f, 0x1eec0540),
+}
+TAXI_KEY = 0x865b7f60
+TRANSPORT_COUNTER = 0x127d7901
+TRANSPORT_MODELS = ('airbus', 'bus2', 'coach', 'rentalbus', 'seacab')
+
 
 def key_of(model):
     """Compendium key of a model: joaat(gameName)."""
-    return fl.joaat(GAME_NAMES.get(model, model))
+    return KEY_ALIASES[model][1] if model in KEY_ALIASES else fl.joaat(GAME_NAMES.get(model, model))
 
 
 # category -> (page counter studied.<q>, every base model of the page); order = 'min' order
@@ -162,9 +175,8 @@ VEHICLE_DATA = frozenset((
     'volatus', 'walton', 'windsor2', 'yosemite', 'youga2', 'yougaxl', 'zombieb'))
 # the other page counters identified by series (not used for adding; documented and tested)
 OTHER_PAGES = {'Emergency': (0x32f90aa2,), 'Military': (0x0085e736,), 'Trucks': (0xadeae663, 0xea384fd4),
-               'Transport Vehicles': (0x8b30431d, 0x704b9a5f), 'Industrial': (0xbd646822, 0x8bd2aa53),
-               'Off-Road Vehicles': (0xacc5c529, 0x7ac90154),
-               'base model 865b7f60 (name unknown) and one more entry': (0x127d7901,)}
+               'Transport Vehicles': (TRANSPORT_COUNTER,), 'Industrial': (0xbd646822, 0x8bd2aa53),
+               'Off-Road Vehicles': (0xacc5c529, 0x7ac90154)}
 # The "all cars discovered" reference saves (three PS5 saves holding the same 389 listed vehicles, 273 base models, 314
 # vehicles studied) settle the pages the earlier saves left open. Each of these pages' counters equals the number of
 # its listed models in every game-written save (Emergency 7, Military 8, Trucks 11 and Industrial 6 of 7, 8, 11, 6; the
@@ -181,9 +193,8 @@ EXTRA_PAGES = (
     ('Industrial', 0xbd646822, 6, ('bulldozer', 'crane', 'digger', 'dump', 'furrowtc2350', 'tractor2')),
     ('Off-Road Vehicles', 0xacc5c529, 7, ('bandito', 'bfinjection4', 'blast', 'dominatorbuggy', 'marshall', 'outlaw', 'swamp',
                                           'wastelander')),
+    ('Transport Vehicles', TRANSPORT_COUNTER, 6, TRANSPORT_MODELS),
 )
-# models of a page the reference save lists but whose page this tool cannot name (no counter moves for them)
-UNCOUNTED_PAGES = {'Transport Vehicles': ('airbus', 'bus2', 'coach', 'rentalbus', 'seacab')}
 # listed in the reference save, counted by no page: the Police Lowline (model hash 7fc98542, no model name known)
 UNCOUNTED_KEYS = (0x7fc98542,)
 # every page counter's value in the reference save (the most it is ever raised to)
@@ -208,6 +219,20 @@ def _listed(t):
     return {h for h, _ in compendium._lists(t).get(T_VEHICLES, [])}
 
 
+def has_legacy_key(model, listed):
+    pair = KEY_ALIASES.get(model)
+    return pair is not None and pair[0] in listed and pair[1] not in listed
+
+
+def transport_status(records, counter):
+    keys = {TAXI_KEY, *(key_of(model) for model in TRANSPORT_MODELS)}
+    relevant = [(key, flag) for key, flag in records if key in keys]
+    counts = Counter(key for key, _ in relevant)
+    listed = sum(counts[key] == 1 and flag in FLAGS for key, flag in relevant)
+    consistent = len(relevant) == listed and counter == listed
+    return listed, consistent
+
+
 def _studied_pages(st):
     """{page qualifier: value} of every studied.<q>/story000 row that is not one of the six totals."""
     tot = {fl.joaat('vehicles'), fl.joaat('animals'), fl.joaat('weapons'), 0x2b12592f, 0x8dc8c123, 0x4fa68fa3}
@@ -221,9 +246,12 @@ def _studied_pages(st):
 def read(b):
     s = fl.Save(b)
     st = fl.Stats(s.text(fl.STATS))
-    listed = _listed(s.text(SEC))
+    records = compendium._lists(s.text(SEC)).get(T_VEHICLES, [])
+    listed = {key for key, _ in records}
     base = st.value(STUDIED, C_BASE)
-    pool = [m for m in ORDER if key_of(m) not in listed]
+    transport_count, transport_valid = transport_status(records, st.value(STUDIED, TRANSPORT_COUNTER))
+    pool = [m for m in ORDER if key_of(m) not in listed and not has_legacy_key(m, listed)
+            and (m not in TRANSPORT_MODELS or transport_valid)]
     need = max(0, FOR_100 - (base or 0))
     take = pool[:need]
     pages = []
@@ -238,8 +266,10 @@ def read(b):
     extra = []
     for cat, q, cap, models in EXTRA_PAGES:
         val = st.value(STUDIED, q)
-        extra.append({'category': cat, 'counter': fl.hexid(q), 'value': val, 'cap': cap, 'models': len(models),
-                      'listed': sum(1 for m in models if key_of(m) in listed),
+        extra.append({'category': cat, 'counter': fl.hexid(q), 'value': val, 'cap': cap,
+                      'models': len(models) + (q == TRANSPORT_COUNTER),
+                      'listed': transport_count if q == TRANSPORT_COUNTER else sum(1 for m in models if key_of(m) in listed),
+                      **({'consistent': transport_valid} if q == TRANSPORT_COUNTER else {}),
                       'missing': [m for m in models if key_of(m) not in listed]})
     held_pool = [m for m in HELD_ORDER if key_of(m) not in listed]
     allpages = _studied_pages(st)
@@ -248,21 +278,21 @@ def read(b):
             'percent': st.value(*PCT), 'studiedVehicles': st.value(STUDIED, C_VEHICLES), 'listed': len(listed),
             'pages': pages, 'extraPages': extra, 'candidates': len(pool), 'needed': need,
             'all': {'adds': len(pool) + sum(1 for k in UNCOUNTED_KEYS if k not in listed), 'held': held_pool,
-                    'uncountedPages': {c: [m for m in ms if key_of(m) not in listed] for c, ms in UNCOUNTED_PAGES.items()},
+                    'uncountedPages': {},
                     'flag': FLAG, 'flags': list(FLAGS)},
             'min': {'adds': len(take), 'reaches': (base or 0) + len(take), 'short': need - len(take),
                     'likelyKeys': sum(1 for m in take if m in LIKELY),
                     'byPage': {p['category']: p['minAdds'] for p in pages if p['minAdds']}},
             'pageSum': {'pages': sum(allpages.values()), 'vehicles': st.value(STUDIED, C_VEHICLES), 'tools': tools,
                         'excess': sum(allpages.values()) - (st.value(STUDIED, C_VEHICLES) or 0) - tools},
-            'pagesConsistent': all(p['consistent'] for p in pages),
+            'pagesConsistent': transport_valid and all(p['consistent'] for p in pages),
             'possible': pool, 'risk': 'medium',
             'notes': ['Adds base models from twelve pages whose page counters match the saves exactly, with their page counters, so '
                       "'COUPES 13 / 18' and the other pages stay right. Boats, aircraft, bikes and sedans are included since round 16. "
                       'With count all it also adds the Emergency, Military, Trucks, Industrial and Off-Road pages, which the all-cars-discovered '
                       'reference saves settled, and no counter is raised past that reference value.',
-                      'Keys are joaat(gameName): seen in a save (confirmed) or inferred from the game text (likely). Transport Vehicles '
-                      '(two possible counters) is left out, and so are the weak-key and Ultimate Edition / pack vehicles unless held is set.',
+                      'Transport includes the five paired models and an existing Taxi record. Weak-key and Ultimate Edition / pack '
+                      'vehicles are left out unless held is set.',
                       'The models show as discovered but never driven. The game lists the standout vehicles (unique presets) too: 60 of them are in the reference save and are not added.']}
 
 
@@ -286,13 +316,20 @@ def apply(b, choice=None):
         raise fl.FeatureError('bad_request')
     s = fl.Save(b)
     t = s.text(SEC)
-    listed = _listed(t)
+    records = compendium._lists(t).get(T_VEHICLES, [])
+    listed = {key for key, _ in records}
     st = fl.Stats(s.text(fl.STATS))
     base = st.value(STUDIED, C_BASE)
     if base is None:
         raise fl.FeatureError('layout_changed')
     order = ORDER + (HELD_ORDER if held else [])
-    pool = [m for m in order if key_of(m) not in listed and (want is None or m in want)]
+    _, transport_valid = transport_status(records, st.value(STUDIED, TRANSPORT_COUNTER))
+    if want is not None and any(m in TRANSPORT_MODELS and key_of(m) not in listed for m in want) and not transport_valid:
+        raise fl.FeatureError('transport_counter_mismatch')
+    if want is not None and any(has_legacy_key(m, listed) for m in want):
+        raise fl.FeatureError('legacy_model_key')
+    pool = [m for m in order if key_of(m) not in listed and not has_legacy_key(m, listed)
+            and (m not in TRANSPORT_MODELS or transport_valid) and (want is None or m in want)]
     n = len(pool) if count == 'all' else (max(0, FOR_100 - base) if count == 'min' else count)
     add = pool[:n]
     keys = [key_of(m) for m in add]
