@@ -31,7 +31,7 @@
     edit: ['texture-night-city-1600.webp', '50% 62%'], send: ['place-port-gellhorn-1600.webp', '30% 40%']};
   // the Edit step's sections, as round buttons: [tab, name, icon]; Overview shows Lucia, Jason and the bank
   const SECTIONS = [['overview', 'Overview', 'gauge'], ['money', 'Money', 'cash'], ['ammo', 'Guns, ammo & consumables', 'gun'], ['wardrobe', 'Wardrobe and gear', 'shirt'], ['garage', 'Garage', 'car'], ['stats', 'Stats', 'stats'],
-    ['completion', 'Completion', 'checklist'], ['world', 'World', 'world'], ['teleport', 'Teleport', 'pin'], ['all', 'All stats', 'search'], ['data', 'Save data', 'data'], ['trophies', 'Trophies', 'trophy'],
+    ['completion', 'Completion', 'checklist'], ['world', 'World', 'world'], ['teleport', 'Teleport', 'pin'], ['all', 'All stats', 'search'], ['data', 'Save data', 'data'], ['hex', 'Hex Editor', 'data'], ['trophies', 'Trophies', 'trophy'],
     ['fix', 'Fix a problem', 'wrench']];
   // 1.53.0: the Edit step opens on what people come to do, not on the save's parts (players asked where things live:
   // "where can I change the relationship?", "where are the guns?"). Each task opens a section, with a line on what it
@@ -46,7 +46,7 @@
     ['teleport', 'Teleport', 'Drop a pin on the 3D Leonida map, pick a landmark, or set X, Y, Z.', 'pin', 'teleport', '', ['teleport']],
     ['complete', '100% & trophies', 'The 100% checklist, collectibles, medals, events and trophies.', 'checklist', 'completion', '', ['completion', 'trophies']],
     ['fix', 'Fix a problem', 'Stuck shops, broken wardrobes, hideouts or unspendable cash.', 'wrench', 'fix', '', []]];
-  const MORE_TOOLS = ['stats', 'trophies', 'all', 'data'];
+  const MORE_TOOLS = ['stats', 'trophies', 'all', 'data', 'hex'];
   // weapon and vehicle pictures (art/pictures.js, from the art manifests; credited in the Credits view and art/CREDITS.md)
   const ART = window.SG_ART || {weapons: {}, vehicles: {}, credits: {weapons: [], vehicles: []}};
   const WEAPON_BY_NAME = Object.fromEntries(Object.values(ART.weapons).map(w => [w[0].toLowerCase(), w]));
@@ -1717,6 +1717,7 @@
     if (!['help', 'credits', 'usage'].includes(view)) { clampLong(); foldWarnings(); }
     if (view === 'edit') {                       // the save chosen stays in view in its row, which scrolls sideways on phones
       afterEdit(); savesRowShow();
+      if (S.tab === 'hex' && s && window.VCHexEditor) window.VCHexEditor.mount(main, s.file);
       if (newView || tabChanged) {
         if (!S.scrollTo) window.scrollTo(0, 0);
       } else {
@@ -1737,6 +1738,7 @@
     if (!codeShown && main.querySelector('[data-signin-code]')) main.querySelector('[data-signin-open]')?.focus({preventScroll: true});   // the code came: next, open GarlicSaves
   }
 
+  window.vcRefreshAfterHex = () => { S.mainKey = ''; poll(); };
   window.SGPlatformChoice.setRefresh(() => {      // "Choose your console" opens the choice on Connect; PS5/Xbox switches cleanly from anywhere
     S.manualView = window.SGPlatformChoice.needsChoice() ? 'connect' : null; S.mainKey = ''; S.shownView = null;
     renderStatus(); renderRoute(); renderMain(); renderPending();
@@ -3795,6 +3797,7 @@
     if (S.tab === 'consumables') { S.tab = 'ammo'; S.arm.sub = 'consumables'; return panelAmmo(s, d); }
     if (S.tab === 'stats') return panelStats(s, d);
     if (S.tab === 'data') return S.sd[s.file]?.failed ? failed(S.sd[s.file].failed) : S.sd[s.file] ? panelData(s) : loading('Reading this save…');
+    if (S.tab === 'hex') return window.VCHexEditor ? window.VCHexEditor.renderHtml(s.file) : loading('Loading Hex Editor…');
     if (S.tab === 'completion') return S.comp[s.file]?.failed ? failed(S.comp[s.file].failed) : S.comp[s.file] ? panelCompletion(s) : loading('Reading this save…');
     if (S.tab === 'all') return S.stats[s.file] ? panelAll(s) : loading('Loading every stat in this save…');
     return '';

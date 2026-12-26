@@ -6573,6 +6573,72 @@ class H(BaseHTTPRequestHandler):
         if path == '/api/state':
             LAST_SEEN['t'] = time.time()
             return self._send(200, public_state(polling=parse_qs(url.query).get('verifyBackup') != ['1']))
+        if path == '/api/hex/files':                   # ImHex-style raw hex editor: list files & JSAV sections for a slot
+            q = parse_qs(url.query)
+            slot = slot_by_file((q.get('file') or [''])[0]) if STATE['session'] else None
+            if not slot:
+                return self._send(404, {'error': 'no_slot'})
+            try:
+                import hexview
+                sess = Path(STATE['session'])
+                mod_dir = (sess / 'edited') if STATE.get('localEdit') else (sess / 'mod' / Path(slot['dir']).name)
+                files = hexview.list_files(slot['dir'], mod_dir if mod_dir.is_dir() else None, slot['inner'])
+                target = (q.get('target') or [slot['inner']])[0] or slot['inner']
+                fp = hexview.resolve_file(slot['dir'], mod_dir if mod_dir.is_dir() else None, target)
+                raw = fp.read_bytes()
+                parsed = hexview.parse_regions(raw)
+                return self._send(200, {
+                    'files': files,
+                    'target': target,
+                    'size': len(raw),
+                    'format': parsed['format'],
+                    'version': parsed['version'],
+                    'sections': parsed['sections'],
+                    'regions': parsed['regions'],
+                    'entropy': hexview.entropy_profile(raw),
+                    'localEdit': bool(STATE.get('localEdit')),
+                })
+            except Exception as e:
+                return self._send(400, {'error': 'bad_request', 'detail': repr(e)[:300]})
+        if path == '/api/hex/slice':                   # ImHex-style raw hex slice (base64, max 64 KiB)
+            q = parse_qs(url.query)
+            slot = slot_by_file((q.get('file') or [''])[0]) if STATE['session'] else None
+            if not slot:
+                return self._send(404, {'error': 'no_slot'})
+            try:
+                import hexview
+                sess = Path(STATE['session'])
+                mod_dir = (sess / 'edited') if STATE.get('localEdit') else (sess / 'mod' / Path(slot['dir']).name)
+                target = (q.get('target') or [slot['inner']])[0] or slot['inner']
+                off = int((q.get('offset') or ['0'])[0])
+                ln = int((q.get('length') or ['4096'])[0])
+                fp = hexview.resolve_file(slot['dir'], mod_dir if mod_dir.is_dir() else None, target)
+                return self._send(200, hexview.read_slice(fp.read_bytes(), off, ln))
+            except Exception as e:
+                return self._send(400, {'error': 'bad_request', 'detail': repr(e)[:300]})
+        if path == '/api/hex/download':                # Export raw decrypted file (for external ImHex or backup)
+            q = parse_qs(url.query)
+            slot = slot_by_file((q.get('file') or [''])[0]) if STATE['session'] else None
+            if not slot:
+                return self._send(404, {'error': 'no_slot'})
+            try:
+                import hexview
+                sess = Path(STATE['session'])
+                mod_dir = (sess / 'edited') if STATE.get('localEdit') else (sess / 'mod' / Path(slot['dir']).name)
+                target = (q.get('target') or [slot['inner']])[0] or slot['inner']
+                fp = hexview.resolve_file(slot['dir'], mod_dir if mod_dir.is_dir() else None, target)
+                data = fp.read_bytes()
+                fname = re.sub(r'[^A-Za-z0-9._-]', '_', fp.name) or 'save.bin'
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/octet-stream')
+                self.send_header('Content-Disposition', f'attachment; filename="{fname}"')
+                self.send_header('Content-Length', str(len(data)))
+                self.send_header('Cache-Control', 'no-store')
+                self.end_headers()
+                self.wfile.write(data)
+                return
+            except Exception as e:
+                return self._send(400, {'error': 'bad_request', 'detail': repr(e)[:300]})
         if path == '/api/savedata':                     # browse any section of the save
             q = parse_qs(url.query)
             slot = slot_by_file((q.get('file') or [''])[0]) if STATE['session'] else None
@@ -7431,6 +7497,80 @@ class H(BaseHTTPRequestHandler):
                 except _fl.FeatureError as e:
                     return self._send(200, {'refused': str(e), 'detail': getattr(e, 'detail', None), 'field': getattr(e, 'field', None),
                                             'pieces': pieces})
+            if path == '/api/hex/search':              # ImHex-style hex (with ?? wildcards) or UTF-8 search
+                slot = slot_by_file(body.get('file', '')) if STATE['session'] else None
+                if not slot:
+                    raise Fail('bad_slot')
+                import hexview
+                sess = Path(STATE['session'])
+                mod_dir = (sess / 'edited') if STATE.get('localEdit') else (sess / 'mod' / Path(slot['dir']).name)
+                target = body.get('target') or slot['inner']
+                fp = hexview.resolve_file(slot['dir'], mod_dir if mod_dir.is_dir() else None, target)
+                res = hexview.search(
+                    fp.read_bytes(),
+                    body.get('query', ''),
+                    mode='text' if body.get('mode') == 'text' else 'hex',
+                    case_sensitive=bool(body.get('caseSensitive')),
+                )
+                return self._send(200, res)
+            if path == '/api/hex/patch':               # Apply raw hex byte patches with backup + JSAV/JSON sanity check
+                if not body.get('acknowledge'):
+                    raise Fail('bad_request', 'You must acknowledge the raw hex warning before writing.')
+                slot = slot_by_file(body.get('file', '')) if STATE['session'] else None
+                if not slot:
+                    raise Fail('bad_slot')
+                import hexview
+                sess = Path(STATE['session'])
+                is_local = bool(STATE.get('localEdit'))
+                mod_dir = (sess / 'edited') if is_local else (sess / 'mod' / Path(slot['dir']).name)
+                target = body.get('target') or slot['inner']
+                fp = hexview.resolve_file(slot['dir'], mod_dir if mod_dir.is_dir() else None, target)
+                raw = fp.read_bytes()
+                patched, changed = hexview.apply_patches(raw, body.get('patches'))
+                if changed == 0:
+                    return self._send(200, {'ok': True, 'changed': 0, 'warnings': []})
+                check = hexview.validate_bytes(patched, is_main=(target == slot['inner']))
+                if not check['valid'] and not body.get('force'):
+                    return self._send(409, {'error': 'validation_warning', 'warnings': check['warnings']})
+                # Always save an automatic pre-edit backup before touching disk
+                bak_dir = sess / 'hex_backups'
+                bak_dir.mkdir(parents=True, exist_ok=True)
+                bak_name = f"{re.sub(r'[^A-Za-z0-9._-]', '_', target)}_{time.strftime('%Y%m%d-%H%M%S')}.bak"
+                bak_path = bak_dir / bak_name
+                bak_path.write_bytes(raw)
+                # Write patched bytes into workspace
+                if is_local:
+                    dest = mod_dir / target
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    dest.write_bytes(patched)
+                    with LOCK:
+                        slot['modified'] = True
+                        slot['changes'] = list(slot.get('changes') or []) + [
+                            {'kind': 'hex', 'label': f'Hex edit ({target})', 'from': '', 'to': f'{changed} byte(s)'}
+                        ]
+                        STATE['readyToUpload'] = True
+                    return self._send(200, {'ok': True, 'changed': changed, 'backup': str(bak_path), 'warnings': check['warnings']})
+                # PS5/Xbox session: ensure mod folder exists, write patched file, and re-encrypt in background job
+                if not mod_dir.exists():
+                    shutil.copytree(slot['dir'], mod_dir)
+                dest = mod_dir / target
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_bytes(patched)
+                def _job_hex_repack():
+                    stage('encrypting', slotFile=slot['file'], slotIndex=1, slotCount=1)
+                    encrypt_and_import(sess, slot, mod_dir)
+                    ch = list(slot.get('changes') or []) + [
+                        {'kind': 'hex', 'label': f'Hex edit ({target})', 'from': '', 'to': f'{changed} byte(s)'}
+                    ]
+                    for suffix, kept in zip(SAVED_EDITS, (slot.get('applied') or {}, ch)):
+                        (sess / 'mod' / (slot['file'] + suffix)).write_text(json.dumps(kept), 'utf-8')
+                    with LOCK:
+                        slot['modified'] = True
+                        slot['changes'] = ch
+                        STATE['readyToUpload'] = True
+                    stage('ready_to_upload', slotFile=None, slotIndex=None, slotCount=None)
+                jid = start_job('patch', _job_hex_repack)
+                return self._send(200, {'ok': True, 'changed': changed, 'backup': str(bak_path), 'warnings': check['warnings'], 'job': jid})
             if path == '/api/patch':                   # every edit for one save in one request
                 slot = body['slot']
                 if not isinstance(slot, str) or not slot_by_file(slot):
