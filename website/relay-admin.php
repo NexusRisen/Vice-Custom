@@ -638,6 +638,7 @@ if (isset($_GET['json'])) {
 
 $snap = $authed ? vc_admin_fast_snapshot() : null;
 $loginOnlineCount = !$authed ? count(vc_worker_online_nodes('ps5', 30)) : 0;
+$loginQueuedCount = !$authed ? vc_worker_count_active_jobs('ps5') : 0;
 ?><!doctype html>
 <html lang="en">
 <head>
@@ -675,82 +676,102 @@ $loginOnlineCount = !$authed ? count(vc_worker_online_nodes('ps5', 30)) : 0;
     /* ==================== CINEMATIC GTA VI ADMIN LOGIN ==================== */
     .login-stage{
       position:relative;min-height:100vh;width:100%;display:flex;align-items:center;
-      padding:36px clamp(22px,7.5vw,108px);overflow:hidden;
-      background:#05070e url('/assets/art/admin-login-bg.jpg?v=1') 72% center / cover no-repeat;
+      padding:88px clamp(22px,7.5vw,108px) 44px;overflow:hidden;
+      background:#05070e url('/assets/art/admin-login-bg.jpg?v=1') 74% center / cover no-repeat;
     }
     .login-stage::before{
       content:"";position:absolute;inset:0;pointer-events:none;
       background:
-        linear-gradient(100deg,rgba(4,6,13,.88) 0%,rgba(4,6,13,.62) 34%,rgba(4,6,13,.14) 64%,rgba(4,6,13,.06) 100%),
-        linear-gradient(180deg,rgba(4,6,13,.22) 0%,transparent 35%,transparent 75%,rgba(4,6,13,.55) 100%),
-        radial-gradient(circle at 14% 28%,rgba(255,62,165,.18),transparent 42%),
-        radial-gradient(circle at 22% 82%,rgba(34,211,238,.14),transparent 42%);
+        linear-gradient(102deg,rgba(4,6,13,.88) 0%,rgba(4,6,13,.64) 36%,rgba(4,6,13,.14) 66%,rgba(4,6,13,.04) 100%),
+        linear-gradient(180deg,rgba(4,6,13,.46) 0%,transparent 22%,transparent 76%,rgba(4,6,13,.62) 100%),
+        radial-gradient(circle at 16% 32%,rgba(255,62,165,.20),transparent 42%),
+        radial-gradient(circle at 24% 84%,rgba(34,211,238,.15),transparent 42%);
     }
-    .login-back{
-      position:fixed;top:24px;left:clamp(22px,7.5vw,108px);z-index:5;
+    .login-topbar{
+      position:fixed;top:0;left:0;right:0;z-index:10;
+      display:flex;align-items:center;justify-content:space-between;gap:12px;
+      padding:18px clamp(22px,7.5vw,108px);
+    }
+    .login-tb-brand{
+      display:inline-flex;align-items:center;gap:10px;text-decoration:none;color:#fff;
+      font-weight:800;font-size:15px;letter-spacing:-.02em;
+    }
+    .login-tb-brand img{width:30px;height:30px;border-radius:8px;filter:drop-shadow(0 0 12px rgba(255,62,165,.4))}
+    .login-tb-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+    .login-pill{
       display:inline-flex;align-items:center;gap:7px;padding:7px 13px;border-radius:999px;
-      background:rgba(8,12,24,.62);backdrop-filter:blur(14px);
-      border:1px solid rgba(255,255,255,.12);color:#cbd5f5;font-size:12px;font-weight:600;
+      background:rgba(8,12,24,.66);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+      border:1px solid rgba(255,255,255,.13);color:#dbe7ff;font-size:12px;font-weight:600;
       text-decoration:none;transition:.15s;
     }
-    .login-back:hover{color:#fff;border-color:rgba(255,255,255,.28);background:rgba(14,20,38,.82)}
+    .login-pill:hover{color:#fff;border-color:rgba(255,255,255,.3);background:rgba(14,20,38,.84)}
+    .login-wrap{position:relative;z-index:2;width:100%;max-width:430px}
     .login-card{
-      position:relative;z-index:2;width:100%;max-width:406px;
-      padding:36px 32px 30px;border-radius:24px;
-      background:linear-gradient(165deg,rgba(11,16,32,.78),rgba(6,10,20,.84));
-      backdrop-filter:blur(26px) saturate(1.25);-webkit-backdrop-filter:blur(26px) saturate(1.25);
-      border:1px solid rgba(255,255,255,.14);
-      box-shadow:0 36px 90px rgba(0,0,0,.72),0 0 0 1px rgba(255,62,165,.08),inset 0 1px 0 rgba(255,255,255,.14);
+      position:relative;overflow:hidden;
+      padding:36px 32px 30px;border-radius:26px;
+      background:linear-gradient(165deg,rgba(12,18,36,.78),rgba(6,10,20,.86));
+      backdrop-filter:blur(28px) saturate(1.3);-webkit-backdrop-filter:blur(28px) saturate(1.3);
+      border:1px solid rgba(255,255,255,.15);
+      box-shadow:0 40px 100px rgba(0,0,0,.76),0 0 60px -20px rgba(255,62,165,.28),inset 0 1px 0 rgba(255,255,255,.16);
     }
     .login-card::before{
-      content:"";position:absolute;inset:0 0 auto 0;height:3px;border-radius:24px 24px 0 0;
+      content:"";position:absolute;inset:0 0 auto 0;height:3px;
       background:linear-gradient(90deg,#ff3ea5,#a855f7 50%,#22d3ee);
     }
-    .login-logo-wrap{display:flex;align-items:center;gap:15px;margin-bottom:22px}
+    .login-logo-wrap{display:flex;align-items:center;gap:16px;margin-bottom:22px}
     .login-logo-ring{
-      width:58px;height:58px;border-radius:16px;padding:3px;flex-shrink:0;
-      background:linear-gradient(135deg,rgba(255,62,165,.75),rgba(168,85,247,.55),rgba(34,211,238,.75));
-      box-shadow:0 0 28px rgba(255,62,165,.32);
+      width:62px;height:62px;border-radius:18px;padding:3px;flex-shrink:0;
+      background:linear-gradient(135deg,#ff3ea5,#a855f7 52%,#22d3ee);
+      box-shadow:0 0 32px rgba(255,62,165,.38);
     }
-    .login-logo-ring img{width:100%;height:100%;border-radius:13px;display:block;background:#080c18}
+    .login-logo-ring img{width:100%;height:100%;border-radius:15px;display:block;background:#070b16}
     .login-eyebrow{
-      display:inline-flex;align-items:center;gap:6px;font-size:10px;font-weight:800;
-      letter-spacing:.14em;text-transform:uppercase;color:#67e8f9;margin-bottom:4px;
+      display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;margin-bottom:6px;
+      background:rgba(34,211,238,.12);border:1px solid rgba(34,211,238,.3);
+      font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#67e8f9;
     }
     .login-brand-name{
-      margin:0;font-size:26px;font-weight:900;letter-spacing:-.035em;line-height:1.05;
-      background:linear-gradient(90deg,#fff 20%,#ffd4ec 62%,#a5f3fc 100%);
+      margin:0;font-size:28px;font-weight:900;letter-spacing:-.04em;line-height:1.02;
+      background:linear-gradient(90deg,#fff 22%,#ffd4ec 65%,#a5f3fc 100%);
       -webkit-background-clip:text;background-clip:text;color:transparent;
     }
-    .login-desc{margin:0 0 20px;color:#c2d0ea;font-size:13.5px;line-height:1.58}
-    .login-status{
-      display:flex;align-items:center;justify-content:space-between;gap:10px;
-      padding:10px 13px;border-radius:12px;margin-bottom:20px;
-      background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.09);
-      font-size:12px;font-weight:600;color:#dbe7ff;
+    .login-desc{margin:0 0 20px;color:#c4d2ec;font-size:13.5px;line-height:1.6}
+    .login-stats{
+      display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:22px;
     }
-    .login-status-l{display:flex;align-items:center;gap:8px}
-    .login-status-r{font-size:11px;color:var(--muted);font-weight:600}
+    .ls-box{
+      padding:11px 13px;border-radius:13px;
+      background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.09);
+    }
+    .ls-k{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+    .ls-v{margin-top:4px;font-size:15px;font-weight:800;color:#fff;display:flex;align-items:center;gap:7px;font-variant-numeric:tabular-nums}
     .login-err{
-      color:#fecdd3;font-size:13px;margin-bottom:16px;padding:10px 13px;border-radius:12px;
-      background:rgba(244,63,94,.16);border:1px solid rgba(244,63,94,.38);line-height:1.45;
+      color:#fecdd3;font-size:13px;margin-bottom:16px;padding:11px 13px;border-radius:12px;
+      background:rgba(244,63,94,.16);border:1px solid rgba(244,63,94,.4);line-height:1.45;
     }
     .btn-discord{
       position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:11px;width:100%;
-      padding:14px 18px;border-radius:13px;background:linear-gradient(135deg,#5865F2,#4752C4);color:#fff;
+      padding:15px 20px;border-radius:14px;background:linear-gradient(135deg,#5865F2,#4752C4);color:#fff;
       font-weight:800;font-size:15px;letter-spacing:-.01em;text-decoration:none;
-      border:1px solid rgba(255,255,255,.22);
-      box-shadow:0 16px 34px -10px rgba(88,101,242,.85),inset 0 1px 0 rgba(255,255,255,.2);
+      border:1px solid rgba(255,255,255,.24);
+      box-shadow:0 18px 36px -10px rgba(88,101,242,.88),inset 0 1px 0 rgba(255,255,255,.24);
       transition:transform .14s,box-shadow .18s,filter .15s;
     }
-    .btn-discord:hover{transform:translateY(-2px);filter:brightness(1.07);box-shadow:0 22px 40px -10px rgba(88,101,242,.95)}
+    .btn-discord::after{
+      content:"";position:absolute;top:0;left:-120%;width:70%;height:100%;
+      background:linear-gradient(90deg,transparent,rgba(255,255,255,.22),transparent);
+      transform:skewX(-20deg);transition:left .55s ease;
+    }
+    .btn-discord:hover::after{left:140%}
+    .btn-discord:hover{transform:translateY(-2px);filter:brightness(1.06);box-shadow:0 24px 42px -10px rgba(88,101,242,.95)}
     .login-note{
-      margin-top:14px;text-align:center;font-size:11.5px;color:#8fa3c6;
+      margin-top:15px;display:flex;align-items:center;justify-content:center;gap:6px;
+      font-size:11.5px;color:#93a6c8;
     }
     @media (max-width:760px){
-      .login-stage{justify-content:center;padding-top:76px;background-position:74% center}
+      .login-stage{justify-content:center;padding-top:86px;background-position:76% center}
       .login-stage::before{background:linear-gradient(180deg,rgba(4,6,13,.45) 0%,rgba(4,6,13,.82) 52%,rgba(4,6,13,.95) 100%)}
-      .login-back{left:20px;top:18px}
+      .login-topbar{padding:14px 18px}
     }
 
     /* ==================== SIDEBAR STAFF PANEL SHELL ==================== */
@@ -1067,33 +1088,53 @@ $loginOnlineCount = !$authed ? count(vc_worker_online_nodes('ps5', 30)) : 0;
 <body>
 <?php if (!$authed): ?>
   <div class="login-stage">
-    <a class="login-back" href="/">← vicecustom.net</a>
-    <div class="login-card">
-      <div class="login-logo-wrap">
-        <div class="login-logo-ring"><img src="/assets/art/icon.svg" alt="Vice Custom logo"></div>
-        <div>
-          <div class="login-eyebrow">Vice Customs Staff</div>
-          <h1 class="login-brand-name">Vice Custom</h1>
-        </div>
-      </div>
-      <p class="login-desc">Sign in with Discord to check connected PS5 hosts, live save activity, and error logs.</p>
-      <div class="login-status">
-        <span class="login-status-l">
+    <header class="login-topbar">
+      <a class="login-tb-brand" href="/">
+        <img src="/assets/art/icon.svg" alt="Vice Custom">
+        <span>Vice Custom</span>
+      </a>
+      <div class="login-tb-right">
+        <span class="login-pill">
           <span class="dot <?= $loginOnlineCount > 0 ? 'ok pulse' : 'warn' ?>"></span>
-          <?= $loginOnlineCount > 0 ? ($loginOnlineCount . ' PS5 host' . ($loginOnlineCount === 1 ? '' : 's') . ' online') : 'No PS5 hosts online' ?>
+          <?= $loginOnlineCount > 0 ? ($loginOnlineCount . ' PS5 host' . ($loginOnlineCount === 1 ? '' : 's') . ' online') : 'Backup mode' ?>
         </span>
-        <span class="login-status-r">Staff only</span>
+        <a class="login-pill" href="/">← Back to site</a>
       </div>
-      <?php if ($loginError !== ''): ?><div class="login-err"><?= vc_e($loginError) ?></div><?php endif; ?>
-      <?php if ($discordCfg !== null): ?>
-        <a class="btn-discord" href="/admin?discord_login=1">
-          <svg width="20" height="20" viewBox="0 0 127.14 96.36" fill="currentColor" aria-hidden="true"><path d="M107.7,8.07A105.15,105.15,0,0,0,81.47,0a72.06,72.06,0,0,0-3.36,6.83A97.68,97.68,0,0,0,49,6.83,72.37,72.37,0,0,0,45.64,0,105.89,105.89,0,0,0,19.39,8.09C2.79,32.65-1.71,56.6.54,80.21h0A105.73,105.73,0,0,0,32.71,96.36,77.7,77.7,0,0,0,39.6,85.25a68.42,68.42,0,0,1-10.85-5.18c.91-.66,1.8-1.34,2.66-2a75.57,75.57,0,0,0,64.32,0c.87.71,1.76,1.39,2.66,2a68.68,68.68,0,0,1-10.87,5.19,77,77,0,0,0,6.89,11.1A105.25,105.25,0,0,0,126.6,80.22h0C129.24,52.84,122.09,29.11,107.7,8.07ZM42.45,65.69C36.18,65.69,31,60,31,53s5-12.74,11.43-12.74S54,46,53.89,53,48.84,65.69,42.45,65.69Zm42.24,0C78.41,65.69,73.25,60,73.25,53s5-12.74,11.44-12.74S96.23,46,96.12,53,91.08,65.69,84.69,65.69Z"/></svg>
-          Sign in with Discord
-        </a>
-        <div class="login-note">Requires a Vice Customs Admin or Mod role on Discord</div>
-      <?php else: ?>
-        <div class="login-err">Discord login isn’t set up on the server yet.</div>
-      <?php endif; ?>
+    </header>
+    <div class="login-wrap">
+      <div class="login-card">
+        <div class="login-logo-wrap">
+          <div class="login-logo-ring"><img src="/assets/art/icon.svg" alt="Vice Custom logo"></div>
+          <div>
+            <div class="login-eyebrow">Staff Panel</div>
+            <h1 class="login-brand-name">Vice Custom</h1>
+          </div>
+        </div>
+        <p class="login-desc">Sign in with your Discord account to check live PS5 hosts, save activity, and error logs.</p>
+        <div class="login-stats">
+          <div class="ls-box">
+            <div class="ls-k">PS5 Hosts</div>
+            <div class="ls-v"><span class="dot <?= $loginOnlineCount > 0 ? 'ok pulse' : 'warn' ?>"></span><?= $loginOnlineCount ?> online</div>
+          </div>
+          <div class="ls-box">
+            <div class="ls-k">Queue</div>
+            <div class="ls-v"><?= $loginQueuedCount ?> / <?= max(6, $loginOnlineCount * 6) ?></div>
+          </div>
+        </div>
+        <?php if ($loginError !== ''): ?><div class="login-err"><?= vc_e($loginError) ?></div><?php endif; ?>
+        <?php if ($discordCfg !== null): ?>
+          <a class="btn-discord" href="/admin?discord_login=1">
+            <svg width="20" height="20" viewBox="0 0 127.14 96.36" fill="currentColor" aria-hidden="true"><path d="M107.7,8.07A105.15,105.15,0,0,0,81.47,0a72.06,72.06,0,0,0-3.36,6.83A97.68,97.68,0,0,0,49,6.83,72.37,72.37,0,0,0,45.64,0,105.89,105.89,0,0,0,19.39,8.09C2.79,32.65-1.71,56.6.54,80.21h0A105.73,105.73,0,0,0,32.71,96.36,77.7,77.7,0,0,0,39.6,85.25a68.42,68.42,0,0,1-10.85-5.18c.91-.66,1.8-1.34,2.66-2a75.57,75.57,0,0,0,64.32,0c.87.71,1.76,1.39,2.66,2a68.68,68.68,0,0,1-10.87,5.19,77,77,0,0,0,6.89,11.1A105.25,105.25,0,0,0,126.6,80.22h0C129.24,52.84,122.09,29.11,107.7,8.07ZM42.45,65.69C36.18,65.69,31,60,31,53s5-12.74,11.43-12.74S54,46,53.89,53,48.84,65.69,42.45,65.69Zm42.24,0C78.41,65.69,73.25,60,73.25,53s5-12.74,11.44-12.74S96.23,46,96.12,53,91.08,65.69,84.69,65.69Z"/></svg>
+            Sign in with Discord
+          </a>
+          <div class="login-note">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            Vice Customs Admins &amp; Mods only
+          </div>
+        <?php else: ?>
+          <div class="login-err">Discord login isn’t set up on the server yet.</div>
+        <?php endif; ?>
+      </div>
     </div>
   </div>
 <?php else: ?>
