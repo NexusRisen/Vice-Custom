@@ -5454,8 +5454,8 @@ p, li, h1, h2, h3, h4, .task, .task-d, .task-t, .vc-boost-d, .wd3-view, .mg3-car
    ========================================================================== */
 
 .edit-nav.vc-cmd-dock {
-  position: sticky;
-  top: 0.45rem;
+  position: relative;
+  top: auto;
   z-index: 12;
   margin: 0 0 1.35rem !important;
   padding: 0.72rem 0.95rem 0.78rem !important;
@@ -10750,6 +10750,14 @@ details.vc-npc-mode[open] > summary { margin-bottom: 8px; }
 }
 @media (max-width:1180px){
   .hx-shell{width:100%;margin-left:0;transform:none}
+}
+body:has(.hx-shell) .edit-nav.vc-cmd-dock{
+  position:relative;top:auto;
+  width:min(96vw,1720px);max-width:none;
+  margin-left:50%!important;transform:translateX(-50%);
+}
+@media (max-width:1180px){
+  body:has(.hx-shell) .edit-nav.vc-cmd-dock{width:100%;margin-left:0!important;transform:none}
 }
 
 /* Compact, High-Visibility Safety Ribbon */
