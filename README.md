@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/vice-screens/banner.png" alt="Vice Custom: GTA VI Story Save Editor for PS5, Xbox Series, and Web" width="100%">
+  <img src="assets/vice-screens/banner.png" alt="Vice Custom: GTA VI Story Save Editor for Windows, macOS, Linux, PS5 & Xbox" width="100%">
 </p>
 
 <h1 align="center">Vice Custom</h1>
@@ -7,15 +7,17 @@
 <p align="center">
   <a href="https://github.com/NexusRisen/Vice-Custom/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/NexusRisen/Vice-Custom?style=flat-square&labelColor=0f1422&color=ff2a85"></a>
   <a href="https://vicecustom.net"><img alt="Website" src="https://img.shields.io/badge/Website-vicecustom.net-26e6d8?style=flat-square&labelColor=0f1422"></a>
+  <a href="https://vicecustom.net/releases.php"><img alt="VirusTotal Verified" src="https://img.shields.io/badge/VirusTotal-Verified%20Clean-34d399?style=flat-square&labelColor=0f1422"></a>
   <a href="https://discord.gg/vicecustom"><img alt="Discord Support" src="https://img.shields.io/badge/Discord-discord.gg%2Fvicecustom-5865F2?style=flat-square&logo=discord&logoColor=white&labelColor=0f1422"></a>
   <a href="https://github.com/NexusRisen/Vice-Custom"><img alt="GitHub stars" src="https://img.shields.io/github/stars/NexusRisen/Vice-Custom?style=flat-square&labelColor=0f1422&color=ffb443"></a>
   <a href="LICENSE"><img alt="Licence: GPL-3.0" src="https://img.shields.io/badge/licence-GPL--3.0-ff5e5b?style=flat-square&labelColor=0f1422"></a>
   <br>
-  <a href="#xbox-cloud-and-other-platforms"><img alt="Platforms: Windows, macOS, Linux, PS5, Xbox" src="https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20PS5%20%7C%20Xbox-161d30?style=flat-square&labelColor=0f1422"></a>
+  <a href="#xbox-cloud-and-other-platforms"><img alt="Platforms: Windows, macOS, Linux, PS5, Xbox, VODKA, VIctory, Whiplash" src="https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20PS5%20%7C%20Xbox%20%7C%20VODKA%20%7C%20VIctory%20%7C%20Whiplash-161d30?style=flat-square&labelColor=0f1422"></a>
 </p>
 
 <p align="center">
   <a href="https://github.com/NexusRisen/Vice-Custom/releases/latest"><b>Download (Windows / macOS / Linux)</b></a> &nbsp;·&nbsp;
+  <a href="https://vicecustom.net/why-vice-custom"><b>Why Vice Custom?</b></a> &nbsp;·&nbsp;
   <a href="https://vicecustom.net"><b>Website</b></a> &nbsp;·&nbsp;
   <a href="https://vicecustom.net/jb"><b>Vice Custom JB</b></a> &nbsp;·&nbsp;
   <a href="https://vicecustom.net/host"><b>Host a PS5 Worker</b></a> &nbsp;·&nbsp;
@@ -30,16 +32,16 @@
 >
 > Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage) · [Support Save Garage](https://savegarage.dev/support)
 
-**Vice Custom** is a free, open-source **GTA VI / GTA 6 story-mode save editor** for **Windows, macOS (Apple Silicon & Intel), and Linux (openSUSE, Fedora, Ubuntu, Steam Deck)**. It edits encrypted saves from PS5, Xbox Series X|S, VIctory, and Whiplash locally on your computer so every header, checksum, and encryption wrapper stays intact.
+**Vice Custom** is a free, open-source **GTA VI story-mode save editor** for **Windows, macOS (Apple Silicon & Intel), and Linux (openSUSE, Fedora, Ubuntu, Steam Deck)**. It edits encrypted saves from **PS5, Xbox Series X|S, VODKA, VIctory, and Whiplash** locally on your computer so every header, checksum, and encryption wrapper stays intact.
 
-Every edit touches only the exact values you change and leaves the rest of your save alone. Originals are always backed up locally before anything is modified, and every release is signed with Ed25519 so the built-in updater verifies files before installing.
+Every edit touches only the exact values you change and leaves the rest of your save alone. Untouched original saves are automatically backed up before any edit (with 1-click **Restore Original**), and every release is signed with Ed25519 and scanned on **VirusTotal** so you can verify downloads with confidence. See **[Why Vice Custom?](https://vicecustom.net/why-vice-custom)** for a full side-by-side comparison.
 
 ## Contents
 
 - [Quick Start](#quick-start) · [What Vice Custom Adds](#what-vice-custom-adds) · [App Screenshots](#app-screenshots)
 - [In-Game PS5 Results](#in-game-ps5-results) · [What You Can Edit](#what-you-can-edit) · [Vehicles](#vehicles)
 - [Xbox Cloud and Other Platforms](#xbox-cloud-and-other-platforms) · [How PS5 Transfers Work](#how-ps5-transfers-work) · [Vice Custom JB (Jailbroken PS5)](#vice-custom-jb-jailbroken-ps5) · [Host a PS5 Worker (ViceSave)](#host-a-ps5-worker-vicesave)
-- [Privacy and GarlicSaves Sign-In](#privacy-and-garlicsaves-sign-in) · [Auto-Updates and Signature Verification](#auto-updates-and-signature-verification)
+- [Privacy and 3-Tier Save Backends](#privacy-and-3-tier-save-backends) · [Auto-Updates, VirusTotal & Signature Verification](#auto-updates-virustotal--signature-verification)
 - [Good to Know](#good-to-know) · [Troubleshooting](#troubleshooting) · [Linux and Source Builds](#linux-and-source-builds)
 - [Support and Discord](#support-and-discord) · [Credits and Licence](#credits-and-licence)
 
@@ -87,25 +89,26 @@ Every edit touches only the exact values you change and leaves the rest of your 
 
 ## What Vice Custom Adds
 
-Vice Custom builds on NotHGM's Save Garage save engine and focuses on making everyday save editing faster, cleaner, and safer:
+Vice Custom builds on NotHGM's Save Garage save engine and focuses on independent backend reliability, power-user tooling, and save safety:
 
-- **3D Garage & Car Studio, Fleet Quick Actions & 25 Car Radio Stations:** Preview your parked cars in 3D, tune paint, wheels, wheel spacing/stance, body kits, lights, interior, and custom Leonida plates, or use one-click fleet actions (**Repair every car**, **Full fuel**, **Clean cars**, **Bigger trunk**) and set any of **25 car radio stations** (`Emotion 98.3`, `V-Rock`, `Flash FM`, `Vice City FM`, `Media Player`, `Radio Off`, and more) across your garage or per car inside the Studio `More` tab.
+- **Pro Hex Studio (Built-In 60 FPS Virtualized Hex Editor):** Full-width, ImHex-inspired hex & ASCII editor built right into Vice Custom (no external app needed). Features a 60 FPS virtualized viewport (`16 KB` / `32 KB` / `64 KB` windows), JSAV region navigator & section filter, pinned bookmarks (`★ Pin`), click-to-copy Data Inspector (`LE`/`BE`, `uint8`–`uint64`, `float32`/`64`, `Hex32/JOAAT`, `RGBA8` swatch), multi-byte drag selection with live CRC32, collapsible high-DPI Shannon Entropy & Byte Map waveform, automatic pre-edit `.bak` backups, and `JSAV` + JSON integrity validation.
+- **Independent ViceSave PS5 Worker Server & 3-Tier Failover:** Vice Custom runs its own open-community PS5 worker relay server (`vice-worker-v1` async PHP relay + `vicesave-ps5.elf` nodes at [vicecustom.net/host](https://vicecustom.net/host)) that hosts & processes PS5 transfer keys, decrypt, encrypt, and re-sign jobs the exact same way GarlicSaves does — with server-side secret isolation and automatic 3-tier failover (**Vice Custom Server → GarlicSaves → Velocity Save Crypto**).
+- **Automatic Pre-Edit Original Backups & 1-Click Restore Original:** Before any edit touches a save, Vice Custom automatically archives an untouched copy of your original unedited save (both locally and mirrored to `Downloads/Vice Custom Saves`) so you can always restore or push back your clean original in one click from **Recent Saves**.
+- **1,300+ NPC Swaps, 35 PS5-Tested Body Sliders, Physique Freeze, NPC Chains & Eye Colour:** Swap Lucia & Jason into 1,300+ NPC looks with custom skin tone, hair swap, and face complexion; dial in **35 PS5-tested Body Sliders** with a live 3D mannequin preview; lock character condition with **Physique Freeze** (*No hunger, tiredness, or fitness loss*, PS5-tested); or try curated NPC chains & clothes and Eye Colour kits.
+- **3D Garage & Car Studio, Shared / Jason / Lucia Car Ownership, Bulletproof Vehicles & 25 Radio Stations:** Preview parked cars in 3D, assign **Shared / Jason / Lucia** ownership across every garage flow, stack 5-part **Bulletproof Vehicle** armour, tune paint, wheels, stance, body kits, lights, interior, and custom Leonida plates, run one-click fleet actions (**Repair every car**, **Full fuel**, **Clean cars**, **Bigger trunk**), and set any of **25 car radio stations**.
+- **Copy to Other Saves (Including Gun Switches) & Reopen Stuck Moses Jobs:** Transfer edits and weapon loadouts cleanly between save slots, and reopen stuck Moses vehicle delivery jobs cleanly.
+- **Automated VirusTotal Verification & Ed25519 Signed Releases:** Every release ships with `SHA256SUMS.txt`, an Ed25519 signature (`SHA256SUMS.txt.sig`), and automated VirusTotal scan reports displayed live on [vicecustom.net/releases.php](https://vicecustom.net/releases.php).
 - **Pocket Consumables with Official GTA VI In-Game Names (`0..max`):** Set exact counts or max out **Zombix** (`0-5`), **Adrenaline** (`0-3`), **Cigarettes** (`0-40`), **Macizo Cigar** (`0-3`), **Driip Vape** (`0-3`), **Coke Baggie** (`0-5`), **Joint** (`0-3`), and **Vitality / Pure Manifestick** (`0-5`) for Lucia and Jason side-by-side, plus 5 extra catalog consumables when Experimental mode is enabled.
 - **30 Leonida Map Regions & 44 Shop Discoveries:** Clear fog and mark individual Leonida map regions as explored (from `Abismo Key` and `Vice Beach` to `Port Gellhorn` and `Watson Bay`), use **Unlock all map except Southwind** for *The Goodtime State* trophy, and toggle all 44 shop and venue markers.
 - **Car Trunk Editor (Capacity, Stash Bags & Items):** Resize any vehicle's trunk (`0`, `2`, `4`, `6`, or `10 ★ Max` slots), pack Narcotics and Jewelry stash bags with commodities (Marked Bills T1-T5, Cocaine, Crystal, Weed, Lean, Jewelry up to `x99` per stack) using live dollar targets or 1-click presets, load weapons or consumables, or jump straight into a car's trunk from `Your garages` or the Studio.
-- **2-Stroke Sanchez Standout Vehicle:** Added the PS5 & Xbox-tested **2-Stroke Sanchez** standout bike (`0x2ef89e46` / `0xa4046314`, 122 parts, zero trackers) to Edition & Special standouts.
 - **Redesigned Money UI & BuckMe Pending Sender (`Anonymous` or `Yasmani`):** Organized Money tab with a live Net Worth summary bar, separate **BuckMe Bank Accounts** and **Pocket Cash & Safehouse Stash** sections, capacity meters, and a **Deposit From** picker on BuckMe Pending Deposits (writes Yasmani's real game payout hashes `0x72835a4a` / `0x3a44e6c8` and relabels queued anonymous payouts in place while leaving game-written deposits untouched).
-- **Clean Collapsed Dropdowns by Default:** Instruction and explainer dropdowns (including "Open a save on this computer", FTP steps, and Money limit notes) stay collapsed by default until you click them.
 - **Community Showcase & Creator Codes:** Upload custom Lucia & Jason outfits (`VO-XXXX-XXXX`) and modded cars with all upgrades, rims, paint, body kits, and plates (`VV-XXXX-XXXX`) straight from Vice Custom. You get a permanent Creator Code (`VC-XXXX-XXXX`) with no login needed so friends can browse everything you've shared inside the app or on [vicecustom.net/showcase](https://vicecustom.net/showcase) and import it into their save in one click.
-- **Visual Rim Picker & GTA VI Explorer Previews:** Browse 497 Mod Shop rims with live WebP wheel thumbnails, plus fallback clothing and vehicle previews powered lazily via [GTA VI Explorer](https://six.mics.dev) (`six.mics.dev`) with Streamer Mode blur compliance.
+- **Offline LAN QR Codes, On-Disk 3D Model Cache & Visual Rim Picker:** Open the editor from your phone/tablet on home Wi-Fi via offline SVG QR codes, cache 3D models locally on disk for instant reloads, and browse 497 Mod Shop rims with live WebP thumbnails.
 - **Cross-Platform Builds (Windows, macOS & Linux):** Native Windows `.EXE` + Setup installer (bundled Python + WebView2, animated startup splash, `F11` fullscreen), universal macOS Apple Silicon/Intel auto-updating ZIP + native `.dmg`, and a self-contained Linux x64 / Steam Deck bundle with a desktop menu installer.
 - **1-Click PS5 / PS5 JB / Xbox Console Switcher:** A **PS5 | PS5 JB | Xbox** toggle sits in the top bar on every screen, letting you jump between PS5 Data Transfer, **Vice Custom JB** (direct-LAN jailbroken PS5 on Windows, macOS, and Linux), and Xbox Series Cloud saves (Windows) whenever you need to.
 - **Streamer Mode (Desktop App):** One toggle in the top bar blurs undressed 3D character previews and swimwear/underwear thumbnails, hides PS5/Xbox LAN IP addresses, console names, PSN Account IDs, Xbox Gamertags/XUIDs, GarlicSaves usernames, local file paths, and redacts IPs inside `Show details` logs.
-- **28 WAiNK Magazine Beards, Hairstyles & Makeup Unlocks:** Unlock all 28 magazine-scan barber & salon styles (Jason's 6 beards including the Cowboy Horseshoe Mustache, Jason's 7 hairstyles, Lucia's 7 hairstyles, and Lucia's 8 makeup styles) in one click.
-- **Persistent Save File Button & Dated Recent Saves:** Save a copy of your work at any time while editing so you can stop and finish later. Sending an edited save to PS5 or Xbox (or saving a copy) automatically archives a dated copy into **Recent Saves** and `Downloads/Vice Custom Saves/<Date>_<Action>_<Slot>/` with the exact game filename (`SARCxxxx` / `memory.dat`) and a summary of your edits.
-- **Live GarlicSaves Queue & Longer Patience:** See the live `ppr_derive` queue and online workers before you start a download, with smarter waiting and 1-click Windows Firewall rule setup that works even on non-admin accounts.
-- **Quick Boosts & Extra Vehicles:** 5 one-click PS5-safe presets (`Starter God Save`, `Max All Money`, `Max Lucia & Jason`, `Full Ammo & Items`, `Full Map & Radio`), plus extra additions like the **Hauners Ridgway**, **Pulsebike (Rocket Bike)**, **Calder Dibnah (Yacht)** & 25 drivable watercraft phone calls, and all 6 **Criminal Profile** states with breaking-point controls.
-- **Always Starts at the Top:** Switching views, categories, tabs, save slots, or consoles always starts cleanly at the top of the window without random mid-page scroll jumps.
+- **28 WAiNK Magazine Beards, Hairstyles & Makeup Unlocks:** Unlock all 28 magazine-scan barber & salon styles in one click.
+- **Quick Boosts & Extra Vehicles:** 5 one-click PS5-safe presets (`Starter God Save`, `Max All Money`, `Max Lucia & Jason`, `Full Ammo & Items`, `Full Map & Radio`), plus extra additions like the **2-Stroke Sanchez**, **Firebug Dominator**, **Hauners Ridgway**, **Pulsebike (Rocket Bike)**, **Calder Dibnah (Yacht)** & 25 drivable watercraft phone calls, and all 6 **Criminal Profile** states with breaking-point controls.
 
 ---
 
@@ -117,6 +120,14 @@ Vice Custom builds on NotHGM's Save Garage save engine and focuses on making eve
 </p>
 
 <table>
+  <tr>
+    <td width="50%" valign="top"><img src="assets/vice-screens/hex-editor.png" alt="Vice Custom Pro Hex Studio with 60 FPS virtualized hex grid, JSAV regions, Data Inspector, and Shannon Entropy graph" width="100%"><br><b>Pro Hex Studio (Built-In):</b> 60 FPS virtualized Hex &amp; ASCII editor with JSAV regions, pinned bookmarks, click-to-copy Data Inspector, live CRC32, and Shannon Entropy graph.</td>
+    <td width="50%" valign="top"><img src="assets/vice-screens/npc-swap.png" alt="Vice Custom 1,300+ NPC Swap for Lucia and Jason with Skin Tone, Hair Swap, and Face Complexion controls" width="100%"><br><b>1,300+ NPC Swaps:</b> Swap Lucia &amp; Jason into 1,300+ NPC looks with custom skin tone, hair swaps, and face complexion controls.</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src="assets/vice-screens/body-sliders.png" alt="Vice Custom 35 PS5-Tested Body Sliders with live 3D body preview" width="100%"><br><b>35 PS5-Tested Body Sliders:</b> Live interactive 3D body preview plus Physique Freeze (no hunger, tiredness, or fitness loss).</td>
+    <td width="50%" valign="top"><img src="assets/vice-screens/teleport-map.png" alt="Vice Custom Interactive Leonida Teleport Map with 1,764 POIs and 114 named landmarks" width="100%"><br><b>Interactive Teleport Map:</b> 2D &amp; 3D Leonida map with 1,764 POIs, 114 landmarks, Skyfall (+1,000 m), and HALO jump.</td>
+  </tr>
   <tr>
     <td width="50%" valign="top"><img src="assets/vice-screens/studio-editor.png" alt="Vice Custom main save editor showing PS5 and Xbox switcher, Save file toolbar, and Quick Boosts" width="100%"><br><b>Main Save Studio:</b> Top-bar PS5/Xbox switcher, Recent Saves, Streamer Mode, persistent Save/Download buttons, and 1-click Quick Boosts.</td>
     <td width="50%" valign="top"><img src="assets/vice-screens/garage-fleet.png" alt="Vice Custom Car Quick Actions Repair every car Full fuel Clean cars Bigger trunk and 25 Car Radio Stations" width="100%"><br><b>Car Quick Actions &amp; 25 Radio Stations:</b> One-click Repair, Full fuel, Clean cars, Bigger 10-slot trunk, and 25 radio stations across your whole garage.</td>
@@ -267,21 +278,24 @@ Already jailbroken and want to help retail PS5 players pair, decrypt, and re-sig
 
 ---
 
-## Privacy and GarlicSaves Sign-In
+## Privacy and 3-Tier Save Backends
 
-- **Local by default:** Everything runs on your own PC (`127.0.0.1`). Your saves, backups, drafts, and Recent Saves stay in `%LOCALAPPDATA%\ViceCustom` and `Downloads/Vice Custom Saves`.
-- **What goes online:**
-  - **GarlicSaves (`garlicsaves.com`):** Only when decrypting, re-encrypting, or deriving PS5 transfer keys (PS5 keys never leave PS5 hardware, so GarlicSaves runs real PS5 workers). Includes your PSN account ID stored inside the save and your GarlicSaves device key (`config.json`, never logged or shown in UI).
+- **Local by default:** Everything runs on your own PC (`127.0.0.1`). Your saves, automatic pre-edit original backups, drafts, and Recent Saves stay in `%LOCALAPPDATA%\ViceCustom` and `Downloads/Vice Custom Saves`.
+- **3-Tier PS5 Save Crypto Failover:**
+  1. **Vice Custom Server (`vicecustom.net` / `vicesave-ps5.elf`):** Independent community PS5 worker relay server with server-side secret isolation and async polling — no GarlicSaves sign-in required when community PS5 nodes are online.
+  2. **GarlicSaves (`garlicsaves.com`):** Automatic failback (or user's own Free OAuth / Priority account).
+  3. **Velocity Save Crypto (`api.vty.dev`):** Third-tier automatic failback with no sign-in required.
+- **Other optional network calls:**
   - **GitHub (`api.github.com` / `github.com`):** Checks `NexusRisen/Vice-Custom` for signed updates (no user data sent).
-  - **3D Models (`savegarage.dev/assets3d/`):** Fetched on demand only when opening a 3D car/outfit/map view; nothing about you or your saves is sent.
+  - **3D Models (`savegarage.dev/assets3d/`):** Fetched on demand only when opening a 3D car/outfit/map view (with optional local on-disk caching); nothing about you or your saves is sent.
   - **Xbox Cloud (only if you use Xbox mode):** Talks directly to Microsoft through the Windows Xbox app.
 - **No trackers, no ads, no keyloggers, and no telemetry.** All source code is open right here under GPL v3.
 
 ---
 
-## Auto-Updates and Signature Verification
+## Auto-Updates, VirusTotal & Signature Verification
 
-Vice Custom checks [NexusRisen/Vice-Custom Releases](https://github.com/NexusRisen/Vice-Custom/releases) on startup and every 6 hours. Every release ships with `SHA256SUMS.txt` and an Ed25519 signature (`SHA256SUMS.txt.sig`) verified against Vice Custom's pinned public key before anything is unpacked or installed. You can turn off auto-updates anytime at the bottom of the app.
+Vice Custom checks [NexusRisen/Vice-Custom Releases](https://github.com/NexusRisen/Vice-Custom/releases) on startup and every 6 hours. Every release ships with `SHA256SUMS.txt`, an Ed25519 signature (`SHA256SUMS.txt.sig`) verified against Vice Custom's pinned public key before anything is unpacked or installed, and live **VirusTotal** scan reports for all 5 binaries published at [vicecustom.net/releases.php](https://vicecustom.net/releases.php). You can turn off auto-updates anytime at the bottom of the app.
 
 Want to verify a download manually with OpenSSL 3? Save Vice Custom's public key as `vicecustom-release.pem` (fingerprint `SHA256:a3dc7c70738b2ef3eded2168282bd86ce186631cbc11b910b73700deba50e2b6`):
 
