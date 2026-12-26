@@ -837,7 +837,40 @@ $loginOnlineCount = !$authed ? count(vc_worker_online_nodes('ps5', 30)) : 0;
     .page-head h1{margin:0;font-size:24px;font-weight:800;letter-spacing:-.035em}
     .page-head p{margin:4px 0 0;font-size:13px;color:var(--muted)}
     .view{display:none}
-    .view.is-on{display:block}
+    .view.is-on{display:block;animation:vcTabIn .18s ease-out}
+    @keyframes vcTabIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+    /* Overview Vice City Welcome Banner */
+    .ov-hero{
+      position:relative;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;
+      padding:20px 24px;margin-bottom:18px;border-radius:18px;
+      background:linear-gradient(120deg,rgba(16,23,44,.94) 0%,rgba(12,18,35,.86) 55%,rgba(22,14,38,.78) 100%);
+      border:1px solid rgba(255,255,255,.1);
+      box-shadow:0 18px 44px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.07);
+    }
+    .ov-hero::before{
+      content:"";position:absolute;inset:0;pointer-events:none;
+      background:url('/assets/art/admin-login-bg.jpg?v=1') 82% 28% / cover no-repeat;
+      opacity:.24;mask-image:linear-gradient(90deg,transparent 12%,rgba(0,0,0,.85) 75%,#000 100%);
+      -webkit-mask-image:linear-gradient(90deg,transparent 12%,rgba(0,0,0,.85) 75%,#000 100%);
+    }
+    .ov-hero::after{
+      content:"";position:absolute;inset:0 0 auto 0;height:2px;
+      background:linear-gradient(90deg,var(--pink),var(--violet) 50%,var(--cyan));opacity:.9;
+    }
+    .ov-hero-l,.ov-hero-r{position:relative;z-index:2}
+    .ov-hero h1{
+      margin:0;font-size:23px;font-weight:900;letter-spacing:-.035em;
+      background:linear-gradient(90deg,#fff 35%,#ffd4ec 78%,#a5f3fc 100%);
+      -webkit-background-clip:text;background-clip:text;color:transparent;
+    }
+    .ov-hero p{margin:4px 0 0;font-size:13px;color:#b4c4e0}
+    .ov-hero-r{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+    .hero-pill{
+      display:inline-flex;align-items:center;gap:7px;padding:7px 13px;border-radius:999px;
+      background:rgba(6,10,20,.72);backdrop-filter:blur(12px);
+      border:1px solid rgba(255,255,255,.12);font-size:12px;font-weight:700;color:#e2ebff;
+    }
 
     /* Dots & Badges */
     .dot{width:8px;height:8px;border-radius:50%;background:var(--dim);flex-shrink:0}
@@ -882,8 +915,12 @@ $loginOnlineCount = !$authed ? count(vc_worker_online_nodes('ps5', 30)) : 0;
     .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:16px}
     @media (max-width:1100px){.grid4{grid-template-columns:repeat(2,1fr)}}
     @media (max-width:560px){.grid4{grid-template-columns:1fr}}
-    .kpi{position:relative;overflow:hidden;padding:17px 18px 16px;transition:transform .16s,border-color .16s}
+    .kpi{position:relative;overflow:hidden;padding:17px 18px 16px;transition:transform .16s,border-color .16s,box-shadow .18s}
     .kpi:hover{transform:translateY(-2px);border-color:var(--line2)}
+    .kpi.k-ok:hover{box-shadow:0 16px 36px rgba(16,185,129,.14),inset 0 1px 0 rgba(255,255,255,.08)}
+    .kpi.k-pink:hover{box-shadow:0 16px 36px rgba(255,62,165,.15),inset 0 1px 0 rgba(255,255,255,.08)}
+    .kpi.k-cyan:hover{box-shadow:0 16px 36px rgba(34,211,238,.14),inset 0 1px 0 rgba(255,255,255,.08)}
+    .kpi.k-amber:hover{box-shadow:0 16px 36px rgba(251,191,36,.14),inset 0 1px 0 rgba(255,255,255,.08)}
     .kpi::before{content:"";position:absolute;inset:0 0 auto 0;height:2px;background:var(--accent)}
     .kpi.k-ok{--accent:linear-gradient(90deg,#10b981,#22d3ee)}
     .kpi.k-pink{--accent:linear-gradient(90deg,#ec4899,#a855f7)}
@@ -922,13 +959,21 @@ $loginOnlineCount = !$authed ? count(vc_worker_online_nodes('ps5', 30)) : 0;
       padding:4px 2px 0;
     }
     .sp-bar{
-      height:100%;display:flex;align-items:flex-end;cursor:default;
+      position:relative;height:100%;display:flex;align-items:flex-end;cursor:pointer;
     }
+    .sp-bar::after{
+      content:attr(data-tip);position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%) translateY(4px);
+      padding:5px 9px;border-radius:8px;white-space:nowrap;pointer-events:none;opacity:0;z-index:30;
+      background:rgba(7,11,22,.96);border:1px solid rgba(255,255,255,.16);
+      font:600 11px/1.2 ui-monospace,Consolas,monospace;color:#f4f7ff;
+      box-shadow:0 10px 24px rgba(0,0,0,.55);transition:opacity .12s,transform .12s;
+    }
+    .sp-bar[data-tip]:hover::after{opacity:1;transform:translateX(-50%) translateY(0)}
     .sp-fill{
       width:100%;min-height:5px;border-radius:4px 4px 2px 2px;transition:height .25s ease,filter .15s;
       background:rgba(255,255,255,.07);
     }
-    .sp-bar:hover .sp-fill{filter:brightness(1.25)}
+    .sp-bar:hover .sp-fill{filter:brightness(1.3)}
     .sp-fill.c-enc{background:linear-gradient(180deg,#ff4db0,#a855f7)}
     .sp-fill.c-dec{background:linear-gradient(180deg,#22d3ee,#3b82f6)}
     .sp-fill.c-res{background:linear-gradient(180deg,#fbbf24,#f97316)}
@@ -974,11 +1019,15 @@ $loginOnlineCount = !$authed ? count(vc_worker_online_nodes('ps5', 30)) : 0;
     .fleet-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:11px}
     .fleet-grid.is-compact{grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
     .fleet-node{
-      padding:14px 16px;border-radius:13px;
-      background:linear-gradient(160deg,rgba(20,30,54,.78),rgba(10,15,30,.85));
-      border:1px solid rgba(52,211,153,.2);transition:border-color .15s;
+      position:relative;overflow:hidden;padding:14px 16px 13px;border-radius:14px;
+      background:linear-gradient(160deg,rgba(20,30,54,.82),rgba(9,14,28,.88));
+      border:1px solid rgba(52,211,153,.2);
+      box-shadow:0 8px 22px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.05);
+      transition:border-color .16s,transform .16s;
     }
-    .fleet-node:hover{border-color:rgba(52,211,153,.45)}
+    .fleet-node:hover{border-color:rgba(52,211,153,.48);transform:translateY(-1px)}
+    .fn-bar{height:3px;border-radius:999px;background:rgba(255,255,255,.06);overflow:hidden;margin-top:10px}
+    .fn-bar > i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--ok),var(--cyan));transition:width .35s ease}
     .fleet-grid.is-compact .fleet-node{padding:9px 12px}
     .fn-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
     .fn-id{display:flex;align-items:center;gap:8px;font:700 13px/1 ui-monospace,Consolas,monospace;color:#fff}
@@ -1102,12 +1151,15 @@ $loginOnlineCount = !$authed ? count(vc_worker_online_nodes('ps5', 30)) : 0;
     <main class="main">
       <!-- ==================== TAB 1: OVERVIEW ==================== -->
       <section class="view is-on" id="view-overview">
-        <div class="page-head">
-          <div>
-            <h1>Overview</h1>
+        <div class="ov-hero">
+          <div class="ov-hero-l">
+            <h1>Welcome back<?= !empty($adminSession['name']) ? ', ' . vc_e($adminSession['name']) : '' ?></h1>
             <p id="ov-sub">Live status for Vice Custom’s PS5 hosts and save relay.</p>
           </div>
-          <span class="m" id="updated-at">Connecting…</span>
+          <div class="ov-hero-r">
+            <span class="hero-pill" id="ov-host-pill"><span class="dot warn"></span>Checking hosts…</span>
+            <span class="hero-pill mono" id="updated-at">Connecting…</span>
+          </div>
         </div>
 
         <div class="grid4" id="kpis"></div>
@@ -1307,6 +1359,7 @@ $loginOnlineCount = !$authed ? count(vc_worker_online_nodes('ps5', 30)) : 0;
     };
 
     function fleetCardHtml(n) {
+      const freshPct = Math.max(12, Math.min(100, Math.round(100 * (1 - Math.min(30, Number(n.age || 0)) / 30))));
       return `
         <div class="fleet-node" data-nid="${esc(n.id)}">
           <div class="fn-head">
@@ -1318,10 +1371,11 @@ $loginOnlineCount = !$authed ? count(vc_worker_online_nodes('ps5', 30)) : 0;
             <span class="badge b-op" style="font-size:9.5px;padding:2px 7px">${esc(n.version || 'v1.8')}</span>
           </div>
           <div class="fn-meta">
-            <div class="fn-stat"><span class="fn-lbl">Heartbeat</span><span class="fn-val" data-k="age" style="color:var(--ok)">${n.age}s ago</span></div>
+            <div class="fn-stat"><span class="fn-lbl">Ping</span><span class="fn-val" data-k="age" style="color:var(--ok)">${n.age}s ago</span></div>
             <div class="fn-stat"><span class="fn-lbl">Uptime</span><span class="fn-val" data-k="up">${esc(fmtUp(n.uptime || 0))}</span></div>
             <div class="fn-stat"><span class="fn-lbl">Polls</span><span class="fn-val" data-k="polls">${Number(n.polls || 1).toLocaleString()}</span></div>
           </div>
+          <div class="fn-bar"><i data-k="bar" style="width:${freshPct}%"></i></div>
         </div>`;
     }
 
@@ -1332,10 +1386,13 @@ $loginOnlineCount = !$authed ? count(vc_worker_online_nodes('ps5', 30)) : 0;
         const aEl = card.querySelector('[data-k="age"]');
         const uEl = card.querySelector('[data-k="up"]');
         const pEl = card.querySelector('[data-k="polls"]');
+        const bEl = card.querySelector('[data-k="bar"]');
         const aTxt = `${n.age}s ago`, uTxt = fmtUp(n.uptime || 0), pTxt = Number(n.polls || 1).toLocaleString();
+        const freshPct = Math.max(12, Math.min(100, Math.round(100 * (1 - Math.min(30, Number(n.age || 0)) / 30)))) + '%';
         if (aEl && aEl.textContent !== aTxt) aEl.textContent = aTxt;
         if (uEl && uEl.textContent !== uTxt) uEl.textContent = uTxt;
         if (pEl && pEl.textContent !== pTxt) pEl.textContent = pTxt;
+        if (bEl && bEl.style.width !== freshPct) bEl.style.width = freshPct;
       }
     }
 
@@ -1425,6 +1482,11 @@ $loginOnlineCount = !$authed ? count(vc_worker_online_nodes('ps5', 30)) : 0;
       if (vcwSum && vcwSum.textContent !== ps5Txt) vcwSum.textContent = ps5Txt;
       const ovDot = document.getElementById('ov-dot');
       if (ovDot) ovDot.className = 'dot ' + (vcw.ps5_online ? 'ok pulse' : 'warn');
+      const ovHostPill = document.getElementById('ov-host-pill');
+      if (ovHostPill) {
+        const hpHtml = `<span class="dot ${vcw.ps5_online ? 'ok pulse' : 'warn'}"></span>${vcw.ps5_online ? `${ps5Cnt} PS5 host${ps5Cnt === 1 ? '' : 's'} online` : 'GarlicSaves backup'}`;
+        if (ovHostPill.dataset.sig !== hpHtml) { ovHostPill.dataset.sig = hpHtml; ovHostPill.innerHTML = hpHtml; }
+      }
       const ps5Badge = document.getElementById('vcw-ps5-badge');
       if (ps5Badge) {
         ps5Badge.className = 'badge ' + (vcw.ps5_online ? 'b-ok' : 'b-warn');
@@ -1512,7 +1574,7 @@ $loginOnlineCount = !$authed ? count(vc_worker_online_nodes('ps5', 30)) : 0;
             const op = String(j.op || '').toLowerCase();
             const cls = !j.ok ? 'c-err' : op === 'encrypt' ? 'c-enc' : op === 'decrypt' ? 'c-dec' : op === 'resign' ? 'c-res' : 'c-key';
             const tip = `${op.toUpperCase()} · ${fmtMs(j.ms)} · ${fmtSize(j.bytes)} · ${fmtTime(j.ts)}`;
-            return `<div class="sp-bar" title="${esc(tip)}"><div class="sp-fill ${cls}" style="height:${pct}%"></div></div>`;
+            return `<div class="sp-bar" data-tip="${esc(tip)}"><div class="sp-fill ${cls}" style="height:${pct}%"></div></div>`;
           }).join('');
           if (spAvg) {
             const savesOnly = last24.filter(j => j.op !== 'keys' && j.ok && j.ms > 0);
