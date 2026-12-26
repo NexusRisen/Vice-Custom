@@ -58,9 +58,7 @@ vc_render_head([
         </p>
       </div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;">
-        <a class="vc-btn vc-btn-sunset" href="<?= vc_e($latest['installer']['url'] ?? VC_GITHUB_RELEASES_URL) ?>">Download for Windows</a>
-        <a class="vc-btn vc-btn-lagoon" href="<?= vc_e($latest['macos']['url'] ?? VC_GITHUB_RELEASES_URL) ?>">Download for macOS</a>
-        <a class="vc-btn vc-btn-glass" href="<?= vc_e($latest['linux']['url'] ?? VC_GITHUB_RELEASES_URL) ?>">Download for Linux</a>
+        <a class="vc-btn vc-btn-glass" href="<?= vc_e(VC_GITHUB_RELEASES_URL) ?>" target="_blank" rel="noopener noreferrer">View All on GitHub &rarr;</a>
       </div>
     </div>
 
@@ -69,7 +67,7 @@ vc_render_head([
       <div class="vc-card vc-os-install-card">
         <span class="vc-pill gold" style="margin-bottom:10px;align-self:flex-start;">Windows 10 &amp; 11</span>
         <h3>Setup.exe or Portable ZIP</h3>
-        <p class="vc-muted" style="font-size:0.89rem;margin:0 0 12px;">
+        <p class="vc-muted" style="font-size:0.89rem;margin:0 0 14px;">
           Run <code>ViceCustom-<?= vc_e($version) ?>-Setup.exe</code> for Start Menu &amp; Desktop shortcuts (no admin needed), or unzip the portable ZIP and launch <code>ViceCustom.exe</code>. Supports PS5 Wi-Fi Data Transfer, Xbox Cloud sync, VODKA, VIctory, and Whiplash.
         </p>
         <div class="vc-os-install-actions">
@@ -81,7 +79,7 @@ vc_render_head([
       <div class="vc-card vc-os-install-card">
         <span class="vc-pill pink" style="margin-bottom:10px;align-self:flex-start;">macOS (M1-M4 &amp; Intel)</span>
         <h3>Universal ZIP or Apple Silicon DMG</h3>
-        <p class="vc-muted" style="font-size:0.89rem;margin:0 0 12px;">
+        <p class="vc-muted" style="font-size:0.89rem;margin:0 0 14px;">
           Unzip and right-click <code>Start Vice Custom.command</code> &rarr; <strong>Open</strong> once (sets up its own venv and auto-updates), or drag <code>Vice Custom.app</code> from the DMG. Click <strong>Allow</strong> when macOS asks for Local Network access.
         </p>
         <div class="vc-os-install-actions">
@@ -95,14 +93,14 @@ vc_render_head([
       </div>
 
       <div class="vc-card vc-os-install-card">
-        <span class="vc-pill green" style="margin-bottom:10px;align-self:flex-start;">Linux x64 (openSUSE, Fedora, Ubuntu, Steam Deck)</span>
+        <span class="vc-pill green" style="margin-bottom:10px;align-self:flex-start;">Linux x64 &middot; Steam Deck</span>
         <h3>Universal glibc 2.31+ .tar.gz Bundle</h3>
-        <p class="vc-muted" style="font-size:0.89rem;margin:0 0 12px;">
-          Built for <strong>openSUSE Leap &amp; Tumbleweed, Fedora, Ubuntu, Debian, Mint, Arch &amp; SteamOS</strong>. Extract and run <code>./ViceCustom --open</code> (or <code>./install-desktop.sh</code>). For PS5 ports 1004-1006, run <code>./setup-ps5-ports.sh</code> (auto-configures <code>firewalld</code> on openSUSE/Fedora or <code>ufw</code> on Ubuntu/Debian).
+        <p class="vc-muted" style="font-size:0.89rem;margin:0 0 14px;">
+          Built for <strong>openSUSE, Fedora, Ubuntu, Debian, Arch &amp; SteamOS</strong>. Extract and run <code>./ViceCustom --open</code> (or <code>./install-desktop.sh</code>). For PS5 ports 1004-1006, run <code>./setup-ps5-ports.sh</code>.
         </p>
         <div class="vc-os-install-actions">
           <?php if (!empty($latest['linux']['url'])): ?>
-            <a class="vc-btn vc-btn-sm vc-btn-lagoon" href="<?= vc_e($latest['linux']['url']) ?>">Linux x64 tar.gz</a>
+            <a class="vc-btn vc-btn-sm vc-btn-sunset" href="<?= vc_e($latest['linux']['url']) ?>">Linux x64 tar.gz</a>
           <?php endif; ?>
           <a class="vc-btn vc-btn-sm vc-btn-glass" href="<?= vc_e(VC_GITHUB_RELEASES_URL) ?>" target="_blank" rel="noopener noreferrer">GitHub</a>
         </div>
@@ -116,10 +114,15 @@ vc_render_head([
           <span class="vc-pill green" style="margin-bottom:10px;">Ed25519 Signed &amp; VirusTotal Verified</span>
           <h2 style="font-family:'Archivo',sans-serif;font-size:1.38rem;margin:0 0 6px;">Check your download hash &amp; VirusTotal report</h2>
           <p class="vc-muted" style="font-size:0.92rem;margin:0;max-width:720px;">
-            Every release includes <code>SHA256SUMS.txt</code> and an Ed25519 signature (<code>SHA256SUMS.txt.sig</code>) checked automatically by the built-in updater. Verify any binary below in one click on VirusTotal, or check locally in PowerShell:
+            Every release includes <code>SHA256SUMS.txt</code> and an Ed25519 signature (<code>SHA256SUMS.txt.sig</code>) verified automatically by the built-in updater. Check any binary on VirusTotal below, or verify locally:
           </p>
         </div>
-        <button class="vc-btn vc-btn-sm vc-btn-glass" type="button" data-copy-target="vc-ps-verify">Copy PowerShell Cmd</button>
+        <div class="vc-verify-tabs" role="tablist" aria-label="Verification command OS">
+          <button type="button" class="vc-vtab is-active" data-verify-os="win" data-cmd="Get-FileHash .\<?= vc_e($latest['installer']['name'] ?? ('ViceCustom-' . $version . '-Setup.exe')) ?> -Algorithm SHA256">Windows</button>
+          <button type="button" class="vc-vtab" data-verify-os="mac" data-cmd="shasum -a 256 ~/Downloads/<?= vc_e($latest['macos']['name'] ?? ('ViceCustom-' . $version . '-macos.zip')) ?>">macOS</button>
+          <button type="button" class="vc-vtab" data-verify-os="linux" data-cmd="sha256sum ~/Downloads/<?= vc_e($latest['linux']['name'] ?? ('ViceCustom-' . $version . '-linux-x64.tar.gz')) ?>">Linux</button>
+          <button class="vc-btn vc-btn-sm vc-btn-glass" type="button" data-copy-target="vc-ps-verify">Copy Cmd</button>
+        </div>
       </div>
       <pre id="vc-ps-verify" class="vc-sha-box" style="margin:0 0 16px;">Get-FileHash .\<?= vc_e($latest['installer']['name'] ?? ('ViceCustom-' . $version . '-Setup.exe')) ?> -Algorithm SHA256</pre>
       <?= vc_render_sha256_vt_panel($latest, 'vc-rel-vt') ?>
@@ -127,8 +130,13 @@ vc_render_head([
 
     <!-- Full Release Archive -->
     <div class="vc-timeline">
-      <?php foreach ($releases as $idx => $rel): ?>
-      <details class="vc-release-item" <?= $idx < 3 ? 'open' : '' ?>>
+      <?php foreach ($releases as $idx => $rel):
+        $binAssets = array_values(array_filter($rel['assets'] ?? [], static function (array $a): bool {
+            $low = strtolower((string)($a['name'] ?? ''));
+            return $low !== 'sha256sums.txt' && $low !== 'sha256sums.txt.sig';
+        }));
+      ?>
+      <details class="vc-release-item" <?= $idx === 0 ? 'open' : '' ?>>
         <summary>
           <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
             <span class="<?= $idx === 0 ? 'vc-ver-chip' : 'vc-pill pink' ?>"><?= vc_e($rel['tag']) ?></span>
@@ -144,7 +152,7 @@ vc_render_head([
           <?= vc_render_release_markdown((string)$rel['body']) ?>
 
           <div class="vc-asset-grid" style="margin:18px 0 6px;">
-            <?php foreach (($rel['assets'] ?? []) as $asset): ?>
+            <?php foreach ($binAssets as $asset): ?>
             <a class="vc-asset-card <?= str_ends_with(strtolower($asset['name']), 'setup.exe') ? 'primary' : '' ?>" href="<?= vc_e($asset['url']) ?>">
               <strong style="font-size:0.92rem;overflow-wrap:anywhere;"><?= vc_e($asset['name']) ?></strong>
               <div style="display:flex;justify-content:space-between;font-size:0.8rem;" class="vc-muted">
@@ -154,7 +162,7 @@ vc_render_head([
             </a>
             <?php endforeach; ?>
           </div>
-          <?php if ($idx < 5): ?>
+          <?php if ($idx > 0 && $idx < 6): ?>
             <?= vc_render_sha256_vt_panel($rel, 'vc-arch-vt-' . $idx, true) ?>
           <?php endif; ?>
         </div>

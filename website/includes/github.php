@@ -443,6 +443,9 @@ function vc_render_release_markdown(string $md): string
 {
     $md = preg_replace('/^\xEF\xBB\xBF/', '', $md) ?? $md;
     $md = str_replace(["\r\n", "\r"], "\n", trim($md));
+    // Strip redundant SHA-256 / VirusTotal markdown section on web (rendered by dedicated vc-vt-panel)
+    $md = preg_replace('/\n*#{1,4}\s+SHA-256 Checksums.*$/is', '', $md) ?? $md;
+    $md = trim($md);
     // Normalize em-dashes to clean hyphen spacing for typography consistency
     $md = str_replace("\xE2\x80\x94", ' - ', $md);
     if ($md === '') {
@@ -463,6 +466,8 @@ function vc_render_release_markdown(string $md): string
         $safe = preg_replace('/`([^`]+)`/', '<code>$1</code>', $safe) ?? $safe;
         // Bold **...**
         $safe = preg_replace('/\*\*([^\*]+)\*\*/', '<strong>$1</strong>', $safe) ?? $safe;
+        // Italic *...*
+        $safe = preg_replace('/(?<!\*)\*([^\*\n]+)\*(?!\*)/', '<em>$1</em>', $safe) ?? $safe;
         return $safe;
     };
 

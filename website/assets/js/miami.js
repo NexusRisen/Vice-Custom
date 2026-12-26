@@ -440,6 +440,16 @@
     });
   });
 
+  // ---- OS Verify Command Tabs (releases.php) ----
+  document.querySelectorAll('[data-verify-os]').forEach((tab) => {
+    tab.addEventListener('click', () => {
+      const box = document.getElementById('vc-ps-verify');
+      if (!box || !tab.dataset.cmd) return;
+      box.textContent = tab.dataset.cmd;
+      document.querySelectorAll('[data-verify-os]').forEach((b) => b.classList.toggle('is-active', b === tab));
+    });
+  });
+
   // ---- Highlight Visitor's OS Download Button & Card (Windows / macOS / Linux stay all visible) ----
   (function () {
     const ua = (navigator.userAgent || '').toLowerCase();

@@ -209,13 +209,13 @@ vc_render_head([
           </div>
 
           <h1>
-            GTA 6 &amp; GTA VI<br>
-            <span class="vc-text-sunset">Save Editor</span><br>
-            <span class="vc-text-lagoon">Vice Custom</span>
+            <span class="vc-text-sunset">Vice Custom</span><br>
+            The GTA VI<br>
+            <span class="vc-text-lagoon">Save Editor</span>
           </h1>
 
           <p class="vc-hero-lead">
-            Free, open-source <strong>GTA 6 / GTA VI story save editor</strong> for <strong>PS5, Xbox Series X|S, VODKA, VIctory, and Whiplash</strong>. Features a <strong>3D Garage Studio with Jason / Lucia / Shared ownership</strong>, <strong>1,300+ NPC Swap &amp; Live 3D Body Sliders</strong>, <strong>NPC Chains &amp; Eye Colour</strong>, <strong>1,764 Teleport POIs</strong>, and <strong>Bulletproof Vehicles</strong> — natively on <strong>Windows, macOS, and Linux / Steam Deck</strong>.
+            The flagship free, open-source <strong>GTA 6 / GTA VI story save editor</strong> for <strong>PS5, Xbox Series X|S, VODKA, VIctory, and Whiplash</strong>. Featuring a <strong>3D Garage Studio</strong>, <strong>1,300+ NPC Swaps &amp; 3D Body Sliders</strong>, <strong>1,764 Teleport POIs</strong>, <strong>Built-in Hex Editor</strong>, and <strong>Bulletproof Vehicles</strong> — natively on Windows, macOS, and Linux.
           </p>
 
           <div class="vc-os-dl-bar" role="group" aria-label="Download Vice Custom for Windows, macOS, or Linux">
@@ -230,27 +230,24 @@ vc_render_head([
               <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.36 12.66c-.02-2.08 1.7-3.08 1.78-3.13-.97-1.42-2.48-1.61-3.01-1.63-1.28-.13-2.5.75-3.15.75-.66 0-1.66-.73-2.73-.71-1.4.02-2.7.82-3.42 2.08-1.47 2.55-.38 6.32 1.05 8.39.7 1.01 1.53 2.15 2.63 2.11 1.06-.04 1.46-.68 2.74-.68 1.28 0 1.64.68 2.75.66 1.14-.02 1.86-1.03 2.55-2.05.81-1.18 1.14-2.32 1.16-2.38-.03-.01-2.33-.89-2.35-3.41zM14.3 6.53c.58-.7.97-1.68.86-2.66-.84.03-1.85.56-2.45 1.26-.53.61-1 1.61-.87 2.56.93.07 1.88-.47 2.46-1.16z"/></svg>
               <span class="vc-os-btn-text">
                 <strong>macOS</strong>
-                <small>M1-M4 &amp; Intel &middot; <?= vc_e($macosSize ?: 'ZIP') ?></small>
+                <small>Universal &middot; <?= vc_e($macosSize ?: 'ZIP') ?></small>
               </span>
             </a>
             <a class="vc-os-btn vc-os-btn-linux" data-os-dl="linux" href="<?= vc_e($linuxUrl) ?>" aria-label="Download Vice Custom for Linux">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 10 3 2.5L7 15"/><path d="M13 15h4"/></svg>
               <span class="vc-os-btn-text">
                 <strong>Linux</strong>
-                <small>x64 &amp; Steam Deck &middot; <?= vc_e($linuxSize ?: 'tar.gz') ?></small>
+                <small>x64 &middot; <?= vc_e($linuxSize ?: 'tar.gz') ?></small>
               </span>
             </a>
           </div>
 
           <div class="vc-cta-row">
-            <a class="vc-btn vc-btn-lagoon" href="/releases.php">
-              All Downloads &amp; Changelog
+            <a class="vc-btn vc-btn-glass" href="/releases.php">
+              All Downloads &amp; Checksums
             </a>
             <a class="vc-btn vc-btn-discord" href="<?= vc_e(VC_DISCORD_URL) ?>" target="_blank" rel="noopener noreferrer">
               Join Discord
-            </a>
-            <a class="vc-btn vc-btn-glass" href="/gta-6-save-editor">
-              Feature Guide
             </a>
           </div>
 
@@ -325,7 +322,7 @@ vc_render_head([
         </div>
         <div class="vc-stat-tile">
           <div class="vc-stat-k">GarlicSaves · Live</div>
-          <div class="vc-stat-v" style="font-size:1.12rem;padding-top:4px;<?= $garlicUi['color'] !== '' ? 'color:' . vc_e($garlicUi['color']) . ';' : '' ?>" id="vc-live-garlic"><?= vc_e($garlicUi['headline']) ?></div>
+          <div class="vc-stat-v vc-stat-v-fit" style="<?= $garlicUi['color'] !== '' ? 'color:' . vc_e($garlicUi['color']) . ';' : '' ?>" id="vc-live-garlic"><?= vc_e($garlicUi['headline']) ?></div>
           <div class="vc-stat-sub" id="vc-live-garlic-sub"><?= vc_e($garlicUi['sub']) ?></div>
         </div>
         <div class="vc-stat-tile">
@@ -336,36 +333,6 @@ vc_render_head([
       </div>
     </div>
   </section>
-
-  <!-- ==================== CAPABILITIES TICKER ==================== -->
-  <div class="vc-marquee-bar" aria-hidden="true">
-    <div class="vc-marquee-track">
-      <span class="vc-marquee-item"><i></i>GTA 6 &amp; GTA VI Save Editor</span>
-      <span class="vc-marquee-item"><i></i>Jason &amp; Lucia Vehicle Ownership</span>
-      <span class="vc-marquee-item"><i></i>1,300+ NPC Swap Looks</span>
-      <span class="vc-marquee-item"><i></i>NPC Chains &amp; Eye Colour</span>
-      <span class="vc-marquee-item"><i></i>Live 3D Body Sliders</span>
-      <span class="vc-marquee-item"><i></i>1,764 Teleport Map POIs</span>
-      <span class="vc-marquee-item"><i></i>Bulletproof Vehicles &amp; Police Spec</span>
-      <span class="vc-marquee-item"><i></i>PS5 · Xbox · VODKA · VIctory · Whiplash</span>
-      <span class="vc-marquee-item"><i></i>Local QR &amp; On-Disk 3D Cache</span>
-      <span class="vc-marquee-item"><i></i>28 WAiNK Magazine Styles</span>
-      <span class="vc-marquee-item"><i></i>Dark Colour Themes &amp; Streamer Mode</span>
-      <span class="vc-marquee-item"><i></i>Windows · macOS · Linux</span>
-      <span class="vc-marquee-item"><i></i>GTA 6 &amp; GTA VI Save Editor</span>
-      <span class="vc-marquee-item"><i></i>Jason &amp; Lucia Vehicle Ownership</span>
-      <span class="vc-marquee-item"><i></i>1,300+ NPC Swap Looks</span>
-      <span class="vc-marquee-item"><i></i>NPC Chains &amp; Eye Colour</span>
-      <span class="vc-marquee-item"><i></i>Live 3D Body Sliders</span>
-      <span class="vc-marquee-item"><i></i>1,764 Teleport Map POIs</span>
-      <span class="vc-marquee-item"><i></i>Bulletproof Vehicles &amp; Police Spec</span>
-      <span class="vc-marquee-item"><i></i>PS5 · Xbox · VODKA · VIctory · Whiplash</span>
-      <span class="vc-marquee-item"><i></i>Local QR &amp; On-Disk 3D Cache</span>
-      <span class="vc-marquee-item"><i></i>28 WAiNK Magazine Styles</span>
-      <span class="vc-marquee-item"><i></i>Dark Colour Themes &amp; Streamer Mode</span>
-      <span class="vc-marquee-item"><i></i>Windows · macOS · Linux</span>
-    </div>
-  </div>
 
   <!-- ==================== PLATFORM & GUIDE HUB (SEO INTERNAL LINKS) ==================== -->
   <section class="vc-steps-band">
@@ -581,8 +548,7 @@ vc_render_head([
             </ul>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:10px;padding-top:10px;">
-            <a class="vc-btn vc-btn-sunset" href="<?= vc_e($installerUrl) ?>">Download v<?= vc_e($version) ?></a>
-            <a class="vc-btn vc-btn-glass" href="/gta-6-save-editor">Full feature guide</a>
+            <a class="vc-btn vc-btn-lagoon" href="/gta-6-save-editor">Explore full feature guide &rarr;</a>
           </div>
         </div>
       </div>
@@ -610,11 +576,6 @@ vc_render_head([
               <h3 style="font-size:1.02rem;">100% private, LAN QR &amp; 3D cache</h3>
               <p style="font-size:0.87rem;">Your originals, drafts, dated Recent Saves, and optional on-disk 3D model cache stay on your own Windows, Mac, or Linux machine — and you can open the editor on a phone/tablet via offline local QR code.</p>
             </div>
-          </div>
-          <div class="vc-cta-row" style="margin-bottom:0;">
-            <a class="vc-btn vc-btn-sunset" href="<?= vc_e($installerUrl) ?>">Download for Windows</a>
-            <a class="vc-btn vc-btn-lagoon" href="<?= vc_e($macosUrl) ?>">Download for macOS</a>
-            <a class="vc-btn vc-btn-glass" href="<?= vc_e($linuxUrl) ?>">Download for Linux</a>
           </div>
         </div>
 
@@ -892,7 +853,7 @@ vc_render_head([
           <?php if (!empty($latest['linux']['url'])): ?>
           <a class="vc-asset-card" data-os-card="linux" href="<?= vc_e($linuxUrl) ?>">
             <div>
-              <span class="vc-pill green" style="margin-bottom:8px;">Linux x64 (openSUSE, Ubuntu, Fedora, Steam Deck)</span>
+              <span class="vc-pill green" style="margin-bottom:8px;">Linux x64 &middot; Steam Deck</span>
               <strong style="display:block;font-size:1.04rem;">Linux Universal Bundle (glibc 2.31+)</strong>
               <small class="vc-muted"><?= vc_e($linuxName) ?></small>
             </div>
