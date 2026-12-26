@@ -4470,6 +4470,64 @@ a.vc-vt-file:hover {
   border-color: var(--cyan, #38bdf8);
   color: #fff;
 }
+
+/* ---------- Hero VirusTotal Approval Seal ---------- */
+.vc-vt-seal {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 10px 16px 10px 12px;
+  border-radius: 14px;
+  text-decoration: none;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(56, 189, 248, 0.12));
+  border: 1px solid rgba(52, 211, 153, 0.42);
+  box-shadow: 0 8px 24px rgba(16, 185, 129, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.vc-vt-seal:hover {
+  transform: translateY(-2px);
+  border-color: rgba(52, 211, 153, 0.78);
+  box-shadow: 0 12px 28px rgba(16, 185, 129, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+.vc-vt-seal-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.2);
+  border: 1px solid rgba(52, 211, 153, 0.4);
+}
+.vc-vt-seal-body {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+.vc-vt-seal-body strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: #fff;
+}
+.vc-vt-seal-pill {
+  font-size: 0.7rem;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  color: #052e16;
+  background: linear-gradient(135deg, #4ade80, #38bdf8);
+  letter-spacing: 0.02em;
+}
+.vc-vt-seal-body small {
+  font-size: 0.76rem;
+  color: rgba(203, 213, 225, 0.88);
+  margin-top: 2px;
+}
 @media (max-width: 820px) {
   .vc-vt-row {
     grid-template-columns: 1fr;

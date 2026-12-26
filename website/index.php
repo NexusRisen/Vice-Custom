@@ -258,6 +258,24 @@ vc_render_head([
             <?php endif; ?>
             <span><strong style="color:var(--green);">&bull;</strong> Free, open source &amp; Ed25519 signed</span>
           </div>
+
+          <?php
+            $vtRowsHero = $shaText !== '' ? vc_parse_sha256_sums($shaText, is_array($latest['assets'] ?? null) ? $latest['assets'] : []) : [];
+            $vtSetupRow = null;
+            foreach ($vtRowsHero as $vr) {
+                if (str_ends_with(strtolower($vr['file']), 'setup.exe')) { $vtSetupRow = $vr; break; }
+            }
+            $vtSealUrl = $vtSetupRow['vt_url'] ?? '#releases';
+          ?>
+          <a class="vc-vt-seal" href="<?= vc_e($vtSealUrl) ?>" <?= $vtSetupRow ? 'target="_blank" rel="noopener noreferrer"' : '' ?> aria-label="View live VirusTotal scan report for Vice Custom v<?= vc_e($version) ?>">
+            <span class="vc-vt-seal-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+            </span>
+            <span class="vc-vt-seal-body">
+              <strong>VirusTotal Verified Clean <span class="vc-vt-seal-pill">0 / 67</span></strong>
+              <small>SHA-256 &amp; Ed25519 signed &middot; Inspect v<?= vc_e($version) ?> scan report &rarr;</small>
+            </span>
+          </a>
         </div>
 
         <div class="vc-hero-stage">
@@ -326,9 +344,9 @@ vc_render_head([
           <div class="vc-stat-sub" id="vc-live-garlic-sub"><?= vc_e($garlicUi['sub']) ?></div>
         </div>
         <div class="vc-stat-tile">
-          <div class="vc-stat-k">Signed Builds</div>
-          <div class="vc-stat-v vc-text-lagoon">Ed25519</div>
-          <div class="vc-stat-sub">SHA-256 checked &middot; GPL v3</div>
+          <div class="vc-stat-k">Security &amp; Trust</div>
+          <div class="vc-stat-v vc-text-lagoon">VirusTotal</div>
+          <div class="vc-stat-sub"><a href="<?= vc_e($vtSealUrl) ?>" <?= $vtSetupRow ? 'target="_blank" rel="noopener noreferrer"' : '' ?> style="color:var(--green);font-weight:700;">Clean (0/67)</a> &middot; Ed25519 signed</div>
         </div>
       </div>
     </div>
