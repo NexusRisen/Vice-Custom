@@ -6554,6 +6554,17 @@ class H(BaseHTTPRequestHandler):
                 return self._send(404, {'error': 'bad_slot'})
             return self._send(200, raw=fp.read_bytes(), ctype='application/octet-stream',
                               headers={'Content-Disposition': content_disposition(meta['innerName'])})
+        if path == '/api/transfer/standalone/download':
+            q = parse_qs(url.query)
+            tok = re.sub(r'[^A-Za-z0-9_-]', '', (q.get('token') or [''])[0])
+            out_dir = DATA / 'transfer_out' / tok
+            if not tok or not out_dir.is_dir():
+                return self._send(404, {'error': 'bad_slot'})
+            files = [p for p in out_dir.iterdir() if p.is_file()]
+            if not files:
+                return self._send(404, {'error': 'bad_slot'})
+            return self._send(200, raw=files[0].read_bytes(), ctype='application/octet-stream',
+                              headers={'Content-Disposition': content_disposition(files[0].name)})
         if path == '/api/offline-backups':
             backups = offline_backups()
             query = parse_qs(url.query)
@@ -7744,6 +7755,79 @@ class H(BaseHTTPRequestHandler):
 
                 jid = start_job('patch', _job_transfer)
                 return self._send(200, {'ok': True, 'job': jid, 'slot': slot['file']})
+            if path == '/api/transfer/standalone':
+                import savetransfer
+                body = body if isinstance(body, dict) else {}
+                try:
+                    tgt_name = str(body.get('targetName') or 'sdimg_SAVEDATASARC0000')
+                    tgt_raw = savetransfer.decode_b64_payload(body.get('targetB64', ''))
+                    if not encsave.is_image(tgt_raw):
+                        raise savetransfer.TransferError('bad_target', 'Target save must be an encrypted PS5 image (sdimg_SAVEDATASARCxxxx or sdimg_sce_sdmemory). For retail PS5 Data Transfer, pull a starter save from your PS5 first and click Transfer / Re-Region inside Edit.')
+                    tgt_canon = encsave.canon_image(tgt_name) or 'sdimg_SAVEDATASARC0000'
+                    if body.get('recentId'):
+                        meta, fp = recentsaves.get_entry(DATA, body.get('recentId'))
+                        if meta is None or fp is None or not fp.exists():
+                            raise savetransfer.TransferError('bad_slot', 'Recent save entry no longer exists.')
+                        src_name = meta.get('filename') or fp.name
+                        src_raw = fp.read_bytes()
+                    else:
+                        src_name = str(body.get('sourceName') or 'save')
+                        src_raw = savetransfer.decode_b64_payload(body.get('sourceB64', ''))
+                    src_ext = savetransfer.extract_jsav(src_name, src_raw)
+                    acct_override = (body.get('accountId') or '').strip()
+                    if acct_override:
+                        acct_override = encsave.checked_account(acct_override)
+                except (savetransfer.TransferError, encsave.EncSaveError) as e:
+                    raise Fail(e.code, getattr(e, 'detail', str(e)))
+                if W is None:
+                    raise Fail('not_signed_in', 'An active PS5 worker backend is required to decrypt and re-encrypt PS5 save images.')
+                tok = uuid.uuid4().hex[:16]
+                work = DATA / 'transfer_work' / tok
+                out_dir = DATA / 'transfer_out' / tok
+                work.mkdir(parents=True, exist_ok=True)
+                out_dir.mkdir(parents=True, exist_ok=True)
+                tgt_path = work / tgt_canon
+                tgt_path.write_bytes(tgt_raw)
+                tgt_dec = work / 'tgt_dec'
+                tgt_dec.mkdir(parents=True, exist_ok=True)
+                top = Path(W.decrypt(str(tgt_path), str(tgt_dec), on_status=lambda s: log(f'standalone target decrypt: {s}')))
+                if src_ext['kind'] == 'jsav':
+                    src_jsav = src_ext['jsav']
+                else:
+                    src_enc = work / ('src_' + src_ext['imageName'])
+                    src_enc.write_bytes(src_ext['raw'])
+                    src_dec = work / 'src_dec'
+                    src_dec.mkdir(parents=True, exist_ok=True)
+                    stop_top = Path(W.decrypt(str(src_enc), str(src_dec), on_status=lambda s: log(f'standalone source decrypt: {s}')))
+                    src_jsav = None
+                    for cand in stop_top.rglob('*'):
+                        if cand.is_file() and cand.stat().st_size >= 16 and cand.read_bytes()[:4] == b'JSAV':
+                            src_jsav = cand.read_bytes()
+                            break
+                    if not src_jsav:
+                        raise Fail('bad_jsav', 'No GTA VI JSAV save was found inside the source encrypted PS5 image.')
+                try:
+                    summary = savetransfer.summarize_jsav(src_jsav, source_format=src_ext['sourceFormat'], name=src_name)
+                    sfo_p = top / 'sce_sys' / 'param.sfo'
+                    sfo_bytes = sfo_p.read_bytes() if sfo_p.is_file() else b''
+                    target_acct = acct_override or encsave.account_of(sfo_bytes)
+                    ws_zip, info = encsave.build_workspace(str(top), tgt_canon, src_jsav, target_acct, str(work))
+                    out_file = out_dir / tgt_canon
+                    W.encrypt(ws_zip, target_acct, str(out_file), on_status=lambda s: log(f'standalone encrypt: {s}'))
+                    encsave.check_result(str(out_file), len(tgt_raw))
+                except (savetransfer.TransferError, encsave.EncSaveError) as e:
+                    raise Fail(e.code, getattr(e, 'detail', str(e)))
+                finally:
+                    shutil.rmtree(work, ignore_errors=True)
+                return self._send(200, {
+                    'ok': True,
+                    'token': tok,
+                    'filename': tgt_canon,
+                    'account': info['account'],
+                    'size': out_file.stat().st_size,
+                    'summary': summary,
+                    'downloadUrl': f'/api/transfer/standalone/download?token={tok}',
+                })
             if path == '/api/patch':                   # every edit for one save in one request
                 slot = body['slot']
                 if not isinstance(slot, str) or not slot_by_file(slot):

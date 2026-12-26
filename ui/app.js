@@ -2825,6 +2825,7 @@
         ${st3Ready(['The PS5 is on and shows its home screen.', 'The PS5 and this computer are on the same home network.'])}
         <div class="find st3-go">
           <button class="btn ${found ? '' : 'primary'}" data-act="discover" ${S.searching ? 'disabled aria-busy="true"' : ''}>${ic(S.searching ? 'spinner' : 'search')}${S.searching ? 'Searching…' : 'Find my PS5'}</button>
+          <button class="btn vc-btn-transfer" type="button" data-act="vc-transfer-standalone" data-no-i18n title="Replace or re-region a PS5 save image right from the start screen">⇄ Replace / Re-Region Save</button>
         </div>
         ${S.searching ? st3Time('This takes a few seconds.') : ''}
         ${vcStreamerQuickBar()}
@@ -23407,6 +23408,10 @@
     if (a === 'vc-transfer-open') {
       const sl = slotOf(S.slot);
       if (sl && window.VCSaveTransfer) window.VCSaveTransfer.open({file: sl.file, inner: sl.inner, label: missionName(sl)});
+      return;
+    }
+    if (a === 'vc-transfer-standalone') {
+      window.VCSaveTransfer?.openStandalone();
       return;
     }
     if (a === 'enc-read-sfo') {

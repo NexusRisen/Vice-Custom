@@ -5,6 +5,7 @@
   const fmtSize = b => b >= 1048576 ? (b / 1048576).toFixed(2) + ' MB' : b >= 1024 ? (b / 1024).toFixed(1) + ' KB' : b + ' B';
 
   const ST = {
+    mode: 'slot',      // 'slot' | 'standalone'
     slotFile: '',
     slotLabel: '',
     slotInner: '',
@@ -13,6 +14,11 @@
     selectedRecentId: '',
     uploadName: '',
     uploadB64: '',
+    targetName: '',
+    targetB64: '',
+    accountOverride: '',
+    downloadUrl: '',
+    downloadName: '',
     preview: null,
     error: '',
     busy: false,
@@ -97,7 +103,36 @@
   }
 
   async function applyTransfer() {
-    if (ST.busy || !ST.preview || !ST.slotFile) return;
+    if (ST.busy || !ST.preview) return;
+    if (ST.mode === 'standalone') {
+      if (!ST.targetB64) { ST.error = 'Choose a target encrypted PS5 save (sdimg_*) first.'; render(); return; }
+      ST.busy = true;
+      ST.error = '';
+      ST.doneMsg = '';
+      ST.downloadUrl = '';
+      render();
+      try {
+        const payload = {
+          targetName: ST.targetName,
+          targetB64: ST.targetB64,
+          accountId: ST.accountOverride.trim(),
+          ...(ST.tab === 'recent'
+            ? {recentId: ST.selectedRecentId}
+            : {sourceName: ST.uploadName, sourceB64: ST.uploadB64}),
+        };
+        const res = await apiPost('/api/transfer/standalone', payload);
+        ST.downloadUrl = res.downloadUrl || '';
+        ST.downloadName = res.filename || ST.targetName;
+        ST.doneMsg = `Ready! Replaced & re-signed ${ST.downloadName} for account ${res.account} (${fmtSize(res.size)}).`;
+      } catch (e) {
+        ST.error = e.message || 'Standalone replace failed.';
+      } finally {
+        ST.busy = false;
+        render();
+      }
+      return;
+    }
+    if (!ST.slotFile) return;
     ST.busy = true;
     ST.error = '';
     ST.doneMsg = '';
@@ -128,29 +163,49 @@
 
   function render() {
     const wrap = ensureModal();
-    const canApply = !ST.busy && !!ST.preview && !ST.doneMsg;
+    const isStandalone = ST.mode === 'standalone';
+    const canApply = !ST.busy && !!ST.preview && (!isStandalone || !!ST.targetB64) && (!ST.doneMsg || isStandalone);
     wrap.innerHTML = `
       <div class="vc-tr-card" data-no-i18n>
         <div class="vc-tr-head">
           <div>
-            <span class="vc-tr-kicker">Retail PS5 · Jailbroken PS5 · Xbox · PC</span>
-            <h2>Re-Region &amp; Account Transfer</h2>
+            <span class="vc-tr-kicker">${isStandalone ? 'Splash Screen Quick Replace · PS5 Re-Region & Re-Sign' : 'Retail PS5 · Jailbroken PS5 · Xbox · PC'}</span>
+            <h2>${isStandalone ? 'Replace &amp; Re-Region a Save' : 'Re-Region &amp; Account Transfer'}</h2>
           </div>
           <button type="button" class="vc-tr-close" data-tr-close aria-label="Close">&times;</button>
         </div>
 
-        <div class="vc-tr-target">
-          <div class="vc-tr-target-row">
-            <span class="vc-tr-badge">TARGET SLOT</span>
-            <strong>${esc(ST.slotLabel || ST.slotInner)}</strong>
-            <code>${esc(ST.slotInner)}</code>
+        ${isStandalone ? `
+          <div class="vc-tr-target">
+            <div class="vc-tr-target-row">
+              <span class="vc-tr-badge">STEP 1 · TARGET SAVE</span>
+              <strong>${ST.targetName ? esc(ST.targetName) : 'Pick destination encrypted PS5 save (sdimg_*)'}</strong>
+            </div>
+            <p>Drop a starter/donor encrypted PS5 image (<code>sdimg_SAVEDATASARCxxxx</code> or <code>sdimg_sce_sdmemory</code>) from the destination account &amp; region. Vice Custom preserves its <strong>Account ID, Region Title ID &amp; 96-byte Keystone</strong> automatically. <em>(On a retail PS5 without FTP? Connect your PS5, pull a starter save, and click <b>⇄ Transfer / Re-Region</b> inside Edit instead.)</em></p>
+            <div class="row" style="gap:8px;margin-top:9px;flex-wrap:wrap;align-items:center">
+              <label class="btn small primary" style="cursor:pointer">
+                <input type="file" id="vc-tr-target-file" hidden>
+                ${ST.targetName ? 'Change Target sdimg_*' : 'Choose Target sdimg_*'}
+              </label>
+              <input class="ip" id="vc-tr-acct-ov" type="text" maxlength="16" placeholder="Optional: override 16-hex Account ID" value="${esc(ST.accountOverride)}" style="width:230px;font-size:12px;padding:6px 9px">
+              <button type="button" class="btn small quiet" id="vc-tr-acct-sfo" title="Read 16-hex Account ID from param.sfo">param.sfo</button>
+              <button type="button" class="btn small quiet" id="vc-tr-acct-flip" title="Flip LE/BE byte order">Flip</button>
+            </div>
           </div>
-          <p>Drop in any GTA VI save from another PSN account, region (<code>PPSA01547</code> / <code>PPSA38500</code> / <code>PPSA29660</code>), or platform. Vice Custom automatically keeps <strong>this slot's PSN Account ID, Region Title ID &amp; 96-byte Keystone</strong> intact — zero PSN ID typing and zero corrupted-save errors.</p>
-        </div>
+        ` : `
+          <div class="vc-tr-target">
+            <div class="vc-tr-target-row">
+              <span class="vc-tr-badge">TARGET SLOT</span>
+              <strong>${esc(ST.slotLabel || ST.slotInner)}</strong>
+              <code>${esc(ST.slotInner)}</code>
+            </div>
+            <p>Drop in any GTA VI save from another PSN account, region (<code>PPSA01547</code> / <code>PPSA38500</code> / <code>PPSA29660</code>), or platform. Vice Custom automatically keeps <strong>this slot's PSN Account ID, Region Title ID &amp; 96-byte Keystone</strong> intact — zero PSN ID typing and zero corrupted-save errors.</p>
+          </div>
+        `}
 
         <div class="vc-tr-tabs" role="tablist">
-          <button type="button" class="vc-tr-tab${ST.tab === 'recent' ? ' is-on' : ''}" data-tr-tab="recent">1. Pick from Recent Saves (${ST.recent.length})</button>
-          <button type="button" class="vc-tr-tab${ST.tab === 'upload' ? ' is-on' : ''}" data-tr-tab="upload">2. Upload Any Save File</button>
+          <button type="button" class="vc-tr-tab${ST.tab === 'recent' ? ' is-on' : ''}" data-tr-tab="recent">${isStandalone ? 'Step 2A: ' : '1. '}Source from Recent Saves (${ST.recent.length})</button>
+          <button type="button" class="vc-tr-tab${ST.tab === 'upload' ? ' is-on' : ''}" data-tr-tab="upload">${isStandalone ? 'Step 2B: ' : '2. '}Upload Source Save File</button>
         </div>
 
         <div class="vc-tr-body">
@@ -167,23 +222,23 @@
                     <span>${esc(e.savedAt ? new Date(e.savedAt).toLocaleString() : '')}</span>
                   </div>
                 </button>
-              `).join('') : `<div class="vc-tr-empty">No Recent Saves yet. Pull a save from Account A / Region A first, or switch to <b>Upload Any Save File</b>.</div>`}
+              `).join('') : `<div class="vc-tr-empty">No Recent Saves yet. Pull a save from Account A / Region A first, or switch to <b>Upload Source Save File</b>.</div>`}
             </div>
           ` : `
             <label class="vc-tr-drop" id="vc-tr-drop">
               <input type="file" id="vc-tr-file" hidden>
-              <div class="vc-tr-drop-title">${ST.uploadName ? esc(ST.uploadName) : 'Click to choose or drop any GTA VI save file'}</div>
+              <div class="vc-tr-drop-title">${ST.uploadName ? esc(ST.uploadName) : 'Click to choose or drop any GTA VI source save'}</div>
               <div class="vc-tr-drop-sub">Supports decrypted <code>SARCxxxx</code> / <code>memory.dat</code>, encrypted PS5 <code>sdimg_*</code>, Xbox/PC <code>ASAV</code>, or VIctory / Whiplash <code>.zip</code></div>
             </label>
           `}
 
           ${ST.error ? `<div class="vc-tr-alert is-err">${esc(ST.error)}</div>` : ''}
-          ${ST.doneMsg ? `<div class="vc-tr-alert is-ok">${esc(ST.doneMsg)}</div>` : ''}
+          ${ST.doneMsg ? `<div class="vc-tr-alert is-ok">${esc(ST.doneMsg)}${ST.downloadUrl ? `<div style="margin-top:9px"><a class="btn small primary" href="${esc(ST.downloadUrl)}" download="${esc(ST.downloadName)}">Download ${esc(ST.downloadName)}</a></div>` : ''}</div>` : ''}
 
           ${ST.preview ? `
             <div class="vc-tr-preview">
               <div class="vc-tr-prev-top">
-                <span class="vc-tr-ok-dot">✓ Ready to Transfer</span>
+                <span class="vc-tr-ok-dot">✓ Source Verified</span>
                 <strong>${esc(ST.preview.name)}</strong>
               </div>
               <div class="vc-tr-prev-grid">
@@ -197,11 +252,11 @@
         </div>
 
         <div class="vc-tr-foot">
-          <span class="vc-tr-foot-note">Original target slot is backed up automatically before transplanting.</span>
+          <span class="vc-tr-foot-note">${isStandalone ? 'Keeps target region Keystone &amp; Account ID intact.' : 'Original target slot is backed up automatically before transplanting.'}</span>
           <div class="vc-tr-foot-btns">
-            <button type="button" class="btn small quiet" data-tr-close ${ST.busy ? 'disabled' : ''}>Cancel</button>
+            <button type="button" class="btn small quiet" data-tr-close ${ST.busy ? 'disabled' : ''}>Close</button>
             <button type="button" class="btn small primary" id="vc-tr-apply" ${canApply ? '' : 'disabled'}>
-              ${ST.busy ? 'Working…' : 'Transfer & Re-Region Into Slot'}
+              ${ST.busy ? 'Working…' : (isStandalone ? 'Replace & Re-Sign Save' : 'Transfer & Re-Region Into Slot')}
             </button>
           </div>
         </div>
@@ -221,6 +276,22 @@
       ST.selectedRecentId = b.dataset.trRecent;
       inspectSource();
     }));
+    const tf = wrap.querySelector('#vc-tr-target-file');
+    if (tf) {
+      tf.addEventListener('change', async () => {
+        const f = tf.files?.[0];
+        if (!f) return;
+        ST.targetName = f.name;
+        ST.targetB64 = await fileToB64(f);
+        ST.error = '';
+        ST.doneMsg = '';
+        render();
+      });
+    }
+    const aOv = wrap.querySelector('#vc-tr-acct-ov');
+    if (aOv) aOv.addEventListener('input', () => { ST.accountOverride = aOv.value; });
+    wrap.querySelector('#vc-tr-acct-sfo')?.addEventListener('click', () => readSfoInto(aOv, null));
+    wrap.querySelector('#vc-tr-acct-flip')?.addEventListener('click', () => flipAccountInput(aOv));
     const fi = wrap.querySelector('#vc-tr-file');
     if (fi) {
       fi.addEventListener('change', async () => {
@@ -251,12 +322,34 @@
 
   async function open(slotInfo) {
     if (!slotInfo || !slotInfo.file) return;
+    ST.mode = 'slot';
     ST.slotFile = slotInfo.file;
     ST.slotLabel = slotInfo.label || slotInfo.inner || slotInfo.file;
     ST.slotInner = slotInfo.inner || slotInfo.file;
     ST.selectedRecentId = '';
     ST.uploadName = '';
     ST.uploadB64 = '';
+    ST.downloadUrl = '';
+    ST.preview = null;
+    ST.error = '';
+    ST.doneMsg = '';
+    ST.busy = false;
+    await loadRecentList();
+    ST.tab = ST.recent.length ? 'recent' : 'upload';
+    render();
+  }
+
+  async function openStandalone() {
+    ST.mode = 'standalone';
+    ST.slotFile = '';
+    ST.targetName = '';
+    ST.targetB64 = '';
+    ST.accountOverride = '';
+    ST.selectedRecentId = '';
+    ST.uploadName = '';
+    ST.uploadB64 = '';
+    ST.downloadUrl = '';
+    ST.downloadName = '';
     ST.preview = null;
     ST.error = '';
     ST.doneMsg = '';
@@ -301,5 +394,5 @@
     inputEl.dispatchEvent(new Event('input', {bubbles: true}));
   }
 
-  window.VCSaveTransfer = { open, close, readSfoInto, flipAccountInput };
+  window.VCSaveTransfer = { open, openStandalone, close, readSfoInto, flipAccountInput };
 })();

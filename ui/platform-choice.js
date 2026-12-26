@@ -33,7 +33,14 @@
           <span class="sgpm-note">Through the Xbox app on this PC and your Xbox cloud saves.</span>
         </button>` : ''}
       </div>
-      <div class="vc-streamer-quick" data-no-i18n style="margin-top:18px">
+      <div class="vc-splash-transfer" data-no-i18n>
+        <div class="vc-splash-tr-copy">
+          <strong>⇄ Replace or Re-Region a Save</strong>
+          <span>Swap a save between PSN accounts or regions (<code>PPSA01547</code> / <code>PPSA38500</code> / <code>PPSA29660</code>) right from here — keeps the target's Account ID &amp; 96-byte Keystone intact.</span>
+        </div>
+        <button type="button" class="btn small vc-btn-transfer" data-act="vc-transfer-standalone">Replace / Re-Region Save</button>
+      </div>
+      <div class="vc-streamer-quick" data-no-i18n style="margin-top:14px">
         <label class="toggle small"><input type="checkbox" role="switch" data-vc-streamer-quick ${window.VCStreamer?.isOn() ? 'checked' : ''}><span class="track" aria-hidden="true"></span> <strong>Streamer Mode</strong> <span class="vc-streamer-quick-note">Blur nude characters and hide PSN / Xbox IP addresses and account IDs</span></label>
         <button type="button" class="btn small quiet" data-act="streamer-open">Privacy settings</button>
       </div>
