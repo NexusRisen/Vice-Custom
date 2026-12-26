@@ -753,39 +753,52 @@ $loginOnlineCount = !$authed ? count(vc_worker_online_nodes('ps5', 30)) : 0;
       .login-back{left:20px;top:18px}
     }
 
-    /* ==================== SIDEBAR MISSION CONTROL SHELL ==================== */
+    /* ==================== SIDEBAR STAFF PANEL SHELL ==================== */
     .app{display:grid;grid-template-columns:var(--sb) minmax(0,1fr);min-height:100vh}
     .sidebar{
       position:sticky;top:0;height:100vh;display:flex;flex-direction:column;justify-content:space-between;
-      padding:18px 14px;background:rgba(8,12,24,.9);backdrop-filter:blur(20px);
-      border-right:1px solid var(--line);z-index:20;
+      padding:20px 14px 16px;
+      background:linear-gradient(180deg,rgba(10,15,30,.94),rgba(6,9,18,.96));
+      backdrop-filter:blur(22px);
+      border-right:1px solid var(--line);box-shadow:8px 0 32px rgba(0,0,0,.3);z-index:20;
     }
-    .sb-brand{display:flex;align-items:center;gap:10px;padding:4px 6px 16px;border-bottom:1px solid var(--line);margin-bottom:14px}
-    .sb-brand img{width:34px;height:34px;border-radius:9px;filter:drop-shadow(0 0 12px rgba(255,62,165,.35))}
+    .sb-brand{display:flex;align-items:center;gap:11px;padding:2px 6px 16px;border-bottom:1px solid var(--line);margin-bottom:14px}
+    .sb-brand-ring{
+      width:38px;height:38px;border-radius:11px;padding:2px;flex-shrink:0;
+      background:linear-gradient(135deg,rgba(255,62,165,.7),rgba(34,211,238,.7));
+      box-shadow:0 0 18px rgba(255,62,165,.25);
+    }
+    .sb-brand-ring img{width:100%;height:100%;border-radius:9px;display:block;background:#070b16}
     .sb-title{
-      margin:0;font-size:15.5px;font-weight:900;letter-spacing:-.025em;
+      margin:0;font-size:16px;font-weight:900;letter-spacing:-.025em;
       background:linear-gradient(90deg,#fff 20%,#ffd4ec 65%,#a5f3fc 100%);
       -webkit-background-clip:text;background-clip:text;color:transparent;
     }
-    .sb-sub{font-size:10px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--dim)}
+    .sb-sub{font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);margin-top:1px}
 
     .sb-live{
-      display:flex;align-items:center;gap:8px;padding:8px 11px;border-radius:10px;margin-bottom:16px;
-      background:rgba(52,211,153,.09);border:1px solid rgba(52,211,153,.26);
-      font-size:11px;font-weight:700;color:#6ee7b7;letter-spacing:.03em;
+      display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-radius:11px;margin-bottom:18px;
+      background:linear-gradient(135deg,rgba(52,211,153,.11),rgba(34,211,238,.06));
+      border:1px solid rgba(52,211,153,.26);
+      font-size:11.5px;font-weight:700;color:#6ee7b7;letter-spacing:.02em;
     }
+    .sb-sec{font-size:9.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);padding:0 10px 7px}
     .sb-nav{display:flex;flex-direction:column;gap:4px}
     .nav-btn{
-      display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;
+      position:relative;display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;
       padding:10px 12px;border-radius:11px;border:1px solid transparent;
       background:transparent;color:var(--muted);font:600 13px/1 inherit;cursor:pointer;
-      text-align:left;transition:background .14s,color .14s,border-color .14s;
+      text-align:left;transition:background .15s,color .15s,border-color .15s;
     }
     .nav-btn:hover{background:rgba(255,255,255,.045);color:var(--txt)}
     .nav-btn.is-on{
-      background:linear-gradient(135deg,rgba(255,62,165,.16),rgba(34,211,238,.12));
-      border-color:rgba(255,62,165,.28);color:#fff;
-      box-shadow:inset 0 1px 0 rgba(255,255,255,.08);
+      background:linear-gradient(135deg,rgba(255,62,165,.16),rgba(34,211,238,.11));
+      border-color:rgba(255,255,255,.11);color:#fff;
+      box-shadow:0 6px 18px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.09);
+    }
+    .nav-btn.is-on::before{
+      content:"";position:absolute;left:-14px;top:8px;bottom:8px;width:3px;border-radius:0 4px 4px 0;
+      background:linear-gradient(180deg,var(--pink),var(--cyan));
     }
     .nav-l{display:flex;align-items:center;gap:10px}
     .nav-l svg{width:16px;height:16px;opacity:.85;flex-shrink:0}
@@ -793,35 +806,36 @@ $loginOnlineCount = !$authed ? count(vc_worker_online_nodes('ps5', 30)) : 0;
       font:700 10.5px/1 ui-monospace,Consolas,monospace;padding:3px 7px;border-radius:999px;
       background:rgba(255,255,255,.06);color:var(--muted);
     }
-    .nav-btn.is-on .nav-count{background:rgba(255,255,255,.14);color:#fff}
+    .nav-btn.is-on .nav-count{background:rgba(255,255,255,.15);color:#fff}
     .nav-count.is-ok{background:rgba(52,211,153,.15);color:#6ee7b7}
     .nav-count.is-bad{background:rgba(251,113,133,.18);color:#fda4af}
 
     .sb-foot{padding-top:14px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
     .staff-card{
-      display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;
-      background:rgba(88,101,242,.11);border:1px solid rgba(88,101,242,.28);
+      display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:12px;
+      background:linear-gradient(145deg,rgba(88,101,242,.15),rgba(17,24,45,.75));
+      border:1px solid rgba(88,101,242,.3);
     }
-    .staff-card img{width:30px;height:30px;border-radius:50%;object-fit:cover;flex-shrink:0;border:1px solid rgba(255,255,255,.18)}
+    .staff-card img{width:32px;height:32px;border-radius:50%;object-fit:cover;flex-shrink:0;border:1.5px solid rgba(255,255,255,.22)}
     .staff-name{font-size:12.5px;font-weight:700;color:#eef2ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .staff-role{font-size:10px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#6ee7b7}
     .sb-foot-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px}
     .sb-mini-btn{
       display:inline-flex;align-items:center;justify-content:center;gap:5px;width:100%;
-      padding:7px 8px;border-radius:9px;border:1px solid var(--line);
+      padding:8px 8px;border-radius:9px;border:1px solid var(--line);
       background:rgba(255,255,255,.04);color:var(--muted);font:600 11.5px/1 inherit;
       text-decoration:none;cursor:pointer;transition:.14s;
     }
     .sb-mini-btn:hover{color:#fff;border-color:var(--line2);background:rgba(255,255,255,.09)}
 
     /* Main Content Stage */
-    .main{min-width:0;padding:24px clamp(16px,2.5vw,32px) 48px}
+    .main{min-width:0;padding:24px clamp(18px,2.8vw,36px) 52px;max-width:1440px}
     .page-head{
       display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;
-      margin-bottom:20px;
+      margin-bottom:22px;padding-bottom:16px;border-bottom:1px solid rgba(255,255,255,.06);
     }
-    .page-head h1{margin:0;font-size:22px;font-weight:800;letter-spacing:-.03em}
-    .page-head p{margin:3px 0 0;font-size:12.5px;color:var(--muted)}
+    .page-head h1{margin:0;font-size:24px;font-weight:800;letter-spacing:-.035em}
+    .page-head p{margin:4px 0 0;font-size:13px;color:var(--muted)}
     .view{display:none}
     .view.is-on{display:block}
 
@@ -860,31 +874,66 @@ $loginOnlineCount = !$authed ? count(vc_worker_online_nodes('ps5', 30)) : 0;
 
     /* Glass Cards & KPI Strip */
     .card{
-      background:var(--panel);backdrop-filter:blur(16px);border:1px solid var(--line);
+      background:linear-gradient(180deg,rgba(15,22,40,.84),rgba(10,15,29,.84));
+      backdrop-filter:blur(18px);border:1px solid var(--line);
       border-radius:16px;padding:18px 20px;
-      box-shadow:0 12px 32px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.04);
+      box-shadow:0 14px 36px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.05);
     }
-    .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+    .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:16px}
     @media (max-width:1100px){.grid4{grid-template-columns:repeat(2,1fr)}}
     @media (max-width:560px){.grid4{grid-template-columns:1fr}}
-    .kpi{position:relative;overflow:hidden;padding:16px 18px 15px}
+    .kpi{position:relative;overflow:hidden;padding:17px 18px 16px;transition:transform .16s,border-color .16s}
+    .kpi:hover{transform:translateY(-2px);border-color:var(--line2)}
     .kpi::before{content:"";position:absolute;inset:0 0 auto 0;height:2px;background:var(--accent)}
     .kpi.k-ok{--accent:linear-gradient(90deg,#10b981,#22d3ee)}
     .kpi.k-pink{--accent:linear-gradient(90deg,#ec4899,#a855f7)}
     .kpi.k-cyan{--accent:linear-gradient(90deg,#06b6d4,#818cf8)}
     .kpi.k-amber{--accent:linear-gradient(90deg,#f59e0b,#ff3ea5)}
     .kpi-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
-    .k{font-size:10.5px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);font-weight:700}
-    .v{font-size:30px;font-weight:800;margin:7px 0 6px;letter-spacing:-.035em;line-height:1.05;font-variant-numeric:tabular-nums}
+    .kpi-ico{
+      width:28px;height:28px;border-radius:8px;display:grid;place-items:center;flex-shrink:0;
+      background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--muted);
+    }
+    .kpi.k-ok .kpi-ico{background:rgba(52,211,153,.12);border-color:rgba(52,211,153,.28);color:#6ee7b7}
+    .kpi.k-pink .kpi-ico{background:rgba(255,62,165,.12);border-color:rgba(255,62,165,.28);color:#f9a8d4}
+    .kpi.k-cyan .kpi-ico{background:rgba(34,211,238,.12);border-color:rgba(34,211,238,.28);color:#67e8f9}
+    .kpi.k-amber .kpi-ico{background:rgba(251,191,36,.12);border-color:rgba(251,191,36,.28);color:#fde68a}
+    .k{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700}
+    .v{font-size:31px;font-weight:800;margin:8px 0 6px;letter-spacing:-.04em;line-height:1.02;font-variant-numeric:tabular-nums}
     .v.is-ok{color:var(--ok)}.v.is-cyan{color:var(--cyan)}.v.is-pink{color:#ff7ac6}
     .m{font-size:12px;color:var(--muted)}
-    .kpi-bar{height:4px;border-radius:999px;background:rgba(255,255,255,.06);overflow:hidden;margin-top:10px}
+    .kpi-bar{height:4px;border-radius:999px;background:rgba(255,255,255,.06);overflow:hidden;margin-top:11px}
     .kpi-bar > i{display:block;height:100%;border-radius:999px;background:var(--accent);transition:width .4s ease}
-    .mini-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+    .mini-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
     .mchip{font:700 11px/1 ui-monospace,Consolas,monospace;padding:3px 7px;border-radius:6px;background:rgba(255,255,255,.05);border:1px solid var(--line)}
     .mchip.c-d{color:#67e8f9;border-color:rgba(34,211,238,.25);background:rgba(34,211,238,.08)}
     .mchip.c-e{color:#f9a8d4;border-color:rgba(255,62,165,.25);background:rgba(255,62,165,.08)}
     .mchip.c-r{color:#fde68a;border-color:rgba(251,191,36,.25);background:rgba(251,191,36,.08)}
+
+    /* Live 24-Job Pulse Sparkbar */
+    .spark-card{margin-bottom:16px;padding:14px 18px}
+    .spark-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+    .spark-title{font-size:12px;font-weight:700;color:var(--muted);display:flex;align-items:center;gap:8px}
+    .spark-legend{display:flex;gap:10px;flex-wrap:wrap;font-size:11px;color:var(--dim);font-weight:600}
+    .spark-legend span{display:inline-flex;align-items:center;gap:5px}
+    .spark-legend i{width:7px;height:7px;border-radius:2px;display:inline-block}
+    .spark-bars{
+      display:grid;grid-template-columns:repeat(24,1fr);gap:5px;align-items:end;height:44px;
+      padding:4px 2px 0;
+    }
+    .sp-bar{
+      height:100%;display:flex;align-items:flex-end;cursor:default;
+    }
+    .sp-fill{
+      width:100%;min-height:5px;border-radius:4px 4px 2px 2px;transition:height .25s ease,filter .15s;
+      background:rgba(255,255,255,.07);
+    }
+    .sp-bar:hover .sp-fill{filter:brightness(1.25)}
+    .sp-fill.c-enc{background:linear-gradient(180deg,#ff4db0,#a855f7)}
+    .sp-fill.c-dec{background:linear-gradient(180deg,#22d3ee,#3b82f6)}
+    .sp-fill.c-res{background:linear-gradient(180deg,#fbbf24,#f97316)}
+    .sp-fill.c-key{background:linear-gradient(180deg,#a78bfa,#6366f1)}
+    .sp-fill.c-err{background:linear-gradient(180deg,#fb7185,#e11d48)}
 
     /* Fixed-height In-Flight Strip */
     .inflight-bar{
@@ -1003,13 +1052,14 @@ $loginOnlineCount = !$authed ? count(vc_worker_online_nodes('ps5', 30)) : 0;
     <aside class="sidebar">
       <div>
         <div class="sb-brand">
-          <img src="/assets/art/icon.svg" alt="Vice Custom logo">
+          <div class="sb-brand-ring"><img src="/assets/art/icon.svg" alt="Vice Custom logo"></div>
           <div>
             <h2 class="sb-title">Vice Custom</h2>
             <div class="sb-sub">Staff Panel</div>
           </div>
         </div>
-        <div class="sb-live" id="live-pill"><span class="dot ok pulse"></span><span>Live</span></div>
+        <div class="sb-live" id="live-pill"><span style="display:inline-flex;align-items:center;gap:7px"><span class="dot ok pulse"></span><span>Live</span></span></div>
+        <div class="sb-sec">Dashboard</div>
         <nav class="sb-nav" id="sb-nav">
           <button type="button" class="nav-btn is-on" data-tab="overview">
             <span class="nav-l"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Overview</span>
@@ -1061,6 +1111,19 @@ $loginOnlineCount = !$authed ? count(vc_worker_online_nodes('ps5', 30)) : 0;
         </div>
 
         <div class="grid4" id="kpis"></div>
+
+        <div class="card spark-card">
+          <div class="spark-top">
+            <div class="spark-title">Recent Job Speed <span class="mono" style="color:var(--dim);font-weight:500" id="spark-avg">—</span></div>
+            <div class="spark-legend">
+              <span><i style="background:#ff4db0"></i>Encrypt</span>
+              <span><i style="background:#22d3ee"></i>Decrypt</span>
+              <span><i style="background:#a78bfa"></i>Keys</span>
+              <span><i style="background:#fb7185"></i>Error</span>
+            </div>
+          </div>
+          <div class="spark-bars" id="spark-bars"></div>
+        </div>
 
         <div class="inflight-bar" id="vc-inflight">
           <div class="inf-list" id="vc-inflight-list">All quiet — waiting for the next save.</div>
@@ -1310,13 +1373,13 @@ $loginOnlineCount = !$authed ? count(vc_worker_online_nodes('ps5', 30)) : 0;
         lastKpiSig = kpiSig;
         document.getElementById('kpis').innerHTML = `
           <div class="card kpi k-ok">
-            <div class="kpi-head"><span class="k">Success Rate</span><span class="badge ${errSum===0?'b-ok':'b-warn'}">${errSum===0?'Good':'Check'}</span></div>
+            <div class="kpi-head"><span class="k">Success Rate</span><span class="kpi-ico"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span></div>
             <div class="v ${errSum===0?'is-ok':'is-cyan'}">${esc(ratePct)}</div>
             <div class="m">${okSum.toLocaleString()} ok · ${errSum} failed</div>
             <div class="kpi-bar"><i style="width:${rateNum.toFixed(1)}%"></i></div>
           </div>
           <div class="card kpi k-pink">
-            <div class="kpi-head"><span class="k">Saves</span><span class="badge b-enc">PS5</span></div>
+            <div class="kpi-head"><span class="k">Saves</span><span class="kpi-ico"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/></svg></span></div>
             <div class="v is-ok">${saveTotal.toLocaleString()}</div>
             <div class="mini-chips">
               <span class="mchip c-d">D:${c.decrypt_ok||0}</span>
@@ -1325,12 +1388,12 @@ $loginOnlineCount = !$authed ? count(vc_worker_online_nodes('ps5', 30)) : 0;
             </div>
           </div>
           <div class="card kpi k-cyan">
-            <div class="kpi-head"><span class="k">Transfer Keys</span><span class="badge b-key">Pairing</span></div>
+            <div class="kpi-head"><span class="k">Transfer Keys</span><span class="kpi-ico"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m21 2-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0 3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg></span></div>
             <div class="v is-cyan">${(c.keys_ok||0).toLocaleString()}</div>
             <div class="m">${activeKeys} running · ${c.keys_err || 0} failed</div>
           </div>
           <div class="card kpi k-amber">
-            <div class="kpi-head"><span class="k">Queue</span><span class="badge ${qCount>0?'b-live':'b-ok'}">${qCount>0?'Busy':'Ready'}</span></div>
+            <div class="kpi-head"><span class="k">Queue</span><span class="kpi-ico"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg></span></div>
             <div class="v is-pink">${qCount} <span style="font-size:15px;font-weight:700;color:var(--muted)">/ ${capTotal}</span></div>
             <div class="m">${qCount ? 'Running on PS5 hosts' : 'Ready for saves'}</div>
             <div class="kpi-bar"><i style="width:${qPct}%"></i></div>
@@ -1433,6 +1496,29 @@ $loginOnlineCount = !$authed ? count(vc_worker_online_nodes('ps5', 30)) : 0;
           ovRec.innerHTML = slice.length ? slice.map((j, idx) =>
             `<tr class="${isNew && idx === 0 ? 'is-new' : ''}"><td>${esc(fmtTime(j.ts))}</td><td>${opBadge(j.op)}</td><td>${j.ok ? statusBadge('ok') : `<span class="badge b-bad">${esc(j.status)}</span>`}</td><td class="mono">${esc(fmtMs(j.ms))}</td><td class="mono">${esc(fmtSize(j.bytes))}</td><td class="mono">${esc(j.ver || '—')}</td></tr>`
           ).join('') : `<tr><td colspan="6" class="m">No relay activity yet.</td></tr>`;
+        }
+
+        // 24-job live speed sparkbar
+        const spEl = document.getElementById('spark-bars');
+        const spAvg = document.getElementById('spark-avg');
+        if (spEl) {
+          const last24 = vjAll.slice(0, 24).reverse();
+          const maxMs = Math.max(1000, ...last24.map(j => Number(j.ms || 0)));
+          const pads = Array(Math.max(0, 24 - last24.length)).fill(null);
+          const bars = [...pads, ...last24];
+          spEl.innerHTML = bars.map(j => {
+            if (!j) return `<div class="sp-bar"><div class="sp-fill" style="height:12%"></div></div>`;
+            const pct = Math.max(16, Math.min(100, Math.round((Number(j.ms || 0) / maxMs) * 100)));
+            const op = String(j.op || '').toLowerCase();
+            const cls = !j.ok ? 'c-err' : op === 'encrypt' ? 'c-enc' : op === 'decrypt' ? 'c-dec' : op === 'resign' ? 'c-res' : 'c-key';
+            const tip = `${op.toUpperCase()} · ${fmtMs(j.ms)} · ${fmtSize(j.bytes)} · ${fmtTime(j.ts)}`;
+            return `<div class="sp-bar" title="${esc(tip)}"><div class="sp-fill ${cls}" style="height:${pct}%"></div></div>`;
+          }).join('');
+          if (spAvg) {
+            const savesOnly = last24.filter(j => j.op !== 'keys' && j.ok && j.ms > 0);
+            const avgSave = savesOnly.length ? savesOnly.reduce((a, b) => a + Number(b.ms || 0), 0) / savesOnly.length : 0;
+            spAvg.textContent = avgSave ? `avg save ${fmtMs(avgSave)}` : (last24.length ? `${last24.length} recent` : '—');
+          }
         }
       }
       renderWebhookBar();
