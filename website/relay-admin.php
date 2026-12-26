@@ -523,6 +523,15 @@ function vc_admin_fast_snapshot(): array
         $vcJobs = array_slice($vcJobs, 0, 60);
     }
 
+    $activeVcJobs = array_values(array_filter($vcJobs, static function (array $j) use ($nowTs): bool {
+        $st = strtolower((string)($j['status'] ?? ''));
+        if (!in_array($st, ['queued', 'claimed', 'running'], true)) {
+            return false;
+        }
+        $upd = (int)($j['updated_at'] ?: $j['created_at']);
+        return ($upd <= 0 || ($nowTs - $upd) <= 300);
+    }));
+
     $ps5Nodes = vc_worker_online_nodes('ps5', 30);
     return [
         'server_now' => microtime(true),
@@ -534,9 +543,9 @@ function vc_admin_fast_snapshot(): array
             'ps4_online' => ($ps4Ts > 0 && ($nowTs - $ps4Ts) <= 90),
             'ps5_age' => $ps5Ts > 0 ? max(0, $nowTs - $ps5Ts) : null,
             'ps4_age' => $ps4Ts > 0 ? max(0, $nowTs - $ps4Ts) : null,
-            'queued' => count($vcJobs),
+            'queued' => count($activeVcJobs),
             'open_mode' => (count(vc_worker_configured_keys()) === 0),
-            'jobs' => $vcJobs,
+            'jobs' => $activeVcJobs,
         ],
         'relay' => [
             'enabled' => $live['enabled'],
