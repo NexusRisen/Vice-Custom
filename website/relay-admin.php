@@ -643,205 +643,178 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
-  <title>Vice Custom · Relay Mission Control</title>
+  <link rel="icon" href="/assets/art/icon.svg" type="image/svg+xml">
+  <title>Vice Custom · Admin Mission Control</title>
   <style>
     :root{
-      --bg:#05070e;--bg2:#0a0f1d;--panel:rgba(13,19,35,.82);--panel2:rgba(20,29,52,.88);
-      --line:rgba(255,255,255,.075);--line2:rgba(255,255,255,.15);
-      --txt:#f4f7ff;--muted:#8a9ec2;--dim:#5a6e94;
+      --bg:#05070e;--bg2:#0a0f1d;--panel:rgba(12,18,34,.82);--panel2:rgba(19,28,50,.9);
+      --line:rgba(255,255,255,.075);--line2:rgba(255,255,255,.16);
+      --txt:#f4f7ff;--muted:#8a9ec2;--dim:#5b6f94;
       --pink:#ff3ea5;--coral:#ff6b6b;--cyan:#22d3ee;--violet:#a78bfa;
       --ok:#34d399;--warn:#fbbf24;--bad:#fb7185;
+      --sb:244px;
     }
     *{box-sizing:border-box}
     html{scrollbar-color:rgba(148,163,184,.28) transparent;scrollbar-width:thin}
     ::-webkit-scrollbar{width:7px;height:7px}
     ::-webkit-scrollbar-track{background:transparent}
-    ::-webkit-scrollbar-thumb{background:rgba(148,163,184,.24);border-radius:999px}
-    ::-webkit-scrollbar-thumb:hover{background:rgba(148,163,184,.42)}
+    ::-webkit-scrollbar-thumb{background:rgba(148,163,184,.22);border-radius:999px}
+    ::-webkit-scrollbar-thumb:hover{background:rgba(148,163,184,.4)}
     body{
       margin:0;min-height:100vh;color:var(--txt);
       font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-serif;
       background:
-        radial-gradient(ellipse 52% 36% at 8% -6%,rgba(255,62,165,.18),transparent 65%),
-        radial-gradient(ellipse 48% 34% at 92% -4%,rgba(34,211,238,.16),transparent 65%),
-        radial-gradient(ellipse 55% 42% at 50% 108%,rgba(139,92,246,.14),transparent 62%),
+        radial-gradient(ellipse 48% 36% at 15% -6%,rgba(255,62,165,.15),transparent 65%),
+        radial-gradient(ellipse 46% 34% at 92% -4%,rgba(34,211,238,.14),transparent 65%),
+        radial-gradient(ellipse 52% 40% at 55% 110%,rgba(139,92,246,.12),transparent 60%),
         var(--bg);
       -webkit-font-smoothing:antialiased;
     }
-    .wrap{max-width:1320px;margin:0 auto;padding:18px 20px 52px}
 
-    /* Top Command Bar */
-    .top{
-      display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
-      margin-bottom:18px;padding:11px 16px;border-radius:16px;
-      background:linear-gradient(180deg,rgba(19,27,49,.88),rgba(12,18,34,.84));
-      backdrop-filter:blur(18px);
-      border:1px solid var(--line);box-shadow:0 16px 40px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.05);
+    /* ==================== CINEMATIC GTA VI ADMIN LOGIN ==================== */
+    .login-stage{
+      position:relative;min-height:100vh;width:100%;display:flex;align-items:center;
+      padding:32px clamp(20px,7vw,96px);overflow:hidden;
+      background:#05070e url('/assets/art/admin-login-bg.jpg?v=1') center right / cover no-repeat;
     }
-    .brand{display:flex;align-items:center;gap:11px;flex-wrap:wrap}
-    .logo-mark{
-      width:36px;height:36px;border-radius:11px;display:grid;place-items:center;flex-shrink:0;
-      font:800 13px/1 inherit;letter-spacing:-.03em;color:#fff;
-      background:linear-gradient(135deg,var(--pink),#9333ea 55%,var(--cyan));
-      box-shadow:0 0 22px rgba(255,62,165,.38),inset 0 1px 0 rgba(255,255,255,.28);
+    .login-stage::before{
+      content:"";position:absolute;inset:0;pointer-events:none;
+      background:
+        linear-gradient(102deg,rgba(5,7,14,.92) 0%,rgba(5,7,14,.74) 38%,rgba(5,7,14,.28) 70%,rgba(5,7,14,.14) 100%),
+        radial-gradient(circle at 18% 22%,rgba(255,62,165,.16),transparent 48%),
+        radial-gradient(circle at 24% 84%,rgba(34,211,238,.12),transparent 46%);
     }
-    .brand-txt{display:flex;flex-direction:column;gap:1px}
-    .brand h1{
-      margin:0;font-size:17px;font-weight:800;letter-spacing:-.025em;
-      background:linear-gradient(90deg,#fff 20%,#ffd4ec 62%,#a5f3fc 100%);
+    .login-card{
+      position:relative;z-index:2;width:100%;max-width:420px;
+      padding:34px 32px 28px;border-radius:22px;
+      background:linear-gradient(165deg,rgba(13,19,36,.84),rgba(7,11,22,.88));
+      backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);
+      border:1px solid rgba(255,255,255,.13);
+      box-shadow:0 32px 80px rgba(0,0,0,.68),inset 0 1px 0 rgba(255,255,255,.1);
+    }
+    .login-card::before{
+      content:"";position:absolute;inset:0 0 auto 0;height:3px;border-radius:22px 22px 0 0;
+      background:linear-gradient(90deg,var(--pink),var(--violet),var(--cyan));
+    }
+    .login-logo-row{display:flex;align-items:center;gap:14px;margin-bottom:20px}
+    .login-logo-row img{width:50px;height:50px;border-radius:13px;filter:drop-shadow(0 0 18px rgba(255,62,165,.42))}
+    .login-brand-name{
+      margin:0;font-size:23px;font-weight:900;letter-spacing:-.03em;line-height:1.1;
+      background:linear-gradient(90deg,#fff 15%,#ffd2ec 60%,#a5f3fc 100%);
       -webkit-background-clip:text;background-clip:text;color:transparent;
     }
-    .brand-sub{font-size:10.5px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;font-weight:700}
-
-    .pill{
-      display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;
-      font-size:11.5px;font-weight:700;letter-spacing:.02em;background:rgba(255,255,255,.045);
-      border:1px solid var(--line);text-decoration:none;color:var(--txt);transition:.15s;
+    .login-kicker{font-size:10.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#a5f3fc;margin-top:3px}
+    .login-desc{margin:0 0 22px;color:#b8c7e3;font-size:13.5px;line-height:1.6}
+    .login-badge-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:22px}
+    .login-chip{
+      display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;
+      font-size:11px;font-weight:700;background:rgba(255,255,255,.05);
+      border:1px solid rgba(255,255,255,.1);color:#cbd5f5;
     }
-    .pill-live{background:rgba(52,211,153,.11);border-color:rgba(52,211,153,.32);color:#6ee7b7;box-shadow:0 0 18px rgba(52,211,153,.14)}
-    .pill-dl{background:rgba(34,211,238,.09);border-color:rgba(34,211,238,.28);color:#a5f3fc}
-    .pill-dl:hover{background:rgba(34,211,238,.18);border-color:rgba(34,211,238,.55);color:#fff;transform:translateY(-1px)}
+    .login-err{
+      color:#fecdd3;font-size:13px;margin-bottom:16px;padding:10px 13px;border-radius:11px;
+      background:rgba(244,63,94,.14);border:1px solid rgba(244,63,94,.35);line-height:1.45;
+    }
+    .btn-discord{
+      display:flex;align-items:center;justify-content:center;gap:11px;width:100%;
+      padding:13px 18px;border-radius:12px;background:#5865F2;color:#fff;
+      font-weight:800;font-size:14.5px;letter-spacing:-.01em;text-decoration:none;
+      border:1px solid rgba(255,255,255,.18);
+      box-shadow:0 14px 30px -10px rgba(88,101,242,.8);
+      transition:background .15s,transform .12s,box-shadow .15s;
+    }
+    .btn-discord:hover{background:#4752C4;transform:translateY(-1px);box-shadow:0 18px 34px -10px rgba(88,101,242,.95)}
+    .login-foot{
+      margin-top:16px;padding-top:14px;border-top:1px solid rgba(255,255,255,.08);
+      display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:var(--muted);
+    }
+    .login-foot a{color:#a5f3fc;text-decoration:none;font-weight:600}
+    .login-foot a:hover{text-decoration:underline}
+    @media (max-width:760px){
+      .login-stage{justify-content:center;background-position:70% center}
+      .login-stage::before{background:linear-gradient(180deg,rgba(5,7,14,.55) 0%,rgba(5,7,14,.86) 55%,rgba(5,7,14,.95) 100%)}
+    }
+
+    /* ==================== SIDEBAR MISSION CONTROL SHELL ==================== */
+    .app{display:grid;grid-template-columns:var(--sb) minmax(0,1fr);min-height:100vh}
+    .sidebar{
+      position:sticky;top:0;height:100vh;display:flex;flex-direction:column;justify-content:space-between;
+      padding:18px 14px;background:rgba(8,12,24,.9);backdrop-filter:blur(20px);
+      border-right:1px solid var(--line);z-index:20;
+    }
+    .sb-brand{display:flex;align-items:center;gap:10px;padding:4px 6px 16px;border-bottom:1px solid var(--line);margin-bottom:14px}
+    .sb-brand img{width:34px;height:34px;border-radius:9px;filter:drop-shadow(0 0 12px rgba(255,62,165,.35))}
+    .sb-title{
+      margin:0;font-size:15.5px;font-weight:900;letter-spacing:-.025em;
+      background:linear-gradient(90deg,#fff 20%,#ffd4ec 65%,#a5f3fc 100%);
+      -webkit-background-clip:text;background-clip:text;color:transparent;
+    }
+    .sb-sub{font-size:10px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--dim)}
+
+    .sb-live{
+      display:flex;align-items:center;gap:8px;padding:8px 11px;border-radius:10px;margin-bottom:16px;
+      background:rgba(52,211,153,.09);border:1px solid rgba(52,211,153,.26);
+      font-size:11px;font-weight:700;color:#6ee7b7;letter-spacing:.03em;
+    }
+    .sb-nav{display:flex;flex-direction:column;gap:4px}
+    .nav-btn{
+      display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;
+      padding:10px 12px;border-radius:11px;border:1px solid transparent;
+      background:transparent;color:var(--muted);font:600 13px/1 inherit;cursor:pointer;
+      text-align:left;transition:background .14s,color .14s,border-color .14s;
+    }
+    .nav-btn:hover{background:rgba(255,255,255,.045);color:var(--txt)}
+    .nav-btn.is-on{
+      background:linear-gradient(135deg,rgba(255,62,165,.16),rgba(34,211,238,.12));
+      border-color:rgba(255,62,165,.28);color:#fff;
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.08);
+    }
+    .nav-l{display:flex;align-items:center;gap:10px}
+    .nav-l svg{width:16px;height:16px;opacity:.85;flex-shrink:0}
+    .nav-count{
+      font:700 10.5px/1 ui-monospace,Consolas,monospace;padding:3px 7px;border-radius:999px;
+      background:rgba(255,255,255,.06);color:var(--muted);
+    }
+    .nav-btn.is-on .nav-count{background:rgba(255,255,255,.14);color:#fff}
+    .nav-count.is-ok{background:rgba(52,211,153,.15);color:#6ee7b7}
+    .nav-count.is-bad{background:rgba(251,113,133,.18);color:#fda4af}
+
+    .sb-foot{padding-top:14px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
+    .staff-card{
+      display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;
+      background:rgba(88,101,242,.11);border:1px solid rgba(88,101,242,.28);
+    }
+    .staff-card img{width:30px;height:30px;border-radius:50%;object-fit:cover;flex-shrink:0;border:1px solid rgba(255,255,255,.18)}
+    .staff-name{font-size:12.5px;font-weight:700;color:#eef2ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .staff-role{font-size:10px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#6ee7b7}
+    .sb-foot-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+    .sb-mini-btn{
+      display:inline-flex;align-items:center;justify-content:center;gap:5px;width:100%;
+      padding:7px 8px;border-radius:9px;border:1px solid var(--line);
+      background:rgba(255,255,255,.04);color:var(--muted);font:600 11.5px/1 inherit;
+      text-decoration:none;cursor:pointer;transition:.14s;
+    }
+    .sb-mini-btn:hover{color:#fff;border-color:var(--line2);background:rgba(255,255,255,.09)}
+
+    /* Main Content Stage */
+    .main{min-width:0;padding:24px clamp(16px,2.5vw,32px) 48px}
+    .page-head{
+      display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;
+      margin-bottom:20px;
+    }
+    .page-head h1{margin:0;font-size:22px;font-weight:800;letter-spacing:-.03em}
+    .page-head p{margin:3px 0 0;font-size:12.5px;color:var(--muted)}
+    .view{display:none}
+    .view.is-on{display:block}
+
+    /* Dots & Badges */
     .dot{width:8px;height:8px;border-radius:50%;background:var(--dim);flex-shrink:0}
     .dot.ok{background:var(--ok);box-shadow:0 0 10px var(--ok)}
     .dot.warn{background:var(--warn);box-shadow:0 0 10px var(--warn)}
     .dot.bad{background:var(--bad);box-shadow:0 0 10px var(--bad)}
-    .dot.pulse{animation:vcPulse 1.4s ease-in-out infinite}
+    .dot.pulse{animation:vcPulse 1.5s ease-in-out infinite}
     @keyframes vcPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.38;transform:scale(.82)}}
-    @keyframes vcRowFlash{0%{background:rgba(34,211,238,.22)}100%{background:transparent}}
-    @keyframes vcShimmer{0%{background-position:-200% 0}100%{background-position:200% 0}}
-
-    .actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-    button,.btn{
-      appearance:none;border:1px solid var(--line);background:rgba(255,255,255,.045);color:var(--txt);
-      padding:7px 12px;border-radius:10px;font:600 12px/1 inherit;cursor:pointer;transition:.15s;
-    }
-    button:hover{border-color:var(--line2);background:rgba(255,255,255,.1)}
-    .btn-ghost{background:transparent;border-color:var(--line);color:var(--muted)}
-    .btn-ghost:hover{color:var(--txt);background:rgba(255,255,255,.06)}
-    .btn-primary{background:linear-gradient(135deg,var(--pink),var(--coral));border:0;color:#fff;box-shadow:0 8px 20px rgba(255,62,165,.3)}
-    .btn-primary:hover{filter:brightness(1.08);transform:translateY(-1px)}
-
-    /* 4-Column KPI Hero Strip */
-    .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
-    @media (max-width:960px){.grid{grid-template-columns:repeat(2,1fr)}}
-    @media (max-width:520px){.grid{grid-template-columns:1fr}}
-    .card{
-      background:var(--panel);backdrop-filter:blur(16px);border:1px solid var(--line);
-      border-radius:16px;padding:16px 18px;
-      box-shadow:0 12px 30px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.04);
-      transition:border-color .18s,transform .18s;
-    }
-    .card:hover{border-color:var(--line2)}
-    .kpi{position:relative;overflow:hidden;padding:16px 18px 15px}
-    .kpi::before{content:"";position:absolute;inset:0 0 auto 0;height:2px;background:var(--accent,linear-gradient(90deg,var(--pink),var(--cyan)));opacity:.85}
-    .kpi.k-ok{--accent:linear-gradient(90deg,#10b981,#22d3ee)}
-    .kpi.k-cyan{--accent:linear-gradient(90deg,#06b6d4,#818cf8)}
-    .kpi.k-pink{--accent:linear-gradient(90deg,#ec4899,#a855f7)}
-    .kpi.k-amber{--accent:linear-gradient(90deg,#f59e0b,#ff3ea5)}
-    .kpi-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
-    .k{font-size:10.5px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);font-weight:700}
-    .v{font-size:30px;font-weight:800;margin:6px 0 6px;letter-spacing:-.035em;line-height:1.05;font-variant-numeric:tabular-nums}
-    .v.is-ok{color:var(--ok)}.v.is-warn{color:var(--warn)}.v.is-cyan{color:var(--cyan)}.v.is-pink{color:#ff7ac6}
-    .m{font-size:12px;color:var(--muted)}
-    .kpi-bar{height:4px;border-radius:999px;background:rgba(255,255,255,.06);overflow:hidden;margin-top:10px}
-    .kpi-bar > i{display:block;height:100%;border-radius:999px;background:var(--accent);transition:width .4s ease}
-    .mini-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:2px}
-    .mchip{font:700 11px/1 ui-monospace,Consolas,monospace;padding:3px 7px;border-radius:6px;background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--muted)}
-    .mchip.c-d{color:#67e8f9;border-color:rgba(34,211,238,.25);background:rgba(34,211,238,.08)}
-    .mchip.c-e{color:#f9a8d4;border-color:rgba(255,62,165,.25);background:rgba(255,62,165,.08)}
-    .mchip.c-r{color:#fde68a;border-color:rgba(251,191,36,.25);background:rgba(251,191,36,.08)}
-
-    /* PS5 Fleet Section */
-    .node-card{
-      position:relative;overflow:hidden;background:var(--panel);backdrop-filter:blur(16px);
-      border:1px solid var(--line);border-radius:16px;padding:18px 20px;margin-bottom:16px;
-      box-shadow:0 14px 36px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.04);
-      transition:border-color .2s;
-    }
-    .node-card::before{content:"";position:absolute;inset:0 0 auto 0;height:2px;background:linear-gradient(90deg,var(--pink),var(--violet),var(--cyan));opacity:.8}
-    .node-card.is-online{border-color:rgba(52,211,153,.24)}
-    .node-card.is-online::before{background:linear-gradient(90deg,var(--ok),var(--cyan));opacity:1}
-    .node-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px}
-    .node-title{display:flex;align-items:center;gap:9px;font-size:15.5px;font-weight:800;letter-spacing:-.015em}
-    .node-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-    .node-sub{font-size:12.5px;color:var(--muted);margin-bottom:12px}
-    .hb-track{height:3px;border-radius:999px;background:rgba(255,255,255,.06);overflow:hidden;margin-bottom:14px}
-    .hb-fill{height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,var(--ok),var(--cyan));transition:width .4s ease}
-    .hb-fill.is-off{background:rgba(251,191,36,.45)}
-
-    .cmd-bar{
-      display:none;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;
-      background:rgba(5,8,16,.85);border:1px solid var(--line);border-radius:10px;padding:8px 12px;
-    }
-    .cmd-bar.is-open{display:flex}
-    .cmd-bar code{font:12px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;color:#a5f3fc;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-    .cmd-copy{padding:5px 10px;font-size:11px;border-radius:7px;flex-shrink:0}
-
-    /* Live Fleet Node Cards Grid (scales cleanly from 1 to 100+ workers) */
-    .fleet-scroll{max-height:310px;overflow-y:auto;padding-right:4px}
-    .fleet-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(275px,1fr));gap:11px}
-    .fleet-grid.is-compact{grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:8px}
-    .fleet-grid.is-compact .fleet-node{padding:9px 12px}
-    .fleet-grid.is-compact .fn-head{margin-bottom:5px}
-    .fleet-grid.is-compact .fn-ip{margin-bottom:5px;font-size:11px}
-    .fleet-grid.is-compact .fn-meta{padding-top:6px;gap:5px}
-    .fleet-grid.is-compact .fn-val{font-size:11.5px}
-    .fleet-search{
-      display:none;padding:5px 10px;border-radius:8px;border:1px solid var(--line);
-      background:rgba(5,8,16,.78);color:var(--txt);font:12px inherit;width:170px;outline:none;
-    }
-    .fleet-search.is-show{display:inline-block}
-    .fleet-search:focus{border-color:var(--cyan)}
-    .fleet-node{
-      position:relative;padding:14px 16px;border-radius:13px;
-      background:linear-gradient(160deg,rgba(22,32,56,.78),rgba(11,16,31,.82));
-      border:1px solid rgba(52,211,153,.2);
-      box-shadow:0 8px 22px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.04);
-      transition:border-color .18s,transform .18s;
-    }
-    .fleet-node:hover{border-color:rgba(52,211,153,.45);transform:translateY(-1px)}
-    .fn-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
-    .fn-id{display:flex;align-items:center;gap:8px;font:700 13.5px/1 ui-monospace,Consolas,monospace;color:#fff}
-    .fn-meta{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding-top:10px;border-top:1px solid rgba(255,255,255,.06)}
-    .fn-stat{display:flex;flex-direction:column;gap:2px}
-    .fn-lbl{font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:var(--dim);font-weight:700}
-    .fn-val{font:600 12.5px/1.2 ui-monospace,Consolas,monospace;color:#dbe7ff}
-    .fn-ip{font:500 11.5px/1 ui-monospace,Consolas,monospace;color:var(--muted);margin-bottom:8px;display:flex;align-items:center;justify-content:space-between}
-    .fleet-empty{padding:20px;text-align:center;border-radius:12px;border:1px dashed rgba(255,255,255,.12);color:var(--muted);font-size:13px}
-
-    /* Live In-Flight Strip (fixed height inside Fleet card -> zero vertical page shift) */
-    .inflight-bar{
-      display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
-      min-height:38px;padding:7px 12px;margin-bottom:12px;border-radius:10px;
-      background:rgba(5,8,16,.55);border:1px solid var(--line);font-size:12px;color:var(--muted);
-      transition:border-color .2s,background .2s;
-    }
-    .inflight-bar.is-active{
-      background:linear-gradient(90deg,rgba(255,62,165,.12),rgba(34,211,238,.1),rgba(139,92,246,.12));
-      border-color:rgba(34,211,238,.35);color:var(--txt);
-    }
-    .inf-list{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-    .inf-pill{
-      display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:8px;
-      background:rgba(6,10,20,.82);border:1px solid rgba(255,255,255,.12);font-size:11.5px;
-    }
-
-    /* Filter Chips & Toolbar */
-    .filters{display:inline-flex;gap:4px;background:rgba(5,8,16,.72);padding:3px;border-radius:10px;border:1px solid var(--line)}
-    .fbtn{padding:5px 10px;border:0;background:transparent;color:var(--muted);border-radius:7px;font-size:11.5px;font-weight:700;cursor:pointer;transition:.14s}
-    .fbtn:hover{color:var(--txt);background:rgba(255,255,255,.07)}
-    .fbtn.is-on{background:linear-gradient(135deg,rgba(255,62,165,.32),rgba(34,211,238,.28));color:#fff;box-shadow:0 2px 10px rgba(255,62,165,.2)}
-
-    /* Activity Table */
-    .sec-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px;flex-wrap:wrap}
-    .sec-h h2{margin:0;font-size:15.5px;font-weight:800;display:flex;align-items:center;gap:8px;letter-spacing:-.015em}
-    table{width:100%;border-collapse:collapse;font-size:13px}
-    th,td{text-align:left;padding:9px 11px;border-bottom:1px solid rgba(255,255,255,.055);white-space:nowrap}
-    th{position:sticky;top:0;background:#0c1324;font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--dim);font-weight:700;z-index:1;border-bottom:1px solid var(--line)}
-    tbody tr{transition:background .12s}
-    tbody tr:hover{background:rgba(255,255,255,.035)}
-    tr.is-new{animation:vcRowFlash 1.8s ease-out}
-    .tscroll{overflow-x:auto;max-height:420px;overflow-y:auto;border-radius:11px;border:1px solid rgba(255,255,255,.05);background:rgba(6,10,20,.45)}
+    @keyframes vcRowFlash{0%{background:rgba(34,211,238,.2)}100%{background:transparent}}
 
     .badge{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em}
     .b-ok{background:rgba(52,211,153,.13);color:#6ee7b7;border:1px solid rgba(52,211,153,.3)}
@@ -853,133 +826,341 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
     .b-res{background:rgba(251,191,36,.14);color:#fde68a;border:1px solid rgba(251,191,36,.34)}
     .b-key{background:rgba(167,139,250,.14);color:#c4b5fd;border:1px solid rgba(167,139,250,.32)}
     .b-live{background:rgba(255,62,165,.16);color:#ff88cc;border:1px solid rgba(255,62,165,.32)}
-    .mono{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;font-variant-numeric:tabular-nums}
-    .errbox{background:rgba(6,9,17,.85);border:1px solid var(--line);border-radius:11px;padding:12px 14px;font:12px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;color:#fda4af;max-height:190px;overflow:auto;white-space:pre-wrap;word-break:break-word}
-    details.fold{margin-top:14px}
-    details.fold > summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px;font-weight:700}
-    details.fold > summary::-webkit-details-marker{display:none}
-    details.fold[open] > summary{margin-bottom:12px}
 
-    .login{max-width:410px;margin:13vh auto;background:var(--panel);backdrop-filter:blur(18px);border:1px solid var(--line);border-radius:20px;padding:30px;box-shadow:0 24px 60px rgba(0,0,0,.5)}
-    .login-brand{display:flex;align-items:center;gap:11px;margin-bottom:14px}
-    .login h1{margin:0;font-size:20px;font-weight:800;background:linear-gradient(90deg,#fff,#ff9ed2,#a5f3fc);-webkit-background-clip:text;background-clip:text;color:transparent}
-    .login p{margin:0 0 18px;color:var(--muted);font-size:13px;line-height:1.55}
-    .login .err{color:var(--bad);font-size:13px;margin-bottom:12px;padding:9px 12px;border-radius:10px;background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.28)}
-    .btn-discord{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:12px 16px;border-radius:11px;background:#5865F2;color:#fff;font-weight:700;font-size:14.5px;text-decoration:none;border:1px solid rgba(255,255,255,.16);box-shadow:0 10px 24px -10px rgba(88,101,242,.75);transition:background .15s,transform .1s}
-    .btn-discord:hover{background:#4752C4;transform:translateY(-1px)}
-    .login-sub{font-size:12px;color:var(--muted);text-align:center;margin:10px 0 0}
-    .admin-user{display:inline-flex;align-items:center;gap:8px;padding:4px 11px 4px 5px;border-radius:999px;background:rgba(88,101,242,.15);border:1px solid rgba(88,101,242,.36);font-size:12px;font-weight:700;color:#e0e7ff}
-    .admin-user img{width:22px;height:22px;border-radius:50%;object-fit:cover;display:block}
-    .admin-role-tag{font-size:9.5px;text-transform:uppercase;letter-spacing:.07em;padding:2px 6px;border-radius:999px;background:rgba(52,211,153,.18);color:#6ee7b7;border:1px solid rgba(52,211,153,.32)}
+    button,.btn{
+      appearance:none;border:1px solid var(--line);background:rgba(255,255,255,.045);color:var(--txt);
+      padding:7px 12px;border-radius:10px;font:600 12px/1 inherit;cursor:pointer;transition:.15s;
+      text-decoration:none;display:inline-flex;align-items:center;gap:6px;
+    }
+    button:hover,.btn:hover{border-color:var(--line2);background:rgba(255,255,255,.1)}
+    .btn-ghost{background:transparent;color:var(--muted)}
+    .btn-ghost:hover{color:#fff;background:rgba(255,255,255,.06)}
+    .btn-cyan{background:rgba(34,211,238,.11);border-color:rgba(34,211,238,.32);color:#a5f3fc}
+    .btn-cyan:hover{background:rgba(34,211,238,.2);color:#fff}
+    .btn-danger{background:rgba(244,63,94,.1);border-color:rgba(244,63,94,.3);color:#fda4af}
+    .btn-danger:hover{background:rgba(244,63,94,.2);color:#fff}
+
+    /* Glass Cards & KPI Strip */
+    .card{
+      background:var(--panel);backdrop-filter:blur(16px);border:1px solid var(--line);
+      border-radius:16px;padding:18px 20px;
+      box-shadow:0 12px 32px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.04);
+    }
+    .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+    @media (max-width:1100px){.grid4{grid-template-columns:repeat(2,1fr)}}
+    @media (max-width:560px){.grid4{grid-template-columns:1fr}}
+    .kpi{position:relative;overflow:hidden;padding:16px 18px 15px}
+    .kpi::before{content:"";position:absolute;inset:0 0 auto 0;height:2px;background:var(--accent)}
+    .kpi.k-ok{--accent:linear-gradient(90deg,#10b981,#22d3ee)}
+    .kpi.k-pink{--accent:linear-gradient(90deg,#ec4899,#a855f7)}
+    .kpi.k-cyan{--accent:linear-gradient(90deg,#06b6d4,#818cf8)}
+    .kpi.k-amber{--accent:linear-gradient(90deg,#f59e0b,#ff3ea5)}
+    .kpi-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+    .k{font-size:10.5px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);font-weight:700}
+    .v{font-size:30px;font-weight:800;margin:7px 0 6px;letter-spacing:-.035em;line-height:1.05;font-variant-numeric:tabular-nums}
+    .v.is-ok{color:var(--ok)}.v.is-cyan{color:var(--cyan)}.v.is-pink{color:#ff7ac6}
+    .m{font-size:12px;color:var(--muted)}
+    .kpi-bar{height:4px;border-radius:999px;background:rgba(255,255,255,.06);overflow:hidden;margin-top:10px}
+    .kpi-bar > i{display:block;height:100%;border-radius:999px;background:var(--accent);transition:width .4s ease}
+    .mini-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+    .mchip{font:700 11px/1 ui-monospace,Consolas,monospace;padding:3px 7px;border-radius:6px;background:rgba(255,255,255,.05);border:1px solid var(--line)}
+    .mchip.c-d{color:#67e8f9;border-color:rgba(34,211,238,.25);background:rgba(34,211,238,.08)}
+    .mchip.c-e{color:#f9a8d4;border-color:rgba(255,62,165,.25);background:rgba(255,62,165,.08)}
+    .mchip.c-r{color:#fde68a;border-color:rgba(251,191,36,.25);background:rgba(251,191,36,.08)}
+
+    /* Fixed-height In-Flight Strip */
+    .inflight-bar{
+      display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+      min-height:42px;padding:8px 14px;margin-bottom:16px;border-radius:12px;
+      background:rgba(10,16,30,.72);border:1px solid var(--line);font-size:12.5px;color:var(--muted);
+      transition:border-color .2s,background .2s;
+    }
+    .inflight-bar.is-active{
+      background:linear-gradient(90deg,rgba(255,62,165,.13),rgba(34,211,238,.11),rgba(139,92,246,.13));
+      border-color:rgba(34,211,238,.38);color:var(--txt);
+    }
+    .inf-list{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+    .inf-pill{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:8px;background:rgba(6,10,20,.84);border:1px solid rgba(255,255,255,.12);font-size:11.5px}
+
+    /* Overview 2-Column Split */
+    .ov-split{display:grid;grid-template-columns:1fr 1.55fr;gap:14px}
+    @media (max-width:1080px){.ov-split{grid-template-columns:1fr}}
+
+    /* Fleet Cards */
+    .sec-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 14px;flex-wrap:wrap}
+    .sec-h h2{margin:0;font-size:15px;font-weight:800;display:flex;align-items:center;gap:8px;letter-spacing:-.015em}
+    .hb-track{height:3px;border-radius:999px;background:rgba(255,255,255,.06);overflow:hidden;margin-bottom:14px}
+    .hb-fill{height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,var(--ok),var(--cyan));transition:width .4s ease}
+    .hb-fill.is-off{background:rgba(251,191,36,.45)}
+    .cmd-bar{
+      display:none;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;
+      background:rgba(5,8,16,.88);border:1px solid var(--line);border-radius:10px;padding:9px 12px;
+    }
+    .cmd-bar.is-open{display:flex}
+    .cmd-bar code{font:12px/1.4 ui-monospace,Consolas,monospace;color:#a5f3fc;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .fleet-search{
+      padding:6px 11px;border-radius:9px;border:1px solid var(--line);
+      background:rgba(5,8,16,.8);color:var(--txt);font:12px inherit;width:190px;outline:none;
+    }
+    .fleet-search:focus{border-color:var(--cyan)}
+    .fleet-scroll{max-height:560px;overflow-y:auto;padding-right:4px}
+    .fleet-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:11px}
+    .fleet-grid.is-compact{grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+    .fleet-node{
+      padding:14px 16px;border-radius:13px;
+      background:linear-gradient(160deg,rgba(20,30,54,.78),rgba(10,15,30,.85));
+      border:1px solid rgba(52,211,153,.2);transition:border-color .15s;
+    }
+    .fleet-node:hover{border-color:rgba(52,211,153,.45)}
+    .fleet-grid.is-compact .fleet-node{padding:9px 12px}
+    .fn-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+    .fn-id{display:flex;align-items:center;gap:8px;font:700 13px/1 ui-monospace,Consolas,monospace;color:#fff}
+    .fn-ip{font:500 11.5px/1 ui-monospace,Consolas,monospace;color:var(--muted);margin-bottom:10px;display:flex;align-items:center;justify-content:space-between}
+    .fn-meta{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding-top:9px;border-top:1px solid rgba(255,255,255,.06)}
+    .fn-stat{display:flex;flex-direction:column;gap:2px}
+    .fn-lbl{font-size:9.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--dim);font-weight:700}
+    .fn-val{font:600 12px/1.2 ui-monospace,Consolas,monospace;color:#dbe7ff}
+    .fleet-empty{padding:24px;text-align:center;border-radius:12px;border:1px dashed rgba(255,255,255,.12);color:var(--muted);font-size:13px}
+
+    /* Tables & Filters */
+    .filters{display:inline-flex;gap:4px;background:rgba(5,8,16,.75);padding:3px;border-radius:10px;border:1px solid var(--line)}
+    .fbtn{padding:5px 10px;border:0;background:transparent;color:var(--muted);border-radius:7px;font-size:11.5px;font-weight:700;cursor:pointer}
+    .fbtn:hover{color:#fff;background:rgba(255,255,255,.07)}
+    .fbtn.is-on{background:linear-gradient(135deg,rgba(255,62,165,.32),rgba(34,211,238,.28));color:#fff}
+    .tscroll{overflow-x:auto;max-height:560px;overflow-y:auto;border-radius:11px;border:1px solid rgba(255,255,255,.05);background:rgba(6,10,20,.48)}
+    .tscroll.is-short{max-height:360px}
+    table{width:100%;border-collapse:collapse;font-size:12.5px}
+    th,td{text-align:left;padding:9px 11px;border-bottom:1px solid rgba(255,255,255,.05);white-space:nowrap}
+    th{position:sticky;top:0;background:#0c1324;font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--dim);font-weight:700;z-index:1;border-bottom:1px solid var(--line)}
+    tbody tr:hover{background:rgba(255,255,255,.03)}
+    tr.is-new{animation:vcRowFlash 1.6s ease-out}
+    .mono{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;font-variant-numeric:tabular-nums}
+    .errbox{background:rgba(5,8,16,.88);border:1px solid var(--line);border-radius:12px;padding:14px 16px;font:12px/1.65 ui-monospace,Consolas,monospace;color:#fda4af;max-height:420px;overflow:auto;white-space:pre-wrap;word-break:break-word}
+
+    /* Mobile Sidebar Collapse */
+    @media (max-width:860px){
+      .app{grid-template-columns:1fr}
+      .sidebar{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line);padding:14px}
+      .sb-nav{flex-direction:row;overflow-x:auto;padding-bottom:2px}
+      .nav-btn{width:auto;white-space:nowrap;padding:8px 11px}
+      .sb-foot{flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap}
+      .sb-foot-actions{display:flex;width:auto}
+    }
   </style>
 </head>
 <body>
 <?php if (!$authed): ?>
-  <div class="login">
-    <div class="login-brand"><span class="logo-mark">VC</span><h1>Vice Custom Admin</h1></div>
-    <p>Sign in to monitor live Vice Custom workers, queue throughput, and relay telemetry.</p>
-    <?php if ($loginError !== ''): ?><div class="err"><?= vc_e($loginError) ?></div><?php endif; ?>
-    <?php if ($discordCfg !== null): ?>
-      <a class="btn-discord" href="/admin?discord_login=1">
-        <svg width="20" height="20" viewBox="0 0 127.14 96.36" fill="currentColor" aria-hidden="true"><path d="M107.7,8.07A105.15,105.15,0,0,0,81.47,0a72.06,72.06,0,0,0-3.36,6.83A97.68,97.68,0,0,0,49,6.83,72.37,72.37,0,0,0,45.64,0,105.89,105.89,0,0,0,19.39,8.09C2.79,32.65-1.71,56.6.54,80.21h0A105.73,105.73,0,0,0,32.71,96.36,77.7,77.7,0,0,0,39.6,85.25a68.42,68.42,0,0,1-10.85-5.18c.91-.66,1.8-1.34,2.66-2a75.57,75.57,0,0,0,64.32,0c.87.71,1.76,1.39,2.66,2a68.68,68.68,0,0,1-10.87,5.19,77,77,0,0,0,6.89,11.1A105.25,105.25,0,0,0,126.6,80.22h0C129.24,52.84,122.09,29.11,107.7,8.07ZM42.45,65.69C36.18,65.69,31,60,31,53s5-12.74,11.43-12.74S54,46,53.89,53,48.84,65.69,42.45,65.69Zm42.24,0C78.41,65.69,73.25,60,73.25,53s5-12.74,11.44-12.74S96.23,46,96.12,53,91.08,65.69,84.69,65.69Z"/></svg>
-        Sign in with Discord
-      </a>
-      <div class="login-sub">Restricted to authorized Vice Customs Discord admins</div>
-    <?php else: ?>
-      <div class="err">Discord login is not configured on the server.</div>
-    <?php endif; ?>
-  </div>
-<?php else: ?>
-  <div class="wrap">
-    <div class="top">
-      <div class="brand">
-        <span class="logo-mark">VC</span>
-        <div class="brand-txt">
-          <h1>Vice Custom · Admin</h1>
-          <span class="brand-sub">vice-worker-v1 · Live Monitor</span>
+  <div class="login-stage">
+    <div class="login-card">
+      <div class="login-logo-row">
+        <img src="/assets/art/icon.svg" alt="Vice Custom logo">
+        <div>
+          <h1 class="login-brand-name">Vice Custom</h1>
+          <div class="login-kicker">Admin Portal · Mission Control</div>
         </div>
-        <span class="pill pill-live" id="live-pill"><span class="dot ok pulse"></span><span id="live-mode">LIVE · 200ms</span></span>
       </div>
-      <div class="actions">
-        <?php if (!empty($adminSession['method']) && $adminSession['method'] === 'discord'): ?>
-          <span class="admin-user">
-            <?php if (!empty($adminSession['avatar'])): ?><img src="<?= vc_e($adminSession['avatar']) ?>" alt=""><?php endif; ?>
-            <?= vc_e($adminSession['name']) ?>
-            <span class="admin-role-tag">Staff</span>
-          </span>
-        <?php endif; ?>
-        <a class="pill pill-dl" href="/worker/vicesave-ps5.elf" download>↓ PS5 ELF</a>
-        <form method="post" action="/admin" style="margin:0" onsubmit="return confirm('Clear relay activity and diagnostic logs?')">
-          <input type="hidden" name="action" value="clear_logs">
-          <button type="submit" class="btn-ghost">Clear logs</button>
-        </form>
-        <form method="post" action="/admin" style="margin:0">
-          <input type="hidden" name="action" value="logout">
-          <button type="submit" class="btn-ghost">Sign out</button>
-        </form>
+      <p class="login-desc">Monitor the live PS5 Worker Fleet, real-time save throughput, async queue depth, and relay diagnostics.</p>
+      <div class="login-badge-row">
+        <span class="login-chip"><span class="dot ok pulse"></span>200ms Live Stream</span>
+        <span class="login-chip">Vice Customs Staff Only</span>
+      </div>
+      <?php if ($loginError !== ''): ?><div class="login-err"><?= vc_e($loginError) ?></div><?php endif; ?>
+      <?php if ($discordCfg !== null): ?>
+        <a class="btn-discord" href="/admin?discord_login=1">
+          <svg width="20" height="20" viewBox="0 0 127.14 96.36" fill="currentColor" aria-hidden="true"><path d="M107.7,8.07A105.15,105.15,0,0,0,81.47,0a72.06,72.06,0,0,0-3.36,6.83A97.68,97.68,0,0,0,49,6.83,72.37,72.37,0,0,0,45.64,0,105.89,105.89,0,0,0,19.39,8.09C2.79,32.65-1.71,56.6.54,80.21h0A105.73,105.73,0,0,0,32.71,96.36,77.7,77.7,0,0,0,39.6,85.25a68.42,68.42,0,0,1-10.85-5.18c.91-.66,1.8-1.34,2.66-2a75.57,75.57,0,0,0,64.32,0c.87.71,1.76,1.39,2.66,2a68.68,68.68,0,0,1-10.87,5.19,77,77,0,0,0,6.89,11.1A105.25,105.25,0,0,0,126.6,80.22h0C129.24,52.84,122.09,29.11,107.7,8.07ZM42.45,65.69C36.18,65.69,31,60,31,53s5-12.74,11.43-12.74S54,46,53.89,53,48.84,65.69,42.45,65.69Zm42.24,0C78.41,65.69,73.25,60,73.25,53s5-12.74,11.44-12.74S96.23,46,96.12,53,91.08,65.69,84.69,65.69Z"/></svg>
+          Sign in with Discord
+        </a>
+      <?php else: ?>
+        <div class="login-err">Discord OAuth2 is not configured on the server.</div>
+      <?php endif; ?>
+      <div class="login-foot">
+        <span>vice-worker-v1</span>
+        <a href="/">← Back to vicecustom.net</a>
       </div>
     </div>
+  </div>
+<?php else: ?>
+  <div class="app">
+    <aside class="sidebar">
+      <div>
+        <div class="sb-brand">
+          <img src="/assets/art/icon.svg" alt="Vice Custom logo">
+          <div>
+            <h2 class="sb-title">Vice Custom</h2>
+            <div class="sb-sub">Mission Control</div>
+          </div>
+        </div>
+        <div class="sb-live" id="live-pill"><span class="dot ok pulse"></span><span>LIVE · 200ms STREAM</span></div>
+        <nav class="sb-nav" id="sb-nav">
+          <button type="button" class="nav-btn is-on" data-tab="overview">
+            <span class="nav-l"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Overview</span>
+          </button>
+          <button type="button" class="nav-btn" data-tab="fleet">
+            <span class="nav-l"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><circle cx="6.5" cy="6.5" r="1"/><circle cx="6.5" cy="17.5" r="1"/></svg>PS5 Fleet</span>
+            <span class="nav-count is-ok" id="nav-fleet-cnt">0</span>
+          </button>
+          <button type="button" class="nav-btn" data-tab="feed">
+            <span class="nav-l"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>Live Feed</span>
+            <span class="nav-count" id="nav-feed-cnt">0</span>
+          </button>
+          <button type="button" class="nav-btn" data-tab="diag">
+            <span class="nav-l"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>Diagnostics</span>
+            <span class="nav-count is-ok" id="nav-err-cnt">0</span>
+          </button>
+        </nav>
+      </div>
 
-    <div class="grid" id="kpis"></div>
-
-    <section class="node-card" id="vc-ps5-node">
-      <div class="node-top">
-        <div class="node-title"><span class="dot warn" id="vcw-dot"></span>PS5 Worker Fleet <span class="badge b-op">Primary</span> <span class="badge b-ok" id="vcw-mode-badge">OPEN COMMUNITY</span></div>
-        <div class="node-right">
-          <input type="search" id="vcw-search" class="fleet-search" placeholder="Filter nodes…" autocomplete="off">
-          <button type="button" id="vcw-compact-btn" class="btn-ghost" style="padding:5px 10px;font-size:11px" onclick="toggleFleetCompact()">Compact</button>
-          <button type="button" class="btn-ghost" style="padding:5px 10px;font-size:11px" onclick="document.getElementById('vcw-cmd-wrap').classList.toggle('is-open')">Deploy Cmd</button>
-          <span class="badge b-warn" id="vcw-ps5-badge">OFFLINE</span>
+      <div class="sb-foot">
+        <?php if (!empty($adminSession['method']) && $adminSession['method'] === 'discord'): ?>
+          <div class="staff-card">
+            <?php if (!empty($adminSession['avatar'])): ?><img src="<?= vc_e($adminSession['avatar']) ?>" alt=""><?php endif; ?>
+            <div style="min-width:0">
+              <div class="staff-name"><?= vc_e($adminSession['name']) ?></div>
+              <div class="staff-role">Vice Customs Staff</div>
+            </div>
+          </div>
+        <?php endif; ?>
+        <div class="sb-foot-actions">
+          <a class="sb-mini-btn" href="/worker/vicesave-ps5.elf" download>↓ PS5 ELF</a>
+          <form method="post" action="/admin" style="margin:0">
+            <input type="hidden" name="action" value="logout">
+            <button type="submit" class="sb-mini-btn">Sign out</button>
+          </form>
         </div>
       </div>
-      <div class="node-sub" id="vcw-summary">Checking worker heartbeats…</div>
-      <div class="hb-track"><div class="hb-fill is-off" id="vcw-ps5-bar"></div></div>
-      <div class="inflight-bar" id="vc-inflight">
-        <div class="inf-list" id="vc-inflight-list">All workers idle · ready for incoming saves</div>
-        <span class="mono" style="font-size:11px;color:var(--dim)" id="vc-inflight-count">0 active</span>
-      </div>
-      <div class="cmd-bar" id="vcw-cmd-wrap">
-        <code id="vcw-cmd">cat vicesave-ps5.elf | nc -w 2 &lt;PS5_IP&gt; 9021</code>
-        <button type="button" class="cmd-copy" onclick="navigator.clipboard?.writeText(document.getElementById('vcw-cmd').textContent);this.textContent='Copied!';setTimeout(()=>this.textContent='Copy',1400)">Copy</button>
-      </div>
-      <div class="fleet-scroll"><div class="fleet-grid" id="vcw-nodes"></div></div>
-    </section>
+    </aside>
 
-    <section class="card">
-      <div class="sec-h">
-        <h2>Relay Activity</h2>
-        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-          <div class="filters" id="act-filters">
-            <button type="button" class="fbtn is-on" data-f="all">All</button>
-            <button type="button" class="fbtn" data-f="keys">Keys</button>
-            <button type="button" class="fbtn" data-f="saves">Saves</button>
-            <button type="button" class="fbtn" data-f="err">Errors</button>
+    <main class="main">
+      <!-- ==================== TAB 1: OVERVIEW ==================== -->
+      <section class="view is-on" id="view-overview">
+        <div class="page-head">
+          <div>
+            <h1>Overview</h1>
+            <p id="ov-sub">Real-time health of the Vice Custom PS5 Worker Fleet and priority relay.</p>
           </div>
-          <div class="filters" id="wh-bar" title="Sends Timestamp, Op, Result, Duration &amp; Size to Discord (never IP or Backend)">
-            <button type="button" class="fbtn" id="wh-toggle">Discord Auto: —</button>
-            <button type="button" class="fbtn" id="wh-send-batch">Send to Discord</button>
-            <button type="button" class="fbtn" id="wh-test">Test</button>
-            <button type="button" class="fbtn" id="wh-set-url" title="Set or change Discord webhook URL">Set URL</button>
+          <span class="m" id="updated-at">Connecting…</span>
+        </div>
+
+        <div class="grid4" id="kpis"></div>
+
+        <div class="inflight-bar" id="vc-inflight">
+          <div class="inf-list" id="vc-inflight-list">All workers idle · ready for incoming saves</div>
+          <span class="mono" style="font-size:11px;color:var(--dim)" id="vc-inflight-count">0 active</span>
+        </div>
+
+        <div class="ov-split">
+          <div class="card">
+            <div class="sec-h">
+              <h2><span class="dot warn" id="ov-dot"></span>Active PS5 Nodes</h2>
+              <button type="button" class="btn-ghost" onclick="switchTab('fleet')">Manage fleet →</button>
+            </div>
+            <div class="hb-track"><div class="hb-fill is-off" id="ov-hb-bar"></div></div>
+            <div class="fleet-grid is-compact" id="ov-fleet-preview"></div>
           </div>
-          <span class="m" id="wh-msg" style="font-size:12px"></span>
+
+          <div class="card">
+            <div class="sec-h">
+              <h2>Latest Relay Activity</h2>
+              <button type="button" class="btn-ghost" onclick="switchTab('feed')">Full feed →</button>
+            </div>
+            <div class="tscroll is-short">
+              <table>
+                <thead><tr><th>Time</th><th>Op</th><th>Result</th><th>Duration</th><th>Size</th><th>Ver</th></tr></thead>
+                <tbody id="ov-recent"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: PS5 FLEET ==================== -->
+      <section class="view" id="view-fleet">
+        <div class="page-head">
+          <div>
+            <h1>PS5 Worker Fleet</h1>
+            <p id="vcw-summary">Checking worker heartbeats…</p>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <input type="search" id="vcw-search" class="fleet-search" placeholder="Filter by node, IP, version…" autocomplete="off">
+            <button type="button" id="vcw-compact-btn" class="btn-ghost" onclick="toggleFleetCompact()">Compact</button>
+            <button type="button" class="btn-ghost" onclick="document.getElementById('vcw-cmd-wrap').classList.toggle('is-open')">Deploy Cmd</button>
+            <span class="badge b-ok" id="vcw-mode-badge">OPEN COMMUNITY</span>
+            <span class="badge b-warn" id="vcw-ps5-badge">OFFLINE</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="hb-track"><div class="hb-fill is-off" id="vcw-ps5-bar"></div></div>
+          <div class="cmd-bar" id="vcw-cmd-wrap">
+            <code id="vcw-cmd">cat vicesave-ps5.elf | nc -w 2 &lt;PS5_IP&gt; 9021</code>
+            <button type="button" onclick="navigator.clipboard?.writeText(document.getElementById('vcw-cmd').textContent);this.textContent='Copied!';setTimeout(()=>this.textContent='Copy',1400)">Copy</button>
+          </div>
+          <div class="fleet-scroll"><div class="fleet-grid" id="vcw-nodes"></div></div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: LIVE FEED ==================== -->
+      <section class="view" id="view-feed">
+        <div class="page-head">
+          <div>
+            <h1>Live Activity Feed</h1>
+            <p>Streaming transfer keys, decrypts, encrypts, and resigns in real time.</p>
+          </div>
           <span class="m" id="vc-jobs-count">—</span>
         </div>
-      </div>
-      <div class="tscroll">
-        <table>
-          <thead><tr><th>Time</th><th>Backend</th><th>Op</th><th>Result</th><th>Duration</th><th>Size</th><th>Ver</th><th>Discord</th></tr></thead>
-          <tbody id="vc-jobs"></tbody>
-        </table>
-      </div>
-    </section>
 
-    <details class="card fold">
-      <summary>
-        <span>Diagnostic Log</span>
-        <span class="m" id="updated-at">—</span>
-      </summary>
-      <div id="err-area"></div>
-    </details>
+        <div class="card">
+          <div class="sec-h">
+            <div class="filters" id="act-filters">
+              <button type="button" class="fbtn is-on" data-f="all">All</button>
+              <button type="button" class="fbtn" data-f="saves">Saves</button>
+              <button type="button" class="fbtn" data-f="keys">Keys</button>
+              <button type="button" class="fbtn" data-f="err">Errors</button>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+              <div class="filters" id="wh-bar" title="Sends Timestamp, Op, Result, Duration &amp; Size to Discord (never IP or Backend)">
+                <button type="button" class="fbtn" id="wh-toggle">Discord Auto: —</button>
+                <button type="button" class="fbtn" id="wh-send-batch">Send to Discord</button>
+                <button type="button" class="fbtn" id="wh-test">Test</button>
+                <button type="button" class="fbtn" id="wh-set-url">Set URL</button>
+              </div>
+              <span class="m" id="wh-msg" style="font-size:12px"></span>
+            </div>
+          </div>
+          <div class="tscroll">
+            <table>
+              <thead><tr><th>Time</th><th>Backend</th><th>Op</th><th>Result</th><th>Duration</th><th>Size</th><th>Ver</th><th>Discord</th></tr></thead>
+              <tbody id="vc-jobs"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 4: DIAGNOSTICS ==================== -->
+      <section class="view" id="view-diag">
+        <div class="page-head">
+          <div>
+            <h1>Diagnostics &amp; Tools</h1>
+            <p>Relay error log, worker downloads, and log maintenance.</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <a class="btn btn-cyan" href="/worker/vicesave-ps5.elf" download>↓ Download vicesave-ps5.elf</a>
+            <form method="post" action="/admin" style="margin:0" onsubmit="return confirm('Clear relay activity and diagnostic logs?')">
+              <input type="hidden" name="action" value="clear_logs">
+              <button type="submit" class="btn-danger">Clear Logs</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="sec-h">
+            <h2>Diagnostic Error Log</h2>
+            <span class="m" id="diag-updated">—</span>
+          </div>
+          <div id="err-area"></div>
+        </div>
+      </section>
+    </main>
   </div>
 
   <script>
@@ -988,19 +1169,30 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
       <?= json_encode($snap, JSON_UNESCAPED_SLASHES) ?>
     );
     let clockSkewMs = (STATE.server_now * 1000) - Date.now();
-    let prevBusy = new Set();
     let lastRecentKey = '';
-    let lastKpiSig = '', lastInfSig = '', lastVcSig = '', lastErrSig = '', lastNodesLayoutSig = '', lastLiveBadgeSig = '';
-    let sseConnected = false, sseEvents = 0, actFilter = 'all';
+    let lastKpiSig = '', lastInfSig = '', lastVcSig = '', lastErrSig = '', lastNodesLayoutSig = '', lastOvNodesSig = '', lastLiveBadgeSig = '';
+    let sseConnected = false, actFilter = 'all', currentTab = 'overview';
     let fleetCompactManual = null, fleetQuery = '';
+
+    function switchTab(tab) {
+      currentTab = tab;
+      document.querySelectorAll('#sb-nav .nav-btn').forEach(b => b.classList.toggle('is-on', b.dataset.tab === tab));
+      document.querySelectorAll('.view').forEach(v => v.classList.toggle('is-on', v.id === 'view-' + tab));
+    }
+    document.getElementById('sb-nav')?.addEventListener('click', (ev) => {
+      const btn = ev.target.closest?.('.nav-btn');
+      if (btn && btn.dataset.tab) switchTab(btn.dataset.tab);
+    });
+
     function toggleFleetCompact() {
       const el = document.getElementById('vcw-nodes');
-      const cur = el ? el.classList.contains('is-compact') : false;
-      fleetCompactManual = !cur;
+      fleetCompactManual = !(el ? el.classList.contains('is-compact') : false);
+      lastNodesLayoutSig = '';
       renderLive();
     }
     document.getElementById('vcw-search')?.addEventListener('input', (ev) => {
       fleetQuery = (ev.target.value || '').trim().toLowerCase();
+      lastNodesLayoutSig = '';
       renderLive();
     });
     document.getElementById('act-filters')?.addEventListener('click', (ev) => {
@@ -1020,31 +1212,80 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
     };
     const fmtSize = b => !b ? '—' : b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : b >= 1024 ? Math.round(b / 1024) + ' KB' : b + ' B';
     const fmtMs = ms => ms == null ? '—' : ms >= 1000 ? (ms / 1000).toFixed(1) + 's' : Math.round(ms) + 'ms';
+    const fmtUp = s => s >= 3600 ? Math.floor(s/3600) + 'h ' + Math.floor((s%3600)/60) + 'm' : s >= 60 ? Math.floor(s/60) + 'm ' + (s%60) + 's' : s + 's';
     const statusBadge = st => {
       const s = String(st || '').toLowerCase();
-      const cls = s === 'done' || s === 'ok' ? 'b-ok' : (s === 'pending' || s === 'running' || s === 'queued') ? 'b-warn' : 'b-bad';
+      const cls = s === 'done' || s === 'ok' ? 'b-ok' : (s === 'pending' || s === 'running' || s === 'queued' || s === 'claimed') ? 'b-warn' : 'b-bad';
       return `<span class="badge ${cls}">${esc(s || '—')}</span>`;
     };
+    const opBadge = op => {
+      const s = String(op || '').toLowerCase();
+      const cls = s === 'encrypt' ? 'b-enc' : s === 'decrypt' ? 'b-dec' : s === 'resign' ? 'b-res' : s === 'keys' ? 'b-key' : 'b-op';
+      return `<span class="badge ${cls}">${esc(s || '—')}</span>`;
+    };
+
+    function fleetCardHtml(n) {
+      return `
+        <div class="fleet-node" data-nid="${esc(n.id)}">
+          <div class="fn-head">
+            <div class="fn-id"><span class="dot ok pulse"></span>${esc(n.id)}</div>
+            <span class="badge b-ok">ONLINE</span>
+          </div>
+          <div class="fn-ip">
+            <span>${esc(n.ip)}</span>
+            <span class="badge b-op" style="font-size:9.5px;padding:2px 7px">${esc(n.version || 'v1.8')}</span>
+          </div>
+          <div class="fn-meta">
+            <div class="fn-stat"><span class="fn-lbl">Heartbeat</span><span class="fn-val" data-k="age" style="color:var(--ok)">${n.age}s ago</span></div>
+            <div class="fn-stat"><span class="fn-lbl">Uptime</span><span class="fn-val" data-k="up">${esc(fmtUp(n.uptime || 0))}</span></div>
+            <div class="fn-stat"><span class="fn-lbl">Polls</span><span class="fn-val" data-k="polls">${Number(n.polls || 1).toLocaleString()}</span></div>
+          </div>
+        </div>`;
+    }
+
+    function patchFleetCounters(container, nodes) {
+      for (const n of nodes) {
+        const card = container.querySelector(`.fleet-node[data-nid="${CSS.escape(n.id)}"]`);
+        if (!card) continue;
+        const aEl = card.querySelector('[data-k="age"]');
+        const uEl = card.querySelector('[data-k="up"]');
+        const pEl = card.querySelector('[data-k="polls"]');
+        const aTxt = `${n.age}s ago`, uTxt = fmtUp(n.uptime || 0), pTxt = Number(n.polls || 1).toLocaleString();
+        if (aEl && aEl.textContent !== aTxt) aEl.textContent = aTxt;
+        if (uEl && uEl.textContent !== uTxt) uEl.textContent = uTxt;
+        if (pEl && pEl.textContent !== pTxt) pEl.textContent = pTxt;
+      }
+    }
 
     function renderLive() {
       const r = STATE.relay;
       if (!r) return;
       const c = r.counts || {};
       const activeKeys = r.active_keys ?? 0;
-
-      // KPIs (diff-patched only when values actually change -> zero DOM thrash)
       const okSum = (c.keys_ok||0) + (c.decrypt_ok||0) + (c.encrypt_ok||0) + (c.resign_ok||0);
       const saveErrSum = (c.decrypt_err||0) + (c.encrypt_err||0) + (c.resign_err||0);
       const errSum = (c.keys_err||0) + saveErrSum;
       const vcw = STATE.vc_workers || {};
-      const totOps = okSum + errSum;
-      const rateNum = totOps > 0 ? (okSum / totOps) * 100 : 100;
-      const ratePct = totOps > 0 ? rateNum.toFixed(1) + '%' : '100%';
-      const ps5Cnt = Number(vcw.ps5_count || 0);
+      const allNodes = vcw.ps5_nodes || [];
+      const ps5Cnt = Number(vcw.ps5_count || allNodes.length || 0);
       const capTotal = Math.max(6, ps5Cnt * 6);
       const qCount = Number(vcw.queued || 0);
       const qPct = Math.min(100, Math.round((qCount / capTotal) * 100));
       const saveTotal = (c.decrypt_ok||0)+(c.encrypt_ok||0)+(c.resign_ok||0);
+      const totOps = okSum + errSum;
+      const rateNum = totOps > 0 ? (okSum / totOps) * 100 : 100;
+      const ratePct = totOps > 0 ? rateNum.toFixed(1) + '%' : '100%';
+
+      // Sidebar badges
+      const nf = document.getElementById('nav-fleet-cnt');
+      if (nf) { nf.textContent = String(ps5Cnt); nf.className = 'nav-count ' + (ps5Cnt > 0 ? 'is-ok' : ''); }
+      const nfd = document.getElementById('nav-feed-cnt');
+      if (nfd) nfd.textContent = String((r.recent || []).length);
+      const errs = r.errors || [];
+      const ne = document.getElementById('nav-err-cnt');
+      if (ne) { ne.textContent = String(errs.length); ne.className = 'nav-count ' + (errs.length > 0 ? 'is-bad' : 'is-ok'); }
+
+      // KPIs
       const kpiSig = `${activeKeys}|${qCount}|${capTotal}|${c.keys_ok}|${c.keys_err}|${c.decrypt_ok}|${c.encrypt_ok}|${c.resign_ok}|${saveErrSum}`;
       if (kpiSig !== lastKpiSig) {
         lastKpiSig = kpiSig;
@@ -1077,7 +1318,7 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
           </div>`;
       }
 
-      // Fixed-height in-flight bar (never shifts page vertically!)
+      // Fixed-height In-Flight bar
       const infWrap = document.getElementById('vc-inflight');
       const infList = document.getElementById('vc-inflight-list');
       const infCnt = document.getElementById('vc-inflight-count');
@@ -1088,24 +1329,69 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
           lastInfSig = infSig;
           infWrap.classList.toggle('is-active', activeJobs.length > 0);
           if (infCnt) infCnt.textContent = `${activeJobs.length} active`;
-          if (activeJobs.length > 0) {
-            infList.innerHTML = activeJobs.map(j => {
-              const op = String(j.operation || '').toLowerCase();
-              const opCls = op === 'encrypt' ? 'b-enc' : op === 'decrypt' ? 'b-dec' : op === 'resign' ? 'b-res' : 'b-key';
-              return `<div class="inf-pill"><span class="badge ${opCls}">${esc(op || 'job')}</span><span class="mono" style="color:var(--muted)">#${esc(j.id)}</span>${statusBadge(j.status)}</div>`;
-            }).join('');
-          } else {
-            infList.textContent = 'All workers idle · ready for incoming saves';
-          }
+          infList.innerHTML = activeJobs.length
+            ? activeJobs.map(j => `<div class="inf-pill">${opBadge(j.operation)}<span class="mono" style="color:var(--muted)">#${esc(j.id)}</span>${statusBadge(j.status)}</div>`).join('')
+            : 'All workers idle · ready for incoming saves';
         }
       }
 
-      // Recent activity table (with color-coded op pills + flash on new arrivals!)
-      const opBadge = op => {
-        const s = String(op || '').toLowerCase();
-        const cls = s === 'encrypt' ? 'b-enc' : s === 'decrypt' ? 'b-dec' : s === 'resign' ? 'b-res' : s === 'keys' ? 'b-key' : 'b-op';
-        return `<span class="badge ${cls}">${esc(s || '—')}</span>`;
-      };
+      // Fleet status + Overview preview + Full Fleet view (zero DOM rebuild on counter ticks)
+      const ps5Txt = vcw.ps5_online
+        ? `${ps5Cnt} PS5 worker${ps5Cnt === 1 ? '' : 's'} connected · last heartbeat ${vcw.ps5_age ?? 0}s ago · ${qCount} / ${capTotal} queue slots used`
+        : '0 PS5 workers connected · GarlicSaves backup standing by automatically';
+      const vcwSum = document.getElementById('vcw-summary');
+      if (vcwSum && vcwSum.textContent !== ps5Txt) vcwSum.textContent = ps5Txt;
+      const ovDot = document.getElementById('ov-dot');
+      if (ovDot) ovDot.className = 'dot ' + (vcw.ps5_online ? 'ok pulse' : 'warn');
+      const ps5Badge = document.getElementById('vcw-ps5-badge');
+      if (ps5Badge) {
+        ps5Badge.className = 'badge ' + (vcw.ps5_online ? 'b-ok' : 'b-warn');
+        ps5Badge.textContent = vcw.ps5_online ? `${ps5Cnt} PS5 ONLINE` : 'OFFLINE';
+      }
+      const modeBadge = document.getElementById('vcw-mode-badge');
+      if (modeBadge) {
+        modeBadge.className = 'badge ' + (vcw.open_mode ? 'b-ok' : 'b-live');
+        modeBadge.textContent = vcw.open_mode ? 'OPEN COMMUNITY' : 'KEY-RESTRICTED';
+      }
+      const hbPct = vcw.ps5_online && vcw.ps5_age != null ? Math.max(10, Math.round(100 * (1 - vcw.ps5_age / 90))) : 0;
+      for (const bid of ['vcw-ps5-bar', 'ov-hb-bar']) {
+        const b = document.getElementById(bid);
+        if (b) { b.style.width = hbPct + '%'; b.classList.toggle('is-off', !vcw.ps5_online); }
+      }
+
+      const ovFleet = document.getElementById('ov-fleet-preview');
+      if (ovFleet) {
+        const top4 = allNodes.slice(0, 4);
+        const ovSig = top4.map(n => `${n.id}:${n.ip}:${n.version||''}`).join(',');
+        if (ovSig !== lastOvNodesSig) {
+          lastOvNodesSig = ovSig;
+          ovFleet.innerHTML = top4.length ? top4.map(fleetCardHtml).join('')
+            : `<div class="fleet-empty">No PS5 workers connected right now.</div>`;
+        } else {
+          patchFleetCounters(ovFleet, top4);
+        }
+      }
+
+      const nodesEl = document.getElementById('vcw-nodes');
+      if (nodesEl) {
+        const useCompact = fleetCompactManual !== null ? fleetCompactManual : (allNodes.length > 6);
+        nodesEl.classList.toggle('is-compact', useCompact);
+        const cBtn = document.getElementById('vcw-compact-btn');
+        if (cBtn) cBtn.textContent = useCompact ? 'Cards' : 'Compact';
+        const nodes = fleetQuery
+          ? allNodes.filter(n => `${n.id} ${n.ip} ${n.version || ''}`.toLowerCase().includes(fleetQuery))
+          : allNodes;
+        const layoutSig = `${useCompact?'c':'f'}|${fleetQuery}|` + nodes.map(n => `${n.id}:${n.ip}:${n.version||''}`).join(',');
+        if (layoutSig !== lastNodesLayoutSig) {
+          lastNodesLayoutSig = layoutSig;
+          nodesEl.innerHTML = nodes.length ? nodes.map(fleetCardHtml).join('')
+            : `<div class="fleet-empty">${fleetQuery ? 'No PS5 workers match your filter.' : 'No PS5 workers connected right now — GarlicSaves backup is standing by automatically.'}</div>`;
+        } else {
+          patchFleetCounters(nodesEl, nodes);
+        }
+      }
+
+      // Recent Activity (Overview 8-row preview + Full Feed)
       const vjAll = r.recent || [];
       const vj = vjAll.filter(j => actFilter === 'all' ? true
         : actFilter === 'keys' ? j.op === 'keys'
@@ -1114,17 +1400,24 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
       const topKey = vjAll.length ? `${vjAll[0].ts}:${vjAll[0].op}:${vjAll[0].ms}:${vjAll[0].pool}` : '';
       const vcSig = `${actFilter}|${vj.length}|${okSum}|${errSum}|${topKey}`;
       if (vcSig !== lastVcSig) {
-        const isNewArrival = lastRecentKey !== '' && topKey !== '' && topKey !== lastRecentKey;
+        const isNew = lastRecentKey !== '' && topKey !== '' && topKey !== lastRecentKey;
         lastRecentKey = topKey;
         lastVcSig = vcSig;
         document.getElementById('vc-jobs-count').textContent = `${vj.length} shown`;
         document.getElementById('vc-jobs').innerHTML = vj.length ? vj.map((j, idx) =>
-          `<tr class="${isNewArrival && idx === 0 ? 'is-new' : ''}"><td>${esc(fmtTime(j.ts))}</td><td class="mono">${esc(j.pool || '—')}</td><td>${opBadge(j.op)}</td><td>${j.ok ? statusBadge('ok') : `<span class="badge b-bad">${esc(j.status)} ${esc(j.code)}</span>`}</td><td class="mono">${esc(fmtMs(j.ms))}</td><td class="mono">${esc(fmtSize(j.bytes))}</td><td class="mono">${esc(j.ver || '—')}</td><td><button type="button" class="fbtn wh-row-btn" data-ts="${j.ts||0}" data-op="${esc(j.op||'')}" data-ok="${j.ok?1:0}" data-status="${j.status||200}" data-code="${esc(j.code||'')}" data-ms="${j.ms||0}" data-bytes="${j.bytes||0}">Send</button></td></tr>`
+          `<tr class="${isNew && idx === 0 ? 'is-new' : ''}"><td>${esc(fmtTime(j.ts))}</td><td class="mono">${esc(j.pool || '—')}</td><td>${opBadge(j.op)}</td><td>${j.ok ? statusBadge('ok') : `<span class="badge b-bad">${esc(j.status)} ${esc(j.code)}</span>`}</td><td class="mono">${esc(fmtMs(j.ms))}</td><td class="mono">${esc(fmtSize(j.bytes))}</td><td class="mono">${esc(j.ver || '—')}</td><td><button type="button" class="fbtn wh-row-btn" data-ts="${j.ts||0}" data-op="${esc(j.op||'')}" data-ok="${j.ok?1:0}" data-status="${j.status||200}" data-code="${esc(j.code||'')}" data-ms="${j.ms||0}" data-bytes="${j.bytes||0}">Send</button></td></tr>`
         ).join('') : `<tr><td colspan="8" class="m">No matching relay activity recorded.</td></tr>`;
+
+        const ovRec = document.getElementById('ov-recent');
+        if (ovRec) {
+          const slice = vjAll.slice(0, 8);
+          ovRec.innerHTML = slice.length ? slice.map((j, idx) =>
+            `<tr class="${isNew && idx === 0 ? 'is-new' : ''}"><td>${esc(fmtTime(j.ts))}</td><td>${opBadge(j.op)}</td><td>${j.ok ? statusBadge('ok') : `<span class="badge b-bad">${esc(j.status)}</span>`}</td><td class="mono">${esc(fmtMs(j.ms))}</td><td class="mono">${esc(fmtSize(j.bytes))}</td><td class="mono">${esc(j.ver || '—')}</td></tr>`
+          ).join('') : `<tr><td colspan="6" class="m">No relay activity yet.</td></tr>`;
+        }
       }
       renderWebhookBar();
 
-      const errs = r.errors || [];
       const errSig = errs.join('\n');
       if (errSig !== lastErrSig) {
         lastErrSig = errSig;
@@ -1132,99 +1425,10 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
           ? `<div class="errbox">${esc(errSig)}</div>`
           : `<span class="badge b-ok">0 relay errors recorded</span>`;
       }
-      document.getElementById('updated-at').textContent = (sseConnected ? 'Stream live · ' : 'Fast sync · ') + fmtTime(STATE.generated_at);
-      const vcwDot = document.getElementById('vcw-dot');
-      const vcwSum = document.getElementById('vcw-summary');
-      const ps5Node = document.getElementById('vc-ps5-node');
-      const ps4Node = document.getElementById('vc-ps4-node');
-      const ps5Badge = document.getElementById('vcw-ps5-badge');
-      const ps4Dot = document.getElementById('vcw-ps4-dot');
-      const ps4Badge = document.getElementById('vcw-ps4-badge');
-      const ps4Sum = document.getElementById('vcw-ps4-summary');
-      const modeBadge = document.getElementById('vcw-mode-badge');
-      if (vcwDot && vcwSum) {
-        const cnt = Number(vcw.ps5_count || 0);
-        const ps5Txt = vcw.ps5_online
-          ? `${cnt} PS5 worker${cnt === 1 ? '' : 's'} connected · last heartbeat ${vcw.ps5_age ?? 0}s ago · ${vcw.queued || 0} job(s) in queue`
-          : (vcw.ps5_age != null ? `0 PS5 workers online · last seen ${vcw.ps5_age}s ago · GarlicSaves backup active` : '0 PS5 workers connected · GarlicSaves backup active');
-        vcwDot.className = 'dot ' + (vcw.ps5_online ? 'ok pulse' : 'warn');
-        vcwSum.textContent = ps5Txt;
-        if (ps5Node) ps5Node.classList.toggle('is-online', !!vcw.ps5_online);
-        if (ps5Badge) {
-          ps5Badge.className = 'badge ' + (vcw.ps5_online ? 'b-ok' : 'b-warn');
-          ps5Badge.textContent = vcw.ps5_online ? `${cnt} PS5 ONLINE` : '0 PS5 OFFLINE';
-        }
-      }
-      const nodesEl = document.getElementById('vcw-nodes');
-      if (nodesEl) {
-        const allNodes = vcw.ps5_nodes || [];
-        const useCompact = fleetCompactManual !== null ? fleetCompactManual : (allNodes.length > 6);
-        nodesEl.classList.toggle('is-compact', useCompact);
-        const cBtn = document.getElementById('vcw-compact-btn');
-        if (cBtn) cBtn.textContent = useCompact ? 'Cards' : 'Compact';
-        const sBox = document.getElementById('vcw-search');
-        if (sBox) sBox.classList.toggle('is-show', allNodes.length >= 6 || fleetQuery !== '');
-        const nodes = fleetQuery
-          ? allNodes.filter(n => `${n.id} ${n.ip} ${n.version || ''}`.toLowerCase().includes(fleetQuery))
-          : allNodes;
-        const fmtUp = s => s >= 3600 ? Math.floor(s/3600) + 'h ' + Math.floor((s%3600)/60) + 'm' : s >= 60 ? Math.floor(s/60) + 'm ' + (s%60) + 's' : s + 's';
-        const layoutSig = `${useCompact?'c':'f'}|${fleetQuery}|` + nodes.map(n => `${n.id}:${n.ip}:${n.version||''}`).join(',');
-        if (layoutSig !== lastNodesLayoutSig) {
-          lastNodesLayoutSig = layoutSig;
-          nodesEl.innerHTML = nodes.length ? nodes.map(n => `
-            <div class="fleet-node" data-nid="${esc(n.id)}">
-              <div class="fn-head">
-                <div class="fn-id"><span class="dot ok pulse"></span>${esc(n.id)}</div>
-                <span class="badge b-ok">ONLINE</span>
-              </div>
-              <div class="fn-ip">
-                <span>${esc(n.ip)}</span>
-                <span class="badge b-op" style="font-size:9.5px;padding:2px 7px">${esc(n.version || 'v1.8')}</span>
-              </div>
-              <div class="fn-meta">
-                <div class="fn-stat"><span class="fn-lbl">Heartbeat</span><span class="fn-val" data-k="age" style="color:var(--ok)">${n.age}s ago</span></div>
-                <div class="fn-stat"><span class="fn-lbl">Uptime</span><span class="fn-val" data-k="up">${esc(fmtUp(n.uptime || 0))}</span></div>
-                <div class="fn-stat"><span class="fn-lbl">Polls</span><span class="fn-val" data-k="polls">${Number(n.polls || 1).toLocaleString()}</span></div>
-              </div>
-            </div>`).join('') : `<div class="fleet-empty">${fleetQuery ? 'No PS5 workers match your filter.' : 'No PS5 workers connected right now — GarlicSaves backup is standing by automatically.'}</div>`;
-        } else {
-          // Patch live counters in place -> zero DOM rebuild, zero scroll reset, zero flicker
-          for (const n of nodes) {
-            const card = nodesEl.querySelector(`.fleet-node[data-nid="${CSS.escape(n.id)}"]`);
-            if (!card) continue;
-            const aEl = card.querySelector('[data-k="age"]');
-            const uEl = card.querySelector('[data-k="up"]');
-            const pEl = card.querySelector('[data-k="polls"]');
-            const aTxt = `${n.age}s ago`, uTxt = fmtUp(n.uptime || 0), pTxt = Number(n.polls || 1).toLocaleString();
-            if (aEl && aEl.textContent !== aTxt) aEl.textContent = aTxt;
-            if (uEl && uEl.textContent !== uTxt) uEl.textContent = uTxt;
-            if (pEl && pEl.textContent !== pTxt) pEl.textContent = pTxt;
-          }
-        }
-      }
-      if (ps4Dot && ps4Sum) {
-        const ps4Txt = vcw.ps4_online ? `Active · last heartbeat ${vcw.ps4_age}s ago` : (vcw.ps4_age != null ? `Offline · last seen ${vcw.ps4_age}s ago` : 'No PS4 worker connected yet · optional');
-        ps4Dot.className = 'dot ' + (vcw.ps4_online ? 'ok pulse' : 'warn');
-        ps4Sum.textContent = ps4Txt;
-        if (ps4Node) ps4Node.classList.toggle('is-online', !!vcw.ps4_online);
-        if (ps4Badge) { ps4Badge.className = 'badge ' + (vcw.ps4_online ? 'b-ok' : 'b-warn'); ps4Badge.textContent = vcw.ps4_online ? 'ONLINE' : 'OFFLINE'; }
-      }
-      const ps5Bar = document.getElementById('vcw-ps5-bar');
-      const ps4Bar = document.getElementById('vcw-ps4-bar');
-      if (ps5Bar) {
-        const pct = vcw.ps5_online && vcw.ps5_age != null ? Math.max(8, Math.round(100 * (1 - vcw.ps5_age / 90))) : 0;
-        ps5Bar.style.width = pct + '%';
-        ps5Bar.classList.toggle('is-off', !vcw.ps5_online);
-      }
-      if (ps4Bar) {
-        const pct = vcw.ps4_online && vcw.ps4_age != null ? Math.max(8, Math.round(100 * (1 - vcw.ps4_age / 90))) : 0;
-        ps4Bar.style.width = pct + '%';
-        ps4Bar.classList.toggle('is-off', !vcw.ps4_online);
-      }
-      if (modeBadge) {
-        modeBadge.className = 'badge ' + (vcw.open_mode ? 'b-ok' : 'b-live');
-        modeBadge.textContent = vcw.open_mode ? 'OPEN COMMUNITY' : 'KEY-RESTRICTED';
-      }
+      const tsTxt = (sseConnected ? 'Stream live · ' : 'Fast sync · ') + fmtTime(STATE.generated_at);
+      document.getElementById('updated-at').textContent = tsTxt;
+      const du = document.getElementById('diag-updated');
+      if (du) du.textContent = tsTxt;
     }
 
     function renderWebhookBar() {
@@ -1251,8 +1455,7 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
     }
 
     async function postAdmin(params) {
-      const body = new URLSearchParams(params);
-      const res = await fetch('/admin', {method: 'POST', body, cache: 'no-store'});
+      const res = await fetch('/admin', {method: 'POST', body: new URLSearchParams(params), cache: 'no-store'});
       return res.json();
     }
 
@@ -1265,27 +1468,22 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
         setWhMsg(STATE.webhook?.auto_send ? 'Auto-send ON' : 'Auto-send OFF', true);
       } catch { setWhMsg('Toggle failed', false); }
     });
-
     document.getElementById('wh-send-batch')?.addEventListener('click', async (ev) => {
-      const btn = ev.currentTarget;
-      btn.disabled = true;
+      const btn = ev.currentTarget; btn.disabled = true;
       try {
         const d = await postAdmin({action: 'webhook_send_batch', filter: actFilter});
         setWhMsg(d.ok ? `Sent ${d.count ?? 0} rows to Discord` : (d.error || d.reason || 'Send failed'), !!d.ok);
       } catch { setWhMsg('Send failed', false); }
       finally { renderWebhookBar(); }
     });
-
     document.getElementById('wh-test')?.addEventListener('click', async (ev) => {
-      const btn = ev.currentTarget;
-      btn.disabled = true;
+      const btn = ev.currentTarget; btn.disabled = true;
       try {
         const d = await postAdmin({action: 'webhook_test'});
         setWhMsg(d.ok ? 'Test sent to Discord!' : (d.error || d.reason || 'Test failed'), !!d.ok);
       } catch { setWhMsg('Test failed', false); }
       finally { renderWebhookBar(); }
     });
-
     document.getElementById('wh-set-url')?.addEventListener('click', async () => {
       const url = prompt('Paste Discord Webhook URL (leave blank to use server secret):', '');
       if (url === null) return;
@@ -1296,32 +1494,20 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
         setWhMsg(d.ok ? (url.trim() ? 'Webhook URL saved' : 'Cleared override URL') : (d.error || 'Save failed'), !!d.ok);
       } catch { setWhMsg('Save failed', false); }
     });
-
     document.getElementById('vc-jobs')?.addEventListener('click', async (ev) => {
       const btn = ev.target.closest?.('.wh-row-btn');
       if (!btn) return;
-      btn.disabled = true;
-      const orig = btn.textContent;
-      btn.textContent = '…';
+      btn.disabled = true; const orig = btn.textContent; btn.textContent = '…';
       try {
         const d = await postAdmin({
-          action: 'webhook_send_row',
-          ts: btn.dataset.ts || '0',
-          op: btn.dataset.op || '',
-          ok: btn.dataset.ok || '0',
-          status: btn.dataset.status || '200',
-          code: btn.dataset.code || '',
-          ms: btn.dataset.ms || '0',
-          bytes: btn.dataset.bytes || '0',
+          action: 'webhook_send_row', ts: btn.dataset.ts || '0', op: btn.dataset.op || '',
+          ok: btn.dataset.ok || '0', status: btn.dataset.status || '200', code: btn.dataset.code || '',
+          ms: btn.dataset.ms || '0', bytes: btn.dataset.bytes || '0',
         });
         btn.textContent = d.ok ? 'Sent!' : 'Err';
         setWhMsg(d.ok ? 'Row sent to Discord' : (d.error || d.reason || 'Send failed'), !!d.ok);
-      } catch {
-        btn.textContent = 'Err';
-        setWhMsg('Send failed', false);
-      } finally {
-        setTimeout(() => { btn.textContent = orig; btn.disabled = false; }, 1600);
-      }
+      } catch { btn.textContent = 'Err'; setWhMsg('Send failed', false); }
+      finally { setTimeout(() => { btn.textContent = orig; btn.disabled = false; }, 1600); }
     });
 
     function applyFast(d) {
@@ -1334,9 +1520,7 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
       renderLive();
     }
 
-    // ---- Ultra Real-Time SSE Connection + Seamless 500ms Fallback (NEVER reloads page) ----
-    let es = null, fallbackTimer = null, fastBusy = false, upBusy = false;
-
+    let es = null, fallbackTimer = null, fastBusy = false;
     function setLiveBadge(modeText, ok = true) {
       const sig = `${modeText}|${ok ? 1 : 0}`;
       if (sig === lastLiveBadgeSig) return;
@@ -1344,7 +1528,6 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
       document.getElementById('live-pill').innerHTML =
         `<span class="dot ${ok ? 'ok pulse' : 'warn pulse'}"></span><span>${esc(modeText)}</span>`;
     }
-
     async function pollFastOnce() {
       if (fastBusy) return;
       fastBusy = true;
@@ -1353,35 +1536,27 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
         if (res.ok) applyFast(await res.json());
       } catch {} finally { fastBusy = false; }
     }
-
     function startFallback() {
       if (fallbackTimer) return;
-      setLiveBadge('ULTRA LIVE · 0.5s', true);
+      setLiveBadge('LIVE · 0.5s SYNC', true);
       fallbackTimer = setInterval(() => { if (!document.hidden) pollFastOnce(); }, 500);
     }
-
     function stopFallback() {
       if (fallbackTimer) { clearInterval(fallbackTimer); fallbackTimer = null; }
     }
-
     function connectStream() {
       if (es) { try { es.close(); } catch {} es = null; }
       if (typeof EventSource === 'undefined') { startFallback(); return; }
-      let gotFirstEvent = false;
+      let gotFirst = false;
       es = new EventSource('/admin?stream=1');
       es.addEventListener('fast', (ev) => {
-        gotFirstEvent = true;
-        sseConnected = true;
-        sseEvents++;
-        stopFallback();
-        setLiveBadge('ULTRA LIVE · 200ms STREAM', true);
+        gotFirst = true; sseConnected = true; stopFallback();
+        setLiveBadge('LIVE · 200ms STREAM', true);
         try { applyFast(JSON.parse(ev.data)); } catch {}
       });
       es.addEventListener('ping', (ev) => {
-        gotFirstEvent = true;
-        sseConnected = true;
-        stopFallback();
-        setLiveBadge('ULTRA LIVE · 200ms STREAM', true);
+        gotFirst = true; sseConnected = true; stopFallback();
+        setLiveBadge('LIVE · 200ms STREAM', true);
         try {
           const p = JSON.parse(ev.data);
           if (p.server_now) clockSkewMs = (p.server_now * 1000) - Date.now();
@@ -1389,30 +1564,10 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
           document.getElementById('updated-at').textContent = 'Stream live · ' + fmtTime(STATE.generated_at);
         } catch {}
       });
-      es.onerror = () => {
-        sseConnected = false;
-        // EventSource auto-reconnects after retry: 300ms; run seamless 500ms fallback in the gap
-        startFallback();
-      };
-      // If proxy ever buffers SSE for >3s without delivering first event, immediately activate 500ms fallback
-      setTimeout(() => { if (!gotFirstEvent) startFallback(); }, 3000);
+      es.onerror = () => { sseConnected = false; startFallback(); };
+      setTimeout(() => { if (!gotFirst) startFallback(); }, 3000);
     }
-
-    // Smooth 10fps (100ms) live elapsed timer ticker for in-flight jobs
-    setInterval(() => {
-      const cells = document.querySelectorAll('#live-jobs td[data-started]');
-      if (!cells.length) return;
-      const nowSrv = Date.now() + clockSkewMs;
-      cells.forEach(td => {
-        const st = Number(td.dataset.started) * 1000;
-        if (st > 0) td.textContent = fmtMs(Math.max(0, nowSrv - st));
-      });
-    }, 100);
-
-    document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) { pollFastOnce(); }
-    });
-
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) pollFastOnce(); });
     renderLive();
     connectStream();
   </script>
