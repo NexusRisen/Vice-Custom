@@ -108,6 +108,20 @@ class RelationshipForce(unittest.TestCase):
         R2 = player.read(out_dis)['relationship']
         self.assertEqual((R2['locked'], R2['disabled']), (False, False))
 
+    def test_force_leaves_a_finished_save_alone(self):
+        # 90, 95, 99 at level 3 and locked already show 4/4 on a PS5; unlocking would let it decay
+        for value in (90, 95, 99):
+            b = save_bytes(value=value, cap=100, level=3, locked=True, disabled=False)
+            self.assertEqual(player.apply(b, {'relationshipForce': True}), (b, []))
+
+    def test_force_still_maxes_what_is_not_a_finished_save(self):
+        for value, level, locked, disabled in ((85, 2, True, False), (89, 3, True, False), (95, 2, True, False),
+                                               (95, 3, False, False), (95, 3, True, True)):
+            with self.subTest(value=value, level=level, locked=locked, disabled=disabled):
+                out, log = player.apply(save_bytes(value, 100, 0, level, locked, disabled), {'relationshipForce': True})
+                R = player.read(out)['relationship']
+                self.assertEqual((len(log), R['value'], R['level'], R['locked'], R['disabled']), (1, 100, 3, False, False))
+
 
 if __name__ == '__main__':
     unittest.main()

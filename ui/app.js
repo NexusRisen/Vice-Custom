@@ -18180,23 +18180,27 @@
   const SF_HELP = {
     raulCall: 'Chapter 4, Raul’s Plan: after Heavy Lifting or Photo/Shoot the story list says “Raul will call Lucia”, and the call never comes. Calling Raul goes to voicemail and the Meet Raul marker for Making Gainz never appears.',
     mosesList: 'Moses’ seven-car list can stay stuck open with a phantom map marker if one of the cars was permanently lost or destroyed after all seven jobs finished.',
+    mosesLostCar: 'One of the seven vehicles Moses asked for was lost (for example seized and destroyed). The job stays failed, the car never respawns, and Moses’ list stays frozen.',
     wymanCars: 'Wyman’s five built scrapyard cars disappear once sold or registered. This restores sold or registered cars back to his scrapyard so you can drive or pick them up again.'
   };
   const SF_STATE = {stuck: 'This save is stuck here and ready to fix.',
                     armed: 'Not stuck: the story step is waiting to fire normally. Play as Lucia for a few minutes.',
                     done: 'Already clean — nothing needs fixing in this save.',
+                    open: 'Not stuck: Moses’ jobs are still open in this save.',
                     running: 'Still in progress in this save.',
                     not_reached: 'This save hasn’t reached this point of the story yet.',
                     no_sign: 'This save doesn’t show the known sign of this bug, so the fix isn’t offered.',
-                    unknown: 'This save can’t tell yet.'};
+                    unknown: 'This save doesn’t show the exact sign of this bug, so the fix isn’t offered.'};
   const SF_WHAT = {
     raulCall: 'Moves story-flow step 0x377F9929 from finished back to active (activation count 1). Nothing else changes.',
     mosesList: 'Closes Moses’ ambient list objective (0x1ED7DE6F: Flags 0, State 0, removed from active list). All completed/failed jobs and sales stay untouched.',
+    mosesLostCar: 'Reopens the lost Moses job across three sections: ScriptAmbientObjective (Flags 0, State 2, back on active list), Discovery (StateFlags 192 → 64 + both discovery lists), and removes its ScriptGameCompletion record. Tested on PS5 with Yosemite 1500; the other six use the same edits.',
     wymanCars: 'Restores each sold/registered Wyman car objective back to the scrapyard active list (Flags 0, State 2). Note: a car currently registered in a garage must be sold, saved, and reloaded to appear in the yard.'
   };
   const SF_AFTER = {
     raulCall: 'After loading: switch to Lucia and walk around for 2 to 3 minutes. Raul should call and the Meet Raul marker will appear.',
     mosesList: 'After loading: Moses’ stuck list and phantom marker should be cleared.',
+    mosesLostCar: 'After loading: go back to where the vehicle first spawned (Bastion Street for the Yosemite 1500) and deliver it to Moses.',
     wymanCars: 'After loading: visit Wyman’s scrapyard to see your restored cars back in the yard.'
   };
   function storyFixes(s) {
@@ -18209,6 +18213,8 @@
       let chips = '';
       if (f.key === 'mosesList' && f.jobs) {
         chips = `<div class="vc-sf-chips" data-no-i18n><span class="vc-sf-chip">${f.jobsOver}/${f.jobs} jobs finished</span>${f.jobsFailed ? `<span class="vc-sf-chip is-warn">${f.jobsFailed} failed</span>` : ''}</div>`;
+      } else if (f.key === 'mosesLostCar' && f.objective) {
+        chips = `<div class="vc-sf-chips" data-no-i18n><span class="vc-sf-chip is-warn">Lost job · 0x${esc(f.objective)}</span></div>`;
       } else if (f.key === 'wymanCars' && ((f.gone || []).length || (f.inYard || []).length)) {
         chips = `<div class="vc-sf-chips" data-no-i18n>${(f.gone || []).map(c => `<span class="vc-sf-chip is-warn">${esc(c)} · Gone</span>`).join('')}${(f.inYard || []).map(c => `<span class="vc-sf-chip is-ok">${esc(c)} · In yard</span>`).join('')}</div>`;
       }
@@ -18216,11 +18222,13 @@
         ? `${(f.gone || []).length} of ${(f.gone || []).length + (f.inYard || []).length} scrapyard cars can be returned.`
         : f.key === 'mosesList' && f.state === 'stuck'
           ? `All ${f.jobs || 7} jobs are over, but Moses’ list is still stuck open.`
-          : (SF_STATE[f.state] || SF_STATE.unknown);
+          : f.key === 'mosesLostCar' && f.state === 'stuck'
+            ? `A Moses vehicle job failed and can be reopened so you can finish it.`
+            : (SF_STATE[f.state] || SF_STATE.unknown);
       let body = f.state === 'no_sign' && !can ? cp3Problem(esc('This save doesn’t show the known sign of this bug, so the fix isn’t offered.'), esc('The call may still come: play as Lucia for a few minutes.'))
         : `${chips}<span class="${can ? 'note' : 'why'}">${esc(stateLabel)}</span>`;
       if (can) body += (f.photoShoot === false ? `<span class="note">Photo/Shoot isn’t done in this save yet. Finish it and Abe’s fee first if you can.</span>` : '')
-        + `<label class="toggle"><input type="checkbox" role="switch" data-act="sf-pick" data-fix="${esc(f.key)}" ${picked ? 'checked' : ''}><span class="track" aria-hidden="true"></span> ${f.key === 'wymanCars' ? 'Return cars to scrapyard' : f.key === 'mosesList' ? 'Close Moses’ list' : 'Fix this'}</label>`
+        + `<label class="toggle"><input type="checkbox" role="switch" data-act="sf-pick" data-fix="${esc(f.key)}" ${picked ? 'checked' : ''}><span class="track" aria-hidden="true"></span> ${f.key === 'wymanCars' ? 'Return cars to scrapyard' : f.key === 'mosesList' ? 'Close Moses’ list' : f.key === 'mosesLostCar' ? 'Reopen lost job' : 'Fix this'}</label>`
         + (SF_WHAT[f.key] ? `<details class="cp3-details"><summary>Show details</summary><p class="note">${esc(SF_WHAT[f.key])}</p></details>` : '')
         + (picked ? `<span class="note">Will be applied when you save edits. ${esc(SF_AFTER[f.key] || '')}</span>` : '');
       return `<div class="field sf-fix" data-state="${esc(f.state)}"><div class="name"><span>${esc(f.name)}</span>${can ? ` ${riskTag(f.status === 'reported' ? 'reported' : 'experimental')}` : ''}<span class="help">${esc(SF_HELP[f.key] || '')}</span></div>
@@ -23924,6 +23932,9 @@
     if (a === 'sf-pick') {                      // apply a story fix, or take it back (storyfixes.py)
       const d = draftOf(S.slot).completion, key = b.dataset.fix, sf = d.storyFixes || (d.storyFixes = {});
       if (b.checked) sf[key] = true; else delete sf[key];
+      // closing Moses' list and reopening one of his jobs exclude each other: the last pick stays
+      if (b.checked && key === 'mosesList') delete sf.mosesLostCar;
+      if (b.checked && key === 'mosesLostCar') delete sf.mosesList;
       if (!Object.keys(sf).length) delete d.storyFixes;
       S.mainKey = ''; renderMain(); renderPending(); renderCounts();
       return;

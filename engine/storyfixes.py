@@ -62,6 +62,7 @@ import json
 
 import featurelib as fl
 import moseslist
+import moseslost
 import wymancars
 import socialposts
 
@@ -193,7 +194,7 @@ def read(b):
                       'heavyLifting': None if records is None else f['after'] in records,
                       'photoShoot': None if records is None else PHOTO_SHOOT in records,
                       'makingGainz': None if records is None else f['until'] in records})
-    fixes += [f for f in (moseslist.read_fix(s), wymancars.read_fix(s)) if f]
+    fixes += [f for f in (moseslist.read_fix(s), moseslost.read_fix(s), wymancars.read_fix(s)) if f]
     return {'feature': FEATURE, 'fixes': fixes, 'risk': 'experimental', 'chapter': list(ch) if ch else None}
 
 
@@ -243,8 +244,9 @@ def apply(b, choice):
             continue
         if val is not True:
             raise fl.FeatureError('bad_request')
-        if key in (moseslist.KEY, wymancars.KEY):
-            b, done = (moseslist if key == moseslist.KEY else wymancars).apply(b)
+        other = {m.KEY: m for m in (moseslist, moseslost, wymancars)}.get(key)
+        if other:
+            b, done = other.apply(b)
             first += done
             continue
         if key not in BY_KEY:
