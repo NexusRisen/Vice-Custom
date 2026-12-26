@@ -107,8 +107,10 @@ def extract_jsav(filename, data):
                     return {'kind': 'jsav', 'jsav': jsav, 'sourceFormat': f"{insp.get('platform', 'ZIP').upper()} Archive", 'inner': chosen.get('inner') or base}
         except Exception:
             pass
-        # Fallback: scan ZIP entries for a raw JSAV file or an encrypted PS5 image
+        # Fallback: scan ZIP entries — prioritize raw JSAV (SARCxxxx / memory.dat) before ASAV/SLAYER1 or encrypted sdimg_*
         try:
+            best_asav = None
+            best_enc = None
             with zipfile.ZipFile(io.BytesIO(raw)) as zf:
                 for info in zf.infolist():
                     if info.is_dir() or info.file_size <= 0 or info.file_size > MAX_TRANSFER_BYTES:
@@ -119,12 +121,20 @@ def extract_jsav(filename, data):
                     entry = zf.read(info)
                     if entry[:4] == b'JSAV':
                         return {'kind': 'jsav', 'jsav': entry, 'sourceFormat': 'ZIP (Decrypted JSAV)', 'inner': ename}
-                    if entry[:4] == b'ASAV' or entry[:7] == b'SLAYER1':
-                        jsav, _ = xboxsave.decode(entry)
-                        return {'kind': 'jsav', 'jsav': jsav, 'sourceFormat': 'ZIP (ASAV Container)', 'inner': ename}
-                    if encsave.is_image(entry):
+                    if best_asav is None and (entry[:4] == b'ASAV' or entry[:7] == b'SLAYER1') and ename.lower() != 'chives.dat':
+                        try:
+                            jsav, _ = xboxsave.decode(entry)
+                            if jsav[:4] == b'JSAV':
+                                best_asav = {'kind': 'jsav', 'jsav': jsav, 'sourceFormat': 'ZIP (ASAV Container)', 'inner': ename}
+                        except Exception:
+                            pass
+                    if best_enc is None and encsave.is_image(entry):
                         canon = encsave.canon_image(ename) or 'sdimg_SAVEDATASARC0000'
-                        return {'kind': 'encrypted_ps5', 'imageName': canon, 'raw': entry, 'sourceFormat': 'ZIP (Encrypted PS5 Image)'}
+                        best_enc = {'kind': 'encrypted_ps5', 'imageName': canon, 'raw': entry, 'sourceFormat': 'ZIP (Encrypted PS5 Image)'}
+            if best_asav is not None:
+                return best_asav
+            if best_enc is not None:
+                return best_enc
         except Exception as e:
             raise TransferError('bad_zip', f'Could not read ZIP archive: {e}') from None
 

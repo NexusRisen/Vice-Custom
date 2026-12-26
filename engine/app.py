@@ -7319,7 +7319,10 @@ class H(BaseHTTPRequestHandler):
                                 '/api/restore', '/api/update/check', '/api/update/settings', '/api/update/restart', '/api/update/install',
                                 '/api/streamer/settings',
                                 '/api/outfit-editor/check', '/api/outfit-editor/import', '/api/garage/share',
-                                '/api/garage/import') and not xbox_multi:
+                                '/api/garage/import',
+                                '/api/hex/search', '/api/hex/patch',
+                                '/api/transfer/inspect', '/api/transfer/apply',
+                                '/api/transfer/read-sfo', '/api/transfer/standalone') and not xbox_multi:
                     raise Fail('selection_changed')
                 if (xbox_multi or path in ('/api/patch', '/api/restore')) and body.get('selectionId') != STATE['selectionId']:
                     raise Fail('selection_changed')
@@ -7721,6 +7724,7 @@ class H(BaseHTTPRequestHandler):
                         slot['modified'] = True
                         slot['changes'] = ch
                         STATE['readyToUpload'] = True
+                        enc_refresh()
                     return self._send(200, {'ok': True, 'summary': summary, 'slot': slot['file']})
 
                 def _job_transfer():
