@@ -31,7 +31,7 @@ function vc_render_head(array $opts = []): void
     $installerUrl = $latest['installer']['url'] ?? VC_GITHUB_RELEASES_URL;
     $macosUrl = $latest['macos']['url'] ?? VC_GITHUB_RELEASES_URL;
     $linuxUrl = $latest['linux']['url'] ?? VC_GITHUB_RELEASES_URL;
-    $assetV = $version . '.25';
+    $assetV = $version . '.26';
 
     $breadcrumbSchema = '';
     if (!empty($breadcrumbs)) {
@@ -126,7 +126,7 @@ function vc_render_head(array $opts = []): void
         <a href="/gta-6-save-editor" class="<?= $active === 'guides' ? 'active' : '' ?>">Guides</a>
         <a href="/releases.php" class="<?= $active === 'releases' ? 'active' : '' ?>">Releases</a>
         <a href="/jb" class="<?= $active === 'jb' ? 'active' : '' ?>">PS5 JB</a>
-        <a href="/host" class="<?= $active === 'host' ? 'active' : '' ?>">Host Worker</a>
+        <a href="/host" class="<?= $active === 'host' ? 'active' : '' ?>">Host</a>
         <a href="/support.php" class="<?= $active === 'support' ? 'active' : '' ?>">Support</a>
         <div class="vc-drawer-extras">
           <a class="vc-btn vc-btn-sm vc-btn-glass" href="/why-vice-custom">Why Vice Custom (Comparison)</a>
@@ -201,7 +201,7 @@ function vc_render_footer(array $gh = [], string $active = ''): void
     $installerUrl = $latest['installer']['url'] ?? VC_GITHUB_RELEASES_URL;
     $macosUrl = $latest['macos']['url'] ?? VC_GITHUB_RELEASES_URL;
     $linuxUrl = $latest['linux']['url'] ?? VC_GITHUB_RELEASES_URL;
-    $assetV = $version . '.25';
+    $assetV = $version . '.26';
     $script = basename((string)($_SERVER['SCRIPT_NAME'] ?? 'index.php'));
     if ($active === '') {
         $active = match ($script) {

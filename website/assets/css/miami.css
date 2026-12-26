@@ -209,8 +209,9 @@ code, pre {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
-  min-height: 72px;
+  gap: 12px;
+  min-height: 70px;
+  max-width: 1320px;
 }
 
 .vc-brand {
@@ -263,16 +264,19 @@ code, pre {
 .vc-nav-links {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 2px;
+  min-width: 0;
+  flex-wrap: nowrap;
 }
 
 .vc-nav-links a {
   color: var(--text-soft);
   font-weight: 600;
-  font-size: 0.91rem;
-  padding: 9px 14px;
+  font-size: 0.86rem;
+  padding: 7px 11px;
   border-radius: 999px;
   white-space: nowrap;
+  flex-shrink: 0;
   transition: all 0.18s ease;
 }
 
@@ -1829,13 +1833,13 @@ code, pre {
    COMPACT DESKTOP / SPLIT-SCREEN WINDOWS (821px - 1200px)
    Guarantees zero navbar overflow at 900px, 1024px, 1100px, and 1180px!
    ========================================================================== */
-@media (max-width: 1200px) {
+@media (max-width: 1260px) {
   .vc-nav-links {
-    gap: 2px;
+    gap: 1px;
   }
   .vc-nav-links a {
-    padding: 8px 11px;
-    font-size: 0.86rem;
+    padding: 7px 9px;
+    font-size: 0.83rem;
   }
   .vc-live-pill #vc-live-discord-online {
     display: none;
@@ -1849,7 +1853,7 @@ code, pre {
   }
 }
 
-@media (max-width: 1060px) {
+@media (max-width: 1080px) {
   .vc-nav-actions .vc-live-pill {
     display: none;
   }
@@ -1915,9 +1919,39 @@ code, pre {
     margin: 0 auto;
     width: 100%;
   }
-  .vc-nav-links a {
-    padding: 7px 9px;
-    font-size: 0.83rem;
+  .vc-nav-links {
+    display: none;
+  }
+  .vc-nav-toggle {
+    display: inline-flex;
+  }
+  .vc-nav.nav-open .vc-nav-links {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    position: absolute;
+    top: calc(100% + 1px);
+    left: 0;
+    right: 0;
+    max-height: calc(100dvh - 70px);
+    overflow-y: auto;
+    padding: 14px 16px calc(20px + var(--safe-bottom));
+    background: rgba(6, 9, 22, 0.98);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72);
+  }
+  .vc-nav.nav-open .vc-nav-links > a {
+    padding: 12px 14px;
+    border-radius: 12px;
+    font-size: 0.96rem;
+  }
+  .vc-nav.nav-open .vc-drawer-extras {
+    display: grid;
+    gap: 8px;
+    margin-top: 8px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
   }
   .vc-brand-sub {
     display: none;
