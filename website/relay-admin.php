@@ -644,7 +644,7 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
   <link rel="icon" href="/assets/art/icon.svg" type="image/svg+xml">
-  <title>Vice Custom · Admin Mission Control</title>
+  <title>Vice Custom · Admin</title>
   <style>
     :root{
       --bg:#05070e;--bg2:#0a0f1d;--panel:rgba(12,18,34,.82);--panel2:rgba(19,28,50,.9);
@@ -956,13 +956,13 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
         <img src="/assets/art/icon.svg" alt="Vice Custom logo">
         <div>
           <h1 class="login-brand-name">Vice Custom</h1>
-          <div class="login-kicker">Admin Portal · Mission Control</div>
+          <div class="login-kicker">Staff Panel</div>
         </div>
       </div>
-      <p class="login-desc">Monitor the live PS5 Worker Fleet, real-time save throughput, async queue depth, and relay diagnostics.</p>
+      <p class="login-desc">Sign in with Discord to watch connected PS5 hosts, live save jobs, and relay logs.</p>
       <div class="login-badge-row">
-        <span class="login-chip"><span class="dot ok pulse"></span>200ms Live Stream</span>
-        <span class="login-chip">Vice Customs Staff Only</span>
+        <span class="login-chip"><span class="dot ok pulse"></span>Live updates</span>
+        <span class="login-chip">Vice Customs Staff</span>
       </div>
       <?php if ($loginError !== ''): ?><div class="login-err"><?= vc_e($loginError) ?></div><?php endif; ?>
       <?php if ($discordCfg !== null): ?>
@@ -987,24 +987,24 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
           <img src="/assets/art/icon.svg" alt="Vice Custom logo">
           <div>
             <h2 class="sb-title">Vice Custom</h2>
-            <div class="sb-sub">Mission Control</div>
+            <div class="sb-sub">Staff Panel</div>
           </div>
         </div>
-        <div class="sb-live" id="live-pill"><span class="dot ok pulse"></span><span>LIVE · 200ms STREAM</span></div>
+        <div class="sb-live" id="live-pill"><span class="dot ok pulse"></span><span>Live</span></div>
         <nav class="sb-nav" id="sb-nav">
           <button type="button" class="nav-btn is-on" data-tab="overview">
             <span class="nav-l"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Overview</span>
           </button>
           <button type="button" class="nav-btn" data-tab="fleet">
-            <span class="nav-l"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><circle cx="6.5" cy="6.5" r="1"/><circle cx="6.5" cy="17.5" r="1"/></svg>PS5 Fleet</span>
+            <span class="nav-l"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><circle cx="6.5" cy="6.5" r="1"/><circle cx="6.5" cy="17.5" r="1"/></svg>PS5 Hosts</span>
             <span class="nav-count is-ok" id="nav-fleet-cnt">0</span>
           </button>
           <button type="button" class="nav-btn" data-tab="feed">
-            <span class="nav-l"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>Live Feed</span>
+            <span class="nav-l"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>Activity</span>
             <span class="nav-count" id="nav-feed-cnt">0</span>
           </button>
           <button type="button" class="nav-btn" data-tab="diag">
-            <span class="nav-l"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>Diagnostics</span>
+            <span class="nav-l"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>Logs</span>
             <span class="nav-count is-ok" id="nav-err-cnt">0</span>
           </button>
         </nav>
@@ -1036,7 +1036,7 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
         <div class="page-head">
           <div>
             <h1>Overview</h1>
-            <p id="ov-sub">Real-time health of the Vice Custom PS5 Worker Fleet and priority relay.</p>
+            <p id="ov-sub">Live status for Vice Custom’s PS5 hosts and save relay.</p>
           </div>
           <span class="m" id="updated-at">Connecting…</span>
         </div>
@@ -1044,15 +1044,15 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
         <div class="grid4" id="kpis"></div>
 
         <div class="inflight-bar" id="vc-inflight">
-          <div class="inf-list" id="vc-inflight-list">All workers idle · ready for incoming saves</div>
+          <div class="inf-list" id="vc-inflight-list">All quiet — waiting for the next save.</div>
           <span class="mono" style="font-size:11px;color:var(--dim)" id="vc-inflight-count">0 active</span>
         </div>
 
         <div class="ov-split">
           <div class="card">
             <div class="sec-h">
-              <h2><span class="dot warn" id="ov-dot"></span>Active PS5 Nodes</h2>
-              <button type="button" class="btn-ghost" onclick="switchTab('fleet')">Manage fleet →</button>
+              <h2><span class="dot warn" id="ov-dot"></span>Online PS5 Hosts</h2>
+              <button type="button" class="btn-ghost" onclick="switchTab('fleet')">See all →</button>
             </div>
             <div class="hb-track"><div class="hb-fill is-off" id="ov-hb-bar"></div></div>
             <div class="fleet-grid is-compact" id="ov-fleet-preview"></div>
@@ -1060,12 +1060,12 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
 
           <div class="card">
             <div class="sec-h">
-              <h2>Latest Relay Activity</h2>
-              <button type="button" class="btn-ghost" onclick="switchTab('feed')">Full feed →</button>
+              <h2>Recent Activity</h2>
+              <button type="button" class="btn-ghost" onclick="switchTab('feed')">Full log →</button>
             </div>
             <div class="tscroll is-short">
               <table>
-                <thead><tr><th>Time</th><th>Op</th><th>Result</th><th>Duration</th><th>Size</th><th>Ver</th></tr></thead>
+                <thead><tr><th>Time</th><th>Op</th><th>Result</th><th>Time Taken</th><th>Size</th><th>Ver</th></tr></thead>
                 <tbody id="ov-recent"></tbody>
               </table>
             </div>
@@ -1073,18 +1073,18 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
         </div>
       </section>
 
-      <!-- ==================== TAB 2: PS5 FLEET ==================== -->
+      <!-- ==================== TAB 2: PS5 HOSTS ==================== -->
       <section class="view" id="view-fleet">
         <div class="page-head">
           <div>
-            <h1>PS5 Worker Fleet</h1>
-            <p id="vcw-summary">Checking worker heartbeats…</p>
+            <h1>PS5 Hosts</h1>
+            <p id="vcw-summary">Checking connected PS5s…</p>
           </div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-            <input type="search" id="vcw-search" class="fleet-search" placeholder="Filter by node, IP, version…" autocomplete="off">
+            <input type="search" id="vcw-search" class="fleet-search" placeholder="Search host, IP, version…" autocomplete="off">
             <button type="button" id="vcw-compact-btn" class="btn-ghost" onclick="toggleFleetCompact()">Compact</button>
-            <button type="button" class="btn-ghost" onclick="document.getElementById('vcw-cmd-wrap').classList.toggle('is-open')">Deploy Cmd</button>
-            <span class="badge b-ok" id="vcw-mode-badge">OPEN COMMUNITY</span>
+            <button type="button" class="btn-ghost" onclick="document.getElementById('vcw-cmd-wrap').classList.toggle('is-open')">Send Command</button>
+            <span class="badge b-ok" id="vcw-mode-badge">OPEN HOSTS</span>
             <span class="badge b-warn" id="vcw-ps5-badge">OFFLINE</span>
           </div>
         </div>
@@ -1099,12 +1099,12 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
         </div>
       </section>
 
-      <!-- ==================== TAB 3: LIVE FEED ==================== -->
+      <!-- ==================== TAB 3: ACTIVITY ==================== -->
       <section class="view" id="view-feed">
         <div class="page-head">
           <div>
-            <h1>Live Activity Feed</h1>
-            <p>Streaming transfer keys, decrypts, encrypts, and resigns in real time.</p>
+            <h1>Activity</h1>
+            <p>Recent keys, decrypts, encrypts, and resigns.</p>
           </div>
           <span class="m" id="vc-jobs-count">—</span>
         </div>
@@ -1118,34 +1118,34 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
               <button type="button" class="fbtn" data-f="err">Errors</button>
             </div>
             <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-              <div class="filters" id="wh-bar" title="Sends Timestamp, Op, Result, Duration &amp; Size to Discord (never IP or Backend)">
+              <div class="filters" id="wh-bar" title="Posts Time, Op, Result, Speed &amp; Size to Discord (never IPs)">
                 <button type="button" class="fbtn" id="wh-toggle">Discord Auto: —</button>
-                <button type="button" class="fbtn" id="wh-send-batch">Send to Discord</button>
+                <button type="button" class="fbtn" id="wh-send-batch">Post to Discord</button>
                 <button type="button" class="fbtn" id="wh-test">Test</button>
-                <button type="button" class="fbtn" id="wh-set-url">Set URL</button>
+                <button type="button" class="fbtn" id="wh-set-url">Webhook URL</button>
               </div>
               <span class="m" id="wh-msg" style="font-size:12px"></span>
             </div>
           </div>
           <div class="tscroll">
             <table>
-              <thead><tr><th>Time</th><th>Backend</th><th>Op</th><th>Result</th><th>Duration</th><th>Size</th><th>Ver</th><th>Discord</th></tr></thead>
+              <thead><tr><th>Time</th><th>Host</th><th>Op</th><th>Result</th><th>Speed</th><th>Size</th><th>Ver</th><th>Discord</th></tr></thead>
               <tbody id="vc-jobs"></tbody>
             </table>
           </div>
         </div>
       </section>
 
-      <!-- ==================== TAB 4: DIAGNOSTICS ==================== -->
+      <!-- ==================== TAB 4: LOGS ==================== -->
       <section class="view" id="view-diag">
         <div class="page-head">
           <div>
-            <h1>Diagnostics &amp; Tools</h1>
-            <p>Relay error log, worker downloads, and log maintenance.</p>
+            <h1>Error Logs</h1>
+            <p>Relay errors, PS5 worker download, and log reset.</p>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <a class="btn btn-cyan" href="/worker/vicesave-ps5.elf" download>↓ Download vicesave-ps5.elf</a>
-            <form method="post" action="/admin" style="margin:0" onsubmit="return confirm('Clear relay activity and diagnostic logs?')">
+            <form method="post" action="/admin" style="margin:0" onsubmit="return confirm('Clear all activity and error logs?')">
               <input type="hidden" name="action" value="clear_logs">
               <button type="submit" class="btn-danger">Clear Logs</button>
             </form>
@@ -1154,7 +1154,7 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
 
         <div class="card">
           <div class="sec-h">
-            <h2>Diagnostic Error Log</h2>
+            <h2>Recent Errors</h2>
             <span class="m" id="diag-updated">—</span>
           </div>
           <div id="err-area"></div>
@@ -1291,13 +1291,13 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
         lastKpiSig = kpiSig;
         document.getElementById('kpis').innerHTML = `
           <div class="card kpi k-ok">
-            <div class="kpi-head"><span class="k">Success Rate</span><span class="badge ${errSum===0?'b-ok':'b-warn'}">${errSum===0?'Healthy':'Check'}</span></div>
+            <div class="kpi-head"><span class="k">Success Rate</span><span class="badge ${errSum===0?'b-ok':'b-warn'}">${errSum===0?'Good':'Check'}</span></div>
             <div class="v ${errSum===0?'is-ok':'is-cyan'}">${esc(ratePct)}</div>
-            <div class="m">${okSum.toLocaleString()} succeeded · ${errSum} errors</div>
+            <div class="m">${okSum.toLocaleString()} ok · ${errSum} failed</div>
             <div class="kpi-bar"><i style="width:${rateNum.toFixed(1)}%"></i></div>
           </div>
           <div class="card kpi k-pink">
-            <div class="kpi-head"><span class="k">Save Jobs</span><span class="badge b-enc">ASAV + PFS</span></div>
+            <div class="kpi-head"><span class="k">Saves</span><span class="badge b-enc">PS5</span></div>
             <div class="v is-ok">${saveTotal.toLocaleString()}</div>
             <div class="mini-chips">
               <span class="mchip c-d">D:${c.decrypt_ok||0}</span>
@@ -1306,14 +1306,14 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
             </div>
           </div>
           <div class="card kpi k-cyan">
-            <div class="kpi-head"><span class="k">Transfer Keys (PPR)</span><span class="badge b-key">Fast Lane</span></div>
+            <div class="kpi-head"><span class="k">Transfer Keys</span><span class="badge b-key">Pairing</span></div>
             <div class="v is-cyan">${(c.keys_ok||0).toLocaleString()}</div>
-            <div class="m">${activeKeys} live · ${c.keys_err || 0} errors</div>
+            <div class="m">${activeKeys} running · ${c.keys_err || 0} failed</div>
           </div>
           <div class="card kpi k-amber">
-            <div class="kpi-head"><span class="k">Live Queue</span><span class="badge ${qCount>0?'b-live':'b-ok'}">${qCount>0?'Active':'Idle'}</span></div>
+            <div class="kpi-head"><span class="k">Queue</span><span class="badge ${qCount>0?'b-live':'b-ok'}">${qCount>0?'Busy':'Ready'}</span></div>
             <div class="v is-pink">${qCount} <span style="font-size:15px;font-weight:700;color:var(--muted)">/ ${capTotal}</span></div>
-            <div class="m">${qCount ? 'Processing on PS5 fleet' : 'Ready for instant jobs'}</div>
+            <div class="m">${qCount ? 'Running on PS5 hosts' : 'Ready for saves'}</div>
             <div class="kpi-bar"><i style="width:${qPct}%"></i></div>
           </div>`;
       }
@@ -1331,14 +1331,14 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
           if (infCnt) infCnt.textContent = `${activeJobs.length} active`;
           infList.innerHTML = activeJobs.length
             ? activeJobs.map(j => `<div class="inf-pill">${opBadge(j.operation)}<span class="mono" style="color:var(--muted)">#${esc(j.id)}</span>${statusBadge(j.status)}</div>`).join('')
-            : 'All workers idle · ready for incoming saves';
+            : 'All quiet — waiting for the next save.';
         }
       }
 
       // Fleet status + Overview preview + Full Fleet view (zero DOM rebuild on counter ticks)
       const ps5Txt = vcw.ps5_online
-        ? `${ps5Cnt} PS5 worker${ps5Cnt === 1 ? '' : 's'} connected · last heartbeat ${vcw.ps5_age ?? 0}s ago · ${qCount} / ${capTotal} queue slots used`
-        : '0 PS5 workers connected · GarlicSaves backup standing by automatically';
+        ? `${ps5Cnt} PS5 host${ps5Cnt === 1 ? '' : 's'} online · last ping ${vcw.ps5_age ?? 0}s ago · ${qCount} of ${capTotal} queue slots in use`
+        : 'No PS5 hosts online right now — GarlicSaves is covering saves until one connects.';
       const vcwSum = document.getElementById('vcw-summary');
       if (vcwSum && vcwSum.textContent !== ps5Txt) vcwSum.textContent = ps5Txt;
       const ovDot = document.getElementById('ov-dot');
@@ -1351,7 +1351,7 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
       const modeBadge = document.getElementById('vcw-mode-badge');
       if (modeBadge) {
         modeBadge.className = 'badge ' + (vcw.open_mode ? 'b-ok' : 'b-live');
-        modeBadge.textContent = vcw.open_mode ? 'OPEN COMMUNITY' : 'KEY-RESTRICTED';
+        modeBadge.textContent = vcw.open_mode ? 'OPEN HOSTS' : 'KEY ONLY';
       }
       const hbPct = vcw.ps5_online && vcw.ps5_age != null ? Math.max(10, Math.round(100 * (1 - vcw.ps5_age / 90))) : 0;
       for (const bid of ['vcw-ps5-bar', 'ov-hb-bar']) {
@@ -1366,7 +1366,7 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
         if (ovSig !== lastOvNodesSig) {
           lastOvNodesSig = ovSig;
           ovFleet.innerHTML = top4.length ? top4.map(fleetCardHtml).join('')
-            : `<div class="fleet-empty">No PS5 workers connected right now.</div>`;
+            : `<div class="fleet-empty">No PS5 hosts online right now.</div>`;
         } else {
           patchFleetCounters(ovFleet, top4);
         }
@@ -1385,7 +1385,7 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
         if (layoutSig !== lastNodesLayoutSig) {
           lastNodesLayoutSig = layoutSig;
           nodesEl.innerHTML = nodes.length ? nodes.map(fleetCardHtml).join('')
-            : `<div class="fleet-empty">${fleetQuery ? 'No PS5 workers match your filter.' : 'No PS5 workers connected right now — GarlicSaves backup is standing by automatically.'}</div>`;
+            : `<div class="fleet-empty">${fleetQuery ? 'No PS5 hosts match that search.' : 'No PS5 hosts online right now. GarlicSaves is covering saves until one connects.'}</div>`;
         } else {
           patchFleetCounters(nodesEl, nodes);
         }
@@ -1423,9 +1423,9 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
         lastErrSig = errSig;
         document.getElementById('err-area').innerHTML = errs.length
           ? `<div class="errbox">${esc(errSig)}</div>`
-          : `<span class="badge b-ok">0 relay errors recorded</span>`;
+          : `<span class="badge b-ok">No errors logged</span>`;
       }
-      const tsTxt = (sseConnected ? 'Stream live · ' : 'Fast sync · ') + fmtTime(STATE.generated_at);
+      const tsTxt = (sseConnected ? 'Live · ' : 'Updated · ') + fmtTime(STATE.generated_at);
       document.getElementById('updated-at').textContent = tsTxt;
       const du = document.getElementById('diag-updated');
       if (du) du.textContent = tsTxt;
@@ -1538,7 +1538,7 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
     }
     function startFallback() {
       if (fallbackTimer) return;
-      setLiveBadge('LIVE · 0.5s SYNC', true);
+      setLiveBadge('Live · Polling', true);
       fallbackTimer = setInterval(() => { if (!document.hidden) pollFastOnce(); }, 500);
     }
     function stopFallback() {
@@ -1551,17 +1551,17 @@ $snap = $authed ? vc_admin_fast_snapshot() : null;
       es = new EventSource('/admin?stream=1');
       es.addEventListener('fast', (ev) => {
         gotFirst = true; sseConnected = true; stopFallback();
-        setLiveBadge('LIVE · 200ms STREAM', true);
+        setLiveBadge('Live', true);
         try { applyFast(JSON.parse(ev.data)); } catch {}
       });
       es.addEventListener('ping', (ev) => {
         gotFirst = true; sseConnected = true; stopFallback();
-        setLiveBadge('LIVE · 200ms STREAM', true);
+        setLiveBadge('Live', true);
         try {
           const p = JSON.parse(ev.data);
           if (p.server_now) clockSkewMs = (p.server_now * 1000) - Date.now();
           STATE.generated_at = p.ts || Math.floor(Date.now() / 1000);
-          document.getElementById('updated-at').textContent = 'Stream live · ' + fmtTime(STATE.generated_at);
+          document.getElementById('updated-at').textContent = 'Live · ' + fmtTime(STATE.generated_at);
         } catch {}
       });
       es.onerror = () => { sseConnected = false; startFallback(); };
