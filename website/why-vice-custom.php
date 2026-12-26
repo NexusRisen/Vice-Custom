@@ -26,7 +26,7 @@ foreach ($vtRows as $vr) {
     }
 }
 $vtSealUrl = $vtSetupRow['vt_url'] ?? '/releases.php';
-$vtSetupHash = $vtSetupRow['hash'] ?? '';
+$vtSetupHash = $vtSetupRow['sha256'] ?? $vtSetupRow['hash'] ?? '';
 
 $rows = [
     [
