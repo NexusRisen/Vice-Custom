@@ -109,23 +109,20 @@ vc_render_head([
       </div>
     </div>
 
-    <!-- Verification Guide -->
+    <!-- Verification Guide + SHA-256 & VirusTotal -->
     <div class="vc-card glow-cyan" style="margin-bottom:30px;">
-      <div class="vc-grid-2" style="align-items:center;">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:14px;margin-bottom:14px;">
         <div>
-          <span class="vc-pill green" style="margin-bottom:10px;">Ed25519 Signed</span>
-          <h2 style="font-family:'Archivo',sans-serif;font-size:1.38rem;margin:0 0 8px;">Check your download hash</h2>
-          <p class="vc-muted" style="font-size:0.92rem;margin:0;">
-            Every release includes <code>SHA256SUMS.txt</code> and <code>SHA256SUMS.txt.sig</code>. The built-in updater checks the signature automatically, or you can double-check the file hash yourself in PowerShell:
+          <span class="vc-pill green" style="margin-bottom:10px;">Ed25519 Signed &amp; VirusTotal Verified</span>
+          <h2 style="font-family:'Archivo',sans-serif;font-size:1.38rem;margin:0 0 6px;">Check your download hash &amp; VirusTotal report</h2>
+          <p class="vc-muted" style="font-size:0.92rem;margin:0;max-width:720px;">
+            Every release includes <code>SHA256SUMS.txt</code> and an Ed25519 signature (<code>SHA256SUMS.txt.sig</code>) checked automatically by the built-in updater. Verify any binary below in one click on VirusTotal, or check locally in PowerShell:
           </p>
         </div>
-        <div>
-          <pre id="vc-ps-verify" class="vc-sha-box" style="margin-top:0;">Get-FileHash .\<?= vc_e($latest['installer']['name'] ?? ('ViceCustom-' . $version . '-Setup.exe')) ?> -Algorithm SHA256</pre>
-          <?php if ($shaText !== ''): ?>
-          <pre class="vc-sha-box"><?= vc_e($shaText) ?></pre>
-          <?php endif; ?>
-        </div>
+        <button class="vc-btn vc-btn-sm vc-btn-glass" type="button" data-copy-target="vc-ps-verify">Copy PowerShell Cmd</button>
       </div>
+      <pre id="vc-ps-verify" class="vc-sha-box" style="margin:0 0 16px;">Get-FileHash .\<?= vc_e($latest['installer']['name'] ?? ('ViceCustom-' . $version . '-Setup.exe')) ?> -Algorithm SHA256</pre>
+      <?= vc_render_sha256_vt_panel($latest, 'vc-rel-vt') ?>
     </div>
 
     <!-- Full Release Archive -->
@@ -157,6 +154,9 @@ vc_render_head([
             </a>
             <?php endforeach; ?>
           </div>
+          <?php if ($idx < 5): ?>
+            <?= vc_render_sha256_vt_panel($rel, 'vc-arch-vt-' . $idx, true) ?>
+          <?php endif; ?>
         </div>
       </details>
       <?php endforeach; ?>

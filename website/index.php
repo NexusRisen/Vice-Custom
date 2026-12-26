@@ -922,15 +922,7 @@ vc_render_head([
           <?= vc_render_release_markdown((string)($latest['body'] ?? '')) ?>
         </div>
 
-        <?php if ($shaText !== ''): ?>
-        <div style="margin-top:16px;">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
-            <small class="vc-muted" style="font-weight:700;text-transform:uppercase;letter-spacing:0.1em;">SHA256SUMS.txt (<?= vc_e($latest['tag'] ?? '') ?>)</small>
-            <button class="vc-btn vc-btn-sm vc-btn-glass" type="button" data-copy-target="vc-latest-sha">Copy</button>
-          </div>
-          <pre id="vc-latest-sha" class="vc-sha-box"><?= vc_e($shaText) ?></pre>
-        </div>
-        <?php endif; ?>
+        <?= vc_render_sha256_vt_panel($latest, 'vc-home-vt') ?>
       </div>
 
       <!-- Previous Releases -->

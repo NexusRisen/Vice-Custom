@@ -294,7 +294,7 @@ function vc_github_releases(bool $forceRefresh = false): array
 }
 
 /**
- * Fetch SHA256SUMS.txt text for the latest release (cached).
+ * Fetch SHA256SUMS.txt text for any release (cached).
  */
 function vc_latest_sha256_text(array $latest): string
 {
@@ -311,6 +311,129 @@ function vc_latest_sha256_text(array $latest): string
         return ['text' => trim($res['body'])];
     }, ['text' => '']);
     return (string)($cached['text'] ?? '');
+}
+
+/**
+ * Parse SHA256SUMS.txt into structured rows with platform labels & VirusTotal links.
+ */
+function vc_parse_sha256_sums(string $shaText, array $assets = []): array
+{
+    $sizeMap = [];
+    $urlMap = [];
+    foreach ($assets as $a) {
+        $n = (string)($a['name'] ?? '');
+        if ($n !== '') {
+            $sizeMap[$n] = (int)($a['size'] ?? 0);
+            $urlMap[$n] = (string)($a['url'] ?? '');
+        }
+    }
+    $rows = [];
+    foreach (preg_split('/\r?\n/', trim($shaText)) ?: [] as $line) {
+        $line = trim($line);
+        if (!preg_match('/^([0-9a-fA-F]{64})\s+\*?(.+)$/', $line, $m)) {
+            continue;
+        }
+        $hash = strtolower($m[1]);
+        $file = basename(trim($m[2]));
+        $low = strtolower($file);
+        if (str_ends_with($low, 'setup.exe') || str_ends_with($low, '.exe')) {
+            $plat = 'Windows Installer';
+            $badge = 'gold';
+        } elseif (str_contains($low, 'windows') && str_ends_with($low, '.zip')) {
+            $plat = 'Windows Portable';
+            $badge = 'cyan';
+        } elseif (str_contains($low, 'macos') && str_ends_with($low, '.dmg')) {
+            $plat = 'macOS Apple Silicon';
+            $badge = 'pink';
+        } elseif (str_contains($low, 'macos')) {
+            $plat = 'macOS Universal';
+            $badge = 'pink';
+        } elseif (str_contains($low, 'linux')) {
+            $plat = 'Linux x64 / Steam Deck';
+            $badge = 'green';
+        } else {
+            $plat = 'Release File';
+            $badge = 'cyan';
+        }
+        $rows[] = [
+            'file' => $file,
+            'sha256' => $hash,
+            'platform' => $plat,
+            'badge' => $badge,
+            'size' => $sizeMap[$file] ?? 0,
+            'download_url' => $urlMap[$file] ?? '',
+            'vt_url' => 'https://www.virustotal.com/gui/file/' . $hash,
+        ];
+    }
+    return $rows;
+}
+
+/**
+ * Render a sleek SHA-256 Checksums + VirusTotal verification panel for any release.
+ */
+function vc_render_sha256_vt_panel(array $release, string $idPrefix = 'vc-vt', bool $compact = false): string
+{
+    $shaText = vc_latest_sha256_text($release);
+    if ($shaText === '') {
+        return '';
+    }
+    $rows = vc_parse_sha256_sums($shaText, is_array($release['assets'] ?? null) ? $release['assets'] : []);
+    if (empty($rows)) {
+        return '';
+    }
+    $tag = (string)($release['tag'] ?? '');
+    $sumsUrl = (string)($release['checksums']['url'] ?? '');
+    $sigUrl = (string)($release['signature']['url'] ?? '');
+    $rawId = $idPrefix . '-raw';
+
+    $shieldSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>';
+    $copySvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+    $extSvg = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>';
+
+    $rowsHtml = '';
+    foreach ($rows as $r) {
+        $sizeStr = $r['size'] > 0 ? vc_format_bytes((int)$r['size']) : '';
+        $fileLink = $r['download_url'] !== ''
+            ? '<a class="vc-vt-file" href="' . vc_e($r['download_url']) . '">' . vc_e($r['file']) . '</a>'
+            : '<span class="vc-vt-file">' . vc_e($r['file']) . '</span>';
+        $rowsHtml .= '<div class="vc-vt-row">'
+            . '<div class="vc-vt-meta">'
+            . '<div class="vc-vt-top-meta"><span class="vc-pill ' . vc_e($r['badge']) . '">' . vc_e($r['platform']) . '</span>'
+            . ($sizeStr !== '' ? '<span class="vc-vt-size">' . vc_e($sizeStr) . '</span>' : '')
+            . '</div>'
+            . $fileLink
+            . '</div>'
+            . '<div class="vc-vt-hash-wrap">'
+            . '<code class="vc-vt-hash" title="' . vc_e($r['sha256']) . '">' . vc_e($r['sha256']) . '</code>'
+            . '<div class="vc-vt-actions">'
+            . '<button type="button" class="vc-vt-btn vc-vt-copy" data-copy-text="' . vc_e($r['sha256']) . '" aria-label="Copy SHA-256 for ' . vc_e($r['file']) . '">' . $copySvg . '<span>Copy</span></button>'
+            . '<a class="vc-vt-btn vc-vt-link" href="' . vc_e($r['vt_url']) . '" target="_blank" rel="noopener noreferrer" aria-label="View VirusTotal report for ' . vc_e($r['file']) . '">' . $shieldSvg . '<span>VirusTotal</span>' . $extSvg . '</a>'
+            . '</div>'
+            . '</div>'
+            . '</div>';
+    }
+
+    $headerLinks = '';
+    if ($sumsUrl !== '') {
+        $headerLinks .= '<a class="vc-btn vc-btn-sm vc-btn-glass" href="' . vc_e($sumsUrl) . '">SHA256SUMS.txt</a>';
+    }
+    if ($sigUrl !== '') {
+        $headerLinks .= '<a class="vc-btn vc-btn-sm vc-btn-glass" href="' . vc_e($sigUrl) . '">.sig</a>';
+    }
+    $headerLinks .= '<button class="vc-btn vc-btn-sm vc-btn-glass" type="button" data-copy-target="' . vc_e($rawId) . '">Copy All</button>';
+
+    $cls = 'vc-vt-panel' . ($compact ? ' is-compact' : '');
+    return '<div class="' . $cls . '">'
+        . '<div class="vc-vt-head">'
+        . '<div class="vc-vt-title-wrap">'
+        . '<span class="vc-pill green">' . $shieldSvg . ' Ed25519 Signed</span>'
+        . '<h4>SHA-256 Checksums &amp; VirusTotal' . ($tag !== '' ? ' <span class="vc-muted">(' . vc_e($tag) . ')</span>' : '') . '</h4>'
+        . '</div>'
+        . '<div class="vc-vt-head-acts">' . $headerLinks . '</div>'
+        . '</div>'
+        . '<div class="vc-vt-list">' . $rowsHtml . '</div>'
+        . '<pre id="' . vc_e($rawId) . '" class="vc-vt-raw" aria-hidden="true">' . vc_e($shaText) . '</pre>'
+        . '</div>';
 }
 
 /**

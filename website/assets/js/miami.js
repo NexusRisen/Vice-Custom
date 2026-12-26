@@ -424,6 +424,21 @@
       }
     });
   });
+  document.querySelectorAll('[data-copy-text]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const text = btn.dataset.copyText || '';
+      if (navigator.clipboard && text) {
+        navigator.clipboard.writeText(text.trim()).then(() => {
+          const sp = btn.querySelector('span');
+          const orig = sp ? sp.textContent : '';
+          if (sp) sp.textContent = 'Copied!';
+          btn.classList.add('is-copied');
+          window.vcToast('SHA-256 copied to clipboard!');
+          setTimeout(() => { if (sp) sp.textContent = orig; btn.classList.remove('is-copied'); }, 1500);
+        });
+      }
+    });
+  });
 
   // ---- Highlight Visitor's OS Download Button & Card (Windows / macOS / Linux stay all visible) ----
   (function () {
