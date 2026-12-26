@@ -20168,6 +20168,19 @@
       || 'The armour in this save doesn’t look the way Vice Custom expects, so it is left alone.';
     rows += worldField('Vest', 'tested', vhelp, V.state !== 'can_add' ? '' : dc.vest ? pending('vest', 'Will be added.')
       : `<button class="btn small" data-act="world-fill" data-what="vest" data-who="${c.key}">Add a vest</button>`);
+    if ((V.state === 'worn' || V.state === 'stored' || V.state === 'can_add') && !dc.removeVest) {
+      const curMax = Math.round(V.max || 0), curArm = Math.round(V.armour || 0);
+      const svOpts = [[150, 'Stock (150)'], [10000, '10,000'], [10000000, '10,000,000 (God-tier)']];
+      const svHelp = `Raises ${c.name}’s body armour vest max and current armour in PlayerAppearance (PS5-tested up to 10,000,000). Swapping owned vests keeps the boost; buying a brand-new vest resets it to 150. Reversible back to Stock (150) anytime.`;
+      const svBtns = svOpts.map(([val, lbl]) => {
+        const picked = dc.vestArmour === val;
+        const already = dc.vestArmour == null && curMax === val && curArm === val;
+        return `<button type="button" class="btn small${picked || already ? ' primary' : ''}" data-act="world-fill" data-what="vestArmour" data-who="${c.key}" data-to="${val}" ${already ? 'disabled' : ''}>${lbl}</button>`;
+      }).join(' ');
+      rows += worldField('Stronger vest', 'tested', svHelp,
+        dc.vestArmour != null ? pending('vestArmour', `Will be set to ${nf.format(dc.vestArmour)}.`) + ` <div class="btn-row" style="margin-top:6px">${svBtns}</div>` : `<div class="btn-row">${svBtns}</div>`,
+        `Current vest: ${nf.format(curArm)} / ${nf.format(curMax)}.`);
+    }
     if (V.armour != null && V.state !== 'unknown' && !dc.removeVest) {
       const armMax = P.vestArmour ?? 150, armNow = Math.round(V.armour), armVal = dc.armour === 'full' ? armMax : (dc.armour ?? armNow);
       if (V.state === 'no_vest') {
@@ -22958,6 +22971,7 @@
           e.profileForce && {label: `Criminal profile level (${name})`, value: c?.profileLevel ?? '', newValue: P?.profileForceLevel ?? 0},
           e.profileForce && e.profile == null && Math.fround(c?.profile) !== Math.fround(4) && {label: `Criminal profile (${name})`, value: c?.profile ?? '', newValue: 4},
           e.vest && {label: `Vest (${name})`, value: c?.vest?.armour ?? '', newValue: P?.vestArmour ?? 150},
+          e.vestArmour != null && {label: `Stronger vest (${name})`, value: c?.vest?.max != null ? nf.format(Math.round(c.vest.max)) : '', newValue: nf.format(e.vestArmour)},
           e.armour != null && {label: `Body armour (${name})`, value: c?.vest?.armour != null ? nf2.format(c.vest.armour) : '', newValue: e.armour === 'full' ? (P?.vestArmour ?? 150) : e.armour},
           e.wearVest && {label: `Wear the vest (${name})`, value: '', newValue: 'on'},
           e.removeVest && {label: `Remove body armour (${name})`, value: c?.vest?.vests ?? '', newValue: 'removed'}];
@@ -25057,11 +25071,16 @@
           else delete ch[what];
         }
         else if (what === 'skills') { const to = Number(b.dataset.to); if (to > Math.min(...c.skills)) ch.skills = to; else delete ch.skills; }
+        else if (what === 'vestArmour') {
+          const to = Number(b.dataset.to), curMax = Math.round(c?.vest?.max || 0), curArm = Math.round(c?.vest?.armour || 0);
+          if (curMax === to && curArm === to) delete ch.vestArmour;
+          else { ch.vestArmour = to; delete ch.removeVest; delete ch.armour; delete ch.vest; }
+        }
         else {
           ch[what] = what === 'meter' ? 'full' : true;
           if (what === 'profileForce') delete ch.profileLevel;
           if (what === 'wearVest') delete ch.vest; else if (what === 'vest') delete ch.wearVest;   // wear includes the armour the plain vest edit adds, so the two are one choice
-          if (what === 'removeVest') { delete ch.vest; delete ch.wearVest; delete ch.armour; }     // removing the vest and adding, wearing or setting armour contradict
+          if (what === 'removeVest') { delete ch.vest; delete ch.wearVest; delete ch.armour; delete ch.vestArmour; }     // removing the vest and adding, wearing or setting armour contradict
           else if (what === 'vest' || what === 'wearVest') delete ch.removeVest;
         }
         if (Object.keys(ch).length) d[who] = ch; else delete d[who];

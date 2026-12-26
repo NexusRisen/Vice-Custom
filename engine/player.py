@@ -193,8 +193,10 @@ PROFILES = (('professional', 'Professional', 4.0, 0, (4.0, PROFILE_MAX), True),
 REL_FORCE_LEVEL = 3
 REL_LEVELS = ((90, REL_FORCE_LEVEL), (69, 2))
 N_PARTS, VEST_PART, VEST_ARMOUR = 6, 1, 150.0
+STRONG_VEST_CHOICES = (150, 10000, 10000000)      # PS5-tested vest armour values (150 stock, 10k, 10M god-tier)
+VEST_ARMOUR_MAX = 10000000.0
 KEYS = ('lucia', 'jason', 'relationship', 'relationshipForce')  # the World tab's edits handled here
-CHAR_KEYS = ('meter', 'skills', 'profile', 'profileLevel', 'profileForce', 'vest', 'wearVest', 'removeVest')
+CHAR_KEYS = ('meter', 'skills', 'profile', 'profileLevel', 'profileForce', 'vest', 'wearVest', 'vestArmour', 'removeVest')
 # why the Save data browser keeps the relationship's own fields read-only (see raw_rules)
 STORY_LIMIT = 'set by the story to limit the relationship'
 PROFILE_LEVEL_UNKNOWN = 'the criminal profile\'s breaking points (3: Irredeemable): use the World tab'
@@ -770,8 +772,13 @@ def _checked(edit):
             if c['wearVest'] is not True:
                 raise fl.FeatureError('bad_request')
             cc['wearVest'] = True
+        if c.get('vestArmour') is not None:
+            va = _number(c['vestArmour'], True)
+            if va not in STRONG_VEST_CHOICES:
+                raise fl.FeatureError('out_of_range')
+            cc['vestArmour'] = va
         if c.get('removeVest') is not None:
-            if c['removeVest'] is not True or cc.get('vest') or cc.get('wearVest'):
+            if c['removeVest'] is not True or cc.get('vest') or cc.get('wearVest') or cc.get('vestArmour') is not None:
                 raise fl.FeatureError('bad_request')        # removing the vest and giving it armour or putting it on contradict
             cc['removeVest'] = True
         out[who] = cc
@@ -896,16 +903,40 @@ def apply(b, edit):
         s.set_text(CHAR, t)
     vest_want = {who for who, _ in CHARACTERS if (edit.get(who) or {}).get('vest')}
     wear_want = {who for who, _ in CHARACTERS if (edit.get(who) or {}).get('wearVest')}
-    if vest_want or wear_want:
+    strong_want = {who: edit[who]['vestArmour'] for who, _ in CHARACTERS if (edit.get(who) or {}).get('vestArmour') is not None}
+    if vest_want or wear_want or strong_want:
         lt, inv_txt = s.text(LOOKS), s.text(money.SEC_INV)
         outfits, vests, rows = _outfits(lt), _vests(inv_txt), _vest_rows(inv_txt)
         swaps, flags = [], []                                                # LOOKS edits, then EquippedFlags in Inventory
         for who, _ in CHARACTERS:
-            if who not in vest_want and who not in wear_want:
+            if who not in vest_want and who not in wear_want and who not in strong_want:
                 continue
             wear = who in wear_want
-            state, _, _ = _vest_state(lt, outfits.get(who), *vests[who])
-            if state == 'can_add':                                           # give the vest the armour the game keeps for it
+            strong = strong_want.get(who)
+            state, cur_armour, cur_max = _vest_state(lt, outfits.get(who), *vests[who])
+            if strong is not None:
+                if state not in ('worn', 'stored', 'can_add'):
+                    raise fl.FeatureError('no_vest' if state == 'no_vest' else 'layout_changed')
+                part = outfits[who]['parts'][VEST_PART]
+                target = float(strong)
+                target_tok = b'%.6f' % target
+                cur_a_tok = lt[slice(*part[K_ARMOUR])]
+                cur_m_tok = lt[slice(*part[K_MAX])]
+                cur_c_tok = lt[slice(*outfits[who]['cached'])]
+                changed_any = False
+                if cur_a_tok != target_tok:
+                    swaps.append((part[K_ARMOUR], lambda tok, o=cur_a_tok: tok == o, target_tok))
+                    changed_any = True
+                if cur_m_tok != target_tok:
+                    swaps.append((part[K_MAX], lambda tok, o=cur_m_tok: tok == o, target_tok))
+                    changed_any = True
+                if cur_c_tok != b'true':
+                    swaps.append((outfits[who]['cached'], lambda tok, o=cur_c_tok: tok == o, b'true'))
+                    changed_any = True
+                if changed_any:
+                    log.append({'what': 'world', 'label': 'Stronger vest (%s)' % NAME[who],
+                                'from': cur_max if cur_max is not None else 0.0, 'to': target})
+            elif state == 'can_add':                                         # give the vest the armour the game keeps for it
                 part = outfits[who]['parts'][VEST_PART]
                 swaps += [(part[K_ARMOUR], _zero, b'%.6f' % VEST_ARMOUR), (part[K_MAX], _zero, b'%.6f' % VEST_ARMOUR),
                           (outfits[who]['cached'], lambda tok: tok == b'false', b'true')]
@@ -990,4 +1021,4 @@ def raw_rules():
     return {(CHAR, K_PROFILE): (PROFILE_MIN, PROFILE_MAX), (CHAR, K_PROFILE_LEVEL): PROFILE_LEVEL_UNKNOWN,
             (CHAR, K_REL): relationship_rule, (CHAR, K_ATTRS): attribute_rule,
             (CHAR, K_REL_CAP): STORY_LIMIT, (CHAR, K_REL_LOW): STORY_LIMIT, (CHAR, K_REL_LOCKED): STORY_LIMIT,
-            (CHAR, K_REL_OFF): STORY_LIMIT, (LOOKS, K_ARMOUR): armour_rule, (LOOKS, K_MAX): (0.0, VEST_ARMOUR)}
+            (CHAR, K_REL_OFF): STORY_LIMIT, (LOOKS, K_ARMOUR): armour_rule, (LOOKS, K_MAX): (0.0, VEST_ARMOUR_MAX)}
