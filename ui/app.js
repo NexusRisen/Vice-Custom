@@ -18227,7 +18227,9 @@
       } else if (f.key === 'wymanCars' && ((f.gone || []).length || (f.inYard || []).length)) {
         chips = `<div class="vc-sf-chips" data-no-i18n>${(f.gone || []).map(c => `<span class="vc-sf-chip is-warn">${esc(c)} · Gone</span>`).join('')}${(f.inYard || []).map(c => `<span class="vc-sf-chip is-ok">${esc(c)} · In yard</span>`).join('')}</div>`;
       }
-      const stateLabel = f.key === 'wymanCars' && f.state === 'stuck'
+      const stateLabel = f.key === 'nextMission'
+        ? 'Skips Protective Custody and selects its first outcome. May affect ending & rewards. Untested on console — use a spare save and apply this edit alone.'
+        : f.key === 'wymanCars' && f.state === 'stuck'
         ? `${(f.gone || []).length} of ${(f.gone || []).length + (f.inYard || []).length} scrapyard cars can be returned.`
         : f.key === 'mosesList' && f.state === 'stuck'
           ? `All ${f.jobs || 7} jobs are over, but Moses’ list is still stuck open.`
@@ -18237,7 +18239,7 @@
       let body = f.state === 'no_sign' && !can ? cp3Problem(esc('This save doesn’t show the known sign of this bug, so the fix isn’t offered.'), esc('The call may still come: play as Lucia for a few minutes.'))
         : `${chips}<span class="${can ? 'note' : 'why'}">${esc(stateLabel)}</span>`;
       if (can) body += (f.photoShoot === false ? `<span class="note">Photo/Shoot isn’t done in this save yet. Finish it and Abe’s fee first if you can.</span>` : '')
-        + `<label class="toggle"><input type="checkbox" role="switch" data-act="sf-pick" data-fix="${esc(f.key)}" ${picked ? 'checked' : ''}><span class="track" aria-hidden="true"></span> ${f.key === 'wymanCars' ? 'Return cars to scrapyard' : f.key === 'mosesList' ? 'Close Moses’ list' : f.key === 'mosesLostCar' ? 'Reopen lost job' : 'Fix this'}</label>`
+        + `<label class="toggle"><input type="checkbox" role="switch" data-act="sf-pick" data-fix="${esc(f.key)}" ${picked ? 'checked' : ''}><span class="track" aria-hidden="true"></span> ${f.key === 'nextMission' ? 'Advance one mission' : f.key === 'wymanCars' ? 'Return cars to scrapyard' : f.key === 'mosesList' ? 'Close Moses’ list' : f.key === 'mosesLostCar' ? 'Reopen lost job' : 'Fix this'}</label>`
         + (SF_WHAT[f.key] ? `<details class="cp3-details"><summary>Show details</summary><p class="note">${esc(SF_WHAT[f.key])}</p></details>` : '')
         + (picked ? `<span class="note">Will be applied when you save edits. ${esc(SF_AFTER[f.key] || '')}</span>` : '');
       return `<div class="field sf-fix" data-state="${esc(f.state)}"><div class="name"><span>${esc(f.name)}</span>${can ? ` ${riskTag(f.status === 'reported' ? 'reported' : 'experimental')}` : ''}<span class="help">${esc(SF_HELP[f.key] || '')}</span></div>
@@ -18439,7 +18441,7 @@
         <div class="cp3-folds">
         ${sm ? cp3Fold('compTasks', S.keep.compTasks || d.sidemissions, 'Record optional tasks', exp ? `${nf.format(sm.count?.offered || 0)} on offer now` : 'Only with Experimental on', optionalTasks(s), !!d.sidemissions) : ''}
         ${g ? cp3Fold('compGangs', S.keep.compGangs || d.gangs?.clear_found, 'Clear gang operations already found', exp ? (gOk === 1 ? '1 can be cleared' : `${nf.format(gOk)} can be cleared`) : 'Only with Experimental on', gangClear(s), !!d.gangs?.clear_found?.length) : ''}
-        ${cp3Fold('compFixes', S.keep.compFixes ?? sfOk, 'Story fixes', !sf || sf.problem ? '' : sfOk ? 'A fix is offered for this save' : 'No fix needed for this save', storyFixes(s), sfPick)}
+        ${cp3Fold('compFixes', S.keep.compFixes ?? sfOk, 'Story fixes', !sf || sf.problem ? '' : sf?.fixes?.some(f => f.key === 'nextMission') ? 'One mission advance available' : sfOk ? 'A fix is offered for this save' : 'No fix needed for this save', storyFixes(s), sfPick)}
         ${cp3Fold('compWatches', S.keep.compWatches ?? (hw?.offered || hwKeys), 'Gang hideout watches', !hw || hw.problem ? '' : hw.offered || hwKeys ? 'A repair is offered for this save' : 'No repair needed for this save', `${hideoutWatches(s)}`, hwPick)}
         ${C.collectibles ? cp3Fold('compCollExp', S.keep.compCollExp ?? cePick, 'Card sets and Wyman’s shells', ceOk ? 'An undo is offered for this save' : '', collectibleExperiments(s), cePick) : ''}
         ${cp3Fold('compHeists', S.keep.compHeists ?? hpOk, 'Heist prep', !hp || hp.problem ? '' : hpOk ? 'Cell towers can be added in this save' : 'Read only for this save', heistPrep(s), !!d.heistPrep?.towers)}

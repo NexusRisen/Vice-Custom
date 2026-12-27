@@ -194,6 +194,10 @@ def read(b):
                       'heavyLifting': None if records is None else f['after'] in records,
                       'photoShoot': None if records is None else PHOTO_SHOOT in records,
                       'makingGainz': None if records is None else f['until'] in records})
+    import nextmission
+    step = nextmission.preview(s)
+    if step:
+        fixes.append(step)
     fixes += [f for f in (moseslist.read_fix(s), moseslost.read_fix(s), wymancars.read_fix(s)) if f]
     return {'feature': FEATURE, 'fixes': fixes, 'risk': 'experimental', 'chapter': list(ch) if ch else None}
 
@@ -238,6 +242,11 @@ def apply(b, choice):
     choice = choice or {}
     if not isinstance(choice, dict):
         raise fl.FeatureError('bad_request')
+    if 'nextMission' in choice:
+        if choice['nextMission'] is not True or len(choice) != 1:
+            raise fl.FeatureError('bad_request')
+        import nextmission
+        return nextmission.apply(b)
     wanted, first = [], []
     for key, val in choice.items():
         if not val:
