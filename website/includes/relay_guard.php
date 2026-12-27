@@ -541,10 +541,16 @@ function vc_guard_record_event(string $ip, string $ver, string $mode, bool $bloc
         $rec['last'] = $now;
         $data['ips'][$ip] = $rec;
 
-        // Keep at most 80 most-recent IPs (drop idle entries > 48h old)
-        if (count($data['ips']) > 80) {
+        // Auto-prune idle IPs older than 15 minutes so Active Client IPs never bloats
+        $idleCutoff = $now - 900;
+        foreach ($data['ips'] as $k => $info) {
+            if (!is_array($info) || ((int)($info['last'] ?? 0)) < $idleCutoff) {
+                unset($data['ips'][$k]);
+            }
+        }
+        if (count($data['ips']) > 12) {
             uasort($data['ips'], static fn(array $a, array $b): int => ((int)($b['last'] ?? 0)) <=> ((int)($a['last'] ?? 0)));
-            $data['ips'] = array_slice($data['ips'], 0, 60, true);
+            $data['ips'] = array_slice($data['ips'], 0, 12, true);
         }
         $data['updated_at'] = $now;
 
@@ -567,9 +573,16 @@ function vc_guard_admin_snapshot(): array
             $stats = array_merge($stats, $dec);
         }
     }
+    $now = time();
+    $activeCutoff = $now - 900; // only show IPs active in the last 15 minutes
     $ipsList = [];
     foreach (($stats['ips'] ?? []) as $ip => $info) {
         if (!is_array($info)) {
+            continue;
+        }
+        $last = (int)($info['last'] ?? 0);
+        $isBanned = in_array((string)$ip, $cfg['banned_ips'] ?? [], true);
+        if (!$isBanned && $last < $activeCutoff) {
             continue;
         }
         $ipsList[] = [
@@ -578,8 +591,8 @@ function vc_guard_admin_snapshot(): array
             'blocked' => (int)($info['blocked'] ?? 0),
             'ver'     => (string)($info['ver'] ?? ''),
             'mode'    => (string)($info['mode'] ?? ''),
-            'last'    => (int)($info['last'] ?? 0),
-            'banned'  => in_array((string)$ip, $cfg['banned_ips'] ?? [], true),
+            'last'    => $last,
+            'banned'  => $isBanned,
         ];
     }
     usort($ipsList, static fn(array $a, array $b): int => ($b['last'] <=> $a['last']));
@@ -589,7 +602,7 @@ function vc_guard_admin_snapshot(): array
     return [
         'cfg'                => $cfg,
         'totals'             => $stats['totals'] ?? ['ticket' => 0, 'legacy' => 0, 'blocked' => 0],
-        'top_ips'            => array_slice($ipsList, 0, 20),
+        'top_ips'            => array_slice($ipsList, 0, 10),
         'recent_blocked'     => array_slice(is_array($stats['recent_blocked'] ?? null) ? $stats['recent_blocked'] : [], 0, 15),
         'worker_keys_locked' => $workerKeysLocked,
     ];

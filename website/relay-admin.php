@@ -1371,7 +1371,7 @@ $loginQueuedCount = !$authed ? vc_worker_count_active_jobs('ps5') : 0;
         <div class="ov-split">
           <div class="card">
             <div class="sec-h">
-              <h2>Active Client IPs <span class="m" id="guard-ips-cnt" style="font-size:12px;font-weight:500"></span></h2>
+              <h2>Active Client IPs <span class="m" id="guard-ips-cnt" style="font-size:12px;font-weight:500">· last 15m</span></h2>
               <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
                 <input type="search" id="g-ip-filter" class="fleet-search" style="width:130px" placeholder="Filter IP / ver…">
                 <input type="text" id="g-ban-ip-in" class="fleet-search" style="width:130px" placeholder="Ban IP…">
@@ -1872,7 +1872,7 @@ $loginQueuedCount = !$authed ? vc_worker_count_active_jobs('ps5') : 0;
       if (ipsBody) {
         const allRows = g.top_ips || [];
         const ic = document.getElementById('guard-ips-cnt');
-        if (ic) ic.textContent = allRows.length ? `(${allRows.length})` : '';
+        if (ic) ic.textContent = allRows.length ? `· last 15m (${allRows.length})` : '· last 15m';
         const filtered = guardIpQuery
           ? allRows.filter(r => `${r.ip} ${r.ver || ''} ${r.mode || ''}`.toLowerCase().includes(guardIpQuery))
           : allRows;
