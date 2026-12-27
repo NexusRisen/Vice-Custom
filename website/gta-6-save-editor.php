@@ -64,6 +64,14 @@ $schema = json_encode([
                 ],
                 [
                     '@type' => 'Question',
+                    'name' => 'What is Vice Custom Unlimited Cloud and how does it protect my saves?',
+                    'acceptedAnswer' => [
+                        '@type' => 'Answer',
+                        'text' => 'Vice Custom Unlimited Cloud lets you back up unlimited encrypted PS5, Xbox, and PC saves on vicecustom.net with zero account or login needed. Your vault is secured by a Personal Vault Key (VC-XXXX-XXXX-XXXX-XXXX) and Ed25519-signed sessions, with optional Google Authenticator (2FA) to lock restores and deletes and automatically recover your Vault Key if lost.',
+                    ],
+                ],
+                [
+                    '@type' => 'Question',
                     'name' => 'Does Vice Custom have a Streamer Mode for Twitch and YouTube?',
                     'acceptedAnswer' => [
                         '@type' => 'Answer',
@@ -275,9 +283,13 @@ vc_render_head([
         <h2>GTA 6 Save Editor Questions</h2>
       </div>
       <div class="vc-faq">
-        <details open>
+        <details>
           <summary>Is Vice Custom for GTA 6 Story Mode only?</summary>
           <p>Yes. Vice Custom only edits single-player story saves for PS5, Xbox Series X|S, VODKA, VIctory, and Whiplash. Online accounts and multiplayer data are never touched.</p>
+        </details>
+        <details>
+          <summary>What is Vice Custom Unlimited Cloud and how does it protect my saves?</summary>
+          <p><strong>Vice Custom Unlimited Cloud</strong> lets you back up unlimited encrypted PS5, Xbox, and PC saves on <code>vicecustom.net</code> with zero account or login needed. Your vault is secured by a Personal Vault Key (<code>VC-XXXX-XXXX-XXXX-XXXX</code>) and Ed25519-signed sessions, with optional <strong>Google Authenticator (2FA)</strong> to lock restores &amp; deletes and automatically recover your Vault Key if lost.</p>
         </details>
         <details>
           <summary>Should I edit my Autosave or a Manual Save slot?</summary>

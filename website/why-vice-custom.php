@@ -390,13 +390,13 @@ vc_render_head([
           <h2>Vice Custom vs Save Garage FAQ</h2>
         </div>
         <div class="vc-faq vc-reveal">
-          <details open>
+          <details>
             <summary>How is Vice Custom different from Save Garage?</summary>
-            <p>Vice Custom builds on upstream Save Garage by NotHGM and adds <strong>Vice Custom Cloud</strong> (unlimited encrypted save backups with Google Authenticator 2FA &amp; lost Vault Key recovery), an independent community PS5 worker relay server (3-tier failover: <strong>Vice Custom Server &rarr; GarlicSaves &rarr; Velocity Save Crypto</strong>), a built-in 60 FPS ImHex-style <strong>Pro Hex Studio</strong>, <strong>1-Click Re-Region &amp; Account Transfer</strong> for both retail and jailbroken PS5s, <strong>Vice Custom JB</strong> direct-LAN support, <strong>13 BuckMe pending deposit senders</strong> with reload persistence, automatic pre-edit backups, and live <strong>VirusTotal API verification</strong> on every release.</p>
+            <p>Vice Custom builds on upstream Save Garage by NotHGM and adds <strong>Vice Custom Unlimited Cloud</strong> (unlimited encrypted save backups with Google Authenticator 2FA &amp; lost Vault Key recovery), an independent community PS5 worker relay server (3-tier failover: <strong>Vice Custom Server &rarr; GarlicSaves &rarr; Velocity Save Crypto</strong>), a built-in 60 FPS ImHex-style <strong>Pro Hex Studio</strong>, <strong>1-Click Re-Region &amp; Account Transfer</strong> for both retail and jailbroken PS5s, <strong>Vice Custom JB</strong> direct-LAN support, <strong>13 BuckMe pending deposit senders</strong> with reload persistence, automatic pre-edit backups, and live <strong>VirusTotal API verification</strong> on every release.</p>
           </details>
           <details>
-            <summary>What is Vice Custom Cloud and does it require an account?</summary>
-            <p><strong>Vice Custom Cloud</strong> is a free, unlimited encrypted save backup vault hosted on <code>vicecustom.net</code>. No account, email, or login is needed — your vault is protected by a Personal Vault Key (<code>VC-XXXX-XXXX-XXXX-XXXX</code>) and Ed25519-signed sessions, with optional <strong>Google Authenticator (2FA)</strong> to lock restores &amp; deletes and automatically recover your Vault Key if you ever lose it.</p>
+            <summary>What is Vice Custom Unlimited Cloud and does it require an account?</summary>
+            <p><strong>Vice Custom Unlimited Cloud</strong> is a free, unlimited encrypted save backup vault hosted on <code>vicecustom.net</code>. No account, email, or login is needed — your vault is protected by a Personal Vault Key (<code>VC-XXXX-XXXX-XXXX-XXXX</code>) and Ed25519-signed sessions, with optional <strong>Google Authenticator (2FA)</strong> to lock restores &amp; deletes and automatically recover your Vault Key if you ever lose it.</p>
           </details>
           <details>
             <summary>Will I lose my Save Garage backups or PS5 pairings if I switch to Vice Custom?</summary>

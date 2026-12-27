@@ -1061,9 +1061,13 @@ vc_render_head([
       </div>
 
       <div class="vc-faq vc-reveal">
-        <details open>
+        <details>
           <summary>Does Vice Custom work on both PS5 and Xbox Series X|S?</summary>
           <p>Yes. Vice Custom edits GTA 6 (GTA VI) story saves for <a href="/ps5-gta-6-save-editor">PS5 over home Wi-Fi Data Transfer</a>, <a href="/xbox-gta-6-save-editor">Xbox Series X|S via the Windows Xbox app</a>, VODKA, VIctory, and Whiplash. You can switch between PS5 and Xbox anytime from the top bar.</p>
+        </details>
+        <details>
+          <summary>What is Vice Custom Unlimited Cloud and how do I back up my GTA 6 saves?</summary>
+          <p><strong>Vice Custom Unlimited Cloud</strong> is a built-in, free, unlimited encrypted save backup vault hosted on <code>vicecustom.net</code> — with <strong>no account or signup required</strong>. Click <strong>Vice Custom Cloud</strong> in the top bar (or <strong>Send to Cloud</strong> on any Recent Save) to store unlimited PS5, Xbox, or PC saves under your Personal Vault Key (<code>VC-XXXX-XXXX-XXXX-XXXX</code>). Enable optional <strong>Google Authenticator (2FA)</strong> to lock restores &amp; deletes and automatically recover your Vault Key with a 6-digit code if you ever lose it.</p>
         </details>
         <details>
           <summary>Can I choose whether added or modded cars belong to Jason, Lucia, or Shared?</summary>
@@ -1092,10 +1096,6 @@ vc_render_head([
         <details>
           <summary>Can Vice Custom re-region or transfer GTA 6 PS5 saves between accounts?</summary>
           <p>Yes. Vice Custom includes a built-in <strong>1-Click Re-Region &amp; Account Transfer</strong> wizard (plus a splash-screen <strong>Replace / Re-Region Save</strong> tool) that transplants any GTA VI save across PSN accounts and regions (<code>PPSA01547</code>, <code>PPSA38500</code>, <code>PPSA29660</code>) while keeping the destination Account ID, Title ID, and 96-byte <code>keystone</code> intact — working on both non-jailbroken retail PS5s and jailbroken PS5s.</p>
-        </details>
-        <details>
-          <summary>What is Vice Custom Cloud and how do I back up my GTA 6 saves?</summary>
-          <p><strong>Vice Custom Cloud</strong> is a built-in, free, unlimited encrypted save backup vault hosted on <code>vicecustom.net</code> — with <strong>no account or signup required</strong>. Click <strong>Vice Custom Cloud</strong> in the top bar (or <strong>Send to Cloud</strong> on any Recent Save) to store PS5, Xbox, or PC saves under your Personal Vault Key (<code>VC-XXXX-XXXX-XXXX-XXXX</code>). Enable optional <strong>Google Authenticator (2FA)</strong> to protect restores &amp; deletes and automatically recover your Vault Key with a 6-digit code if you ever lose it.</p>
         </details>
         <details>
           <summary>Is Vice Custom open source, VirusTotal verified, and safe to use?</summary>
