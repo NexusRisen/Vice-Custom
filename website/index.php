@@ -96,6 +96,10 @@ $schema = json_encode([
                 VC_BASE_URL . '/assets/screens/console-connect.png?v=1167',
                 VC_BASE_URL . '/assets/screens/magazine-styles.png?v=1167',
                 VC_BASE_URL . '/assets/screens/recent-saves.png?v=1167',
+                VC_BASE_URL . '/assets/screens/cloud-vault.png?v=2030',
+                VC_BASE_URL . '/assets/screens/cloud-upload.png?v=2030',
+                VC_BASE_URL . '/assets/screens/cloud-2fa.png?v=2030',
+                VC_BASE_URL . '/assets/screens/cloud-recover.png?v=2030',
                 VC_BASE_URL . '/assets/screens/streamer-mode.png?v=1167',
             ],
             'featureList' => [
@@ -328,6 +332,10 @@ vc_render_head([
               data-img="/assets/screens/teleport-map.png?v=1167"
               data-alt="Vice Custom Interactive Leonida Teleport Map with 1,764 POIs and 114 landmarks"
               data-label="ViceCustom.exe · v<?= vc_e($version) ?> · Teleport Map (1,764 POIs)">Teleport Map</button>
+            <button type="button" class="vc-hero-thumb" data-hero-thumb
+              data-img="/assets/screens/cloud-vault.png?v=2030"
+              data-alt="Vice Custom Unlimited Cloud encrypted save vault with Google Authenticator 2FA"
+              data-label="ViceCustom.exe · v<?= vc_e($version) ?> · Vice Custom Cloud">Cloud Vault</button>
             <button type="button" class="vc-hero-thumb" data-hero-thumb
               data-img="/assets/screens/studio-editor.png?v=1167"
               data-alt="Vice Custom GTA 6 Save Editor main hub"
@@ -562,12 +570,36 @@ vc_render_head([
           PS5 &amp; Xbox
         </button>
         <button class="vc-tab-btn" type="button" data-showcase-tab
-          data-img="/assets/screens/recent-saves.png?v=1167"
-          data-badge="Vice Custom Cloud &amp; Recent Saves"
-          data-title="Unlimited encrypted Cloud Vault, Google Authenticator 2FA &amp; dated Recent Saves"
+          data-img="/assets/screens/cloud-vault.png?v=2030"
+          data-badge="Vice Custom Unlimited Cloud"
+          data-title="Unlimited encrypted Cloud Vault, Google Authenticator 2FA &amp; Lost Key Recovery"
           data-desc="Back up unlimited PS5, Xbox, and PC saves to your private Vice Custom Cloud vault with zero account needed — secured by your Personal Vault Key and optional Google Authenticator (2FA) with automatic 6-digit lost Vault Key recovery. Plus automatic pre-edit backups and dated Recent Saves on your PC."
           data-bullets="Unlimited free encrypted cloud save backups on vicecustom.net — no email, login, or account required|Personal Vault Key (VC-XXXX-XXXX-XXXX-XXXX) with 1-click .txt backup/import and Ed25519-signed sessions|Optional Google Authenticator (2FA) locks restores &amp; deletes and recovers your Vault Key automatically if lost|1-click Send to Cloud from Recent Saves, instant Restore back into Recent Saves, plus separated Pre-edit Backups &amp; Edited tabs">
-          Cloud &amp; Recent Saves
+          Vice Custom Cloud
+        </button>
+        <button class="vc-tab-btn" type="button" data-showcase-tab
+          data-img="/assets/screens/cloud-upload.png?v=2030"
+          data-badge="1-Click Cloud Upload"
+          data-title="Upload any PS5, Xbox, or PC save file or send straight from Recent Saves"
+          data-desc="Pick any sdimg_*, SARC*, memory.dat, or .zip save from your computer (up to 128 MB per backup, unlimited total backups) or send any Recent Save or PS5 story download straight to your encrypted Vice Custom Cloud vault in one click."
+          data-bullets="Supports sdimg_*, SARCxxxx, memory.dat, and .zip backups up to 128 MB per save|1-click Send to Cloud directly from Recent Saves (Edited in app, Sent to PS5, or Pre-edit backups)|1-click Back up to Cloud for encrypted local PS5 story downloads|Unlimited backups stored under your Personal Vault Key">
+          Cloud Upload
+        </button>
+        <button class="vc-tab-btn" type="button" data-showcase-tab
+          data-img="/assets/screens/cloud-2fa.png?v=2030"
+          data-badge="Vault Key &amp; Google Authenticator (2FA)"
+          data-title="Personal Vault Key + QR Setup for Google Authenticator, Authy &amp; Apple Passwords"
+          data-desc="Copy or download your Personal Vault Key as a .txt backup file, switch vaults anytime, and scan a live QR code in Google Authenticator, Authy, or Apple Passwords to protect restores &amp; deletes — and recover your Vault Key automatically if you ever lose it."
+          data-bullets="Copy Key, Save Key (.txt), Use Another Key (with .txt import), and Recover Lost Key in one place|Standard RFC 6238 TOTP QR code works with Google Authenticator, Authy, 1Password, and Apple Passwords|Full Vault Key embedded in the Authenticator label for quick reference on your phone|Lost your Vault Key on a new PC? Enter your 6-digit Authenticator code to recover it automatically">
+          Cloud 2FA &amp; Recovery
+        </button>
+        <button class="vc-tab-btn" type="button" data-showcase-tab
+          data-img="/assets/screens/cloud-recover.png?v=2030"
+          data-badge="Lost Vault Key Recovery"
+          data-title="Recover your lost Vault Key in seconds using Google Authenticator"
+          data-desc="Got a new PC and forgot your Vault Key? If Google Authenticator (2FA) was enabled on your vault, just enter your current 6-digit code in the inline recovery dialog and Vice Custom Cloud automatically locates and restores your Vault Key."
+          data-bullets="AES-256-GCM encrypted server-side Vault Key recovery unlocked only by your live 6-digit TOTP code|Rate-limited per hardware ID &amp; IP to prevent brute-force guesses|Optional Vault Key prefix hint if needed, with instant automatic switch back into your Cloud Saves|Sleek dark-glass inline dialogs throughout Vice Custom Cloud (zero browser popups)">
+          Recover Key
         </button>
         <button class="vc-tab-btn" type="button" data-showcase-tab
           data-img="/assets/screens/streamer-mode.png?v=1167"
