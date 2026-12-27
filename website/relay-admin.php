@@ -1371,17 +1371,21 @@ $loginQueuedCount = !$authed ? vc_worker_count_active_jobs('ps5') : 0;
         <div class="ov-split">
           <div class="card">
             <div class="sec-h">
-              <h2>Active Client IPs</h2>
-              <div style="display:flex;gap:6px;align-items:center">
-                <input type="text" id="g-ban-ip-in" class="fleet-search" style="width:155px" placeholder="Ban IP address…">
+              <h2>Active Client IPs <span class="m" id="guard-ips-cnt" style="font-size:12px;font-weight:500"></span></h2>
+              <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+                <input type="search" id="g-ip-filter" class="fleet-search" style="width:130px" placeholder="Filter IP / ver…">
+                <input type="text" id="g-ban-ip-in" class="fleet-search" style="width:130px" placeholder="Ban IP…">
                 <button type="button" class="btn-danger" id="g-ban-ip-btn" style="padding:6px 10px;font-size:12px">Ban</button>
               </div>
             </div>
-            <div class="tscroll is-short">
-              <table>
-                <thead><tr><th>IP</th><th>Hits</th><th>Blocked</th><th>Mode</th><th>Ver</th><th>Action</th></tr></thead>
+            <div class="tscroll is-short" style="max-height:250px">
+              <table style="table-layout:fixed">
+                <thead><tr><th style="width:36%">IP (click to copy)</th><th style="width:16%">Hits</th><th style="width:18%">Mode</th><th style="width:14%">Ver</th><th style="width:16%;text-align:right">Action</th></tr></thead>
                 <tbody id="guard-ips"></tbody>
               </table>
+            </div>
+            <div id="guard-ips-more" style="display:none;margin-top:8px;text-align:center">
+              <button type="button" class="btn-ghost" id="g-ips-more-btn" style="font-size:12px;padding:4px 12px">Show all</button>
             </div>
           </div>
 
@@ -1390,9 +1394,9 @@ $loginQueuedCount = !$authed ? vc_worker_count_active_jobs('ps5') : 0;
               <h2>Recent Blocked Attempts</h2>
               <span class="m" id="guard-banned-cnt">0 banned</span>
             </div>
-            <div class="tscroll is-short">
-              <table>
-                <thead><tr><th>Time</th><th>IP</th><th>Ver</th><th>Reason</th></tr></thead>
+            <div class="tscroll is-short" style="max-height:250px">
+              <table style="table-layout:fixed">
+                <thead><tr><th style="width:22%">Time</th><th style="width:34%">IP</th><th style="width:16%">Ver</th><th style="width:28%">Reason</th></tr></thead>
                 <tbody id="guard-blocked"></tbody>
               </table>
             </div>
@@ -1435,7 +1439,18 @@ $loginQueuedCount = !$authed ? vc_worker_count_active_jobs('ps5') : 0;
     let clockSkewMs = (STATE.server_now * 1000) - Date.now();
     let lastRecentKey = '';
     let lastKpiSig = '', lastInfSig = '', lastVcSig = '', lastErrSig = '', lastNodesLayoutSig = '', lastOvNodesSig = '', lastLiveBadgeSig = '', lastGuardSig = '';
-    let guardFormInit = false;
+    let guardFormInit = false, guardShowAllIps = false, guardIpQuery = '';
+    const shortIp = ip => {
+      const s = String(ip || '');
+      if (s.length <= 18) return s;
+      return s.slice(0, 10) + '…' + s.slice(-6);
+    };
+    window.copyGuardIp = (el, ip) => {
+      navigator.clipboard?.writeText(ip);
+      const prev = el.textContent;
+      el.textContent = 'Copied!';
+      setTimeout(() => { el.textContent = prev; }, 900);
+    };
     let sseConnected = false, actFilter = 'all', currentTab = 'fleet';
     let fleetCompactManual = null, fleetQuery = '';
 
@@ -1840,7 +1855,7 @@ $loginQueuedCount = !$authed ? vc_worker_count_active_jobs('ps5') : 0;
         const hr = document.getElementById('g-hr-lim'); if (hr) hr.value = String(cfg.hourly_save_limit ?? 0);
         const rt = document.getElementById('g-req-ticket'); if (rt) rt.checked = !!cfg.require_ticket;
       }
-      const sig = JSON.stringify([t, banned.length, cfg.min_version, cfg.require_ticket, (g.top_ips||[]).length, (g.recent_blocked||[])[0]?.ts || 0]);
+      const sig = JSON.stringify([t, banned.length, cfg.min_version, cfg.require_ticket, (g.top_ips||[]).length, (g.recent_blocked||[])[0]?.ts || 0, guardShowAllIps, guardIpQuery]);
       if (sig === lastGuardSig) return;
       lastGuardSig = sig;
       const gk = document.getElementById('guard-kpis');
@@ -1855,22 +1870,33 @@ $loginQueuedCount = !$authed ? vc_worker_count_active_jobs('ps5') : 0;
       if (bc) bc.textContent = `${banned.length} banned`;
       const ipsBody = document.getElementById('guard-ips');
       if (ipsBody) {
-        const rows = g.top_ips || [];
+        const allRows = g.top_ips || [];
+        const ic = document.getElementById('guard-ips-cnt');
+        if (ic) ic.textContent = allRows.length ? `(${allRows.length})` : '';
+        const filtered = guardIpQuery
+          ? allRows.filter(r => `${r.ip} ${r.ver || ''} ${r.mode || ''}`.toLowerCase().includes(guardIpQuery))
+          : allRows;
+        const rows = guardShowAllIps ? filtered : filtered.slice(0, 6);
+        const moreWrap = document.getElementById('guard-ips-more');
+        const moreBtn = document.getElementById('g-ips-more-btn');
+        if (moreWrap && moreBtn) {
+          moreWrap.style.display = filtered.length > 6 ? 'block' : 'none';
+          moreBtn.textContent = guardShowAllIps ? 'Show top 6' : `Show all (${filtered.length})`;
+        }
         ipsBody.innerHTML = rows.length ? rows.map(r => `<tr>
-          <td class="mono">${esc(r.ip)}</td>
-          <td>${r.hits}</td>
-          <td>${r.blocked || 0}</td>
+          <td class="mono" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer" title="${esc(r.ip)} (click to copy)" onclick="copyGuardIp(this,'${esc(r.ip)}')">${esc(shortIp(r.ip))}</td>
+          <td class="mono">${r.hits}${r.blocked ? ` <span style="color:#fb7185;font-size:11px">(${r.blocked} blk)</span>` : ''}</td>
           <td><span class="badge ${r.mode==='ticket'?'b-ok':'b-live'}">${esc(r.mode || '—')}</span></td>
           <td class="mono">${esc(r.ver || '—')}</td>
-          <td><button type="button" class="fbtn" onclick="guardToggleBan('${esc(r.ip)}', ${r.banned ? 'false' : 'true'})">${r.banned ? 'Unban' : 'Ban'}</button></td>
-        </tr>`).join('') : '<tr><td colspan="6" style="text-align:center;color:var(--dim);padding:18px">No relay traffic recorded yet.</td></tr>';
+          <td style="text-align:right"><button type="button" class="fbtn" style="padding:3px 8px;font-size:11px" onclick="guardToggleBan('${esc(r.ip)}', ${r.banned ? 'false' : 'true'})">${r.banned ? 'Unban' : 'Ban'}</button></td>
+        </tr>`).join('') : `<tr><td colspan="5" style="text-align:center;color:var(--dim);padding:18px">${guardIpQuery ? 'No matching IPs.' : 'No relay traffic recorded yet.'}</td></tr>`;
       }
       const blkBody = document.getElementById('guard-blocked');
       if (blkBody) {
-        const bl = g.recent_blocked || [];
+        const bl = (g.recent_blocked || []).slice(0, 8);
         blkBody.innerHTML = bl.length ? bl.map(b => `<tr>
           <td class="mono">${esc(fmtTime(b.ts))}</td>
-          <td class="mono">${esc(b.ip)}</td>
+          <td class="mono" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer" title="${esc(b.ip)} (click to copy)" onclick="copyGuardIp(this,'${esc(b.ip)}')">${esc(shortIp(b.ip))}</td>
           <td class="mono">${esc(b.ver || '—')}</td>
           <td><span class="badge b-bad">${esc(b.reason || 'blocked')}</span></td>
         </tr>`).join('') : '<tr><td colspan="4" style="text-align:center;color:var(--dim);padding:18px">No blocked requests.</td></tr>';
@@ -1905,6 +1931,16 @@ $loginQueuedCount = !$authed ? vc_worker_count_active_jobs('ps5') : 0;
         hourly_save_limit: document.getElementById('g-hr-lim')?.value || '0',
         require_ticket: document.getElementById('g-req-ticket')?.checked ? '1' : '0',
       });
+    });
+    document.getElementById('g-ip-filter')?.addEventListener('input', (ev) => {
+      guardIpQuery = (ev.target.value || '').trim().toLowerCase();
+      lastGuardSig = '';
+      renderGuard();
+    });
+    document.getElementById('g-ips-more-btn')?.addEventListener('click', () => {
+      guardShowAllIps = !guardShowAllIps;
+      lastGuardSig = '';
+      renderGuard();
     });
     document.getElementById('g-ban-ip-btn')?.addEventListener('click', () => {
       const inp = document.getElementById('g-ban-ip-in');
