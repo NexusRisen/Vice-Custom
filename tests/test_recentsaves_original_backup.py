@@ -45,6 +45,22 @@ class OriginalBackupTests(unittest.TestCase):
             self.assertNotEqual(third['id'], first['id'])
             self.assertEqual(len(recentsaves.list_entries(data_dir)), 2)
 
+            # Reopening an already-saved edited file never spawns a duplicate 'original_backup' card
+            edited_raw = b'JSAV' + b'\x02' * 128
+            edited = recentsaves.record(
+                data_dir, edited_raw, 'SARC0000',
+                action='saved_edit', platform='local',
+                mirror_downloads=False, session_key='sess-1',
+            )
+            self.assertEqual(len(recentsaves.list_entries(data_dir)), 3)
+            dup = recentsaves.record(
+                data_dir, edited_raw, 'SARC0000',
+                action='original_backup', platform='local',
+                mirror_downloads=True, downloads_dir=dl_dir,
+            )
+            self.assertEqual(dup['id'], edited['id'])
+            self.assertEqual(len(recentsaves.list_entries(data_dir)), 3)
+
 
 if __name__ == '__main__':
     unittest.main()

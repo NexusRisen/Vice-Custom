@@ -1845,7 +1845,13 @@ def reopen_recent_entry(entry_id):
                 LOCAL_PREVIOUS.clear()
                 STATE['selectionId'] = secrets.token_hex(12)
                 CACHE.clear()
-    open_decrypted(meta['innerName'], data, subtitle=meta.get('mission') or '')
+    open_decrypted(
+        meta['innerName'],
+        data,
+        subtitle=meta.get('mission') or '',
+        record_original=False,
+        session_key=(meta.get('sessionKey') or entry_id) if meta.get('action') == 'saved_edit' else None,
+    )
 
 
 CACHE_BUILDING = {}                             # key -> the lock its one build holds (cached)
@@ -3285,7 +3291,8 @@ SESSION_FIELDS = ('session', 'slots', 'user', 'users', 'title', 'fileCount', 'se
                   'entryId', 'readyToUpload', 'skipped', 'reuseSummary', 'platform', 'encrypted', 'jbPs5', 'titleCopy')
 
 
-def open_decrypted(filename, data, subtitle='', platform=None, saved_at=None, encrypted=None, jbps5=None, in_job=False):
+def open_decrypted(filename, data, subtitle='', platform=None, saved_at=None, encrypted=None, jbps5=None, in_job=False,
+                   record_original=True, session_key=None):
     """Open a decrypted save on its own (localEdit). platform, for a save that came from another platform or with its
     container (docs/API.md, "Saves from other platforms"): {'info': what state.platform shows, 'container': the ASAV it
     came in or None, 'base': the profile zip it came from or None}; kept in the session's platform/ folder, so the
@@ -3331,11 +3338,12 @@ def open_decrypted(filename, data, subtitle='', platform=None, saved_at=None, en
             jb = jb_public(dest)
         LOCAL_PREVIOUS.update({key: STATE.get(key) for key in SESSION_FIELDS})
         STATE.update(localEdit=True, session=str(dest), slots=[slot], user=None, users=[], title=None, fileCount=1,
-                     selectionId=secrets.token_hex(12), entryId=None, readyToUpload=False, skipped=[], reuseSummary=None,
+                     selectionId=session_key or secrets.token_hex(12), entryId=None, readyToUpload=False, skipped=[], reuseSummary=None,
                      platform=public, encrypted=enc, jbPs5=jb, titleCopy=None)
         CACHE.clear()
-        orig_plat = 'ps5' if (jb is not None or enc is not None) else ('xbox' if (platform and str(platform.get('kind', '')).startswith('xbox')) else 'local')
-        backup_original_slots([slot], platform=orig_plat)
+        if record_original:
+            orig_plat = 'ps5' if (jb is not None or enc is not None) else ('xbox' if (platform and str(platform.get('kind', '')).startswith('xbox')) else 'local')
+            backup_original_slots([slot], platform=orig_plat)
 
 
 def offline_backups():

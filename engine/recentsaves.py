@@ -207,8 +207,7 @@ def record(data_dir, raw_bytes, inner_name, *, action='saved_copy', platform='lo
     existing_list = list_entries(data_path)
     if action == 'original_backup':
         for existing in existing_list:
-            if (existing.get('action') == 'original_backup'
-                    and existing.get('innerName') == inner_name
+            if (existing.get('innerName') == inner_name
                     and existing.get('sha256') == digest):
                 return existing
     elif action == 'saved_edit' and session_key:
