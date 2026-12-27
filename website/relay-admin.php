@@ -1392,9 +1392,9 @@ $loginQueuedCount = !$authed ? vc_worker_count_active_jobs('ps5') : 0;
             <div class="sec-h">
               <h2>Known Devices &amp; Clients <span class="m" id="guard-ips-cnt" style="font-size:12px;font-weight:500"></span></h2>
               <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
-                <input type="search" id="g-ip-filter" class="fleet-search" style="width:140px" placeholder="Filter HWID / IP / ver…">
-                <input type="text" id="g-ban-ip-in" class="fleet-search" style="width:145px" placeholder="Ban HWID or IP…">
-                <button type="button" class="btn-danger" id="g-ban-ip-btn" style="padding:6px 10px;font-size:12px">Ban</button>
+                <input type="search" id="g-ip-filter" class="fleet-search" style="width:140px" placeholder="Filter HWID / ver…">
+                <input type="text" id="g-ban-ip-in" class="fleet-search" style="width:150px" placeholder="Ban Hardware ID…">
+                <button type="button" class="btn-danger" id="g-ban-ip-btn" style="padding:6px 10px;font-size:12px">HWID Ban</button>
               </div>
             </div>
             <div class="tscroll is-short" style="max-height:360px">
@@ -1896,7 +1896,7 @@ $loginQueuedCount = !$authed ? vc_worker_count_active_jobs('ps5') : 0;
           <div class="card kpi k-amber"><div class="kpi-head"><span class="k">Hardware Bans</span></div><div class="v">${bannedHw.length}</div><div class="m">${bannedIp.length ? `${bannedIp.length} IP ban${bannedIp.length===1?'':'s'} · ` : ''}${cfg.min_version ? 'Min v' + esc(cfg.min_version) : 'Persistent'}</div></div>`;
       }
       const bc = document.getElementById('guard-banned-cnt');
-      if (bc) bc.textContent = `${bannedHw.length} HWID · ${bannedIp.length} IP banned`;
+      if (bc) bc.textContent = `${bannedHw.length} hardware banned`;
       const ipsBody = document.getElementById('guard-ips');
       if (ipsBody) {
         const ic = document.getElementById('guard-ips-cnt');
@@ -1925,8 +1925,8 @@ $loginQueuedCount = !$authed ? vc_worker_count_active_jobs('ps5') : 0;
           const copyVal = hasHw ? r.hwid : r.ip;
           const hoverTxt = hasHw ? `HWID: ${r.hwid} | IP: ${r.ip} (click to copy)` : `IP: ${r.ip} (legacy client — click to copy)`;
           const btnHtml = hasHw
-            ? `<button type="button" class="fbtn" style="padding:3px 8px;font-size:11px" onclick="guardToggleHwid('${esc(r.hwid)}', ${r.banned ? 'false' : 'true'})">${r.banned ? 'Unban HWID' : 'HWID Ban'}</button>`
-            : `<button type="button" class="fbtn" style="padding:3px 8px;font-size:11px" onclick="guardToggleBan('${esc(r.ip)}', ${r.banned ? 'false' : 'true'})">${r.banned ? 'Unban IP' : 'IP Ban'}</button>`;
+            ? `<button type="button" class="fbtn" style="padding:3px 8px;font-size:11px" onclick="guardToggleHwid('${esc(r.hwid)}', ${r.banned ? 'false' : 'true'})">${r.banned ? 'Unban HWID' : 'Hardware Ban'}</button>`
+            : `<span class="badge b-live" style="font-size:10px">No HWID</span>`;
           return `<tr>
             <td class="mono" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer" title="${esc(hoverTxt)}" onclick="copyGuardIp(this,'${esc(copyVal)}')">${esc(idLabel)}</td>
             <td class="mono">${r.hits}${r.blocked ? ` <span style="color:#fb7185;font-size:11px">(${r.blocked} blk)</span>` : ''}</td>
