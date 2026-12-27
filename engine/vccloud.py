@@ -275,6 +275,37 @@ def upload_file(data_dir, file_path, inner_name='', label='', account='', title=
                            token=token, cloud_base=cloud_base, relay_base=relay_base)
 
 
+def download_zip_bytes(data_dir, backup_id, version='', token=None, cloud_base=None, relay_base=None, totp_code=''):
+    """Download raw ZIP bytes for a cloud backup so the browser can save it directly."""
+    bid = str(backup_id or '').strip().lower()
+    if not BID_RE.match(bid):
+        raise CloudError('Invalid backup ID.', 'bad_id', 400)
+    tok = token or relayworker.load_token()
+    vault_key = get_vault_key(data_dir)
+    base = (cloud_base or CLOUD_BASE).rstrip('/')
+    clean_totp = re.sub(r'\D', '', str(totp_code or ''))[:6]
+    with tempfile.TemporaryDirectory() as td:
+        zpath = Path(td) / f'{bid}.zip'
+        for attempt in range(2):
+            ticket, sk, cid, hwid, rb = _acquire_auth(tok, version, relay_base)
+            when = int(time.time())
+            nonce = os.urandom(16).hex()
+            msg = f'vc-cloud-v1\ndownload\n{vault_key}\n{bid}\n{when}\n{nonce}'.encode('ascii')
+            auth = hmac.new(sk, msg, hashlib.sha256).hexdigest()
+            conf = _common_headers(ticket, cid, hwid, version, vault_key, when, nonce, auth)
+            if clean_totp:
+                conf.append(f'header = "X-VC-Totp: {clean_totp}"')
+            status, _ = _run_curl('GET', f'{base}/download?id={bid}', conf, timeout=180, out_file=zpath)
+            if status == 401 and zpath.is_file() and zpath.read_bytes()[:32].strip() in (b'session_expired', b'bad_session') and attempt == 0:
+                relayworker._SESSION.invalidate(rb, tok)
+                continue
+            if status != 200:
+                err_b = zpath.read_bytes()[:64] if zpath.is_file() else b''
+                _raise_http(status, err_b)
+            return zpath.read_bytes()
+    raise CloudError('Download failed.', 'download_failed', 503)
+
+
 def restore_backup(data_dir, backup_id, dest_root, version='', token=None, cloud_base=None, relay_base=None, totp_code=''):
     bid = str(backup_id or '').strip().lower()
     if not BID_RE.match(bid):

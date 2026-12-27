@@ -10,7 +10,7 @@
   };
 
   let modal = null;
-  let state = {vault_key: '', backups: [], local: [], recent: [], total_bytes: 0, totp_enabled: false, totp_setup: null, loading: false, error: '', msg: ''};
+  let state = {vault_key: '', backups: [], local: [], recent: [], total_bytes: 0, totp_enabled: false, totp_setup: null, query: '', tab: 'cloud', loading: false, error: '', msg: ''};
 
   function ensureModal() {
     if (modal) return modal;
@@ -41,6 +41,10 @@
       .vcc-qr-svg{width:144px;height:144px;background:#fff;padding:8px;border-radius:10px;flex-shrink:0}
       .vcc-qr-svg svg{width:100%;height:100%;display:block}
       .vcc-code-in{padding:7px 10px;border-radius:9px;border:1px solid rgba(255,255,255,.18);background:rgba(5,8,16,.85);color:#fff;font:700 14px ui-monospace,Consolas,monospace;width:120px;letter-spacing:.15em;text-align:center}
+      .vcc-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;border-bottom:1px solid rgba(255,255,255,.08);padding-bottom:10px}
+      .vcc-tab{padding:7px 13px;border-radius:10px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04);color:#b4c4e0;font:700 12.5px inherit;cursor:pointer}
+      .vcc-tab.is-on{background:linear-gradient(135deg,rgba(255,62,165,.24),rgba(34,211,238,.22));border-color:rgba(103,232,249,.45);color:#fff}
+      .vcc-search{padding:6px 10px;border-radius:9px;border:1px solid rgba(255,255,255,.14);background:rgba(5,8,16,.8);color:#fff;font:12.5px inherit;width:190px}
     `;
     document.head.appendChild(style);
     modal = document.createElement('div');
@@ -98,6 +102,13 @@
         ${state.msg ? `<div class="vcc-msg ok">${esc(state.msg)}</div>` : ''}
         ${state.error ? `<div class="vcc-msg err">${esc(state.error)}</div>` : ''}
 
+        <div class="vcc-tabs">
+          <button type="button" class="vcc-tab ${state.tab === 'cloud' ? 'is-on' : ''}" data-vcc="tab" data-tab="cloud">☁️ Cloud Saves (${state.backups.length})</button>
+          <button type="button" class="vcc-tab ${state.tab === 'upload' ? 'is-on' : ''}" data-vcc="tab" data-tab="upload">⬆ Upload Saves</button>
+          <button type="button" class="vcc-tab ${state.tab === 'security' ? 'is-on' : ''}" data-vcc="tab" data-tab="security">🔐 Vault Key &amp; 2FA</button>
+        </div>
+
+        ${state.tab === 'security' ? `
         <div class="vcc-vault">
           <div>
             <div style="font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#9eb0d0;font-weight:700;margin-bottom:4px">Your Personal Vault Key (save this to restore on a new PC)</div>
@@ -107,7 +118,6 @@
             <button type="button" class="btn small" data-vcc="copy-key">Copy Key</button>
             <button type="button" class="btn small" data-vcc="save-key-file">⬇ Save Key (.txt)</button>
             <button type="button" class="btn small quiet" data-vcc="set-key">Use Another Key</button>
-            <button type="button" class="btn small quiet" data-vcc="refresh" ${state.loading ? 'disabled' : ''}>↻ Refresh</button>
           </div>
         </div>
 
@@ -115,7 +125,7 @@
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
             <div>
               <strong style="font-size:13px">${state.totp_enabled ? '🔐 Google Authenticator (2FA) Active' : '🔐 Protect Vault with Google Authenticator (Optional 2FA)'}</strong>
-              <div style="font-size:11.5px;color:#b4c4e0;margin-top:2px">${state.totp_enabled ? 'A 6-digit Authenticator code is required to restore or delete backups.' : 'Scan a QR code in Google Authenticator, Authy, or Apple Passwords to lock restores &amp; deletes.'}</div>
+              <div style="font-size:11.5px;color:#b4c4e0;margin-top:2px">${state.totp_enabled ? 'A 6-digit Authenticator code is required to download, restore, or delete backups.' : 'Scan a QR code in Google Authenticator, Authy, or Apple Passwords to lock restores &amp; deletes.'}</div>
             </div>
             <div class="vcc-actions">
               ${state.totp_enabled
@@ -138,11 +148,27 @@
             </div>
           ` : ''}
         </div>
+        ` : ''}
+
+        ${state.tab === 'upload' ? `
+        <div class="vcc-sec" style="margin-top:0">
+          <h3><span>Upload Any Save File From This PC</span><span style="font-weight:500;text-transform:none">sdimg_*, SARC*, memory.dat, or .zip</span></h3>
+          <div class="vcc-row">
+            <div>
+              <div class="vcc-row-title">Pick a save file to store in Vice Custom Cloud</div>
+              <div class="vcc-row-meta">Up to 128 MB per backup · Unlimited backups</div>
+            </div>
+            <div class="vcc-actions">
+              <input type="file" id="vcc-file-in" style="display:none">
+              <button type="button" class="btn small primary" data-vcc="pick-file" ${state.loading ? 'disabled' : ''}>📁 Choose Save File…</button>
+            </div>
+          </div>
+        </div>
 
         <div class="vcc-sec">
           <h3><span>Recent Saves (${state.recent.length})</span><span style="font-weight:500;text-transform:none">Edited, PS5, Xbox &amp; Original Backups</span></h3>
           <div class="vcc-list">
-            ${state.recent.length ? state.recent.slice(0, 8).map(r => `
+            ${state.recent.length ? state.recent.slice(0, 10).map(r => `
               <div class="vcc-row">
                 <div>
                   <div class="vcc-row-title">${esc(r.label)}</div>
@@ -169,38 +195,101 @@
                   <button type="button" class="btn small primary" data-vcc="upload" data-id="${esc(l.id)}" data-label="${esc(l.label)}" ${state.loading ? 'disabled' : ''}>☁️ Back up to Cloud</button>
                 </div>
               </div>
-            `).join('') : '<div class="vcc-empty">No local PS5 story downloads found yet. Download a save from your PS5 first, then back it up here in 1 click.</div>'}
+            `).join('') : '<div class="vcc-empty">No local PS5 story downloads found yet.</div>'}
           </div>
         </div>
+        ` : ''}
 
-        <div class="vcc-sec">
-          <h3><span>Vice Custom Cloud Backups (${state.backups.length})</span><span style="font-weight:500;text-transform:none">${fmtBytes(state.total_bytes)} stored · Unlimited</span></h3>
+        ${state.tab === 'cloud' ? `
+        <div class="vcc-sec" style="margin-top:0">
+          <h3>
+            <span>Your Cloud Vault (${state.backups.length}) · ${fmtBytes(state.total_bytes)} · Unlimited</span>
+            <span style="display:inline-flex;gap:6px;align-items:center">
+              <input type="search" id="vcc-q" class="vcc-search" placeholder="Search cloud saves…" value="${esc(state.query)}">
+              <button type="button" class="btn small quiet" data-vcc="refresh" ${state.loading ? 'disabled' : ''}>↻</button>
+            </span>
+          </h3>
           <div class="vcc-list">
-            ${state.loading && !state.backups.length ? '<div class="vcc-empty">Connecting to Vice Custom Cloud…</div>'
-              : state.backups.length ? state.backups.map(b => `
-              <div class="vcc-row">
-                <div>
-                  <div class="vcc-row-title">${esc(b.label || b.id)}</div>
-                  <div class="vcc-row-meta">${esc(fmtDate(b.created_at))} · ${b.slots || 0} slot${b.slots === 1 ? '' : 's'} · ${fmtBytes(b.bytes)} · ${esc(b.title || 'PPSA01547')}</div>
+            ${(() => {
+              const q = (state.query || '').trim().toLowerCase();
+              const list = q ? state.backups.filter(b => `${b.label || ''} ${b.title || ''} ${b.id || ''}`.toLowerCase().includes(q)) : state.backups;
+              if (state.loading && !state.backups.length) return '<div class="vcc-empty">Connecting to Vice Custom Cloud…</div>';
+              if (!list.length) return `<div class="vcc-empty">${q ? 'No matching cloud saves.' : 'No cloud backups yet — click <strong>⬆ Upload Saves</strong> above to back up a save!'}</div>`;
+              return list.map(b => `
+                <div class="vcc-row">
+                  <div>
+                    <div class="vcc-row-title">${esc(b.label || b.id)}</div>
+                    <div class="vcc-row-meta">${esc(fmtDate(b.created_at))} · ${b.slots || 0} slot${b.slots === 1 ? '' : 's'} · ${fmtBytes(b.bytes)} · ${esc(b.title || 'PPSA01547')} · sha:${esc((b.sha256 || '').slice(0, 8))}</div>
+                  </div>
+                  <div class="vcc-actions">
+                    <button type="button" class="btn small primary" data-vcc="restore" data-id="${esc(b.id)}" ${state.loading ? 'disabled' : ''}>↓ Restore</button>
+                    <button type="button" class="btn small" data-vcc="download" data-id="${esc(b.id)}" ${state.loading ? 'disabled' : ''}>Save .zip</button>
+                    <button type="button" class="btn small quiet" data-vcc="delete" data-id="${esc(b.id)}" ${state.loading ? 'disabled' : ''}>Delete</button>
+                  </div>
                 </div>
-                <div class="vcc-actions">
-                  <button type="button" class="btn small" data-vcc="restore" data-id="${esc(b.id)}" ${state.loading ? 'disabled' : ''}>↓ Restore</button>
-                  <button type="button" class="btn small quiet" data-vcc="delete" data-id="${esc(b.id)}" ${state.loading ? 'disabled' : ''}>Delete</button>
-                </div>
-              </div>
-            `).join('') : '<div class="vcc-empty">No cloud backups in this vault yet.</div>'}
+              `).join('');
+            })()}
           </div>
         </div>
+        ` : ''}
       </div>
     `;
     el.querySelectorAll('[data-vcc]').forEach(btn => {
       btn.addEventListener('click', () => handleAction(btn));
     });
+    const qIn = el.querySelector('#vcc-q');
+    if (qIn) {
+      qIn.addEventListener('input', () => { state.query = qIn.value; render(); const again = modal?.querySelector('#vcc-q'); if (again) { again.focus(); again.setSelectionRange(again.value.length, again.value.length); } });
+    }
+    const fIn = el.querySelector('#vcc-file-in');
+    if (fIn) {
+      fIn.addEventListener('change', async () => {
+        const file = fIn.files && fIn.files[0];
+        if (!file) return;
+        state.loading = true; state.error = ''; state.msg = `Uploading "${file.name}" to Vice Custom Cloud…`; render();
+        try {
+          const buf = await file.arrayBuffer();
+          const bytes = new Uint8Array(buf);
+          let bin = '';
+          for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+          const b64 = btoa(bin);
+          const d = await api('/api/cloud/upload-raw', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({filename: file.name, label: file.name, data_b64: b64}),
+          });
+          state.tab = 'cloud';
+          state.msg = `Uploaded "${d.backup?.label || file.name}" to Vice Custom Cloud!`;
+          await refresh(true);
+        } catch (e) {
+          state.error = e.message; state.msg = ''; state.loading = false; render();
+        }
+      });
+    }
   }
 
   async function handleAction(btn) {
     const act = btn.dataset.vcc;
     if (act === 'close') { close(); return; }
+    if (act === 'tab') { state.tab = btn.dataset.tab || 'cloud'; render(); return; }
+    if (act === 'pick-file') { modal?.querySelector('#vcc-file-in')?.click(); return; }
+    if (act === 'download') {
+      const id = btn.dataset.id;
+      let totp = '';
+      if (state.totp_enabled) {
+        totp = (prompt('Enter your 6-digit Google Authenticator code to download this backup:', '') || '').trim();
+        if (!totp) return;
+      }
+      const q = new URLSearchParams({id});
+      if (totp) q.set('totp', totp);
+      const a = document.createElement('a');
+      a.href = '/api/cloud/download?' + q.toString();
+      a.download = `ViceCustom-Cloud-${id.slice(0, 8)}.zip`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      return;
+    }
     if (act === 'refresh') { refresh(); return; }
     if (act === 'copy-key') {
       if (state.vault_key) {

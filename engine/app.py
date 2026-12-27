@@ -6565,6 +6565,17 @@ class H(BaseHTTPRequestHandler):
                 return self._send(404, {'error': 'bad_slot'})
             return self._send(200, raw=files[0].read_bytes(), ctype='application/octet-stream',
                               headers={'Content-Disposition': content_disposition(files[0].name)})
+        if path == '/api/cloud/download':
+            import vccloud
+            q = parse_qs(url.query)
+            bid = (q.get('id') or [''])[0]
+            totp = (q.get('totp') or [''])[0]
+            try:
+                raw_zip = vccloud.download_zip_bytes(DATA, bid, version=VERSION, totp_code=totp)
+                return self._send(200, raw=raw_zip, ctype='application/zip',
+                                  headers={'Content-Disposition': content_disposition(f'ViceCustom-Cloud-{bid[:8]}.zip')})
+            except vccloud.CloudError as e:
+                return self._send(e.status or 502, {'error': e.code, 'message': str(e)})
         if path == '/api/cloud/status':
             import vccloud
             backups_map = offline_backups()
@@ -7356,7 +7367,7 @@ class H(BaseHTTPRequestHandler):
                                 '/api/hex/search', '/api/hex/patch',
                                 '/api/transfer/inspect', '/api/transfer/apply',
                                 '/api/transfer/read-sfo', '/api/transfer/standalone',
-                                '/api/cloud/vault', '/api/cloud/upload', '/api/cloud/restore', '/api/cloud/delete') and not xbox_multi:
+                                '/api/cloud/vault', '/api/cloud/upload', '/api/cloud/upload-raw', '/api/cloud/restore', '/api/cloud/delete', '/api/cloud/totp') and not xbox_multi:
                     raise Fail('selection_changed')
                 if (xbox_multi or path in ('/api/patch', '/api/restore')) and body.get('selectionId') != STATE['selectionId']:
                     raise Fail('selection_changed')
@@ -7650,6 +7661,31 @@ class H(BaseHTTPRequestHandler):
                     return self._send(200, {'ok': True, 'vault_key': k})
                 except vccloud.CloudError as e:
                     return self._send(e.status or 400, {'error': e.code, 'message': str(e)})
+            if path == '/api/cloud/upload-raw':
+                import base64
+                import vccloud
+                b64 = str(body.get('data_b64') or '')
+                fname = str(body.get('filename') or 'save.bin')
+                lbl = str(body.get('label') or fname)
+                if not b64:
+                    return self._send(400, {'error': 'empty_file', 'message': 'No file data provided.'})
+                try:
+                    raw = base64.b64decode(b64)
+                except Exception:
+                    return self._send(400, {'error': 'bad_file', 'message': 'Invalid file encoding.'})
+                if len(raw) > 128 * 1024 * 1024:
+                    return self._send(413, {'error': 'too_large', 'message': 'File exceeds 128 MB limit.'})
+                with tempfile.TemporaryDirectory() as td:
+                    fp = Path(td) / (re.sub(r'[^A-Za-z0-9._-]', '_', fname)[:64] or 'save.bin')
+                    fp.write_bytes(raw)
+                    try:
+                        if raw[:2] == b'PK':
+                            res = vccloud._upload_zip(DATA, fp, 1, label=lbl, version=VERSION)
+                        else:
+                            res = vccloud.upload_file(DATA, fp, inner_name=fp.name, label=lbl, version=VERSION)
+                        return self._send(200, res)
+                    except vccloud.CloudError as e:
+                        return self._send(e.status or 502, {'error': e.code, 'message': str(e)})
             if path == '/api/cloud/upload':
                 import vccloud
                 recent_id = str(body.get('recent_id') or '').strip()
