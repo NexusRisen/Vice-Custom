@@ -589,28 +589,35 @@ function vc_guard_record_event(string $ip, string $ver, string $mode, bool $bloc
             $data['totals']['legacy'] = (int)($data['totals']['legacy'] ?? 0) + 1;
         }
 
-        $clientKey = $cleanHwid !== '' ? ('hw:' . $cleanHwid) : ('ip:' . $ip);
-        $rec = isset($data['clients'][$clientKey]) && is_array($data['clients'][$clientKey]) ? $data['clients'][$clientKey] : [
-            'hwid' => $cleanHwid, 'ip' => $ip, 'hits' => 0, 'blocked' => 0, 'ver' => '', 'mode' => '', 'first' => $now, 'last' => 0,
-        ];
+        // Only track real Hardware ID devices in persistent Known Devices (non-HWID probes stay in recent_blocked)
         if ($cleanHwid !== '') {
+            $clientKey = 'hw:' . $cleanHwid;
+            $rec = isset($data['clients'][$clientKey]) && is_array($data['clients'][$clientKey]) ? $data['clients'][$clientKey] : [
+                'hwid' => $cleanHwid, 'ip' => $ip, 'hits' => 0, 'blocked' => 0, 'ver' => '', 'mode' => '', 'first' => $now, 'last' => 0,
+            ];
             $rec['hwid'] = $cleanHwid;
+            $rec['ip'] = $ip;
+            if ($blocked) {
+                $rec['blocked'] = (int)($rec['blocked'] ?? 0) + 1;
+            } else {
+                $rec['hits'] = (int)($rec['hits'] ?? 0) + 1;
+                $rec['mode'] = $mode;
+            }
+            if ($cleanVer !== '') {
+                $rec['ver'] = $cleanVer;
+            }
+            if (empty($rec['first'])) {
+                $rec['first'] = $now;
+            }
+            $rec['last'] = $now;
+            $data['clients'][$clientKey] = $rec;
         }
-        $rec['ip'] = $ip;
-        if ($blocked) {
-            $rec['blocked'] = (int)($rec['blocked'] ?? 0) + 1;
-        } else {
-            $rec['hits'] = (int)($rec['hits'] ?? 0) + 1;
-            $rec['mode'] = $mode;
+        // Drop any legacy ip:* entries from persistent clients
+        foreach (array_keys($data['clients']) as $ck) {
+            if (!str_starts_with((string)$ck, 'hw:')) {
+                unset($data['clients'][$ck]);
+            }
         }
-        if ($cleanVer !== '') {
-            $rec['ver'] = $cleanVer;
-        }
-        if (empty($rec['first'])) {
-            $rec['first'] = $now;
-        }
-        $rec['last'] = $now;
-        $data['clients'][$clientKey] = $rec;
 
         // Keep up to 500 persistent clients (never auto-deletes after 15m)
         if (count($data['clients']) > 500) {
@@ -657,9 +664,11 @@ function vc_guard_admin_snapshot(): array
             continue;
         }
         $hwid = vc_guard_clean_hwid((string)($info['hwid'] ?? ''));
+        if ($hwid === '') {
+            continue;
+        }
         $ip = (string)($info['ip'] ?? '');
-        $isBanned = ($hwid !== '' && in_array($hwid, $bannedHwids, true))
-            || ($ip !== '' && in_array($ip, $bannedIps, true));
+        $isBanned = in_array($hwid, $bannedHwids, true);
         $clientsList[] = [
             'hwid'    => $hwid,
             'ip'      => $ip,
