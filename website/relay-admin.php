@@ -1133,7 +1133,7 @@ $loginQueuedCount = !$authed ? vc_worker_count_active_jobs('ps5') : 0;
     .fbtn{padding:5px 10px;border:0;background:transparent;color:var(--muted);border-radius:7px;font-size:11.5px;font-weight:700;cursor:pointer}
     .fbtn:hover{color:#fff;background:rgba(255,255,255,.07)}
     .fbtn.is-on{background:linear-gradient(135deg,rgba(255,62,165,.32),rgba(34,211,238,.28));color:#fff}
-    .tscroll{overflow-x:auto;max-height:560px;overflow-y:auto;border-radius:11px;border:1px solid rgba(255,255,255,.05);background:rgba(6,10,20,.48)}
+    .tscroll{overflow-x:auto;-webkit-overflow-scrolling:touch;max-height:560px;overflow-y:auto;border-radius:11px;border:1px solid rgba(255,255,255,.05);background:rgba(6,10,20,.48)}
     .tscroll.is-short{max-height:360px}
     table{width:100%;border-collapse:collapse;font-size:12.5px}
     th,td{text-align:left;padding:9px 11px;border-bottom:1px solid rgba(255,255,255,.05);white-space:nowrap}
@@ -1143,14 +1143,76 @@ $loginQueuedCount = !$authed ? vc_worker_count_active_jobs('ps5') : 0;
     .mono{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;font-variant-numeric:tabular-nums}
     .errbox{background:rgba(5,8,16,.88);border:1px solid var(--line);border-radius:12px;padding:14px 16px;font:12px/1.65 ui-monospace,Consolas,monospace;color:#fda4af;max-height:420px;overflow:auto;white-space:pre-wrap;word-break:break-word}
 
-    /* Mobile Sidebar Collapse */
+    /* Mobile & Tablet Responsive Optimization */
     @media (max-width:860px){
-      .app{grid-template-columns:1fr}
-      .sidebar{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line);padding:14px}
-      .sb-nav{flex-direction:row;overflow-x:auto;padding-bottom:2px}
-      .nav-btn{width:auto;white-space:nowrap;padding:8px 11px}
-      .sb-foot{flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap}
-      .sb-foot-actions{display:flex;width:auto}
+      body{overflow-x:hidden}
+      .app{grid-template-columns:1fr;min-height:100dvh}
+      .sidebar{
+        position:sticky;top:0;height:auto;z-index:40;
+        border-right:0;border-bottom:1px solid var(--line);
+        padding:10px 12px 10px;gap:8px;
+        background:rgba(7,11,22,.96);backdrop-filter:blur(20px);
+        box-shadow:0 8px 24px rgba(0,0,0,.4);
+      }
+      .sidebar > div:first-child{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+      .sb-brand{padding:0;margin:0;border-bottom:0;gap:9px}
+      .sb-brand-ring{width:32px;height:32px;border-radius:9px}
+      .sb-title{font-size:14.5px}
+      .sb-sub{font-size:9px}
+      .sb-live{margin:0;padding:5px 10px;font-size:11px;border-radius:999px}
+      .sb-sec{display:none}
+      .sb-nav{
+        width:100%;flex-direction:row;overflow-x:auto;-webkit-overflow-scrolling:touch;
+        scrollbar-width:none;gap:6px;padding:2px 0 0;
+      }
+      .sb-nav::-webkit-scrollbar{display:none}
+      .nav-btn{
+        width:auto;flex:0 0 auto;white-space:nowrap;
+        padding:9px 12px;min-height:38px;font-size:12.5px;border-radius:10px;
+      }
+      .nav-btn.is-on::before{display:none}
+      .sb-foot{
+        padding-top:8px;border-top:1px solid rgba(255,255,255,.06);
+        flex-direction:row;align-items:center;justify-content:space-between;gap:8px;flex-wrap:nowrap;
+      }
+      .staff-card{padding:5px 9px;gap:8px;border-radius:999px;min-width:0;flex:0 1 auto}
+      .staff-card img{width:24px;height:24px}
+      .staff-name{font-size:12px}
+      .staff-role{display:none}
+      .sb-foot-actions{display:flex;gap:6px;width:auto;flex-shrink:0}
+      .sb-mini-btn{padding:7px 10px;min-height:34px;font-size:11.5px;white-space:nowrap}
+
+      .main{padding:14px 12px calc(36px + env(safe-area-inset-bottom, 0px))}
+      .ov-hero{padding:16px 16px;border-radius:15px;gap:10px;margin-bottom:14px}
+      .ov-hero h1{font-size:19px}
+      .ov-hero p{font-size:12px}
+      .ov-hero-r{width:100%;gap:7px}
+      .hero-pill{padding:5px 10px;font-size:11px}
+
+      .page-head{margin-bottom:14px;padding-bottom:12px;gap:10px}
+      .page-head h1{font-size:20px}
+      .card{padding:14px 14px;border-radius:14px}
+      .sec-h{gap:8px;margin-bottom:11px}
+      .sec-h h2{font-size:14px}
+      .fleet-search{font-size:16px;min-height:38px;padding:7px 11px}
+      button,.btn,.fbtn{min-height:36px}
+      .filters{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+      .filters::-webkit-scrollbar{display:none}
+      .tscroll table{min-width:520px}
+      th,td{padding:8px 9px;font-size:12px}
+      .spark-bars{gap:3px;height:38px}
+    }
+    @media (max-width:560px){
+      .grid4{grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:12px}
+      .kpi{padding:13px 13px 12px}
+      .kpi-ico{width:24px;height:24px}
+      .k{font-size:10px}
+      .v{font-size:23px;margin:6px 0 4px}
+      .m{font-size:11px}
+      .fleet-grid,.fleet-grid.is-compact{grid-template-columns:1fr}
+      .sec-h > div{width:100%}
+      .sec-h .fleet-search{flex:1 1 130px;width:auto !important}
+      .inflight-bar{padding:8px 11px;font-size:12px}
     }
   </style>
 </head>
@@ -1477,14 +1539,37 @@ $loginQueuedCount = !$authed ? vc_worker_count_active_jobs('ps5') : 0;
       el.textContent = 'Copied!';
       setTimeout(() => { el.textContent = prev; }, 900);
     };
-    let sseConnected = false, actFilter = 'all', currentTab = 'fleet';
+    const VALID_TABS = ['fleet', 'feed', 'guard', 'diag'];
+    function getSavedTab() {
+      const h = (window.location.hash || '').replace(/^#/, '').trim().toLowerCase();
+      if (VALID_TABS.includes(h)) return h;
+      try {
+        const s = sessionStorage.getItem('vc_admin_tab') || localStorage.getItem('vc_admin_tab') || '';
+        if (VALID_TABS.includes(s)) return s;
+      } catch {}
+      return 'fleet';
+    }
+    let sseConnected = false, actFilter = 'all', currentTab = getSavedTab();
     let fleetCompactManual = null, fleetQuery = '';
 
-    function switchTab(tab) {
+    function switchTab(tab, updateHash = true) {
+      if (!VALID_TABS.includes(tab)) tab = 'fleet';
       currentTab = tab;
       document.querySelectorAll('#sb-nav .nav-btn').forEach(b => b.classList.toggle('is-on', b.dataset.tab === tab));
       document.querySelectorAll('.view').forEach(v => v.classList.toggle('is-on', v.id === 'view-' + tab));
+      try {
+        sessionStorage.setItem('vc_admin_tab', tab);
+        localStorage.setItem('vc_admin_tab', tab);
+      } catch {}
+      if (updateHash && window.location.hash !== '#' + tab) {
+        try { history.replaceState(null, '', '#' + tab); } catch {}
+      }
     }
+    switchTab(currentTab, false);
+    window.addEventListener('hashchange', () => {
+      const h = (window.location.hash || '').replace(/^#/, '').trim().toLowerCase();
+      if (VALID_TABS.includes(h) && h !== currentTab) switchTab(h, false);
+    });
     document.getElementById('sb-nav')?.addEventListener('click', (ev) => {
       const btn = ev.target.closest?.('.nav-btn');
       if (btn && btn.dataset.tab) switchTab(btn.dataset.tab);
