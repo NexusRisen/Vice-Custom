@@ -7718,14 +7718,39 @@ class H(BaseHTTPRequestHandler):
             if path == '/api/cloud/restore':
                 import vccloud
                 try:
-                    res = vccloud.restore_backup(DATA, body.get('id', ''), DATA / 'cloud-restores', version=VERSION)
+                    res = vccloud.restore_backup(DATA, body.get('id', ''), DATA / 'cloud-restores', version=VERSION, totp_code=body.get('totp', ''))
+                    added = 0
+                    rest_dir = Path(res.get('restored_dir', ''))
+                    if rest_dir.is_dir():
+                        lbl = str(body.get('label') or 'Restored from Vice Custom Cloud')
+                        for p in sorted(rest_dir.rglob('*')):
+                            if p.is_file() and recentsaves.INNER_RE.fullmatch(p.name):
+                                try:
+                                    recentsaves.record(
+                                        DATA, p.read_bytes(), p.name,
+                                        action='saved_copy',
+                                        platform='xbox' if p.name == 'memory.dat' else 'ps5',
+                                        mission=lbl,
+                                        mirror_downloads=True,
+                                    )
+                                    added += 1
+                                except Exception:
+                                    pass
+                    res['added_to_recent'] = added
                     return self._send(200, res)
                 except vccloud.CloudError as e:
                     return self._send(e.status or 502, {'error': e.code, 'message': str(e)})
             if path == '/api/cloud/delete':
                 import vccloud
                 try:
-                    res = vccloud.delete_backup(DATA, body.get('id', ''), version=VERSION)
+                    res = vccloud.delete_backup(DATA, body.get('id', ''), version=VERSION, totp_code=body.get('totp', ''))
+                    return self._send(200, res)
+                except vccloud.CloudError as e:
+                    return self._send(e.status or 502, {'error': e.code, 'message': str(e)})
+            if path == '/api/cloud/totp':
+                import vccloud
+                try:
+                    res = vccloud.totp_action(DATA, body.get('action', ''), code=body.get('code', ''), version=VERSION)
                     return self._send(200, res)
                 except vccloud.CloudError as e:
                     return self._send(e.status or 502, {'error': e.code, 'message': str(e)})
