@@ -10,7 +10,7 @@
   };
 
   let modal = null;
-  let state = {vault_key: '', backups: [], local: [], total_bytes: 0, totp_enabled: false, totp_setup: null, loading: false, error: '', msg: ''};
+  let state = {vault_key: '', backups: [], local: [], recent: [], total_bytes: 0, totp_enabled: false, totp_setup: null, loading: false, error: '', msg: ''};
 
   function ensureModal() {
     if (modal) return modal;
@@ -71,6 +71,7 @@
       state.vault_key = d.vault_key || '';
       state.backups = d.backups || [];
       state.local = d.local || [];
+      state.recent = d.recent || [];
       state.total_bytes = d.total_bytes || 0;
       state.totp_enabled = !!d.totp_enabled;
       state.error = d.cloud_error || '';
@@ -136,6 +137,23 @@
               </div>
             </div>
           ` : ''}
+        </div>
+
+        <div class="vcc-sec">
+          <h3><span>Recent Saves (${state.recent.length})</span><span style="font-weight:500;text-transform:none">Edited, PS5, Xbox &amp; Original Backups</span></h3>
+          <div class="vcc-list">
+            ${state.recent.length ? state.recent.slice(0, 8).map(r => `
+              <div class="vcc-row">
+                <div>
+                  <div class="vcc-row-title">${esc(r.label)}</div>
+                  <div class="vcc-row-meta">${esc(r.actionLabel || 'Saved copy')} · ${esc(r.innerName)} · ${fmtBytes(r.size)} · ${esc(fmtDate(r.timestamp))}</div>
+                </div>
+                <div class="vcc-actions">
+                  <button type="button" class="btn small primary" data-vcc="upload-recent" data-id="${esc(r.id)}" data-label="${esc(r.label)}" ${state.loading ? 'disabled' : ''}>☁️ Send to Cloud</button>
+                </div>
+              </div>
+            `).join('') : '<div class="vcc-empty">No recent saves yet. Edit or download a save to see it here.</div>'}
+          </div>
         </div>
 
         <div class="vcc-sec">
@@ -274,11 +292,12 @@
       }
       return;
     }
-    if (act === 'upload') {
+    if (act === 'upload' || act === 'upload-recent') {
       const id = btn.dataset.id, label = btn.dataset.label || id;
-      state.loading = true; state.error = ''; state.msg = 'Encrypting & uploading backup to Vice Custom Cloud…'; render();
+      const body = act === 'upload-recent' ? {recent_id: id, label} : {backup: id, label};
+      state.loading = true; state.error = ''; state.msg = 'Uploading backup to Vice Custom Cloud…'; render();
       try {
-        const d = await api('/api/cloud/upload', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({backup: id, label})});
+        const d = await api('/api/cloud/upload', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
         state.msg = `Backed up "${d.backup?.label || label}" to Vice Custom Cloud!`;
         await refresh(true);
       } catch (e) {

@@ -100,6 +100,7 @@
             ${e.downloadsPath ? `<div class="vc-rs-path"><span>Saved in Downloads:</span> <code class="vc-priv-id">${esc(e.downloadsPath)}</code></div>` : ''}
             <div class="vc-rs-acts">
               <button type="button" class="btn small primary" data-vc-rs-reopen="${esc(e.id)}" ${busy ? 'disabled' : ''}>${busy ? 'Opening…' : (e.action === 'original_backup' ? 'Restore / Load Original' : 'Edit again')}</button>
+              <button type="button" class="btn small" data-vc-rs-cloud="${esc(e.id)}" ${busy ? 'disabled' : ''} title="Back up this save to your Vice Custom Cloud vault">☁️ Send to Cloud</button>
               <a class="btn small" href="/api/recent-saves/download?${new URLSearchParams({id: e.id})}" download="${esc(e.innerName)}">Download file</a>
               <button type="button" class="btn small quiet" data-vc-rs-folder="${esc(e.id)}">Open folder</button>
               <button type="button" class="btn small quiet vc-rs-del" data-vc-rs-delete="${esc(e.id)}" title="Delete from Recent Saves">Delete</button>
@@ -113,7 +114,10 @@
           <h2 id="vc-recent-title" tabindex="-1" data-first>Recent Saves &amp; Downloads</h2>
           <p class="detail" id="vc-recent-lead">Dated copies saved from the editor or sent to PS5 &amp; Xbox. Reopen any copy to keep editing right where you left off.</p>
         </div>
-        <button type="button" class="btn small" data-vc-rs-folder="">Open Downloads folder</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="btn small" data-vc-rs-cloud-open>☁️ Vice Custom Cloud</button>
+          <button type="button" class="btn small" data-vc-rs-folder="">Open Downloads folder</button>
+        </div>
       </div>
       ${data.downloadsDir ? `<p class="vc-rs-dir">Downloads archive: <code class="vc-priv-id">${esc(data.downloadsDir)}</code></p>` : ''}
       <div class="vc-rs-tabs" role="group" aria-label="Filter recent saves">
@@ -175,6 +179,29 @@
       const f = e.target.closest?.('[data-vc-rs-filter]');
       if (f) { filter = f.dataset.vcRsFilter || 'all'; renderDialog(); return; }
       if (e.target.closest?.('[data-vc-rs-refresh]')) { refresh(); return; }
+      if (e.target.closest?.('[data-vc-rs-cloud-open]')) {
+        d.close();
+        window.VCCloud?.open();
+        return;
+      }
+      const cld = e.target.closest?.('[data-vc-rs-cloud]');
+      if (cld) {
+        const id = cld.dataset.vcRsCloud;
+        const origTxt = cld.textContent;
+        cld.disabled = true;
+        cld.textContent = 'Uploading…';
+        try {
+          const r = await bridge.api('/api/cloud/upload', {recent_id: id});
+          cld.textContent = '☁️ Backed up!';
+          bridge?.toast?.(`Sent "${r?.backup?.label || 'save'}" to Vice Custom Cloud!`, 'ok');
+          setTimeout(() => { if (cld.isConnected) { cld.textContent = origTxt; cld.disabled = false; } }, 2200);
+        } catch (err) {
+          cld.textContent = origTxt;
+          cld.disabled = false;
+          bridge?.toast?.(err?.message || err?.detail || 'Could not upload to Vice Custom Cloud.', 'bad');
+        }
+        return;
+      }
       const fld = e.target.closest?.('[data-vc-rs-folder]');
       if (fld) {
         try {

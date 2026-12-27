@@ -211,47 +211,68 @@ def _pack_backup_zip(folder_path, zip_path):
     return slots, file_count
 
 
-def upload_folder(data_dir, folder_path, label='', account='', title='PPSA01547', version='', token=None, cloud_base=None, relay_base=None):
+def _upload_zip(data_dir, zpath, slots, label='', account='', title='PPSA01547', version='', token=None, cloud_base=None, relay_base=None):
     tok = token or relayworker.load_token()
     vault_key = get_vault_key(data_dir)
     base = (cloud_base or CLOUD_BASE).rstrip('/')
+    h = hashlib.sha256()
+    with open(zpath, 'rb') as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b''):
+            h.update(chunk)
+    digest = h.hexdigest()
+
+    clean_label = re.sub(r'[^\w\s.\-()/]', '', str(label or 'Save Backup'))[:80]
+    clean_acct = re.sub(r'[^0-9a-fA-F]', '', str(account or ''))[:16]
+    clean_title = re.sub(r'[^A-Za-z0-9]', '', str(title or 'PPSA01547')).upper()[:16]
+
+    for attempt in range(2):
+        ticket, sk, cid, hwid, rb = _acquire_auth(tok, version, relay_base)
+        when = int(time.time())
+        nonce = os.urandom(16).hex()
+        msg = f'vc-cloud-v1\nupload\n{vault_key}\n{when}\n{digest}\n{nonce}'.encode('ascii')
+        auth = hmac.new(sk, msg, hashlib.sha256).hexdigest()
+        conf = _common_headers(ticket, cid, hwid, version, vault_key, when, nonce, auth) + [
+            'header = "Content-Type: application/zip"',
+            'header = "Expect:"',
+            f'header = "X-VC-Label: {clean_label}"',
+            f'header = "X-VC-Account: {clean_acct}"',
+            f'header = "X-VC-Title: {clean_title}"',
+            f'header = "X-VC-Slots: {slots}"',
+        ]
+        status, out = _run_curl('POST', base + '/upload', conf, timeout=180, data_file=zpath)
+        if status == 401 and out.strip() in (b'session_expired', b'bad_session') and attempt == 0:
+            relayworker._SESSION.invalidate(rb, tok)
+            continue
+        if status != 200:
+            _raise_http(status, out)
+        res = json.loads(out.decode('utf-8', 'replace'))
+        res['vault_key'] = vault_key
+        return res
+    raise CloudError('Upload failed.', 'upload_failed', 503)
+
+
+def upload_folder(data_dir, folder_path, label='', account='', title='PPSA01547', version='', token=None, cloud_base=None, relay_base=None):
     with tempfile.TemporaryDirectory() as td:
         zpath = Path(td) / 'backup.zip'
         slots, _ = _pack_backup_zip(folder_path, zpath)
-        h = hashlib.sha256()
-        with open(zpath, 'rb') as f:
-            for chunk in iter(lambda: f.read(1024 * 1024), b''):
-                h.update(chunk)
-        digest = h.hexdigest()
+        return _upload_zip(data_dir, zpath, slots, label=label or Path(folder_path).name,
+                           account=account, title=title, version=version,
+                           token=token, cloud_base=cloud_base, relay_base=relay_base)
 
-        clean_label = re.sub(r'[^\w\s.\-()/]', '', str(label or Path(folder_path).name))[:80]
-        clean_acct = re.sub(r'[^0-9a-fA-F]', '', str(account or ''))[:16]
-        clean_title = re.sub(r'[^A-Za-z0-9]', '', str(title or 'PPSA01547')).upper()[:16]
 
-        for attempt in range(2):
-            ticket, sk, cid, hwid, rb = _acquire_auth(tok, version, relay_base)
-            when = int(time.time())
-            nonce = os.urandom(16).hex()
-            msg = f'vc-cloud-v1\nupload\n{vault_key}\n{when}\n{digest}\n{nonce}'.encode('ascii')
-            auth = hmac.new(sk, msg, hashlib.sha256).hexdigest()
-            conf = _common_headers(ticket, cid, hwid, version, vault_key, when, nonce, auth) + [
-                'header = "Content-Type: application/zip"',
-                'header = "Expect:"',
-                f'header = "X-VC-Label: {clean_label}"',
-                f'header = "X-VC-Account: {clean_acct}"',
-                f'header = "X-VC-Title: {clean_title}"',
-                f'header = "X-VC-Slots: {slots}"',
-            ]
-            status, out = _run_curl('POST', base + '/upload', conf, timeout=180, data_file=zpath)
-            if status == 401 and out.strip() in (b'session_expired', b'bad_session') and attempt == 0:
-                relayworker._SESSION.invalidate(rb, tok)
-                continue
-            if status != 200:
-                _raise_http(status, out)
-            res = json.loads(out.decode('utf-8', 'replace'))
-            res['vault_key'] = vault_key
-            return res
-    raise CloudError('Upload failed.', 'upload_failed', 503)
+def upload_file(data_dir, file_path, inner_name='', label='', account='', title='PPSA01547', version='', token=None, cloud_base=None, relay_base=None):
+    """Pack a single save file (e.g. a Recent Save) into a ZIP bundle and upload to Vice Custom Cloud."""
+    src = Path(file_path)
+    if not src.is_file():
+        raise CloudError('Selected save file does not exist.', 'bad_file', 400)
+    arc_name = re.sub(r'[^A-Za-z0-9._-]', '_', str(inner_name or src.name))[:64] or 'save.bin'
+    with tempfile.TemporaryDirectory() as td:
+        zpath = Path(td) / 'recent_backup.zip'
+        with zipfile.ZipFile(zpath, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
+            zf.write(src, arc_name)
+        return _upload_zip(data_dir, zpath, 1, label=label or arc_name,
+                           account=account, title=title, version=version,
+                           token=token, cloud_base=cloud_base, relay_base=relay_base)
 
 
 def restore_backup(data_dir, backup_id, dest_root, version='', token=None, cloud_base=None, relay_base=None, totp_code=''):

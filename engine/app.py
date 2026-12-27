@@ -6573,16 +6573,29 @@ class H(BaseHTTPRequestHandler):
                 folder = backups_map[key]
                 slot_cnt = len(backup_saves(folder))
                 local_list.append({'id': key, 'label': f'PS5 Download ({key})', 'slots': slot_cnt})
+            recent_list = []
+            for e in (recentsaves.list_entries(DATA) or [])[:20]:
+                mission = e.get('mission') or ''
+                lbl = f"{e.get('slotLabel') or e.get('innerName') or 'Save'}" + (f" — {mission}" if mission else '')
+                recent_list.append({
+                    'id': e.get('id', ''),
+                    'label': lbl,
+                    'innerName': e.get('innerName', ''),
+                    'actionLabel': e.get('actionLabel', 'Saved copy'),
+                    'size': e.get('size', 0),
+                    'timestamp': e.get('timestamp', 0),
+                })
             vault_key = vccloud.get_vault_key(DATA)
             try:
                 res = vccloud.list_backups(DATA, version=VERSION)
                 return self._send(200, {
-                    'ok': True, 'vault_key': vault_key, 'local': local_list,
+                    'ok': True, 'vault_key': vault_key, 'local': local_list, 'recent': recent_list,
                     'backups': res.get('backups', []), 'total_bytes': res.get('total_bytes', 0),
+                    'totp_enabled': bool(res.get('totp_enabled', False)),
                 })
             except vccloud.CloudError as e:
                 return self._send(200, {
-                    'ok': False, 'vault_key': vault_key, 'local': local_list,
+                    'ok': False, 'vault_key': vault_key, 'local': local_list, 'recent': recent_list,
                     'backups': [], 'total_bytes': 0, 'cloud_error': str(e),
                 })
         if path == '/api/offline-backups':
@@ -7639,6 +7652,22 @@ class H(BaseHTTPRequestHandler):
                     return self._send(e.status or 400, {'error': e.code, 'message': str(e)})
             if path == '/api/cloud/upload':
                 import vccloud
+                recent_id = str(body.get('recent_id') or '').strip()
+                if recent_id:
+                    meta, fp = recentsaves.get_entry(DATA, recent_id)
+                    if meta is None or fp is None:
+                        return self._send(404, {'error': 'bad_slot', 'message': 'Recent save entry not found.'})
+                    mission = meta.get('mission') or ''
+                    default_lbl = f"{meta.get('slotLabel') or meta.get('innerName') or 'Save'}" + (f" ({mission})" if mission else '')
+                    try:
+                        res = vccloud.upload_file(
+                            DATA, fp, inner_name=meta.get('innerName') or fp.name,
+                            label=str(body.get('label') or default_lbl),
+                            version=VERSION,
+                        )
+                        return self._send(200, res)
+                    except vccloud.CloudError as e:
+                        return self._send(e.status or 502, {'error': e.code, 'message': str(e)})
                 session = _resolve_offline_session(str(body.get('backup') or ''))
                 if session is None:
                     return self._send(404, {'error': 'bad_slot', 'message': 'Local PS5 backup folder not found.'})
