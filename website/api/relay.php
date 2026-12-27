@@ -566,11 +566,15 @@ if ($endpoint === 'session') {
         vc_guard_record_event($clientIp, (string)($req['ver'] ?? $verHdr), 'session', true, (string)$res['code']);
         vc_relay_text((int)$res['status'], (string)$res['code']);
     }
-    vc_relay_json(200, [
+    $resp = [
         'ticket' => $res['ticket'],
         'exp'    => $res['exp'],
         'ttl'    => $res['ttl'],
-    ]);
+    ];
+    if (!empty($res['ed_sig'])) {
+        $resp['ed_sig'] = $res['ed_sig'];
+    }
+    vc_relay_json(200, $resp);
 }
 
 // ---- 1. GET /relay/status

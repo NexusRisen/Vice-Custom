@@ -29,6 +29,34 @@ const VC_GUARD_CH_TTL      = 60;   // challenge valid for 60s
 const VC_GUARD_TICKET_TTL  = 900;  // session ticket valid for 15 minutes
 const VC_GUARD_NONCE_TTL   = 120;  // replay cache window
 
+$edSecretFile = __DIR__ . '/relay_ed25519_secret.php';
+if (is_file($edSecretFile)) {
+    require_once $edSecretFile;
+}
+
+/**
+ * Sign a message with the server-only Ed25519 private seed (libsodium, constant-time).
+ * Returns 128-hex signature or null if Ed25519 is not configured on this host.
+ */
+function vc_guard_ed25519_sign(string $msg): ?string
+{
+    if (!defined('VC_RELAY_ED25519_SEED') || !function_exists('sodium_crypto_sign_seed_keypair')) {
+        return null;
+    }
+    $seedHex = strtolower(trim((string)VC_RELAY_ED25519_SEED));
+    if (!preg_match('/^[0-9a-f]{64}$/', $seedHex)) {
+        return null;
+    }
+    $seed = @hex2bin($seedHex);
+    if ($seed === false || strlen($seed) !== 32) {
+        return null;
+    }
+    $kp = sodium_crypto_sign_seed_keypair($seed);
+    $sk = sodium_crypto_sign_secretkey($kp);
+    $sig = sodium_crypto_sign_detached($msg, $sk);
+    return bin2hex($sig);
+}
+
 function vc_guard_b64u_enc(string $raw): string
 {
     return rtrim(strtr(base64_encode($raw), '+/', '-_'), '=');
@@ -232,14 +260,20 @@ function vc_guard_issue_challenge(): array
 {
     $challenge = bin2hex(random_bytes(16));
     $ts = time();
-    $sig = hash_hmac('sha256', "vc-ch-v1|{$challenge}|{$ts}", vc_guard_master_key());
-    return [
-        'alg'       => 'vc-handshake-v1',
+    $msg = "vc-ch-v1|{$challenge}|{$ts}";
+    $sig = hash_hmac('sha256', $msg, vc_guard_master_key());
+    $edSig = vc_guard_ed25519_sign($msg);
+    $out = [
+        'alg'       => $edSig !== null ? 'vc-ed25519-v1' : 'vc-handshake-v1',
         'challenge' => $challenge,
         'ts'        => $ts,
         'exp'       => $ts + VC_GUARD_CH_TTL,
         'sig'       => $sig,
     ];
+    if ($edSig !== null) {
+        $out['ed_sig'] = $edSig;
+    }
+    return $out;
 }
 
 /**
@@ -315,12 +349,17 @@ function vc_guard_exchange_session(array $req, array $tokens, array $cfg): array
     ];
     $b64 = vc_guard_b64u_enc((string)json_encode($payload, JSON_UNESCAPED_SLASHES));
     $sig = hash_hmac('sha256', 'vc-ticket-v1|' . $b64, vc_guard_master_key());
-    return [
+    $edSig = vc_guard_ed25519_sign('vc-ticket-v1|' . $b64);
+    $out = [
         'ok'     => true,
         'ticket' => 'vc1.' . $b64 . '.' . $sig,
         'exp'    => $exp,
         'ttl'    => VC_GUARD_TICKET_TTL,
     ];
+    if ($edSig !== null) {
+        $out['ed_sig'] = $edSig;
+    }
+    return $out;
 }
 
 /**

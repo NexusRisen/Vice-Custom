@@ -11,10 +11,13 @@ import time
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'engine'))
+import ed25519
 import relayworker
 
 TEST_TOKEN = 'a1' * 32
 MASTER_KEY = b'test-server-master-secret-32byte'
+TEST_ED_SEED = b'\x33' * 32
+TEST_ED_PUB_HEX = ed25519.public_key(TEST_ED_SEED).hex()
 
 
 def _b64u_enc(raw: bytes) -> str:
@@ -29,8 +32,10 @@ def _b64u_dec(s: str) -> bytes:
 
 
 class _MockGuardState:
-    def __init__(self, legacy_only=False):
+    def __init__(self, legacy_only=False, with_ed25519=True, tamper_ed=False):
         self.legacy_only = legacy_only
+        self.with_ed25519 = with_ed25519
+        self.tamper_ed = tamper_ed
         self.used_challenges = set()
         self.used_nonces = set()
         self.challenges_issued = 0
@@ -58,7 +63,14 @@ def _make_handler(state: _MockGuardState):
                 ch = os.urandom(16).hex()
                 ts = int(time.time())
                 sig = hmac.new(MASTER_KEY, f'vc-ch-v1|{ch}|{ts}'.encode(), hashlib.sha256).hexdigest()
-                body = json.dumps({'alg': 'vc-handshake-v1', 'challenge': ch, 'ts': ts, 'exp': ts + 60, 'sig': sig}).encode()
+                ch_obj = {'alg': 'vc-handshake-v1', 'challenge': ch, 'ts': ts, 'exp': ts + 60, 'sig': sig}
+                if state.with_ed25519:
+                    ch_obj['alg'] = 'vc-ed25519-v1'
+                    esig = ed25519.sign(TEST_ED_SEED, f'vc-ch-v1|{ch}|{ts}'.encode('ascii')).hex()
+                    if state.tamper_ed:
+                        esig = ('00' if esig[:2] != '00' else 'ff') + esig[2:]
+                    ch_obj['ed_sig'] = esig
+                body = json.dumps(ch_obj).encode()
                 self.send_response(200)
                 self.send_header('Content-Type', 'application/json')
                 self.send_header('Content-Length', str(len(body)))
@@ -97,7 +109,10 @@ def _make_handler(state: _MockGuardState):
                 payload = {'v': 1, 'cid': req['client_id'], 'ver': req['ver'], 'ch': ch, 'iat': int(time.time()), 'exp': exp}
                 b64 = _b64u_enc(json.dumps(payload).encode())
                 tsig = hmac.new(MASTER_KEY, f'vc-ticket-v1|{b64}'.encode(), hashlib.sha256).hexdigest()
-                out = json.dumps({'ticket': f'vc1.{b64}.{tsig}', 'exp': exp, 'ttl': 900}).encode()
+                se_obj = {'ticket': f'vc1.{b64}.{tsig}', 'exp': exp, 'ttl': 900}
+                if state.with_ed25519:
+                    se_obj['ed_sig'] = ed25519.sign(TEST_ED_SEED, f'vc-ticket-v1|{b64}'.encode('ascii')).hex()
+                out = json.dumps(se_obj).encode()
                 self.send_response(200)
                 self.send_header('Content-Type', 'application/json')
                 self.send_header('Content-Length', str(len(out)))
@@ -188,12 +203,35 @@ def _make_handler(state: _MockGuardState):
 
 
 class RelayHandshakeTests(unittest.TestCase):
-    def _start(self, legacy_only=False):
-        state = _MockGuardState(legacy_only=legacy_only)
+    def setUp(self):
+        self._orig_pub = os.environ.get('VC_RELAY_SERVER_PUBKEY')
+        os.environ['VC_RELAY_SERVER_PUBKEY'] = TEST_ED_PUB_HEX
+
+    def tearDown(self):
+        if self._orig_pub is None:
+            os.environ.pop('VC_RELAY_SERVER_PUBKEY', None)
+        else:
+            os.environ['VC_RELAY_SERVER_PUBKEY'] = self._orig_pub
+
+    def _start(self, legacy_only=False, with_ed25519=True, tamper_ed=False):
+        state = _MockGuardState(legacy_only=legacy_only, with_ed25519=with_ed25519, tamper_ed=tamper_ed)
         srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), _make_handler(state))
         t = threading.Thread(target=srv.serve_forever, daemon=True)
         t.start()
         return srv, state, f'http://127.0.0.1:{srv.server_port}/relay'
+
+    def test_tampered_ed25519_server_signature_is_rejected(self):
+        srv, state, base = self._start(with_ed25519=True, tamper_ed=True)
+        try:
+            relayworker._SESSION.invalidate(base, TEST_TOKEN)
+            w = relayworker.RelayWorker(url=base + '/keys', token=TEST_TOKEN, version='2.0.23')
+            ticket, sk, cid = relayworker._SESSION.acquire(w.curl, base, TEST_TOKEN, '2.0.23')
+            self.assertIsNone(ticket)
+            self.assertIsNone(sk)
+            self.assertEqual(state.sessions_issued, 0)
+        finally:
+            srv.shutdown()
+            srv.server_close()
 
     def test_encrypted_handshake_caches_session_and_rotates_nonces(self):
         srv, state, base = self._start()

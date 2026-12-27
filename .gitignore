@@ -31,6 +31,7 @@ website/includes/gtavi_keys.json
 website/cache/gtavi_keys.json
 website/includes/db_secret.php
 website/includes/garlic_secret.php
+website/includes/relay_ed25519_secret.php
 # website runtime cache & temp saves
 website/cache/*.json
 website/cache/*.lock

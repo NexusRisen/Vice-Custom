@@ -19,12 +19,16 @@ import time
 import uuid
 from pathlib import Path
 
+import ed25519
 import garlic
 
 # The official Vice Custom priority relay endpoint and per-release HMAC signing token (never the GarlicSaves Service key).
 # The URL may be overridden for testing; the token is written into official release packages during CI (or set via env
 # for tests), never committed to git. With no token the relay stays cleanly off.
 RELAY_URL = os.environ.get('SAVEGARAGE_RELAY_URL') or 'https://vicecustom.net/relay/keys'
+# Pinned Ed25519 Public Key of the official vicecustom.net relay server (private key lives ONLY on the server).
+# Safe to distribute publicly: can only verify signatures, never forge them.
+RELAY_SERVER_PUBKEY = os.environ.get('VC_RELAY_SERVER_PUBKEY') or '799e242b2c0daf0ef22a3342480fb91840d82321f2335645aa7da05cfafa47d5'
 RELAY_TOKEN_ENV = 'SAVEGARAGE_RELAY_TOKEN'
 VC_RELAY_TOKEN_ENV = 'VC_RELAY_TOKEN'
 VC_CLIENT_ID = 'vice-custom'
@@ -139,8 +143,22 @@ class _RelaySession:
             challenge = str(ch['challenge'])
             ts = int(ch['ts'])
             ch_sig = str(ch['sig'])
+            ch_ed_sig = str(ch.get('ed_sig') or '')
         except Exception:
             return None, None, None
+
+        # Verify server Ed25519 signature against our pinned public key (blocks spoofed/MITM relays)
+        pub_hex = (os.environ.get('VC_RELAY_SERVER_PUBKEY') or RELAY_SERVER_PUBKEY or '').strip()
+        is_prod_host = 'vicecustom.net' in base_url.lower()
+        pub_bin = bytes.fromhex(pub_hex) if len(pub_hex) == 64 else None
+        if pub_bin and (ch_ed_sig or is_prod_host):
+            try:
+                if len(ch_ed_sig) != 128 or not ed25519.verify(
+                    pub_bin, ('vc-ch-v1|%s|%d' % (challenge, ts)).encode('ascii'), bytes.fromhex(ch_ed_sig)
+                ):
+                    return None, None, None
+            except ValueError:
+                return None, None, None
 
         # Step 2: Sign challenge + nonce + client_id + ver and exchange at POST /relay/session
         nonce = os.urandom(16).hex()
@@ -181,9 +199,22 @@ class _RelaySession:
             sinfo = _json.loads(out2.decode('utf-8', 'replace'))
             ticket = str(sinfo['ticket'])
             exp = int(sinfo.get('exp') or (time.time() + 600))
-            ticket_sig = ticket.rsplit('.', 1)[-1]
+            parts = ticket.split('.')
+            if len(parts) != 3 or parts[0] != 'vc1':
+                return None, None, None
+            ticket_b64, ticket_sig = parts[1], parts[2]
+            t_ed_sig = str(sinfo.get('ed_sig') or '')
         except Exception:
             return None, None, None
+
+        if pub_bin and (t_ed_sig or is_prod_host):
+            try:
+                if len(t_ed_sig) != 128 or not ed25519.verify(
+                    pub_bin, ('vc-ticket-v1|' + ticket_b64).encode('ascii'), bytes.fromhex(t_ed_sig)
+                ):
+                    return None, None, None
+            except ValueError:
+                return None, None, None
 
         sk = hmac.new(tok_bin, ('vc-sk-v1\n%s\n%s' % (ticket_sig, challenge)).encode('ascii'), hashlib.sha256).digest()
         with self._lock:
