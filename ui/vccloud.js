@@ -10,7 +10,7 @@
   };
 
   let modal = null;
-  let state = {vault_key: '', backups: [], local: [], total_bytes: 0, loading: false, error: '', msg: ''};
+  let state = {vault_key: '', backups: [], local: [], total_bytes: 0, totp_enabled: false, totp_setup: null, loading: false, error: '', msg: ''};
 
   function ensureModal() {
     if (modal) return modal;
@@ -36,6 +36,11 @@
       .vcc-msg.ok{background:rgba(52,211,153,.13);border:1px solid rgba(52,211,153,.32);color:#6ee7b7}
       .vcc-msg.err{background:rgba(244,63,94,.14);border:1px solid rgba(244,63,94,.34);color:#fda4af}
       .vcc-empty{padding:16px;text-align:center;border:1px dashed rgba(255,255,255,.12);border-radius:12px;font-size:12.5px;color:#94a3b8}
+      .vcc-2fa{padding:12px 14px;border-radius:12px;background:rgba(167,139,250,.08);border:1px solid rgba(167,139,250,.28);margin-bottom:16px}
+      .vcc-qr-box{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:10px}
+      .vcc-qr-svg{width:144px;height:144px;background:#fff;padding:8px;border-radius:10px;flex-shrink:0}
+      .vcc-qr-svg svg{width:100%;height:100%;display:block}
+      .vcc-code-in{padding:7px 10px;border-radius:9px;border:1px solid rgba(255,255,255,.18);background:rgba(5,8,16,.85);color:#fff;font:700 14px ui-monospace,Consolas,monospace;width:120px;letter-spacing:.15em;text-align:center}
     `;
     document.head.appendChild(style);
     modal = document.createElement('div');
@@ -67,6 +72,7 @@
       state.backups = d.backups || [];
       state.local = d.local || [];
       state.total_bytes = d.total_bytes || 0;
+      state.totp_enabled = !!d.totp_enabled;
       state.error = d.cloud_error || '';
     } catch (e) {
       state.error = e.message || 'Could not reach Vice Custom Cloud.';
@@ -98,9 +104,38 @@
           </div>
           <div class="vcc-actions">
             <button type="button" class="btn small" data-vcc="copy-key">Copy Key</button>
+            <button type="button" class="btn small" data-vcc="save-key-file">⬇ Save Key (.txt)</button>
             <button type="button" class="btn small quiet" data-vcc="set-key">Use Another Key</button>
             <button type="button" class="btn small quiet" data-vcc="refresh" ${state.loading ? 'disabled' : ''}>↻ Refresh</button>
           </div>
+        </div>
+
+        <div class="vcc-2fa">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+            <div>
+              <strong style="font-size:13px">${state.totp_enabled ? '🔐 Google Authenticator (2FA) Active' : '🔐 Protect Vault with Google Authenticator (Optional 2FA)'}</strong>
+              <div style="font-size:11.5px;color:#b4c4e0;margin-top:2px">${state.totp_enabled ? 'A 6-digit Authenticator code is required to restore or delete backups.' : 'Scan a QR code in Google Authenticator, Authy, or Apple Passwords to lock restores &amp; deletes.'}</div>
+            </div>
+            <div class="vcc-actions">
+              ${state.totp_enabled
+                ? `<button type="button" class="btn small quiet" data-vcc="totp-disable" ${state.loading ? 'disabled' : ''}>Disable 2FA</button>`
+                : `<button type="button" class="btn small" data-vcc="totp-setup" ${state.loading ? 'disabled' : ''}>Set up Authenticator</button>`}
+            </div>
+          </div>
+          ${state.totp_setup ? `
+            <div class="vcc-qr-box">
+              <div class="vcc-qr-svg">${window.SGQR ? window.SGQR.svg(state.totp_setup.otpauth_uri, 'Google Authenticator QR') : ''}</div>
+              <div style="flex:1;min-width:200px">
+                <div style="font-size:12px;color:#dbe7ff;margin-bottom:6px">1. Scan this QR code with <strong>Google Authenticator</strong> (or enter key manually: <code>${esc(state.totp_setup.secret)}</code>).</div>
+                <div style="font-size:12px;color:#dbe7ff;margin-bottom:8px">2. Enter the 6-digit code shown in your app to confirm:</div>
+                <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                  <input type="text" id="vcc-totp-code" class="vcc-code-in" inputmode="numeric" maxlength="6" placeholder="123456">
+                  <button type="button" class="btn small primary" data-vcc="totp-enable">Confirm &amp; Enable</button>
+                  <button type="button" class="btn small quiet" data-vcc="totp-cancel">Cancel</button>
+                </div>
+              </div>
+            </div>
+          ` : ''}
         </div>
 
         <div class="vcc-sec">
@@ -157,6 +192,75 @@
       }
       return;
     }
+    if (act === 'save-key-file') {
+      if (!state.vault_key) return;
+      const txt = [
+        '====================================================',
+        '  VICE CUSTOM CLOUD — PERSONAL VAULT KEY BACKUP',
+        '====================================================',
+        '',
+        'Vault Key: ' + state.vault_key,
+        '',
+        'Keep this file somewhere safe (USB drive, password manager,',
+        'or cloud drive). To restore your encrypted PS5 saves on a new PC:',
+        '  1. Open Vice Custom -> click "Vice Custom Cloud"',
+        '  2. Click "Use Another Key" and paste the Vault Key above',
+        '  3. Click "Restore" on any saved backup',
+        '',
+        'If Google Authenticator (2FA) is enabled, you will also',
+        'need the 6-digit code from your Authenticator app.',
+        '',
+      ].join('\r\n');
+      const blob = new Blob([txt], {type: 'text/plain;charset=utf-8'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'ViceCustom-Vault-Key.txt';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      state.msg = 'Downloaded ViceCustom-Vault-Key.txt — keep it somewhere safe!';
+      render();
+      return;
+    }
+    if (act === 'totp-setup') {
+      state.loading = true; state.error = ''; state.msg = ''; render();
+      try {
+        const d = await api('/api/cloud/totp', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({action: 'setup'})});
+        state.totp_setup = {secret: d.secret, otpauth_uri: d.otpauth_uri};
+      } catch (e) { state.error = e.message; }
+      finally { state.loading = false; render(); }
+      return;
+    }
+    if (act === 'totp-cancel') {
+      state.totp_setup = null; render(); return;
+    }
+    if (act === 'totp-enable') {
+      const code = (document.getElementById('vcc-totp-code')?.value || '').trim();
+      if (!/^\d{6}$/.test(code)) { state.error = 'Please enter the 6-digit code from Google Authenticator.'; render(); return; }
+      state.loading = true; state.error = ''; render();
+      try {
+        await api('/api/cloud/totp', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({action: 'enable', code})});
+        state.totp_setup = null;
+        state.totp_enabled = true;
+        state.msg = 'Google Authenticator (2FA) is now protecting your Vice Custom Cloud vault!';
+      } catch (e) { state.error = e.message; }
+      finally { state.loading = false; render(); }
+      return;
+    }
+    if (act === 'totp-disable') {
+      const code = prompt('Enter your current 6-digit Google Authenticator code to disable 2FA:', '');
+      if (!code || !code.trim()) return;
+      state.loading = true; state.error = ''; render();
+      try {
+        await api('/api/cloud/totp', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({action: 'disable', code: code.trim()})});
+        state.totp_enabled = false;
+        state.msg = 'Google Authenticator (2FA) disabled.';
+      } catch (e) { state.error = e.message; }
+      finally { state.loading = false; render(); }
+      return;
+    }
     if (act === 'set-key') {
       const k = prompt('Paste your Vice Custom Cloud Vault Key (e.g. VC-XXXX-XXXX-XXXX-XXXX):', state.vault_key || '');
       if (!k || !k.trim()) return;
@@ -184,9 +288,14 @@
     }
     if (act === 'restore') {
       const id = btn.dataset.id;
+      let totp = '';
+      if (state.totp_enabled) {
+        totp = (prompt('Enter your 6-digit Google Authenticator code to restore this backup:', '') || '').trim();
+        if (!totp) return;
+      }
       state.loading = true; state.error = ''; state.msg = 'Downloading & verifying backup from Vice Custom Cloud…'; render();
       try {
-        const d = await api('/api/cloud/restore', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id})});
+        const d = await api('/api/cloud/restore', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id, totp})});
         state.msg = `Restored ${d.files} files safely to: ${d.restored_dir}`;
         state.loading = false; render();
       } catch (e) {
@@ -197,9 +306,14 @@
     if (act === 'delete') {
       if (!confirm('Delete this backup from Vice Custom Cloud?')) return;
       const id = btn.dataset.id;
+      let totp = '';
+      if (state.totp_enabled) {
+        totp = (prompt('Enter your 6-digit Google Authenticator code to delete this backup:', '') || '').trim();
+        if (!totp) return;
+      }
       state.loading = true; state.error = ''; state.msg = ''; render();
       try {
-        await api('/api/cloud/delete', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id})});
+        await api('/api/cloud/delete', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id, totp})});
         state.msg = 'Backup deleted from Vice Custom Cloud.';
         await refresh(true);
       } catch (e) {

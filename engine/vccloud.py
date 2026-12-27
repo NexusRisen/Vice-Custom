@@ -115,30 +115,46 @@ def _common_headers(ticket, cid, hwid, version, vault_key, when, nonce, auth_hex
 
 
 def _run_curl(method, url, conf_lines, timeout=30, data_file=None, out_file=None, raw_body=None):
-    cmd = [_curl(), '-q', '-sS', '-m', str(timeout), '--connect-timeout', '10', '-X', method]
-    if data_file is not None:
-        cmd += ['--data-binary', '@' + str(data_file)]
-    elif raw_body is not None:
-        cmd += ['--data-raw', raw_body]
-    if out_file is not None:
-        cmd += ['-o', str(out_file)]
-    else:
-        cmd += ['-o', '-']
-    cmd += ['-w', r'\n%{http_code}', '-K', '-', url]
-    conf = ('\n'.join(conf_lines) + '\n').encode('ascii')
+    tmp_body = None
     try:
-        r = subprocess.run(cmd, input=conf, capture_output=True, timeout=timeout + 10, creationflags=NOWIN, env=garlic.curl_env())
-    except (subprocess.SubprocessError, OSError) as e:
-        raise CloudError('Network error reaching Vice Custom Cloud: ' + type(e).__name__, 'network', 0)
-    if r.returncode != 0:
-        raise CloudError(f'Network error reaching Vice Custom Cloud (curl {r.returncode}).', 'network', 0)
-    out, _, code_b = r.stdout.rpartition(b'\n')
-    status = int(code_b) if code_b.strip().isdigit() else 0
-    return status, out
+        cmd = [_curl(), '-q', '-sS', '-m', str(timeout), '--connect-timeout', '10', '-X', method]
+        if data_file is not None:
+            cmd += ['--data-binary', '@' + str(data_file)]
+        elif raw_body is not None:
+            tf = tempfile.NamedTemporaryFile(delete=False, suffix='.json')
+            tf.write(raw_body.encode('utf-8') if isinstance(raw_body, str) else raw_body)
+            tf.close()
+            tmp_body = tf.name
+            cmd += ['--data-binary', '@' + tmp_body]
+        if out_file is not None:
+            cmd += ['-o', str(out_file)]
+        else:
+            cmd += ['-o', '-']
+        cmd += ['-w', r'\n%{http_code}', '-K', '-', url]
+        conf = ('\n'.join(conf_lines) + '\n').encode('ascii')
+        try:
+            r = subprocess.run(cmd, input=conf, capture_output=True, timeout=timeout + 10, creationflags=NOWIN, env=garlic.curl_env())
+        except (subprocess.SubprocessError, OSError) as e:
+            raise CloudError('Network error reaching Vice Custom Cloud: ' + type(e).__name__, 'network', 0)
+        if r.returncode != 0:
+            raise CloudError(f'Network error reaching Vice Custom Cloud (curl {r.returncode}).', 'network', 0)
+        out, _, code_b = r.stdout.rpartition(b'\n')
+        status = int(code_b) if code_b.strip().isdigit() else 0
+        return status, out
+    finally:
+        if tmp_body:
+            try:
+                os.unlink(tmp_body)
+            except OSError:
+                pass
 
 
 def _raise_http(status, body_bytes):
     code = body_bytes.decode('utf-8', 'replace').strip()[:48]
+    if status == 401 and code == 'totp_required':
+        raise CloudError('Enter your 6-digit Google Authenticator code to continue.', 'totp_required', 401)
+    if status == 403 and code == 'bad_totp':
+        raise CloudError('Invalid 6-digit Authenticator code. Please try again.', 'bad_totp', 403)
     if status == 403 and code == 'hwid_banned':
         raise CloudError('This device is banned from Vice Custom Cloud.', 'hwid_banned', 403)
     if status == 403 and code == 'update_required':
@@ -238,13 +254,14 @@ def upload_folder(data_dir, folder_path, label='', account='', title='PPSA01547'
     raise CloudError('Upload failed.', 'upload_failed', 503)
 
 
-def restore_backup(data_dir, backup_id, dest_root, version='', token=None, cloud_base=None, relay_base=None):
+def restore_backup(data_dir, backup_id, dest_root, version='', token=None, cloud_base=None, relay_base=None, totp_code=''):
     bid = str(backup_id or '').strip().lower()
     if not BID_RE.match(bid):
         raise CloudError('Invalid backup ID.', 'bad_id', 400)
     tok = token or relayworker.load_token()
     vault_key = get_vault_key(data_dir)
     base = (cloud_base or CLOUD_BASE).rstrip('/')
+    clean_totp = re.sub(r'\D', '', str(totp_code or ''))[:6]
 
     with tempfile.TemporaryDirectory() as td:
         zpath = Path(td) / f'{bid}.zip'
@@ -255,6 +272,8 @@ def restore_backup(data_dir, backup_id, dest_root, version='', token=None, cloud
             msg = f'vc-cloud-v1\ndownload\n{vault_key}\n{bid}\n{when}\n{nonce}'.encode('ascii')
             auth = hmac.new(sk, msg, hashlib.sha256).hexdigest()
             conf = _common_headers(ticket, cid, hwid, version, vault_key, when, nonce, auth)
+            if clean_totp:
+                conf.append(f'header = "X-VC-Totp: {clean_totp}"')
             status, _ = _run_curl('GET', f'{base}/download?id={bid}', conf, timeout=180, out_file=zpath)
             if status == 401 and zpath.is_file() and zpath.read_bytes()[:32].strip() in (b'session_expired', b'bad_session') and attempt == 0:
                 relayworker._SESSION.invalidate(rb, tok)
@@ -283,7 +302,7 @@ def restore_backup(data_dir, backup_id, dest_root, version='', token=None, cloud
         return {'ok': True, 'restored_dir': str(dest_dir), 'files': extracted, 'id': bid}
 
 
-def delete_backup(data_dir, backup_id, version='', token=None, cloud_base=None, relay_base=None):
+def delete_backup(data_dir, backup_id, version='', token=None, cloud_base=None, relay_base=None, totp_code=''):
     bid = str(backup_id or '').strip().lower()
     if not BID_RE.match(bid):
         raise CloudError('Invalid backup ID.', 'bad_id', 400)
@@ -291,6 +310,7 @@ def delete_backup(data_dir, backup_id, version='', token=None, cloud_base=None, 
     vault_key = get_vault_key(data_dir)
     base = (cloud_base or CLOUD_BASE).rstrip('/')
     body = json.dumps({'id': bid})
+    clean_totp = re.sub(r'\D', '', str(totp_code or ''))[:6]
     for attempt in range(2):
         ticket, sk, cid, hwid, rb = _acquire_auth(tok, version, relay_base)
         when = int(time.time())
@@ -300,6 +320,8 @@ def delete_backup(data_dir, backup_id, version='', token=None, cloud_base=None, 
         conf = _common_headers(ticket, cid, hwid, version, vault_key, when, nonce, auth) + [
             'header = "Content-Type: application/json"',
         ]
+        if clean_totp:
+            conf.append(f'header = "X-VC-Totp: {clean_totp}"')
         status, out = _run_curl('POST', base + '/delete', conf, timeout=20, raw_body=body)
         if status == 401 and out.strip() in (b'session_expired', b'bad_session') and attempt == 0:
             relayworker._SESSION.invalidate(rb, tok)
@@ -308,3 +330,30 @@ def delete_backup(data_dir, backup_id, version='', token=None, cloud_base=None, 
             _raise_http(status, out)
         return json.loads(out.decode('utf-8', 'replace'))
     raise CloudError('Delete failed.', 'delete_failed', 503)
+
+
+def totp_action(data_dir, action, code='', version='', token=None, cloud_base=None, relay_base=None):
+    act = str(action or '').strip().lower()
+    if act not in ('setup', 'enable', 'disable'):
+        raise CloudError('Invalid 2FA action.', 'bad_action', 400)
+    tok = token or relayworker.load_token()
+    vault_key = get_vault_key(data_dir)
+    base = (cloud_base or CLOUD_BASE).rstrip('/')
+    body = json.dumps({'action': act, 'code': re.sub(r'\D', '', str(code or ''))[:6]})
+    for attempt in range(2):
+        ticket, sk, cid, hwid, rb = _acquire_auth(tok, version, relay_base)
+        when = int(time.time())
+        nonce = os.urandom(16).hex()
+        msg = f'vc-cloud-v1\ntotp\n{vault_key}\n{act}\n{when}\n{nonce}'.encode('ascii')
+        auth = hmac.new(sk, msg, hashlib.sha256).hexdigest()
+        conf = _common_headers(ticket, cid, hwid, version, vault_key, when, nonce, auth) + [
+            'header = "Content-Type: application/json"',
+        ]
+        status, out = _run_curl('POST', base + '/totp', conf, timeout=20, raw_body=body)
+        if status == 401 and out.strip() in (b'session_expired', b'bad_session') and attempt == 0:
+            relayworker._SESSION.invalidate(rb, tok)
+            continue
+        if status != 200:
+            _raise_http(status, out)
+        return json.loads(out.decode('utf-8', 'replace'))
+    raise CloudError('2FA request failed.', 'totp_failed', 503)

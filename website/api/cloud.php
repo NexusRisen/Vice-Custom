@@ -186,18 +186,125 @@ function vc_cloud_write_index(string $vaultDir, array $items): void
     @fclose($fp);
 }
 
+// ------------------------------------------------------------------ RFC 6238 TOTP (Google Authenticator)
+
+function vc_cloud_b32_encode(string $bytes): string
+{
+    $alpha = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+    $bits = '';
+    for ($i = 0, $n = strlen($bytes); $i < $n; $i++) {
+        $bits .= str_pad(decbin(ord($bytes[$i])), 8, '0', STR_PAD_LEFT);
+    }
+    $out = '';
+    for ($i = 0, $n = strlen($bits); $i < $n; $i += 5) {
+        $chunk = substr($bits, $i, 5);
+        if (strlen($chunk) < 5) {
+            $chunk = str_pad($chunk, 5, '0', STR_PAD_RIGHT);
+        }
+        $out .= $alpha[bindec($chunk)];
+    }
+    return $out;
+}
+
+function vc_cloud_b32_decode(string $b32): string
+{
+    $alpha = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+    $b32 = strtoupper(preg_replace('/[^A-Z2-7]/', '', $b32) ?? '');
+    $bits = '';
+    for ($i = 0, $n = strlen($b32); $i < $n; $i++) {
+        $pos = strpos($alpha, $b32[$i]);
+        if ($pos === false) {
+            return '';
+        }
+        $bits .= str_pad(decbin($pos), 5, '0', STR_PAD_LEFT);
+    }
+    $out = '';
+    for ($i = 0, $n = strlen($bits) - 7; $i <= $n; $i += 8) {
+        $out .= chr(bindec(substr($bits, $i, 8)));
+    }
+    return $out;
+}
+
+function vc_cloud_totp_code(string $secretB32, int $step): string
+{
+    $key = vc_cloud_b32_decode($secretB32);
+    if ($key === '') {
+        return '';
+    }
+    $binCounter = pack('N*', 0) . pack('N*', $step);
+    $hash = hash_hmac('sha1', $binCounter, $key, true);
+    $off = ord($hash[19]) & 0x0f;
+    $num = ((ord($hash[$off]) & 0x7f) << 24)
+        | ((ord($hash[$off + 1]) & 0xff) << 16)
+        | ((ord($hash[$off + 2]) & 0xff) << 8)
+        | (ord($hash[$off + 3]) & 0xff);
+    return str_pad((string)($num % 1000000), 6, '0', STR_PAD_LEFT);
+}
+
+function vc_cloud_totp_verify(string $secretB32, string $code): bool
+{
+    $clean = preg_replace('/\D/', '', trim($code)) ?? '';
+    if (strlen($clean) !== 6) {
+        return false;
+    }
+    $step = (int)floor(time() / 30);
+    for ($d = -1; $d <= 1; $d++) {
+        $exp = vc_cloud_totp_code($secretB32, $step + $d);
+        if ($exp !== '' && hash_equals($exp, $clean)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function vc_cloud_read_totp(string $vaultDir): array
+{
+    $p = $vaultDir . DIRECTORY_SEPARATOR . 'totp.json';
+    if (!is_file($p)) {
+        return ['enabled' => false, 'secret' => ''];
+    }
+    $dec = json_decode((string)@file_get_contents($p), true);
+    if (!is_array($dec)) {
+        return ['enabled' => false, 'secret' => ''];
+    }
+    return [
+        'enabled' => !empty($dec['enabled']) && !empty($dec['secret']),
+        'secret'  => (string)($dec['secret'] ?? ''),
+    ];
+}
+
+function vc_cloud_write_totp(string $vaultDir, array $state): void
+{
+    $p = $vaultDir . DIRECTORY_SEPARATOR . 'totp.json';
+    @file_put_contents($p, json_encode($state, JSON_UNESCAPED_SLASHES), LOCK_EX);
+}
+
+function vc_cloud_require_totp_if_enabled(string $vaultDir, string $code): void
+{
+    $t = vc_cloud_read_totp($vaultDir);
+    if (!$t['enabled']) {
+        return;
+    }
+    if (trim($code) === '') {
+        vc_cloud_text(401, 'totp_required');
+    }
+    if (!vc_cloud_totp_verify($t['secret'], $code)) {
+        vc_cloud_text(403, 'bad_totp');
+    }
+}
+
 // ------------------------------------------------------------------ auth & guard
 
 $route = strtolower(trim((string)($_GET['route'] ?? '')));
 if ($route === '') {
     $uriPath = (string)parse_url((string)($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH);
-    if (preg_match('#/api/cloud/(list|upload|download|delete)/?$#i', $uriPath, $m)) {
+    if (preg_match('#/api/cloud/(list|upload|download|delete|totp)/?$#i', $uriPath, $m)) {
         $route = strtolower($m[1]);
     }
 }
 $method = strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET'));
 
-if (!in_array($route, ['list', 'upload', 'download', 'delete'], true)) {
+if (!in_array($route, ['list', 'upload', 'download', 'delete', 'totp'], true)) {
     vc_cloud_text(404, 'not_found');
 }
 
@@ -291,11 +398,13 @@ if ($route === 'list') {
     foreach ($items as $it) {
         $totalBytes += (int)($it['bytes'] ?? 0);
     }
+    $totpInfo = vc_cloud_read_totp($vaultDir);
     vc_cloud_json(200, [
-        'ok'          => true,
-        'backups'     => $items,
-        'count'       => count($items),
-        'total_bytes' => $totalBytes,
+        'ok'           => true,
+        'backups'      => $items,
+        'count'        => count($items),
+        'total_bytes'  => $totalBytes,
+        'totp_enabled' => $totpInfo['enabled'],
     ]);
 }
 
@@ -403,6 +512,7 @@ if ($route === 'download') {
     }
     $sigMsg = "vc-cloud-v1\ndownload\n{$cleanVault}\n{$bid}\n{$when}\n{$cleanNonce}";
     vc_cloud_check_sig($auth, $sigMsg, $tv['session_keys'], $clientIp, $verHdr, $effHwid);
+    vc_cloud_require_totp_if_enabled($vaultDir, vc_cloud_header('X-VC-Totp'));
 
     $path = $vaultDir . DIRECTORY_SEPARATOR . $bid . '.zip';
     if (!is_file($path)) {
@@ -432,6 +542,7 @@ if ($route === 'delete') {
     }
     $sigMsg = "vc-cloud-v1\ndelete\n{$cleanVault}\n{$bid}\n{$when}\n{$cleanNonce}";
     vc_cloud_check_sig($auth, $sigMsg, $tv['session_keys'], $clientIp, $verHdr, $effHwid);
+    vc_cloud_require_totp_if_enabled($vaultDir, vc_cloud_header('X-VC-Totp'));
 
     $path = $vaultDir . DIRECTORY_SEPARATOR . $bid . '.zip';
     if (is_file($path)) {
@@ -442,4 +553,49 @@ if ($route === 'delete') {
     vc_cloud_write_index($vaultDir, $items);
 
     vc_cloud_json(200, ['ok' => true, 'deleted' => $bid, 'count' => count($items)]);
+}
+
+// ---- 5. POST /api/cloud/totp (setup / enable / disable Google Authenticator 2FA)
+if ($route === 'totp') {
+    if ($method !== 'POST') {
+        vc_cloud_text(405, 'method_not_allowed');
+    }
+    $raw = (string)file_get_contents('php://input', false, null, 0, 2048);
+    $body = json_decode($raw, true);
+    $act = is_array($body) ? strtolower(trim((string)($body['action'] ?? ''))) : '';
+    if (!in_array($act, ['setup', 'enable', 'disable'], true)) {
+        vc_cloud_text(400, 'bad_action');
+    }
+    $sigMsg = "vc-cloud-v1\ntotp\n{$cleanVault}\n{$act}\n{$when}\n{$cleanNonce}";
+    vc_cloud_check_sig($auth, $sigMsg, $tv['session_keys'], $clientIp, $verHdr, $effHwid);
+
+    $cur = vc_cloud_read_totp($vaultDir);
+    if ($act === 'setup') {
+        $secret = vc_cloud_b32_encode(random_bytes(20));
+        vc_cloud_write_totp($vaultDir, ['enabled' => false, 'pending_secret' => $secret, 'secret' => $cur['secret']]);
+        $label = rawurlencode('Vice Custom Cloud:' . substr($cleanVault, 0, 12));
+        $uri = "otpauth://totp/{$label}?secret={$secret}&issuer=" . rawurlencode('Vice Custom Cloud') . '&digits=6&period=30';
+        vc_cloud_json(200, ['ok' => true, 'secret' => $secret, 'otpauth_uri' => $uri]);
+    }
+    if ($act === 'enable') {
+        $code = (string)($body['code'] ?? '');
+        $p = $vaultDir . DIRECTORY_SEPARATOR . 'totp.json';
+        $dec = is_file($p) ? json_decode((string)@file_get_contents($p), true) : null;
+        $pending = is_array($dec) ? (string)($dec['pending_secret'] ?? '') : '';
+        if ($pending === '') {
+            vc_cloud_text(400, 'no_pending_setup');
+        }
+        if (!vc_cloud_totp_verify($pending, $code)) {
+            vc_cloud_text(403, 'bad_totp');
+        }
+        vc_cloud_write_totp($vaultDir, ['enabled' => true, 'secret' => $pending, 'enabled_at' => time()]);
+        vc_cloud_json(200, ['ok' => true, 'totp_enabled' => true]);
+    }
+    // disable
+    $code = (string)($body['code'] ?? '');
+    if ($cur['enabled'] && !vc_cloud_totp_verify($cur['secret'], $code)) {
+        vc_cloud_text(403, 'bad_totp');
+    }
+    vc_cloud_write_totp($vaultDir, ['enabled' => false, 'secret' => '']);
+    vc_cloud_json(200, ['ok' => true, 'totp_enabled' => false]);
 }

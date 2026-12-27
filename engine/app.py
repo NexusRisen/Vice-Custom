@@ -6579,6 +6579,7 @@ class H(BaseHTTPRequestHandler):
                 return self._send(200, {
                     'ok': True, 'vault_key': vault_key, 'local': local_list,
                     'backups': res.get('backups', []), 'total_bytes': res.get('total_bytes', 0),
+                    'totp_enabled': bool(res.get('totp_enabled', False)),
                 })
             except vccloud.CloudError as e:
                 return self._send(200, {
@@ -7343,7 +7344,7 @@ class H(BaseHTTPRequestHandler):
                                 '/api/hex/search', '/api/hex/patch',
                                 '/api/transfer/inspect', '/api/transfer/apply',
                                 '/api/transfer/read-sfo', '/api/transfer/standalone',
-                                '/api/cloud/vault', '/api/cloud/upload', '/api/cloud/restore', '/api/cloud/delete') and not xbox_multi:
+                                '/api/cloud/vault', '/api/cloud/upload', '/api/cloud/restore', '/api/cloud/delete', '/api/cloud/totp') and not xbox_multi:
                     raise Fail('selection_changed')
                 if (xbox_multi or path in ('/api/patch', '/api/restore')) and body.get('selectionId') != STATE['selectionId']:
                     raise Fail('selection_changed')
@@ -7653,14 +7654,21 @@ class H(BaseHTTPRequestHandler):
             if path == '/api/cloud/restore':
                 import vccloud
                 try:
-                    res = vccloud.restore_backup(DATA, body.get('id', ''), DATA / 'cloud-restores', version=VERSION)
+                    res = vccloud.restore_backup(DATA, body.get('id', ''), DATA / 'cloud-restores', version=VERSION, totp_code=body.get('totp', ''))
                     return self._send(200, res)
                 except vccloud.CloudError as e:
                     return self._send(e.status or 502, {'error': e.code, 'message': str(e)})
             if path == '/api/cloud/delete':
                 import vccloud
                 try:
-                    res = vccloud.delete_backup(DATA, body.get('id', ''), version=VERSION)
+                    res = vccloud.delete_backup(DATA, body.get('id', ''), version=VERSION, totp_code=body.get('totp', ''))
+                    return self._send(200, res)
+                except vccloud.CloudError as e:
+                    return self._send(e.status or 502, {'error': e.code, 'message': str(e)})
+            if path == '/api/cloud/totp':
+                import vccloud
+                try:
+                    res = vccloud.totp_action(DATA, body.get('action', ''), code=body.get('code', ''), version=VERSION)
                     return self._send(200, res)
                 except vccloud.CloudError as e:
                     return self._send(e.status or 502, {'error': e.code, 'message': str(e)})
