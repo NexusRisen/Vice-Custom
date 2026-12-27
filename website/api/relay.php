@@ -229,13 +229,13 @@ function vc_relay_client_ip(): string
     return $remote !== '' ? $remote : '0.0.0.0';
 }
 
-function vc_relay_rate_limit(string $bucket, int $limit, int $windowSec): array
+function vc_relay_rate_limit(string $bucket, int $limit, int $windowSec, ?string $subject = null): array
 {
     if (!is_dir(VC_RELAY_RL_DIR)) {
         @mkdir(VC_RELAY_RL_DIR, 0755, true);
     }
-    $ip = vc_relay_client_ip();
-    $file = VC_RELAY_RL_DIR . DIRECTORY_SEPARATOR . hash('sha256', $bucket . '|' . $ip) . '.json';
+    $keyId = ($subject !== null && $subject !== '') ? $subject : vc_relay_client_ip();
+    $file = VC_RELAY_RL_DIR . DIRECTORY_SEPARATOR . hash('sha256', $bucket . '|' . $keyId) . '.json';
     $fp = @fopen($file, 'c+');
     if (!$fp) {
         return ['ok' => true, 'retry_after' => 0];
@@ -704,7 +704,8 @@ if ($endpoint === 'keys') {
     $VC_RELAY_METRIC['bytes'] = 32;
     $VC_RELAY_METRIC['ver'] = $verHdr;
 
-    $rl = vc_relay_rate_limit('keys', 60, 60);
+    $keysSubject = ($clientHwid !== '' ? ('hw:' . $clientHwid) : ('ip:' . $clientIp));
+    $rl = vc_relay_rate_limit('keys', 60, 60, $keysSubject);
     if (!$rl['ok']) {
         vc_relay_text(429, 'rate_limited', ['Retry-After' => (string)$rl['retry_after']]);
     }
@@ -1201,24 +1202,25 @@ if ($endpoint === 'crypt') {
     $VC_RELAY_METRIC['bytes'] = $totalBytes;
     $VC_RELAY_METRIC['ver'] = $verHdr;
 
-    $rl = vc_relay_rate_limit('crypt', 20, 300);
+    $rateSubject = ($clientHwid !== '' ? ('hw:' . $clientHwid) : ('ip:' . $clientIp));
+    $rl = vc_relay_rate_limit('crypt', 20, 300, $rateSubject);
     if (!$rl['ok']) {
-        vc_guard_record_event($clientIp, $verHdr, $authMode, true, 'rate_limited');
+        vc_guard_record_event($clientIp, $verHdr, $authMode, true, 'rate_limited', $clientHwid);
         vc_relay_text(429, 'rate_limited', ['Retry-After' => (string)min(60, max(5, $rl['retry_after']))]);
     }
     $hrLim = (int)($guardCfg['hourly_save_limit'] ?? 0);
     if ($hrLim > 0) {
-        $rlHr = vc_relay_rate_limit('crypt_hr', $hrLim, 3600);
+        $rlHr = vc_relay_rate_limit('crypt_hr', $hrLim, 3600, $rateSubject);
         if (!$rlHr['ok']) {
-            vc_guard_record_event($clientIp, $verHdr, $authMode, true, 'hourly_limit');
+            vc_guard_record_event($clientIp, $verHdr, $authMode, true, 'hourly_limit', $clientHwid);
             vc_relay_text(429, 'rate_limited', ['Retry-After' => (string)min(60, max(10, $rlHr['retry_after']))]);
         }
     }
     $maxIp = (int)($guardCfg['max_active_per_ip'] ?? 0);
     if ($maxIp > 0) {
-        $ipSlotLock = vc_guard_acquire_ip_slot($clientIp, $maxIp);
+        $ipSlotLock = vc_guard_acquire_ip_slot($rateSubject, $maxIp);
         if ($ipSlotLock === null) {
-            vc_guard_record_event($clientIp, $verHdr, $authMode, true, 'ip_busy');
+            vc_guard_record_event($clientIp, $verHdr, $authMode, true, 'device_busy', $clientHwid);
             vc_relay_text(429, 'busy', ['Retry-After' => '8']);
         }
     }

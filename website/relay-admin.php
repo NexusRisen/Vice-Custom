@@ -1416,7 +1416,7 @@ $loginQueuedCount = !$authed ? vc_worker_count_active_jobs('ps5') : 0;
         <div class="page-head">
           <div>
             <h1>Relay Guard</h1>
-            <p>Encrypted session tickets, minimum version gate, per-IP limits, and instant IP bans.</p>
+            <p>Ed25519 session tickets, minimum version gate, per-device (CPU/GPU HWID) limits, and instant hardware bans.</p>
           </div>
           <span class="badge b-ok" id="guard-worker-badge">WORKER KEYS</span>
         </div>
@@ -1434,11 +1434,11 @@ $loginQueuedCount = !$authed ? vc_worker_count_active_jobs('ps5') : 0;
               <input type="text" id="g-min-ver" class="fleet-search" style="width:100%" placeholder="e.g. 2.0.23 (blank = any)">
             </label>
             <label style="display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--muted)">
-              <span>Max Active Saves / IP (0 = Unlimited)</span>
+              <span>Max Active Saves / Device (0 = Unlimited)</span>
               <input type="number" id="g-max-ip" class="fleet-search" style="width:100%" min="0" max="10" value="0">
             </label>
             <label style="display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--muted)">
-              <span>Hourly Save Limit / IP (0 = Unlimited)</span>
+              <span>Hourly Save Limit / Device (0 = Unlimited)</span>
               <input type="number" id="g-hr-lim" class="fleet-search" style="width:100%" min="0" max="500" value="0">
             </label>
             <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text);padding:8px 10px;border:1px solid var(--border);border-radius:10px;cursor:pointer">
