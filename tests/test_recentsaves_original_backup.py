@@ -21,7 +21,7 @@ class OriginalBackupTests(unittest.TestCase):
                 mirror_downloads=True, downloads_dir=dl_dir,
             )
             self.assertEqual(first['action'], 'original_backup')
-            self.assertEqual(first['actionLabel'], 'Original backup (unedited)')
+            self.assertEqual(first['actionLabel'], 'Pre-edit backup')
             self.assertTrue(first['downloadsPath'])
             self.assertIn('Original-Backup', first['downloadsPath'])
             self.assertTrue(pathlib.Path(first['downloadsPath']).is_file())

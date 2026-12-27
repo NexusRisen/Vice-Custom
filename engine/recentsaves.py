@@ -23,11 +23,11 @@ INNER_RE = re.compile(r'^(?:SARC[0-9]{4}|memory\.dat)$')
 MAX_ENTRIES = 60
 
 ACTION_LABELS = {
-    'original_backup': 'Original backup (unedited)',
+    'original_backup': 'Pre-edit backup',
     'sent_ps5': 'Sent to PS5',
     'sent_xbox': 'Sent to Xbox',
     'saved_copy': 'Saved copy',
-    'saved_edit': 'Saved in editor',
+    'saved_edit': 'Edited in app',
 }
 PLATFORM_TAGS = {
     'ps5': 'PS5',

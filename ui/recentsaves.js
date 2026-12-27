@@ -59,7 +59,8 @@
   function filteredEntries() {
     const list = data.entries || [];
     if (filter === 'all') return list;
-    if (filter === 'saved') return list.filter(e => e.action === 'saved_copy' || e.action === 'saved_edit' || e.action === 'original_backup');
+    if (filter === 'saved') return list.filter(e => e.action === 'saved_copy' || e.action === 'saved_edit');
+    if (filter === 'backups') return list.filter(e => e.action === 'original_backup');
     return list.filter(e => e.action === filter);
   }
 
@@ -68,9 +69,10 @@
     const list = filteredEntries();
     const counts = {
       all: all.length,
+      backups: all.filter(e => e.action === 'original_backup').length,
+      saved: all.filter(e => e.action === 'saved_copy' || e.action === 'saved_edit').length,
       sent_ps5: all.filter(e => e.action === 'sent_ps5').length,
       sent_xbox: all.filter(e => e.action === 'sent_xbox').length,
-      saved: all.filter(e => e.action === 'saved_copy' || e.action === 'saved_edit' || e.action === 'original_backup').length,
     };
     const tab = (k, label) => `<button type="button" class="vc-rs-tab${filter === k ? ' is-on' : ''}" data-vc-rs-filter="${k}" aria-pressed="${filter === k}">${esc(label)} <span class="n">${counts[k]}</span></button>`;
 
@@ -88,7 +90,7 @@
           return `<li class="vc-rs-card">
             <div class="vc-rs-top">
               <div class="vc-rs-meta">
-                <span class="vc-rs-badge ${badgeClass(e.action)}">${esc(e.actionLabel || 'Saved copy')}</span>
+                <span class="vc-rs-badge ${badgeClass(e.action)}">${esc(e.action === 'original_backup' && e.platformLabel ? `${e.platformLabel} · Pre-edit backup` : (e.actionLabel || 'Saved copy'))}</span>
                 <span class="vc-rs-slot">${esc(e.slotLabel || e.innerName)}</span>
                 <span class="vc-rs-file">${esc(e.innerName)}</span>
                 ${e.size ? `<span class="vc-rs-size">${esc(fmtSize(e.size))}</span>` : ''}
@@ -99,7 +101,7 @@
             ${chHtml}
             ${e.downloadsPath ? `<div class="vc-rs-path"><span>Saved in Downloads:</span> <code class="vc-priv-id">${esc(e.downloadsPath)}</code></div>` : ''}
             <div class="vc-rs-acts">
-              <button type="button" class="btn small primary" data-vc-rs-reopen="${esc(e.id)}" ${busy ? 'disabled' : ''}>${busy ? 'Opening…' : (e.action === 'original_backup' ? 'Restore / Load Original' : 'Edit again')}</button>
+              <button type="button" class="btn small primary" data-vc-rs-reopen="${esc(e.id)}" ${busy ? 'disabled' : ''}>${busy ? 'Opening…' : (e.action === 'original_backup' ? 'Restore / Edit' : 'Edit again')}</button>
               <button type="button" class="btn small" data-vc-rs-cloud="${esc(e.id)}" ${busy ? 'disabled' : ''} title="Back up this save to your Vice Custom Cloud vault">☁️ Send to Cloud</button>
               <a class="btn small" href="/api/recent-saves/download?${new URLSearchParams({id: e.id})}" download="${esc(e.innerName)}">Download file</a>
               <button type="button" class="btn small quiet" data-vc-rs-folder="${esc(e.id)}">Open folder</button>
@@ -112,7 +114,7 @@
       <div class="vc-rs-head">
         <div>
           <h2 id="vc-recent-title" tabindex="-1" data-first>Recent Saves &amp; Downloads</h2>
-          <p class="detail" id="vc-recent-lead">Dated copies saved from the editor or sent to PS5 &amp; Xbox. Reopen any copy to keep editing right where you left off.</p>
+          <p class="detail" id="vc-recent-lead">Automatic pre-edit backups from PS5/Xbox plus every save you edit or send. Reopen any copy without creating duplicates.</p>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button type="button" class="btn small" data-vc-rs-cloud-open>☁️ Vice Custom Cloud</button>
@@ -122,9 +124,10 @@
       ${data.downloadsDir ? `<p class="vc-rs-dir">Downloads archive: <code class="vc-priv-id">${esc(data.downloadsDir)}</code></p>` : ''}
       <div class="vc-rs-tabs" role="group" aria-label="Filter recent saves">
         ${tab('all', 'All')}
+        ${tab('backups', 'Pre-edit Backups')}
+        ${tab('saved', 'Edited in App')}
         ${tab('sent_ps5', 'Sent to PS5')}
         ${tab('sent_xbox', 'Sent to Xbox')}
-        ${tab('saved', 'Saved in Editor')}
       </div>
       <div class="vc-rs-scroll">${rows}</div>
       <div class="dialog-actions">
