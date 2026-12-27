@@ -1243,12 +1243,12 @@ $loginQueuedCount = !$authed ? vc_worker_count_active_jobs('ps5') : 0;
     <main class="main">
       <!-- ==================== TAB 1: PS5 HOSTS ==================== -->
       <section class="view is-on" id="view-fleet">
-        <div class="page-head">
-          <div>
-            <h1>PS5 Hosts</h1>
+        <div class="ov-hero">
+          <div class="ov-hero-l">
+            <h1>Welcome back<?= !empty($adminSession['name']) ? ', ' . vc_e($adminSession['name']) : '' ?></h1>
             <p id="vcw-summary">Checking connected PS5s…</p>
           </div>
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <div class="ov-hero-r">
             <span class="hero-pill mono" id="updated-at">Connecting…</span>
             <span class="badge b-ok" id="vcw-mode-badge">OPEN HOSTS</span>
             <span class="badge b-warn" id="vcw-ps5-badge">OFFLINE</span>
