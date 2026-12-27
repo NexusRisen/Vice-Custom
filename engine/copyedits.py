@@ -81,7 +81,7 @@ def _money(src, dst, changes, skipped):
         lim = dt.get('maxStacks') if nc.get('stacks') else dt.get('max')
         if lim is not None:
             nc['newValue'] = min(nc['newValue'], lim)
-        relabel = nc.get('from', 'anonymous') != 'anonymous' and dt.get('anonymous')
+        relabel = nc.get('from') is not None and nc['from'] != (dt.get('sender') or 'anonymous')
         if nc['newValue'] == dt['value'] and not nc.get('repair') and not dt.get('stuck') and not relabel:
             continue                                            # that save already has this amount
         out.append(nc)

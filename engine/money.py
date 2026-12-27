@@ -36,7 +36,7 @@ How money is stored (each part checked on a real PS5, November 2026):
   shared by both protagonists: its ledger is one running balance, so the mirror is the last entry of either of them.
   A protagonist's stats rows are found by their owner, never by their value: Lucia and Jason can hold the same amount.
 """
-import contextlib, contextvars, json, struct, uuid
+import contextlib, contextvars, json, re, struct, uuid
 
 
 def joaat(name):
@@ -56,6 +56,27 @@ PENDING_SLOT = joaat('slotid_currency')                 # 0xce548cf5: slot used 
 PENDING_MAX_ENTRIES = 100                               # cap on queued ledger entries (same size the checking ledger keeps)
 # A pending change with 'stacks': True (experimental, 1.52.0) goes past chunkSize x PENDING_MAX_ENTRIES up to BANK_CEILING:
 # _pending_chunks then writes chunks larger than half the BuckMe limit, still at most PENDING_MAX_ENTRIES of them.
+# Who a queued BuckMe pending deposit says it came from ($0xf0e40798 TransactionInitiator, $0x37f7ebed payout type).
+# 0x3a44e6c8 is the game's fence/payout transaction type (confirmed alongside Yasmani 0x72835a4a in Save Garage
+# PR #217 & Issue #581); contact IDs follow phonecontacts.py / stat_owners.tsv (joaat(name)).
+PENDING_PAYOUT_TYPE = 0x3a44e6c8
+PENDING_SENDERS = {
+    'anonymous': (0x00000000, 0x00000000),
+    'moses':     (0x9c8cb2dc, PENDING_PAYOUT_TYPE),     # Moses Watkins (joaat('moses'), stat_owners.tsv / fencing.py)
+    'dunk':      (0x7031448e, PENDING_PAYOUT_TYPE),     # Dunk (phonecontacts.py)
+    'brian':     (0x2913c629, PENDING_PAYOUT_TYPE),     # Brian (phonecontacts.py)
+    'cal':       (0xf7550e55, PENDING_PAYOUT_TYPE),     # Cal (phonecontacts.py)
+    'randy':     (0xc71dbe0e, PENDING_PAYOUT_TYPE),     # Randy (phonecontacts.py)
+    'pete':      (0xc13b3e9b, PENDING_PAYOUT_TYPE),     # Pete / Pilot Pete (joaat('pilotpete'), stat_owners.tsv / fencing.py)
+    'yasmani':   (0x72835a4a, PENDING_PAYOUT_TYPE),     # Yasmani (confirmed BuckMe payout initiator)
+    'kenton':    (0x77619651, PENDING_PAYOUT_TYPE),     # Kenton (phonecontacts.py)
+    'billy':     (0x6daf447e, PENDING_PAYOUT_TYPE),     # Billy (phonecontacts.py)
+    'andy':      (0x3389fae9, PENDING_PAYOUT_TYPE),     # Andy (phonecontacts.py)
+    'bret':      (0x56e83281, PENDING_PAYOUT_TYPE),     # Bret Vogel (joaat('bret_vogel'), snake_case contact convention)
+    'tyrone':    (0x909572cc, PENDING_PAYOUT_TYPE),     # Tyrone (phonecontacts.py)
+}
+PENDING_SENDER_BY_ID = {pair[0]: key for key, pair in PENDING_SENDERS.items() if pair[0]}
+K_PENDING_FROM, K_PENDING_TYPE = '$0xf0e40798', '$0x37f7ebed'
 CASH_MAX = 20000
 PROPERTY_STORAGE = joaat('property_storage')            # roots ten cash boxes: the safehouse bed stash, five mailboxes and four other properties
 # property_jason_safehouse_cash_storage: the one property_storage box the game treats as the bed stash (stat
@@ -353,13 +374,87 @@ def _ledger_set(txt, list_key, entry_id, delta, balance, new_delta, new_balance)
     return txt[:k] + b'"%s":%d,"%s":%d}' % (K_DELTA.encode(), new_delta, K_BALANCE.encode(), new_balance) + txt[k + len(old):]
 
 
-def _pending_entry_bytes(entry_id, owner_id, delta, uid):
+def _pending_entry_bytes(entry_id, owner_id, delta, uid, sender=(0, 0)):
+    """One queued deposit as the game writes it; sender is (TransactionInitiator, type) from PENDING_SENDERS."""
     return (
-        b'{"$0x9d8e7980":%d,"$0x6d0bd92f":%d,"$0xf0e40798":{"$data":"0x00000000"},'
-        b'"$0x37f7ebed":{"$data":"0x00000000"},"$0xd876c338":{"$data":"0x00000000"},'
+        b'{"$0x9d8e7980":%d,"$0x6d0bd92f":%d,"$0xf0e40798":{"$data":"0x%08x"},'
+        b'"$0x37f7ebed":{"$data":"0x%08x"},"$0xd876c338":{"$data":"0x00000000"},'
         b'"$0xcfcdc72c":0,"$0x706a1287":0,"$0xa662d8be":%d,"$0x818f6f6d":-1,'
         b'"$0x1d8ea5ae":{"$data":"%s"}}'
-    ) % (entry_id, owner_id, delta, uid.encode('ascii'))
+    ) % (entry_id, owner_id, sender[0], sender[1], delta, uid.encode('ascii'))
+
+
+def _pending_initiator_id(entry):
+    if not isinstance(entry, dict):
+        return 0
+    raw = entry.get(K_PENDING_FROM)
+    s = raw.get('$data') if isinstance(raw, dict) else raw
+    if isinstance(s, str):
+        try:
+            return int(s, 16) & 0xffffffff
+        except ValueError:
+            return 0
+    return int(s) & 0xffffffff if isinstance(s, int) else 0
+
+
+def _detect_pending_sender(active_entries):
+    """Return the active pending sender key currently stored in the save (preserving prior edits on reload)."""
+    for ent in reversed(active_entries or ()):
+        iid = _pending_initiator_id(ent)
+        if iid in PENDING_SENDER_BY_ID:
+            return PENDING_SENDER_BY_ID[iid]
+    return 'anonymous'
+
+
+def _pending_type_id(entry):
+    if not isinstance(entry, dict):
+        return 0
+    raw = entry.get(K_PENDING_TYPE)
+    s = raw.get('$data') if isinstance(raw, dict) else raw
+    if isinstance(s, str):
+        try:
+            return int(s, 16) & 0xffffffff
+        except ValueError:
+            return 0
+    return int(s) & 0xffffffff if isinstance(s, int) else 0
+
+
+def _ledger_relabel_pending(txt, sender):
+    """Relabel active queued pending deposits in place to sender (initiator_hash, type_hash).
+    Relabels anonymous entries and Vice Custom's own payout-type entries while leaving game-written deposits untouched."""
+    import featurelib as fl
+    try:
+        arr_s, arr_e = fl.walk(txt, '$0x24d043f2', fl.key(SEC_LEDGER), '$0x45a134ec', LEDGER_PENDING)
+        raw_els = [txt[a:z] for a, z in fl.elements(txt, arr_s)]
+    except fl.FeatureError:
+        raise SaveError('ledger_not_found')
+    inner_s, e = arr_s + 1, arr_e - 1
+    new_from = ('0x%08x' % sender[0]).encode('ascii')
+    new_type = ('0x%08x' % sender[1]).encode('ascii')
+    out, changed = [], 0
+    for raw in raw_els:
+        ent = json.loads(raw)
+        iid = _pending_initiator_id(ent)
+        tid = _pending_type_id(ent)
+        is_vc_editable = (iid == 0) or (iid in PENDING_SENDER_BY_ID and tid == PENDING_PAYOUT_TYPE)
+        if _is_pending_active(ent) and is_vc_editable and (iid != sender[0] or tid != sender[1]):
+            upd = re.sub(
+                rb'"\$0xf0e40798":\{"\$data":"0x[0-9a-fA-F]{8}"\}',
+                b'"$0xf0e40798":{"$data":"' + new_from + b'"}',
+                raw, count=1,
+            )
+            upd = re.sub(
+                rb'"\$0x37f7ebed":\{"\$data":"0x[0-9a-fA-F]{8}"\}',
+                b'"$0x37f7ebed":{"$data":"' + new_type + b'"}',
+                upd, count=1,
+            )
+            out.append(upd)
+            changed += 1
+        else:
+            out.append(raw)
+    if not changed:
+        return txt, 0
+    return txt[:inner_s] + b','.join(out) + txt[e:], changed
 
 
 def _pending_chunks(amount, chunk_size, max_entries=PENDING_MAX_ENTRIES):
@@ -380,7 +475,7 @@ def _is_pending_placeholder(entry):
             and entry.get(K_DELTA, 0) == 0 and entry.get(K_BALANCE, 0) == 0)
 
 
-def _ledger_set_pending(txt, target, chunk_size, pend_info):
+def _ledger_set_pending(txt, target, chunk_size, pend_info, sender=(0, 0)):
     """Replace the ScriptBankLedger pending queue ($0x92a8e532) in place so its chunks sum to target.
     When target is 0, preserves any completed non-active entries verbatim (or writes the game's single all-zero
     placeholder when none remain). When raising above an active queue whose active entries sum to old, keeps the whole
@@ -421,8 +516,11 @@ def _ledger_set_pending(txt, target, chunk_size, pend_info):
     added = []
     for k, amt in enumerate(chunks):
         eid = next_id + k
-        uid = str(uuid.uuid5(uuid.NAMESPACE_OID, 'save-garage:pending:%d:%d:%d' % (eid, amt, k)))
-        added.append(_pending_entry_bytes(eid, owner_id, amt, uid))
+        name = 'save-garage:pending:%d:%d:%d' % (eid, amt, k)
+        if sender != (0, 0):
+            name += ':%08x:%08x' % sender
+        uid = str(uuid.uuid5(uuid.NAMESPACE_OID, name))
+        added.append(_pending_entry_bytes(eid, owner_id, amt, uid, sender))
     body = (keep_raw + b',' + b','.join(added)) if (keep_raw and added) else (keep_raw or b','.join(added))
     count = (len(existing) if not rem else 0) + len(added)
     return txt[:inner_s] + body + txt[e:], count
@@ -755,9 +853,15 @@ def scan(b):
                            for l in (book.get(k) or ()) if isinstance(l, dict)), default=0)
             owner = (info['ledger_last'] or {}).get('owner', 0xc0000002)
             info['pending_ledger'] = {'active': active, 'total': len(raw_pend), 'max_entry': max_eid, 'owner': owner}
+            anon = [l for l in active if _pending_initiator_id(l) == 0]
+            cur_sender = _detect_pending_sender(active)
             for x in items:
                 if x['kind'] == 'pending':
                     x['entries'] = len(active)
+                    x['sender'] = cur_sender
+                    x['senders'] = list(PENDING_SENDERS)
+                    x['anonymous'] = len(anon)
+                    x['anonymousTotal'] = sum(l[K_DELTA] for l in anon)
     if info['pending_ledger'] is None:                      # without $0x92a8e532 in ScriptBankLedger, pending cannot clear
         items[:] = [x for x in items if x['kind'] != 'pending']
     return info
@@ -1183,6 +1287,12 @@ def patch(b, changes):
         stacks, repair = ch.get('stacks', False), ch.get('repair', False)
         if not isinstance(stacks, bool) or not isinstance(repair, bool) or (repair and it['kind'] != 'bank'):
             raise SaveError('bad_request')
+        frm = ch.get('from')
+        if frm is not None and (it['kind'] != 'pending' or frm not in PENDING_SENDERS):
+            raise SaveError('bad_request')
+        cur_sender_key = it.get('sender') or 'anonymous'
+        eff_sender_key = frm if frm is not None else cur_sender_key
+        sender = PENDING_SENDERS[eff_sender_key]
         nv = int(round(ch['newValue']))
         tier = ch.get('tier')
         limit_only = tier is not None and nv == it['value'] and not repair and not it.get('stuck')
@@ -1206,6 +1316,11 @@ def patch(b, changes):
             continue                # only the limit: an amount above it (extra stacks) stays as it is
         nv = min(nv, lim)
         if nv == old and not it.get('stuck'):      # same total, but money the game cannot spend still has to be moved
+            if it['kind'] == 'pending' and frm is not None and frm != cur_sender_key and info['pending_ledger'] is not None:
+                i_led = _sec(ents, SEC_LEDGER)
+                secs[i_led], n_rel = _ledger_relabel_pending(secs[i_led], sender)
+                if n_rel:
+                    log.append({'what': 'pending_sender', 'from': frm, 'entries': n_rel})
             if repair:
                 secs[i_inv], gone = _remove_foreign(secs[i_inv], it['inv'])
                 if gone:
@@ -1275,8 +1390,11 @@ def patch(b, changes):
             pend_now[it['inv']] = nv
             i_led = _sec(ents, SEC_LEDGER)
             pinfo = dict(info['pending_ledger'], old=old)
-            secs[i_led], n_ent = _ledger_set_pending(secs[i_led], nv, it.get('chunkSize', 1), pinfo)
+            secs[i_led], n_ent = _ledger_set_pending(secs[i_led], nv, it.get('chunkSize', 1), pinfo, sender=sender)
             log.append({'what': 'pending_ledger', 'entries': n_ent})
+            if frm is not None and frm != cur_sender_key:
+                secs[i_led], n_rel = _ledger_relabel_pending(secs[i_led], sender)
+                log.append({'what': 'pending_sender', 'from': frm, 'entries': n_ent + n_rel})
         elif it['kind'] == 'savings':
             for si, sid in enumerate(ids):
                 if sid == bases['savings'] and vals[si] == old:

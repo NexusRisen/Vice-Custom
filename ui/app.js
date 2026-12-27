@@ -3951,8 +3951,22 @@
   // the BuckMe limit fix for this bank field: its change carries repair: true, and stays a change at the same amount
   const repairOn = (file, key) => !!draftOf(file).repairOn?.[key];
   // who BuckMe pending says the money is from (money.PENDING_SENDERS): 'anonymous' (blank) or a named contact
-  const fromOn = (file, key) => draftOf(file).fromOn?.[key] || 'anonymous';
-  const PENDING_FROM = {anonymous: 'Anonymous', yasmani: 'Yasmani'};
+  const fromOn = (file, key, fallback = 'anonymous') => draftOf(file).fromOn?.[key] ?? fallback;
+  const PENDING_FROM = {
+    anonymous: 'Anonymous',
+    moses: 'Moses Watkins',
+    dunk: 'Dunk',
+    brian: 'Brian',
+    cal: 'Cal',
+    randy: 'Randy',
+    pete: 'Pete',
+    yasmani: 'Yasmani',
+    kenton: 'Kenton',
+    billy: 'Billy',
+    andy: 'Andy',
+    bret: 'Bret',
+    tyrone: 'Tyrone',
+  };
   // Saved outfits (outfits.py) draft: d.outfits[who] is [outfit ids] to add, or {add: [ids], clear: [slot hexes], place:
   // {id: slot hex}} once a slot is cleared or replaced (place: the slot a replacing outfit goes into); the engine takes
   // either shape. These read and write it either way.
@@ -4443,20 +4457,21 @@
           : `Up to $${nf.format(x.maxStacks)}. Amounts above $${nf.format(x.max)} go into extra stacks the game may not let you spend. Vice Custom caps this at ${nf.format(x.stackCap ?? 100)} stacks to prevent payment lag.`}</span></div></details>`;
     // BuckMe pending: who the deposits say they came from (money.PENDING_SENDERS)
     const pendingFrom = (x, key) => {
-      const cur = fromOn(s.file, key), opts = (x.senders || ['anonymous']).filter(k => PENDING_FROM[k]);
+      const savedSender = x.sender || 'anonymous';
+      const cur = fromOn(s.file, key, savedSender), opts = (x.senders || ['anonymous']).filter(k => PENDING_FROM[k]);
       if (opts.length < 2) return '';
-      const now = x.anonymous ? `${nf.format(x.anonymous)} queued ${x.anonymous === 1 ? 'deposit' : 'deposits'} ($${nf.format(x.anonymousTotal || 0)}) currently ${x.anonymous === 1 ? 'shows' : 'show'} as Anonymous; picking Yasmani relabels ${x.anonymous === 1 ? 'it' : 'them'} in place too, even at the same amount.` : '';
+      const now = x.anonymous ? `${nf.format(x.anonymous)} queued ${x.anonymous === 1 ? 'deposit' : 'deposits'} ($${nf.format(x.anonymousTotal || 0)}) currently ${x.anonymous === 1 ? 'shows' : 'show'} as Anonymous; picking a contact relabels ${x.anonymous === 1 ? 'it' : 'them'} in place too, even at the same amount.` : '';
       return `<div class="vc-money-from">
         <div class="vc-money-from-row">
           <label class="vc-money-from-lbl" for="vc-pfrom-${x.inv}-${x.idx}">
             <span>Deposit From</span>
-            <select id="vc-pfrom-${x.inv}-${x.idx}" data-pending-from="${key}" data-inv="${x.inv}" data-idx="${x.idx}" data-value="${x.value}">
+            <select id="vc-pfrom-${x.inv}-${x.idx}" data-pending-from="${key}" data-pending-saved="${esc(savedSender)}" data-inv="${x.inv}" data-idx="${x.idx}" data-value="${x.value}">
               ${opts.map(k => `<option value="${k}" ${k === cur ? 'selected' : ''}>${esc(PENDING_FROM[k])}</option>`).join('')}
             </select>
           </label>
           ${riskTag('untested')}
         </div>
-        <p class="help">Who BuckMe shows the payout came from. Anonymous matches earlier versions; Yasmani writes the game’s own fence payout values while keeping any game-written deposits untouched.${now ? ' ' + now : ''}</p>
+        <p class="help">Who BuckMe shows the payout came from. Saved sender stays preserved when reopening this save in Vice Custom.${now ? ' ' + now : ''}</p>
       </div>`;
     };
     const d = draftOf(s.file), shown = x => { const dr = x && d.money[`${x.inv}:${x.idx}`]; return dr ? dr.newValue : (x?.value || 0); };
@@ -4524,7 +4539,7 @@
           <div class="vc-mcard-bar" aria-hidden="true"><span data-mbar="${key}" data-mmax="${lim}" style="width:${pct}%"></span></div>
           ${problem(x, key)}
           <div class="inputs">${cell({kind: 'money', key, label: 'Amount in dollars', value: x.value, display: String(x.value), unit: 'money', type: 'int', max: lim, wide: true, money: true,
-            attrs: `data-inv="${x.inv}" data-idx="${x.idx}" data-label="${esc(name(x))}"${x.kind === 'pending' ? ' data-pending-card="1"' : ''}`, extra: quick + `<button class="btn small" data-act="fill" data-to="${lim}" aria-describedby="${hid}">Max</button>`})}</div>
+            attrs: `data-inv="${x.inv}" data-idx="${x.idx}" data-label="${esc(name(x))}"${x.kind === 'pending' ? ` data-pending-card="1" data-pending-sender="${esc(x.sender || 'anonymous')}"` : ''}`, extra: quick + `<button class="btn small" data-act="fill" data-to="${lim}" aria-describedby="${hid}">Max</button>`})}</div>
           ${tierBar}
           ${safe}
           ${x.kind === 'pending' ? pendingFrom(x, key) : ''}
@@ -4547,7 +4562,7 @@
       <ul class="vc-money-guide-list">
         ${bank ? `<li>${sign('tested')}<span>Up to $${nf.format(bank.max)} in Checking is spendable in shops. Your BuckMe tier grows as story progress unlocks bigger money boxes.</span></li>` : ''}
         ${bank && bank.maxStacks > bank.max ? `<li>${sign('caution')}<span>Amounts above $${nf.format(bank.max)} go into extra $85,000 stacks which shops may not let you spend.</span></li>` : ''}
-        ${pend ? `<li>${ic('time')}<span>BuckMe Pending queues incoming payouts that automatically clear into Checking whenever space opens up. Pick Anonymous or Yasmani as the payout sender.</span></li>` : ''}
+        ${pend ? `<li>${ic('time')}<span>BuckMe Pending queues incoming payouts that automatically clear into Checking whenever space opens up. Pick Anonymous or any of 12 GTA VI contacts as the payout sender.</span></li>` : ''}
         <li>${ic('info')}<span>A wallet or Family Savings account at $0 isn’t stored in the save yet. Collect a little cash in-game, save, and reopen to edit it.</span></li>
       </ul>
     </details>`;
@@ -4646,12 +4661,13 @@
     const s = slotOf(S.slot);
     if (!s) return;
     const d = draftOf(s.file), key = el.dataset.pendingFrom, v = el.value;
+    const savedSender = el.dataset.pendingSaved || 'anonymous';
     d.fromOn ??= {};
-    if (v === 'anonymous') delete d.fromOn[key]; else d.fromOn[key] = v;
+    if (v === savedSender) delete d.fromOn[key]; else d.fromOn[key] = v;
     const input = el.closest('.field')?.querySelector('input[data-edit="money"]');
     if (input) { onEdit(input); return; }
     const cur = d.money[key];
-    if (cur) { if (v === 'anonymous') delete cur.from; else cur.from = v; }
+    if (cur) { if (v === savedSender) delete cur.from; else cur.from = v; }
     renderPending(); renderCounts();
   }
 
@@ -23260,15 +23276,17 @@
       if (bad) { delete d[bucket][key]; mark(cellEl, false, el); renderPending(); renderCounts(); return; }
     }
     const fix = kind === 'money' && repairOn(s.file, key);
-    const frm = kind === 'money' && el.dataset.pendingCard ? fromOn(s.file, key) : 'anonymous';
+    const savedFrm = (kind === 'money' && el.dataset.pendingCard) ? (el.dataset.pendingSender || 'anonymous') : 'anonymous';
+    const frm = kind === 'money' && el.dataset.pendingCard ? fromOn(s.file, key, savedFrm) : 'anonymous';
+    const frmChanged = kind === 'money' && el.dataset.pendingCard && frm !== savedFrm;
     const tier = kind === 'money' ? (d.money[key]?.tier || null) : null;
-    if (same && !fix && frm === 'anonymous' && !tier) delete d[bucket][key];
+    if (same && !fix && !frmChanged && !tier) delete d[bucket][key];
     else {
       const base = {value: orig, newValue: same ? orig : newValue, label: el.dataset.label || ''};
       d[bucket][key] = kind === 'stat'
         ? {group: el.dataset.group, row: +el.dataset.row, base: +el.dataset.base, qual: +el.dataset.qual, owner: +el.dataset.owner, ...base}
         : {inv: +el.dataset.inv, idx: +el.dataset.idx, ...base, ...(kind === 'money' && stacksOn(s.file, key) ? {stacks: true} : {}),
-           ...(fix ? {repair: true} : {}), ...(frm !== 'anonymous' ? {from: frm} : {}), ...(tier ? {tier} : {})};
+           ...(fix ? {repair: true} : {}), ...(frmChanged ? {from: frm} : {}), ...(tier ? {tier} : {})};
     }
     mark(cellEl, !same, el);
     if (kind === 'stat') updateTotal(el);
