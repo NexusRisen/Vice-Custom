@@ -18,6 +18,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/includes/config.php';
 require_once __DIR__ . '/includes/community.php';
 require_once __DIR__ . '/includes/relay_live.php';
+require_once __DIR__ . '/includes/relay_guard.php';
 require_once __DIR__ . '/includes/relay_webhook.php';
 require_once __DIR__ . '/includes/vc_worker_queue.php';
 
@@ -378,6 +379,42 @@ if ($method === 'POST') {
         header('Location: /admin');
         exit;
     }
+    if (in_array($action, ['guard_save', 'guard_ban', 'guard_unban'], true)) {
+        header('Content-Type: application/json; charset=utf-8');
+        if (!vc_admin_authed($adminSecret)) {
+            http_response_code(401);
+            echo json_encode(['ok' => false, 'error' => 'unauthorized']);
+            exit;
+        }
+        if ($action === 'guard_save') {
+            vc_guard_save_cfg([
+                'min_version'       => (string)($_POST['min_version'] ?? ''),
+                'require_ticket'    => ((string)($_POST['require_ticket'] ?? '0')) === '1',
+                'max_active_per_ip' => (int)($_POST['max_active_per_ip'] ?? 2),
+                'hourly_save_limit' => (int)($_POST['hourly_save_limit'] ?? 25),
+            ]);
+            echo json_encode(['ok' => true, 'guard' => vc_guard_admin_snapshot()], JSON_UNESCAPED_SLASHES);
+            exit;
+        }
+        $targetIp = trim((string)($_POST['ip'] ?? ''));
+        if ($targetIp === '' || !filter_var($targetIp, FILTER_VALIDATE_IP)) {
+            http_response_code(400);
+            echo json_encode(['ok' => false, 'error' => 'Invalid IP address.']);
+            exit;
+        }
+        $curCfg = vc_guard_load_cfg();
+        $list = $curCfg['banned_ips'] ?? [];
+        if ($action === 'guard_ban') {
+            if (!in_array($targetIp, $list, true)) {
+                $list[] = $targetIp;
+            }
+        } else {
+            $list = array_values(array_filter($list, static fn(string $x): bool => $x !== $targetIp));
+        }
+        vc_guard_save_cfg(['banned_ips' => $list]);
+        echo json_encode(['ok' => true, 'guard' => vc_guard_admin_snapshot()], JSON_UNESCAPED_SLASHES);
+        exit;
+    }
     if (in_array($action, ['webhook_toggle', 'webhook_save_url', 'webhook_send_batch', 'webhook_send_row', 'webhook_test'], true)) {
         header('Content-Type: application/json; charset=utf-8');
         if (!vc_admin_authed($adminSecret)) {
@@ -563,6 +600,7 @@ function vc_admin_fast_snapshot(): array
             'errors' => $errors,
         ],
         'webhook' => vc_relay_webhook_status(),
+        'guard' => vc_guard_admin_snapshot(),
     ];
 }
 
@@ -614,6 +652,8 @@ if (isset($_GET['stream'])) {
             . implode(',', $r['busy_slots']) . '|' . implode(';', $infSig) . '|'
             . json_encode($r['counts']) . '|' . count($r['errors']) . '|'
             . json_encode($vcw) . '|'
+            . json_encode($fast['guard']['totals'] ?? []) . '|'
+            . (int)($fast['guard']['cfg']['updated_at'] ?? 0) . '|'
             . (isset($r['recent'][0]['ts']) ? $r['recent'][0]['ts'] . ':' . ($r['recent'][0]['ms'] ?? 0) : '');
 
         $now = microtime(true);
@@ -1172,6 +1212,10 @@ $loginQueuedCount = !$authed ? vc_worker_count_active_jobs('ps5') : 0;
             <span class="nav-l"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>Activity</span>
             <span class="nav-count" id="nav-feed-cnt">0</span>
           </button>
+          <button type="button" class="nav-btn" data-tab="guard">
+            <span class="nav-l"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>Relay Guard</span>
+            <span class="nav-count is-ok" id="nav-guard-cnt">0</span>
+          </button>
           <button type="button" class="nav-btn" data-tab="diag">
             <span class="nav-l"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>Logs</span>
             <span class="nav-count is-ok" id="nav-err-cnt">0</span>
@@ -1321,7 +1365,77 @@ $loginQueuedCount = !$authed ? vc_worker_count_active_jobs('ps5') : 0;
         </div>
       </section>
 
-      <!-- ==================== TAB 4: LOGS ==================== -->
+      <!-- ==================== TAB 4: RELAY GUARD ==================== -->
+      <section class="view" id="view-guard">
+        <div class="page-head">
+          <div>
+            <h1>Relay Guard</h1>
+            <p>Encrypted session tickets, minimum version gate, per-IP limits, and instant IP bans.</p>
+          </div>
+          <span class="badge b-ok" id="guard-worker-badge">WORKER KEYS</span>
+        </div>
+
+        <div class="grid4" id="guard-kpis"></div>
+
+        <div class="card" style="margin-bottom:14px">
+          <div class="sec-h">
+            <h2>Queue Protection Policy</h2>
+            <span class="m" id="guard-msg" style="font-size:12px"></span>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;align-items:end">
+            <label style="display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--muted)">
+              <span>Minimum App Version</span>
+              <input type="text" id="g-min-ver" class="fleet-search" style="width:100%" placeholder="e.g. 2.0.23 (blank = any)">
+            </label>
+            <label style="display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--muted)">
+              <span>Max Active Saves / IP</span>
+              <input type="number" id="g-max-ip" class="fleet-search" style="width:100%" min="1" max="10" value="2">
+            </label>
+            <label style="display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--muted)">
+              <span>Hourly Save Limit / IP</span>
+              <input type="number" id="g-hr-lim" class="fleet-search" style="width:100%" min="2" max="500" value="25">
+            </label>
+            <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text);padding:8px 10px;border:1px solid var(--border);border-radius:10px;cursor:pointer">
+              <input type="checkbox" id="g-req-ticket">
+              <span>Require Signed Session Ticket</span>
+            </label>
+            <button type="button" class="btn btn-cyan" id="g-save-btn">Save Policy</button>
+          </div>
+        </div>
+
+        <div class="ov-split">
+          <div class="card">
+            <div class="sec-h">
+              <h2>Active Client IPs</h2>
+              <div style="display:flex;gap:6px;align-items:center">
+                <input type="text" id="g-ban-ip-in" class="fleet-search" style="width:155px" placeholder="Ban IP address…">
+                <button type="button" class="btn-danger" id="g-ban-ip-btn" style="padding:6px 10px;font-size:12px">Ban</button>
+              </div>
+            </div>
+            <div class="tscroll is-short">
+              <table>
+                <thead><tr><th>IP</th><th>Hits</th><th>Blocked</th><th>Mode</th><th>Ver</th><th>Action</th></tr></thead>
+                <tbody id="guard-ips"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="sec-h">
+              <h2>Recent Blocked Attempts</h2>
+              <span class="m" id="guard-banned-cnt">0 banned</span>
+            </div>
+            <div class="tscroll is-short">
+              <table>
+                <thead><tr><th>Time</th><th>IP</th><th>Ver</th><th>Reason</th></tr></thead>
+                <tbody id="guard-blocked"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 5: LOGS ==================== -->
       <section class="view" id="view-diag">
         <div class="page-head">
           <div>
@@ -1355,7 +1469,8 @@ $loginQueuedCount = !$authed ? vc_worker_count_active_jobs('ps5') : 0;
     );
     let clockSkewMs = (STATE.server_now * 1000) - Date.now();
     let lastRecentKey = '';
-    let lastKpiSig = '', lastInfSig = '', lastVcSig = '', lastErrSig = '', lastNodesLayoutSig = '', lastOvNodesSig = '', lastLiveBadgeSig = '';
+    let lastKpiSig = '', lastInfSig = '', lastVcSig = '', lastErrSig = '', lastNodesLayoutSig = '', lastOvNodesSig = '', lastLiveBadgeSig = '', lastGuardSig = '';
+    let guardFormInit = false;
     let sseConnected = false, actFilter = 'all', currentTab = 'overview';
     let fleetCompactManual = null, fleetQuery = '';
 
@@ -1733,10 +1848,105 @@ $loginQueuedCount = !$authed ? vc_worker_count_active_jobs('ps5') : 0;
       STATE.relay = d.relay;
       if (d.vc_workers) STATE.vc_workers = d.vc_workers;
       if (d.webhook) STATE.webhook = d.webhook;
+      if (d.guard) STATE.guard = d.guard;
       STATE.generated_at = d.generated_at || Math.floor(Date.now() / 1000);
       if (d.server_now) clockSkewMs = (d.server_now * 1000) - Date.now();
       renderLive();
+      renderGuard();
     }
+
+    function renderGuard() {
+      const g = STATE.guard;
+      if (!g) return;
+      const t = g.totals || {ticket:0, legacy:0, blocked:0};
+      const cfg = g.cfg || {};
+      const banned = Array.isArray(cfg.banned_ips) ? cfg.banned_ips : [];
+      const ng = document.getElementById('nav-guard-cnt');
+      if (ng) { ng.textContent = String(t.blocked || 0); ng.className = 'nav-count ' + ((t.blocked || 0) > 0 ? 'is-bad' : 'is-ok'); }
+      const wb = document.getElementById('guard-worker-badge');
+      if (wb) {
+        wb.className = 'badge ' + (g.worker_keys_locked ? 'b-ok' : 'b-warn');
+        wb.textContent = g.worker_keys_locked ? 'WORKER KEYS LOCKED' : 'WORKER OPEN MODE';
+      }
+      if (!guardFormInit) {
+        guardFormInit = true;
+        const mv = document.getElementById('g-min-ver'); if (mv) mv.value = cfg.min_version || '';
+        const mx = document.getElementById('g-max-ip'); if (mx) mx.value = String(cfg.max_active_per_ip || 2);
+        const hr = document.getElementById('g-hr-lim'); if (hr) hr.value = String(cfg.hourly_save_limit || 25);
+        const rt = document.getElementById('g-req-ticket'); if (rt) rt.checked = !!cfg.require_ticket;
+      }
+      const sig = JSON.stringify([t, banned.length, cfg.min_version, cfg.require_ticket, (g.top_ips||[]).length, (g.recent_blocked||[])[0]?.ts || 0]);
+      if (sig === lastGuardSig) return;
+      lastGuardSig = sig;
+      const gk = document.getElementById('guard-kpis');
+      if (gk) {
+        gk.innerHTML = `
+          <div class="card kpi k-ok"><div class="kpi-head"><span class="k">Signed Sessions</span></div><div class="v is-ok">${(t.ticket||0).toLocaleString()}</div><div class="m">Encrypted handshake + nonce</div></div>
+          <div class="card kpi k-cyan"><div class="kpi-head"><span class="k">Legacy Requests</span></div><div class="v is-cyan">${(t.legacy||0).toLocaleString()}</div><div class="m">${cfg.require_ticket ? 'Blocked (ticket required)' : 'Allowed during rollout'}</div></div>
+          <div class="card kpi k-pink"><div class="kpi-head"><span class="k">Blocked Attempts</span></div><div class="v ${(t.blocked||0)>0?'is-pink':'is-ok'}">${(t.blocked||0).toLocaleString()}</div><div class="m">Bad keys, replays &amp; bans</div></div>
+          <div class="card kpi k-amber"><div class="kpi-head"><span class="k">Banned IPs</span></div><div class="v">${banned.length}</div><div class="m">${cfg.min_version ? 'Min v' + esc(cfg.min_version) : 'No min version set'}</div></div>`;
+      }
+      const bc = document.getElementById('guard-banned-cnt');
+      if (bc) bc.textContent = `${banned.length} banned`;
+      const ipsBody = document.getElementById('guard-ips');
+      if (ipsBody) {
+        const rows = g.top_ips || [];
+        ipsBody.innerHTML = rows.length ? rows.map(r => `<tr>
+          <td class="mono">${esc(r.ip)}</td>
+          <td>${r.hits}</td>
+          <td>${r.blocked || 0}</td>
+          <td><span class="badge ${r.mode==='ticket'?'b-ok':'b-live'}">${esc(r.mode || '—')}</span></td>
+          <td class="mono">${esc(r.ver || '—')}</td>
+          <td><button type="button" class="fbtn" onclick="guardToggleBan('${esc(r.ip)}', ${r.banned ? 'false' : 'true'})">${r.banned ? 'Unban' : 'Ban'}</button></td>
+        </tr>`).join('') : '<tr><td colspan="6" style="text-align:center;color:var(--dim);padding:18px">No relay traffic recorded yet.</td></tr>';
+      }
+      const blkBody = document.getElementById('guard-blocked');
+      if (blkBody) {
+        const bl = g.recent_blocked || [];
+        blkBody.innerHTML = bl.length ? bl.map(b => `<tr>
+          <td class="mono">${esc(fmtTime(b.ts))}</td>
+          <td class="mono">${esc(b.ip)}</td>
+          <td class="mono">${esc(b.ver || '—')}</td>
+          <td><span class="badge b-bad">${esc(b.reason || 'blocked')}</span></td>
+        </tr>`).join('') : '<tr><td colspan="4" style="text-align:center;color:var(--dim);padding:18px">No blocked requests.</td></tr>';
+      }
+    }
+
+    async function guardPost(params) {
+      const msg = document.getElementById('guard-msg');
+      try {
+        const res = await fetch('/admin', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+          body: new URLSearchParams(params),
+        });
+        const j = await res.json();
+        if (!res.ok || !j.ok) {
+          if (msg) msg.textContent = j.error || 'Error saving policy';
+          return;
+        }
+        if (j.guard) { STATE.guard = j.guard; lastGuardSig = ''; renderGuard(); }
+        if (msg) { msg.textContent = 'Saved!'; setTimeout(() => { if (msg.textContent === 'Saved!') msg.textContent = ''; }, 2500); }
+      } catch {
+        if (msg) msg.textContent = 'Network error';
+      }
+    }
+    window.guardToggleBan = (ip, doBan) => guardPost({action: doBan ? 'guard_ban' : 'guard_unban', ip});
+    document.getElementById('g-save-btn')?.addEventListener('click', () => {
+      guardPost({
+        action: 'guard_save',
+        min_version: document.getElementById('g-min-ver')?.value || '',
+        max_active_per_ip: document.getElementById('g-max-ip')?.value || '2',
+        hourly_save_limit: document.getElementById('g-hr-lim')?.value || '25',
+        require_ticket: document.getElementById('g-req-ticket')?.checked ? '1' : '0',
+      });
+    });
+    document.getElementById('g-ban-ip-btn')?.addEventListener('click', () => {
+      const inp = document.getElementById('g-ban-ip-in');
+      const ip = (inp?.value || '').trim();
+      if (!ip) return;
+      guardPost({action: 'guard_ban', ip}).then(() => { if (inp) inp.value = ''; });
+    });
 
     let es = null, fallbackTimer = null, fastBusy = false, lastEventAt = Date.now(), reconnectTimer = null;
     function setLiveBadge(modeText, ok = true) {
@@ -1826,6 +2036,7 @@ $loginQueuedCount = !$authed ? vc_worker_count_active_jobs('ps5') : 0;
       }
     });
     renderLive();
+    renderGuard();
     connectStream();
   </script>
 <?php endif; ?>

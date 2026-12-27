@@ -17,6 +17,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../includes/config.php';
 require_once __DIR__ . '/../includes/community.php';
 require_once __DIR__ . '/../includes/relay_live.php';
+require_once __DIR__ . '/../includes/relay_guard.php';
 require_once __DIR__ . '/../includes/relay_webhook.php';
 require_once __DIR__ . '/../includes/vc_worker_queue.php';
 require_once __DIR__ . '/../includes/asav_codec.php';
@@ -497,14 +498,80 @@ function vc_garlic_retry_after(array $headers, int $default = 5): int
 // ------------------------------------------------------------------ routing
 
 $cfg = vc_relay_config();
+$guardCfg = vc_guard_load_cfg();
+$clientIp = vc_relay_client_ip();
 $endpoint = strtolower(trim((string)($_GET['endpoint'] ?? '')));
 if ($endpoint === '') {
     $uriPath = (string)parse_url((string)($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH);
-    if (preg_match('#/relay/(status|keys|crypt)/?$#i', $uriPath, $m)) {
+    if (preg_match('#/relay/(status|challenge|session|keys|crypt)/?$#i', $uriPath, $m)) {
         $endpoint = strtolower($m[1]);
     }
 }
 $method = strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+
+// ---- 1b. GET /relay/challenge (Step 1 of encrypted client handshake)
+if ($endpoint === 'challenge') {
+    if ($method !== 'GET') {
+        vc_relay_text(405, 'method_not_allowed');
+    }
+    if (!$cfg['enabled']) {
+        vc_relay_text(503, 'off');
+    }
+    if (vc_guard_ip_banned($clientIp, $guardCfg)) {
+        vc_guard_record_event($clientIp, vc_relay_header('X-SG-Ver'), 'challenge', true, 'ip_banned');
+        vc_relay_text(403, 'ip_banned');
+    }
+    if (vc_relay_header('X-VC-Client') !== 'vice-custom' || vc_relay_header('X-VC-Protocol') !== VC_WORKER_PROTOCOL) {
+        vc_guard_record_event($clientIp, vc_relay_header('X-SG-Ver'), 'challenge', true, 'vice_custom_required');
+        vc_relay_text(403, 'vice_custom_required');
+    }
+    $rl = vc_relay_rate_limit('challenge', 60, 60);
+    if (!$rl['ok']) {
+        vc_relay_text(429, 'rate_limited', ['Retry-After' => (string)$rl['retry_after']]);
+    }
+    vc_relay_json(200, vc_guard_issue_challenge());
+}
+
+// ---- 1c. POST /relay/session (Step 2: verify challenge proof -> mint 15-min signed session ticket)
+if ($endpoint === 'session') {
+    if ($method !== 'POST') {
+        vc_relay_text(405, 'method_not_allowed');
+    }
+    if (!$cfg['enabled']) {
+        vc_relay_text(503, 'off');
+    }
+    $verHdr = vc_relay_header('X-SG-Ver');
+    if (vc_guard_ip_banned($clientIp, $guardCfg)) {
+        vc_guard_record_event($clientIp, $verHdr, 'session', true, 'ip_banned');
+        vc_relay_text(403, 'ip_banned');
+    }
+    if (vc_relay_header('X-VC-Client') !== 'vice-custom' || vc_relay_header('X-VC-Protocol') !== VC_WORKER_PROTOCOL) {
+        vc_guard_record_event($clientIp, $verHdr, 'session', true, 'vice_custom_required');
+        vc_relay_text(403, 'vice_custom_required');
+    }
+    $rl = vc_relay_rate_limit('session', 30, 60);
+    if (!$rl['ok']) {
+        vc_relay_text(429, 'rate_limited', ['Retry-After' => (string)$rl['retry_after']]);
+    }
+    $raw = (string)file_get_contents('php://input', false, null, 0, 4096);
+    $req = json_decode($raw, true);
+    if (!is_array($req)) {
+        vc_relay_text(400, 'bad_handshake');
+    }
+    if (!isset($req['ver']) && $verHdr !== '') {
+        $req['ver'] = $verHdr;
+    }
+    $res = vc_guard_exchange_session($req, $cfg['tokens'], $guardCfg);
+    if (!$res['ok']) {
+        vc_guard_record_event($clientIp, (string)($req['ver'] ?? $verHdr), 'session', true, (string)$res['code']);
+        vc_relay_text((int)$res['status'], (string)$res['code']);
+    }
+    vc_relay_json(200, [
+        'ticket' => $res['ticket'],
+        'exp'    => $res['exp'],
+        'ttl'    => $res['ttl'],
+    ]);
+}
 
 // ---- 1. GET /relay/status
 if ($endpoint === 'status') {
@@ -549,8 +616,18 @@ if ($endpoint === 'keys') {
     if (!$cfg['enabled']) {
         vc_relay_text(503, 'off');
     }
+    $verHdr = vc_relay_header('X-SG-Ver');
+    if (vc_guard_ip_banned($clientIp, $guardCfg)) {
+        vc_guard_record_event($clientIp, $verHdr, 'keys', true, 'ip_banned');
+        vc_relay_text(403, 'ip_banned');
+    }
     if (vc_relay_header('X-VC-Client') !== 'vice-custom' || vc_relay_header('X-VC-Protocol') !== VC_WORKER_PROTOCOL) {
+        vc_guard_record_event($clientIp, $verHdr, 'keys', true, 'vice_custom_required');
         vc_relay_text(403, 'vice_custom_required');
+    }
+    if (!vc_guard_version_allowed($verHdr, $guardCfg)) {
+        vc_guard_record_event($clientIp, $verHdr, 'keys', true, 'update_required');
+        vc_relay_text(403, 'update_required');
     }
 
     $when = vc_relay_header('X-SG-Time');
@@ -563,13 +640,41 @@ if ($endpoint === 'keys') {
     if (strlen($body) !== 32) {
         vc_relay_text(400, 'bad_request');
     }
-    if (!vc_relay_verify_hmac($auth, $body . $when, $cfg['tokens'])) {
-        vc_relay_text(403, 'forbidden');
+
+    $sessTicket = vc_relay_header('X-VC-Session');
+    $sessCid    = vc_relay_header('X-VC-Client-Id');
+    $reqNonce   = vc_relay_header('X-VC-Nonce');
+    $authMode   = 'legacy';
+    if ($sessTicket !== '') {
+        $tv = vc_guard_verify_ticket($sessTicket, $sessCid, $cfg['tokens']);
+        if (!$tv['ok']) {
+            vc_guard_record_event($clientIp, $verHdr, 'ticket', true, (string)$tv['code']);
+            vc_relay_text((int)$tv['status'], (string)$tv['code']);
+        }
+        if (!vc_guard_consume_nonce('keys', $reqNonce)) {
+            vc_guard_record_event($clientIp, $verHdr, 'ticket', true, 'replay_detected');
+            vc_relay_text(403, 'replay_detected');
+        }
+        if (!vc_guard_verify_session_hmac($auth, $body . $when . '|' . strtolower(trim($reqNonce)), $tv['session_keys'])) {
+            vc_guard_record_event($clientIp, $verHdr, 'ticket', true, 'forbidden');
+            vc_relay_text(403, 'forbidden');
+        }
+        $authMode = 'ticket';
+    } else {
+        if (!empty($guardCfg['require_ticket'])) {
+            vc_guard_record_event($clientIp, $verHdr, 'legacy', true, 'ticket_required');
+            vc_relay_text(403, 'ticket_required');
+        }
+        if (!vc_relay_verify_hmac($auth, $body . $when, $cfg['tokens'])) {
+            vc_guard_record_event($clientIp, $verHdr, 'legacy', true, 'forbidden');
+            vc_relay_text(403, 'forbidden');
+        }
     }
+    vc_guard_record_event($clientIp, $verHdr, $authMode, false);
 
     $VC_RELAY_METRIC['op'] = 'keys';
     $VC_RELAY_METRIC['bytes'] = 32;
-    $VC_RELAY_METRIC['ver'] = vc_relay_header('X-SG-Ver');
+    $VC_RELAY_METRIC['ver'] = $verHdr;
 
     $rl = vc_relay_rate_limit('keys', 60, 60);
     if (!$rl['ok']) {
@@ -948,8 +1053,9 @@ if ($endpoint === 'crypt') {
     $tmpFiles = [];
     $slotFp = null;
     $vcSlotFp = null;
+    $ipSlotLock = null;
     $inflight = null;
-    register_shutdown_function(static function () use (&$tmpFiles, &$slotFp, &$vcSlotFp, &$inflight): void {
+    register_shutdown_function(static function () use (&$tmpFiles, &$slotFp, &$vcSlotFp, &$ipSlotLock, &$inflight): void {
         foreach ($tmpFiles as $f) {
             if (is_string($f) && $f !== '' && is_file($f)) {
                 @unlink($f);
@@ -958,6 +1064,7 @@ if ($endpoint === 'crypt') {
         vc_relay_inflight_end($inflight);
         vc_relay_release_slot($slotFp);
         vc_worker_release_slot($vcSlotFp);
+        vc_guard_release_ip_slot($ipSlotLock);
     });
 
     $reqId = bin2hex(random_bytes(10));
@@ -1007,19 +1114,68 @@ if ($endpoint === 'crypt') {
         vc_relay_text(400, 'empty_body');
     }
 
-    $digest = hash_final($ctx);
-    $sigMsg = "sg-crypt-v1\n{$op}\n{$name}\n{$account}\n{$when}\n{$digest}";
-    if (!vc_relay_verify_hmac($auth, $sigMsg, $cfg['tokens'])) {
-        vc_relay_text(403, 'forbidden');
+    $verHdr = vc_relay_header('X-SG-Ver');
+    if (vc_guard_ip_banned($clientIp, $guardCfg)) {
+        vc_guard_record_event($clientIp, $verHdr, 'crypt', true, 'ip_banned');
+        vc_relay_text(403, 'ip_banned');
     }
+    if (!vc_guard_version_allowed($verHdr, $guardCfg)) {
+        vc_guard_record_event($clientIp, $verHdr, 'crypt', true, 'update_required');
+        vc_relay_text(403, 'update_required');
+    }
+
+    $digest = hash_final($ctx);
+    $sessTicket = vc_relay_header('X-VC-Session');
+    $sessCid    = vc_relay_header('X-VC-Client-Id');
+    $reqNonce   = vc_relay_header('X-VC-Nonce');
+    $authMode   = 'legacy';
+    if ($sessTicket !== '') {
+        $tv = vc_guard_verify_ticket($sessTicket, $sessCid, $cfg['tokens']);
+        if (!$tv['ok']) {
+            vc_guard_record_event($clientIp, $verHdr, 'ticket', true, (string)$tv['code']);
+            vc_relay_text((int)$tv['status'], (string)$tv['code']);
+        }
+        if (!vc_guard_consume_nonce('crypt', $reqNonce)) {
+            vc_guard_record_event($clientIp, $verHdr, 'ticket', true, 'replay_detected');
+            vc_relay_text(403, 'replay_detected');
+        }
+        $sigMsg = "sg-crypt-v1\n{$op}\n{$name}\n{$account}\n{$when}\n{$digest}\n" . strtolower(trim($reqNonce));
+        if (!vc_guard_verify_session_hmac($auth, $sigMsg, $tv['session_keys'])) {
+            vc_guard_record_event($clientIp, $verHdr, 'ticket', true, 'forbidden');
+            vc_relay_text(403, 'forbidden');
+        }
+        $authMode = 'ticket';
+    } else {
+        if (!empty($guardCfg['require_ticket'])) {
+            vc_guard_record_event($clientIp, $verHdr, 'legacy', true, 'ticket_required');
+            vc_relay_text(403, 'ticket_required');
+        }
+        $sigMsg = "sg-crypt-v1\n{$op}\n{$name}\n{$account}\n{$when}\n{$digest}";
+        if (!vc_relay_verify_hmac($auth, $sigMsg, $cfg['tokens'])) {
+            vc_guard_record_event($clientIp, $verHdr, 'legacy', true, 'forbidden');
+            vc_relay_text(403, 'forbidden');
+        }
+    }
+    vc_guard_record_event($clientIp, $verHdr, $authMode, false);
 
     $VC_RELAY_METRIC['op'] = $op;
     $VC_RELAY_METRIC['bytes'] = $totalBytes;
-    $VC_RELAY_METRIC['ver'] = vc_relay_header('X-SG-Ver');
+    $VC_RELAY_METRIC['ver'] = $verHdr;
 
     $rl = vc_relay_rate_limit('crypt', 20, 300);
     if (!$rl['ok']) {
+        vc_guard_record_event($clientIp, $verHdr, $authMode, true, 'rate_limited');
         vc_relay_text(429, 'rate_limited', ['Retry-After' => (string)min(60, max(5, $rl['retry_after']))]);
+    }
+    $rlHr = vc_relay_rate_limit('crypt_hr', (int)$guardCfg['hourly_save_limit'], 3600);
+    if (!$rlHr['ok']) {
+        vc_guard_record_event($clientIp, $verHdr, $authMode, true, 'hourly_limit');
+        vc_relay_text(429, 'rate_limited', ['Retry-After' => (string)min(60, max(10, $rlHr['retry_after']))]);
+    }
+    $ipSlotLock = vc_guard_acquire_ip_slot($clientIp, (int)$guardCfg['max_active_per_ip']);
+    if ($ipSlotLock === null) {
+        vc_guard_record_event($clientIp, $verHdr, $authMode, true, 'ip_busy');
+        vc_relay_text(429, 'busy', ['Retry-After' => '8']);
     }
 
     // Primary: route to Vice Custom PS5 worker when online.

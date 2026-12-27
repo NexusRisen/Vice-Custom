@@ -58,9 +58,140 @@ def load_token(path=None):
     return None
 
 
-def sign(token, body, when):
-    """The hex HMAC-SHA256 an official request carries, over the request bytes and its timestamp."""
-    return hmac.new(bytes.fromhex(token), body + str(when).encode(), hashlib.sha256).hexdigest()
+def sign(token, body, when, nonce=''):
+    """The hex HMAC-SHA256 an official request carries, over the request bytes, timestamp, and optional nonce."""
+    key = token if isinstance(token, (bytes, bytearray)) else bytes.fromhex(token)
+    msg = body + str(when).encode() + (('|' + nonce).encode('ascii') if nonce else b'')
+    return hmac.new(key, msg, hashlib.sha256).hexdigest()
+
+
+def _relay_base_url(url):
+    """Strip /keys or /crypt from a relay endpoint URL to get the shared base (e.g. https://vicecustom.net/relay)."""
+    u = url.rstrip('/')
+    for suffix in ('/keys', '/crypt', '/status', '/challenge', '/session'):
+        if u.endswith(suffix):
+            return u[:-len(suffix)]
+    return u.rsplit('/', 1)[0] if '/' in u else u
+
+
+_CLIENT_ID = uuid.uuid4().hex
+
+
+class _RelaySession:
+    """Thread-safe 2-step challenge-response session manager.
+
+    Exchanges the build token for a short-lived (15 min) server-signed session ticket
+    and derives an ephemeral per-session signing key (never reusing a static key on
+    the wire). Gracefully falls back to legacy HMAC if a test mock server has no
+    /challenge endpoint (HTTP 404/405).
+    """
+
+    def __init__(self):
+        self._lock = __import__('threading').Lock()
+        self._cache = {}  # (base_url, token_prefix) -> {'ticket', 'sk', 'exp', 'unsupported'}
+
+    def invalidate(self, base_url, token):
+        key = (base_url, (token or '')[:16])
+        with self._lock:
+            self._cache.pop(key, None)
+
+    def acquire(self, curl, base_url, token, version, connect_timeout=8):
+        """Return (ticket, session_key_bytes, client_id) or (None, None, None) if server is legacy."""
+        if not token:
+            return None, None, None
+        cache_key = (base_url, token[:16])
+        now = time.time()
+        with self._lock:
+            ent = self._cache.get(cache_key)
+            if ent:
+                if ent.get('unsupported') and now < ent.get('exp', 0):
+                    return None, None, None
+                if ent.get('ticket') and now < ent.get('exp', 0) - 60:
+                    return ent['ticket'], ent['sk'], _CLIENT_ID
+
+        import json as _json
+        clean_ver = ''.join(c for c in (version or '')[:16] if c.isalnum() or c in '.-')
+        # Step 1: GET /relay/challenge
+        ch_cmd = [
+            curl, '-q', '-sS', '-m', '10', '--connect-timeout', str(connect_timeout),
+            '-H', 'Accept: application/json',
+            '-H', 'X-VC-Client: ' + VC_CLIENT_ID,
+            '-H', 'X-VC-Protocol: ' + VC_PROTOCOL,
+            '-H', 'X-SG-Ver: ' + clean_ver,
+            '-o', '-', '-w', r'\n%{http_code}',
+            base_url + '/challenge',
+        ]
+        try:
+            r1 = subprocess.run(ch_cmd, stdin=subprocess.DEVNULL, capture_output=True, timeout=15,
+                                creationflags=NOWIN, env=garlic.curl_env())
+        except (subprocess.SubprocessError, OSError):
+            return None, None, None
+        out1, _, code1 = r1.stdout.rpartition(b'\n')
+        st1 = int(code1) if code1.strip().isdigit() else 0
+        if st1 in (404, 405):
+            with self._lock:
+                self._cache[cache_key] = {'unsupported': True, 'exp': time.time() + 300}
+            return None, None, None
+        if r1.returncode != 0 or st1 != 200:
+            return None, None, None
+        try:
+            ch = _json.loads(out1.decode('utf-8', 'replace'))
+            challenge = str(ch['challenge'])
+            ts = int(ch['ts'])
+            ch_sig = str(ch['sig'])
+        except Exception:
+            return None, None, None
+
+        # Step 2: Sign challenge + nonce + client_id + ver and exchange at POST /relay/session
+        nonce = os.urandom(16).hex()
+        tok_bin = bytes.fromhex(token)
+        proof_msg = ('vc-session-v1\n%s\n%d\n%s\n%s\n%s' % (challenge, ts, _CLIENT_ID, clean_ver, nonce)).encode('ascii')
+        proof = hmac.new(tok_bin, proof_msg, hashlib.sha256).hexdigest()
+        payload = _json.dumps({
+            'challenge': challenge,
+            'ts': ts,
+            'ch_sig': ch_sig,
+            'proof': proof,
+            'client_id': _CLIENT_ID,
+            'ver': clean_ver,
+            'nonce': nonce,
+        }).encode('utf-8')
+        se_cmd = [
+            curl, '-q', '-sS', '-m', '10', '--connect-timeout', str(connect_timeout),
+            '-X', 'POST',
+            '-H', 'Content-Type: application/json',
+            '-H', 'Accept: application/json',
+            '-H', 'X-VC-Client: ' + VC_CLIENT_ID,
+            '-H', 'X-VC-Protocol: ' + VC_PROTOCOL,
+            '-H', 'X-SG-Ver: ' + clean_ver,
+            '--data-binary', '@-',
+            '-o', '-', '-w', r'\n%{http_code}',
+            base_url + '/session',
+        ]
+        try:
+            r2 = subprocess.run(se_cmd, input=payload, capture_output=True, timeout=15,
+                                creationflags=NOWIN, env=garlic.curl_env())
+        except (subprocess.SubprocessError, OSError):
+            return None, None, None
+        out2, _, code2 = r2.stdout.rpartition(b'\n')
+        st2 = int(code2) if code2.strip().isdigit() else 0
+        if r2.returncode != 0 or st2 != 200:
+            return None, None, None
+        try:
+            sinfo = _json.loads(out2.decode('utf-8', 'replace'))
+            ticket = str(sinfo['ticket'])
+            exp = int(sinfo.get('exp') or (time.time() + 600))
+            ticket_sig = ticket.rsplit('.', 1)[-1]
+        except Exception:
+            return None, None, None
+
+        sk = hmac.new(tok_bin, ('vc-sk-v1\n%s\n%s' % (ticket_sig, challenge)).encode('ascii'), hashlib.sha256).digest()
+        with self._lock:
+            self._cache[cache_key] = {'ticket': ticket, 'sk': sk, 'exp': exp, 'unsupported': False}
+        return ticket, sk, _CLIENT_ID
+
+
+_SESSION = _RelaySession()
 
 
 class RelayWorker:
@@ -86,34 +217,45 @@ class RelayWorker:
         when curl can't reach it, garlic.GarlicError on a non-200 (the body is never echoed)."""
         if not self.token:
             raise garlic.NotSignedIn()
-        when = int(time.time())
-        # the request bytes go to curl on stdin (--data-binary @-), never on the command line
-        cmd = [self.curl, '-q', '-sS', '-m', str(timeout), '--connect-timeout', str(self.CONNECT_TIMEOUT),
-               '-X', 'POST', '-H', 'Content-Type: application/octet-stream',
-               '-H', 'X-VC-Client: ' + VC_CLIENT_ID, '-H', 'X-VC-Protocol: ' + VC_PROTOCOL,
-               '-H', 'X-SG-Time: %d' % when, '-H', 'X-SG-Auth: ' + sign(self.token, body, when),
-               '-H', 'X-SG-Ver: ' + (self.version or '')[:16], '--data-binary', '@-',
-               '-D', '-', '-o', '-', '-w', r'\n%{http_code}', self.url]
-        try:
-            r = subprocess.run(cmd, input=body, capture_output=True, timeout=timeout + 10, creationflags=NOWIN, env=garlic.curl_env())
-        except (subprocess.SubprocessError, OSError) as e:
-            raise garlic.NetworkError('relay: ' + type(e).__name__)
-        if r.returncode != 0:
-            raise garlic.NetworkError('relay: curl %d' % r.returncode)
-        out, _, code = r.stdout.rpartition(b'\n')
-        headers, out = _headers(out)            # the response's headers come first (-D -), then the key
-        status = int(code) if code.strip().isdigit() else 0
-        if status == 429:
-            raise garlic.RateLimited(429, None)
-        if status == 401:                       # the request's time was outside the relay's window: this computer's clock
-            raise clock_error(headers.get('date'), 'key request')
-        if status == 403:
-            raise garlic.KeyDisabled(status)             # the relay refused this build's token
-        if 500 <= status <= 599:
-            raise garlic.Unavailable(status)
-        if status != 200:
-            raise garlic.GarlicError('relay: HTTP %d' % status)
-        return out
+        base_url = _relay_base_url(self.url)
+        for attempt in range(2):
+            ticket, sk, cid = _SESSION.acquire(self.curl, base_url, self.token, self.version, self.CONNECT_TIMEOUT)
+            when = int(time.time())
+            nonce = os.urandom(16).hex() if ticket else ''
+            auth = sign(sk, body, when, nonce) if ticket else sign(self.token, body, when)
+            # the request bytes go to curl on stdin (--data-binary @-), never on the command line
+            cmd = [self.curl, '-q', '-sS', '-m', str(timeout), '--connect-timeout', str(self.CONNECT_TIMEOUT),
+                   '-X', 'POST', '-H', 'Content-Type: application/octet-stream',
+                   '-H', 'X-VC-Client: ' + VC_CLIENT_ID, '-H', 'X-VC-Protocol: ' + VC_PROTOCOL,
+                   '-H', 'X-SG-Time: %d' % when, '-H', 'X-SG-Auth: ' + auth,
+                   '-H', 'X-SG-Ver: ' + (self.version or '')[:16]]
+            if ticket:
+                cmd += ['-H', 'X-VC-Session: ' + ticket, '-H', 'X-VC-Client-Id: ' + cid, '-H', 'X-VC-Nonce: ' + nonce]
+            cmd += ['--data-binary', '@-', '-D', '-', '-o', '-', '-w', r'\n%{http_code}', self.url]
+            try:
+                r = subprocess.run(cmd, input=body, capture_output=True, timeout=timeout + 10, creationflags=NOWIN, env=garlic.curl_env())
+            except (subprocess.SubprocessError, OSError) as e:
+                raise garlic.NetworkError('relay: ' + type(e).__name__)
+            if r.returncode != 0:
+                raise garlic.NetworkError('relay: curl %d' % r.returncode)
+            out, _, code = r.stdout.rpartition(b'\n')
+            headers, out = _headers(out)            # the response's headers come first (-D -), then the key
+            status = int(code) if code.strip().isdigit() else 0
+            if status == 401 and ticket and out.strip() in (b'session_expired', b'bad_session') and attempt == 0:
+                _SESSION.invalidate(base_url, self.token)
+                continue
+            if status == 429:
+                raise garlic.RateLimited(429, None)
+            if status == 401:                       # the request's time was outside the relay's window: this computer's clock
+                raise clock_error(headers.get('date'), 'key request')
+            if status == 403:
+                raise garlic.KeyDisabled(status)             # the relay refused this build's token
+            if 500 <= status <= 599:
+                raise garlic.Unavailable(status)
+            if status != 200:
+                raise garlic.GarlicError('relay: HTTP %d' % status)
+            return out
+        raise garlic.Unavailable(503)
 
     def derive(self, client_hex, server_hex, timeout=None, on_request=None, on_status=None, wanted=None):
         """The 40-byte key material for one connection, from the relay. Matches Garlic.derive's signature; the extra
@@ -159,9 +301,11 @@ ACCOUNT_RE = __import__('re').compile(r'[0-9A-Fa-f]{16}\Z')
 CODE_RE = __import__('re').compile(rb'[a-z_]{1,32}\Z')                     # the relay's one-word reason, if it gave one
 
 
-def crypt_message(op, name, account, when, digest):
+def crypt_message(op, name, account, when, digest, nonce=''):
     """What a crypt request's signature covers (the relay's crypt_message): the operation, the image's name, the account,
-    the time and the SHA-256 of the body."""
+    the time, the SHA-256 of the body, and optional per-request nonce."""
+    if nonce:
+        return ('sg-crypt-v1\n%s\n%s\n%s\n%s\n%s\n%s' % (op, name, account, when, digest, nonce)).encode('ascii')
     return ('sg-crypt-v1\n%s\n%s\n%s\n%s\n%s' % (op, name, account, when, digest)).encode('ascii')
 
 
@@ -431,38 +575,53 @@ class RelayCrypto:
 
     def _post(self, op, src, ctype, name, account, digest, dest, stop=None):
         """One signed POST. Returns (status, headers with lower-case names, body of a non-200, at most 64 bytes)."""
-        when = int(time.time())
-        auth = hmac.new(bytes.fromhex(self.token), crypt_message(op, name, account, when, digest), hashlib.sha256).hexdigest()
-        conf = ['header = "Content-Type: %s"' % ctype, 'header = "Expect:"',
-                'header = "X-VC-Client: %s"' % VC_CLIENT_ID, 'header = "X-VC-Protocol: %s"' % VC_PROTOCOL,
-                'header = "X-VC-Async: 1"',
-                'header = "X-SG-Op: %s"' % op,
-                'header = "X-SG-Time: %d"' % when, 'header = "X-SG-Auth: %s"' % auth,
-                'header = "X-SG-Ver: %s"' % ''.join(c for c in (self.version or '')[:16] if c.isalnum() or c in '.-')]
-        if name:
-            conf.append('header = "X-SG-Name: %s"' % name)
-        if account:
-            conf.append('header = "X-SG-Account: %s"' % account)
-        cmd = [self.curl, '-q', '-sS', '-m', str(self.TIMEOUT), '--connect-timeout', str(self.CONNECT_TIMEOUT),
-               '-X', 'POST', '--data-binary', '@' + str(src), '-D', '-', '-o', str(dest), '-w', r'\n%{http_code}',
-               '-K', '-', self.url]
-        try:
-            out, err, returncode = run_stoppable(cmd, ''.join(c + '\n' for c in conf).encode('ascii'), self.TIMEOUT + 15, stop)
-        except (subprocess.SubprocessError, OSError) as e:
-            raise BackupNetworkError('network: backup service: ' + type(e).__name__) from None
-        if returncode != 0:
-            raise BackupNetworkError('network: backup service: curl %d' % returncode)
-        out, _, code = out.rpartition(b'\n')
-        headers, out = _headers(out)
-        status = int(code) if code.strip().isdigit() else 0
-        body = b''
-        if status != 200:
+        base_url = _relay_base_url(self.url)
+        for attempt in range(2):
+            ticket, sk, cid = _SESSION.acquire(self.curl, base_url, self.token, self.version, self.CONNECT_TIMEOUT)
+            when = int(time.time())
+            nonce = os.urandom(16).hex() if ticket else ''
+            if ticket:
+                auth = hmac.new(sk, crypt_message(op, name, account, when, digest, nonce), hashlib.sha256).hexdigest()
+            else:
+                auth = hmac.new(bytes.fromhex(self.token), crypt_message(op, name, account, when, digest), hashlib.sha256).hexdigest()
+            conf = ['header = "Content-Type: %s"' % ctype, 'header = "Expect:"',
+                    'header = "X-VC-Client: %s"' % VC_CLIENT_ID, 'header = "X-VC-Protocol: %s"' % VC_PROTOCOL,
+                    'header = "X-VC-Async: 1"',
+                    'header = "X-SG-Op: %s"' % op,
+                    'header = "X-SG-Time: %d"' % when, 'header = "X-SG-Auth: %s"' % auth,
+                    'header = "X-SG-Ver: %s"' % ''.join(c for c in (self.version or '')[:16] if c.isalnum() or c in '.-')]
+            if ticket:
+                conf.append('header = "X-VC-Session: %s"' % ticket)
+                conf.append('header = "X-VC-Client-Id: %s"' % cid)
+                conf.append('header = "X-VC-Nonce: %s"' % nonce)
+            if name:
+                conf.append('header = "X-SG-Name: %s"' % name)
+            if account:
+                conf.append('header = "X-SG-Account: %s"' % account)
+            cmd = [self.curl, '-q', '-sS', '-m', str(self.TIMEOUT), '--connect-timeout', str(self.CONNECT_TIMEOUT),
+                   '-X', 'POST', '--data-binary', '@' + str(src), '-D', '-', '-o', str(dest), '-w', r'\n%{http_code}',
+                   '-K', '-', self.url]
             try:
-                with open(dest, 'rb') as f:
-                    body = f.read(512 if status == 202 else 64)
-            except OSError:
-                pass
-        return status, headers, body
+                out, err, returncode = run_stoppable(cmd, ''.join(c + '\n' for c in conf).encode('ascii'), self.TIMEOUT + 15, stop)
+            except (subprocess.SubprocessError, OSError) as e:
+                raise BackupNetworkError('network: backup service: ' + type(e).__name__) from None
+            if returncode != 0:
+                raise BackupNetworkError('network: backup service: curl %d' % returncode)
+            out, _, code = out.rpartition(b'\n')
+            headers, out = _headers(out)
+            status = int(code) if code.strip().isdigit() else 0
+            body = b''
+            if status != 200:
+                try:
+                    with open(dest, 'rb') as f:
+                        body = f.read(512 if status == 202 else 64)
+                except OSError:
+                    pass
+            if status == 401 and ticket and body.strip() in (b'session_expired', b'bad_session') and attempt == 0:
+                _SESSION.invalidate(base_url, self.token)
+                continue
+            return status, headers, body
+        return 503, {}, b'unavailable'
 
     def _poll_async(self, init_body, dest, on_status=None, stop=None, max_wait=300):
         """Poll GET <url>?job=<id> until the PS5 worker finishes (200) or fails (422/503)."""
