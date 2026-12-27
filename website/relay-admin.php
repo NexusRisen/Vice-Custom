@@ -1201,10 +1201,7 @@ $loginQueuedCount = !$authed ? vc_worker_count_active_jobs('ps5') : 0;
         <div class="sb-live" id="live-pill"><span style="display:inline-flex;align-items:center;gap:7px"><span class="dot ok pulse"></span><span>Live</span></span></div>
         <div class="sb-sec">Dashboard</div>
         <nav class="sb-nav" id="sb-nav">
-          <button type="button" class="nav-btn is-on" data-tab="overview">
-            <span class="nav-l"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Overview</span>
-          </button>
-          <button type="button" class="nav-btn" data-tab="fleet">
+          <button type="button" class="nav-btn is-on" data-tab="fleet">
             <span class="nav-l"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><circle cx="6.5" cy="6.5" r="1"/><circle cx="6.5" cy="17.5" r="1"/></svg>PS5 Hosts</span>
             <span class="nav-count is-ok" id="nav-fleet-cnt">0</span>
           </button>
@@ -1244,20 +1241,54 @@ $loginQueuedCount = !$authed ? vc_worker_count_active_jobs('ps5') : 0;
     </aside>
 
     <main class="main">
-      <!-- ==================== TAB 1: OVERVIEW ==================== -->
-      <section class="view is-on" id="view-overview">
-        <div class="ov-hero">
-          <div class="ov-hero-l">
-            <h1>Welcome back<?= !empty($adminSession['name']) ? ', ' . vc_e($adminSession['name']) : '' ?></h1>
-            <p id="ov-sub">Live status for Vice Custom’s PS5 hosts and save relay.</p>
+      <!-- ==================== TAB 1: PS5 HOSTS ==================== -->
+      <section class="view is-on" id="view-fleet">
+        <div class="page-head">
+          <div>
+            <h1>PS5 Hosts</h1>
+            <p id="vcw-summary">Checking connected PS5s…</p>
           </div>
-          <div class="ov-hero-r">
-            <span class="hero-pill" id="ov-host-pill"><span class="dot warn"></span>Checking hosts…</span>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
             <span class="hero-pill mono" id="updated-at">Connecting…</span>
+            <span class="badge b-ok" id="vcw-mode-badge">OPEN HOSTS</span>
+            <span class="badge b-warn" id="vcw-ps5-badge">OFFLINE</span>
           </div>
         </div>
 
         <div class="grid4" id="kpis"></div>
+
+        <div class="inflight-bar" id="vc-inflight">
+          <div class="inf-list" id="vc-inflight-list">All quiet — waiting for the next save.</div>
+          <span class="mono" style="font-size:11px;color:var(--dim)" id="vc-inflight-count">0 active</span>
+        </div>
+
+        <div class="card">
+          <div class="sec-h">
+            <h2>Connected Consoles</h2>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <input type="search" id="vcw-search" class="fleet-search" placeholder="Search host, IP, version…" autocomplete="off">
+              <button type="button" id="vcw-compact-btn" class="btn-ghost" onclick="toggleFleetCompact()">Compact</button>
+              <button type="button" class="btn-ghost" onclick="document.getElementById('vcw-cmd-wrap').classList.toggle('is-open')">Send Command</button>
+            </div>
+          </div>
+          <div class="hb-track"><div class="hb-fill is-off" id="vcw-ps5-bar"></div></div>
+          <div class="cmd-bar" id="vcw-cmd-wrap">
+            <code id="vcw-cmd">cat vicesave-ps5.elf | nc -w 2 &lt;PS5_IP&gt; 9021</code>
+            <button type="button" onclick="navigator.clipboard?.writeText(document.getElementById('vcw-cmd').textContent);this.textContent='Copied!';setTimeout(()=>this.textContent='Copy',1400)">Copy</button>
+          </div>
+          <div class="fleet-scroll"><div class="fleet-grid" id="vcw-nodes"></div></div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: ACTIVITY ==================== -->
+      <section class="view" id="view-feed">
+        <div class="page-head">
+          <div>
+            <h1>Activity</h1>
+            <p>Recent keys, decrypts, encrypts, and resigns.</p>
+          </div>
+          <span class="m" id="vc-jobs-count">—</span>
+        </div>
 
         <div class="card spark-card">
           <div class="spark-top">
@@ -1270,72 +1301,6 @@ $loginQueuedCount = !$authed ? vc_worker_count_active_jobs('ps5') : 0;
             </div>
           </div>
           <div class="spark-bars" id="spark-bars"></div>
-        </div>
-
-        <div class="inflight-bar" id="vc-inflight">
-          <div class="inf-list" id="vc-inflight-list">All quiet — waiting for the next save.</div>
-          <span class="mono" style="font-size:11px;color:var(--dim)" id="vc-inflight-count">0 active</span>
-        </div>
-
-        <div class="ov-split">
-          <div class="card">
-            <div class="sec-h">
-              <h2><span class="dot warn" id="ov-dot"></span>Online PS5 Hosts</h2>
-              <button type="button" class="btn-ghost" onclick="switchTab('fleet')">See all →</button>
-            </div>
-            <div class="hb-track"><div class="hb-fill is-off" id="ov-hb-bar"></div></div>
-            <div class="fleet-grid is-compact" id="ov-fleet-preview"></div>
-          </div>
-
-          <div class="card">
-            <div class="sec-h">
-              <h2>Recent Activity</h2>
-              <button type="button" class="btn-ghost" onclick="switchTab('feed')">Full log →</button>
-            </div>
-            <div class="tscroll is-short">
-              <table>
-                <thead><tr><th>Time</th><th>Op</th><th>Result</th><th>Time Taken</th><th>Size</th><th>Ver</th></tr></thead>
-                <tbody id="ov-recent"></tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ==================== TAB 2: PS5 HOSTS ==================== -->
-      <section class="view" id="view-fleet">
-        <div class="page-head">
-          <div>
-            <h1>PS5 Hosts</h1>
-            <p id="vcw-summary">Checking connected PS5s…</p>
-          </div>
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-            <input type="search" id="vcw-search" class="fleet-search" placeholder="Search host, IP, version…" autocomplete="off">
-            <button type="button" id="vcw-compact-btn" class="btn-ghost" onclick="toggleFleetCompact()">Compact</button>
-            <button type="button" class="btn-ghost" onclick="document.getElementById('vcw-cmd-wrap').classList.toggle('is-open')">Send Command</button>
-            <span class="badge b-ok" id="vcw-mode-badge">OPEN HOSTS</span>
-            <span class="badge b-warn" id="vcw-ps5-badge">OFFLINE</span>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="hb-track"><div class="hb-fill is-off" id="vcw-ps5-bar"></div></div>
-          <div class="cmd-bar" id="vcw-cmd-wrap">
-            <code id="vcw-cmd">cat vicesave-ps5.elf | nc -w 2 &lt;PS5_IP&gt; 9021</code>
-            <button type="button" onclick="navigator.clipboard?.writeText(document.getElementById('vcw-cmd').textContent);this.textContent='Copied!';setTimeout(()=>this.textContent='Copy',1400)">Copy</button>
-          </div>
-          <div class="fleet-scroll"><div class="fleet-grid" id="vcw-nodes"></div></div>
-        </div>
-      </section>
-
-      <!-- ==================== TAB 3: ACTIVITY ==================== -->
-      <section class="view" id="view-feed">
-        <div class="page-head">
-          <div>
-            <h1>Activity</h1>
-            <p>Recent keys, decrypts, encrypts, and resigns.</p>
-          </div>
-          <span class="m" id="vc-jobs-count">—</span>
         </div>
 
         <div class="card">
@@ -1471,7 +1436,7 @@ $loginQueuedCount = !$authed ? vc_worker_count_active_jobs('ps5') : 0;
     let lastRecentKey = '';
     let lastKpiSig = '', lastInfSig = '', lastVcSig = '', lastErrSig = '', lastNodesLayoutSig = '', lastOvNodesSig = '', lastLiveBadgeSig = '', lastGuardSig = '';
     let guardFormInit = false;
-    let sseConnected = false, actFilter = 'all', currentTab = 'overview';
+    let sseConnected = false, actFilter = 'all', currentTab = 'fleet';
     let fleetCompactManual = null, fleetQuery = '';
 
     function switchTab(tab) {
