@@ -82,7 +82,7 @@ elif os.name == 'nt':
     GT_DIR = Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
 else:
     GT_DIR = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'garlic-transfer'
-VERSION = '2.0.24'
+VERSION = '2.0.25'
 PORT = int(os.environ.get('SAVEGARAGE_PORT', '7283'))          # 7283 spells SAVE on a phone keypad
 # The UI listens on this computer only unless SAVEGARAGE_HOST says otherwise. SAVEGARAGE_ALLOW lists the client
 # networks that may use the UI and API (default: this computer). The Host and Origin checks below also accept
@@ -6579,7 +6579,6 @@ class H(BaseHTTPRequestHandler):
                 return self._send(200, {
                     'ok': True, 'vault_key': vault_key, 'local': local_list,
                     'backups': res.get('backups', []), 'total_bytes': res.get('total_bytes', 0),
-                    'totp_enabled': bool(res.get('totp_enabled', False)),
                 })
             except vccloud.CloudError as e:
                 return self._send(200, {
@@ -7344,7 +7343,7 @@ class H(BaseHTTPRequestHandler):
                                 '/api/hex/search', '/api/hex/patch',
                                 '/api/transfer/inspect', '/api/transfer/apply',
                                 '/api/transfer/read-sfo', '/api/transfer/standalone',
-                                '/api/cloud/vault', '/api/cloud/upload', '/api/cloud/restore', '/api/cloud/delete', '/api/cloud/totp') and not xbox_multi:
+                                '/api/cloud/vault', '/api/cloud/upload', '/api/cloud/restore', '/api/cloud/delete') and not xbox_multi:
                     raise Fail('selection_changed')
                 if (xbox_multi or path in ('/api/patch', '/api/restore')) and body.get('selectionId') != STATE['selectionId']:
                     raise Fail('selection_changed')
@@ -7654,21 +7653,14 @@ class H(BaseHTTPRequestHandler):
             if path == '/api/cloud/restore':
                 import vccloud
                 try:
-                    res = vccloud.restore_backup(DATA, body.get('id', ''), DATA / 'cloud-restores', version=VERSION, totp_code=body.get('totp', ''))
+                    res = vccloud.restore_backup(DATA, body.get('id', ''), DATA / 'cloud-restores', version=VERSION)
                     return self._send(200, res)
                 except vccloud.CloudError as e:
                     return self._send(e.status or 502, {'error': e.code, 'message': str(e)})
             if path == '/api/cloud/delete':
                 import vccloud
                 try:
-                    res = vccloud.delete_backup(DATA, body.get('id', ''), version=VERSION, totp_code=body.get('totp', ''))
-                    return self._send(200, res)
-                except vccloud.CloudError as e:
-                    return self._send(e.status or 502, {'error': e.code, 'message': str(e)})
-            if path == '/api/cloud/totp':
-                import vccloud
-                try:
-                    res = vccloud.totp_action(DATA, body.get('action', ''), code=body.get('code', ''), version=VERSION)
+                    res = vccloud.delete_backup(DATA, body.get('id', ''), version=VERSION)
                     return self._send(200, res)
                 except vccloud.CloudError as e:
                     return self._send(e.status or 502, {'error': e.code, 'message': str(e)})
