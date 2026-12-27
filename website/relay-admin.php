@@ -2116,7 +2116,7 @@ $loginQueuedCount = !$authed ? vc_worker_count_active_jobs('ps5') : 0;
     }
     function startFallback() {
       if (fallbackTimer) return;
-      setLiveBadge('Live · Polling', true);
+      setLiveBadge('Live', true);
       pollFastOnce();
       fallbackTimer = setInterval(() => { if (!document.hidden) pollFastOnce(); }, 1000);
     }
