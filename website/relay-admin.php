@@ -1976,7 +1976,7 @@ $loginQueuedCount = !$authed ? vc_worker_count_active_jobs('ps5') : 0;
       if (gk) {
         gk.innerHTML = `
           <div class="card kpi k-ok"><div class="kpi-head"><span class="k">Signed Sessions</span></div><div class="v is-ok">${(t.ticket||0).toLocaleString()}</div><div class="m">Ed25519 + HWID + nonce</div></div>
-          <div class="card kpi k-cyan"><div class="kpi-head"><span class="k">Legacy Requests</span></div><div class="v is-cyan">${(t.legacy||0).toLocaleString()}</div><div class="m">${cfg.require_ticket ? 'Blocked (ticket required)' : 'Allowed during rollout'}</div></div>
+          <div class="card kpi k-cyan"><div class="kpi-head"><span class="k">Known Devices</span></div><div class="v is-cyan">${allRows.length.toLocaleString()}</div><div class="m">${cfg.require_ticket ? 'Strict ticket mode ON' : 'Unique HWIDs seen'}</div></div>
           <div class="card kpi k-pink"><div class="kpi-head"><span class="k">Blocked Attempts</span></div><div class="v ${(t.blocked||0)>0?'is-pink':'is-ok'}">${(t.blocked||0).toLocaleString()}</div><div class="m">HWID bans, replays &amp; bad keys</div></div>
           <div class="card kpi k-amber"><div class="kpi-head"><span class="k">Hardware Bans</span></div><div class="v">${bannedHw.length}</div><div class="m">${bannedIp.length ? `${bannedIp.length} IP ban${bannedIp.length===1?'':'s'} · ` : ''}${cfg.min_version ? 'Min v' + esc(cfg.min_version) : 'Persistent'}</div></div>`;
       }

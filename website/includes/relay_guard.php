@@ -96,7 +96,7 @@ function vc_guard_default_cfg(): array
 {
     return [
         'min_version'       => '',
-        'require_ticket'    => false,
+        'require_ticket'    => true,
         'max_active_per_ip' => 0, // 0 = unlimited concurrent saves per IP
         'hourly_save_limit' => 0, // 0 = unlimited saves for Vice Custom users
         'banned_hwids'      => [],
