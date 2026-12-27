@@ -97,7 +97,7 @@ function vc_guard_default_cfg(): array
     return [
         'min_version'       => '',
         'require_ticket'    => false,
-        'max_active_per_ip' => 2,
+        'max_active_per_ip' => 0, // 0 = unlimited concurrent saves per IP
         'hourly_save_limit' => 0, // 0 = unlimited saves for Vice Custom users
         'banned_ips'        => [],
         'updated_at'        => 0,
@@ -122,7 +122,8 @@ function vc_guard_load_cfg(): array
         $cfg['require_ticket'] = (bool)$dec['require_ticket'];
     }
     if (isset($dec['max_active_per_ip'])) {
-        $cfg['max_active_per_ip'] = max(1, min(10, (int)$dec['max_active_per_ip']));
+        $v = (int)$dec['max_active_per_ip'];
+        $cfg['max_active_per_ip'] = ($v <= 0) ? 0 : min(10, $v);
     }
     if (isset($dec['hourly_save_limit'])) {
         $v = (int)$dec['hourly_save_limit'];
@@ -157,7 +158,8 @@ function vc_guard_save_cfg(array $patch): array
         $cur['require_ticket'] = (bool)$patch['require_ticket'];
     }
     if (array_key_exists('max_active_per_ip', $patch)) {
-        $cur['max_active_per_ip'] = max(1, min(10, (int)$patch['max_active_per_ip']));
+        $v = (int)$patch['max_active_per_ip'];
+        $cur['max_active_per_ip'] = ($v <= 0) ? 0 : min(10, $v);
     }
     if (array_key_exists('hourly_save_limit', $patch)) {
         $v = (int)$patch['hourly_save_limit'];

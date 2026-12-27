@@ -1179,10 +1179,13 @@ if ($endpoint === 'crypt') {
             vc_relay_text(429, 'rate_limited', ['Retry-After' => (string)min(60, max(10, $rlHr['retry_after']))]);
         }
     }
-    $ipSlotLock = vc_guard_acquire_ip_slot($clientIp, (int)$guardCfg['max_active_per_ip']);
-    if ($ipSlotLock === null) {
-        vc_guard_record_event($clientIp, $verHdr, $authMode, true, 'ip_busy');
-        vc_relay_text(429, 'busy', ['Retry-After' => '8']);
+    $maxIp = (int)($guardCfg['max_active_per_ip'] ?? 0);
+    if ($maxIp > 0) {
+        $ipSlotLock = vc_guard_acquire_ip_slot($clientIp, $maxIp);
+        if ($ipSlotLock === null) {
+            vc_guard_record_event($clientIp, $verHdr, $authMode, true, 'ip_busy');
+            vc_relay_text(429, 'busy', ['Retry-After' => '8']);
+        }
     }
 
     // Primary: route to Vice Custom PS5 worker when online.
