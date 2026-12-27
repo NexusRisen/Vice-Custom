@@ -18206,10 +18206,12 @@
     raulCall: 'Chapter 4, Raul’s Plan: after Heavy Lifting or Photo/Shoot the story list says “Raul will call Lucia”, and the call never comes. Calling Raul goes to voicemail and the Meet Raul marker for Making Gainz never appears.',
     mosesList: 'Moses’ seven-car list can stay stuck open with a phantom map marker if one of the cars was permanently lost or destroyed after all seven jobs finished.',
     mosesLostCar: 'One of the seven vehicles Moses asked for was lost (for example seized and destroyed). The job stays failed, the car never respawns, and Moses’ list stays frozen.',
+    vciaTakedown: 'Chapter 4, VCIA Takedown: hitting Restart Mission late in the heist leaves heist characters marked dead in PersChars DeathInfos so Nate never spawns when you retry.',
     wymanCars: 'Wyman’s five built scrapyard cars disappear once sold or registered. This restores sold or registered cars back to his scrapyard so you can drive or pick them up again.'
   };
   const SF_STATE = {stuck: 'This save is stuck here and ready to fix.',
                     armed: 'Not stuck: the story step is waiting to fire normally. Play as Lucia for a few minutes.',
+                    clear: 'Already clean — none of the heist characters are stuck in DeathInfos.',
                     done: 'Already clean — nothing needs fixing in this save.',
                     open: 'Not stuck: Moses’ jobs are still open in this save.',
                     running: 'Still in progress in this save.',
@@ -18220,12 +18222,14 @@
     raulCall: 'Moves story-flow step 0x377F9929 from finished back to active (activation count 1). Nothing else changes.',
     mosesList: 'Closes Moses’ ambient list objective (0x1ED7DE6F: Flags 0, State 0, removed from active list). All completed/failed jobs and sales stay untouched.',
     mosesLostCar: 'Reopens the lost Moses job across three sections: ScriptAmbientObjective (Flags 0, State 2, back on active list), Discovery (StateFlags 192 → 64 + both discovery lists), and removes its ScriptGameCompletion record. Tested on PS5 with Yosemite 1500; the other six use the same edits.',
+    vciaTakedown: 'Removes only the stuck VCIA Takedown characters (Nate, Raina, Karim, Francisco Delgado, Kordell Grant) from PersChars DeathInfos (0x56E4CF96). Every other DeathInfos record and every other section stays byte-for-byte identical.',
     wymanCars: 'Restores each sold/registered Wyman car objective back to the scrapyard active list (Flags 0, State 2). Note: a car currently registered in a garage must be sold, saved, and reloaded to appear in the yard.'
   };
   const SF_AFTER = {
     raulCall: 'After loading: switch to Lucia and walk around for 2 to 3 minutes. Raul should call and the Meet Raul marker will appear.',
     mosesList: 'After loading: Moses’ stuck list and phantom marker should be cleared.',
     mosesLostCar: 'After loading: go back to where the vehicle first spawned (Bastion Street for the Yosemite 1500) and deliver it to Moses.',
+    vciaTakedown: 'After loading: start VCIA Takedown again — Nate should spawn normally at the start of the mission.',
     wymanCars: 'After loading: visit Wyman’s scrapyard to see your restored cars back in the yard.'
   };
   function storyFixes(s) {
@@ -18240,6 +18244,8 @@
         chips = `<div class="vc-sf-chips" data-no-i18n><span class="vc-sf-chip">${f.jobsOver}/${f.jobs} jobs finished</span>${f.jobsFailed ? `<span class="vc-sf-chip is-warn">${f.jobsFailed} failed</span>` : ''}</div>`;
       } else if (f.key === 'mosesLostCar' && f.objective) {
         chips = `<div class="vc-sf-chips" data-no-i18n><span class="vc-sf-chip is-warn">Lost job · 0x${esc(f.objective)}</span></div>`;
+      } else if (f.key === 'vciaTakedown' && (f.deadChars || []).length) {
+        chips = `<div class="vc-sf-chips" data-no-i18n>${(f.deadChars || []).map(c => `<span class="vc-sf-chip is-warn">${esc(c)}</span>`).join('')}</div>`;
       } else if (f.key === 'wymanCars' && ((f.gone || []).length || (f.inYard || []).length)) {
         chips = `<div class="vc-sf-chips" data-no-i18n>${(f.gone || []).map(c => `<span class="vc-sf-chip is-warn">${esc(c)} · Gone</span>`).join('')}${(f.inYard || []).map(c => `<span class="vc-sf-chip is-ok">${esc(c)} · In yard</span>`).join('')}</div>`;
       }
