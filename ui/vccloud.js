@@ -222,7 +222,7 @@
                     <div class="vcc-row-meta">${esc(fmtDate(b.created_at))} · ${b.slots || 0} slot${b.slots === 1 ? '' : 's'} · ${fmtBytes(b.bytes)} · ${esc(b.title || 'PPSA01547')} · sha:${esc((b.sha256 || '').slice(0, 8))}</div>
                   </div>
                   <div class="vcc-actions">
-                    <button type="button" class="btn small primary" data-vcc="restore" data-id="${esc(b.id)}" ${state.loading ? 'disabled' : ''}>↓ Restore</button>
+                    <button type="button" class="btn small primary" data-vcc="restore" data-id="${esc(b.id)}" data-label="${esc(b.label || b.id)}" ${state.loading ? 'disabled' : ''}>↓ Restore</button>
                     <button type="button" class="btn small" data-vcc="download" data-id="${esc(b.id)}" ${state.loading ? 'disabled' : ''}>Save .zip</button>
                     <button type="button" class="btn small quiet" data-vcc="delete" data-id="${esc(b.id)}" ${state.loading ? 'disabled' : ''}>Delete</button>
                   </div>
@@ -397,7 +397,7 @@
       return;
     }
     if (act === 'restore') {
-      const id = btn.dataset.id;
+      const id = btn.dataset.id, label = btn.dataset.label || '';
       let totp = '';
       if (state.totp_enabled) {
         totp = (prompt('Enter your 6-digit Google Authenticator code to restore this backup:', '') || '').trim();
@@ -405,8 +405,11 @@
       }
       state.loading = true; state.error = ''; state.msg = 'Downloading & verifying backup from Vice Custom Cloud…'; render();
       try {
-        const d = await api('/api/cloud/restore', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id, totp})});
-        state.msg = `Restored ${d.files} files safely to: ${d.restored_dir}`;
+        const d = await api('/api/cloud/restore', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id, label, totp})});
+        state.msg = d.added_to_recent
+          ? `Restored into Recent Saves (${d.added_to_recent} save${d.added_to_recent === 1 ? '' : 's'} — open Recent Saves to edit!) and saved to: ${d.restored_dir}`
+          : `Restored ${d.files} files safely to: ${d.restored_dir}`;
+        window.VCRecentSaves?.refresh?.();
         state.loading = false; render();
       } catch (e) {
         state.error = e.message; state.msg = ''; state.loading = false; render();
