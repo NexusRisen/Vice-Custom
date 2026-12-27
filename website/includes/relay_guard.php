@@ -685,11 +685,47 @@ function vc_guard_admin_snapshot(): array
 
     $workerKeysLocked = function_exists('vc_worker_configured_keys') && count(vc_worker_configured_keys()) > 0;
 
+    // Lightweight Vice Custom Cloud storage telemetry
+    $cloudVaults = 0;
+    $cloudBackups = 0;
+    $cloudBytes = 0;
+    $cloudDir = VC_CACHE_DIR . DIRECTORY_SEPARATOR . 'vc_cloud';
+    if (is_dir($cloudDir)) {
+        $vdirs = @scandir($cloudDir);
+        if (is_array($vdirs)) {
+            foreach ($vdirs as $vd) {
+                if ($vd === '.' || $vd === '..' || !preg_match('/^[a-f0-9]{32}$/', $vd)) {
+                    continue;
+                }
+                $vp = $cloudDir . DIRECTORY_SEPARATOR . $vd;
+                if (!is_dir($vp)) {
+                    continue;
+                }
+                $zips = @glob($vp . DIRECTORY_SEPARATOR . '*.zip');
+                if (is_array($zips) && count($zips) > 0) {
+                    $cloudVaults++;
+                    foreach ($zips as $zp) {
+                        if (str_starts_with(basename($zp), '.tmp_')) {
+                            continue;
+                        }
+                        $cloudBackups++;
+                        $cloudBytes += (int)@filesize($zp);
+                    }
+                }
+            }
+        }
+    }
+
     return [
         'cfg'                => $cfg,
         'totals'             => $stats['totals'] ?? ['ticket' => 0, 'legacy' => 0, 'blocked' => 0],
         'clients'            => $clientsList,
         'recent_blocked'     => array_slice(is_array($stats['recent_blocked'] ?? null) ? $stats['recent_blocked'] : [], 0, 25),
         'worker_keys_locked' => $workerKeysLocked,
+        'cloud'              => [
+            'vaults'  => $cloudVaults,
+            'backups' => $cloudBackups,
+            'bytes'   => $cloudBytes,
+        ],
     ];
 }

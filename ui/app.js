@@ -2826,6 +2826,7 @@
         <div class="find st3-go">
           <button class="btn ${found ? '' : 'primary'}" data-act="discover" ${S.searching ? 'disabled aria-busy="true"' : ''}>${ic(S.searching ? 'spinner' : 'search')}${S.searching ? 'Searching…' : 'Find my PS5'}</button>
           <button class="btn vc-btn-transfer" type="button" data-act="vc-transfer-standalone" data-no-i18n title="Replace or re-region a PS5 save image right from the start screen">⇄ Replace / Re-Region Save</button>
+          <button class="btn" type="button" data-act="vc-cloud-open" data-no-i18n title="Back up or restore encrypted PS5 saves with Vice Custom Cloud (no account needed)">☁️ Vice Custom Cloud</button>
         </div>
         ${S.searching ? st3Time('This takes a few seconds.') : ''}
         ${vcStreamerQuickBar()}
@@ -23438,6 +23439,10 @@
     }
     if (a === 'vc-transfer-standalone') {
       window.VCSaveTransfer?.openStandalone();
+      return;
+    }
+    if (a === 'vc-cloud-open') {
+      window.VCCloud?.open();
       return;
     }
     if (a === 'enc-read-sfo') {

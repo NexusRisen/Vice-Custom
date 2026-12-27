@@ -6565,6 +6565,26 @@ class H(BaseHTTPRequestHandler):
                 return self._send(404, {'error': 'bad_slot'})
             return self._send(200, raw=files[0].read_bytes(), ctype='application/octet-stream',
                               headers={'Content-Disposition': content_disposition(files[0].name)})
+        if path == '/api/cloud/status':
+            import vccloud
+            backups_map = offline_backups()
+            local_list = []
+            for key in sorted(backups_map, key=lambda k: (k.split('/')[1], k), reverse=True):
+                folder = backups_map[key]
+                slot_cnt = len(backup_saves(folder))
+                local_list.append({'id': key, 'label': f'PS5 Download ({key})', 'slots': slot_cnt})
+            vault_key = vccloud.get_vault_key(DATA)
+            try:
+                res = vccloud.list_backups(DATA, version=VERSION)
+                return self._send(200, {
+                    'ok': True, 'vault_key': vault_key, 'local': local_list,
+                    'backups': res.get('backups', []), 'total_bytes': res.get('total_bytes', 0),
+                })
+            except vccloud.CloudError as e:
+                return self._send(200, {
+                    'ok': False, 'vault_key': vault_key, 'local': local_list,
+                    'backups': [], 'total_bytes': 0, 'cloud_error': str(e),
+                })
         if path == '/api/offline-backups':
             backups = offline_backups()
             query = parse_qs(url.query)
@@ -7322,7 +7342,8 @@ class H(BaseHTTPRequestHandler):
                                 '/api/garage/import',
                                 '/api/hex/search', '/api/hex/patch',
                                 '/api/transfer/inspect', '/api/transfer/apply',
-                                '/api/transfer/read-sfo', '/api/transfer/standalone') and not xbox_multi:
+                                '/api/transfer/read-sfo', '/api/transfer/standalone',
+                                '/api/cloud/vault', '/api/cloud/upload', '/api/cloud/restore', '/api/cloud/delete') and not xbox_multi:
                     raise Fail('selection_changed')
                 if (xbox_multi or path in ('/api/patch', '/api/restore')) and body.get('selectionId') != STATE['selectionId']:
                     raise Fail('selection_changed')
@@ -7609,6 +7630,40 @@ class H(BaseHTTPRequestHandler):
                     stage('ready_to_upload', slotFile=None, slotIndex=None, slotCount=None)
                 jid = start_job('patch', _job_hex_repack)
                 return self._send(200, {'ok': True, 'changed': changed, 'backup': str(bak_path), 'warnings': check['warnings'], 'job': jid})
+            if path == '/api/cloud/vault':
+                import vccloud
+                try:
+                    k = vccloud.set_vault_key(DATA, body.get('vault_key', ''))
+                    return self._send(200, {'ok': True, 'vault_key': k})
+                except vccloud.CloudError as e:
+                    return self._send(e.status or 400, {'error': e.code, 'message': str(e)})
+            if path == '/api/cloud/upload':
+                import vccloud
+                session = _resolve_offline_session(str(body.get('backup') or ''))
+                if session is None:
+                    return self._send(404, {'error': 'bad_slot', 'message': 'Local PS5 backup folder not found.'})
+                try:
+                    res = vccloud.upload_folder(
+                        DATA, session, label=str(body.get('label') or body.get('backup') or ''),
+                        version=VERSION,
+                    )
+                    return self._send(200, res)
+                except vccloud.CloudError as e:
+                    return self._send(e.status or 502, {'error': e.code, 'message': str(e)})
+            if path == '/api/cloud/restore':
+                import vccloud
+                try:
+                    res = vccloud.restore_backup(DATA, body.get('id', ''), DATA / 'cloud-restores', version=VERSION)
+                    return self._send(200, res)
+                except vccloud.CloudError as e:
+                    return self._send(e.status or 502, {'error': e.code, 'message': str(e)})
+            if path == '/api/cloud/delete':
+                import vccloud
+                try:
+                    res = vccloud.delete_backup(DATA, body.get('id', ''), version=VERSION)
+                    return self._send(200, res)
+                except vccloud.CloudError as e:
+                    return self._send(e.status or 502, {'error': e.code, 'message': str(e)})
             if path == '/api/transfer/read-sfo':
                 import savetransfer
                 try:
