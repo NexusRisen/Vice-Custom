@@ -79,6 +79,85 @@ def _relay_base_url(url):
 
 
 _CLIENT_ID = uuid.uuid4().hex
+_HWID_CACHE = None
+
+
+def hardware_fingerprint():
+    """Stable, privacy-safe 32-hex SHA-256 hardware fingerprint derived from CPU, GPU, and OS machine UUID.
+
+    Raw identifiers never leave the device — only the one-way SHA-256 digest is sent as X-VC-Hwid
+    for Relay Guard hardware-ban enforcement. Pure registry/sysfs reads (no slow shell calls on Windows).
+    """
+    global _HWID_CACHE
+    override = (os.environ.get('VC_HWID_OVERRIDE') or '').strip().lower()
+    if len(override) == 32 and all(c in '0123456789abcdef' for c in override):
+        return override
+    if _HWID_CACHE is not None:
+        return _HWID_CACHE
+    parts = []
+    if os.name == 'nt':
+        try:
+            import winreg
+            def _reg(root, sub, val):
+                try:
+                    with winreg.OpenKey(root, sub) as k:
+                        v, _ = winreg.QueryValueEx(k, val)
+                        return str(v).strip()
+                except OSError:
+                    return ''
+            mg = _reg(winreg.HKEY_LOCAL_MACHINE, r'SOFTWARE\Microsoft\Cryptography', 'MachineGuid')
+            cpu_name = _reg(winreg.HKEY_LOCAL_MACHINE, r'HARDWARE\DESCRIPTION\System\CentralProcessor\0', 'ProcessorNameString')
+            cpu_id = _reg(winreg.HKEY_LOCAL_MACHINE, r'HARDWARE\DESCRIPTION\System\CentralProcessor\0', 'Identifier')
+            gpu_desc = _reg(winreg.HKEY_LOCAL_MACHINE, r'SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\0000', 'DriverDesc')
+            gpu_id = _reg(winreg.HKEY_LOCAL_MACHINE, r'SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\0000', 'MatchingDeviceId')
+            parts.extend([f'mg:{mg}', f'cpu:{cpu_name}|{cpu_id}', f'gpu:{gpu_desc}|{gpu_id}'])
+        except Exception:
+            pass
+    elif sys.platform == 'darwin':
+        try:
+            r = subprocess.run(['ioreg', '-rd1', '-c', 'IOPlatformExpertDevice'], capture_output=True, text=True, timeout=3)
+            m = __import__('re').search(r'"IOPlatformUUID"\s*=\s*"([^"]+)"', r.stdout or '')
+            if m:
+                parts.append('uuid:' + m.group(1).strip())
+        except Exception:
+            pass
+        try:
+            r = subprocess.run(['sysctl', '-n', 'machdep.cpu.brand_string'], capture_output=True, text=True, timeout=3)
+            if r.stdout and r.stdout.strip():
+                parts.append('cpu:' + r.stdout.strip())
+        except Exception:
+            pass
+    else:
+        for p in ('/etc/machine-id', '/var/lib/dbus/machine-id'):
+            try:
+                t = Path(p).read_text('utf-8', 'ignore').strip()
+                if t:
+                    parts.append('mid:' + t)
+                    break
+            except OSError:
+                pass
+        try:
+            for line in Path('/proc/cpuinfo').read_text('utf-8', 'ignore').splitlines():
+                if line.lower().startswith('model name'):
+                    parts.append('cpu:' + line.split(':', 1)[1].strip())
+                    break
+        except OSError:
+            pass
+        try:
+            ven = Path('/sys/class/drm/card0/device/vendor').read_text('utf-8', 'ignore').strip()
+            dev = Path('/sys/class/drm/card0/device/device').read_text('utf-8', 'ignore').strip()
+            if ven or dev:
+                parts.append(f'gpu:{ven}:{dev}')
+        except OSError:
+            pass
+
+    if not any(p.split(':', 1)[-1].strip('|') for p in parts):
+        import platform as _plat
+        parts.append(f'fb:{uuid.getnode():x}|{_plat.processor()}|{_plat.machine()}')
+
+    digest = hashlib.sha256(('vc-hwid-v1|' + '|'.join(parts)).encode('utf-8', 'ignore')).hexdigest()[:32]
+    _HWID_CACHE = digest
+    return digest
 
 
 class _RelaySession:
@@ -115,6 +194,7 @@ class _RelaySession:
 
         import json as _json
         clean_ver = ''.join(c for c in (version or '')[:16] if c.isalnum() or c in '.-')
+        hwid = hardware_fingerprint()
         # Step 1: GET /relay/challenge
         ch_cmd = [
             curl, '-q', '-sS', '-m', '10', '--connect-timeout', str(connect_timeout),
@@ -122,6 +202,7 @@ class _RelaySession:
             '-H', 'X-VC-Client: ' + VC_CLIENT_ID,
             '-H', 'X-VC-Protocol: ' + VC_PROTOCOL,
             '-H', 'X-SG-Ver: ' + clean_ver,
+            '-H', 'X-VC-Hwid: ' + hwid,
             '-o', '-', '-w', r'\n%{http_code}',
             base_url + '/challenge',
         ]
@@ -171,6 +252,7 @@ class _RelaySession:
             'ch_sig': ch_sig,
             'proof': proof,
             'client_id': _CLIENT_ID,
+            'hwid': hwid,
             'ver': clean_ver,
             'nonce': nonce,
         }).encode('utf-8')
@@ -182,6 +264,7 @@ class _RelaySession:
             '-H', 'X-VC-Client: ' + VC_CLIENT_ID,
             '-H', 'X-VC-Protocol: ' + VC_PROTOCOL,
             '-H', 'X-SG-Ver: ' + clean_ver,
+            '-H', 'X-VC-Hwid: ' + hwid,
             '--data-binary', '@-',
             '-o', '-', '-w', r'\n%{http_code}',
             base_url + '/session',
@@ -255,11 +338,13 @@ class RelayWorker:
             nonce = os.urandom(16).hex() if ticket else ''
             auth = sign(sk, body, when, nonce) if ticket else sign(self.token, body, when)
             # the request bytes go to curl on stdin (--data-binary @-), never on the command line
+            hwid = hardware_fingerprint()
             cmd = [self.curl, '-q', '-sS', '-m', str(timeout), '--connect-timeout', str(self.CONNECT_TIMEOUT),
                    '-X', 'POST', '-H', 'Content-Type: application/octet-stream',
                    '-H', 'X-VC-Client: ' + VC_CLIENT_ID, '-H', 'X-VC-Protocol: ' + VC_PROTOCOL,
                    '-H', 'X-SG-Time: %d' % when, '-H', 'X-SG-Auth: ' + auth,
-                   '-H', 'X-SG-Ver: ' + (self.version or '')[:16]]
+                   '-H', 'X-SG-Ver: ' + (self.version or '')[:16],
+                   '-H', 'X-VC-Hwid: ' + hwid]
             if ticket:
                 cmd += ['-H', 'X-VC-Session: ' + ticket, '-H', 'X-VC-Client-Id: ' + cid, '-H', 'X-VC-Nonce: ' + nonce]
             cmd += ['--data-binary', '@-', '-D', '-', '-o', '-', '-w', r'\n%{http_code}', self.url]
@@ -615,9 +700,11 @@ class RelayCrypto:
                 auth = hmac.new(sk, crypt_message(op, name, account, when, digest, nonce), hashlib.sha256).hexdigest()
             else:
                 auth = hmac.new(bytes.fromhex(self.token), crypt_message(op, name, account, when, digest), hashlib.sha256).hexdigest()
+            hwid = hardware_fingerprint()
             conf = ['header = "Content-Type: %s"' % ctype, 'header = "Expect:"',
                     'header = "X-VC-Client: %s"' % VC_CLIENT_ID, 'header = "X-VC-Protocol: %s"' % VC_PROTOCOL,
                     'header = "X-VC-Async: 1"',
+                    'header = "X-VC-Hwid: %s"' % hwid,
                     'header = "X-SG-Op: %s"' % op,
                     'header = "X-SG-Time: %d"' % when, 'header = "X-SG-Auth: %s"' % auth,
                     'header = "X-SG-Ver: %s"' % ''.join(c for c in (self.version or '')[:16] if c.isalnum() or c in '.-')]

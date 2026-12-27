@@ -99,6 +99,7 @@ function vc_guard_default_cfg(): array
         'require_ticket'    => false,
         'max_active_per_ip' => 0, // 0 = unlimited concurrent saves per IP
         'hourly_save_limit' => 0, // 0 = unlimited saves for Vice Custom users
+        'banned_hwids'      => [],
         'banned_ips'        => [],
         'updated_at'        => 0,
     ];
@@ -128,6 +129,16 @@ function vc_guard_load_cfg(): array
     if (isset($dec['hourly_save_limit'])) {
         $v = (int)$dec['hourly_save_limit'];
         $cfg['hourly_save_limit'] = ($v <= 0) ? 0 : min(500, $v);
+    }
+    if (isset($dec['banned_hwids']) && is_array($dec['banned_hwids'])) {
+        $cleanH = [];
+        foreach ($dec['banned_hwids'] as $hw) {
+            $s = strtolower(trim((string)$hw));
+            if (preg_match('/^[0-9a-f]{32}$/', $s)) {
+                $cleanH[$s] = true;
+            }
+        }
+        $cfg['banned_hwids'] = array_keys($cleanH);
     }
     if (isset($dec['banned_ips']) && is_array($dec['banned_ips'])) {
         $clean = [];
@@ -165,6 +176,16 @@ function vc_guard_save_cfg(array $patch): array
         $v = (int)$patch['hourly_save_limit'];
         $cur['hourly_save_limit'] = ($v <= 0) ? 0 : min(500, $v);
     }
+    if (array_key_exists('banned_hwids', $patch) && is_array($patch['banned_hwids'])) {
+        $cleanH = [];
+        foreach ($patch['banned_hwids'] as $hw) {
+            $s = strtolower(trim((string)$hw));
+            if (preg_match('/^[0-9a-f]{32}$/', $s)) {
+                $cleanH[$s] = true;
+            }
+        }
+        $cur['banned_hwids'] = array_keys($cleanH);
+    }
     if (array_key_exists('banned_ips', $patch) && is_array($patch['banned_ips'])) {
         $clean = [];
         foreach ($patch['banned_ips'] as $ip) {
@@ -189,6 +210,22 @@ function vc_guard_save_cfg(array $patch): array
         @fclose($fp);
     }
     return $cur;
+}
+
+function vc_guard_clean_hwid(string $hwid): string
+{
+    $s = strtolower(trim($hwid));
+    return preg_match('/^[0-9a-f]{32}$/', $s) ? $s : '';
+}
+
+function vc_guard_hwid_banned(string $hwid, ?array $cfg = null): bool
+{
+    $h = vc_guard_clean_hwid($hwid);
+    if ($h === '') {
+        return false;
+    }
+    $cfg = $cfg ?? vc_guard_load_cfg();
+    return in_array($h, $cfg['banned_hwids'] ?? [], true);
 }
 
 function vc_guard_ip_banned(string $ip, ?array $cfg = null): bool
@@ -294,8 +331,13 @@ function vc_guard_exchange_session(array $req, array $tokens, array $cfg): array
     $chSig     = strtolower(trim((string)($req['ch_sig'] ?? '')));
     $proof     = strtolower(trim((string)($req['proof'] ?? '')));
     $clientId  = strtolower(trim((string)($req['client_id'] ?? '')));
+    $hwid      = vc_guard_clean_hwid((string)($req['hwid'] ?? ''));
     $ver       = trim((string)($req['ver'] ?? ''));
     $nonce     = strtolower(trim((string)($req['nonce'] ?? '')));
+
+    if ($hwid !== '' && vc_guard_hwid_banned($hwid, $cfg)) {
+        return ['ok' => false, 'status' => 403, 'code' => 'hwid_banned'];
+    }
 
     if (!preg_match('/^[0-9a-f]{32}$/', $challenge)
         || !preg_match('/^[0-9a-f]{64}$/', $chSig)
@@ -342,14 +384,15 @@ function vc_guard_exchange_session(array $req, array $tokens, array $cfg): array
 
     $exp = $now + VC_GUARD_TICKET_TTL;
     $payload = [
-        'v'   => 1,
-        'cid' => $clientId,
-        'ver' => substr(preg_replace('/[^0-9A-Za-z._-]/', '', $ver) ?? '', 0, 16),
-        'ch'  => $challenge,
-        'ti'  => $matchedTokIdx,
-        'iat' => $now,
-        'exp' => $exp,
-        'jti' => bin2hex(random_bytes(8)),
+        'v'    => 1,
+        'cid'  => $clientId,
+        'hwid' => $hwid,
+        'ver'  => substr(preg_replace('/[^0-9A-Za-z._-]/', '', $ver) ?? '', 0, 16),
+        'ch'   => $challenge,
+        'ti'   => $matchedTokIdx,
+        'iat'  => $now,
+        'exp'  => $exp,
+        'jti'  => bin2hex(random_bytes(8)),
     ];
     $b64 = vc_guard_b64u_enc((string)json_encode($payload, JSON_UNESCAPED_SLASHES));
     $sig = hash_hmac('sha256', 'vc-ticket-v1|' . $b64, vc_guard_master_key());
@@ -481,9 +524,9 @@ function vc_guard_release_ip_slot(?array &$lock): void
 }
 
 /**
- * Record lightweight Relay Guard traffic telemetry for the private /admin panel.
+ * Record persistent Relay Guard client telemetry (keyed by HWID when available, else IP) for /admin.
  */
-function vc_guard_record_event(string $ip, string $ver, string $mode, bool $blocked = false, string $reason = ''): void
+function vc_guard_record_event(string $ip, string $ver, string $mode, bool $blocked = false, string $reason = '', string $hwid = ''): void
 {
     if (!is_dir(VC_CACHE_DIR)) {
         @mkdir(VC_CACHE_DIR, 0755, true);
@@ -496,29 +539,49 @@ function vc_guard_record_event(string $ip, string $ver, string $mode, bool $bloc
         $raw = stream_get_contents($fp);
         $data = is_string($raw) && $raw !== '' ? json_decode($raw, true) : null;
         if (!is_array($data)) {
-            $data = ['totals' => ['ticket' => 0, 'legacy' => 0, 'blocked' => 0], 'ips' => [], 'recent_blocked' => []];
+            $data = ['totals' => ['ticket' => 0, 'legacy' => 0, 'blocked' => 0], 'clients' => [], 'ips' => [], 'recent_blocked' => []];
         }
         if (!isset($data['totals']) || !is_array($data['totals'])) {
             $data['totals'] = ['ticket' => 0, 'legacy' => 0, 'blocked' => 0];
         }
-        if (!isset($data['ips']) || !is_array($data['ips'])) {
-            $data['ips'] = [];
+        if (!isset($data['clients']) || !is_array($data['clients'])) {
+            $data['clients'] = [];
+            // Migrate any legacy 'ips' map once
+            if (isset($data['ips']) && is_array($data['ips'])) {
+                foreach ($data['ips'] as $oldIp => $info) {
+                    if (is_array($info)) {
+                        $data['clients']['ip:' . $oldIp] = [
+                            'hwid'    => '',
+                            'ip'      => (string)$oldIp,
+                            'hits'    => (int)($info['hits'] ?? 0),
+                            'blocked' => (int)($info['blocked'] ?? 0),
+                            'ver'     => (string)($info['ver'] ?? ''),
+                            'mode'    => (string)($info['mode'] ?? ''),
+                            'first'   => (int)($info['last'] ?? time()),
+                            'last'    => (int)($info['last'] ?? time()),
+                        ];
+                    }
+                }
+            }
         }
         if (!isset($data['recent_blocked']) || !is_array($data['recent_blocked'])) {
             $data['recent_blocked'] = [];
         }
         $now = time();
         $cleanVer = substr(preg_replace('/[^0-9A-Za-z._-]/', '', $ver) ?? '', 0, 16);
+        $cleanHwid = vc_guard_clean_hwid($hwid);
+
         if ($blocked) {
             $data['totals']['blocked'] = (int)($data['totals']['blocked'] ?? 0) + 1;
             array_unshift($data['recent_blocked'], [
                 'ts'     => $now,
+                'hwid'   => $cleanHwid,
                 'ip'     => $ip,
                 'ver'    => $cleanVer,
                 'reason' => substr(preg_replace('/[^a-z0-9_]/i', '', $reason) ?? '', 0, 32),
             ]);
-            if (count($data['recent_blocked']) > 40) {
-                $data['recent_blocked'] = array_slice($data['recent_blocked'], 0, 40);
+            if (count($data['recent_blocked']) > 50) {
+                $data['recent_blocked'] = array_slice($data['recent_blocked'], 0, 50);
             }
         } elseif ($mode === 'ticket') {
             $data['totals']['ticket'] = (int)($data['totals']['ticket'] ?? 0) + 1;
@@ -526,9 +589,14 @@ function vc_guard_record_event(string $ip, string $ver, string $mode, bool $bloc
             $data['totals']['legacy'] = (int)($data['totals']['legacy'] ?? 0) + 1;
         }
 
-        $rec = isset($data['ips'][$ip]) && is_array($data['ips'][$ip]) ? $data['ips'][$ip] : [
-            'hits' => 0, 'blocked' => 0, 'ver' => '', 'mode' => '', 'last' => 0,
+        $clientKey = $cleanHwid !== '' ? ('hw:' . $cleanHwid) : ('ip:' . $ip);
+        $rec = isset($data['clients'][$clientKey]) && is_array($data['clients'][$clientKey]) ? $data['clients'][$clientKey] : [
+            'hwid' => $cleanHwid, 'ip' => $ip, 'hits' => 0, 'blocked' => 0, 'ver' => '', 'mode' => '', 'first' => $now, 'last' => 0,
         ];
+        if ($cleanHwid !== '') {
+            $rec['hwid'] = $cleanHwid;
+        }
+        $rec['ip'] = $ip;
         if ($blocked) {
             $rec['blocked'] = (int)($rec['blocked'] ?? 0) + 1;
         } else {
@@ -538,20 +606,18 @@ function vc_guard_record_event(string $ip, string $ver, string $mode, bool $bloc
         if ($cleanVer !== '') {
             $rec['ver'] = $cleanVer;
         }
+        if (empty($rec['first'])) {
+            $rec['first'] = $now;
+        }
         $rec['last'] = $now;
-        $data['ips'][$ip] = $rec;
+        $data['clients'][$clientKey] = $rec;
 
-        // Auto-prune idle IPs older than 15 minutes so Active Client IPs never bloats
-        $idleCutoff = $now - 900;
-        foreach ($data['ips'] as $k => $info) {
-            if (!is_array($info) || ((int)($info['last'] ?? 0)) < $idleCutoff) {
-                unset($data['ips'][$k]);
-            }
+        // Keep up to 500 persistent clients (never auto-deletes after 15m)
+        if (count($data['clients']) > 500) {
+            uasort($data['clients'], static fn(array $a, array $b): int => ((int)($b['last'] ?? 0)) <=> ((int)($a['last'] ?? 0)));
+            $data['clients'] = array_slice($data['clients'], 0, 500, true);
         }
-        if (count($data['ips']) > 12) {
-            uasort($data['ips'], static fn(array $a, array $b): int => ((int)($b['last'] ?? 0)) <=> ((int)($a['last'] ?? 0)));
-            $data['ips'] = array_slice($data['ips'], 0, 12, true);
-        }
+        unset($data['ips']);
         $data['updated_at'] = $now;
 
         ftruncate($fp, 0);
@@ -565,7 +631,7 @@ function vc_guard_record_event(string $ip, string $ver, string $mode, bool $bloc
 function vc_guard_admin_snapshot(): array
 {
     $cfg = vc_guard_load_cfg();
-    $stats = ['totals' => ['ticket' => 0, 'legacy' => 0, 'blocked' => 0], 'ips' => [], 'recent_blocked' => []];
+    $stats = ['totals' => ['ticket' => 0, 'legacy' => 0, 'blocked' => 0], 'clients' => [], 'recent_blocked' => []];
     if (is_file(VC_GUARD_STATS_FILE)) {
         $raw = @file_get_contents(VC_GUARD_STATS_FILE);
         $dec = is_string($raw) && $raw !== '' ? json_decode($raw, true) : null;
@@ -573,37 +639,48 @@ function vc_guard_admin_snapshot(): array
             $stats = array_merge($stats, $dec);
         }
     }
-    $now = time();
-    $activeCutoff = $now - 900; // only show IPs active in the last 15 minutes
-    $ipsList = [];
-    foreach (($stats['ips'] ?? []) as $ip => $info) {
+    $source = [];
+    if (!empty($stats['clients']) && is_array($stats['clients'])) {
+        $source = $stats['clients'];
+    } elseif (!empty($stats['ips']) && is_array($stats['ips'])) {
+        foreach ($stats['ips'] as $oldIp => $info) {
+            if (is_array($info)) {
+                $source['ip:' . $oldIp] = ['hwid' => '', 'ip' => (string)$oldIp] + $info;
+            }
+        }
+    }
+    $bannedHwids = $cfg['banned_hwids'] ?? [];
+    $bannedIps = $cfg['banned_ips'] ?? [];
+    $clientsList = [];
+    foreach ($source as $info) {
         if (!is_array($info)) {
             continue;
         }
-        $last = (int)($info['last'] ?? 0);
-        $isBanned = in_array((string)$ip, $cfg['banned_ips'] ?? [], true);
-        if (!$isBanned && $last < $activeCutoff) {
-            continue;
-        }
-        $ipsList[] = [
-            'ip'      => (string)$ip,
+        $hwid = vc_guard_clean_hwid((string)($info['hwid'] ?? ''));
+        $ip = (string)($info['ip'] ?? '');
+        $isBanned = ($hwid !== '' && in_array($hwid, $bannedHwids, true))
+            || ($ip !== '' && in_array($ip, $bannedIps, true));
+        $clientsList[] = [
+            'hwid'    => $hwid,
+            'ip'      => $ip,
             'hits'    => (int)($info['hits'] ?? 0),
             'blocked' => (int)($info['blocked'] ?? 0),
             'ver'     => (string)($info['ver'] ?? ''),
             'mode'    => (string)($info['mode'] ?? ''),
-            'last'    => $last,
+            'first'   => (int)($info['first'] ?? ($info['last'] ?? 0)),
+            'last'    => (int)($info['last'] ?? 0),
             'banned'  => $isBanned,
         ];
     }
-    usort($ipsList, static fn(array $a, array $b): int => ($b['last'] <=> $a['last']));
+    usort($clientsList, static fn(array $a, array $b): int => ($b['last'] <=> $a['last']));
 
     $workerKeysLocked = function_exists('vc_worker_configured_keys') && count(vc_worker_configured_keys()) > 0;
 
     return [
         'cfg'                => $cfg,
         'totals'             => $stats['totals'] ?? ['ticket' => 0, 'legacy' => 0, 'blocked' => 0],
-        'top_ips'            => array_slice($ipsList, 0, 10),
-        'recent_blocked'     => array_slice(is_array($stats['recent_blocked'] ?? null) ? $stats['recent_blocked'] : [], 0, 15),
+        'clients'            => $clientsList,
+        'recent_blocked'     => array_slice(is_array($stats['recent_blocked'] ?? null) ? $stats['recent_blocked'] : [], 0, 25),
         'worker_keys_locked' => $workerKeysLocked,
     ];
 }

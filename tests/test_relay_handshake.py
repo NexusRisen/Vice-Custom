@@ -248,6 +248,10 @@ class RelayHandshakeTests(unittest.TestCase):
             self.assertEqual(len(state.used_nonces), 2)
             self.assertIn('x-vc-session', state.last_headers)
             self.assertIn('x-vc-nonce', state.last_headers)
+            self.assertIn('x-vc-hwid', state.last_headers)
+            hw = state.last_headers['x-vc-hwid']
+            self.assertEqual(len(hw), 32)
+            self.assertEqual(hw, relayworker.hardware_fingerprint())
         finally:
             srv.shutdown()
             srv.server_close()
