@@ -80,9 +80,9 @@ vc_render_head([
     'discord' => $discord,
     'active' => 'guides',
     'path' => '/gta-6-save-editor',
-    'title' => 'GTA VI Save Editor (PS5, Xbox Series & PC) - Free Download | Vice Custom',
-    'description' => 'Complete guide to Vice Custom, the free open-source GTA VI story save editor for Windows, macOS, and Linux (openSUSE, Fedora, Ubuntu, Steam Deck). Edit PS5, Xbox Series X|S, VODKA, VIctory, and Whiplash saves: money, BuckMe, 330+ cars with Jason/Lucia ownership, 1,300+ NPC Swap, 3D Body Sliders, NPC chains, Eye Colour, 28 WAiNK styles, and 100% completion.',
-    'keywords' => 'GTA 6 save editor, GTA VI save editor, Grand Theft Auto 6 save editor, GTA 6 money editor, GTA 6 garage editor, GTA 6 Jason Lucia car owner, GTA 6 eye colour, GTA 6 NPC chains, macOS GTA 6 save editor, Linux GTA 6 save editor, Steam Deck GTA 6 save editor, GTA 6 WAiNK magazine beards hairstyles, GTA VI PS5 save editor, GTA 6 Xbox save editor',
+    'title' => 'GTA VI Save Editor (PS5, Xbox, Hex Studio & Re-Region) - Free Download | Vice Custom',
+    'description' => 'Complete guide to Vice Custom, the best free open-source GTA VI (GTA 6) save editor for Windows, macOS & Linux. Independent PS5 worker relay with 3-tier failover, built-in 60 FPS Pro Hex Studio, 1-click Re-Region & Account Transfer, 13 BuckMe pending senders, 3D Garage, 1,300+ NPC Swap, 35 Body Sliders & VirusTotal verified builds.',
+    'keywords' => 'GTA 6 save editor, GTA VI save editor, best GTA 6 save editor, Save Garage alternative, GTA 6 hex editor, GTA 6 re-region PS5 save, GTA 6 account transfer, GTA 6 money editor, GTA 6 BuckMe pending deposits, GTA 6 garage editor, GTA 6 NPC swap, GTA 6 body sliders, GTA VI PS5 save editor, GTA 6 Xbox save editor',
     'breadcrumbs' => $breadcrumbs,
     'schema' => $schema,
 ]);

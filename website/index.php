@@ -100,19 +100,14 @@ $schema = json_encode([
             ],
             'featureList' => [
                 'GTA VI story save editing for PS5, Xbox Series X|S, VODKA, VIctory, and Whiplash',
-                '3D Garage & Car Studio with Shared / Jason / Lucia vehicle ownership on every garage flow, Bulletproof Vehicles (stackable 5-part armour), Police Spec options, Experimental Rim Sizing (28-40), Stance, Condition, and 25 Car Radio Stations',
-                '1,300+ NPC Swap looks for Lucia and Jason (Mud Park Party, Vicki, Mandy, Valentina, Niko) with Skin Tone, Hair Swap, and Face Complexion controls',
-                '35 PS5-tested Body Sliders with Live 3D Body Preview and automatic worn/render-cache reconciliation',
-                'Curated NPC Chains & Clothes (11 iconic pieces with render-cache drawing data, Experimental) and Eye Colour Changer (Lucia Blue eye kit + revert kits, Experimental)',
+                'Independent ViceSave PS5 Worker Relay Server with 3-tier failover (Vice Custom Server -> GarlicSaves -> Velocity Save Crypto)',
+                'Built-in 60 FPS Pro Hex Studio (ImHex-style virtualized hex & ASCII editor, JSAV region navigator, pinned bookmarks, click-to-copy Data Inspector, live CRC32, Shannon Entropy graph)',
+                '1-Click Re-Region & Account Transfer across PSN accounts and regions (PPSA01547, PPSA38500, PPSA29660) preserving destination Account ID, Title ID & 96-byte keystone on retail and jailbroken PS5s',
+                '3D Garage & Car Studio with Shared / Jason / Lucia vehicle ownership, Bulletproof Vehicles (stackable 5-part armour), AWD/FWD/RWD drive sets, Police Spec, Stance, Condition, and 25 Car Radio Stations',
+                '1,300+ NPC Swap looks for Lucia and Jason, 35 PS5-tested Body Sliders with Live 3D Preview, Physique Freeze (no hunger, tiredness, or fitness loss), Fursuit, NPC Chains & Eye Colour',
                 'Interactive 2D/3D Leonida Teleport Map with 1,764 POIs, 114 named landmarks, Skyfall (+1,000 m), and HALO Jump',
-                'Car Quick Actions (Repair, Full fuel, Clean, 10-slot trunks, Fleet Radio) and Car Trunk Editor for Stash Bags & commodities',
-                'Pocket Consumables with PS5-verified caps (Zombix 5, Adrenaline 3, Cigarettes 40, Manifesticks 10, Flare Gun 6) and 0..max controls',
-                '30 individual Leonida Map Region unlocks plus 44 Shop and Place map discoveries',
-                'Lucia and Jason cash, BuckMe Checking, Family Savings, Safehouse Bed Stash ($20,000 preserving mailbox cash), and Yasmani/Anonymous Pending Deposits',
-                '28 WAiNK Magazine beards, hairstyles, and makeup unlocks plus Community Showcase Share Codes (VO-, VV-, VC-) with owner selection on vehicle import',
-                'Live segmented PS5 transfer pipeline, late transfer-keys detection, offline local SVG QR codes for phone sign-in & LAN viewing, and optional on-disk 3D model caching',
-                '1-click PS5 and Xbox console switcher, Dark Colour Themes, Streamer Mode privacy blur, hardened original backups, and dated Recent Saves',
-                'Native Ed25519-signed builds for Windows, macOS (Apple Silicon & Intel), and Linux / openSUSE / Steam Deck',
+                'Lucia and Jason cash, BuckMe Checking, Family Savings, Safehouse Bed Stash, and 13 BuckMe Pending Deposit Senders (Anonymous, Moses Watkins, Yasmani, Tyrone, Dunk, Brian, Cal, Randy, Pete, Kenton, Billy, Andy, Bret) with reload persistence',
+                'Automatic pre-edit original save backups with 1-click Restore Original, Vice Custom JB direct-LAN payload, offline LAN QR codes, and automated VirusTotal API verification & Ed25519-signed releases',
             ],
             'offers' => [
                 '@type' => 'Offer',
@@ -170,10 +165,26 @@ $schema = json_encode([
                 ],
                 [
                     '@type' => 'Question',
+                    'name' => 'Can Vice Custom re-region or transfer GTA 6 PS5 saves between accounts?',
+                    'acceptedAnswer' => [
+                        '@type' => 'Answer',
+                        'text' => 'Yes. Vice Custom includes a built-in 1-click Re-Region & Account Transfer tool (plus a splash-screen Replace Save wizard) that transfers GTA VI saves across PSN accounts and regions (PPSA01547, PPSA38500, PPSA29660) on both non-jailbroken retail PS5s and jailbroken PS5s while keeping the destination Account ID, Title ID, and 96-byte keystone intact.',
+                    ],
+                ],
+                [
+                    '@type' => 'Question',
+                    'name' => 'Does Vice Custom have a built-in GTA VI hex editor and independent PS5 save server?',
+                    'acceptedAnswer' => [
+                        '@type' => 'Answer',
+                        'text' => 'Yes. Vice Custom includes a built-in 60 FPS Pro Hex Studio (ImHex-style hex/ASCII viewer, JSAV region navigator, Data Inspector, CRC32, Shannon Entropy) and operates an independent ViceSave PS5 worker relay server with 3-tier failover (Vice Custom Server -> GarlicSaves -> Velocity Save Crypto) so you avoid single-queue bottlenecks.',
+                    ],
+                ],
+                [
+                    '@type' => 'Question',
                     'name' => 'Is Vice Custom free and safe to download?',
                     'acceptedAnswer' => [
                         '@type' => 'Answer',
-                        'text' => 'Yes. Vice Custom is free and open source under GNU GPL v3 with no ads, trackers, or keyloggers. Every GitHub release ships with SHA256SUMS.txt and an Ed25519 signature (SHA256SUMS.txt.sig) verified by the built-in updater before installation.',
+                        'text' => 'Yes. Vice Custom is free and open source under GNU GPL v3 with no ads, trackers, or keyloggers. Every GitHub release ships with SHA256SUMS.txt, an Ed25519 signature (SHA256SUMS.txt.sig) verified by the built-in updater, and live VirusTotal API scan reports on vicecustom.net.',
                     ],
                 ],
             ],
@@ -186,9 +197,9 @@ vc_render_head([
     'discord' => $discord,
     'active' => 'home',
     'path' => '/',
-    'title' => 'Vice Custom v' . $version . ' - Free GTA VI Save Editor (Windows, macOS, Linux, PS5 & Xbox)',
-    'description' => 'Download Vice Custom v' . $version . ' for Windows, macOS (Apple Silicon & Intel), and Linux (openSUSE, Fedora, Ubuntu, Steam Deck). Free GTA VI story save editor for PS5, Xbox Series X|S, VODKA, VIctory, and Whiplash with 3D Garage Studio, Jason/Lucia car ownership, 1,300+ NPC Swap, 3D Body Sliders, NPC chains, Eye Colour, and 1,764 Teleport POIs.',
-    'keywords' => 'GTA 6 save editor, GTA VI save editor, GTA 6 save editor PS5, GTA 6 save editor Xbox, GTA 6 NPC swap, GTA 6 body sliders, GTA 6 eye colour, GTA 6 Jason Lucia garage owner, GTA 6 save editor Mac, macOS GTA 6 save editor, Linux GTA 6 save editor, Steam Deck GTA 6 save editor, Vice Custom',
+    'title' => 'Vice Custom - Best Free GTA VI Save Editor (PS5, Xbox, Hex Studio & Re-Region)',
+    'description' => 'Download Vice Custom v' . $version . ' for Windows, macOS & Linux. The #1 free, open-source GTA VI (GTA 6) save editor for PS5, Xbox Series X|S, VODKA, VIctory & Whiplash — featuring an independent PS5 worker server with 3-tier failover, built-in 60 FPS Pro Hex Studio, 1-click Re-Region & Account Transfer, 3D Garage Studio, 1,300+ NPC Swaps, 35 Body Sliders, 13 BuckMe senders & VirusTotal Verified Clean builds.',
+    'keywords' => 'GTA 6 save editor, GTA VI save editor, best GTA 6 save editor, Save Garage alternative, GTA 6 save editor PS5, GTA 6 save editor Xbox, GTA 6 re-region PS5 save, GTA 6 hex editor, GTA 6 account transfer save, GTA 6 NPC swap, GTA 6 body sliders, GTA 6 BuckMe pending deposits, Vice Custom',
     'schema' => $schema,
 ]);
 ?>
@@ -1066,12 +1077,16 @@ vc_render_head([
           <p>Yes! Download the <strong>macOS Universal ZIP</strong> (Apple Silicon M1-M4 &amp; Intel, with signed auto-updates) or Apple Silicon <code>.dmg</code>, or the self-contained <strong>Linux x64 / Steam Deck</strong> <code>.tar.gz</code> bundle from <a href="/releases.php">Downloads &amp; Releases</a>. PS5 Wi-Fi transfers and local Xbox/VODKA/VIctory/Whiplash/JSAV editing work across Windows, macOS, and Linux (Xbox Cloud sync requires Windows' Xbox app).</p>
         </details>
         <details>
-          <summary>How does PS5 save decrypting work — Free GarlicSaves vs optional Priority?</summary>
-          <p>Vice Custom uses <strong>your own free GarlicSaves account by default</strong> (one-time OAuth sign-in, with a built-in offline QR code to approve from your phone) and connects directly from your computer to <code>garlicsaves.com</code> — your saves never pass through <code>vicecustom.net</code>. Whenever GarlicSaves' free queue is open, free users are ready to go automatically; if GarlicSaves pauses the free queue or gets busy, you can wait for automatic reopen detection or optionally toggle on your own <strong>$5/mo Priority Donor API key</strong> in 1 click (your Free sign-in stays saved so you can switch right back to Free anytime). Under <strong>Sign in &amp; Save Backend</strong>, you can also configure automatic failback to a <strong>Local Exploited PS5 Worker</strong> (<code>garlic-local-worker.elf</code> on your LAN, ports 9022/9023) or a <strong>Secondary Backup Provider</strong>, tracked live on the segmented transfer pipeline.</p>
+          <summary>How does PS5 save decrypting work — Independent ViceSave Server &amp; 3-Tier Failover?</summary>
+          <p>Vice Custom operates its own independent <strong>ViceSave PS5 Worker Relay Server</strong> powered by community PS5 nodes (<code>vicesave-ps5.elf</code> at <a href="/host">vicecustom.net/host</a>) and automatically fails over across a <strong>3-tier chain: Vice Custom Server &rarr; GarlicSaves &rarr; Velocity Save Crypto</strong>. That means you don't get stuck behind single-server queue bottlenecks — and if you have a jailbroken PS5, <a href="/jb">Vice Custom JB</a> edits directly over your home LAN with zero internet server at all. See our <a href="/why-vice-custom">Why Vice Custom comparison</a> for the full breakdown.</p>
         </details>
         <details>
-          <summary>Is Vice Custom open source and safe to use?</summary>
-          <p>Yes. All the source code is public on GitHub under GPL v3 with no trackers, ads, or keyloggers. Every release includes SHA256SUMS.txt and an Ed25519 signature that the updater verifies automatically, and built-in guards warn you about Chapter 5 wardrobe locks and deleting your only PS5 save before Send Back.</p>
+          <summary>Can Vice Custom re-region or transfer GTA 6 PS5 saves between accounts?</summary>
+          <p>Yes. Vice Custom includes a built-in <strong>1-Click Re-Region &amp; Account Transfer</strong> wizard (plus a splash-screen <strong>Replace / Re-Region Save</strong> tool) that transplants any GTA VI save across PSN accounts and regions (<code>PPSA01547</code>, <code>PPSA38500</code>, <code>PPSA29660</code>) while keeping the destination Account ID, Title ID, and 96-byte <code>keystone</code> intact — working on both non-jailbroken retail PS5s and jailbroken PS5s.</p>
+        </details>
+        <details>
+          <summary>Is Vice Custom open source, VirusTotal verified, and safe to use?</summary>
+          <p>Yes. All source code is public on GitHub under GNU GPL v3 with no trackers, ads, or keyloggers. Every release ships with <code>SHA256SUMS.txt</code>, an Ed25519 signature verified automatically by the updater, live <strong>VirusTotal Verified Clean</strong> scan links, and automatic pre-edit original save backups so you can restore your untouched save in 1 click.</p>
         </details>
       </div>
     </div>

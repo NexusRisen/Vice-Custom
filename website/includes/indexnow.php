@@ -10,10 +10,13 @@ function vc_indexnow_urls(): array
 {
     return [
         VC_BASE_URL . '/',
+        VC_BASE_URL . '/why-vice-custom',
         VC_BASE_URL . '/showcase',
         VC_BASE_URL . '/gta-6-save-editor',
         VC_BASE_URL . '/ps5-gta-6-save-editor',
         VC_BASE_URL . '/xbox-gta-6-save-editor',
+        VC_BASE_URL . '/jb',
+        VC_BASE_URL . '/host',
         VC_BASE_URL . '/releases.php',
         VC_BASE_URL . '/support.php',
     ];

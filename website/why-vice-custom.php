@@ -64,17 +64,17 @@ $rows = [
     [
         'id' => 'safety',
         'tag' => 'Zero-Risk Upgrade',
-        'feature' => 'Save Safety & Migration',
-        'vc_lead' => 'Seamless Migration + Pre-Edit Original Backups',
-        'vc' => 'Auto-migrates existing Save Garage pairings &amp; backups, automatically backs up your original unedited save before edits with 1-click Restore Original, runs save-size block allocation checks (prevents PFS copy errors), and includes hardened undo rollback.',
+        'feature' => 'Save Safety, Re-Region & Transfer',
+        'vc_lead' => '1-Click Re-Region & Account Transfer + Pre-Edit Original Backups',
+        'vc' => 'Built-in <strong>1-Click Re-Region &amp; Account Transfer</strong> (retail PS5, jailbroken PS5, Xbox &amp; PC — preserves destination Account ID, Region <code>PPSA01547</code>/<code>PPSA38500</code>/<code>PPSA29660</code> &amp; 96-byte keystone), splash-page quick replace, auto-migrates Save Garage pairings &amp; backups, automatic pre-edit original save backups with 1-click Restore Original, save-size block allocation checks, and hardened undo rollback.',
         'sg' => 'Standard backups &amp; restore.',
     ],
     [
         'id' => 'extras',
         'tag' => 'Customization',
         'feature' => 'Customization Extras',
-        'vc_lead' => 'Expanded 3D, Physique &amp; Garage Tooling',
-        'vc' => '3D Garage &amp; Body Sliders, Physique Freeze (no hunger, tiredness, or fitness loss), NPC chains &amp; eye color, bulletproof vehicles, Copy to Other Saves gun switches, offline LAN QR codes, on-disk 3D cache, and BuckMe pending deposits.',
+        'vc_lead' => 'Expanded 3D, Physique &amp; BuckMe Tooling',
+        'vc' => '3D Garage &amp; Body Sliders, Physique Freeze (no hunger, tiredness, or fitness loss), <strong>13 BuckMe Pending Deposit Senders</strong> (Anonymous, Moses Watkins, Yasmani, Tyrone, Dunk, Brian, Cal, Randy, Pete, Kenton, Billy, Andy, Bret — persisted on reload), NPC chains &amp; eye color, bulletproof vehicles, Copy to Other Saves gun switches, Chapter 5 mission advance, offline LAN QR codes, and on-disk 3D cache.',
         'sg' => '3D Car/Outfit Studio, NPC swaps, 334 vehicles, 94 plates, fuel level control.',
     ],
     [
@@ -89,11 +89,52 @@ $rows = [
 
 $schema = json_encode([
     '@context' => 'https://schema.org',
-    '@type' => 'WebPage',
-    'name' => 'Why Vice Custom? Vice Custom vs Save Garage',
-    'url' => VC_BASE_URL . '/why-vice-custom',
-    'description' => 'Side-by-side comparison of Vice Custom and upstream Save Garage by NotHGM. Independent PS5 worker relay hosting, built-in ImHex-style hex editor, VirusTotal verification, and seamless backup migration.',
-    'isPartOf' => ['@id' => VC_BASE_URL . '/#website'],
+    '@graph' => [
+        [
+            '@type' => 'WebPage',
+            'name' => 'Why Vice Custom? Vice Custom vs Save Garage (GTA VI Save Editor Comparison)',
+            'url' => VC_BASE_URL . '/why-vice-custom',
+            'description' => 'Side-by-side comparison of Vice Custom and upstream Save Garage by NotHGM. Independent PS5 worker relay hosting, 3-tier failover, built-in 60 FPS Pro Hex Studio, 1-click Re-Region & Account Transfer, VirusTotal verification, and seamless backup migration.',
+            'isPartOf' => ['@id' => VC_BASE_URL . '/#website'],
+        ],
+        [
+            '@type' => 'FAQPage',
+            'mainEntity' => [
+                [
+                    '@type' => 'Question',
+                    'name' => 'How is Vice Custom different from Save Garage?',
+                    'acceptedAnswer' => [
+                        '@type' => 'Answer',
+                        'text' => 'Vice Custom builds on upstream Save Garage by NotHGM and adds an independent community PS5 worker relay server (3-tier failover: Vice Custom Server -> GarlicSaves -> Velocity Save Crypto), a built-in 60 FPS ImHex-style Pro Hex Studio, 1-click Re-Region and Account Transfer for retail and jailbroken PS5s, Vice Custom JB direct-LAN support, 13 BuckMe pending deposit senders with reload persistence, automatic pre-edit original save backups, and live VirusTotal API verification on every release.',
+                    ],
+                ],
+                [
+                    '@type' => 'Question',
+                    'name' => 'Will I lose my Save Garage backups or PS5 pairings if I switch to Vice Custom?',
+                    'acceptedAnswer' => [
+                        '@type' => 'Answer',
+                        'text' => 'No. On first launch, Vice Custom automatically detects and migrates your existing Save Garage console pairings and save backups without overwriting them, and archives an untouched original copy of every save before any edit.',
+                    ],
+                ],
+                [
+                    '@type' => 'Question',
+                    'name' => 'Can Vice Custom re-region or transfer GTA 6 PS5 saves between PSN accounts?',
+                    'acceptedAnswer' => [
+                        '@type' => 'Answer',
+                        'text' => 'Yes. Vice Custom includes a built-in 1-click Re-Region & Account Transfer wizard (and a splash-screen Replace Save tool) that transplants any GTA VI JSAV save across PSN accounts and regions (PPSA01547, PPSA38500, PPSA29660) while preserving the destination Account ID, Title ID, and 96-byte keystone — working on both non-jailbroken retail PS5s and jailbroken PS5s.',
+                    ],
+                ],
+                [
+                    '@type' => 'Question',
+                    'name' => 'Does Vice Custom work when GarlicSaves queues are full?',
+                    'acceptedAnswer' => [
+                        '@type' => 'Answer',
+                        'text' => 'Yes. Vice Custom operates its own independent ViceSave PS5 worker relay server powered by community PS5 nodes and automatically fails over across a 3-tier chain: Vice Custom Server -> GarlicSaves -> Velocity Save Crypto.',
+                    ],
+                ],
+            ],
+        ],
+    ],
 ], JSON_UNESCAPED_SLASHES);
 
 vc_render_head([
@@ -101,9 +142,9 @@ vc_render_head([
     'discord' => $discord,
     'active' => 'compare',
     'path' => '/why-vice-custom',
-    'title' => 'Why Vice Custom? (vs Save Garage by NotHGM) - GTA VI Save Editor',
-    'description' => 'See how Vice Custom builds on upstream Save Garage by NotHGM with an independent PS5 worker relay server, built-in ImHex-style hex editor, VirusTotal verification, JB direct-LAN payload, and seamless backup migration.',
-    'keywords' => 'Why Vice Custom, Vice Custom vs Save Garage, Save Garage comparison, GTA VI save editor comparison, PS5 save relay, built-in hex editor GTA 6',
+    'title' => 'Why Vice Custom? Best GTA VI Save Editor vs Save Garage | Vice Custom',
+    'description' => 'Compare Vice Custom vs Save Garage by NotHGM. Independent PS5 worker server with 3-tier failover, built-in 60 FPS Pro Hex Studio, 1-click Re-Region & Account Transfer, 13 BuckMe senders, VirusTotal verification, and automatic Save Garage backup migration.',
+    'keywords' => 'Why Vice Custom, Vice Custom vs Save Garage, Save Garage alternative, best GTA 6 save editor, GTA VI save editor comparison, GarlicSaves alternative, GTA 6 re-region PS5 save, GTA 6 hex editor, GTA VI account transfer save',
     'schema' => $schema,
     'breadcrumbs' => [
         ['name' => 'Home', 'url' => '/'],
@@ -318,6 +359,32 @@ vc_render_head([
             <li>100% open source under GNU GPL v3</li>
             <li>Zero ads, trackers, or account paywalls</li>
           </ul>
+        </div>
+      </div>
+
+      <!-- Comparison FAQ (matches FAQPage JSON-LD) -->
+      <div style="max-width:920px;margin:48px auto 0;">
+        <div class="vc-sec-head center vc-reveal">
+          <div class="vc-kicker">Switching Questions</div>
+          <h2>Vice Custom vs Save Garage FAQ</h2>
+        </div>
+        <div class="vc-faq vc-reveal">
+          <details open>
+            <summary>How is Vice Custom different from Save Garage?</summary>
+            <p>Vice Custom builds on upstream Save Garage by NotHGM and adds an independent community PS5 worker relay server (3-tier failover: <strong>Vice Custom Server &rarr; GarlicSaves &rarr; Velocity Save Crypto</strong>), a built-in 60 FPS ImHex-style <strong>Pro Hex Studio</strong>, <strong>1-Click Re-Region &amp; Account Transfer</strong> for both retail and jailbroken PS5s, <strong>Vice Custom JB</strong> direct-LAN support, <strong>13 BuckMe pending deposit senders</strong> with reload persistence, automatic pre-edit original save backups, and live <strong>VirusTotal API verification</strong> on every release.</p>
+          </details>
+          <details>
+            <summary>Will I lose my Save Garage backups or PS5 pairings if I switch to Vice Custom?</summary>
+            <p>No. On first launch, Vice Custom automatically detects and migrates your existing Save Garage console pairings and save backups without overwriting them, and archives an untouched original copy of every save before any edit.</p>
+          </details>
+          <details>
+            <summary>Can Vice Custom re-region or transfer GTA 6 PS5 saves between PSN accounts?</summary>
+            <p>Yes. Vice Custom includes a built-in <strong>1-Click Re-Region &amp; Account Transfer</strong> wizard (and a splash-screen Replace Save tool) that transplants any GTA VI <code>JSAV</code> save across PSN accounts and regions (<code>PPSA01547</code>, <code>PPSA38500</code>, <code>PPSA29660</code>) while preserving the destination Account ID, Title ID, and 96-byte keystone — working on both non-jailbroken retail PS5s and jailbroken PS5s.</p>
+          </details>
+          <details>
+            <summary>Does Vice Custom work when GarlicSaves queues are full?</summary>
+            <p>Yes. Vice Custom operates its own independent <strong>ViceSave PS5 worker relay server</strong> powered by community PS5 nodes and automatically fails over across a 3-tier chain: <strong>Vice Custom Server &rarr; GarlicSaves &rarr; Velocity Save Crypto</strong>.</p>
+          </details>
         </div>
       </div>
     </div>
