@@ -391,7 +391,7 @@ if ($method === 'POST') {
                 'min_version'       => (string)($_POST['min_version'] ?? ''),
                 'require_ticket'    => ((string)($_POST['require_ticket'] ?? '0')) === '1',
                 'max_active_per_ip' => (int)($_POST['max_active_per_ip'] ?? 2),
-                'hourly_save_limit' => (int)($_POST['hourly_save_limit'] ?? 25),
+                'hourly_save_limit' => (int)($_POST['hourly_save_limit'] ?? 0),
             ]);
             echo json_encode(['ok' => true, 'guard' => vc_guard_admin_snapshot()], JSON_UNESCAPED_SLASHES);
             exit;
@@ -1392,8 +1392,8 @@ $loginQueuedCount = !$authed ? vc_worker_count_active_jobs('ps5') : 0;
               <input type="number" id="g-max-ip" class="fleet-search" style="width:100%" min="1" max="10" value="2">
             </label>
             <label style="display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--muted)">
-              <span>Hourly Save Limit / IP</span>
-              <input type="number" id="g-hr-lim" class="fleet-search" style="width:100%" min="2" max="500" value="25">
+              <span>Hourly Save Limit / IP (0 = Unlimited)</span>
+              <input type="number" id="g-hr-lim" class="fleet-search" style="width:100%" min="0" max="500" value="0">
             </label>
             <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text);padding:8px 10px;border:1px solid var(--border);border-radius:10px;cursor:pointer">
               <input type="checkbox" id="g-req-ticket">
@@ -1872,7 +1872,7 @@ $loginQueuedCount = !$authed ? vc_worker_count_active_jobs('ps5') : 0;
         guardFormInit = true;
         const mv = document.getElementById('g-min-ver'); if (mv) mv.value = cfg.min_version || '';
         const mx = document.getElementById('g-max-ip'); if (mx) mx.value = String(cfg.max_active_per_ip || 2);
-        const hr = document.getElementById('g-hr-lim'); if (hr) hr.value = String(cfg.hourly_save_limit || 25);
+        const hr = document.getElementById('g-hr-lim'); if (hr) hr.value = String(cfg.hourly_save_limit ?? 0);
         const rt = document.getElementById('g-req-ticket'); if (rt) rt.checked = !!cfg.require_ticket;
       }
       const sig = JSON.stringify([t, banned.length, cfg.min_version, cfg.require_ticket, (g.top_ips||[]).length, (g.recent_blocked||[])[0]?.ts || 0]);
@@ -1937,7 +1937,7 @@ $loginQueuedCount = !$authed ? vc_worker_count_active_jobs('ps5') : 0;
         action: 'guard_save',
         min_version: document.getElementById('g-min-ver')?.value || '',
         max_active_per_ip: document.getElementById('g-max-ip')?.value || '2',
-        hourly_save_limit: document.getElementById('g-hr-lim')?.value || '25',
+        hourly_save_limit: document.getElementById('g-hr-lim')?.value || '0',
         require_ticket: document.getElementById('g-req-ticket')?.checked ? '1' : '0',
       });
     });

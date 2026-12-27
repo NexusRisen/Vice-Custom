@@ -1171,10 +1171,13 @@ if ($endpoint === 'crypt') {
         vc_guard_record_event($clientIp, $verHdr, $authMode, true, 'rate_limited');
         vc_relay_text(429, 'rate_limited', ['Retry-After' => (string)min(60, max(5, $rl['retry_after']))]);
     }
-    $rlHr = vc_relay_rate_limit('crypt_hr', (int)$guardCfg['hourly_save_limit'], 3600);
-    if (!$rlHr['ok']) {
-        vc_guard_record_event($clientIp, $verHdr, $authMode, true, 'hourly_limit');
-        vc_relay_text(429, 'rate_limited', ['Retry-After' => (string)min(60, max(10, $rlHr['retry_after']))]);
+    $hrLim = (int)($guardCfg['hourly_save_limit'] ?? 0);
+    if ($hrLim > 0) {
+        $rlHr = vc_relay_rate_limit('crypt_hr', $hrLim, 3600);
+        if (!$rlHr['ok']) {
+            vc_guard_record_event($clientIp, $verHdr, $authMode, true, 'hourly_limit');
+            vc_relay_text(429, 'rate_limited', ['Retry-After' => (string)min(60, max(10, $rlHr['retry_after']))]);
+        }
     }
     $ipSlotLock = vc_guard_acquire_ip_slot($clientIp, (int)$guardCfg['max_active_per_ip']);
     if ($ipSlotLock === null) {
