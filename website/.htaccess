@@ -76,7 +76,7 @@ Options -Indexes
     RewriteRule ^api/vc-worker/(.+)$ api/vc_worker.php?route=$1 [L,QSA,NC,E=noabort:1,E=noconntimeout:1]
 
     # Vice Custom Cloud Encrypted Save Backups API (/api/cloud/*)
-    RewriteRule ^api/cloud/(list|upload|download|delete|totp)/?$ api/cloud.php?route=$1 [L,QSA,NC,E=noabort:1,E=noconntimeout:1]
+    RewriteRule ^api/cloud/(list|upload|download|delete|totp|recover)/?$ api/cloud.php?route=$1 [L,QSA,NC,E=noabort:1,E=noconntimeout:1]
 
     # Block direct browsing of internal PHP libraries & cache
     RewriteRule ^(includes|cache)/ - [F,L]

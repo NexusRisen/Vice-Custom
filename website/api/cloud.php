@@ -279,6 +279,36 @@ function vc_cloud_write_totp(string $vaultDir, array $state): void
     @file_put_contents($p, json_encode($state, JSON_UNESCAPED_SLASHES), LOCK_EX);
 }
 
+function vc_cloud_encrypt_key(string $plain): string
+{
+    if (!function_exists('openssl_encrypt')) {
+        return '';
+    }
+    $iv = random_bytes(12);
+    $tag = '';
+    $ct = openssl_encrypt($plain, 'aes-256-gcm', vc_guard_master_key(), OPENSSL_RAW_DATA, $iv, $tag);
+    if (!is_string($ct) || $ct === '') {
+        return '';
+    }
+    return base64_encode($iv . $tag . $ct);
+}
+
+function vc_cloud_decrypt_key(string $blob): string
+{
+    if ($blob === '' || !function_exists('openssl_decrypt')) {
+        return '';
+    }
+    $raw = base64_decode($blob, true);
+    if (!is_string($raw) || strlen($raw) <= 28) {
+        return '';
+    }
+    $iv  = substr($raw, 0, 12);
+    $tag = substr($raw, 12, 16);
+    $ct  = substr($raw, 28);
+    $pt  = openssl_decrypt($ct, 'aes-256-gcm', vc_guard_master_key(), OPENSSL_RAW_DATA, $iv, $tag);
+    return is_string($pt) ? $pt : '';
+}
+
 function vc_cloud_require_totp_if_enabled(string $vaultDir, string $code): void
 {
     $t = vc_cloud_read_totp($vaultDir);
@@ -298,13 +328,13 @@ function vc_cloud_require_totp_if_enabled(string $vaultDir, string $code): void
 $route = strtolower(trim((string)($_GET['route'] ?? '')));
 if ($route === '') {
     $uriPath = (string)parse_url((string)($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH);
-    if (preg_match('#/api/cloud/(list|upload|download|delete|totp)/?$#i', $uriPath, $m)) {
+    if (preg_match('#/api/cloud/(list|upload|download|delete|totp|recover)/?$#i', $uriPath, $m)) {
         $route = strtolower($m[1]);
     }
 }
 $method = strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET'));
 
-if (!in_array($route, ['list', 'upload', 'download', 'delete', 'totp'], true)) {
+if (!in_array($route, ['list', 'upload', 'download', 'delete', 'totp', 'recover'], true)) {
     vc_cloud_text(404, 'not_found');
 }
 
@@ -348,7 +378,7 @@ if ($when === '' || !ctype_digit($when) || abs(time() - (int)$when) > VC_CLOUD_T
 
 $cleanVault = vc_cloud_clean_vault_key($vaultKey);
 $vaultId = vc_cloud_vault_id($cleanVault);
-if ($vaultId === '') {
+if ($route !== 'recover' && $vaultId === '') {
     vc_cloud_text(400, 'bad_vault_key');
 }
 
@@ -382,6 +412,80 @@ function vc_cloud_check_sig(string $auth, string $msg, array $sessionKeys, strin
         vc_cloud_text(403, 'forbidden');
     }
     vc_guard_record_event($ip, $ver, 'ticket', false, '', $hwid);
+}
+
+// ---- 6. POST /api/cloud/recover (recover a lost Vault Key using Google Authenticator 6-digit code)
+if ($route === 'recover') {
+    if ($method !== 'POST') {
+        vc_cloud_text(405, 'method_not_allowed');
+    }
+    $raw = (string)file_get_contents('php://input', false, null, 0, 1024);
+    $body = json_decode($raw, true);
+    $code = is_array($body) ? (preg_replace('/\D/', '', (string)($body['code'] ?? '')) ?? '') : '';
+    $hint = is_array($body) ? strtoupper(preg_replace('/[^A-Za-z0-9-]/', '', (string)($body['hint'] ?? '')) ?? '') : '';
+    if (strlen($code) !== 6) {
+        vc_cloud_text(400, 'bad_totp');
+    }
+    $sigMsg = "vc-cloud-v1\nrecover\n{$code}\n{$when}\n{$cleanNonce}";
+    vc_cloud_check_sig($auth, $sigMsg, $tv['session_keys'], $clientIp, $verHdr, $effHwid);
+
+    // Strict brute-force rate limit: max 5 recovery tries per 10 minutes per HWID/IP
+    $rlDir = VC_CACHE_DIR . DIRECTORY_SEPARATOR . 'relay_rl';
+    if (!is_dir($rlDir)) {
+        @mkdir($rlDir, 0755, true);
+    }
+    $rlKey = $effHwid !== '' ? ('hw:' . $effHwid) : ('ip:' . $clientIp);
+    $rlFile = $rlDir . DIRECTORY_SEPARATOR . hash('sha256', 'cloud_recover|' . $rlKey) . '.json';
+    $fp = @fopen($rlFile, 'c+');
+    if ($fp && @flock($fp, LOCK_EX)) {
+        $now = time();
+        $hits = json_decode((string)stream_get_contents($fp), true);
+        $hits = is_array($hits) ? array_values(array_filter($hits, static fn($x): bool => ((int)$x) > ($now - 600))) : [];
+        if (count($hits) >= 5) {
+            @flock($fp, LOCK_UN);
+            @fclose($fp);
+            vc_cloud_text(429, 'rate_limited');
+        }
+        $hits[] = $now;
+        ftruncate($fp, 0);
+        rewind($fp);
+        fwrite($fp, json_encode($hits));
+        @flock($fp, LOCK_UN);
+        @fclose($fp);
+    }
+
+    $matches = [];
+    if (is_dir(VC_CLOUD_DIR)) {
+        $vdirs = @scandir(VC_CLOUD_DIR);
+        if (is_array($vdirs)) {
+            foreach ($vdirs as $vd) {
+                if (!preg_match('/^[a-f0-9]{32}$/', $vd)) {
+                    continue;
+                }
+                $tp = VC_CLOUD_DIR . DIRECTORY_SEPARATOR . $vd . DIRECTORY_SEPARATOR . 'totp.json';
+                if (!is_file($tp)) {
+                    continue;
+                }
+                $dec = json_decode((string)@file_get_contents($tp), true);
+                if (!is_array($dec) || empty($dec['enabled']) || empty($dec['secret']) || empty($dec['enc_key'])) {
+                    continue;
+                }
+                if (vc_cloud_totp_verify((string)$dec['secret'], $code)) {
+                    $vk = vc_cloud_decrypt_key((string)$dec['enc_key']);
+                    if ($vk !== '' && ($hint === '' || str_contains($vk, $hint))) {
+                        $matches[] = $vk;
+                    }
+                }
+            }
+        }
+    }
+    if (count($matches) === 0) {
+        vc_cloud_text(404, 'no_matching_vault');
+    }
+    if (count($matches) > 1) {
+        vc_cloud_text(409, 'multiple_matches');
+    }
+    vc_cloud_json(200, ['ok' => true, 'vault_key' => $matches[0]]);
 }
 
 $vaultDir = vc_cloud_vault_dir($vaultId);
@@ -573,7 +677,8 @@ if ($route === 'totp') {
     if ($act === 'setup') {
         $secret = vc_cloud_b32_encode(random_bytes(20));
         vc_cloud_write_totp($vaultDir, ['enabled' => false, 'pending_secret' => $secret, 'secret' => $cur['secret']]);
-        $label = rawurlencode('Vice Custom Cloud:' . substr($cleanVault, 0, 12));
+        // Include the full Vault Key in the Authenticator label so it's also saved right inside their Authenticator app!
+        $label = rawurlencode('Vice Custom Cloud:' . $cleanVault);
         $uri = "otpauth://totp/{$label}?secret={$secret}&issuer=" . rawurlencode('Vice Custom Cloud') . '&digits=6&period=30';
         vc_cloud_json(200, ['ok' => true, 'secret' => $secret, 'otpauth_uri' => $uri]);
     }
@@ -588,7 +693,12 @@ if ($route === 'totp') {
         if (!vc_cloud_totp_verify($pending, $code)) {
             vc_cloud_text(403, 'bad_totp');
         }
-        vc_cloud_write_totp($vaultDir, ['enabled' => true, 'secret' => $pending, 'enabled_at' => time()]);
+        vc_cloud_write_totp($vaultDir, [
+            'enabled'    => true,
+            'secret'     => $pending,
+            'enc_key'    => vc_cloud_encrypt_key($cleanVault),
+            'enabled_at' => time(),
+        ]);
         vc_cloud_json(200, ['ok' => true, 'totp_enabled' => true]);
     }
     // disable

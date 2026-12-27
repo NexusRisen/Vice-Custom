@@ -7367,7 +7367,7 @@ class H(BaseHTTPRequestHandler):
                                 '/api/hex/search', '/api/hex/patch',
                                 '/api/transfer/inspect', '/api/transfer/apply',
                                 '/api/transfer/read-sfo', '/api/transfer/standalone',
-                                '/api/cloud/vault', '/api/cloud/upload', '/api/cloud/upload-raw', '/api/cloud/restore', '/api/cloud/delete', '/api/cloud/totp') and not xbox_multi:
+                                '/api/cloud/vault', '/api/cloud/upload', '/api/cloud/upload-raw', '/api/cloud/restore', '/api/cloud/delete', '/api/cloud/totp', '/api/cloud/recover') and not xbox_multi:
                     raise Fail('selection_changed')
                 if (xbox_multi or path in ('/api/patch', '/api/restore')) and body.get('selectionId') != STATE['selectionId']:
                     raise Fail('selection_changed')
@@ -7578,6 +7578,13 @@ class H(BaseHTTPRequestHandler):
                 import vccloud
                 try:
                     res = vccloud.totp_action(DATA, body.get('action', ''), code=body.get('code', ''), version=VERSION)
+                    return self._send(200, res)
+                except vccloud.CloudError as e:
+                    return self._send(e.status or 502, {'error': e.code, 'message': str(e)})
+            if path == '/api/cloud/recover':
+                import vccloud
+                try:
+                    res = vccloud.recover_vault_key(DATA, body.get('code', ''), hint=body.get('hint', ''), version=VERSION)
                     return self._send(200, res)
                 except vccloud.CloudError as e:
                     return self._send(e.status or 502, {'error': e.code, 'message': str(e)})
