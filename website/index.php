@@ -100,6 +100,7 @@ $schema = json_encode([
             ],
             'featureList' => [
                 'GTA VI story save editing for PS5, Xbox Series X|S, VODKA, VIctory, and Whiplash',
+                'Vice Custom Cloud: unlimited free encrypted save backups on vicecustom.net with Personal Vault Key, Ed25519-signed sessions, optional Google Authenticator (2FA), and 6-digit lost Vault Key recovery — no account required',
                 'Independent ViceSave PS5 Worker Relay Server with 3-tier failover (Vice Custom Server -> GarlicSaves -> Velocity Save Crypto)',
                 'Built-in 60 FPS Pro Hex Studio (ImHex-style virtualized hex & ASCII editor, JSAV region navigator, pinned bookmarks, click-to-copy Data Inspector, live CRC32, Shannon Entropy graph)',
                 '1-Click Re-Region & Account Transfer across PSN accounts and regions (PPSA01547, PPSA38500, PPSA29660) preserving destination Account ID, Title ID & 96-byte keystone on retail and jailbroken PS5s',
@@ -181,6 +182,14 @@ $schema = json_encode([
                 ],
                 [
                     '@type' => 'Question',
+                    'name' => 'Does Vice Custom include free cloud save backups?',
+                    'acceptedAnswer' => [
+                        '@type' => 'Answer',
+                        'text' => 'Yes. Vice Custom Cloud provides unlimited free encrypted save backups on vicecustom.net for PS5, Xbox, and PC saves with zero account or signup required. Your private vault is protected by a Personal Vault Key (VC-XXXX-XXXX-XXXX-XXXX) and Ed25519-signed sessions, with optional Google Authenticator (2FA) to lock restores and deletes and automatically recover your Vault Key if you ever lose it.',
+                    ],
+                ],
+                [
+                    '@type' => 'Question',
                     'name' => 'Is Vice Custom free and safe to download?',
                     'acceptedAnswer' => [
                         '@type' => 'Answer',
@@ -198,8 +207,8 @@ vc_render_head([
     'active' => 'home',
     'path' => '/',
     'title' => 'Vice Custom - Best Free GTA VI Save Editor (PS5, Xbox, Hex Studio & Re-Region)',
-    'description' => 'Download Vice Custom v' . $version . ' for Windows, macOS & Linux. The #1 free, open-source GTA VI (GTA 6) save editor for PS5, Xbox Series X|S, VODKA, VIctory & Whiplash — featuring an independent PS5 worker server with 3-tier failover, built-in 60 FPS Pro Hex Studio, 1-click Re-Region & Account Transfer, 3D Garage Studio, 1,300+ NPC Swaps, 35 Body Sliders, 13 BuckMe senders & VirusTotal Verified Clean builds.',
-    'keywords' => 'GTA 6 save editor, GTA VI save editor, best GTA 6 save editor, Save Garage alternative, GTA 6 save editor PS5, GTA 6 save editor Xbox, GTA 6 re-region PS5 save, GTA 6 hex editor, GTA 6 account transfer save, GTA 6 NPC swap, GTA 6 body sliders, GTA 6 BuckMe pending deposits, Vice Custom',
+    'description' => 'Download Vice Custom v' . $version . ' for Windows, macOS & Linux. The #1 free, open-source GTA VI (GTA 6) save editor for PS5, Xbox Series X|S, VODKA, VIctory & Whiplash — featuring unlimited Vice Custom Cloud encrypted save backups with Google Authenticator 2FA, an independent PS5 worker server with 3-tier failover, built-in 60 FPS Pro Hex Studio, 1-click Re-Region & Account Transfer, 3D Garage Studio, 1,300+ NPC Swaps, 35 Body Sliders & VirusTotal Verified Clean builds.',
+    'keywords' => 'GTA 6 save editor, GTA VI save editor, Vice Custom Cloud, GTA 6 cloud save backup, best GTA 6 save editor, Save Garage alternative, GTA 6 save editor PS5, GTA 6 save editor Xbox, GTA 6 re-region PS5 save, GTA 6 hex editor, GTA 6 account transfer save, GTA 6 NPC swap, GTA 6 body sliders, Vice Custom',
     'schema' => $schema,
 ]);
 ?>
@@ -226,7 +235,7 @@ vc_render_head([
           </h1>
 
           <p class="vc-hero-lead">
-            The flagship free, open-source <strong>GTA VI story save editor</strong> for <strong>PS5, Xbox Series X|S, VODKA, VIctory, and Whiplash</strong>. Featuring a <strong>3D Garage Studio</strong>, <strong>1,300+ NPC Swaps &amp; 3D Body Sliders</strong>, <strong>1,764 Teleport POIs</strong>, <strong>Built-in Hex Editor</strong>, and <strong>Bulletproof Vehicles</strong> — natively on Windows, macOS, and Linux.
+            The flagship free, open-source <strong>GTA VI story save editor</strong> for <strong>PS5, Xbox Series X|S, VODKA, VIctory, and Whiplash</strong>. Featuring <strong>Unlimited Vice Custom Cloud Backups</strong> (with Google Authenticator 2FA), a <strong>3D Garage Studio</strong>, <strong>1,300+ NPC Swaps &amp; 3D Body Sliders</strong>, <strong>1,764 Teleport POIs</strong>, <strong>Built-in Hex Editor</strong>, and <strong>Bulletproof Vehicles</strong> — natively on Windows, macOS, and Linux.
           </p>
 
           <div class="vc-os-dl-bar" role="group" aria-label="Download Vice Custom for Windows, macOS, or Linux">
@@ -327,8 +336,8 @@ vc_render_head([
 
           <div class="vc-float-badge">
             <div>
-              <strong>Jason &amp; Lucia car ownership, 1,300+ NPC Swaps, 3D Body Sliders &amp; 1-click PS5 / Xbox switcher.</strong>
-              <small>NPC Chains &amp; Eye Colour, Bulletproof Vehicles, offline LAN QR codes, on-disk 3D cache &amp; signed auto-updates</small>
+              <strong>Vice Custom Cloud (Unlimited Vault + 2FA), 3D Garage Studio, 1,300+ NPC Swaps &amp; 1-click PS5 / Xbox switcher.</strong>
+              <small>Google Authenticator Vault Key recovery, Bulletproof Vehicles, offline LAN QR codes, on-disk 3D cache &amp; signed auto-updates</small>
             </div>
             <a class="vc-btn vc-btn-sm vc-btn-lagoon" href="#releases">What's new</a>
           </div>
@@ -430,8 +439,8 @@ vc_render_head([
         <div class="vc-step-card vc-reveal">
           <div class="vc-step-num">3</div>
           <div>
-            <h3>Send it straight back</h3>
-            <p>Vice Custom guards your originals with automatic backups, hardened undo rollback, dated Recent Saves, and a live segmented transfer pipeline back to PS5 or Xbox.</p>
+            <h3>Send it back &amp; back up to Cloud</h3>
+            <p>Vice Custom guards your saves with automatic pre-edit backups, dated Recent Saves, and <strong>Vice Custom Cloud</strong> — unlimited encrypted cloud backups with optional Google Authenticator 2FA — plus a live transfer pipeline back to PS5 or Xbox.</p>
           </div>
         </div>
       </div>
@@ -554,11 +563,11 @@ vc_render_head([
         </button>
         <button class="vc-tab-btn" type="button" data-showcase-tab
           data-img="/assets/screens/recent-saves.png?v=1167"
-          data-badge="Recent Saves &amp; Save Safety"
-          data-title="Dated Recent Saves, hardened undo &amp; delete-only-save protection"
-          data-desc="Stop editing mid-session and come back later without losing track of files. Every saved copy and console transfer archives into a dated folder, Send Back guards against deleting your only copy, and Send the originals, keep my edits verifies backup copies before touching anything."
-          data-bullets="Keeps exact game filenames (SARCxxxx / memory.dat) inside dated folders &amp; Downloads/Vice Custom Saves|Hardened &quot;Send the originals, keep my edits&quot; aborts undo if backup copy fails|Bold &quot;Don't delete your only copy&quot; reminder on PS5 Send Back &amp; Chapter 5 wardrobe warning|Reopen any archived save in 1 click with Edit again, filtered by Editor, PS5, or Xbox">
-          Recent Saves
+          data-badge="Vice Custom Cloud &amp; Recent Saves"
+          data-title="Unlimited encrypted Cloud Vault, Google Authenticator 2FA &amp; dated Recent Saves"
+          data-desc="Back up unlimited PS5, Xbox, and PC saves to your private Vice Custom Cloud vault with zero account needed — secured by your Personal Vault Key and optional Google Authenticator (2FA) with automatic 6-digit lost Vault Key recovery. Plus automatic pre-edit backups and dated Recent Saves on your PC."
+          data-bullets="Unlimited free encrypted cloud save backups on vicecustom.net — no email, login, or account required|Personal Vault Key (VC-XXXX-XXXX-XXXX-XXXX) with 1-click .txt backup/import and Ed25519-signed sessions|Optional Google Authenticator (2FA) locks restores &amp; deletes and recovers your Vault Key automatically if lost|1-click Send to Cloud from Recent Saves, instant Restore back into Recent Saves, plus separated Pre-edit Backups &amp; Edited tabs">
+          Cloud &amp; Recent Saves
         </button>
         <button class="vc-tab-btn" type="button" data-showcase-tab
           data-img="/assets/screens/streamer-mode.png?v=1167"
@@ -613,8 +622,8 @@ vc_render_head([
               <p style="font-size:0.87rem;">Handles PS5 Wi-Fi decrypt/re-encrypt, Xbox Series Cloud sync, VODKA, VIctory ZIPs, and Whiplash saves in their native format so your console loads every edit cleanly.</p>
             </div>
             <div class="vc-card" style="padding:18px;">
-              <h3 style="font-size:1.02rem;">100% private, LAN QR &amp; 3D cache</h3>
-              <p style="font-size:0.87rem;">Your originals, drafts, dated Recent Saves, and optional on-disk 3D model cache stay on your own Windows, Mac, or Linux machine — and you can open the editor on a phone/tablet via offline local QR code.</p>
+              <h3 style="font-size:1.02rem;">Unlimited Vice Custom Cloud Vault</h3>
+              <p style="font-size:0.87rem;">Keep local pre-edit backups on your PC — or send unlimited saves to <strong>Vice Custom Cloud</strong> (zero account needed, Personal Vault Key + Google Authenticator 2FA &amp; lost key recovery) to restore on any PC anytime.</p>
             </div>
           </div>
         </div>
@@ -1083,6 +1092,10 @@ vc_render_head([
         <details>
           <summary>Can Vice Custom re-region or transfer GTA 6 PS5 saves between accounts?</summary>
           <p>Yes. Vice Custom includes a built-in <strong>1-Click Re-Region &amp; Account Transfer</strong> wizard (plus a splash-screen <strong>Replace / Re-Region Save</strong> tool) that transplants any GTA VI save across PSN accounts and regions (<code>PPSA01547</code>, <code>PPSA38500</code>, <code>PPSA29660</code>) while keeping the destination Account ID, Title ID, and 96-byte <code>keystone</code> intact — working on both non-jailbroken retail PS5s and jailbroken PS5s.</p>
+        </details>
+        <details>
+          <summary>What is Vice Custom Cloud and how do I back up my GTA 6 saves?</summary>
+          <p><strong>Vice Custom Cloud</strong> is a built-in, free, unlimited encrypted save backup vault hosted on <code>vicecustom.net</code> — with <strong>no account or signup required</strong>. Click <strong>Vice Custom Cloud</strong> in the top bar (or <strong>Send to Cloud</strong> on any Recent Save) to store PS5, Xbox, or PC saves under your Personal Vault Key (<code>VC-XXXX-XXXX-XXXX-XXXX</code>). Enable optional <strong>Google Authenticator (2FA)</strong> to protect restores &amp; deletes and automatically recover your Vault Key with a 6-digit code if you ever lose it.</p>
         </details>
         <details>
           <summary>Is Vice Custom open source, VirusTotal verified, and safe to use?</summary>
