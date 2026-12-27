@@ -82,7 +82,7 @@ elif os.name == 'nt':
     GT_DIR = Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
 else:
     GT_DIR = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'garlic-transfer'
-VERSION = '2.0.27'
+VERSION = '2.0.28'
 PORT = int(os.environ.get('SAVEGARAGE_PORT', '7283'))          # 7283 spells SAVE on a phone keypad
 # The UI listens on this computer only unless SAVEGARAGE_HOST says otherwise. SAVEGARAGE_ALLOW lists the client
 # networks that may use the UI and API (default: this computer). The Host and Origin checks below also accept
@@ -7481,6 +7481,106 @@ class H(BaseHTTPRequestHandler):
             if path == '/api/signout':                 # forget the GarlicSaves sign-in on this computer
                 sign_out()
                 return self._send(200, garlic_state())
+            if path == '/api/cloud/vault':
+                import vccloud
+                try:
+                    k = vccloud.set_vault_key(DATA, body.get('vault_key', ''))
+                    return self._send(200, {'ok': True, 'vault_key': k})
+                except vccloud.CloudError as e:
+                    return self._send(e.status or 400, {'error': e.code, 'message': str(e)})
+            if path == '/api/cloud/upload-raw':
+                import base64
+                import vccloud
+                b64 = str(body.get('data_b64') or '')
+                fname = str(body.get('filename') or 'save.bin')
+                lbl = str(body.get('label') or fname)
+                if not b64:
+                    return self._send(400, {'error': 'empty_file', 'message': 'No file data provided.'})
+                try:
+                    raw = base64.b64decode(b64)
+                except Exception:
+                    return self._send(400, {'error': 'bad_file', 'message': 'Invalid file encoding.'})
+                if len(raw) > 128 * 1024 * 1024:
+                    return self._send(413, {'error': 'too_large', 'message': 'File exceeds 128 MB limit.'})
+                with tempfile.TemporaryDirectory() as td:
+                    fp = Path(td) / (re.sub(r'[^A-Za-z0-9._-]', '_', fname)[:64] or 'save.bin')
+                    fp.write_bytes(raw)
+                    try:
+                        if raw[:2] == b'PK':
+                            res = vccloud._upload_zip(DATA, fp, 1, label=lbl, version=VERSION)
+                        else:
+                            res = vccloud.upload_file(DATA, fp, inner_name=fp.name, label=lbl, version=VERSION)
+                        return self._send(200, res)
+                    except vccloud.CloudError as e:
+                        return self._send(e.status or 502, {'error': e.code, 'message': str(e)})
+            if path == '/api/cloud/upload':
+                import vccloud
+                recent_id = str(body.get('recent_id') or '').strip()
+                if recent_id:
+                    meta, fp = recentsaves.get_entry(DATA, recent_id)
+                    if meta is None or fp is None:
+                        return self._send(404, {'error': 'bad_slot', 'message': 'Recent save entry not found.'})
+                    mission = meta.get('mission') or ''
+                    default_lbl = f"{meta.get('slotLabel') or meta.get('innerName') or 'Save'}" + (f" ({mission})" if mission else '')
+                    try:
+                        res = vccloud.upload_file(
+                            DATA, fp, inner_name=meta.get('innerName') or fp.name,
+                            label=str(body.get('label') or default_lbl),
+                            version=VERSION,
+                        )
+                        return self._send(200, res)
+                    except vccloud.CloudError as e:
+                        return self._send(e.status or 502, {'error': e.code, 'message': str(e)})
+                session = _resolve_offline_session(str(body.get('backup') or ''))
+                if session is None:
+                    return self._send(404, {'error': 'bad_slot', 'message': 'Local PS5 backup folder not found.'})
+                try:
+                    res = vccloud.upload_folder(
+                        DATA, session, label=str(body.get('label') or body.get('backup') or ''),
+                        version=VERSION,
+                    )
+                    return self._send(200, res)
+                except vccloud.CloudError as e:
+                    return self._send(e.status or 502, {'error': e.code, 'message': str(e)})
+            if path == '/api/cloud/restore':
+                import vccloud
+                try:
+                    res = vccloud.restore_backup(DATA, body.get('id', ''), DATA / 'cloud-restores', version=VERSION, totp_code=body.get('totp', ''))
+                    added = 0
+                    rest_dir = Path(res.get('restored_dir', ''))
+                    if rest_dir.is_dir():
+                        lbl = str(body.get('label') or 'Restored from Vice Custom Cloud')
+                        for p in sorted(rest_dir.rglob('*')):
+                            if p.is_file() and recentsaves.INNER_RE.fullmatch(p.name):
+                                try:
+                                    recentsaves.record(
+                                        DATA, p.read_bytes(), p.name,
+                                        action='saved_copy',
+                                        platform='xbox' if p.name == 'memory.dat' else 'ps5',
+                                        mission=lbl,
+                                        mirror_downloads=True,
+                                    )
+                                    added += 1
+                                except Exception:
+                                    pass
+                    res['added_to_recent'] = added
+                    return self._send(200, res)
+                except vccloud.CloudError as e:
+                    return self._send(e.status or 502, {'error': e.code, 'message': str(e)})
+            if path == '/api/cloud/delete':
+                import vccloud
+                try:
+                    res = vccloud.delete_backup(DATA, body.get('id', ''), version=VERSION, totp_code=body.get('totp', ''))
+                    return self._send(200, res)
+                except vccloud.CloudError as e:
+                    return self._send(e.status or 502, {'error': e.code, 'message': str(e)})
+            if path == '/api/cloud/totp':
+                import vccloud
+                try:
+                    res = vccloud.totp_action(DATA, body.get('action', ''), code=body.get('code', ''), version=VERSION)
+                    return self._send(200, res)
+                except vccloud.CloudError as e:
+                    return self._send(e.status or 502, {'error': e.code, 'message': str(e)})
             if not STATE.get('localEdit') and not STATE['console']:
                 raise Fail('no_console')
             if path == '/api/pair/forget':
@@ -7654,106 +7754,6 @@ class H(BaseHTTPRequestHandler):
                     stage('ready_to_upload', slotFile=None, slotIndex=None, slotCount=None)
                 jid = start_job('patch', _job_hex_repack)
                 return self._send(200, {'ok': True, 'changed': changed, 'backup': str(bak_path), 'warnings': check['warnings'], 'job': jid})
-            if path == '/api/cloud/vault':
-                import vccloud
-                try:
-                    k = vccloud.set_vault_key(DATA, body.get('vault_key', ''))
-                    return self._send(200, {'ok': True, 'vault_key': k})
-                except vccloud.CloudError as e:
-                    return self._send(e.status or 400, {'error': e.code, 'message': str(e)})
-            if path == '/api/cloud/upload-raw':
-                import base64
-                import vccloud
-                b64 = str(body.get('data_b64') or '')
-                fname = str(body.get('filename') or 'save.bin')
-                lbl = str(body.get('label') or fname)
-                if not b64:
-                    return self._send(400, {'error': 'empty_file', 'message': 'No file data provided.'})
-                try:
-                    raw = base64.b64decode(b64)
-                except Exception:
-                    return self._send(400, {'error': 'bad_file', 'message': 'Invalid file encoding.'})
-                if len(raw) > 128 * 1024 * 1024:
-                    return self._send(413, {'error': 'too_large', 'message': 'File exceeds 128 MB limit.'})
-                with tempfile.TemporaryDirectory() as td:
-                    fp = Path(td) / (re.sub(r'[^A-Za-z0-9._-]', '_', fname)[:64] or 'save.bin')
-                    fp.write_bytes(raw)
-                    try:
-                        if raw[:2] == b'PK':
-                            res = vccloud._upload_zip(DATA, fp, 1, label=lbl, version=VERSION)
-                        else:
-                            res = vccloud.upload_file(DATA, fp, inner_name=fp.name, label=lbl, version=VERSION)
-                        return self._send(200, res)
-                    except vccloud.CloudError as e:
-                        return self._send(e.status or 502, {'error': e.code, 'message': str(e)})
-            if path == '/api/cloud/upload':
-                import vccloud
-                recent_id = str(body.get('recent_id') or '').strip()
-                if recent_id:
-                    meta, fp = recentsaves.get_entry(DATA, recent_id)
-                    if meta is None or fp is None:
-                        return self._send(404, {'error': 'bad_slot', 'message': 'Recent save entry not found.'})
-                    mission = meta.get('mission') or ''
-                    default_lbl = f"{meta.get('slotLabel') or meta.get('innerName') or 'Save'}" + (f" ({mission})" if mission else '')
-                    try:
-                        res = vccloud.upload_file(
-                            DATA, fp, inner_name=meta.get('innerName') or fp.name,
-                            label=str(body.get('label') or default_lbl),
-                            version=VERSION,
-                        )
-                        return self._send(200, res)
-                    except vccloud.CloudError as e:
-                        return self._send(e.status or 502, {'error': e.code, 'message': str(e)})
-                session = _resolve_offline_session(str(body.get('backup') or ''))
-                if session is None:
-                    return self._send(404, {'error': 'bad_slot', 'message': 'Local PS5 backup folder not found.'})
-                try:
-                    res = vccloud.upload_folder(
-                        DATA, session, label=str(body.get('label') or body.get('backup') or ''),
-                        version=VERSION,
-                    )
-                    return self._send(200, res)
-                except vccloud.CloudError as e:
-                    return self._send(e.status or 502, {'error': e.code, 'message': str(e)})
-            if path == '/api/cloud/restore':
-                import vccloud
-                try:
-                    res = vccloud.restore_backup(DATA, body.get('id', ''), DATA / 'cloud-restores', version=VERSION, totp_code=body.get('totp', ''))
-                    added = 0
-                    rest_dir = Path(res.get('restored_dir', ''))
-                    if rest_dir.is_dir():
-                        lbl = str(body.get('label') or 'Restored from Vice Custom Cloud')
-                        for p in sorted(rest_dir.rglob('*')):
-                            if p.is_file() and recentsaves.INNER_RE.fullmatch(p.name):
-                                try:
-                                    recentsaves.record(
-                                        DATA, p.read_bytes(), p.name,
-                                        action='saved_copy',
-                                        platform='xbox' if p.name == 'memory.dat' else 'ps5',
-                                        mission=lbl,
-                                        mirror_downloads=True,
-                                    )
-                                    added += 1
-                                except Exception:
-                                    pass
-                    res['added_to_recent'] = added
-                    return self._send(200, res)
-                except vccloud.CloudError as e:
-                    return self._send(e.status or 502, {'error': e.code, 'message': str(e)})
-            if path == '/api/cloud/delete':
-                import vccloud
-                try:
-                    res = vccloud.delete_backup(DATA, body.get('id', ''), version=VERSION, totp_code=body.get('totp', ''))
-                    return self._send(200, res)
-                except vccloud.CloudError as e:
-                    return self._send(e.status or 502, {'error': e.code, 'message': str(e)})
-            if path == '/api/cloud/totp':
-                import vccloud
-                try:
-                    res = vccloud.totp_action(DATA, body.get('action', ''), code=body.get('code', ''), version=VERSION)
-                    return self._send(200, res)
-                except vccloud.CloudError as e:
-                    return self._send(e.status or 502, {'error': e.code, 'message': str(e)})
             if path == '/api/transfer/read-sfo':
                 import savetransfer
                 try:
