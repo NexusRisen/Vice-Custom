@@ -371,13 +371,15 @@
     if (act === 'set-key') {
       const k = prompt('Paste your Vice Custom Cloud Vault Key (e.g. VC-XXXX-XXXX-XXXX-XXXX):', state.vault_key || '');
       if (!k || !k.trim()) return;
-      state.loading = true; state.error = ''; state.msg = ''; render();
+      state.loading = true; state.error = ''; state.msg = 'Switching Vault Key…'; render();
       try {
         await api('/api/cloud/vault', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({vault_key: k.trim()})});
-        state.msg = 'Switched Vault Key! Loading your cloud backups…';
         await refresh(true);
+        state.tab = 'cloud';
+        state.msg = `Switched Vault Key! Loaded ${state.backups.length} cloud backup${state.backups.length === 1 ? '' : 's'}.`;
+        render();
       } catch (e) {
-        state.error = e.message; state.loading = false; render();
+        state.error = e.message; state.msg = ''; state.loading = false; render();
       }
       return;
     }
