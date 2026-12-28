@@ -3041,7 +3041,7 @@ def _apply_sirens(b, req):
 # own item. On a PS5 a Bison 1800 changed this way made traffic yield to its siren. Neon Tide's PS5 test of its "police
 # build" (the same spec) says such a car takes no fuel at a gas station and no mods in a mod shop.
 POLICE_SPEC = gvar.POLICE_SPEC
-POLICE_SPEC_PS5 = frozenset({J('bison1800')})          # tested on a PS5 (#155); every other model only with experimental
+POLICE_SPEC_PS5 = frozenset({J('bison1800'), J('tempesta')})  # confirmed working on PS5 (#155 Bison 1800) & Xbox (Valiant Tempesta)
 
 
 def _with_spec(d, spec):

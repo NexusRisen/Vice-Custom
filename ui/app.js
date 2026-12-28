@@ -11346,7 +11346,7 @@
   // the picks: cars to add (add), properties to give (give), plate and upgrade edits on parked cars by record id
   const GA_UP_LABELS = {turbo: 'Turbo', transmission: 'Transmission', nitrous: 'Nitrous'};
   const GA_UP_DETAIL = {turbo: 'Forced induction for stronger acceleration', transmission: 'Upgraded gearbox for quicker shifts', nitrous: 'Nitrous oxide boost system'};
-  const gaDraft = file => { const d = draftOf(file), g = d.garage || (d.garage = {add: {}, give: {}, plates: {}, upgrades: {}, remove: {}, replace: {}, untag: {}, untrack: {}, trunks: {}, stance: {}, fuel: {}, condition: {}, radios: {}, fleet: {}, bulletproof: {}, policeKit: {}, moves: [], specs: {}, drives: {}, exp: false, seq: 0}); g.drives ||= {}; g.plates ||= {}; g.upgrades ||= {}; g.remove ||= {}; g.replace ||= {}; g.untag ||= {}; g.untrack ||= {}; g.trunks ||= {}; g.stance ||= {}; g.fuel ||= {}; g.condition ||= {}; g.radios ||= {}; g.fleet ||= {}; g.bulletproof ||= {}; g.policeKit ||= {}; g.mods ||= {}; g.swaps ||= {}; g.sirens ||= {}; g.owners ||= {}; g.shared ||= {}; g.moves ||= []; return g; };
+  const gaDraft = file => { const d = draftOf(file), g = d.garage || (d.garage = {add: {}, give: {}, plates: {}, upgrades: {}, remove: {}, replace: {}, untag: {}, untrack: {}, trunks: {}, stance: {}, fuel: {}, condition: {}, radios: {}, fleet: {}, bulletproof: {}, policeKit: {}, moves: [], specs: {}, drives: {}, exp: false, seq: 0}); g.specs ||= {}; g.drives ||= {}; g.plates ||= {}; g.upgrades ||= {}; g.remove ||= {}; g.replace ||= {}; g.untag ||= {}; g.untrack ||= {}; g.trunks ||= {}; g.stance ||= {}; g.fuel ||= {}; g.condition ||= {}; g.radios ||= {}; g.fleet ||= {}; g.bulletproof ||= {}; g.policeKit ||= {}; g.mods ||= {}; g.swaps ||= {}; g.sirens ||= {}; g.owners ||= {}; g.shared ||= {}; g.moves ||= []; return g; };
   const gaPoliceKitOk = x => {
     if (!x || typeof x !== 'object' || Array.isArray(x)) return null;
     const o = {};
@@ -13927,8 +13927,8 @@
   // the police spec (garage.py POLICE SPEC; GitHub #155, ALT-F4-sudo): the car's record on its model's police spec, the
   // row keeping the model's own item. Tested on a PS5 on a Bison 1800 (traffic yielded to its siren); any other model
   // only with Experimental on. Neon Tide's PS5 test of the same spec: no fuel at a gas station, no mods in a mod shop
-  const GA_PSPEC_NOTE = 'The game treats it as a police vehicle: on a PS5 traffic made way for a Bison 1800 on its police spec when its siren was on. A police vehicle takes no fuel at a gas station and a mod shop won’t work on it, so switch it back before you customise it.';
-  const GA_PSPEC_TESTED = 'Tested on a PS5 on a Bison 1800 (ALT-F4-sudo).';
+  const GA_PSPEC_NOTE = 'The game treats it as a police vehicle: traffic yields when your siren is on (confirmed on Bison 1800 on PS5 and Valiant Tempesta on Xbox). A police vehicle takes no fuel at a gas station and a mod shop won’t work on it, so switch it back before you customise or refuel it.';
+  const GA_PSPEC_TESTED = 'Confirmed working: Bison 1800 (PS5, ALT-F4-sudo) & Valiant Tempesta (Xbox, JJTrick).';
   const GA_SPEC_WHY = {
     not_parked: 'Vice Custom switches the police spec on a car parked in one of your garage spots. Park it in a garage and save in the game, then you can switch it here.',
     no_record: 'This car has no car record in the save yet. Take it out, park it in one of your garages and save in the game, then you can switch it here.',
@@ -16927,6 +16927,7 @@
           if (el.value && !pk.active) { patch.enable = true; patch.markers = true; }
         } else if (d.geSel === 'pol-spec') {
           patch.policeSpec = !!el.checked;
+          if (car.kind === 'car' && car.v?.key) delete gaDraft(s.file).specs[car.v.key];
           if (el.checked && !pk.active) {
             patch.enable = true; patch.markers = true;
             if (!pk.bar) patch.bar = pk.recommended.bar || 'b7ec0dd7';

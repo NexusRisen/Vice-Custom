@@ -29,7 +29,7 @@ GUNS = {
     'apc':          (0x07b616d2, 'turret',   'apc',        'APC Cannon Turret',        'Heavy turret'),
     'rhino':        (0xc94ce5e2, 'turret',   'rhino',      'Rhino Machine Gun',        'Machine gun'),
     'buzzard':      (0xd0675fd2, '9a9019bc', 'buzzard',    'Buzzard Rocket Pods',      'Rocket pods'),
-    'valkyrie':     (0xf41b5611, 'ae14c0c5', 'valkyrie',   'Valkyrie Rocket Pods',     'Rocket pods'),
+    'valkyrie':     (0xf41b5611, 'ae14c0c5', 'valkyrie',   'Valkyrie Minigun',         'Minigun'),
     'valkyrie_f':   (0x42def39b, '9a9019bc', 'valkyrie',   'Valkyrie Nose Gun',        'Nose cannon'),
     'seasparrow':   (0x9cb0e25f, 'ae14c0c5', 'seasparrow', 'Sea Sparrow Machine Gun',  'Machine gun'),
     'seasparrow_r': (0xc2b52987, 'c057654a', 'seasparrow', 'Sea Sparrow Rockets',      'Rocket pods'),
