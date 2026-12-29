@@ -27,6 +27,7 @@ GUNS = {
     'patriot3':     (0x2534d3db, 'turret',   'patriot3',   'Patriot Roof Gun',         'Roof turret'),
     'brigade':      (0x4dabe7f6, 'turret',   'brigade',    'Brigade Roof Turret',      'Roof turret'),
     'apc':          (0x07b616d2, 'turret',   'apc',        'APC Cannon Turret',        'Heavy turret'),
+    'apc_remote':   (0x7d49571e, '9a9019bc', 'apc',        'APC Remote Minigun & Missiles', 'Remote turret'),
     'rhino':        (0xc94ce5e2, 'turret',   'rhino',      'Rhino Machine Gun',        'Machine gun'),
     'buzzard':      (0xd0675fd2, '9a9019bc', 'buzzard',    'Buzzard Rocket Pods',      'Rocket pods'),
     'valkyrie':     (0xf41b5611, 'ae14c0c5', 'valkyrie',   'Valkyrie Minigun',         'Minigun'),
@@ -40,7 +41,7 @@ BLOCKED_CLASSES = frozenset({'Planes', 'Helicopters', 'Boats'})
 
 
 def catalog():
-    """Static list of all 10 mountable vehicle weapons."""
+    """Static list of all 11 mountable vehicle weapons."""
     return [
         {
             'key': k,

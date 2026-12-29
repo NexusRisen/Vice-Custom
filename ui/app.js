@@ -13861,9 +13861,25 @@
         <input type="checkbox" id="ga-up-${k}-${esc(it.id)}" data-ga-up="${k}" data-ga-up-id="${esc(it.id)}" ${isHave || on ? 'checked' : ''} ${isHave || isBlk ? 'disabled' : ''}>
         <span class="ga-mod-tile-top"><span class="ga-mod-name">${esc(it.label)}</span><span class="ga-mod-st">${state}</span></span>
         ${desc ? `<span class="ga-mod-desc">${esc(desc)}</span>` : ''}</label>`;
-    }).join('');
+    });
+    // Engine upgrade quick-toggle (also in Mod Shop; includes military vehicles' Stage 4 engine 0x390a5705)
+    const engSlot = v.modEdit ? (G?.mods?.models?.[v.model] || []).find(sl => sl.slot === 'engine') : null;
+    if (engSlot?.options?.length) {
+      const names = G?.mods?.names || {};
+      const topEng = engSlot.options.find(p => /Stage 4/i.test(names[p] || '')) || engSlot.options[engSlot.options.length - 1];
+      const engLbl = names[topEng] || 'Engine Upgrade';
+      const curEng = v.mods?.slots?.engine?.part || null;
+      const isHave = curEng === topEng, isBlk = !!v.mods?.slots?.engine?.locked;
+      const staged = gaDraft(file).mods?.[v.key]?.engine === topEng;
+      const cls = isHave ? 'is-have' : isBlk ? 'is-blocked' : staged ? 'is-on' : '';
+      const state = isHave ? `${ic('check')}Installed` : isBlk ? 'Locked' : staged ? 'Will add' : 'Add';
+      tiles.push(`<label class="ga-mod-tile ${cls}"${isHave ? ' title="Already on this car"' : ''}>
+        <input type="checkbox" id="ga-eng-${k}" data-ga-eng="${k}" data-ga-eng-part="${esc(topEng)}" ${isHave || staged ? 'checked' : ''} ${isHave || isBlk ? 'disabled' : ''}>
+        <span class="ga-mod-tile-top"><span class="ga-mod-name">${esc(engLbl)}</span><span class="ga-mod-st">${state}</span></span>
+        <span class="ga-mod-desc">Top engine stage for this vehicle (Mod Shop · experimental)</span></label>`);
+    }
     return `<div class="ga-mod-sec"><div class="ga-mod-sec-head"><span class="ga-mod-sec-title" id="ga-up-${k}-lbl">Performance upgrades</span>${headAct}</div>
-      <div class="ga-mod-grid" role="group" aria-labelledby="ga-up-${k}-lbl">${tiles}</div>
+      <div class="ga-mod-grid" role="group" aria-labelledby="ga-up-${k}-lbl">${tiles.join('')}</div>
       <p class="ga-mod-note">Confirmed on a PS5. Engine stages, other transmission levels, KERS and visual parts are in the Mod shop: experimental, not tested on a PS5.</p></div>`;
   }
   // the lights and siren of a parked police car (Customize) or of a police car being added (Mod shop): garage.py LIGHTS AND
@@ -17133,6 +17149,15 @@
       const k = d.gaUp, id = d.gaUpId, cur = new Set(g.upgrades[k] || []);
       if (el.checked) cur.add(id); else cur.delete(id);
       if (cur.size) g.upgrades[k] = [...cur]; else delete g.upgrades[k];
+    } else if (d.gaEng !== undefined) {
+      const k = d.gaEng, part = d.gaEngPart;
+      if (el.checked && part) {
+        if (!gaExpOn(s.file)) gaExpSet(true);
+        (g.mods[k] ||= {}).engine = part;
+      } else if (g.mods[k]) {
+        delete g.mods[k].engine;
+        if (!Object.keys(g.mods[k]).length) delete g.mods[k];
+      }
     } else if (d.gaSirenBar !== undefined || d.gaSirenLivery !== undefined || d.gaSirenLights !== undefined || d.gaSirenSound !== undefined) {
       // a parked police car's lights and siren (LIGHTS AND SIREN; experimental): each field kept only when it differs
       if (!gaExpOn(s.file)) return;
@@ -26168,7 +26193,7 @@
     if (el.dataset.geFuel !== undefined) geFuelInput(el, true);
     if (el.dataset.gaTrSize !== undefined || el.dataset.gaTrCqty !== undefined || el.dataset.gaTrCval !== undefined || el.dataset.gaTrSqty !== undefined || el.dataset.gaTrItemsel !== undefined || el.dataset.gaTrAddc !== undefined || el.dataset.gaTrAqty !== undefined || el.dataset.gaTrIqty !== undefined) gaTrunkChange(el);
     if (el.dataset.gaSpot !== undefined || el.dataset.gaRecord !== undefined || el.dataset.gaPolice !== undefined || el.dataset.gaGive !== undefined || el.dataset.gaExp !== undefined
-        || el.dataset.gaSeen !== undefined || el.dataset.gaUp !== undefined || el.dataset.gaTracker !== undefined || el.dataset.gaSirenBar !== undefined || el.dataset.gaSirenLivery !== undefined
+        || el.dataset.gaSeen !== undefined || el.dataset.gaUp !== undefined || el.dataset.gaEng !== undefined || el.dataset.gaTracker !== undefined || el.dataset.gaSirenBar !== undefined || el.dataset.gaSirenLivery !== undefined
         || el.dataset.gaSirenLights !== undefined || el.dataset.gaSirenSound !== undefined || el.dataset.gaOwner !== undefined || el.dataset.gaPickOwner !== undefined
         || el.dataset.gaAddOwner !== undefined || el.dataset.gaReplOwner !== undefined
         || el.dataset.gaCall !== undefined || el.dataset.gaCallSlot !== undefined || el.dataset.gaArmed !== undefined || el.dataset.gaMove !== undefined || el.dataset.gaPspec !== undefined || el.dataset.gaDrive !== undefined || el.dataset.gaPickPspec !== undefined || el.dataset.gaBp !== undefined || el.dataset.gaBpStack !== undefined) onGarage(el);
