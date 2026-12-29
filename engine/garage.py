@@ -4824,7 +4824,7 @@ def _police_build(mh, variant=None):
     # 1.54.0: a configuration of the model's own police list (<model>_police, the Police Montagne's) goes on the police
     # spec, the spec that list belongs to: Neon Tide's police Montagne on it "arrives as a police car, siren and lights
     # working" (garagepolice.py); no save shows its parts under the normal spec
-    if v and v.get('list'):
+    if v and (v.get('list') or v.get('use_police_spec')):
         spec = pol_spec
     return {'kind': 'stock', 'model': mh, 'spec': spec, 'config': 0, 'preset': 0, 'source': 'police_variant' if v else 'police',
             'words': len(words), 'bytes': 42 + 4 * len(words) + 12 + PLATE_LEN + 12, 'upgrades': (),

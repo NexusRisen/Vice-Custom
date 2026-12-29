@@ -57,6 +57,7 @@ class Controller:
         self.restore_point = None
         self.restored = False
         self.sent = False                       # this download is the cloud read back after a send (adopt)
+        self.last_placed = None                 # container most recently placed in Operations (open editor to it)
         self._pending = None                    # pending()'s answer, kept while the editable files stay as they are
         self._hashes = {}                       # _hash()'s answers, by path, while a file's size and time stay the same
         atexit.register(self.close)
@@ -83,7 +84,8 @@ class Controller:
                     'editorActive': bool(self.batch and self.app.STATE.get('xboxCloudSession') == self.batch.name),
                     'keys': self.app.xbox_keys() is not None,
                     'transfer': copy.deepcopy(self.transfer), 'canRestore': self.restore_point is not None,
-                    'pending': len(self.pending()), 'sent': bool(self.batch and self.sent)}
+                    'pending': len(self.pending()), 'sent': bool(self.batch and self.sent),
+                    'lastPlaced': self.last_placed if self.batch else None}
 
     def _read(self, path):
         """A file's bytes, with their hash remembered for _hash()."""
@@ -119,7 +121,7 @@ class Controller:
         self.close()
         self.identity = self.target = None
         self.games = []
-        self.batch = self.editor = self.exported = self.restore_point = self.transfer = None
+        self.batch = self.editor = self.exported = self.restore_point = self.transfer = self.last_placed = None
         self.saves = []
         self.restored = self.sent = False
         self.app.stage('xbox_signing_in')
@@ -167,7 +169,7 @@ class Controller:
         b = backup.backup(self.storage, folder)
         w = workspaces.create(folder)
         self.batch, self.saves, self.editor = folder, self.story_saves(folder, b, w), None
-        self.exported = self.transfer = self.restore_point = None
+        self.exported = self.transfer = self.restore_point = self.last_placed = None
         self.restored = self.sent = False
         self.app.stage('xbox_downloaded')
 
@@ -238,7 +240,7 @@ class Controller:
             except (OSError, ValueError, KeyError, TypeError, ToolError, self.app.xboxsave.XboxSaveError):
                 continue
             self.batch, self.saves, self.editor, self.restored = folder, saves, None, True
-            self.exported = self.transfer = self.restore_point = None
+            self.exported = self.transfer = self.restore_point = self.last_placed = None
             self.sent = (folder / 'sent.json').is_file()
             return
 
@@ -417,6 +419,7 @@ class Controller:
         placed = read_json(self.batch / 'placed.json') if (self.batch / 'placed.json').is_file() else {}
         placed[save['container']] = save['replaced'] = dict(source, replacing=save['title'])
         (self.batch / 'placed.json').write_text(json.dumps(placed), 'utf-8')
+        self.last_placed = save['container']
         self.show(save, h)
         self.app.stage('xbox_prepared')
 
@@ -529,7 +532,7 @@ class Controller:
         if {s['container'] for s in saves} != {s['container'] for s in self.saves}:
             raise ToolError('the saves read back are not the ones downloaded')
         old = self.batch.name
-        self.batch, self.saves, self.restored, self.sent = folder, saves, False, not restore
+        self.batch, self.saves, self.restored, self.sent, self.last_placed = folder, saves, False, not restore, None
         if self.app.STATE.get('xboxCloudSession') == old:
             self.app.STATE['xboxCloudSession'] = folder.name
         return True

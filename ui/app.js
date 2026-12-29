@@ -958,6 +958,10 @@
   const label = s => isAuto(s) ? 'Autosave' : (m => m ? `Manual save ${Number(m[1]) + 1}` : 'Manual save')(/SARC([0-9]{4})$/.exec(s.inner || s.file || ''));
   // the slot as a badge, next to the save's title in the save bar and the save picker
   const slotTag = s => `<span class="slot-tag${isAuto(s) ? ' is-auto' : ''}">${label(s)}</span>`;
+  const fileChip = s => {
+    const fn = s?.inner || s?.file || '';
+    return fn ? `<span class="slot-tag vc-file-chip" data-no-i18n title="Save file name">${esc(fn)}</span>` : '';
+  };
   const missionName = s => String(s.subtitle || s.file).replace(/^\(Autosave\)\s*/, '');
   // a slot left out of the download because it couldn't be read (state.skipped): its title, else its file's number
   const skippedName = s => s.subtitle ? missionName(s) : s.file.replace(/^sdimg_(SAVEDATA)?/, '');
@@ -1086,7 +1090,11 @@
       eqForget(); oeForget();                  // Equip by hash and Outfit editor caches: an old save's slots must never seed a new one
       dkForget();                              // the kept drafts: asked for again for what is open now, never dropped for it unasked
       const slots = sortedSlots(st);
-      S.slot = recovered && slots.some(x => x.file === st.recoveredSlot) ? st.recoveredSlot : slots.length ? slots[0].file : null;
+      const placed = st.xboxCloud?.lastPlaced;
+      const placedSlot = placed && slots.find(x => x.xboxContainer === placed || x.inner === placed || x.file === placed);
+      S.slot = recovered && slots.some(x => x.file === st.recoveredSlot) ? st.recoveredSlot
+        : placedSlot ? placedSlot.file
+        : slots.length ? slots[0].file : null;
     }
     if (S.restartDrafts && st.hasSession && !st.update?.restarting && !S.restarting) {
       if (S.restartDrafts.sig === sig) {
@@ -3523,7 +3531,7 @@
     ].filter(Boolean).join('') : '';
     const head = `<section class="title-card save-head vc-save-hero" aria-labelledby="save-h">
         <div class="vc-hero-top">
-          <div class="sh-meta">${slotTag(s)}<span class="vc-dest-pill ${xboxUI() ? 'vc-dest-pill--xbox' : 'vc-dest-pill--ps5'}" data-no-i18n>${ic('console')}${xboxUI() ? 'Xbox Series X|S Cloud' : st.localEdit ? 'Local Save · PS5 / Xbox' : 'PS5 Data Transfer'}</span>${saved(s.savedAt, newest)}${s.modified && !st.localEdit ? '<span class="m">Edited</span>' : ''}</div>
+          <div class="sh-meta">${slotTag(s)}${fileChip(s)}<span class="vc-dest-pill ${xboxUI() ? 'vc-dest-pill--xbox' : 'vc-dest-pill--ps5'}" data-no-i18n>${ic('console')}${xboxUI() ? 'Xbox Series X|S Cloud' : st.localEdit ? 'Local Save · PS5 / Xbox' : 'PS5 Data Transfer'}</span>${saved(s.savedAt, newest)}${s.modified && !st.localEdit ? '<span class="m">Edited</span>' : ''}</div>
           ${home ? `<div class="vc-hero-acts" data-no-i18n>
             <button type="button" class="btn small vc-btn-save-copy" data-act="vc-save-copy" ${running() ? 'disabled' : ''} title="Save a dated backup copy to Recent Saves & Downloads">${ic('save')}Save to Recent</button>
             <button type="button" class="btn small vc-btn-transfer" data-act="vc-transfer-open" ${running() ? 'disabled' : ''} title="Re-region or transfer any GTA VI save into this slot (keeps this account ID, region &amp; keystone)">⇄ Transfer / Re-Region</button>
@@ -3545,7 +3553,7 @@
     const multi = (st.slots || []).length > 1;     // a file opened on its own is the only save: no row to choose from
     const row = `<div class="saves" role="group" aria-label="Choose a save">${sortedSlots(st).map(x => `
         <button class="save" data-act="slot" data-file="${esc(x.file)}" aria-pressed="${x.file === s.file}">
-          <span class="k">${slotTag(x)}</span><span class="t" data-no-i18n>${esc(missionName(x))}</span>${x.xboxContainer && x.percent != null ? `<span>${nf2.format(x.percent)}%</span>` : ''}${saved(x.savedAt, newest)}${x.modified ? '<span class="m">Edited</span>' : ''}</button>`).join('')}</div>`;
+          <span class="k">${slotTag(x)}${fileChip(x)}</span><span class="t" data-no-i18n>${esc(missionName(x))}</span>${x.xboxContainer && x.percent != null ? `<span>${nf2.format(x.percent)}%</span>` : ''}${saved(x.savedAt, newest)}${x.modified ? '<span class="m">Edited</span>' : ''}</button>`).join('')}</div>`;
     // in a section the slim bar names the save (its h1), and the other saves wait one click away under Change save
     return `
       ${home ? head + autoNote + (multi ? row : '') : sectionNav(sel) + (multi ? `<details class="other-save change-save" data-keep="changeSave" ${S.keep.changeSave ? 'open' : ''}><summary>${ic('chevron-down')}Change save</summary>${row}</details>` : '')}
@@ -4138,7 +4146,7 @@
                            ...(ttCount(d.tattoos) ? {tattoos: ttEdit(d.tattoos)} : {}),
                            ...(bbCount(d.barber) ? {barber: bbEdit(d.barber)} : {}),
                            ...(nailsCount(d.nails) ? {nails: nailsEdit(d.nails)} : {}),
-                           ...(d.restoreSafehouse ? {restoreSafehouse: {experimental: true}} : {}),
+                           ...(d.restoreSafehouse ? {restoreSafehouse: typeof d.restoreSafehouse === 'object' ? d.restoreSafehouse : {experimental: true}} : {}),
                            ...(clCount(d.charLooks) ? {charLooks: clEdit(d.charLooks)} : {}),
                            ...(ndCount(d.npcDress) ? {npcDress: {experimental: true, ...(ndForce() ? {force: true} : {}), ...ndEdit(d.npcDress)}} : {}),
                            ...(nwCount(d.npcWear) ? {npcWear: {experimental: true, ...nwEdit(d.npcWear)}} : {}),
@@ -4256,9 +4264,9 @@
     return stable(out);
   };
   const norm = e => JSON.stringify(['money', 'ammo', 'stats'].map(k => (e?.[k] || []).map(c => [c.inv, c.idx, c.group, c.row, c.newValue]).sort())) + worldKey(e?.world)
-    + JSON.stringify((e?.raw || []).map(c => [rawKey(c.section, c.path), c.newValue]).sort()) + worldKey(e?.completion) + gunsKey(e?.guns) + '|' + itemsKey(e?.items) + '|' + rmKey(e?.removeItems) + '|' + rcKey(e?.removeClothing) + '|' + gaSig(e?.garage)
-    + '|' + stable(shEdit(e?.storyHair)) + '|' + ttKey(e) + '|' + stable(bbEdit(e?.barber)) + '|' + stable(clEdit(e?.charLooks)) + '|' + stable(ndEdit(e?.npcDress)) + '|' + stable(nwEdit(e?.npcWear)) + '|' + stable(ecEdit(e?.eyeColour)) + (fsEdit(e?.fursuit) ? '|fs' + stable(fsEdit(e.fursuit)) : '') + '|' + stable(msEdit(e?.magazineStyles))
-    + '|' + consSig(e?.consumables) + '|' + gunsKey(e?.missingAmmo) + '|' + ofKey(e?.outfits) + '|' + stable(eqEdit(e?.equip)) + '|' + stable(oeEdit(e?.outfitEditor)) + '|' + (e?.fixVariants === true ? 'v' : '') + '|' + [...(e?.fixInventory?.characters || [])].sort().join(',') + '|' + [...(e?.giveTools?.give || [])].sort().join(',');          // consumables accept {who: {id: qty}} or {who: [ids]}; missing ammo uses {who: [ids]}
+    + JSON.stringify((e?.raw || []).map(c => [rawKey(c.section, c.path), c.newValue]).sort()) + worldKey(e?.completion) + gunsKey(e?.guns) + '|' + itemsKey(e?.items) + '|' + rmKey(e?.removeItems) + '|' + rcKey(e?.removeClothing) + '|' + gaSig(e?.garage) + '|' + stable(cgEdit(e?.carGuns))
+    + '|' + stable(shEdit(e?.storyHair)) + '|' + ttKey(e) + '|' + stable(bbEdit(e?.barber)) + '|' + stable(nailsEdit(e?.nails)) + '|' + (e?.restoreSafehouse ? 'sh' + stable(e.restoreSafehouse) : '') + '|' + stable(clEdit(e?.charLooks)) + '|' + stable(ndEdit(e?.npcDress)) + '|' + stable(nwEdit(e?.npcWear)) + '|' + stable(ecEdit(e?.eyeColour)) + (fsEdit(e?.fursuit) ? '|fs' + stable(fsEdit(e.fursuit)) : '') + '|' + stable(msEdit(e?.magazineStyles))
+    + '|' + consSig(e?.consumables) + '|' + gunsKey(e?.missingAmmo) + '|' + ofKey(e?.outfits) + '|' + (e?.clearTrunkOutfits ? 'cto' + stable(e.clearTrunkOutfits) : '') + '|' + stable(eqEdit(e?.equip)) + '|' + stable(oeEdit(e?.outfitEditor)) + '|' + (e?.fixVariants === true ? 'v' : '') + '|' + [...(e?.fixInventory?.characters || [])].sort().join(',') + '|' + [...(e?.giveTools?.give || [])].sort().join(',');          // consumables accept {who: {id: qty}} or {who: [ids]}; missing ammo uses {who: [ids]}
   const dirty = s => norm(draftList(draftOf(s.file))) !== norm(s.applied);
 
   // ---- unsaved edits kept across a restart (1.53.0, sv3; engine/drafts.py). Each save's draft goes to Save Garage's
@@ -4267,7 +4275,7 @@
   // open again (after closing Save Garage, an update restart, a reload), the page offers them back: "You have N unsaved
   // changes from <time>", Keep them or Discard. Never for another save or a newer download of it (another key). A draft
   // whose edits are all saved is dropped: the save itself keeps those.
-  const DRAFT_PARTS = ['money', 'ammo', 'stats', 'world', 'raw', 'completion', 'guns', 'items', 'removeItems', 'consumables', 'missingAmmo', 'outfits', 'equip', 'outfitEditor', 'stacksOn', 'repairOn', 'fromOn'];
+  const DRAFT_PARTS = ['money', 'ammo', 'stats', 'world', 'raw', 'completion', 'guns', 'items', 'removeItems', 'consumables', 'missingAmmo', 'outfits', 'equip', 'outfitEditor', 'carGuns', 'nails', 'restoreSafehouse', 'clearTrunkOutfits', 'stacksOn', 'repairOn', 'fromOn'];
   // a draft from somewhere else (an older version's page, a kept copy) in the shapes this page works with, or null when
   // it can't be: a missing part comes back empty, so counting and saving it never throws
   function draftFix(d) {
@@ -14512,11 +14520,22 @@
       return `<li class="ga-ed${picked ? ' is-new' : ''}${tested ? ' is-tested' : ''}">${gaPic(m)}<div class="ga-ed-txt"><span class="nm" data-no-i18n>${esc(m.label || m.name || m.model)}</span>
           <span class="sub"><span>${esc(gaClass(m.class))}</span>${callOnly ? ` · <span>${esc(T('ScooterBrothers phone call'))}</span>` : ''}</span><span class="ga-ed-risk">${tested ? GA_TESTED : riskTag('untested')}</span></div>
         <div class="ga-ed-act">${state}</div></li>`;
-    }).join('');
+    });
+    // Custom Military standout build: '92 Patriot (Chocolate-Chip Camo) from Showcase VV-MUCP-EF6P
+    const desertId = 'd80f4a44:5e6787a7', desertV = X.standouts.get(desertId), desertM = X.byId.get('d80f4a44');
+    if (desertV && desertM) {
+      const soN = gaStandoutPicked(g)[desertId] || 0, expOn = gaExpOn(s.file);
+      const st = soN ? '<span class="ga-flag new">Will be added</span>'
+        : `<button class="btn small" data-act="ga-standout-add" data-id="${esc(desertId)}" ${can && expOn ? '' : 'disabled'}>${ic('plus')}Add</button>`;
+      cards.push(`<li class="ga-ed${soN ? ' is-new' : ''}">${gaPic(desertM)}<div class="ga-ed-txt"><span class="nm" data-no-i18n>${esc(desertV.name)}</span>
+          <span class="sub"><span>${esc(gaClass(desertM.class))}</span> · <span>Bulletproof · Upgraded Engine · Off-Road Tires</span></span><span class="ga-ed-risk">${riskTag('experimental')}</span></div>
+        <div class="ga-ed-act">${st}</div></li>`);
+    }
+    const cardsHtml = cards.join('');
     const intro = `<p>Military, emergency and service vehicles the game gives no way to own in the story. Each is added like any car, with a record so the game can deliver it. The Rhino Tank, Brigade, ’20 Marshall and ’92 Patriot have been confirmed on a PS5: they show in your phone’s vehicle app (ScooterBrothers) and you call them from there. The first three are too big to drive out of a garage, so always summon them with the app rather than fetching them from the garage. The rest take the same route but no PS5 has shown them yet.</p>`;
     const spOwnerBar = `<div class="gp-target-bar ga-special-owner-bar"><label class="gp-target-field" for="ga-special-owner"><span>Registered to</span><select id="ga-special-owner" data-ga-add-owner><option value=""${!S.ga.addOwner ? ' selected' : ''}>Shared</option><option value="jason"${S.ga.addOwner === 'jason' ? ' selected' : ''}>Jason</option><option value="lucia"${S.ga.addOwner === 'lucia' ? ' selected' : ''}>Lucia</option></select></label></div>`;
     const rest = `${gaBlockNote(s.file, plan, why)}${spOwnerBar}
-        <ul class="ga-ed-list">${cards}</ul>`;
+        <ul class="ga-ed-list">${cardsHtml}</ul>`;
     if (openByDefault) {
       return `<div class="group ga-specials"><div class="section-head"><h3>Special vehicles</h3>${intro}</div>${rest}</div>`;
     }
@@ -21100,7 +21119,7 @@
     const n = {money: Object.keys(d.money).length, ammo: Object.keys(d.ammo).length + gunCount(d.guns) + consCount(d.missingAmmo) + consCount(d.consumables), consumables: consCount(d.consumables), stats: 0, all: 0};
     const feat = new Set((S.detail[S.slot]?.featured || []).flatMap(f => f.entries.map(e => `${e.group}:${e.row}`)));
     const stunt = S.stuntKeys[S.slot] || new Set();
-    n.completion = compCount(d.completion, S.slot); n.world = worldCount(d.world) - (d.world?.teleport ? 1 : 0) - (d.world?.npcswap ? 1 : 0); n.teleport = d.world?.teleport ? 1 : 0; n.data = Object.keys(d.raw || {}).length; n.wardrobe = wdCount(d.items) + rmCount(d.removeItems) + rcCount(d.removeClothes) + ofCount(d.outfits) + (d.clearTrunkOutfits ? 1 : 0) + eqCount(d.equip) + oeCount(d.outfitEditor) + (d.fixVariants ? 1 : 0) + gtCount(d.giveTools) + fiCount(d.fixInventory); n.garage = gaCount(d.garage);
+    n.completion = compCount(d.completion, S.slot); n.world = worldCount(d.world) - (d.world?.teleport ? 1 : 0) - (d.world?.npcswap ? 1 : 0); n.teleport = d.world?.teleport ? 1 : 0; n.data = Object.keys(d.raw || {}).length; n.wardrobe = wdCount(d.items) + rmCount(d.removeItems) + rcCount(d.removeClothes) + ofCount(d.outfits) + (d.clearTrunkOutfits ? 1 : 0) + eqCount(d.equip) + oeCount(d.outfitEditor) + (d.fixVariants ? 1 : 0) + gtCount(d.giveTools) + fiCount(d.fixInventory); n.garage = gaCount(d.garage) + cgCount(d.carGuns);
     n.wardrobe += shCount(d.storyHair) + ttCount(d.tattoos) + bbCount(d.barber) + clCount(d.charLooks) + ndCount(d.npcDress) + nwCount(d.npcWear) + ecCount(d.eyeColour) + msCount(d.magazineStyles) + (d.world?.npcswap ? 1 : 0);   // storyhair, tattoos, barber, NPC Swap, NPC dress/wear, eye colour, magazine styles
     n['world-lucia'] = worldWho(d.world, 'lucia'); n['world-jason'] = worldWho(d.world, 'jason');   // the Lucia and Jason columns (1.53.0)
     for (const k of Object.keys(d.stats)) n[stunt.has(k) ? 'completion' : feat.has(k) ? 'stats' : 'all']++;

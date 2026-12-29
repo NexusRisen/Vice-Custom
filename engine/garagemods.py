@@ -7996,6 +7996,7 @@ NAMES = {
     'Neon Storm': 'c034763d',
     'Nevis Off-Road Rims': 'a98327c2',
     'Nitrous Boost': '587b20f4',
+    'NOOSE': '90fcad07',
     'No Tint': '23ec9125',
     'No. 13 Cigarettes Rally': '4d85ff52',
     'Notched Cross Rims': 'bea1316d',
