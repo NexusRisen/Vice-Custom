@@ -18230,7 +18230,8 @@
     vciaTakedown: 'Chapter 4, VCIA Takedown: hitting Restart Mission late in the heist leaves heist characters marked dead in PersChars DeathInfos so Nate never spawns when you retry.',
     wymanCars: 'Wyman’s five built scrapyard cars disappear once sold or registered. This restores sold or registered cars back to his scrapyard so you can drive or pick them up again.',
     wymanMissing: 'Wyman’s Classic Car Collection can stop at “Building the …” and “Wait for a message”, and the cars he still owes you never arrive.',
-    wymanPay: 'When a car is ready, Wyman asks for $1,500 on BuckMe. Sometimes BuckMe won’t let you pay, and the car is never delivered.'
+    wymanPay: 'When a car is ready, Wyman asks for $1,500 on BuckMe. Sometimes BuckMe won’t let you pay, and the car is never delivered.',
+    yasmaniChain: 'Chapter 4: if the Buffalo Skull Chain is lost before selling it to Yasmani, his jewelry job stays open forever and Raul never calls Lucia.'
   };
   const SF_STATE = {stuck: 'This save is stuck here and ready to fix.',
                     armed: 'Not stuck: the story step is waiting to fire normally. Play as Lucia for a few minutes.',
@@ -18248,7 +18249,8 @@
     vciaTakedown: 'Removes only the stuck VCIA Takedown characters (Nate, Raina, Karim, Francisco Delgado, Kordell Grant) from PersChars DeathInfos (0x56E4CF96). Every other DeathInfos record and every other section stays byte-for-byte identical.',
     wymanCars: 'Restores each sold/registered Wyman car objective back to the scrapyard active list (Flags 0, State 2). Note: a car currently registered in a garage must be sold, saved, and reloaded to appear in the yard.',
     wymanMissing: 'Every missing Wyman car is placed in Wyman’s yard and marked on the Collections page once all 15 shells are scanned.',
-    wymanPay: 'Marks the stuck $1,500 BuckMe payment to Wyman as paid in the unlock lists (no money leaves your account).'
+    wymanPay: 'Marks the stuck $1,500 BuckMe payment to Wyman as paid in the unlock lists (no money leaves your account).',
+    yasmaniChain: 'Completes the stuck Buffalo Skull Chain sale (0x65a2b791) and Yasmani job list (0xced3fece), clears the Discovery icon, and sets completion tag 0x9bdfcf6a.'
   };
   const SF_AFTER = {
     raulCall: 'After loading: switch to Lucia and walk around for 2 to 3 minutes. Raul should call and the Meet Raul marker will appear.',
@@ -18257,7 +18259,8 @@
     vciaTakedown: 'After loading: start VCIA Takedown again — Nate should spawn normally at the start of the mission.',
     wymanCars: 'After loading: visit Wyman’s scrapyard to see your restored cars back in the yard.',
     wymanMissing: 'After loading: drive the restored cars out of Wyman’s scrapyard.',
-    wymanPay: 'After loading: wait for Wyman’s text confirming the payment arrived.'
+    wymanPay: 'After loading: wait for Wyman’s text confirming the payment arrived.',
+    yasmaniChain: 'After loading: Yasmani’s icon should clear and Raul should call Lucia to continue Chapter 4.'
   };
   function storyFixes(s) {
     const C = S.comp[s.file].storyFixes;

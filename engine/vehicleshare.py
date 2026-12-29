@@ -939,10 +939,11 @@ def catalogue_check(car):
     if bad or any(it in g.TRACKER_ITEMS or sl == tslot for it, sl, _, _ in rows):
         raise _err('share_tracker')
     owners, own = _body_owners(), None
+    row_items = {it for it, _, _, _ in rows}
     for w in words:
         if w in owners and mh not in owners[w]:
             own = own if own is not None else _own_words(mh)
-            if w not in own:
+            if w not in own and gm.ITEM.get(w) not in row_items:
                 raise _err('share_wrong_part', _h(w))
     vmod = _vmod_owner()
     for it, sl, _, _ in rows:

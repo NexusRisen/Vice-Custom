@@ -1784,11 +1784,27 @@ def _record_model(raw):
     return gdr.model_of(*struct.unpack_from('<II', raw, 16))
 
 
+def _models_by_item():
+    """Map every known vehicle inventory item hash (including both _base_spec_item and _base_spec forms, e.g. Kit Car
+    0x7ba67316 vs 0x12b0604a, GitHub #905) to its MODELS entry."""
+    by = {}
+    for m in MODELS.values():
+        if m['name']:
+            by.setdefault(J('vehiclespec_%s_base_spec' % m['name']), m)
+            by.setdefault(J('vehiclespec_%s_base_spec_item' % m['name']), m)
+        by[m['item']] = m
+    return by
+
+
+_BY_ITEM = _models_by_item()
+
+
 def _display_model(row, recs, rec_by_id):
     """(display model hash or None, is_modded, slot_model_label or None). When a modded vehicle stores a different
     catalogue model inside its 0x7e56d644 record than its inventory spec item (e.g. an aircraft in a civilian car
     slot), report the real record model and flag modded=True."""
-    mh_inv = next((m['hash'] for m in MODELS.values() if m['item'] == row['item']), None)
+    m_inv = _BY_ITEM.get(row['item'])
+    mh_inv = m_inv['hash'] if m_inv else None
     key = row['cols'][V_KEY] & M32
     mh_rec = None
     if key:
@@ -1870,7 +1886,7 @@ def _plates(v, recs):
             continue
         car['index'] = i = by_id[key][0]
         raw = _record_raw(recs[i])
-        m = next((m for m in MODELS.values() if m['item'] == r['item']), None)
+        m = _BY_ITEM.get(r['item'])
         p = record_plate(raw) if raw is not None else None
         if p is None or m is None or not m['name'] or struct.unpack_from('<I', raw, 16)[0] not in (
                 J(m['name'] + '_base_spec'), POLICE_SPEC.get(m['hash'])):       # allow plates/upgrades/mods on police spec too (ebdad8b)
@@ -1935,7 +1951,7 @@ def _upgrades(v, recs, cars):
     kids_by = {}
     for r in v['rows']:
         kids_by.setdefault(r['parent_guid'], []).append(r)
-    by_item = {m['item']: m for m in MODELS.values()}
+    by_item = _BY_ITEM
     out = {}
     for r in v['vehicles']:
         car = cars.get(r['guid']) or {'key': None, 'index': None, 'why': 'layout'}
@@ -2053,7 +2069,7 @@ def _car_mods(v, recs, cars=None):
     {'word': the slot's word or None (stock), 'words', 'rows': the rows under the car at slotid_vmod_<model>_base_<slot>,
     'slot': that slot id, 'locked': the slot holds two words or two rows, or a row with rows under it}}."""
     cars = _plates(v, recs) if cars is None else cars
-    by_item = {m['item']: m for m in MODELS.values()}
+    by_item = _BY_ITEM
     out = {}
     for r in v['vehicles']:
         car = cars.get(r['guid']) or {'key': None, 'index': None, 'why': 'layout'}
@@ -2932,7 +2948,7 @@ def _car_sirens(v, recs, cars=None):
     """{vehicle row GUID: state} for changing the roof light bar of a parked police car (LIGHTS AND SIREN;
     EXPERIMENTAL): why is None when it can be changed ('not_police' for any other car)."""
     cars = _plates(v, recs) if cars is None else cars
-    by_item = {m['item']: m for m in MODELS.values()}
+    by_item = _BY_ITEM
     out = {}
     for r in v['vehicles']:
         car = cars.get(r['guid']) or {'key': None, 'index': None, 'why': 'layout'}
@@ -3062,7 +3078,7 @@ def _car_specs(v, recs, cars=None):
     reasons for a car that isn't parked with a record of its own, no_police_spec for a model without one, layout for a
     record that names another model or a spec other than the model's base or police spec)."""
     cars = _plates(v, recs) if cars is None else cars
-    by_item = {m['item']: m for m in MODELS.values()}
+    by_item = _BY_ITEM
     out = {}
     for r in v['vehicles']:
         car = cars.get(r['guid']) or {'key': None, 'index': None, 'why': 'layout'}
@@ -3280,7 +3296,7 @@ def _police_kit_spec(raw, *, require_key=True):
 def _car_police_kit(v, recs, cars=None):
     """Per-vehicle police conversion state for every garage-parked AND personal car (base_spec & police_spec)."""
     cars = _plates(v, recs) if cars is None else cars
-    by_item = {m['item']: m for m in MODELS.values()}
+    by_item = _BY_ITEM
     out = {}
     for r in v['vehicles']:
         car = cars.get(r['guid']) or {'key': None, 'index': None, 'why': 'layout'}
@@ -3701,7 +3717,7 @@ def _car_drives(v, recs, cars=None):
     (no_drive_sets for a model none is offered for, the plate edit's reasons for a car that isn't parked with a record of
     its own, police_spec for a car on its police spec, layout for a record whose spec or handling is neither)."""
     cars = _plates(v, recs) if cars is None else cars
-    by_item = {m['item']: m for m in MODELS.values()}
+    by_item = _BY_ITEM
     out = {}
     for r in v['vehicles']:
         car = cars.get(r['guid']) or {'key': None, 'index': None, 'why': 'layout'}
@@ -5315,7 +5331,7 @@ def _car_trackers(v, recs):
         if isinstance(rec, dict) and isinstance(rec.get(K_REC_ID), int):
             by_id.setdefault(rec[K_REC_ID] & M32, []).append(i)
     refs = _vehicle_key_counts(v)
-    by_item = {m['item']: m for m in MODELS.values()}
+    by_item = _BY_ITEM
     out = {}
     for r in v['vehicles']:
         key = r['cols'][V_KEY] & M32

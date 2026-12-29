@@ -349,7 +349,7 @@ MODELS = (
     ('willard', 0x737daec2, 0x14e2857b, 'Transient', 'Sedans', 'VC_SEDAN', 'garage_seen', '', None, '', 'never owned in a game-written save (only class evidence); PS5 test first'),
     ('windsor2', 0x8cf5cae1, 0x5bab7d3f, 'Windsor Drop', 'Coupes', 'VC_COUPE', 'garage_seen', '', None, '', ''),
     ('woodland', 0xdcbe2e3f, 0xa4c91100, "'85 Woodland", 'Sedans', 'VC_SEDAN', 'garage_seen', '', None, '', 'never owned in a game-written save (only class evidence); PS5 test first'),
-    ('wymankitcar', 0x070da056, 0x12b0604a, 'Kit Car', 'Sports', 'VC_SEDAN', 'edition', '', None, 'Ultimate Edition', 'paid edition content: Ultimate Edition'),
+    ('wymankitcar', 0x070da056, 0x7ba67316, 'Kit Car', 'Sports', 'VC_SEDAN', 'edition', '', None, 'Ultimate Edition', 'paid edition content: Ultimate Edition'),
     ('xls', 0x47bbcf2e, 0xb4421473, 'XLS', 'SUVs', 'VC_SUV', 'garage_seen', '', None, '', 'never owned in a game-written save (only class evidence); PS5 test first'),
     ('yakuruna', 0xc50e1fdc, 0xd7bea08e, 'Yakuruna', 'Watercraft', 'VC_BOAT', 'garage_unseen', '', None, '', 'aircraft or boat: no hangar, helipad or dock record in any game-written save, never in a garage'),
     ('yosemite', 0x6f946279, 0x07935274, "'67 Yosemite", 'Muscle Cars', 'VC_MUSCLE', 'garage_seen', '', None, '', 'never owned in a game-written save (only class evidence); PS5 test first'),

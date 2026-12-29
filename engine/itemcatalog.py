@@ -7049,7 +7049,7 @@ ITEMS = (
     {"id":"5e50e4e2","k":"weapon_kit","l":1,"c":"LJ","s":"6afffcd6","cat":"gear","tg":["edited","edition"],"n":"weaponkit_tacrifle_hunting_excon_puzzscp2_01","t":"Copperheads W-14","g":["77080f3e"]},
     {"id":"5f754aa1","k":"weapon_kit","l":1,"c":"LJ","s":"57d30765","cat":"gear","tg":["edited","edition"],"n":"weaponkit_autorifle_carbine_shop_featured_01","t":"Star Spangled 556","g":["298d4e30"]},
     {"id":"60daf863","k":"weapon_kit","l":1,"c":"LJ","s":"57d30765","cat":"gear","tg":["game","story"],"n":"weaponkit_autorifle_carbine_reward_kolt_02","t":"Kolt & Associates 556","g":["298d4e30"]},
-    {"id":"619a96e0","k":"weapon_kit","l":1,"c":"LJ","s":"055baf0c","cat":"gear","tg":["edited","edition"],"n":"weaponkit_autorifle_assault_shop_featured_01","t":"Nightmare KZ-59","g":["5dd5e66d"]},
+    {"id":"619a96e0","k":"weapon_kit","l":1,"c":"LJ","s":"055baf0c","cat":"gear","tg":["edited"],"n":"weaponkit_autorifle_assault_shop_featured_01","t":"Nightmare KZ-59","g":["5dd5e66d"]},
     {"id":"6264c1df","k":"weapon_kit","l":1,"c":"LJ","s":"ab6e01bd","cat":"gear","tg":["game"],"n":"weaponkit_shotgun_double_short_001","g":["dd26fa33"],"b":1},
     {"id":"62dd0d81","k":"weapon_kit","l":1,"c":"LJ","s":"57d30765","cat":"gear","tg":["edited","edition"],"n":"weaponkit_autorifle_carbine_excon_puzzbwsh_01","t":"Cold War 556","g":["298d4e30"]},
     {"id":"639ca278","k":"weapon_kit","l":1,"c":"LJ","s":"6a05d6bc","cat":"gear","tg":["game","story"],"n":"weaponkit_sniper_country_reward_kfish_01","t":"Kingfishers Laird 350","g":["13a8dc79"]},

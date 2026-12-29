@@ -67,6 +67,7 @@ import vciatakedown
 import wymancars
 import wymanmissing
 import wymanpay
+import yasmanichain
 import socialposts
 
 FEATURE = 'storyFixes'
@@ -202,7 +203,7 @@ def read(b):
     if step:
         fixes.append(step)
     fixes += [f for f in (moseslist.read_fix(s), moseslost.read_fix(s), vciatakedown.read_fix(s), wymancars.read_fix(s),
-                          wymanmissing.read_fix(s), wymanpay.read_fix(s)) if f]
+                          wymanmissing.read_fix(s), wymanpay.read_fix(s), yasmanichain.read_fix(s)) if f]
     return {'feature': FEATURE, 'fixes': fixes, 'risk': 'experimental', 'chapter': list(ch) if ch else None}
 
 
@@ -257,7 +258,7 @@ def apply(b, choice):
             continue
         if val is not True:
             raise fl.FeatureError('bad_request')
-        other = {m.KEY: m for m in (moseslist, moseslost, vciatakedown, wymancars, wymanmissing, wymanpay)}.get(key)
+        other = {m.KEY: m for m in (moseslist, moseslost, vciatakedown, wymancars, wymanmissing, wymanpay, yasmanichain)}.get(key)
         if other:
             b, done = other.apply(b)
             first += done
