@@ -1475,7 +1475,7 @@ WRITERS = {'videogames': _apply_videogames, 'races': _apply_races, 'racechalleng
 
 
 # ---------------------------------------------------------------------------------------------- extras
-def _raise_unlocks(b, ids):
+def _raise_unlocks(b, ids, names=None):
     """(new bytes, log): each of ids (unlock ids) the lists hold gets state | UNLOCKED where that bit is clear, as the
     game marks an activity it unlocks or a fee paid (THE UNLOCK LISTS). Only those state tokens change; checked as
     weaponunlocks.apply checks its edit (challenges._verify, then read back). Raises FeatureError('unlock_layout')."""
@@ -1508,7 +1508,7 @@ def _raise_unlocks(b, ids):
     found2, _ = weaponunlocks._lists(fl.Save(out))
     if any(found2[u][2] != old | UNLOCKED for u, (_, _, old) in todo.items()):
         raise fl.FeatureError('verify_failed')
-    names = {**UNLOCK_NAME, **REWARD_NAME}
+    names = {**UNLOCK_NAME, **REWARD_NAME, **(names or {})}
     return out, [{'what': 'unlocks', 'label': 'Activity menus unlocked', 'from': '', 'to': len(todo),
                   'ids': {fl.hexid(u): names[u] for u in todo},
                   'states': {fl.hexid(u): [old, old | UNLOCKED] for u, (_, _, old) in todo.items()},

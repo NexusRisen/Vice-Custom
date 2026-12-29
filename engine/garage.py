@@ -1230,6 +1230,7 @@ for _mh, _m in MODELS.items():
     elif _m['name'] and gtr.source(_m['name']):
         _m['trunk'], TRUNK_FROM[_mh] = gtr.size(_m['name']), gtr.source(_m['name'])
 EDITIONS = {J(name): dict(e, model=name) for name, e in gd.EDITION_CARS.items()}
+PATRIOT_TRUNK = {J('patriot3'): 6}  # '92 Patriot (Military class) gets its 6-slot trunk on add (#827)
 # AIRCRAFT CALLED WITH SCOOTERBROTHERS (module notes): the aircraft an add may give a road car's inventory slot
 # ("slotModel"), and the road cars that can lend theirs. AIRCRAFT: the Aircraft class and every plane and helicopter,
 # with the P-996 LAZER (gameClass VC_MILITARY), the model the PS5 test used.
@@ -1871,7 +1872,8 @@ def _plates(v, recs):
         raw = _record_raw(recs[i])
         m = next((m for m in MODELS.values() if m['item'] == r['item']), None)
         p = record_plate(raw) if raw is not None else None
-        if p is None or m is None or not m['name'] or struct.unpack_from('<I', raw, 16)[0] != J(m['name'] + '_base_spec'):
+        if p is None or m is None or not m['name'] or struct.unpack_from('<I', raw, 16)[0] not in (
+                J(m['name'] + '_base_spec'), POLICE_SPEC.get(m['hash'])):       # allow plates/upgrades/mods on police spec too (ebdad8b)
             car['why'] = 'layout'
             continue
         form, car['offset'], car['old'] = p
@@ -4273,7 +4275,7 @@ def _choice(choice):
                 raise fl.FeatureError('bad_spot')     # an edition car takes spot 0 of its own garage, as the game parks it
             own = EDITIONS[mh]['trunk']
         else:
-            own = MODELS[mh]['trunk'] or None
+            own = MODELS[mh]['trunk'] or PATRIOT_TRUNK.get(mh)
         if trunk is not None and trunk != own:
             raise fl.FeatureError('not_supported_yet')  # a trunk size the game never gave the model
         if not edition and MODELS[mh]['tag'] == 'garage_unseen' and mh not in SPECIAL_VEHICLES and not exp and not police \
@@ -4722,7 +4724,7 @@ def _vehicle_child_rows(mh, police=False, variant=None):
             for kind, item in WEAR_ROWS:
                 rows.append((item, J('slotid_vmod_%s_base_wear_%s' % (m['name'], kind)), False))
     # A police look keeps garagedata's PS5-tested rows; civilian cars get garagetrunks.py native trunk sizes.
-    trunk = (GD_TRUNK[mh] if police else m['trunk']) or None
+    trunk = (GD_TRUNK[mh] if police else (m['trunk'] or PATRIOT_TRUNK.get(mh))) or None
     if trunk:
         rows.append((TRUNK_ITEM[trunk], S_TRUNK, False))
     return rows
@@ -5850,6 +5852,12 @@ def _locate_vehicle(v, r, main_garage):
     return ('impound' if c[V_IMPOUND] else 'storage'), None
 
 
+def _guest_spot(where, spot, main_garage):
+    """True for an edition car parked in an ordinary garage (its garage stays when removed/replaced)."""
+    return where == 'exclusive' and spot is not None and (spot[0], spot[1]) in main_garage and \
+        PROPERTIES.get(spot[0], {}).get('kind') in ('garage', 'safehouse')
+
+
 def _subtree(v, guid):
     """The vehicle row at `guid` and all its parts (every descendant), by walking the inventory's parent links. These
     are the rows add would have written for the car (the vehicle row and, under it, its trunk, kit, registration and
@@ -6108,7 +6116,7 @@ def _apply_removes(b, req):
             continue
         where, spot = _locate_vehicle(v, row, main_garage)
         if d['need_spot']:
-            if where != 'garage' or spot is None:
+            if spot is None or not (where == 'garage' or _guest_spot(where, spot, main_garage)):
                 raise fl.FeatureError('bad_spot')       # replace puts a car in a garage spot: its car must stand in one
             if row['guid'] in remove_guids or row['guid'] in replace_guids:
                 raise fl.FeatureError('bad_request')    # same car named by different idents for remove and replace
@@ -7231,7 +7239,7 @@ def _apply_main(b, req):
                             ', parking' if g['ambient'] else '', a['k'] + 1, g['capacity'],
                             ', registered to %s' % OWNER_LABEL[aow] if aow_name else ''),
                         'from': '', 'to': 'added', 'spot': o['spot'], 'property': fl.hexid(g['pid']), 'record': a['mode'],
-                        'donor': rec, 'plate': plate, 'plateWordDropped': word, 'trunk': m['trunk'] or None,
+                        'donor': rec, 'plate': plate, 'plateWordDropped': word, 'trunk': m['trunk'] or PATRIOT_TRUNK.get(mh),
                         'rows': len(o['rows']), 'police': bool(a.get('police')), 'owner': aow_name,
                         'variant': fl.hexid(a['variant']) if a.get('variant') else None,
                         'mods': {sl: fl.hexid(w) if w is not None else None for sl, w in a['mods']} if a.get('mods') else None,
@@ -7495,6 +7503,7 @@ def read(b):
                              'untagWhy': tags.get(r['guid']) if r['guid'] in tags else None,
                              'property': fl.hexid(r['cols'][V_PROP]) if r['cols'][V_PROP] else None,
                              'spot': SPOT_INDEX.get(r['cols'][V_PARK] & M32), 'spotId': spot_id, 'record': bool(r['cols'][V_KEY]),
+                             'guest': _guest_spot(*_locate_vehicle(v, r, main_garage), main_garage),
                              'key': (cars.get(r['guid']) or {}).get('key'), 'plate': (cars.get(r['guid']) or {}).get('plate'),
                              # the plate_text word its record holds, if any (PLATE WORD): the game shows that word's plate
                              'plateWord': (cars.get(r['guid']) or {}).get('word'),

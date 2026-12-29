@@ -12121,7 +12121,7 @@
       if (o.garage.kind === 'impound' || o.garage.planned) continue;
       const where = `${gaPropText(o.garage.prop)}${o.garage.ambient ? ` · ${T('Parking')}` : ''} · ${T(`Spot ${o.index + 1}`)}`;
       if (!o.car) (o.garage.ambient ? parking : free).push({id: 's:' + o.id, text: where, rank: rank.get(o.garage) ?? rank.size, index: o.index});
-      else if (o.car.v && o.car.v.where === 'garage' && !g.remove[o.id] && !g.replace[o.id] && !vshAt(g, o.id))
+      else if (o.car.v && (o.car.v.where === 'garage' || o.car.v.guest) && !g.remove[o.id] && !g.replace[o.id] && !vshAt(g, o.id))
         cars.push({id: 'r:' + o.id, text: `${gaCarAt(file, o.id).label}${o.car.v.plate ? ` (${o.car.v.plate})` : ''} · ${where}`, parking: !!o.garage.ambient});
     }
     free.sort((a, b) => a.rank - b.rank || a.index - b.index);
@@ -13281,7 +13281,7 @@
   function ga3MoreActs(file, v, o, sid) {
     const g = gaDraft(file), ident = v.key || o.id, spot = esc(o.id);
     const replacing = S.ga.replaceFor && S.ga.replaceFor.file === file && S.ga.replaceFor.spot === o.id;
-    const canReplace = v.where === 'garage';
+    const canReplace = v.where === 'garage' || !!v.guest;
     // the tracker removal of this car (garage.py REMOVE TRACKER): only where read() offers it
     // Move (garage.py MOVING CARS): with Experimental on, for a car read() says can move
     const moveOk = !!(v.moveEdit && gaMoveKey(v) && gaExpOn(file)), moveOpen = moveOk && (S.ga.moveFor === `${file}:${o.id}` || !!gaMoveOf(file, v));
@@ -17259,7 +17259,7 @@
   // the Dominator Buggy and the '55 Stanier (garage.py EDITION_GARAGE_ONLY): their edition garage holds only that car and
   // goes with it, so removing one frees nothing useful. The page asks first (1.48.0)
   const GA_ONLY_CAR = 'This garage only holds this car; removing the car removes the garage too.';
-  const gaOnlyCar = (file, v) => !!v && v.where === 'exclusive' && (S.garage[file]?.editionCars || []).some(e => e.model === v.model && e.garageOnly);
+  const gaOnlyCar = (file, v) => !!v && v.where === 'exclusive' && !v.guest && (S.garage[file]?.editionCars || []).some(e => e.model === v.model && e.garageOnly);
   function gaLooseWhere(v) { return v.where === 'impound' ? 'Impounded' : v.where === 'exclusive' ? (v.record ? 'Edition car' : 'Waiting for delivery') : v.storage === 'pool' ? 'Phone list' : 'Personal vehicle'; }
   function gaLooseCar(file, rid) {
     const X = gaIndex(S.garage[file]), v = (S.garage[file].vehicles || []).find(x => gaLooseId(x) === rid);
@@ -18209,7 +18209,9 @@
     mosesList: 'Moses’ seven-car list can stay stuck open with a phantom map marker if one of the cars was permanently lost or destroyed after all seven jobs finished.',
     mosesLostCar: 'One of the seven vehicles Moses asked for was lost (for example seized and destroyed). The job stays failed, the car never respawns, and Moses’ list stays frozen.',
     vciaTakedown: 'Chapter 4, VCIA Takedown: hitting Restart Mission late in the heist leaves heist characters marked dead in PersChars DeathInfos so Nate never spawns when you retry.',
-    wymanCars: 'Wyman’s five built scrapyard cars disappear once sold or registered. This restores sold or registered cars back to his scrapyard so you can drive or pick them up again.'
+    wymanCars: 'Wyman’s five built scrapyard cars disappear once sold or registered. This restores sold or registered cars back to his scrapyard so you can drive or pick them up again.',
+    wymanMissing: 'Wyman’s Classic Car Collection can stop at “Building the …” and “Wait for a message”, and the cars he still owes you never arrive.',
+    wymanPay: 'When a car is ready, Wyman asks for $1,500 on BuckMe. Sometimes BuckMe won’t let you pay, and the car is never delivered.'
   };
   const SF_STATE = {stuck: 'This save is stuck here and ready to fix.',
                     armed: 'Not stuck: the story step is waiting to fire normally. Play as Lucia for a few minutes.',
@@ -18225,14 +18227,18 @@
     mosesList: 'Closes Moses’ ambient list objective (0x1ED7DE6F: Flags 0, State 0, removed from active list). All completed/failed jobs and sales stay untouched.',
     mosesLostCar: 'Reopens the lost Moses job across three sections: ScriptAmbientObjective (Flags 0, State 2, back on active list), Discovery (StateFlags 192 → 64 + both discovery lists), and removes its ScriptGameCompletion record. Tested on PS5 with Yosemite 1500; the other six use the same edits.',
     vciaTakedown: 'Removes only the stuck VCIA Takedown characters (Nate, Raina, Karim, Francisco Delgado, Kordell Grant) from PersChars DeathInfos (0x56E4CF96). Every other DeathInfos record and every other section stays byte-for-byte identical.',
-    wymanCars: 'Restores each sold/registered Wyman car objective back to the scrapyard active list (Flags 0, State 2). Note: a car currently registered in a garage must be sold, saved, and reloaded to appear in the yard.'
+    wymanCars: 'Restores each sold/registered Wyman car objective back to the scrapyard active list (Flags 0, State 2). Note: a car currently registered in a garage must be sold, saved, and reloaded to appear in the yard.',
+    wymanMissing: 'Every missing Wyman car is placed in Wyman’s yard and marked on the Collections page once all 15 shells are scanned.',
+    wymanPay: 'Marks the stuck $1,500 BuckMe payment to Wyman as paid in the unlock lists (no money leaves your account).'
   };
   const SF_AFTER = {
     raulCall: 'After loading: switch to Lucia and walk around for 2 to 3 minutes. Raul should call and the Meet Raul marker will appear.',
     mosesList: 'After loading: Moses’ stuck list and phantom marker should be cleared.',
     mosesLostCar: 'After loading: go back to where the vehicle first spawned (Bastion Street for the Yosemite 1500) and deliver it to Moses.',
     vciaTakedown: 'After loading: start VCIA Takedown again — Nate should spawn normally at the start of the mission.',
-    wymanCars: 'After loading: visit Wyman’s scrapyard to see your restored cars back in the yard.'
+    wymanCars: 'After loading: visit Wyman’s scrapyard to see your restored cars back in the yard.',
+    wymanMissing: 'After loading: drive the restored cars out of Wyman’s scrapyard.',
+    wymanPay: 'After loading: wait for Wyman’s text confirming the payment arrived.'
   };
   function storyFixes(s) {
     const C = S.comp[s.file].storyFixes;
@@ -18250,6 +18256,8 @@
         chips = `<div class="vc-sf-chips" data-no-i18n>${(f.deadChars || []).map(c => `<span class="vc-sf-chip is-warn">${esc(c)}</span>`).join('')}</div>`;
       } else if (f.key === 'wymanCars' && ((f.gone || []).length || (f.inYard || []).length)) {
         chips = `<div class="vc-sf-chips" data-no-i18n>${(f.gone || []).map(c => `<span class="vc-sf-chip is-warn">${esc(c)} · Gone</span>`).join('')}${(f.inYard || []).map(c => `<span class="vc-sf-chip is-ok">${esc(c)} · In yard</span>`).join('')}</div>`;
+      } else if ((f.key === 'wymanMissing' || f.key === 'wymanPay') && (f.missing || []).length) {
+        chips = `<div class="vc-sf-chips" data-no-i18n>${(f.missing || []).map(c => `<span class="vc-sf-chip is-warn">${esc(c)}</span>`).join('')}</div>`;
       }
       const stateLabel = f.key === 'nextMission'
         ? 'Skips Protective Custody and selects its first outcome. May affect ending & rewards. Untested on console — use a spare save and apply this edit alone.'
@@ -25739,7 +25747,7 @@
       wdRender(true);
       return;
     }
-    if ((el.hasAttribute('data-npc-look-part') || el.hasAttribute('data-npc-look-skin') || el.hasAttribute('data-npc-look-mandy-decals')) && window.VCNpcSwap) {
+    if ((el.hasAttribute('data-npc-look-part') || el.hasAttribute('data-npc-look-skin') || el.hasAttribute('data-npc-look-mandy-decals') || el.hasAttribute('data-npc-look-scars')) && window.VCNpcSwap) {
       const s = slotOf(S.slot);
       if (!s) return;
       const who = el.dataset.who === 'jason' ? 'jason' : 'lucia';
@@ -25748,6 +25756,8 @@
       if (!pick) return;
       if (el.hasAttribute('data-npc-look-mandy-decals')) {
         if (el.checked) pick.omitMandyDecals = true; else delete pick.omitMandyDecals;
+      } else if (el.hasAttribute('data-npc-look-scars')) {
+        if (el.checked) pick.omitScars = true; else delete pick.omitScars;
       } else if (el.hasAttribute('data-npc-look-skin')) {
         if (el.checked) { pick.ownSkin = true; delete pick.skin; delete pick.complexion; } else delete pick.ownSkin;
       } else {
@@ -25756,6 +25766,7 @@
         const next = el.checked ? [...new Set([...cur, pt])] : cur.filter(x => x !== pt);
         if (next.length) pick.parts = next; else el.checked = true;
         if (!pick.parts?.includes('face')) delete pick.omitMandyDecals;
+        if (!pick.parts?.includes('body')) delete pick.omitScars;
       }
       wdRender(true);
       return;

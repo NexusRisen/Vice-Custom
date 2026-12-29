@@ -1109,7 +1109,7 @@ _BRINGS = {}
 
 def _brings(who, p):
     """(kits, roles, barber kinds) a look puts into the look records, for look_group."""
-    key = (who, p.get('id'), bool(p.get('ownSkin')), p.get('customSkin'), p.get('hairFrom'), p.get('customComplexion'))
+    key = (who, p.get('id'), bool(p.get('ownSkin')), bool(p.get('omitScars')), p.get('customSkin'), p.get('hairFrom'), p.get('customComplexion'))
     if key not in _BRINGS:
         kits = {k for g in GROUPS for k, _ in p.get(g) or []}
         kinds = {_bkind(who, k) for k in kits} - {None}
@@ -1210,6 +1210,32 @@ def records(t, who):
                 kits.append((hx.group(1).decode() if hx else '', None))
         if any(is_head(who, k) for k, _ in kits):
             out.append((slot, rm[K_KITS], None if odd else kits))
+    return out
+
+
+LOOK_SLOTS = frozenset((0x13cbed55, 0x2750d0b2, 0x3db5f65a, 0xa714bf1a))      # the only look records in 206 saves
+FACELESS_OWN = 6
+
+
+def faceless(t, who):
+    """(1.70.0, GitHub #574) The look records of a character whose face the game took out, in records()' form; [] when a
+    record still holds a head, or when these can't be told from a save before the Prologue's end."""
+    if records(t, who):
+        return []
+    own = {k for g in GROUPS for k, _ in PRESETS[(who, 'own')][g]}
+    return [(slot, span, kits) for slot, (span, kits) in _slots(t, who).items()
+            if slot in LOOK_SLOTS and kits and len(own & {k for k, _ in kits}) >= FACELESS_OWN]
+
+
+def _whole_groups(who, kits, preset, parts):
+    """(1.70.0, GitHub #574) The kits with each group of the own look in: reskin puts a group where the record holds a kit
+    of it, and a record the game emptied can hold none (no hands and no feet). Before the hair, as the game has them."""
+    have = {k for k, _ in kits}
+    out = list(kits)
+    for g in parts:
+        if not any(group_of(who, k) == g for k in have):
+            at = next((i for i, (k, _) in enumerate(out) if group_of(who, k) == 'hair'), len(out))
+            out[at:at] = [(k, s) for k, s in preset[g]]
     return out
 
 
@@ -1397,7 +1423,7 @@ def _text(kits):
 
 
 def _choice(who, c):
-    if not isinstance(c, dict) or set(c) - {'preset', 'parts', 'restore', 'shape', 'size', 'ownSkin', 'omitMandyDecals', 'skin', 'hairFrom', 'complexion', 'custom', 'hashes'} or ('preset' in c and 'restore' in c):
+    if not isinstance(c, dict) or set(c) - {'preset', 'parts', 'restore', 'shape', 'size', 'ownSkin', 'omitMandyDecals', 'omitScars', 'skin', 'hairFrom', 'complexion', 'custom', 'hashes'} or ('preset' in c and 'restore' in c):
         raise fl.FeatureError('bad_request', who)
     hashes = AH()._hashes(who, c['hashes']) if 'hashes' in c else {}
     if 'hashes' in c and 'restore' in c:
@@ -1408,6 +1434,8 @@ def _choice(who, c):
         return ('custom', AH().entries(who, c['custom']), None, None, None, hashes)
     if 'omitMandyDecals' in c and (not isinstance(c['omitMandyDecals'], bool)
                                     or (who, c.get('preset')) != ('lucia', 'mandy')):
+        raise fl.FeatureError('bad_request', who)
+    if 'omitScars' in c and (not isinstance(c['omitScars'], bool) or (who, c.get('preset')) != ('lucia', 'nicole')):
         raise fl.FeatureError('bad_request', who)
     if 'ownSkin' in c and (not isinstance(c['ownSkin'], bool) or 'preset' not in c):     # 1.60.0 (npcskin)
         raise fl.FeatureError('bad_request', who)
@@ -1497,6 +1525,11 @@ def _choice(who, c):
         if 'face' not in parts:
             raise fl.FeatureError('bad_request', who)
         p = {**p, 'omitMandyDecals': True, 'face': [x for x in p['face'] if x[0] not in MAKEUP_DECALS]}
+    if c.get('omitScars'):            # 1.70.0: Nicole without her scars (SCAR_DECALS), an opt-in like Mandy's marks
+        if 'body' not in parts:
+            raise fl.FeatureError('bad_request', who)
+        off = SCAR_DECALS | MAKEUP_DECALS
+        p = {**p, 'omitScars': True, **{g: [list(x) for x in p[g] if x[0] not in off] for g in ('face', 'body', 'worn') if g in p}}
     if hashes and not recipe_of(p):
         p = {**p, 'hashes': hashes}
     return ('preset', (p, parts), None, None, shape)
@@ -2310,6 +2343,8 @@ def plan(t, who, choice):
     pick = choice[4] if len(choice) > 4 else None  # BODY SLIDERS
     if kind == 'preset' and recipe_of(arg[0]):     # 1.60.0 (nikolook): the recipe's lists, whole
         return recipe_plan(t, who, arg[0], pick)
+    if not recs and kind == 'preset' and arg[0].get('id') == 'own' and set(GROUPS) <= set(arg[1]):
+        recs = faceless(t, who)                    # 1.70.0 (GitHub #574): her face back into the records that lost it
     if not recs:
         raise fl.FeatureError('no_look')
     if kind == 'preset':
@@ -2320,6 +2355,8 @@ def plan(t, who, choice):
         if kits is None:
             raise fl.FeatureError('looks_layout', '%08x' % slot)
         new = look_shape(who, kits, preset, parts, pick) if kind == 'preset' else body_shape(who, kits, pick)
+        if kind == 'preset' and preset.get('id') == 'own':
+            new = _whole_groups(who, new, preset, parts)
         if new != kits:
             out.append((slot, span, kits, new))
     return out
@@ -2460,6 +2497,7 @@ def read(b, lazy=False):
                 c['problem'], c['detail'] = 'looks_layout', odd
             elif not recs:
                 c['problem'] = 'no_look'
+                c['faceBack'] = bool(faceless(t, who))           # 1.70.0 (GitHub #574): the own look can go back in
             else:
                 c['shape'] = shape_now(who, recs)
                 c['lookTattoos'] = look_tattoos(who, recs)
@@ -2499,6 +2537,7 @@ def read(b, lazy=False):
 
 MAKEUP_DECALS = frozenset({'bdee046e', 'a28df068'})
 BODY_DECALS = frozenset({'d7ecebfc'})
+SCAR_DECALS = frozenset({'0eddee95'})
 
 
 def look_tattoos(who, recs):
@@ -2678,6 +2717,8 @@ def apply(b, choice):
                                    % (label, ', '.join('0x%s' % k for k in bare), P.NAME[who]))
         if kind == 'preset' and arg[0].get('omitMandyDecals'):
             log[-1]['omitMandyDecals'] = True
+        if kind == 'preset' and arg[0].get('omitScars'):
+            log[-1]['omitScars'] = True
         if kind == 'preset' and arg[0].get('ownSkin'):     # 1.60.0 (npcskin): the player's own skin kept
             log[-1]['ownSkin'] = True
         if kind == 'preset' and arg[0].get('customSkin'):

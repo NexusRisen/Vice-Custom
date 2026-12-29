@@ -932,7 +932,7 @@
         const curArt = matchPedArt(pickPreset?.model || curPreset?.model || (w === 'jason' ? 'player_jason' : 'player_lucia'));
         const isOn = who === w;
         const countAll = allLooksFor(charLooks, w).length;
-        const isOwnNow = !ch.now || ch.now === 'own';
+        const isOwnNow = (!ch.now && !ch.faceBack) || ch.now === 'own';
         return `<div class="vc-cl-protag${isOn ? ' is-on' : ''}${pick ? ' is-staged' : ''}" data-act="npc-look-who" data-who="${w}" role="tab" tabindex="0" aria-selected="${isOn}">
           <div class="vc-cl-protag-top">
             ${avatarHtml(curArt, w === 'jason' ? 'JA' : 'LU')}
@@ -948,7 +948,7 @@
             </div>
           </div>
           <div class="vc-cl-protag-acts">
-            ${!isOwnNow && pick?.preset !== 'own' ? `<button type="button" class="btn small quiet" data-act="npc-look-own" data-who="${w}">Restore ${w === 'jason' ? 'Jason' : 'Lucia'}</button>` : ''}
+            ${!isOwnNow && pick?.preset !== 'own' ? `<button type="button" class="btn small ${ch.faceBack ? 'primary' : 'quiet'}" data-act="npc-look-own" data-who="${w}">${ch.faceBack ? `Restore ${w === 'jason' ? 'Jason’s' : 'Lucia’s'} face` : `Restore ${w === 'jason' ? 'Jason' : 'Lucia'}`}</button>` : ''}
             ${pick ? `<button type="button" class="btn small quiet" data-act="npc-look-clear" data-who="${w}">Undo</button>` : ''}
           </div>
         </div>`;
@@ -1098,6 +1098,7 @@
           <span class="vc-cl-parts-lbl">Parts to swap:</span>
           ${availParts.map(pt => `<label class="vc-cl-chk"><input type="checkbox" data-npc-look-part="${pt}" data-who="${who}"${chosenParts.includes(pt) ? ' checked' : ''}><span>${pt === 'outfit' ? esc(outfitLabel) : PART_LABELS[pt]}</span></label>`).join('')}
           ${who === 'lucia' && activePreset.id === 'mandy' && chosenParts.includes('face') ? `<label class="vc-cl-chk"><input type="checkbox" data-npc-look-mandy-decals data-who="lucia"${activePick.omitMandyDecals ? ' checked' : ''}><span>Leave out Mandy’s right-hand mark</span></label>` : ''}
+          ${who === 'lucia' && activePreset.id === 'nicole' && chosenParts.includes('body') ? `<label class="vc-cl-chk"><input type="checkbox" data-npc-look-scars data-who="lucia"${activePick.omitScars ? ' checked' : ''}><span>Leave out Nicole’s scars and bruises</span></label>` : ''}
         </div>` : ''}
         ${poolNote}
         ${customizerHtml}

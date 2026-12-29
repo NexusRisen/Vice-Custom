@@ -1,7 +1,7 @@
 # Save Garage - Copyright (C) 2026 CoreyLyu76 (gta6-save-editor) and NotHGM - GNU GPL v3; NotHGM's parts also carry
 # the additional terms in NOTICE. See LICENSE.
 """Save Garage local service. The web UI only talks to the /api endpoints here; see docs/API.md."""
-import atexit, json, os, sys, subprocess, threading, time, shutil, struct, zipfile, sqlite3, mimetypes, re, traceback, ipaddress, math, secrets, hashlib, queue, filecmp, tempfile
+import atexit, errno, json, os, sys, subprocess, threading, time, shutil, struct, zipfile, sqlite3, mimetypes, re, traceback, ipaddress, math, secrets, hashlib, queue, filecmp, tempfile
 from contextlib import closing
 from functools import lru_cache
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
@@ -449,12 +449,24 @@ def backend_reachable():
 rebuild_backends()
 
 
+def _open_new(tmp):
+    """Create a new private temp file; recreate missing data folder or surface Windows Controlled Folder Access as PermissionError."""
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_BINARY', 0)
+    try:
+        return os.open(str(tmp), flags, 0o600)
+    except FileNotFoundError as e:
+        if not tmp.parent.is_dir():
+            tmp.parent.mkdir(parents=True, exist_ok=True)
+            return os.open(str(tmp), flags, 0o600)
+        raise PermissionError(errno.EACCES, os.strerror(errno.EACCES), str(tmp)) from e
+
+
 def write_private(path, text):
     """Write a file so a reader never sees half of it and it survives a power cut once this returns, readable and
     writable by its owner only (mode 600; on Windows the per-user data folder keeps it to the user)."""
     path = Path(path)
     tmp = path.with_name('%s.%s.tmp' % (path.name, secrets.token_hex(4)))
-    fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_BINARY', 0), 0o600)
+    fd = _open_new(tmp)
     try:
         with os.fdopen(fd, 'wb') as f:
             f.write(text if isinstance(text, bytes) else text.encode('utf-8'))
@@ -1236,8 +1248,25 @@ def discover():
         except (OSError, subprocess.SubprocessError):
             pass
     # drop transfer processes on this computer that pose as a console (hostId 02000000xxxx)
-    return [{'host': c['host'], 'name': c['name'], 'hostId': c['hostId'], 'firmware': c['firmware']} for c in cons
-            if c.get('hostId') and not c['hostId'].startswith('0200000000') and not c['host'].startswith('127.')]
+    found = [{'host': c['host'], 'name': c['name'], 'hostId': c['hostId'], 'firmware': c['firmware']} for c in cons
+             if c.get('hostId') and not c['hostId'].startswith('0200000000') and not c['host'].startswith('127.')]
+    FOUND.clear()
+    FOUND.update({c['host']: (time.monotonic(), c) for c in found})
+    return found
+
+
+FOUND, FOUND_FOR = {}, 600                      # cache discovered consoles so a dropped UDP re-probe doesn't lose them
+
+
+def picked_host(host):
+    """Resolve a console at host: probe now, fall back to recent discovery cache if second UDP packet drops, else retry."""
+    c = probe_host(host)
+    if c:
+        return c
+    at, seen = FOUND.get(host, (None, None)) if isinstance(host, str) else (None, None)
+    if seen and time.monotonic() - at <= FOUND_FOR:
+        return dict(seen)
+    return probe_host(host)
 
 
 def probe_host(host):
@@ -7398,7 +7427,7 @@ class H(BaseHTTPRequestHandler):
                 cons = discover()
                 return self._send(200, {'consoles': cons})
             if path == '/api/console':
-                c = probe_host(body['host'])
+                c = picked_host(body['host'])
                 if not c:
                     raise Fail('console_not_found')
                 _select_console(c)

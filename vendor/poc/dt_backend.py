@@ -99,6 +99,14 @@ def hardware_id(options, response):
     return 3
 
 
+def hardware_ids(options, response):
+    """The hardware IDs to ask with, in order: the one asked for alone, else this console's likeliest, then the others."""
+    first = hardware_id(options, response)
+    if int(options.get("hardware", 0)):
+        return [first]
+    return [first] + [n for n in (1, 3, 2) if n != first]
+
+
 def power_request_prefix(account_id, metadata_path=None, prefix_path=None):
     """Hash the console owner's 8-byte PSN account ID for the 0x91 request.
 
@@ -280,22 +288,37 @@ def download(options, reuse_save=None):
             else:
                 emit("log", message="Power request identity: legacy captured template "
                                     f"(only accepted by {LEGACY_BODY_HOST_ID})")
-            hardware = hardware_id(options, response)
-            emit("log", message=f"Power request hardware ID: {hardware}")
-            body = build_power_request_body(
-                firmware_version, hardware, host_id_hex, prefix,
-            )
-            command = DtChannel(host, 1004, oracle_host, oracle_port, version=protocol_version)
-            sub = command.request(0x91, body)
-            result, _ = command.response(0x91, sub)
-            if result == 33:
-                emit("powerRequired", message="Press power button until it beeps and release")
-                emit("status", step=2, message="Briefly press the CLIENT console power button now.")
+            # Try all hardware IDs (1, 3, 2) if the PS5 refuses the first one with 0x17
+            asked = []
+            for hardware in hardware_ids(options, response):
+                asked.append(hardware)
+                emit("log", message=f"Power request hardware ID: {hardware}")
+                body = build_power_request_body(
+                    firmware_version, hardware, host_id_hex, prefix,
+                )
+                if command is not None:
+                    refused, command = command, None
+                    refused.close()
+                    try:
+                        command = DtChannel(host, 1004, oracle_host, oracle_port, version=protocol_version)
+                    except (OSError, EOFError) as exc:
+                        asked.pop()
+                        emit("log", message=f"The PS5 took no new connection after its refusal ({type(exc).__name__}: {exc})")
+                        break
+                else:
+                    command = DtChannel(host, 1004, oracle_host, oracle_port, version=protocol_version)
+                sub = command.request(0x91, body)
                 result, _ = command.response(0x91, sub)
+                if result == 33:
+                    emit("powerRequired", message="Press power button until it beeps and release")
+                    emit("status", step=2, message="Briefly press the CLIENT console power button now.")
+                    result, _ = command.response(0x91, sub)
+                if result != 0x17:
+                    break
             if result == 0x17:
                 raise RuntimeError(
                     "client rejected Data Transfer with a hardware mismatch (0x17). "
-                    f"Power request used hardware ID {hardware}; set Client hardware ID manually to 1, 2, or 3 to match the target."
+                    f"Power request used hardware ID {', '.join(map(str, asked))}."
                 )
             if result != 0:
                 hint = ""

@@ -55,6 +55,11 @@ def _ints(t):
     return out
 
 
+def _golds(value):
+    """How many of the race challenges hold gold themselves; value: a reader or an edit's get."""
+    return sum(1 for c, _ in A.RACE_CHALLENGES if (value('highestmedal', c) or 0) >= A.GOLD)
+
+
 def _key(c):
     return 'score' if c in SCORED else 'time'
 
@@ -85,6 +90,7 @@ def read(b):
     except (money.SaveError, KeyError, TypeError, ValueError):
         got = {}
     return {'feature': FEATURE, 'min': TIME_MIN, 'max': TIME_MAX, 'scoreMax': SCORE_MAX,
+            'counted': st.value('numgoldmedals', 'racechallenges') or 0, 'golds': _golds(st.value),
             'trials': [{'id': i, 'label': lab, 'available': i in got, 'medal': NAMES.get(st.value('highestmedal', c)),
                         'mapMedal': NAMES.get(got[i]['medal'][0] + 1) if i in got else None,
                         'time': None, 'score': None, _key(c): got[i]['ms'] if i in got else None,
@@ -93,8 +99,9 @@ def read(b):
 
 
 def _check(choice):
-    picks = choice.get('trials') if isinstance(choice, dict) else None
-    if not isinstance(picks, dict) or not picks or set(choice) - {'trials', 'experimental'} or set(picks) - set(TRIALS):
+    picks = choice.get('trials', {}) if isinstance(choice, dict) else None
+    if not isinstance(picks, dict) or set(choice) - {'trials', 'experimental', 'recount'} or set(picks) - set(TRIALS) \
+            or choice.get('recount', True) is not True or not (picks or 'recount' in choice):
         raise fl.FeatureError('bad_request')
     for i, p in picks.items():
         k = _key(TRIALS[i][0])
@@ -141,6 +148,12 @@ def apply(b, choice):
         n = max(0, ed.get('numgoldmedals', 'racechallenges') + golds)
         ed.put('numgoldmedals', 'racechallenges', A.ST, n, 'Race challenge gold medals')
         A._percent(ed, 'racechallenges', n)
+    if choice.get('recount'):
+        n, old = _golds(ed.get), st.value('numgoldmedals', 'racechallenges') or 0
+        if n != old:
+            ed.put('numgoldmedals', 'racechallenges', A.ST, n, 'Race challenge gold medals')
+            A._percent(ed, 'racechallenges', n)
+            log.append({'what': 'race_recount', 'from': old, 'to': n, 'confidence': 'experimental'})
     if not changed and not ed.moved:
         return b, []
     if changed:
