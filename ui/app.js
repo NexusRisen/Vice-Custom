@@ -11573,7 +11573,7 @@
     // shared cars (vehicleshare.py): experimental, so the edit says so; a car to replace that another pick takes out is left
     const shared = Object.values(g.shared || {}).filter(x => x.spot || (x.replace && !g.remove?.[x.replace] && !g.replace?.[x.replace]))
       .map(x => ({car: x.car, ...(x.spot ? {spot: x.spot} : {replace: x.replace}), ...(x.plate ? {plate: x.plate} : {}), ...(x.name ? {name: [...x.name]} : {}), ...(gaOwnerOk(x.owner) ? {owner: gaOwnerOk(x.owner)} : {})}));
-    return {...(shared.length ? {shared, experimental: true} : {}), ...(specs.length ? {specs} : {}), ...(drives.length ? {drives, ...(drives.some(x => x.set) ? {experimental: true} : {})} : {}), ...(trunks.length ? {trunks} : {}), ...(stance.length ? {stance} : {}), ...(fuel.length ? {fuel} : {}), ...(condition.length ? {condition} : {}), ...(radios.length ? {radios} : {}), ...(bulletproof.length ? {bulletproof, experimental: true} : {}), ...(policeKit.length ? {policeKit, experimental: true} : {}), ...(Object.keys(fleet).length ? {fleet} : {}), ...(mods.length ? {mods} : {}), ...(partSwaps.length ? {partSwaps} : {}), ...(sirens.length ? {sirens} : {}), ...(owners.length ? {owners} : {}), ...(moves.length ? {moves} : {}), ...(add.length ? {add} : {}), ...(give.length ? {properties: {give}} : {}), ...(plates.length ? {plates} : {}),
+    return {...(shared.length ? {shared, experimental: true} : {}), ...(specs.length ? {specs, ...(specs.some(x => x.police) ? {experimental: true} : {})} : {}), ...(drives.length ? {drives, ...(drives.some(x => x.set) ? {experimental: true} : {})} : {}), ...(trunks.length ? {trunks} : {}), ...(stance.length ? {stance} : {}), ...(fuel.length ? {fuel} : {}), ...(condition.length ? {condition} : {}), ...(radios.length ? {radios} : {}), ...(bulletproof.length ? {bulletproof, experimental: true} : {}), ...(policeKit.length ? {policeKit, experimental: true} : {}), ...(Object.keys(fleet).length ? {fleet} : {}), ...(mods.length ? {mods} : {}), ...(partSwaps.length ? {partSwaps} : {}), ...(sirens.length ? {sirens} : {}), ...(owners.length ? {owners} : {}), ...(moves.length ? {moves} : {}), ...(add.length ? {add} : {}), ...(give.length ? {properties: {give}} : {}), ...(plates.length ? {plates} : {}),
             ...(upgrades.length ? {upgrades} : {}), ...(remove.length ? {remove} : {}), ...(replace.length ? {replace} : {}),
             ...(untag.length ? {untag} : {}), ...(untrack.length ? {untrack} : {}), ...(g.tracker ? {tracker: true} : {}), ...(g.exp ? {experimental: true} : {})};
   }
@@ -11815,7 +11815,7 @@
       if (going.has(k) || !hits.length || (!k.startsWith('guid:') && hits.length !== 1)) delete g.owners[k];
     }
     // the police spec only for a car read() offers it on, not on a car going out, and only where it changes something
-    for (const k of Object.keys(g.specs || {})) { const v = (S.garage[file]?.vehicles || []).find(x => x.key === k); if (going.has(k) || !v?.specEdit || v.policeSpec === g.specs[k]) delete g.specs[k]; }
+    for (const k of Object.keys(g.specs || {})) { const v = (S.garage[file]?.vehicles || []).find(x => x.key === k); if (going.has(k) || !v?.specEdit || !!v.policeSpec === g.specs[k]) delete g.specs[k]; }
     // another drive only for a car read() offers that set on, where it changes something, and not with the police spec
     for (const k of Object.keys(g.drives || {})) {
       const v = (S.garage[file]?.vehicles || []).find(x => x.key === k), to = g.drives[k] || v?.model;
