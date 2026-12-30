@@ -80,9 +80,9 @@ $rows = [
     [
         'id' => 'extras',
         'tag' => 'Customization',
-        'feature' => 'Customization Extras',
-        'vc_lead' => 'Expanded 3D, Physique &amp; BuckMe Tooling',
-        'vc' => '3D Garage &amp; Body Sliders, Physique Freeze (no hunger, tiredness, or fitness loss), <strong>13 BuckMe Pending Deposit Senders</strong> (Anonymous, Moses Watkins, Yasmani, Tyrone, Dunk, Brian, Cal, Randy, Pete, Kenton, Billy, Andy, Bret — persisted on reload), NPC chains &amp; eye color, bulletproof vehicles, Copy to Other Saves gun switches, Chapter 5 mission advance, offline LAN QR codes, and on-disk 3D cache.',
+        'feature' => 'Customization &amp; Language Support',
+        'vc_lead' => '12 Fluent Languages, Bulk Trunk Fill, BuckMe Tooling &amp; 3D Studio',
+        'vc' => 'Full fluent UI translations across <strong>12 languages</strong> (German, Dutch, French, Spanish, Brazilian Portuguese, Italian, Polish, Russian, Arabic, Japanese, Korean, Simplified Chinese), <strong>Bulk Trunk Fill</strong> with one-click undo, all 80 challenge names &amp; goals with one-by-one picking, <strong>BuckMe Pending Deposits list</strong> with 13 payout senders, Physique Freeze, bulletproof &amp; military vehicle upgrades, NPC chains &amp; eye color, offline LAN QR codes, and on-disk 3D caching.',
         'sg' => '3D Car/Outfit Studio, NPC swaps, 334 vehicles, 94 plates, fuel level control.',
     ],
     [

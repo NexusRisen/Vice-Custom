@@ -1301,6 +1301,10 @@ $loginQueuedCount = !$authed ? vc_worker_count_active_jobs('ps5') : 0;
             <span class="nav-l"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>Activity</span>
             <span class="nav-count" id="nav-feed-cnt">0</span>
           </button>
+          <button type="button" class="nav-btn" data-tab="command">
+            <span class="nav-l"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11v2a1 1 0 0 0 1 1h2l4 5V5L6 10H4a1 1 0 0 0-1 1z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>Command Center</span>
+            <span class="nav-count" id="nav-cmd-cnt">Off</span>
+          </button>
           <button type="button" class="nav-btn" data-tab="guard">
             <span class="nav-l"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>Relay Guard</span>
             <span class="nav-count is-ok" id="nav-guard-cnt">0</span>
@@ -1423,6 +1427,33 @@ $loginQueuedCount = !$authed ? vc_worker_count_active_jobs('ps5') : 0;
         </div>
       </section>
 
+      <!-- ==================== TAB 3: COMMAND CENTER ==================== -->
+      <section class="view" id="view-command">
+        <div class="page-head">
+          <div>
+            <h1>Command Center</h1>
+            <p>Send live notices straight to Vice Custom users in all 12 app languages.</p>
+          </div>
+          <span class="badge b-dim" id="cmd-live-badge">No Active Notice</span>
+        </div>
+
+        <div class="card" style="margin-bottom:14px">
+          <div class="sec-h">
+            <h2>App Announcement</h2>
+            <span class="m" id="g-ann-status" style="font-size:12px">Hidden (blank)</span>
+          </div>
+          <p style="margin:0 0 12px;font-size:13px;color:var(--muted);line-height:1.5">Post a quick notice at the top of Vice Custom. Leave it empty to hide it. Write it in English and it'll automatically translate into all 12 app languages when you hit Publish. Users can collapse it anytime, and it won't touch the Minimum App Version update alert.</p>
+          <div style="display:flex;flex-direction:column;gap:10px">
+            <textarea id="g-ann-text" class="fleet-search" rows="3" maxlength="600" style="width:100%;resize:vertical;font-family:inherit;line-height:1.45" placeholder="Write an announcement in English (leave blank to hide)…"></textarea>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+              <button type="button" class="btn btn-cyan" id="g-ann-save">Publish</button>
+              <button type="button" class="btn-s" id="g-ann-clear" style="padding:7px 14px;font-size:12.5px">Clear</button>
+              <span class="m" id="g-ann-msg" style="font-size:12px"></span>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <!-- ==================== TAB 4: RELAY GUARD ==================== -->
       <section class="view" id="view-guard">
         <div class="page-head">
@@ -1458,22 +1489,6 @@ $loginQueuedCount = !$authed ? vc_worker_count_active_jobs('ps5') : 0;
               <span>Require Signed Session Ticket</span>
             </label>
             <button type="button" class="btn btn-cyan" id="g-save-btn">Save Policy</button>
-          </div>
-        </div>
-
-        <div class="card" style="margin-bottom:14px">
-          <div class="sec-h">
-            <h2>Live App Announcement</h2>
-            <span class="m" id="g-ann-status" style="font-size:12px">Hidden (blank)</span>
-          </div>
-          <p style="margin:0 0 10px;font-size:12.5px;color:var(--muted)">Type an announcement in English to display a collapsible banner inside Vice Custom immediately. Leave blank to hide. Automatically translated into all 12 built-in languages on save — separate from the Minimum App Version update alert.</p>
-          <div style="display:flex;flex-direction:column;gap:10px">
-            <textarea id="g-ann-text" class="fleet-search" rows="2" maxlength="600" style="width:100%;resize:vertical;font-family:inherit;line-height:1.45" placeholder="Type an announcement in English (blank = no announcement displayed in Vice Custom)…"></textarea>
-            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-              <button type="button" class="btn btn-cyan" id="g-ann-save">Publish Announcement</button>
-              <button type="button" class="btn-s" id="g-ann-clear" style="padding:7px 14px;font-size:12.5px">Clear</button>
-              <span class="m" id="g-ann-msg" style="font-size:12px"></span>
-            </div>
           </div>
         </div>
 
@@ -1570,7 +1585,7 @@ $loginQueuedCount = !$authed ? vc_worker_count_active_jobs('ps5') : 0;
       el.textContent = 'Copied!';
       setTimeout(() => { el.textContent = prev; }, 900);
     };
-    const VALID_TABS = ['fleet', 'feed', 'guard', 'diag'];
+    const VALID_TABS = ['fleet', 'feed', 'command', 'guard', 'diag'];
     function getSavedTab() {
       const h = (window.location.hash || '').replace(/^#/, '').trim().toLowerCase();
       if (VALID_TABS.includes(h)) return h;
@@ -2027,11 +2042,21 @@ $loginQueuedCount = !$authed ? vc_worker_count_active_jobs('ps5') : 0;
         const an = document.getElementById('g-ann-text'); if (an) an.value = cfg.announcement || '';
       }
       const annSt = document.getElementById('g-ann-status');
+      const cmdCnt = document.getElementById('nav-cmd-cnt');
+      const cmdBadge = document.getElementById('cmd-live-badge');
+      const hasAnn = !!(cfg.announcement && cfg.announcement.trim());
+      const trCnt = cfg.announcement_i18n ? Object.keys(cfg.announcement_i18n).length : 0;
       if (annSt) {
-        const hasAnn = !!(cfg.announcement && cfg.announcement.trim());
-        const trCnt = cfg.announcement_i18n ? Object.keys(cfg.announcement_i18n).length : 0;
-        annSt.textContent = hasAnn ? `Live · ${trCnt}/12 languages translated` : 'Hidden (blank)';
+        annSt.textContent = hasAnn ? `Live · ${trCnt}/12 languages` : 'Hidden (blank)';
         annSt.style.color = hasAnn ? 'var(--green)' : 'var(--muted)';
+      }
+      if (cmdCnt) {
+        cmdCnt.textContent = hasAnn ? 'Live' : 'Off';
+        cmdCnt.className = 'nav-count' + (hasAnn ? ' is-ok' : '');
+      }
+      if (cmdBadge) {
+        cmdBadge.textContent = hasAnn ? 'Announcement Live' : 'No Active Notice';
+        cmdBadge.className = 'badge ' + (hasAnn ? 'b-ok' : 'b-dim');
       }
       const allRows = g.clients || g.top_ips || [];
       const sig = JSON.stringify([t, totalBanned, cfg.min_version, cfg.require_ticket, allRows.length, allRows[0]?.last || 0, (g.recent_blocked||[])[0]?.ts || 0, guardPage, guardIpQuery]);

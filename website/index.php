@@ -516,9 +516,9 @@ vc_render_head([
         <button class="vc-tab-btn" type="button" data-showcase-tab
           data-img="/assets/screens/trunk-editor.png?v=1167"
           data-badge="Car Trunk Editor"
-          data-title="Resize trunks (0-10 slots) and pack Stash Bags &amp; items safely"
-          data-desc="Upgrade any eligible vehicle up to a 10-slot trunk, pack Narcotics and Jewelry stash bags with Cocaine, Crystal, Weed, Lean, or Marked Bills up to x99 per stack, or load weapons and consumables straight into your car."
-          data-bullets="Native per-model trunk size badges so you know what each car ships with|1-click Cocaine x99 ($118.8k/bag), Marked Bills T5, and custom dollar target fillers|Crash-safe validation prevents invalid bag stacks and protects 0-trunk motorcycles|Jump straight into any car's trunk from Your Garages or the 3D Studio">
+          data-title="Resize trunks (0-10 slots) and fill one or many cars at once"
+          data-desc="Expand any eligible car up to a 10-slot trunk, pack stash bags with Cocaine, Crystal, Weed, Lean, or Marked Bills up to x99 per stack, or use the built-in bulk trunk filler to load multiple cars at once with live slot checks and one-click undo."
+          data-bullets="Fill many trunks at once across all cars or just the ones you pick, with one-click Undo|Native per-model trunk size badges so you know what each car comes with|1-click Cocaine x99 ($118.8k/bag), Marked Bills T5, and custom dollar target fillers|Crash-safe checks stop bad stacks and protect 0-trunk motorcycles">
           Trunk Editor
         </button>
         <button class="vc-tab-btn" type="button" data-showcase-tab
@@ -540,17 +540,17 @@ vc_render_head([
         <button class="vc-tab-btn" type="button" data-showcase-tab
           data-img="/assets/screens/editor-money.png?v=1167"
           data-badge="Money &amp; BuckMe"
-          data-title="BuckMe Checking, Family Savings, Bed Stash &amp; Yasmani Pending Payouts"
-          data-desc="Clean Money dashboard with live Net Worth summary, BuckMe Checking and Family Savings ledgers, pocket wallets, safehouse bed stash ($20,000 without touching mailbox cash), and BuckMe Pending Deposits from Anonymous or Yasmani."
-          data-bullets="Respects BuckMe tier limits so edited cash stays 100% spendable in game|Safehouse Bed Stash edits only Jason's stash box, leaving uncollected mailbox payouts intact|Pending Deposits support Anonymous or Yasmani's real game payout hashes|Sticky Save file and Download buttons right on every editor tab">
+          data-title="BuckMe Checking, Family Savings, Bed Stash &amp; Pending Deposits"
+          data-desc="See your total net worth at a glance, edit BuckMe Checking and Family Savings, raise BuckMe tier limits early, top up pocket cash and the safehouse bed stash ($20,000 without touching mailbox payouts), and inspect every queued BuckMe pending deposit one by one."
+          data-bullets="Respects BuckMe tier limits so edited cash stays 100% spendable in shops|Inspect every queued BuckMe pending deposit by payer, character, and dollar amount|Pick from 13 BuckMe payout senders (Anonymous, Yasmani, Tyrone, Moses, and more)|Safehouse Bed Stash only edits Jason's stash box, leaving mailbox cash untouched">
           Money &amp; BuckMe
         </button>
         <button class="vc-tab-btn" type="button" data-showcase-tab
           data-img="/assets/screens/studio-editor.png?v=1167"
-          data-badge="Save Studio &amp; Overview"
-          data-title="Clean home hub, Dark Themes, Phone LAN QR, 3D Cache &amp; PS5 / Xbox switcher"
-          data-desc="Switch between PS5 and Xbox from the top bar, customize Dark Colour Themes, scan the built-in local SVG QR code to edit from a phone/tablet on your home Wi-Fi, enable optional on-disk 3D model caching, or browse Community Showcase codes."
-          data-bullets="1-click PS5 | Xbox switcher &amp; Dark Colour Themes right in the header|Offline SVG QR code in the footer to open Vice Custom on your phone or tablet over home Wi-Fi|Optional on-disk 3D model cache (&quot;models3d&quot;: {&quot;cache&quot;: true}) for instant repeat loads &amp; offline viewing|Built-in Community Showcase for VO- outfits &amp; VV- vehicle share codes plus Chapter 5 wardrobe safety warnings">
+          data-badge="Save Studio &amp; 12 Languages"
+          data-title="12 fluent languages, all 80 challenge goals, Dark Themes &amp; PS5 / Xbox switcher"
+          data-desc="Use Vice Custom in English or 12 other fluent languages, switch between PS5, PS5 JB, and Xbox from the top bar, check off any of the 80 story challenges with full names and goals, or scan the built-in QR code to edit from your phone on home Wi-Fi."
+          data-bullets="Full fluent translations across 12 languages (Spanish, French, German, Portuguese, Japanese, Arabic &amp; more)|All 80 challenge names and goals listed cleanly so you can pick them one by one|1-click PS5, PS5 JB &amp; Xbox switcher plus Dark Colour Themes right in the header|Built-in Community Showcase for VO- outfits &amp; VV- vehicle codes plus local QR phone access">
           Save Studio
         </button>
         <button class="vc-tab-btn" type="button" data-showcase-tab
