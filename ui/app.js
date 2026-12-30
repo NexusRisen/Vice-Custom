@@ -1308,14 +1308,15 @@
       : ann.text.trim();
     const aid = ann.id || ann.text.slice(0, 32);
     const collapsed = vcAnnCollapsed(aid);
-    const html = `<div class="vc-ann-inner${collapsed ? ' is-collapsed' : ''}">
-      <div class="vc-ann-head">
+    const html = `<div class="vc-ann-bar${collapsed ? ' is-hidden' : ''}">
+      <div class="vc-ann-inner">
         <span class="vc-ann-badge">${ic('info')}<span>Announcement</span></span>
-        <button type="button" class="btn small quiet vc-ann-toggle" data-act="vc-ann-toggle" data-ann-id="${esc(aid)}" aria-expanded="${!collapsed}">
-          ${ic('chevron-down')}<span>${collapsed ? 'Show' : 'Hide'}</span>
-        </button>
+        <p class="vc-ann-body" data-no-i18n>${esc(body).replace(/\n/g, '<br>')}</p>
+        <button type="button" class="vc-ann-close" data-act="vc-ann-toggle" data-ann-id="${esc(aid)}" title="Hide announcement" aria-label="Hide announcement">&times;</button>
       </div>
-      ${collapsed ? '' : `<p class="vc-ann-body" data-no-i18n>${esc(body).replace(/\n/g, '<br>')}</p>`}
+      <button type="button" class="vc-ann-reopen" data-act="vc-ann-toggle" data-ann-id="${esc(aid)}" aria-label="Show announcement">
+        ${ic('info')}<span>Show announcement</span>
+      </button>
     </div>`;
     if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
     el.hidden = false;

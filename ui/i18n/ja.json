@@ -4727,6 +4727,7 @@
   "Show all": "すべて表示",
   "Show all colours": "すべてのカラーを表示",
   "Show all {0}": "すべて表示（{0}）",
+  "Show announcement": "お知らせを表示",
   "Show details": "詳細を表示",
   "Show details lists each try.": "「詳細を表示」に各回の試行が表示されます。",
   "Show details lists the request.": "「詳細を表示」でそのリクエストを確認できます。",

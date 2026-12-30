@@ -4316,18 +4316,21 @@ details.cp3-details > summary { display: inline-flex; align-items: center; min-h
 .vc-minver-copy code { font-family: var(--sg-font-mono); font-size: .85em; padding: .05rem .32rem; border-radius: 4px; background: rgba(255, 255, 255, 0.08); color: var(--sg-text-1); }
 .vc-minver-acts { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 
-/* ---- Live Collapsible Announcement Banner (Admin Portal) ---- */
-.vc-announce-banner { max-width: var(--sg-max-w, 78rem); margin: var(--sg-space-2) auto 0; padding: 0 var(--sg-space-4); }
-.vc-ann-inner { display: grid; gap: .5rem; padding: .75rem 1.05rem; border-radius: var(--sg-radius-lg); background: linear-gradient(135deg, rgba(34, 211, 238, 0.11), rgba(167, 139, 250, 0.10)); border: 1px solid rgba(34, 211, 238, 0.35); box-shadow: var(--sg-elev-1); }
-.vc-ann-inner.is-collapsed { padding: .48rem .95rem; }
-.vc-ann-head { display: flex; align-items: center; gap: .65rem; min-width: 0; }
-.vc-ann-badge { display: inline-flex; align-items: center; gap: .4rem; font-size: var(--sg-text-label); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #67e8f9; flex: none; }
-.vc-ann-badge .icon { width: 1rem; height: 1rem; }
-.vc-ann-preview { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--sg-text-small); color: var(--sg-text-2); }
-.vc-ann-toggle { margin-inline-start: auto; flex: none; display: inline-flex; align-items: center; gap: .3rem; }
-.vc-ann-toggle .icon { width: .95rem; height: .95rem; transition: transform .15s ease; }
-.vc-ann-inner.is-collapsed .vc-ann-toggle .icon { transform: rotate(-90deg); }
-.vc-ann-body { margin: 0; font-size: var(--sg-text-small); color: var(--sg-text-1); line-height: 1.5; overflow-wrap: anywhere; }
+/* ---- Live Collapsible Announcement Banner (Admin Portal, matches vicecustom.net) ---- */
+.vc-announce-banner { position: relative; z-index: 30; width: 100%; }
+.vc-ann-bar { position: relative; width: 100%; background: linear-gradient(90deg, rgba(255, 62, 165, 0.12) 0%, rgba(14, 12, 28, 0.94) 25%, rgba(14, 12, 28, 0.94) 75%, rgba(34, 211, 238, 0.12) 100%); border-bottom: 1px solid rgba(255, 255, 255, 0.09); }
+.vc-ann-bar.is-hidden { background: none; border-bottom: 0; height: 0; overflow: visible; }
+.vc-ann-inner { max-width: var(--sg-max-w, 78rem); margin: 0 auto; padding: .55rem 1.5rem; display: flex; align-items: center; justify-content: center; gap: .75rem; position: relative; }
+.vc-ann-bar.is-hidden .vc-ann-inner { display: none; }
+.vc-ann-badge { display: inline-flex; align-items: center; gap: .35rem; padding: .2rem .6rem; border-radius: 999px; font-size: .68rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: #0b0816; background: linear-gradient(90deg, #ff4db0, #ffb347); flex: none; line-height: 1.2; }
+.vc-ann-badge .icon { width: .85rem; height: .85rem; }
+.vc-ann-body { margin: 0; font-size: var(--sg-text-small); font-weight: 500; color: #f8fafc; line-height: 1.45; overflow-wrap: anywhere; text-align: center; padding-inline-end: 2rem; }
+.vc-ann-close { position: absolute; inset-inline-end: 1.25rem; top: 50%; transform: translateY(-50%); width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12); color: rgba(241, 245, 249, 0.8); border-radius: 999px; font-size: 1rem; line-height: 1; cursor: pointer; transition: background .15s ease, color .15s ease; }
+.vc-ann-close:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
+.vc-ann-reopen { display: none; position: absolute; inset-inline-end: 1.25rem; top: .5rem; align-items: center; gap: .4rem; padding: .28rem .7rem; border-radius: 999px; background: rgba(14, 12, 28, 0.9); border: 1px solid rgba(255, 77, 176, 0.38); color: #f8fafc; font-size: var(--sg-text-label); font-weight: 600; cursor: pointer; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); transition: border-color .15s ease, background .15s ease; }
+.vc-ann-reopen .icon { width: .85rem; height: .85rem; color: #ff4db0; }
+.vc-ann-reopen:hover { background: rgba(30, 22, 56, 0.96); border-color: rgba(255, 77, 176, 0.68); }
+.vc-ann-bar.is-hidden .vc-ann-reopen { display: inline-flex; }
 
 /* ---- Money, BuckMe pending: the queued deposits one by one (PR #939) ---- */
 .mg3-deps { grid-column: 1 / -1; }
