@@ -1377,6 +1377,7 @@ $loginQueuedCount = !$authed ? vc_worker_count_active_jobs('ps5') : 0;
             <div class="spark-legend">
               <span><i style="background:#ff4db0"></i>Encrypt</span>
               <span><i style="background:#22d3ee"></i>Decrypt</span>
+              <span><i style="background:#fbbf24"></i>Resign</span>
               <span><i style="background:#a78bfa"></i>Keys</span>
               <span><i style="background:#fb7185"></i>Error</span>
             </div>
