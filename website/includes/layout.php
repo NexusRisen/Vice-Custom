@@ -178,30 +178,27 @@ function vc_render_head(array $opts = []): void
     }
     if ($vcAnnText !== ''):
 ?>
-  <div class="vc-site-ann-wrap" id="vc-site-ann" data-ann-id="<?= vc_e($vcAnnId) ?>" role="region" aria-label="Announcement">
+  <div class="vc-site-ann-bar" id="vc-site-ann" data-ann-id="<?= vc_e($vcAnnId) ?>" role="region" aria-label="Announcement">
     <style>
-      .vc-site-ann-wrap{max-width:1200px;margin:14px auto 0;padding:0 20px}
-      .vc-site-ann{display:flex;flex-direction:column;gap:8px;padding:12px 16px;border-radius:14px;background:linear-gradient(135deg,rgba(34,211,238,.12),rgba(167,139,250,.11));border:1px solid rgba(34,211,238,.36);box-shadow:0 8px 24px rgba(0,0,0,.22)}
-      .vc-site-ann.is-collapsed{padding:8px 14px}
-      .vc-site-ann-head{display:flex;align-items:center;gap:10px;min-width:0}
-      .vc-site-ann-badge{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:#67e8f9;flex:none}
-      .vc-site-ann-prev{display:none;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:rgba(226,232,240,.8)}
-      .vc-site-ann.is-collapsed .vc-site-ann-prev{display:block}
-      .vc-site-ann-btn{margin-left:auto;flex:none;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);color:#e2e8f0;border-radius:8px;padding:4px 10px;font-size:12px;font-weight:600;cursor:pointer}
-      .vc-site-ann-btn:hover{background:rgba(255,255,255,.14)}
-      .vc-site-ann-body{margin:0;font-size:14px;line-height:1.5;color:#f1f5f9;overflow-wrap:anywhere}
+      .vc-site-ann-bar{position:relative;z-index:40;width:100%;background:linear-gradient(90deg,rgba(255,62,165,.14) 0%,rgba(19,16,38,.94) 35%,rgba(19,16,38,.94) 65%,rgba(34,211,238,.14) 100%);border-bottom:1px solid rgba(255,255,255,.10);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+      .vc-site-ann{max-width:1200px;margin:0 auto;padding:9px 24px;display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap}
+      .vc-site-ann.is-collapsed{padding:5px 24px}
+      .vc-site-ann-badge{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:#0b0816;background:linear-gradient(90deg,#ff4db0,#ffb347);flex:none;line-height:1.2}
+      .vc-site-ann-body{margin:0;font-size:13.5px;font-weight:500;line-height:1.45;color:#f8fafc;overflow-wrap:anywhere;flex:0 1 auto;text-align:center}
       .vc-site-ann.is-collapsed .vc-site-ann-body{display:none}
+      .vc-site-ann-prev{display:none;font-size:12.5px;color:rgba(226,232,240,.65);max-width:420px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      .vc-site-ann.is-collapsed .vc-site-ann-prev{display:inline-block}
+      .vc-site-ann-btn{margin-left:4px;flex:none;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);color:rgba(241,245,249,.85);border-radius:999px;padding:3px 11px;font-size:11.5px;font-weight:600;cursor:pointer;transition:background .15s ease,color .15s ease}
+      .vc-site-ann-btn:hover{background:rgba(255,255,255,.16);color:#fff}
     </style>
     <div class="vc-site-ann" id="vc-site-ann-box">
-      <div class="vc-site-ann-head">
-        <span class="vc-site-ann-badge">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h2l4 5V5L6 10H4a1 1 0 0 0-1 1z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
-          Announcement
-        </span>
-        <span class="vc-site-ann-prev"><?= vc_e($vcAnnText) ?></span>
-        <button type="button" class="vc-site-ann-btn" id="vc-site-ann-toggle" aria-expanded="true">Hide</button>
-      </div>
+      <span class="vc-site-ann-badge">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h2l4 5V5L6 10H4a1 1 0 0 0-1 1z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+        Announcement
+      </span>
       <p class="vc-site-ann-body"><?= nl2br(vc_e($vcAnnText)) ?></p>
+      <span class="vc-site-ann-prev"><?= vc_e($vcAnnText) ?></span>
+      <button type="button" class="vc-site-ann-btn" id="vc-site-ann-toggle" aria-expanded="true">Hide</button>
     </div>
     <script>
       (function(){
