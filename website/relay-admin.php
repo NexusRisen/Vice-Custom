@@ -1507,7 +1507,10 @@ $loginQueuedCount = !$authed ? vc_worker_count_active_jobs('ps5') : 0;
         <div class="card">
           <div class="sec-h">
             <h2>Recent Errors</h2>
-            <span class="m" id="diag-updated">—</span>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+              <button type="button" class="btn-s" id="btn-copy-errs" onclick="copyErrLogs()" style="display:none;padding:5px 11px;font-size:11.5px">Copy Text</button>
+              <span class="m" id="diag-updated">—</span>
+            </div>
           </div>
           <div id="err-area"></div>
         </div>
@@ -1849,11 +1852,37 @@ $loginQueuedCount = !$authed ? vc_worker_count_active_jobs('ps5') : 0;
         document.getElementById('err-area').innerHTML = errs.length
           ? `<div class="errbox">${esc(errSig)}</div>`
           : `<span class="badge b-ok">No errors logged</span>`;
+        const cbtn = document.getElementById('btn-copy-errs');
+        if (cbtn) cbtn.style.display = errs.length ? 'inline-flex' : 'none';
       }
       const tsTxt = (sseConnected ? 'Live · ' : 'Updated · ') + fmtTime(STATE.generated_at);
       document.getElementById('updated-at').textContent = tsTxt;
       const du = document.getElementById('diag-updated');
       if (du) du.textContent = tsTxt;
+    }
+
+    function copyErrLogs() {
+      if (!lastErrSig) return;
+      const btn = document.getElementById('btn-copy-errs');
+      const done = () => {
+        if (!btn) return;
+        const prev = btn.textContent;
+        btn.textContent = 'Copied!';
+        setTimeout(() => { btn.textContent = prev; }, 1600);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(lastErrSig).then(done).catch(() => {
+          const ta = document.createElement('textarea');
+          ta.value = lastErrSig; document.body.appendChild(ta); ta.select();
+          try { document.execCommand('copy'); done(); } catch(_) {}
+          document.body.removeChild(ta);
+        });
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = lastErrSig; document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); done(); } catch(_) {}
+        document.body.removeChild(ta);
+      }
     }
 
     function renderWebhookBar() {

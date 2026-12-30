@@ -753,7 +753,7 @@ if ($endpoint === 'keys') {
                     }
                 } else {
                     vc_worker_cleanup_job($vcJobId);
-                    vc_relay_log_err('vc_worker_keys_fallback', ['status' => $vcRes['status'], 'err' => $vcRes['error']]);
+                    // Routine fallback to upstream key service; only log if the fallback itself fails.
                 }
             }
         }
