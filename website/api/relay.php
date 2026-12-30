@@ -621,6 +621,13 @@ if ($endpoint === 'status') {
         'capacity' => $capOut,
         'worker_online' => $vcWorkerOnline,
         'min_version' => (string)($guardCfg['min_version'] ?? ''),
+        'announcement' => [
+            'id'   => (string)($guardCfg['announcement_id'] ?? ''),
+            'text' => (string)($guardCfg['announcement'] ?? ''),
+            'i18n' => !empty($guardCfg['announcement_i18n']) && is_array($guardCfg['announcement_i18n'])
+                ? $guardCfg['announcement_i18n']
+                : new stdClass(),
+        ],
         'service' => 'Vice Custom relay',
         'ts' => $live['ts'],
     ]);

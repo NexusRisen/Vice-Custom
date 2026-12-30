@@ -739,8 +739,23 @@ def build_runtime(cfg, garlic_client, codec_keys=None, proxy='', notify=None, au
 
 
 _VC_LIVE_LOCK = threading.Lock()
-_VC_LIVE_CACHE = {'url': '', 'ts': 0.0, 'busy': False, 'state': None, 'workerOnline': None, 'active': 0, 'capacity': 0, 'minVersion': ''}
-_VC_LIVE_TTL = 15.0
+_VC_LIVE_CACHE = {'url': '', 'ts': 0.0, 'busy': False, 'state': None, 'workerOnline': None, 'active': 0, 'capacity': 0, 'minVersion': '', 'announcement': None}
+_VC_LIVE_TTL = 10.0
+
+
+def _clean_announcement(raw):
+    if not isinstance(raw, dict):
+        return None
+    text = str(raw.get('text') or '').strip()[:600]
+    if not text:
+        return None
+    aid = str(raw.get('id') or '').strip()[:32]
+    i18n = {}
+    if isinstance(raw.get('i18n'), dict):
+        for k, v in raw['i18n'].items():
+            if isinstance(k, str) and isinstance(v, str) and v.strip():
+                i18n[k[:16]] = v.strip()[:1200]
+    return {'id': aid, 'text': text, 'i18n': i18n}
 
 
 def _ver_tuple(v):
@@ -775,7 +790,7 @@ def _vc_live_probe(status_url):
                            creationflags=relayworker.NOWIN, env=garlic.curl_env())
         out, _, code = r.stdout.rpartition(b'\n')
         if r.returncode == 0 and code.strip() == b'200':
-            d = json.loads(out[:4096])
+            d = json.loads(out[:32768])
             if isinstance(d, dict) and d.get('crypt') in relayworker.STATES:
                 st = d['crypt']
                 wo = bool(d['worker_online']) if isinstance(d.get('worker_online'), bool) else (st not in ('down', 'off'))
@@ -785,6 +800,7 @@ def _vc_live_probe(status_url):
                     'active': max(0, int(d.get('active', 0))) if isinstance(d.get('active'), int) else 0,
                     'capacity': max(1, int(d.get('capacity', 1))) if isinstance(d.get('capacity'), int) else 1,
                     'minVersion': str(d.get('min_version') or '').strip()[:24],
+                    'announcement': _clean_announcement(d.get('announcement')),
                 }
     except Exception:
         pass
@@ -798,14 +814,14 @@ def _vc_live_probe(status_url):
 def _vc_live_status(enabled, crypt_url):
     """Return cached live Vice Custom Server status and refresh in background every 15s."""
     if not enabled:
-        return {'liveState': 'off', 'workerOnline': False, 'active': 0, 'capacity': 0, 'minVersion': ''}
+        return {'liveState': 'off', 'workerOnline': False, 'active': 0, 'capacity': 0, 'minVersion': '', 'announcement': None}
     surl = _vc_status_url(crypt_url)
     if not surl:
-        return {'liveState': 'unknown', 'workerOnline': None, 'active': 0, 'capacity': 0, 'minVersion': ''}
+        return {'liveState': 'unknown', 'workerOnline': None, 'active': 0, 'capacity': 0, 'minVersion': '', 'announcement': None}
     now = time.monotonic()
     with _VC_LIVE_LOCK:
         if _VC_LIVE_CACHE['url'] != surl:
-            _VC_LIVE_CACHE.update({'url': surl, 'ts': 0.0, 'state': None, 'workerOnline': None, 'active': 0, 'capacity': 0, 'minVersion': ''})
+            _VC_LIVE_CACHE.update({'url': surl, 'ts': 0.0, 'state': None, 'workerOnline': None, 'active': 0, 'capacity': 0, 'minVersion': '', 'announcement': None})
         need = (now - _VC_LIVE_CACHE['ts']) >= _VC_LIVE_TTL and not _VC_LIVE_CACHE['busy']
         if need:
             _VC_LIVE_CACHE['busy'] = True
@@ -816,6 +832,7 @@ def _vc_live_status(enabled, crypt_url):
             'active': _VC_LIVE_CACHE['active'],
             'capacity': _VC_LIVE_CACHE['capacity'],
             'minVersion': _VC_LIVE_CACHE['minVersion'],
+            'announcement': _VC_LIVE_CACHE['announcement'],
         }
 
 
@@ -842,6 +859,7 @@ def public_state(runtime, signin=None, app_version=''):
             'minVersion': min_ver,
             'appVersion': str(app_version or ''),
             'updateRequired': upd_req,
+            'announcement': vc_live['announcement'],
         },
         'velocity': {
             'enabled': bcfg['velocity']['enabled'],

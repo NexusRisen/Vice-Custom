@@ -101,8 +101,82 @@ function vc_guard_default_cfg(): array
         'hourly_save_limit' => 0, // 0 = unlimited saves for Vice Custom users
         'banned_hwids'      => [],
         'banned_ips'        => [],
+        'announcement'      => '',
+        'announcement_id'   => '',
+        'announcement_i18n' => [],
         'updated_at'        => 0,
     ];
+}
+
+function vc_guard_translate_announcement(string $text): array
+{
+    $text = trim($text);
+    if ($text === '') {
+        return [];
+    }
+    $targets = [
+        'de'    => 'de',
+        'nl'    => 'nl',
+        'fr'    => 'fr',
+        'es'    => 'es',
+        'pt-BR' => 'pt',
+        'it'    => 'it',
+        'pl'    => 'pl',
+        'ru'    => 'ru',
+        'ar'    => 'ar',
+        'ja'    => 'ja',
+        'ko'    => 'ko',
+        'zh-CN' => 'zh-CN',
+    ];
+    $out = [];
+    if (!function_exists('curl_multi_init')) {
+        return $out;
+    }
+    $mh = curl_multi_init();
+    $handles = [];
+    $q = rawurlencode($text);
+    foreach ($targets as $code => $tl) {
+        $ch = curl_init('https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=' . $tl . '&dt=t&q=' . $q);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 3,
+            CURLOPT_TIMEOUT        => 5,
+            CURLOPT_USERAGENT      => 'ViceCustom-Admin/1.0',
+        ]);
+        curl_multi_add_handle($mh, $ch);
+        $handles[$code] = $ch;
+    }
+    $running = null;
+    do {
+        $status = curl_multi_exec($mh, $running);
+        if ($running) {
+            curl_multi_select($mh, 0.2);
+        }
+    } while ($running > 0 && $status === CURLM_OK);
+
+    foreach ($handles as $code => $ch) {
+        $http = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $body = curl_multi_getcontent($ch);
+        curl_multi_remove_handle($mh, $ch);
+        curl_close($ch);
+        if ($http === 200 && is_string($body) && $body !== '') {
+            $dec = json_decode($body, true);
+            if (is_array($dec) && isset($dec[0]) && is_array($dec[0])) {
+                $parts = [];
+                foreach ($dec[0] as $seg) {
+                    if (is_array($seg) && isset($seg[0]) && is_string($seg[0])) {
+                        $parts[] = $seg[0];
+                    }
+                }
+                $tr = trim(implode('', $parts));
+                if ($tr !== '') {
+                    $out[$code] = $tr;
+                }
+            }
+        }
+    }
+    curl_multi_close($mh);
+    return $out;
 }
 
 function vc_guard_load_cfg(): array
@@ -150,6 +224,21 @@ function vc_guard_load_cfg(): array
         }
         $cfg['banned_ips'] = array_keys($clean);
     }
+    if (isset($dec['announcement']) && is_string($dec['announcement'])) {
+        $cfg['announcement'] = trim(substr($dec['announcement'], 0, 600));
+    }
+    if (isset($dec['announcement_id']) && is_string($dec['announcement_id'])) {
+        $cfg['announcement_id'] = preg_replace('/[^0-9A-Za-z_-]/', '', trim($dec['announcement_id'])) ?? '';
+    }
+    if (isset($dec['announcement_i18n']) && is_array($dec['announcement_i18n'])) {
+        $cleanI18n = [];
+        foreach ($dec['announcement_i18n'] as $k => $v) {
+            if (is_string($k) && is_string($v) && trim($v) !== '') {
+                $cleanI18n[$k] = trim(substr($v, 0, 1200));
+            }
+        }
+        $cfg['announcement_i18n'] = $cleanI18n;
+    }
     $cfg['updated_at'] = (int)($dec['updated_at'] ?? 0);
     return $cfg;
 }
@@ -185,6 +274,23 @@ function vc_guard_save_cfg(array $patch): array
             }
         }
         $cur['banned_hwids'] = array_keys($cleanH);
+    }
+    if (array_key_exists('announcement', $patch)) {
+        $txt = trim(str_replace("\r\n", "\n", (string)$patch['announcement']));
+        if (function_exists('mb_substr')) {
+            $txt = mb_substr($txt, 0, 600, 'UTF-8');
+        } else {
+            $txt = substr($txt, 0, 600);
+        }
+        if ($txt === '') {
+            $cur['announcement'] = '';
+            $cur['announcement_id'] = '';
+            $cur['announcement_i18n'] = [];
+        } elseif ($txt !== ($cur['announcement'] ?? '') || empty($cur['announcement_i18n'])) {
+            $cur['announcement'] = $txt;
+            $cur['announcement_id'] = substr(sha1($txt . '|' . time()), 0, 12);
+            $cur['announcement_i18n'] = vc_guard_translate_announcement($txt);
+        }
     }
     if (array_key_exists('banned_ips', $patch) && is_array($patch['banned_ips'])) {
         $clean = [];

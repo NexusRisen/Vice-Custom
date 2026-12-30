@@ -145,6 +145,7 @@
     const sel = document.getElementById('lang');
     if (sel && sel.value !== code) sel.value = code;
     busy = true; try { walk(document.body); document.title = 'Vice Custom'; } finally { obs.takeRecords(); busy = false; }
+    window.dispatchEvent(new CustomEvent('vc-lang-changed', {detail: {lang: code}}));
   }
 
   function start() {

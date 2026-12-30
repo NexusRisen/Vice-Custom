@@ -1280,11 +1280,55 @@
     el.hidden = false;
   }
 
+  // Collapsible live announcement banner from Admin Portal (independent of Minimum App Version banner)
+  const VC_ANN_KEY = 'vc-ann-collapsed';
+  function vcAnnCollapsed(id) {
+    try { return !!id && localStorage.getItem(VC_ANN_KEY) === id; } catch { return false; }
+  }
+  function vcAnnToggle(id) {
+    if (!id) return;
+    try {
+      if (localStorage.getItem(VC_ANN_KEY) === id) localStorage.removeItem(VC_ANN_KEY);
+      else localStorage.setItem(VC_ANN_KEY, id);
+    } catch {}
+    renderAnnouncementBanner();
+  }
+  function renderAnnouncementBanner() {
+    const el = $('#vc-announce-banner');
+    if (!el) return;
+    const ann = S.state?.backends?.vicecustom?.announcement;
+    if (!ann || !ann.text || !ann.text.trim() || window.SG_DEMO) {
+      el.hidden = true;
+      if (el.dataset.html) { el.innerHTML = ''; delete el.dataset.html; }
+      return;
+    }
+    const lang = (document.documentElement.lang || 'en').trim();
+    const body = (lang !== 'en' && ann.i18n && typeof ann.i18n[lang] === 'string' && ann.i18n[lang].trim())
+      ? ann.i18n[lang].trim()
+      : ann.text.trim();
+    const aid = ann.id || ann.text.slice(0, 32);
+    const collapsed = vcAnnCollapsed(aid);
+    const html = `<div class="vc-ann-inner${collapsed ? ' is-collapsed' : ''}">
+      <div class="vc-ann-head">
+        <span class="vc-ann-badge">${ic('info')}<span>Announcement</span></span>
+        ${collapsed ? `<span class="vc-ann-preview" data-no-i18n>${esc(body)}</span>` : ''}
+        <button type="button" class="btn small quiet vc-ann-toggle" data-act="vc-ann-toggle" data-ann-id="${esc(aid)}" aria-expanded="${!collapsed}">
+          ${ic('chevron-down')}<span>${collapsed ? 'Show' : 'Hide'}</span>
+        </button>
+      </div>
+      ${collapsed ? '' : `<p class="vc-ann-body" data-no-i18n>${esc(body).replace(/\n/g, '<br>')}</p>`}
+    </div>`;
+    if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
+    el.hidden = false;
+  }
+  window.addEventListener('vc-lang-changed', () => renderAnnouncementBanner());
+
   // the update row of the footer: what the updater is doing (state.update, see docs/API.md) and its controls; the
   // masthead's version pill; and the update prompt (openUpdate), which this opens by itself for a new version
   function renderUpdate() {
     const box = $('#update'), u = S.state?.update;
     renderMinVersionBanner();
+    renderAnnouncementBanner();
     renderUpdatePill(u);
     if (!u) { box.hidden = true; return; }       // a Save Garage from before 1.30.0, or the savegarage.dev demo
     updFollow(u);
@@ -23728,6 +23772,7 @@
       if (inp) { inp.value = '0000000000000000'; inp.dispatchEvent(new Event('input', {bubbles: true})); }
       return;
     }
+    if (a === 'vc-ann-toggle') { vcAnnToggle(b.dataset.annId); return; }
     if (a === 'support') { openSupport('panel', b); return; }   // the masthead pill, the footer link, Help's button
     if (a === 'support-open') { supportPanel(); return; }       // the question's Support Vice Custom: the tip choices
     if (a === 'support-later' || a === 'support-close') { supportClose(); return; }

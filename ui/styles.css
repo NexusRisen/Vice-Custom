@@ -4316,6 +4316,19 @@ details.cp3-details > summary { display: inline-flex; align-items: center; min-h
 .vc-minver-copy code { font-family: var(--sg-font-mono); font-size: .85em; padding: .05rem .32rem; border-radius: 4px; background: rgba(255, 255, 255, 0.08); color: var(--sg-text-1); }
 .vc-minver-acts { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 
+/* ---- Live Collapsible Announcement Banner (Admin Portal) ---- */
+.vc-announce-banner { max-width: var(--sg-max-w, 78rem); margin: var(--sg-space-2) auto 0; padding: 0 var(--sg-space-4); }
+.vc-ann-inner { display: grid; gap: .5rem; padding: .75rem 1.05rem; border-radius: var(--sg-radius-lg); background: linear-gradient(135deg, rgba(34, 211, 238, 0.11), rgba(167, 139, 250, 0.10)); border: 1px solid rgba(34, 211, 238, 0.35); box-shadow: var(--sg-elev-1); }
+.vc-ann-inner.is-collapsed { padding: .48rem .95rem; }
+.vc-ann-head { display: flex; align-items: center; gap: .65rem; min-width: 0; }
+.vc-ann-badge { display: inline-flex; align-items: center; gap: .4rem; font-size: var(--sg-text-label); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #67e8f9; flex: none; }
+.vc-ann-badge .icon { width: 1rem; height: 1rem; }
+.vc-ann-preview { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--sg-text-small); color: var(--sg-text-2); }
+.vc-ann-toggle { margin-inline-start: auto; flex: none; display: inline-flex; align-items: center; gap: .3rem; }
+.vc-ann-toggle .icon { width: .95rem; height: .95rem; transition: transform .15s ease; }
+.vc-ann-inner.is-collapsed .vc-ann-toggle .icon { transform: rotate(-90deg); }
+.vc-ann-body { margin: 0; font-size: var(--sg-text-small); color: var(--sg-text-1); line-height: 1.5; overflow-wrap: anywhere; }
+
 /* ---- Money, BuckMe pending: the queued deposits one by one (PR #939) ---- */
 .mg3-deps { grid-column: 1 / -1; }
 .mg3-deps .mx-count { margin-inline-start: auto; font-style: normal; font-size: var(--sg-text-label); padding: .1rem .45rem; border-radius: 999px; background: var(--sg-surface-2); color: var(--sg-text-2); border: 1px solid var(--sg-line-1); }

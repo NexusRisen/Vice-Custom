@@ -379,11 +379,22 @@ if ($method === 'POST') {
         header('Location: /admin');
         exit;
     }
-    if (in_array($action, ['guard_save', 'guard_ban', 'guard_unban', 'guard_ban_hwid', 'guard_unban_hwid'], true)) {
+    if (in_array($action, ['guard_save', 'guard_announce', 'guard_ban', 'guard_unban', 'guard_ban_hwid', 'guard_unban_hwid'], true)) {
         header('Content-Type: application/json; charset=utf-8');
         if (!vc_admin_authed($adminSecret)) {
             http_response_code(401);
             echo json_encode(['ok' => false, 'error' => 'unauthorized']);
+            exit;
+        }
+        if ($action === 'guard_announce') {
+            $saved = vc_guard_save_cfg([
+                'announcement' => (string)($_POST['announcement'] ?? ''),
+            ]);
+            echo json_encode([
+                'ok' => true,
+                'translated' => count($saved['announcement_i18n'] ?? []),
+                'guard' => vc_guard_admin_snapshot(),
+            ], JSON_UNESCAPED_SLASHES);
             exit;
         }
         if ($action === 'guard_save') {
@@ -1450,6 +1461,22 @@ $loginQueuedCount = !$authed ? vc_worker_count_active_jobs('ps5') : 0;
           </div>
         </div>
 
+        <div class="card" style="margin-bottom:14px">
+          <div class="sec-h">
+            <h2>Live App Announcement</h2>
+            <span class="m" id="g-ann-status" style="font-size:12px">Hidden (blank)</span>
+          </div>
+          <p style="margin:0 0 10px;font-size:12.5px;color:var(--muted)">Type an announcement in English to display a collapsible banner inside Vice Custom immediately. Leave blank to hide. Automatically translated into all 12 built-in languages on save — separate from the Minimum App Version update alert.</p>
+          <div style="display:flex;flex-direction:column;gap:10px">
+            <textarea id="g-ann-text" class="fleet-search" rows="2" maxlength="600" style="width:100%;resize:vertical;font-family:inherit;line-height:1.45" placeholder="Type an announcement in English (blank = no announcement displayed in Vice Custom)…"></textarea>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+              <button type="button" class="btn btn-cyan" id="g-ann-save">Publish Announcement</button>
+              <button type="button" class="btn-s" id="g-ann-clear" style="padding:7px 14px;font-size:12.5px">Clear</button>
+              <span class="m" id="g-ann-msg" style="font-size:12px"></span>
+            </div>
+          </div>
+        </div>
+
         <div class="ov-split">
           <div class="card">
             <div class="sec-h">
@@ -1997,6 +2024,14 @@ $loginQueuedCount = !$authed ? vc_worker_count_active_jobs('ps5') : 0;
         const mx = document.getElementById('g-max-ip'); if (mx) mx.value = String(cfg.max_active_per_ip ?? 0);
         const hr = document.getElementById('g-hr-lim'); if (hr) hr.value = String(cfg.hourly_save_limit ?? 0);
         const rt = document.getElementById('g-req-ticket'); if (rt) rt.checked = !!cfg.require_ticket;
+        const an = document.getElementById('g-ann-text'); if (an) an.value = cfg.announcement || '';
+      }
+      const annSt = document.getElementById('g-ann-status');
+      if (annSt) {
+        const hasAnn = !!(cfg.announcement && cfg.announcement.trim());
+        const trCnt = cfg.announcement_i18n ? Object.keys(cfg.announcement_i18n).length : 0;
+        annSt.textContent = hasAnn ? `Live · ${trCnt}/12 languages translated` : 'Hidden (blank)';
+        annSt.style.color = hasAnn ? 'var(--green)' : 'var(--muted)';
       }
       const allRows = g.clients || g.top_ips || [];
       const sig = JSON.stringify([t, totalBanned, cfg.min_version, cfg.require_ticket, allRows.length, allRows[0]?.last || 0, (g.recent_blocked||[])[0]?.ts || 0, guardPage, guardIpQuery]);
@@ -2097,6 +2132,43 @@ $loginQueuedCount = !$authed ? vc_worker_count_active_jobs('ps5') : 0;
         hourly_save_limit: document.getElementById('g-hr-lim')?.value || '0',
         require_ticket: document.getElementById('g-req-ticket')?.checked ? '1' : '0',
       });
+    });
+    async function saveAnnouncement(text) {
+      const msg = document.getElementById('g-ann-msg');
+      const btn = document.getElementById('g-ann-save');
+      if (btn) btn.disabled = true;
+      if (msg) { msg.textContent = text.trim() ? 'Publishing & translating into 12 languages…' : 'Clearing announcement…'; msg.style.color = 'var(--cyan)'; }
+      try {
+        const fd = new FormData();
+        fd.append('action', 'guard_announce');
+        fd.append('announcement', text);
+        const r = await fetch('/admin', { method: 'POST', body: fd, credentials: 'same-origin' });
+        const d = await r.json();
+        if (d.ok && d.guard) {
+          STATE.guard = d.guard;
+          const an = document.getElementById('g-ann-text'); if (an) an.value = d.guard.config?.announcement || '';
+          lastGuardSig = '';
+          renderGuard();
+          if (msg) {
+            msg.textContent = text.trim() ? `Published live (${d.translated || 0}/12 languages translated)` : 'Announcement cleared — hidden in Vice Custom';
+            msg.style.color = 'var(--green)';
+          }
+        } else if (msg) {
+          msg.textContent = d.error || 'Could not save announcement';
+          msg.style.color = 'var(--red)';
+        }
+      } catch (e) {
+        if (msg) { msg.textContent = 'Network error'; msg.style.color = 'var(--red)'; }
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+    document.getElementById('g-ann-save')?.addEventListener('click', () => {
+      saveAnnouncement(document.getElementById('g-ann-text')?.value || '');
+    });
+    document.getElementById('g-ann-clear')?.addEventListener('click', () => {
+      const an = document.getElementById('g-ann-text'); if (an) an.value = '';
+      saveAnnouncement('');
     });
     document.getElementById('g-ip-filter')?.addEventListener('input', (ev) => {
       guardIpQuery = (ev.target.value || '').trim().toLowerCase();
