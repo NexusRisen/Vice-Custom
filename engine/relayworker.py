@@ -684,6 +684,9 @@ class RelayCrypto:
             return BackupJobFailed('backup service: the job failed (%s)' % (code or 'HTTP 422'))
         if status == 401:                       # the request's time was outside the relay's window: this computer's clock
             return clock_error(date)
+        if status == 403 and code == 'update_required':
+            return BackupRefused('A Vice Custom update is required to use Vice Custom – ViceSaves. '
+                                 'Please update to the latest release to continue.')
         if status == 403:                       # the token: a build from source, or a release older than the previous one
             return BackupRefused("backup service: it doesn't take requests from this copy of Vice Custom, which isn't an "
                                  'official release or is too old (HTTP 403)')

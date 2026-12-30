@@ -4305,6 +4305,17 @@ details.cp3-details > summary { display: inline-flex; align-items: center; min-h
 @media (hover: hover) and (pointer: fine) { .mg3-over > summary:hover, .mg3-about > summary:hover { color: var(--sg-text-1); } }
 .mg3-card .mg3-over { border-top: 1px solid var(--sg-line-1); padding-top: var(--sg-space-2); }
 
+/* ---- Minimum App Version Required Banner (Vice Custom – ViceSaves) ---- */
+.vc-minver-banner { max-width: var(--sg-max-w, 78rem); margin: var(--sg-space-3) auto 0; padding: 0 var(--sg-space-4); }
+.vc-minver-inner { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sg-space-3); padding: .85rem 1.1rem; border-radius: var(--sg-radius-lg); background: linear-gradient(135deg, rgba(239, 68, 68, 0.14), rgba(245, 158, 11, 0.10)); border: 1px solid rgba(248, 113, 113, 0.45); box-shadow: var(--sg-elev-1); }
+.vc-minver-icon { flex: none; width: 2.1rem; height: 2.1rem; border-radius: 50%; display: grid; place-items: center; background: rgba(239, 68, 68, 0.18); color: var(--sg-bad); }
+.vc-minver-icon .icon { width: 1.2rem; height: 1.2rem; }
+.vc-minver-copy { flex: 1 1 20rem; min-width: 0; }
+.vc-minver-copy strong { display: block; font-size: .95rem; color: var(--sg-text-1); margin-bottom: .15rem; }
+.vc-minver-copy p { margin: 0; font-size: var(--sg-text-small); color: var(--sg-text-2); line-height: 1.45; }
+.vc-minver-copy code { font-family: var(--sg-font-mono); font-size: .85em; padding: .05rem .32rem; border-radius: 4px; background: rgba(255, 255, 255, 0.08); color: var(--sg-text-1); }
+.vc-minver-acts { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+
 /* ---- Money, BuckMe pending: the queued deposits one by one (PR #939) ---- */
 .mg3-deps { grid-column: 1 / -1; }
 .mg3-deps .mx-count { margin-inline-start: auto; font-style: normal; font-size: var(--sg-text-label); padding: .1rem .45rem; border-radius: 999px; background: var(--sg-surface-2); color: var(--sg-text-2); border: 1px solid var(--sg-line-1); }

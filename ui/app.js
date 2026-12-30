@@ -1251,10 +1251,40 @@
     renderUpdate();
   }
 
+  // Minimum App Version alert banner for Vice Custom – ViceSaves (triggered when running version < server min_version)
+  function renderMinVersionBanner() {
+    const el = $('#vc-minver-banner');
+    if (!el) return;
+    const vc = S.state?.backends?.vicecustom;
+    if (!vc?.updateRequired || window.SG_DEMO) {
+      el.hidden = true;
+      if (el.dataset.html) { el.innerHTML = ''; delete el.dataset.html; }
+      return;
+    }
+    const cur = vc.appVersion || S.state?.update?.current || '';
+    const min = vc.minVersion || '';
+    const u = S.state?.update;
+    const dlUrl = (typeof u?.notes === 'string' && u.notes.startsWith(RELEASES + '/')) ? u.notes : RELEASES;
+    const html = `<div class="vc-minver-inner">
+      <div class="vc-minver-icon" aria-hidden="true">${ic('danger')}</div>
+      <div class="vc-minver-copy">
+        <strong>Vice Custom Update Required</strong>
+        <p>Your installed version${cur ? ` (<code data-no-i18n>v${esc(cur)}</code>)` : ''} is below the minimum version (<code data-no-i18n>v${esc(min)}</code>) required to connect to <b>Vice Custom – ViceSaves</b>. Please update to the latest release to continue using PS5 save decryption, encryption, and transfer services.</p>
+      </div>
+      <div class="vc-minver-acts">
+        ${u ? `<button type="button" class="btn small primary" data-act="update-open">Update Now</button>` : ''}
+        <a class="btn small quiet" href="${esc(dlUrl)}" target="_blank" rel="noopener noreferrer">Download Latest Release</a>
+      </div>
+    </div>`;
+    if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
+    el.hidden = false;
+  }
+
   // the update row of the footer: what the updater is doing (state.update, see docs/API.md) and its controls; the
   // masthead's version pill; and the update prompt (openUpdate), which this opens by itself for a new version
   function renderUpdate() {
     const box = $('#update'), u = S.state?.update;
+    renderMinVersionBanner();
     renderUpdatePill(u);
     if (!u) { box.hidden = true; return; }       // a Save Garage from before 1.30.0, or the savegarage.dev demo
     updFollow(u);
@@ -1293,9 +1323,11 @@
     const pill = $('#update-pill');
     if (!pill) return;
     if (!u || window.SG_DEMO) { pill.hidden = true; return; }
-    const isNew = updIsNew(u) && u.latest !== u.skip && !(S.restarting || u.restarting);
-    const label = isNew ? 'Update available' : `v${u.current}`;
-    const aria = isNew ? `Update available: Vice Custom ${u.latest}` : `Vice Custom ${u.current}. Check for updates`;
+    const vcUpdReq = !!S.state?.backends?.vicecustom?.updateRequired;
+    const isNew = vcUpdReq || (updIsNew(u) && u.latest !== u.skip && !(S.restarting || u.restarting));
+    const label = vcUpdReq ? 'Update required' : isNew ? 'Update available' : `v${u.current}`;
+    const aria = vcUpdReq ? `Vice Custom update required to use Vice Custom – ViceSaves`
+      : isNew ? `Update available: Vice Custom ${u.latest}` : `Vice Custom ${u.current}. Check for updates`;
     // the button's name starts with what it shows (WCAG 2.5.3): the version, then what it does, for screen readers
     const html = `${ic('refresh')}<span class="mast-pill-label"${isNew ? '' : ' data-no-i18n'}>${esc(label)}</span>${isNew ? '<span class="upd-dot" aria-hidden="true"></span>' : '<span class="vh"> Check for updates</span>'}`;
     if (pill.dataset.html !== html) { pill.innerHTML = html; pill.dataset.html = html; }
@@ -1365,10 +1397,12 @@
     const be = st.backends;
     const vcPrimary = !!(be?.vicecustom?.enabled && be?.primary === 'vicecustom');
     const vcInfo = be?.vicecustom || {};
-    const vcDown = vcPrimary && (vcInfo.workerOnline === false || vcInfo.liveState === 'down' || vcInfo.liveState === 'off');
-    const vcBusy = vcPrimary && !vcDown && vcInfo.liveState === 'busy';
+    const vcUpdReq = !!(vcInfo.enabled && vcInfo.updateRequired);
+    const vcDown = vcPrimary && !vcUpdReq && (vcInfo.workerOnline === false || vcInfo.liveState === 'down' || vcInfo.liveState === 'off');
+    const vcBusy = vcPrimary && !vcUpdReq && !vcDown && vcInfo.liveState === 'busy';
     const altReady = (be?.chain || []).filter(x => x.ready && x.id !== 'garlic');
     const sign = !g ? null
+      : vcUpdReq && vcPrimary ? ['bad', 'Update Required · ViceSaves']
       : vcPrimary ? (vcDown
         ? (g.signedIn ? ['ok', 'GarlicSaves · Active'] : ['bad', 'Vice Custom · Offline'])
         : vcBusy ? ['wait', 'Vice Custom · Busy']
@@ -1379,7 +1413,9 @@
       : ['wait', 'Sign in or set backend'];
     const signPill = !sign ? '' : running()
       ? `<span class="pill"><span class="dot ${sign[0]}"></span>${esc(sign[1])}</span>`
-      : `<button type="button" class="pill vc-be-status-btn" data-act="go" data-view="signin" title="Open Sign in &amp; Save Backend settings"><span class="dot ${sign[0]}"></span>${esc(sign[1])}</button>`;
+      : vcUpdReq && vcPrimary
+        ? `<button type="button" class="pill vc-be-status-btn" data-act="update-open" title="A Vice Custom update is required to use Vice Custom – ViceSaves"><span class="dot ${sign[0]}"></span>${esc(sign[1])}</button>`
+        : `<button type="button" class="pill vc-be-status-btn" data-act="go" data-view="signin" title="Open Sign in &amp; Save Backend settings"><span class="dot ${sign[0]}"></span>${esc(sign[1])}</button>`;
     const html = st.localEdit ? [S.offline && !S.restarting ? '<span class="pill"><span class="dot bad"></span><b>Editor service not answering</b></span>' : '',
       '<span class="pill"><span class="dot ok"></span>Editing a file on this computer</span>'].join('') : [
       S.offline && !S.restarting ? '<span class="pill"><span class="dot bad"></span><b>Editor service not answering</b></span>' : '',
@@ -3236,18 +3272,21 @@
     if (be?.primary === 'vicecustom' && be?.vicecustom?.enabled) {
       const vc = be.vicecustom || {};
       const st = vc.liveState;
-      const offline = vc.workerOnline === false || st === 'down' || st === 'off';
-      const busy = !offline && st === 'busy';
-      const cardCls = offline ? 'vc-gq--offline' : busy ? 'vc-gq--busy' : 'vc-gq--ready';
-      const dotCls = offline ? 'err' : busy ? 'wait' : 'ok';
-      const badgeCls = offline ? 'vc-gq-badge--offline' : busy ? 'vc-gq-badge--busy' : 'vc-gq-badge--ready';
-      const badgeTxt = offline ? 'Offline · Backup Active' : busy ? 'Busy · Auto-Failover' : 'Online · Primary';
-      const keysVal = offline ? 'Backup' : 'Ready';
-      const cryptoVal = offline ? 'Offline' : busy ? 'Busy' : 'Ready';
-      const cryptoSub = offline ? 'Routing to GarlicSaves' : busy ? 'Redirecting to GarlicSaves' : 'Decrypt · Encrypt · Resign';
-      const cryptoCls = offline ? 'is-err' : busy ? 'is-warn' : 'is-ok';
+      const updReq = !!vc.updateRequired;
+      const offline = !updReq && (vc.workerOnline === false || st === 'down' || st === 'off');
+      const busy = !updReq && !offline && st === 'busy';
+      const cardCls = (updReq || offline) ? 'vc-gq--offline' : busy ? 'vc-gq--busy' : 'vc-gq--ready';
+      const dotCls = (updReq || offline) ? 'err' : busy ? 'wait' : 'ok';
+      const badgeCls = (updReq || offline) ? 'vc-gq-badge--offline' : busy ? 'vc-gq-badge--busy' : 'vc-gq-badge--ready';
+      const badgeTxt = updReq ? 'Update Required' : offline ? 'Offline · Backup Active' : busy ? 'Busy · Auto-Failover' : 'Online · Primary';
+      const keysVal = updReq ? 'Update Required' : offline ? 'Backup' : 'Ready';
+      const cryptoVal = updReq ? 'Update Required' : offline ? 'Offline' : busy ? 'Busy' : 'Ready';
+      const cryptoSub = updReq ? `Requires v${vc.minVersion || 'latest'}+` : offline ? 'Routing to GarlicSaves' : busy ? 'Redirecting to GarlicSaves' : 'Decrypt · Encrypt · Resign';
+      const cryptoCls = (updReq || offline) ? 'is-err' : busy ? 'is-warn' : 'is-ok';
       const backupCls = (offline || busy) ? 'is-ok' : '';
-      const verdict = offline
+      const verdict = updReq
+        ? `A Vice Custom update (v${vc.minVersion || 'latest'} or newer) is required to connect to Vice Custom – ViceSaves. Update Vice Custom to restore access.`
+        : offline
         ? 'Vice Custom PS5 worker is offline — saves automatically skip Vice Custom and route straight to GarlicSaves until it comes back online.'
         : busy
         ? 'Vice Custom PS5 worker is currently handling a save — new requests redirect straight to GarlicSaves with zero wait.'

@@ -346,7 +346,7 @@ def backend_state():
     """Sanitized multi-backend failover status for /api/state and /api/backend/settings (zero secrets)."""
     ak = (ACCOUNT.get('signin') or {}).get('authKind')
     rt = backends.build_runtime(CFG, G, codec_keys=_codec_keys(), proxy=CFG.get('proxy') or '', notify=crypto_failover, auth_kind=ak, version=VERSION)
-    return backends.public_state(rt, ACCOUNT.get('signin'))
+    return backends.public_state(rt, ACCOUNT.get('signin'), app_version=VERSION)
 
 
 def set_backend_settings(body):

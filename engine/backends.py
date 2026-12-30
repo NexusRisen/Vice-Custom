@@ -739,8 +739,22 @@ def build_runtime(cfg, garlic_client, codec_keys=None, proxy='', notify=None, au
 
 
 _VC_LIVE_LOCK = threading.Lock()
-_VC_LIVE_CACHE = {'url': '', 'ts': 0.0, 'busy': False, 'state': None, 'workerOnline': None, 'active': 0, 'capacity': 0}
+_VC_LIVE_CACHE = {'url': '', 'ts': 0.0, 'busy': False, 'state': None, 'workerOnline': None, 'active': 0, 'capacity': 0, 'minVersion': ''}
 _VC_LIVE_TTL = 15.0
+
+
+def _ver_tuple(v):
+    s = str(v or '').strip().lstrip('vV').split('-', 1)[0].split('+', 1)[0]
+    parts = [int(p) for p in s.split('.') if p.isdigit()]
+    return tuple(parts)
+
+
+def _ver_lt(cur, minimum):
+    a, b = _ver_tuple(cur), _ver_tuple(minimum)
+    if not a or not b:
+        return False
+    n = max(len(a), len(b))
+    return a + (0,) * (n - len(a)) < b + (0,) * (n - len(b))
 
 
 def _vc_status_url(crypt_url):
@@ -770,6 +784,7 @@ def _vc_live_probe(status_url):
                     'workerOnline': wo,
                     'active': max(0, int(d.get('active', 0))) if isinstance(d.get('active'), int) else 0,
                     'capacity': max(1, int(d.get('capacity', 1))) if isinstance(d.get('capacity'), int) else 1,
+                    'minVersion': str(d.get('min_version') or '').strip()[:24],
                 }
     except Exception:
         pass
@@ -783,14 +798,14 @@ def _vc_live_probe(status_url):
 def _vc_live_status(enabled, crypt_url):
     """Return cached live Vice Custom Server status and refresh in background every 15s."""
     if not enabled:
-        return {'liveState': 'off', 'workerOnline': False, 'active': 0, 'capacity': 0}
+        return {'liveState': 'off', 'workerOnline': False, 'active': 0, 'capacity': 0, 'minVersion': ''}
     surl = _vc_status_url(crypt_url)
     if not surl:
-        return {'liveState': 'unknown', 'workerOnline': None, 'active': 0, 'capacity': 0}
+        return {'liveState': 'unknown', 'workerOnline': None, 'active': 0, 'capacity': 0, 'minVersion': ''}
     now = time.monotonic()
     with _VC_LIVE_LOCK:
         if _VC_LIVE_CACHE['url'] != surl:
-            _VC_LIVE_CACHE.update({'url': surl, 'ts': 0.0, 'state': None, 'workerOnline': None, 'active': 0, 'capacity': 0})
+            _VC_LIVE_CACHE.update({'url': surl, 'ts': 0.0, 'state': None, 'workerOnline': None, 'active': 0, 'capacity': 0, 'minVersion': ''})
         need = (now - _VC_LIVE_CACHE['ts']) >= _VC_LIVE_TTL and not _VC_LIVE_CACHE['busy']
         if need:
             _VC_LIVE_CACHE['busy'] = True
@@ -800,13 +815,16 @@ def _vc_live_status(enabled, crypt_url):
             'workerOnline': _VC_LIVE_CACHE['workerOnline'],
             'active': _VC_LIVE_CACHE['active'],
             'capacity': _VC_LIVE_CACHE['capacity'],
+            'minVersion': _VC_LIVE_CACHE['minVersion'],
         }
 
 
-def public_state(runtime, signin=None):
+def public_state(runtime, signin=None, app_version=''):
     """Sanitized backend status & config for GET /api/state and GET /api/backend/settings (zero secrets)."""
     bcfg = runtime['cfg']
     vc_live = _vc_live_status(bcfg['vicecustom']['enabled'], bcfg['vicecustom']['cryptUrl'])
+    min_ver = vc_live['minVersion']
+    upd_req = bool(min_ver and app_version and _ver_lt(app_version, min_ver))
     return {
         'primary': bcfg['primary'],
         'hasCodecKeys': runtime['has_codec_keys'],
@@ -821,6 +839,9 @@ def public_state(runtime, signin=None):
             'workerOnline': vc_live['workerOnline'],
             'active': vc_live['active'],
             'capacity': vc_live['capacity'],
+            'minVersion': min_ver,
+            'appVersion': str(app_version or ''),
+            'updateRequired': upd_req,
         },
         'velocity': {
             'enabled': bcfg['velocity']['enabled'],
@@ -910,8 +931,9 @@ def test_backend(kind, body, cfg, garlic_client, codec_keys_ok=False):
             wo = bool(d.get('worker_online')) if isinstance(d, dict) and isinstance(d.get('worker_online'), bool) else (st not in ('down', 'off', None))
             active = max(0, int(d.get('active', 0))) if isinstance(d, dict) and isinstance(d.get('active'), int) else 0
             cap = max(1, int(d.get('capacity', 1))) if isinstance(d, dict) and isinstance(d.get('capacity'), int) else 1
+            min_ver = str(d.get('min_version') or '').strip()[:24] if isinstance(d, dict) else ''
             with _VC_LIVE_LOCK:
-                _VC_LIVE_CACHE.update({'url': surl, 'ts': time.monotonic(), 'state': st, 'workerOnline': wo, 'active': active, 'capacity': cap})
+                _VC_LIVE_CACHE.update({'url': surl, 'ts': time.monotonic(), 'state': st, 'workerOnline': wo, 'active': active, 'capacity': cap, 'minVersion': min_ver})
             if not wo or st in ('down', 'off'):
                 detail = 'Vice Custom Server reached (%d ms), but no PS5 worker is online right now' % ms
             elif st == 'busy':

@@ -620,6 +620,7 @@ if ($endpoint === 'status') {
         'active_keys' => $live['active_keys'],
         'capacity' => $capOut,
         'worker_online' => $vcWorkerOnline,
+        'min_version' => (string)($guardCfg['min_version'] ?? ''),
         'service' => 'Vice Custom relay',
         'ts' => $live['ts'],
     ]);
