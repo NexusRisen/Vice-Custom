@@ -180,41 +180,30 @@ function vc_render_head(array $opts = []): void
 ?>
   <div class="vc-site-ann-bar" id="vc-site-ann" data-ann-id="<?= vc_e($vcAnnId) ?>" role="region" aria-label="Announcement">
     <style>
-      .vc-site-ann-bar{position:relative;z-index:40;width:100%;background:linear-gradient(90deg,rgba(255,62,165,.14) 0%,rgba(19,16,38,.94) 35%,rgba(19,16,38,.94) 65%,rgba(34,211,238,.14) 100%);border-bottom:1px solid rgba(255,255,255,.10);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
-      .vc-site-ann{max-width:1200px;margin:0 auto;padding:9px 24px;display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap}
-      .vc-site-ann.is-collapsed{padding:5px 24px}
+      .vc-site-ann-bar{position:relative;z-index:40;width:100%;background:linear-gradient(90deg,rgba(255,62,165,.12) 0%,rgba(14,12,28,.96) 25%,rgba(14,12,28,.96) 75%,rgba(34,211,238,.12) 100%);border-bottom:1px solid rgba(255,255,255,.09)}
+      .vc-site-ann{max-width:1200px;margin:0 auto;padding:9px 24px;display:flex;align-items:center;justify-content:center;gap:12px;position:relative}
       .vc-site-ann-badge{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:#0b0816;background:linear-gradient(90deg,#ff4db0,#ffb347);flex:none;line-height:1.2}
-      .vc-site-ann-body{margin:0;font-size:13.5px;font-weight:500;line-height:1.45;color:#f8fafc;overflow-wrap:anywhere;flex:0 1 auto;text-align:center}
-      .vc-site-ann.is-collapsed .vc-site-ann-body{display:none}
-      .vc-site-ann-prev{display:none;font-size:12.5px;color:rgba(226,232,240,.65);max-width:420px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-      .vc-site-ann.is-collapsed .vc-site-ann-prev{display:inline-block}
-      .vc-site-ann-btn{margin-left:4px;flex:none;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);color:rgba(241,245,249,.85);border-radius:999px;padding:3px 11px;font-size:11.5px;font-weight:600;cursor:pointer;transition:background .15s ease,color .15s ease}
+      .vc-site-ann-body{margin:0;font-size:13.5px;font-weight:500;line-height:1.45;color:#f8fafc;overflow-wrap:anywhere;text-align:center;padding-right:28px}
+      .vc-site-ann-btn{position:absolute;right:20px;top:50%;transform:translateY(-50%);width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);color:rgba(241,245,249,.75);border-radius:999px;font-size:15px;line-height:1;cursor:pointer;transition:background .15s ease,color .15s ease}
       .vc-site-ann-btn:hover{background:rgba(255,255,255,.16);color:#fff}
     </style>
-    <div class="vc-site-ann" id="vc-site-ann-box">
+    <div class="vc-site-ann">
       <span class="vc-site-ann-badge">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h2l4 5V5L6 10H4a1 1 0 0 0-1 1z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
         Announcement
       </span>
       <p class="vc-site-ann-body"><?= nl2br(vc_e($vcAnnText)) ?></p>
-      <span class="vc-site-ann-prev"><?= vc_e($vcAnnText) ?></span>
-      <button type="button" class="vc-site-ann-btn" id="vc-site-ann-toggle" aria-expanded="true">Hide</button>
+      <button type="button" class="vc-site-ann-btn" id="vc-site-ann-close" title="Dismiss announcement" aria-label="Dismiss announcement">&times;</button>
     </div>
     <script>
       (function(){
-        var w = document.getElementById('vc-site-ann'), box = document.getElementById('vc-site-ann-box'), btn = document.getElementById('vc-site-ann-toggle');
-        if (!w || !box || !btn) return;
-        var id = w.getAttribute('data-ann-id') || '', key = 'vc-site-ann-collapsed';
-        function apply(col){
-          box.classList.toggle('is-collapsed', col);
-          btn.textContent = col ? 'Show' : 'Hide';
-          btn.setAttribute('aria-expanded', String(!col));
-        }
-        try { apply(id && localStorage.getItem(key) === id); } catch(_) {}
+        var w = document.getElementById('vc-site-ann'), btn = document.getElementById('vc-site-ann-close');
+        if (!w || !btn) return;
+        var id = w.getAttribute('data-ann-id') || '', key = 'vc-site-ann-dismissed';
+        try { if (id && localStorage.getItem(key) === id) { w.style.display = 'none'; return; } } catch(_) {}
         btn.addEventListener('click', function(){
-          var next = !box.classList.contains('is-collapsed');
-          try { if (next) localStorage.setItem(key, id); else localStorage.removeItem(key); } catch(_) {}
-          apply(next);
+          w.style.display = 'none';
+          try { if (id) localStorage.setItem(key, id); } catch(_) {}
         });
       })();
     </script>

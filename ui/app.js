@@ -1311,7 +1311,6 @@
     const html = `<div class="vc-ann-inner${collapsed ? ' is-collapsed' : ''}">
       <div class="vc-ann-head">
         <span class="vc-ann-badge">${ic('info')}<span>Announcement</span></span>
-        ${collapsed ? `<span class="vc-ann-preview" data-no-i18n>${esc(body)}</span>` : ''}
         <button type="button" class="btn small quiet vc-ann-toggle" data-act="vc-ann-toggle" data-ann-id="${esc(aid)}" aria-expanded="${!collapsed}">
           ${ic('chevron-down')}<span>${collapsed ? 'Show' : 'Hide'}</span>
         </button>
