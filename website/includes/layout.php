@@ -181,11 +181,16 @@ function vc_render_head(array $opts = []): void
   <div class="vc-site-ann-bar" id="vc-site-ann" data-ann-id="<?= vc_e($vcAnnId) ?>" role="region" aria-label="Announcement">
     <style>
       .vc-site-ann-bar{position:relative;z-index:40;width:100%;background:linear-gradient(90deg,rgba(255,62,165,.12) 0%,rgba(14,12,28,.96) 25%,rgba(14,12,28,.96) 75%,rgba(34,211,238,.12) 100%);border-bottom:1px solid rgba(255,255,255,.09)}
+      .vc-site-ann-bar.is-hidden{background:none;border-bottom:0;height:0;overflow:visible}
       .vc-site-ann{max-width:1200px;margin:0 auto;padding:9px 24px;display:flex;align-items:center;justify-content:center;gap:12px;position:relative}
+      .vc-site-ann-bar.is-hidden .vc-site-ann{display:none}
       .vc-site-ann-badge{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:#0b0816;background:linear-gradient(90deg,#ff4db0,#ffb347);flex:none;line-height:1.2}
       .vc-site-ann-body{margin:0;font-size:13.5px;font-weight:500;line-height:1.45;color:#f8fafc;overflow-wrap:anywhere;text-align:center;padding-right:28px}
       .vc-site-ann-btn{position:absolute;right:20px;top:50%;transform:translateY(-50%);width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);color:rgba(241,245,249,.75);border-radius:999px;font-size:15px;line-height:1;cursor:pointer;transition:background .15s ease,color .15s ease}
       .vc-site-ann-btn:hover{background:rgba(255,255,255,.16);color:#fff}
+      .vc-site-ann-reopen{display:none;position:absolute;right:20px;top:8px;align-items:center;gap:6px;padding:4px 11px;border-radius:999px;background:rgba(14,12,28,.88);border:1px solid rgba(255,77,176,.35);color:#f8fafc;font-size:11.5px;font-weight:600;cursor:pointer;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 4px 14px rgba(0,0,0,.35);transition:border-color .15s ease,background .15s ease}
+      .vc-site-ann-reopen:hover{background:rgba(30,22,56,.96);border-color:rgba(255,77,176,.65)}
+      .vc-site-ann-bar.is-hidden .vc-site-ann-reopen{display:inline-flex}
     </style>
     <div class="vc-site-ann">
       <span class="vc-site-ann-badge">
@@ -193,18 +198,24 @@ function vc_render_head(array $opts = []): void
         Announcement
       </span>
       <p class="vc-site-ann-body"><?= nl2br(vc_e($vcAnnText)) ?></p>
-      <button type="button" class="vc-site-ann-btn" id="vc-site-ann-close" title="Dismiss announcement" aria-label="Dismiss announcement">&times;</button>
+      <button type="button" class="vc-site-ann-btn" id="vc-site-ann-close" title="Hide announcement" aria-label="Hide announcement">&times;</button>
     </div>
+    <button type="button" class="vc-site-ann-reopen" id="vc-site-ann-open" aria-label="Show announcement">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#ff4db0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h2l4 5V5L6 10H4a1 1 0 0 0-1 1z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+      Show announcement
+    </button>
     <script>
       (function(){
-        var w = document.getElementById('vc-site-ann'), btn = document.getElementById('vc-site-ann-close');
-        if (!w || !btn) return;
+        var w = document.getElementById('vc-site-ann'), closeBtn = document.getElementById('vc-site-ann-close'), openBtn = document.getElementById('vc-site-ann-open');
+        if (!w || !closeBtn || !openBtn) return;
         var id = w.getAttribute('data-ann-id') || '', key = 'vc-site-ann-dismissed';
-        try { if (id && localStorage.getItem(key) === id) { w.style.display = 'none'; return; } } catch(_) {}
-        btn.addEventListener('click', function(){
-          w.style.display = 'none';
-          try { if (id) localStorage.setItem(key, id); } catch(_) {}
-        });
+        function setHidden(h){
+          w.classList.toggle('is-hidden', h);
+          try { if (h && id) localStorage.setItem(key, id); else localStorage.removeItem(key); } catch(_) {}
+        }
+        try { if (id && localStorage.getItem(key) === id) w.classList.add('is-hidden'); } catch(_) {}
+        closeBtn.addEventListener('click', function(){ setHidden(true); });
+        openBtn.addEventListener('click', function(){ setHidden(false); });
       })();
     </script>
   </div>
