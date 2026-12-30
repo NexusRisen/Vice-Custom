@@ -1357,6 +1357,7 @@
     syncPlatformSwitch();
     if (jbUI()) { window.VCJbFlow.renderStatus(statusEl, S.state); return; }
     if (xboxUI()) { window.SGXboxFlow.renderStatus(statusEl); return; }
+    if (statusEl) { statusEl.dataset.mode = 'ps5'; delete statusEl.dataset.html; }
     const st = S.state || {};
     const c = st.console;
     const net = st.network;

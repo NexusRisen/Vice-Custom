@@ -37,7 +37,7 @@
     const c=cloud();
     const text=c.connected?'Xbox cloud connected':c.identity?'Confirm your Xbox account':'Xbox cloud saves';
     const html=`<span class="pill"><span class="dot ${c.connected?'ok':'wait'}"></span>${text}</span>${c.identity?`<span class="pill" data-no-i18n><span class="vc-priv-id">${esc(c.identity.gamertag)}</span></span>`:''}`;
-    if(el.dataset.html!==html){el.innerHTML=html;el.dataset.html=html;}
+    if(el.dataset.html!==html||el.dataset.mode!=='xbox'){el.innerHTML=html;el.dataset.html=html;el.dataset.mode='xbox';}
   }
   function renderRoute(el) {
     const at=steps.findIndex(s=>s[0]===step);

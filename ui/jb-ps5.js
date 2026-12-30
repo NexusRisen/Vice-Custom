@@ -110,6 +110,8 @@
 
   function renderStatus(el, st) {
     if (!el) return;
+    el.dataset.mode = 'jbps5';
+    delete el.dataset.html;
     syncFromState(st);
     const js = st?.jbPs5Status || {};
     const open = st?.jbPs5;
