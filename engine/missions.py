@@ -221,6 +221,17 @@ def _bios():
     return out
 
 
+def _chapter_titles():
+    import missiontext
+    return {str(n): t for n, t in missiontext.CHAPTERS.items()}
+
+
+def _about(mid):
+    """The mission's text in the page's other languages, and the English one where it has no 'bio' (missiontext.py), or None."""
+    import missiontext
+    return {k: v for k, v in (('en', missiontext.EN.get(mid)), ('pt-BR', missiontext.PT.get(mid))) if v} or None
+
+
 def _stats(save):
     """{owner hash: (highest medal, best time ms)} from the stats section, or {} when it can't be read."""
     try:
@@ -300,7 +311,8 @@ def read(b):
                     'optional': m['optional'], 'done': done, 'source': src,
                     'parts': len(states), 'partsDone': n_done if known else 0,
                     'bestTime': (sum(times) if all(times) else 0) if done else 0,
-                    'bio': bios.get(m['bio'], (None, None))[0], 'bioSource': bios.get(m['bio'], (None, None))[1]})
+                    'bio': bios.get(m['bio'], (None, None))[0], 'bioSource': bios.get(m['bio'], (None, None))[1],
+                    'about': _about(m['id'])})
     chapters = []
     for c in CHAPTERS:
         ms = [x for x in out if x['chapter'] == c]
@@ -320,5 +332,5 @@ def read(b):
     return {'known': known, 'percent': _percent(save), 'records': len(story) if known else None,
             'percentFromRecords': tasks.percent_for(len(story)) if known else None,
             'chapter': cur, 'chapterDone': ch[1] if ch else None, 'upNext': nxt,
-            'chapters': chapters, 'missions': out,
+            'chapters': chapters, 'chapterTitles': _chapter_titles(), 'missions': out,
             'unknown': sorted(fl.hexid(h) for h in story if h not in RECORDS)}
