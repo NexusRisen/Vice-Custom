@@ -91,6 +91,7 @@ CHEATS (read_cheats, apply_cheats: the Completion tab's cheat list)
 import json
 import re
 
+import challengetext
 import cheatdata
 import featurelib as fl
 
@@ -117,17 +118,10 @@ OTHER_SETS = {
     0xe7c89bfd: ('goals', 'Per-save goals with per-character progress'),
     0xd6d53427: ('reward_trackers', 'Per-save cheat unlock trackers (completed on their own: read_cheats, apply_cheats)'),
 }
-# First challenge of each category, from the stats screens (title, description).
-KNOWN = {
-    0x624b005d: ('Speed Kills', 'Kill 3 enemies in under 30 seconds.'),
-    0x9cc2329b: ('Mugging', 'Rob 5 pedestrians.'),
-    0x8244cf1e: ('WAiNK Locations', 'Scan any 4 landmarks, curiosities, or sculptures with WAiNK.'),
-    0xd5dae49d: ('Gym Member', 'Become a member at any gym.'),
-    0xc58c59c7: ('Vehicle Modder', 'Make 5 modifications to your vehicle using a mod shop.'),
-    0xa3649639: ('Basketball Rookie', 'Score a basketball shot at 3 different hoops in a day.'),
-    0x2621d002: ('Alligator Kills', 'Kill 3 wild alligators.'),
-    0x450d7231: ('Vehicle Discovery', 'Examine or discover 6 different vehicles.'),
-}
+# The names and goals known by id (challengetext.py: where they come from and how each got its id): (title, goal). GOALS:
+# the goal in the page's other languages, where there is one.
+KNOWN = {i: (title, en) for i, (title, en, _pt) in challengetext.TEXT.items()}
+GOALS = {i: {'pt-BR': pt} for i, (_title, _en, pt) in challengetext.TEXT.items()}
 REWARDS = {   # game text: 'Spawns a <vehicle>. To unlock: Complete 5 / all <category> challenges.'
     'combat': ('Speeder 700 GT', 'Bravado Banshee'), 'criminal': ('Maibatsu Sanchez', 'Western Zombie Bobber'),
     'exploration': ('Nagasaki Sea Sparrow', 'Nagasaki Carbon RS'), 'fitness': ('Tuff BMX', "'65 Vapid Dominator"),
@@ -289,7 +283,7 @@ def read(b):
                 a, z, (bb, ii, oo) = sc[0]
                 prog = {'score': t[a:z].decode(), 'stat': '%08x/%08x/%08x' % (bb, ii, oo)}
             items.append({'id': fl.hexid(r['id']), 'n': r['index'] + 1, 'title': _label(r),
-                          'description': KNOWN.get(r['id'], (None, None))[1], 'done': r['done'], 'progress': prog})
+                          'description': KNOWN.get(r['id'], (None, None))[1], 'goals': GOALS.get(r['id']), 'done': r['done'], 'progress': prog})
         done = sum(1 for r in rs if r['done'])
         counter = st.value(B_COUNTER, sid)
         cats.append({'id': fl.hexid(sid), 'key': k, 'label': label, 'done': done, 'of': len(rs), 'counter': counter,

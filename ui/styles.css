@@ -4304,6 +4304,37 @@ details.cp3-details > summary { display: inline-flex; align-items: center; min-h
 .mg3-over > summary:focus-visible, .mg3-about > summary:focus-visible { outline: 2px solid var(--sg-focus); outline-offset: 2px; }
 @media (hover: hover) and (pointer: fine) { .mg3-over > summary:hover, .mg3-about > summary:hover { color: var(--sg-text-1); } }
 .mg3-card .mg3-over { border-top: 1px solid var(--sg-line-1); padding-top: var(--sg-space-2); }
+
+/* ---- Money, BuckMe pending: the queued deposits one by one (PR #939) ---- */
+.mg3-deps { grid-column: 1 / -1; }
+.mg3-deps .mx-count { margin-inline-start: auto; font-style: normal; font-size: var(--sg-text-label); padding: .1rem .45rem; border-radius: 999px; background: var(--sg-surface-2); color: var(--sg-text-2); border: 1px solid var(--sg-line-1); }
+.mg3-deps-body { max-height: 26rem; overflow: auto; border: 1px solid var(--sg-line-1); border-radius: var(--sg-radius-md); margin-top: var(--sg-space-2); }
+.mg3-deps table { width: 100%; border-collapse: collapse; font-size: var(--sg-text-small); }
+.mg3-deps th { position: sticky; top: 0; padding: .5rem .75rem; background: var(--sg-surface-2); color: var(--sg-text-2); font-size: var(--sg-text-label); text-align: start; }
+.mg3-deps td { padding: .5rem .75rem; border-top: 1px solid var(--sg-line-1); color: var(--sg-text-2); overflow-wrap: anywhere; }
+.mg3-deps td b { color: var(--sg-text-1); font-weight: 600; }
+.mg3-deps td small { color: var(--sg-text-3); font-family: var(--sg-font-mono); }
+.mg3-deps :is(th, td):last-child { text-align: end; }
+.mg3-deps td.fig { color: var(--sg-cash); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mg3-deps .help { margin-top: var(--sg-space-2); }
+
+/* ---- Completion, Challenges, Pick one by one (PR #938) ---- */
+.vc-chal-cat { flex-wrap: wrap; }
+.vc-chal-fold { flex: 1 0 100%; margin-top: var(--sg-space-2); border-top: 1px solid var(--sg-line-1); padding-top: var(--sg-space-2); }
+.vc-chal-fold > summary { display: flex; align-items: center; gap: .45rem; cursor: pointer; font-size: var(--sg-text-small); font-weight: 600; color: var(--sg-text-2); list-style: none; user-select: none; }
+.vc-chal-fold > summary::-webkit-details-marker { display: none; }
+.vc-chal-fold > summary .icon { width: 1rem; height: 1rem; transition: transform .15s ease; transform: rotate(-90deg); }
+.vc-chal-fold[open] > summary .icon { transform: none; }
+.vc-chal-cnt { margin-inline-start: auto; font-style: normal; font-size: var(--sg-text-label); color: var(--sg-accent-text, var(--sg-accent-solid)); }
+.vc-chal-list { list-style: none; margin: var(--sg-space-2) 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: var(--sg-space-2); }
+.vc-chal-item label { display: flex; align-items: flex-start; gap: .55rem; padding: .5rem .65rem; border: 1px solid var(--sg-line-1); border-radius: var(--sg-radius-md); background: var(--sg-surface-2); cursor: pointer; }
+.vc-chal-item.is-done label { opacity: .72; cursor: default; }
+.vc-chal-item.is-picked label { border-color: var(--sg-accent-solid); }
+.vc-chal-item input { margin-top: .2rem; flex: none; accent-color: var(--sg-accent-solid); }
+.vc-chal-text { display: grid; gap: .15rem; min-width: 0; }
+.vc-chal-text b { font-size: var(--sg-text-small); color: var(--sg-text-1); font-weight: 600; }
+.vc-chal-text small { color: var(--sg-text-2); font-size: var(--sg-text-small); line-height: 1.4; }
+.vc-chal-done { font-style: normal; font-size: var(--sg-text-label); color: var(--sg-ok); margin-inline-start: .35rem; }
 .mg3-about { margin: calc(-1 * var(--sg-space-2)) 0 var(--sg-space-4); }
 .mg3-about-body { display: grid; gap: var(--sg-space-2); padding: 0 0 var(--sg-space-2); padding-inline-start: 1.6rem; color: var(--sg-text-2); font-size: var(--sg-text-small); max-width: var(--sg-measure); }
 .mg3-about-body > p { margin: 0; }

@@ -4465,6 +4465,13 @@
         <span class="help">${x.kind === 'pending'
           ? `Up to $${nf.format(x.maxStacks)}. Above $${nf.format(x.max)}, deposits are queued in larger chunks (still at most ${nf.format(x.maxEntries || 100)} entries). The game may refuse chunks above half your BuckMe limit. Not tested on PS5 yet. Keep a backup.`
           : `Up to $${nf.format(x.maxStacks)}. Amounts above $${nf.format(x.max)} go into extra stacks the game may not let you spend. Vice Custom caps this at ${nf.format(x.stackCap ?? 100)} stacks to prevent payment lag.`}</span></div></details>`;
+    // the queued deposits one by one, as BuckMe lists them (money.pending_deposits), read only
+    const depositList = x => !x.deposits?.length ? '' : `<details class="mg3-over mg3-deps" data-keep="mg3Deposits" ${S.keep.mg3Deposits ? 'open' : ''}><summary>${ic('chevron-down')}<span>Pending deposits</span><em class="mx-count" data-no-i18n>${nf.format(x.deposits.length)}</em></summary>
+        <div class="mg3-deps-body"><table><thead><tr><th scope="col">From</th><th scope="col">Description</th><th scope="col">Character</th><th scope="col">Amount</th></tr></thead><tbody>${x.deposits.map(p => `<tr>
+          <td>${p.payer ? `<b data-no-i18n>${esc(p.payer)}</b>` : p.own ? '<b>Added by Vice Custom</b>' : `<b>Unknown payer</b>${p.payerId ? ` <small data-no-i18n>${esc(p.payerId)}</small>` : ''}`}</td>
+          <td>${p.note ? `<span data-no-i18n>${esc(p.note)}</span>` : p.noteId ? `<small data-no-i18n>${esc(p.noteId)}</small>` : ''}</td>
+          <td data-no-i18n>${p.owner ? p.owner === 'lucia' ? 'Lucia' : 'Jason' : ''}</td><td class="fig" data-no-i18n>$${nf.format(p.amount)}</td></tr>`).join('')}</tbody></table></div>
+        <p class="help">The deposits this save holds now, newest first. A code stands for a name Vice Custom doesn’t know yet.</p></details>`;
     // BuckMe pending: who the deposits say they came from (money.PENDING_SENDERS)
     const pendingFrom = (x, key) => {
       const savedSender = x.sender || 'anonymous';
@@ -4554,7 +4561,7 @@
           ${safe}
           ${x.kind === 'pending' ? pendingFrom(x, key) : ''}
           <p class="mg3-wait">${ic('check')}<span>Changed. Press Save edits to keep it.</span></p>
-          ${exp ? stacksOpt(x, key, on) : ''}</section>`;
+          ${x.kind === 'pending' ? depositList(x) : ''}${exp ? stacksOpt(x, key, on) : ''}</section>`;
     };
     const bankSum = (bank ? shown(bank) : 0) + (sav ? shown(sav) : 0);
     const pendSum = pend ? shown(pend) : 0;
@@ -12419,6 +12426,156 @@
     for (const sl of slots || []) for (const c of sl.contents || []) total += (byId.get(c.item)?.unitValue || 0) * (c.qty || 0);
     return total;
   }
+  // ---- Fill many trunks at once (PR #937): the loot, how much of it and in which vehicles, staged like any other
+  // trunk edit, so nothing is written before Save edits. Only stash bags are filled; a slot with anything else in it
+  // (a weapon, a raw item) stays as it is.
+  const GA_TRB_STACKS = 50;        // stacks one row may put in a bag: the game kept bags of 51 through a load and a save
+  const gaTrunkBulkState = () => (S.ga.trunkFill ||= {open: false, rows: [{item: '', qty: 99, times: 1}], scope: 'this', pick: {}, mode: 'add', fill: true, bag: '', undo: null});
+  const gaTrunkVeh = (file, guid) => (S.garage[file]?.vehicles || []).find(x => x.guid === guid);
+  const gaTrunkSig = tr => tr ? JSON.stringify({size: tr.size, slots: tr.slots}) : '';
+  const gaTrunkRowsOf = (size, slots) => size > 0 ? 1 + (slots || []).reduce((n, sl) => n + 1 + (sl.contents || []).length, 0) : 0;
+  // the inventory rows the staged trunk edits add (or take out) over the ones the save holds
+  function gaTrunkRowsStaged(file) {
+    const g = gaDraft(file);
+    let n = 0;
+    for (const v of (S.garage[file]?.vehicles || []).filter(x => g.trunks?.[x.guid])) {
+      const st = gaTrunkState(file, v);
+      n += gaTrunkRowsOf(st.size, st.slots) - gaTrunkRowsOf(v.trunk?.size || 0, v.trunk?.slots);
+    }
+    return n;
+  }
+  function gaTrunkBulkPlan(file) {
+    const G = S.garage[file], B = gaTrunkBulkState(), cat = G.trunkCatalog || {}, qtyMax = cat.qtyMax || 99;
+    const bags = new Set((cat.bags || []).map(b => b.id)), comm = cat.commodities || [];
+    const num = (x, max) => Math.max(1, Math.min(max, parseInt(x, 10) || 1));
+    const loot = B.rows.map(r => ({item: r.item || comm[0]?.id, qty: num(r.qty, qtyMax), times: num(r.times, GA_TRB_STACKS)})).filter(r => r.item);
+    const stacks = loot.flatMap(r => Array.from({length: r.times}, () => ({item: r.item, qty: r.qty})));
+    const newBag = B.bag || comm.find(c => c.id === loot[0]?.item)?.bag || cat.bags?.[0]?.id;     // the first loot's usual bag unless one is picked
+    const all = [...(G.vehicles || [])], withTrunk = all.filter(v => gaTrunkState(file, v).size > 0);
+    const cars = withTrunk.filter(v => B.scope === 'all' || (B.scope === 'pick' ? B.pick[v.guid] : v.guid === S.ga.trunkGuid));
+    const out = {withTrunk, edits: [], bags: 0, kept: 0, rows: 0, perBag: stacks.length, value: 0};
+    for (const v of cars) {
+      const st = gaTrunkState(file, v), by = new Map(st.slots.map(sl => [sl.slotIndex, sl])), slots = [];
+      let hit = 0;
+      for (let i = 0; i < st.size; i++) {
+        const sl = by.get(i);
+        if (sl && !bags.has(String(sl.item).toLowerCase())) { slots.push(structuredClone(sl)); out.kept++; continue; }
+        if (!sl && !B.fill) continue;
+        const had = B.mode === 'replace' ? [] : structuredClone(sl?.contents || []);
+        slots.push({slotIndex: i, item: sl?.item || newBag, qty: sl?.qty || 1, contents: [...had, ...structuredClone(stacks)]});
+        hit++;
+      }
+      if (!hit) continue;
+      out.bags += hit;
+      out.edits.push({v, size: st.size, slots});
+      out.rows += gaTrunkRowsOf(st.size, slots) - gaTrunkRowsOf(st.size, st.slots);
+      out.value += gaTrunkVal(G, slots) - gaTrunkVal(G, st.slots);
+    }
+    const now = luciaSlots(file);
+    out.tested = Math.max(G.itemMax || 5492, G.items || 0);
+    out.cap = Math.max((G.itemMax || 5492) + (G.itemHeadroom ?? 300), G.items || 0);
+    out.after = now == null ? null : now + out.rows;
+    out.over = out.after != null && out.rows > 0 && out.after > out.cap;
+    // the stacks a bag could take with the same vehicles, for the message when they don't all fit
+    out.most = out.over ? Math.max(0, Math.floor((out.cap - now - (out.rows - out.bags * out.perBag)) / out.bags)) : null;
+    out.ok = out.bags > 0 && stacks.length > 0 && !out.over;
+    return out;
+  }
+  function gaTrunkBulkSum(p) {
+    const pill = (k, v, cls = '') => `<span class="gtr-pill${cls}"><span>${k}</span> <b data-no-i18n>${esc(v)}</b></span>`;
+    const why = !p.edits.length ? '<p class="note">Nothing to fill yet: pick a vehicle that has a trunk with a stash bag or an empty slot.</p>'
+      : p.over ? `<p class="note is-over" role="alert">${esc(T('This doesn’t fit in the inventory. At most {0} stacks per bag fit in these vehicles.').replace('{0}', nf.format(p.most)))}</p>`
+      : p.after != null && p.after > p.tested && p.rows > 0 ? `<p class="note">${riskTag('experimental')} <span>This is more inventory slots than any save known to load.</span></p>`
+      : p.kept ? '<p class="note">Slots that hold something other than a stash bag stay as they are.</p>' : '';
+    return `${pill('Vehicles', nf.format(p.edits.length))}${pill('Bags', nf.format(p.bags))}${pill('Stacks per bag', `${gaTrunkBulkState().mode === 'replace' ? '' : '+'}${nf.format(p.perBag)}`)}${
+      p.value ? pill('Value', `${p.value < 0 ? '−' : '+'}$${nf.format(Math.abs(p.value))}`, ' is-cash') : ''}${
+      p.after != null ? pill('Inventory slots', `${nf.format(p.after)} / ${nf.format(p.cap)}`) : ''}${why}`;
+  }
+  // the last fill can be undone while those trunks are still as it left them
+  const gaTrunkBulkUndo = file => {
+    const u = gaTrunkBulkState().undo;
+    return u && u.file === file && u.cars.every(c => { const v = gaTrunkVeh(file, c.guid); return v && gaTrunkSig(gaDraft(file).trunks[c.guid]) === c.sig; }) ? u : null;
+  };
+  function gaTrunkBulk(s) {
+    const G = S.garage[s.file], B = gaTrunkBulkState(), cat = G.trunkCatalog || {}, qtyMax = cat.qtyMax || 99, p = gaTrunkBulkPlan(s.file);
+    const opts = (list, want) => list.map(c => `<option value="${esc(c.id)}"${c.id === want ? ' selected' : ''}>${esc(c.label)}${c.unitValue ? ` ($${nf.format(c.unitValue)})` : ''}</option>`).join('');
+    const radio = (k, v, label, extra = '') => `<label class="gtr-bulk-opt"><input type="radio" name="gtrb-${k}" value="${v}" data-ga-trb="${k}"${B[k] === v ? ' checked' : ''}><span>${label}</span>${extra}</label>`;
+    const rows = B.rows.map((r, i) => `<div class="gtr-bulk-row">
+        <label><span>Type</span><select data-ga-trb="item" data-i="${i}">${opts(cat.commodities || [], r.item)}</select></label>
+        <label><span>Quantity</span><input type="number" min="1" max="${qtyMax}" value="${esc(String(r.qty))}" data-ga-trb="qty" data-i="${i}"></label>
+        <label><span>Stacks per bag</span><input type="number" min="1" max="${GA_TRB_STACKS}" value="${esc(String(r.times))}" data-ga-trb="times" data-i="${i}"></label>
+        ${B.rows.length > 1 ? `<button type="button" class="gtr-qbtn" data-act="ga-tr-bulk-rm" data-i="${i}" title="Remove" aria-label="Remove">×</button>` : ''}
+      </div>`).join('');
+    const cars = B.scope !== 'pick' ? '' : `<div class="row"><button type="button" class="btn small quiet" data-act="ga-tr-bulk-all">Select all</button><button type="button" class="btn small quiet" data-act="ga-tr-bulk-none">Select none</button></div>
+      <div class="gtr-bulk-cars">${p.withTrunk.map(v => { const st = gaTrunkState(s.file, v); return `<label class="gtr-bulk-opt"><input type="checkbox" data-ga-trb="pick" data-guid="${esc(v.guid)}"${B.pick[v.guid] ? ' checked' : ''}><span data-no-i18n>${esc(v.label)}</span><small>${esc(`${st.slots.length}/${st.size} slots`)}</small></label>`; }).join('')}</div>`;
+    return `<section class="gtr-bulk" aria-label="Fill many trunks at once">
+      <div class="gtr-bulk-h"><div><h3>Fill many trunks at once</h3><p class="note">Choose the loot, how much of it, and the vehicles. Nothing is written until you save your edits.</p></div>
+        <button type="button" class="btn small quiet" data-act="ga-tr-bulk-open" aria-expanded="${B.open}">${B.open ? 'Hide' : 'Show'}</button></div>
+      ${!B.open ? '' : `<div class="gtr-bulk-cols">
+        <fieldset><legend>Loot in each bag</legend>${rows}<div><button type="button" class="btn small" data-act="ga-tr-bulk-row">Add another type</button></div></fieldset>
+        <fieldset><legend>Vehicles</legend>${radio('scope', 'this', 'Only the vehicle selected below')}${radio('scope', 'all', 'All vehicles with a trunk', `<small data-no-i18n>${nf.format(p.withTrunk.length)}</small>`)}${radio('scope', 'pick', 'Let me choose')}${cars}</fieldset>
+        <fieldset><legend>How to fill</legend>${radio('mode', 'add', 'Add to what the bags hold')}${radio('mode', 'replace', 'Replace what the bags hold')}
+          <label class="gtr-bulk-opt"><input type="checkbox" data-ga-trb="fill"${B.fill ? ' checked' : ''}><span>Put a stash bag in empty slots</span></label>
+          ${B.fill ? `<select aria-label="Stash bag" data-ga-trb="bag"><option value="">${esc(T('The bag that suits the loot'))}</option>${opts(cat.bags || [], B.bag)}</select>` : ''}</fieldset>
+      </div>
+      <div class="gtr-bulk-foot"><div class="gtr-bulk-sum" id="gtrb-sum" aria-live="polite">${gaTrunkBulkSum(p)}</div>
+        <div class="row">${gaTrunkBulkUndo(s.file) ? '<button type="button" class="btn small quiet" data-act="ga-tr-bulk-undo">Undo last fill</button>' : ''}<button type="button" class="btn primary" id="gtrb-go" data-act="ga-tr-bulk-go"${p.ok ? '' : ' disabled'}>Fill trunks</button></div></div>`}
+    </section>`;
+  }
+  function gaTrunkBulkAct(a, b) {
+    const s = slotOf(S.slot), G = s && S.garage[s.file];
+    if (!G) return;
+    const B = gaTrunkBulkState(), g = gaDraft(s.file);
+    if (a === 'ga-tr-bulk-open') B.open = !B.open;
+    else if (a === 'ga-tr-bulk-row') B.rows.push({item: '', qty: 99, times: 1});
+    else if (a === 'ga-tr-bulk-rm') B.rows.splice(Number(b.dataset.i), 1);
+    else if (a === 'ga-tr-bulk-none') B.pick = {};
+    else if (a === 'ga-tr-bulk-all') for (const v of gaTrunkBulkPlan(s.file).withTrunk) B.pick[v.guid] = true;
+    else if (a === 'ga-tr-bulk-undo') {
+      for (const c of gaTrunkBulkUndo(s.file)?.cars || []) {
+        if (c.was) g.trunks[c.guid] = c.was;
+        else delete g.trunks[c.guid];
+      }
+      B.undo = null;
+      gaTidy(s.file);
+    } else if (a === 'ga-tr-bulk-go') {
+      const p = gaTrunkBulkPlan(s.file);
+      if (!p.ok) return;
+      B.undo = {file: s.file, cars: p.edits.map(({v, size, slots}) => {
+        const was = structuredClone(g.trunks[v.guid]), tr = gaTrunkEnsure(s.file, v);
+        tr.size = size; tr.slots = slots;
+        return {guid: v.guid, was, sig: gaTrunkSig(tr)};
+      })};
+      gaTidy(s.file);
+      toast(T('Trunks filled. Save your edits to write them.'), 'ok');
+    }
+    gaTrunkRender();
+    ($(`[data-act="${a}"]:not(:disabled)`) || $('#gtrb-go'))?.focus({preventScroll: true});
+  }
+  // a number updates only the summary, so the box keeps its focus and a click on Fill trunks isn't lost to a redraw
+  function gaTrunkBulkChange(el, typing) {
+    const s = slotOf(S.slot), B = gaTrunkBulkState(), k = el.dataset.gaTrb, i = Number(el.dataset.i);
+    if (!s || !S.garage[s.file]) return;
+    if (k === 'qty' || k === 'times') {
+      if (!B.rows[i]) return;
+      B.rows[i][k] = Math.max(1, Math.min(Number(el.max) || 99, parseInt(el.value, 10) || 1));
+      if (!typing) el.value = B.rows[i][k];
+      const p = gaTrunkBulkPlan(s.file), sum = $('#gtrb-sum'), go = $('#gtrb-go');
+      if (sum) sum.innerHTML = gaTrunkBulkSum(p);
+      if (go) go.disabled = !p.ok;
+      return;
+    }
+    if (typing) return;
+    if (k === 'item') { if (B.rows[i]) B.rows[i].item = el.value; }
+    else if (k === 'pick') { if (el.checked) B.pick[el.dataset.guid] = true; else delete B.pick[el.dataset.guid]; }
+    else if (k === 'fill') B.fill = el.checked;
+    else B[k] = el.value;             // scope, mode, bag
+    const top = $('.gtr-bulk-cars')?.scrollTop || 0;
+    gaTrunkRender();
+    const list = $('.gtr-bulk-cars');
+    if (list) list.scrollTop = top;
+    $(`[data-ga-trb="${k}"]${k === 'pick' ? `[data-guid="${el.dataset.guid}"]` : k === 'item' ? `[data-i="${i}"]` : el.type === 'radio' ? `[value="${el.value}"]` : ''}`)?.focus({preventScroll: true});
+  }
   function gaTrunks(s) {
     if (!S.models3d) m3dLoad();
     const G = S.garage[s.file], X = gaIndex(G), cat = G.trunkCatalog || {sizes: [0, 2, 4, 6, 10], bags: [], commodities: [], presets: [], items: []};
@@ -12599,6 +12756,7 @@
       <button type="button" class="btn small quiet" data-act="ga-sub" data-sub="mine">${ic('grid')}<span>Your garages</span></button>
       <span class="gtr-back-hint">Inspecting cargo for <b>${esc(sel.label)}</b></span>
     </div>
+    ${gaTrunkBulk(s)}
     <div class="gtr-wrap">
       <aside class="gtr-rail" aria-label="Vehicles">
         <div class="gtr-rail-head">
@@ -13026,6 +13184,8 @@
     for (const ids of Object.values(g.upgrades || {})) {
       for (let i = 0; i < (ids || []).length; i++) { row(false); out.bytes += 16; }   // one main row plus 4 bytes in the vehicle record
     }
+    const trunkRows = gaTrunkRowsStaged(file);                                      // staged trunk edits: bags and their loot
+    out.rows += trunkRows; out.bytes += 55 * trunkRows;
     if (g.tracker) out.bytes += 112;                                                // the tracker removal: two content bools, no rows
     return out;
   }
@@ -18739,16 +18899,30 @@
         <div class="inputs">${cg.has(t.group) ? pending('compendium:' + t.group, 'Will be marked discovered.') : `<button class="btn small" data-act="comp-add" data-feature="compendium" data-value="${t.group}" ${t.discovered >= t.candidates ? 'disabled' : ''}>${t.discovered >= t.candidates ? 'All discovered' : 'Mark all discovered'}</button>`}</div></div>`).join('')}${masterRow}</div></div>`;
     // map discoveries: all 44 shop and place categories (reuses the World map discovery studio)
     const disc = !C.discovery ? '' : `<div class="group">${mapPlacesPanel(s, C.discovery, true)}</div>`;
-    // challenges by category
+    // challenges by category (with PR #938 names & goals for all 80 challenges)
     const cats = C.challenges?.categories || [];
-    const chosen = d.challenges && !d.challenges.stateless ? (d.challenges.categories === 'all' ? new Set(cats.map(x => x.key)) : new Set(d.challenges.categories || [])) : new Set();
+    const chalPick = new Set(Array.isArray(d.challenges?.challenges) ? d.challenges.challenges : []);
+    const chosen = d.challenges && !d.challenges.stateless && !Array.isArray(d.challenges.challenges)
+      ? (d.challenges.categories === 'all' ? new Set(cats.map(x => x.key)) : new Set(d.challenges.categories || [])) : new Set();
+    const chalGoal = c => (typeof document !== 'undefined' && c.goals?.[document.documentElement.lang]) || c.description;
+    const chalFold = x => {
+      if (!x.challenges?.length) return '';
+      const whole = chosen.has(x.key);
+      const picked = whole ? 0 : x.challenges.filter(c => !c.done && chalPick.has(c.id)).length;
+      const rows = x.challenges.map(c => {
+        const done = !!c.done, checked = done || whole || chalPick.has(c.id), dis = done || whole;
+        const label = c.description ? `${c.n}. ${c.title}` : `Challenge ${c.n}`;
+        return `<li class="vc-chal-item${done ? ' is-done' : checked ? ' is-picked' : ''}"><label><input type="checkbox" data-chal-pick="${esc(c.id)}" ${checked ? 'checked' : ''} ${dis ? 'disabled' : ''}><span class="vc-chal-text"><b data-no-i18n>${esc(label)}</b>${done ? ' <em class="vc-chal-done">Done</em>' : ''}${c.description ? `<small data-no-i18n>${esc(chalGoal(c))}</small>` : ''}</span></label></li>`;
+      }).join('');
+      return `<details class="vc-chal-fold" data-keep="chal-${esc(x.key)}" ${S.keep['chal-' + x.key] ? 'open' : ''}><summary>${ic('chevron-down')}<span>Pick one by one</span>${picked ? `<em class="vc-chal-cnt" data-no-i18n>${nf.format(picked)} picked</em>` : ''}</summary>${whole ? '<p class="note">Will be completed.</p>' : ''}<ul class="vc-chal-list">${rows}</ul></details>`;
+    };
     const slCount = C.challenges?.stateless?.count ?? 0;
     const slRow = C.challenges?.stateless ? `<div class="field"><div class="name">Stateless challenges only<span class="help">Completes ${nf.format(slCount)} incomplete stateless challenges while leaving counter-tracked challenges untouched.</span></div>
       <div class="inputs">${d.challenges?.stateless ? pending('challenges:stateless', 'Stateless challenges will be completed.') : `<button class="btn small" data-act="comp-add" data-feature="challenges" data-value="stateless" ${slCount ? '' : 'disabled'}>${slCount ? `Complete stateless (${nf.format(slCount)})` : 'All stateless done'}</button>`}</div></div>` : '';
     const chal = !C.challenges ? '' : `<div class="group"><div class="section-head"><h3>Challenges</h3>${cats.some(x => x.done < x.of && !chosen.has(x.key)) ? '<button class="btn small" data-act="comp-add" data-feature="challenges" data-value="all">Complete every challenge</button>' : ''}
         <p>The 100% checklist needs 70 of the game’s 80 challenges. Completed in this save: ${nf.format(C.challenges?.done ?? 0)}. Completing one sets it done and moves its counters; rewards the game hands out itself, such as vehicles, may not unlock.</p></div>
-      <div class="fields">${slRow}${cats.map(x => `<div class="field"><div class="name">${esc(x.label)}<span class="help">${x.done} of ${x.of} completed.</span></div>
-        <div class="inputs">${chosen.has(x.key) ? pending('challenges:' + x.key, 'Will be completed.') : `<button class="btn small" data-act="comp-add" data-feature="challenges" data-value="${x.key}" ${x.done >= x.of ? 'disabled' : ''}>${x.done >= x.of ? 'All done' : 'Complete'}</button>`}</div></div>`).join('')}</div></div>`;
+      <div class="fields">${slRow}${cats.map(x => `<div class="field vc-chal-cat"><div class="name">${esc(x.label)}<span class="help">${x.done} of ${x.of} completed.</span></div>
+        <div class="inputs">${chosen.has(x.key) ? pending('challenges:' + x.key, 'Will be completed.') : `<button class="btn small" data-act="comp-add" data-feature="challenges" data-value="${x.key}" ${x.done >= x.of ? 'disabled' : ''}>${x.done >= x.of ? 'All done' : 'Complete'}</button>`}</div>${chalFold(x)}</div>`).join('')}</div></div>`;
     // gym memberships
     const gyms = C.gyms?.gyms || [];
     const owned = gyms.filter(g => g.owned).length;
@@ -23145,7 +23319,7 @@
         : ('Map places: ' + (Array.isArray(cp.discovery.categories)
           ? (cp.discovery.categories.length <= 3 ? cp.discovery.categories.map(id => mapDiscLabel(s.file, id)).join(', ') : `${cp.discovery.categories.length} shop & place kinds`)
           : 'selected')), value: '', newValue: 'discovered'},
-      cp.challenges && {label: 'Challenges: ' + (cp.challenges.stateless ? 'stateless only' : cp.challenges.categories === 'all' ? 'every category' : (cp.challenges.categories || []).join(', ')), value: '', newValue: 'completed'},
+      cp.challenges && {label: 'Challenges: ' + (cp.challenges.stateless ? 'stateless only' : cp.challenges.categories === 'all' ? 'every category' : Array.isArray(cp.challenges.challenges) ? `${nf.format(cp.challenges.challenges.length)} selected` : (cp.challenges.categories || []).join(', ')), value: '', newValue: 'completed'},
       cp.gyms && {label: 'Gym memberships: ' + (cp.gyms.gyms === 'all' ? 'all' : cp.gyms.gyms.length), value: '', newValue: 'owned'},
       cp.activities && {label: 'Meditation spots: all, as ' + (cp.activities.character === 'jason' ? 'Jason' : 'Lucia'), value: '', newValue: 'completed'},
       cp.robberies && {label: 'Robberies: ' + cp.robberies.lines.join(', '), value: '', newValue: 'fully hit'},
@@ -23993,8 +24167,15 @@
         if (feat === 'challenges') {
           if (v === 'all') d.challenges = {categories: 'all'};
           else if (v === 'stateless') d.challenges = {stateless: true};
-          else { const cur = d.challenges && !d.challenges.stateless ? (d.challenges.categories === 'all' ? C.challenges.categories.map(x => x.key) : (d.challenges.categories || [])) : [];
-                 d.challenges = {categories: [...new Set([...cur, v])]}; }
+          else if (Array.isArray(d.challenges?.challenges)) {
+            const cat = (C.challenges?.categories || []).find(x => x.key === v);
+            const set = new Set(d.challenges.challenges);
+            for (const c of cat?.challenges || []) if (!c.done) set.add(c.id);
+            d.challenges = {challenges: [...set]};
+          } else {
+            const cur = d.challenges && !d.challenges.stateless ? (d.challenges.categories === 'all' ? C.challenges.categories.map(x => x.key) : (d.challenges.categories || [])) : [];
+            d.challenges = {categories: [...new Set([...cur, v])]};
+          }
         }
       } else {
         if (feat === 'compendium') {
@@ -24921,6 +25102,7 @@
         gaTidy(s.file); gaRender();
         return;
       }
+      if (a.startsWith('ga-tr-bulk-')) { gaTrunkBulkAct(a, b); return; }
       if (a.startsWith('ga-tr-')) { gaTrunkAct(b); return; }
       if (a.startsWith('ga-pol-')) { gpAct(b); return; }
       if (a === 'ga-exp-goto') { const x = $('#ga-exp'); x?.scrollIntoView({block: 'center', behavior: motionOK() ? 'smooth' : 'auto'}); x?.focus({preventScroll: true}); return; }
@@ -26192,12 +26374,26 @@
         || el.dataset.geSirenLights !== undefined || el.dataset.geSirenSound !== undefined) geSelect(el);
     if (el.dataset.geStance !== undefined) geStanceInput(el, true);
     if (el.dataset.geFuel !== undefined) geFuelInput(el, true);
+    if (el.dataset.gaTrb !== undefined) { gaTrunkBulkChange(el); return; }
     if (el.dataset.gaTrSize !== undefined || el.dataset.gaTrCqty !== undefined || el.dataset.gaTrCval !== undefined || el.dataset.gaTrSqty !== undefined || el.dataset.gaTrItemsel !== undefined || el.dataset.gaTrAddc !== undefined || el.dataset.gaTrAqty !== undefined || el.dataset.gaTrIqty !== undefined) gaTrunkChange(el);
     if (el.dataset.gaSpot !== undefined || el.dataset.gaRecord !== undefined || el.dataset.gaPolice !== undefined || el.dataset.gaGive !== undefined || el.dataset.gaExp !== undefined
         || el.dataset.gaSeen !== undefined || el.dataset.gaUp !== undefined || el.dataset.gaEng !== undefined || el.dataset.gaTracker !== undefined || el.dataset.gaSirenBar !== undefined || el.dataset.gaSirenLivery !== undefined
         || el.dataset.gaSirenLights !== undefined || el.dataset.gaSirenSound !== undefined || el.dataset.gaOwner !== undefined || el.dataset.gaPickOwner !== undefined
         || el.dataset.gaAddOwner !== undefined || el.dataset.gaReplOwner !== undefined
         || el.dataset.gaCall !== undefined || el.dataset.gaCallSlot !== undefined || el.dataset.gaArmed !== undefined || el.dataset.gaMove !== undefined || el.dataset.gaPspec !== undefined || el.dataset.gaDrive !== undefined || el.dataset.gaPickPspec !== undefined || el.dataset.gaBp !== undefined || el.dataset.gaBpStack !== undefined) onGarage(el);
+    if (el.dataset.chalPick && el.type === 'checkbox') {
+      const d = draftOf(S.slot).completion, C = S.comp[S.slot];
+      const set = new Set(Array.isArray(d.challenges?.challenges) ? d.challenges.challenges : []);
+      if (!Array.isArray(d.challenges?.challenges) && d.challenges && !d.challenges.stateless) {
+        const cats = C?.challenges?.categories || [];
+        const keys = d.challenges.categories === 'all' ? new Set(cats.map(x => x.key)) : new Set(d.challenges.categories || []);
+        for (const cat of cats) if (keys.has(cat.key)) for (const c of cat.challenges || []) if (!c.done) set.add(c.id);
+      }
+      if (el.checked) set.add(el.dataset.chalPick); else set.delete(el.dataset.chalPick);
+      if (set.size) d.challenges = {challenges: [...set]}; else delete d.challenges;
+      S.mainKey = ''; renderMain(); renderPending(); renderCounts();
+      return;
+    }
     if (el.dataset.stacks && el.type === 'checkbox') onStacks(el);
     if (el.dataset.pendingFrom) onPendingFrom(el);
     if (el.dataset.edit && el.type === 'checkbox') onEdit(el);
@@ -26232,6 +26428,7 @@
   document.addEventListener('focusout', e => { if (e.target.dataset?.half) gaPlateLeave(e.target, e.relatedTarget); });
   document.addEventListener('paste', e => { if (e.target.dataset?.half) gaPlatePaste(e); });
   document.addEventListener('compositionend', e => { if (e.target.dataset?.half) gaPlateInput(e.target, true, false); });
+  document.addEventListener('input', e => { if (e.target.dataset?.gaTrb !== undefined && e.target.type === 'number') gaTrunkBulkChange(e.target, true); });
 
   document.addEventListener('submit', e => {
     const f = e.target;
