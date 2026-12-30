@@ -1302,7 +1302,7 @@ $loginQueuedCount = !$authed ? vc_worker_count_active_jobs('ps5') : 0;
             <span class="nav-count" id="nav-feed-cnt">0</span>
           </button>
           <button type="button" class="nav-btn" data-tab="command">
-            <span class="nav-l"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11v2a1 1 0 0 0 1 1h2l4 5V5L6 10H4a1 1 0 0 0-1 1z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>Command Center</span>
+            <span class="nav-l"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11v2a1 1 0 0 0 1 1h2l4 5V5L6 10H4a1 1 0 0 0-1 1z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>Announcement</span>
             <span class="nav-count" id="nav-cmd-cnt">Off</span>
           </button>
           <button type="button" class="nav-btn" data-tab="guard">
@@ -1427,22 +1427,22 @@ $loginQueuedCount = !$authed ? vc_worker_count_active_jobs('ps5') : 0;
         </div>
       </section>
 
-      <!-- ==================== TAB 3: COMMAND CENTER ==================== -->
+      <!-- ==================== TAB 3: ANNOUNCEMENT ==================== -->
       <section class="view" id="view-command">
         <div class="page-head">
           <div>
-            <h1>Command Center</h1>
-            <p>Send live notices straight to Vice Custom users in all 12 app languages.</p>
+            <h1>Announcement</h1>
+            <p>Post a live notice to both Vice Custom (in all 12 app languages) and vicecustom.net.</p>
           </div>
           <span class="badge b-dim" id="cmd-live-badge">No Active Notice</span>
         </div>
 
         <div class="card" style="margin-bottom:14px">
           <div class="sec-h">
-            <h2>App Announcement</h2>
+            <h2>Live Notice</h2>
             <span class="m" id="g-ann-status" style="font-size:12px">Hidden (blank)</span>
           </div>
-          <p style="margin:0 0 12px;font-size:13px;color:var(--muted);line-height:1.5">Post a quick notice at the top of Vice Custom. Leave it empty to hide it. Write it in English and it'll automatically translate into all 12 app languages when you hit Publish. Users can collapse it anytime, and it won't touch the Minimum App Version update alert.</p>
+          <p style="margin:0 0 12px;font-size:13px;color:var(--muted);line-height:1.5">Type a quick notice in English to show at the top of Vice Custom and on vicecustom.net. Leave it empty to hide it. When you hit Publish, it translates into all 12 app languages automatically. Users can collapse it anytime, and it stays separate from the Minimum App Version alert.</p>
           <div style="display:flex;flex-direction:column;gap:10px">
             <textarea id="g-ann-text" class="fleet-search" rows="3" maxlength="600" style="width:100%;resize:vertical;font-family:inherit;line-height:1.45" placeholder="Write an announcement in English (leave blank to hide)…"></textarea>
             <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">

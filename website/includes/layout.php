@@ -165,6 +165,65 @@ function vc_render_head(array $opts = []): void
     </div>
   </header>
 <?php
+    $vcAnnCfgFile = (defined('VC_CACHE_DIR') ? VC_CACHE_DIR : dirname(__DIR__) . '/cache') . '/relay_guard_cfg.json';
+    $vcAnnText = '';
+    $vcAnnId = '';
+    if (is_file($vcAnnCfgFile)) {
+        $vcAnnRaw = @file_get_contents($vcAnnCfgFile);
+        $vcAnnDec = is_string($vcAnnRaw) && $vcAnnRaw !== '' ? json_decode($vcAnnRaw, true) : null;
+        if (is_array($vcAnnDec) && !empty($vcAnnDec['announcement']) && is_string($vcAnnDec['announcement'])) {
+            $vcAnnText = trim($vcAnnDec['announcement']);
+            $vcAnnId = (string)($vcAnnDec['announcement_id'] ?? substr(sha1($vcAnnText), 0, 12));
+        }
+    }
+    if ($vcAnnText !== ''):
+?>
+  <div class="vc-site-ann-wrap" id="vc-site-ann" data-ann-id="<?= vc_e($vcAnnId) ?>" role="region" aria-label="Announcement">
+    <style>
+      .vc-site-ann-wrap{max-width:1200px;margin:14px auto 0;padding:0 20px}
+      .vc-site-ann{display:flex;flex-direction:column;gap:8px;padding:12px 16px;border-radius:14px;background:linear-gradient(135deg,rgba(34,211,238,.12),rgba(167,139,250,.11));border:1px solid rgba(34,211,238,.36);box-shadow:0 8px 24px rgba(0,0,0,.22)}
+      .vc-site-ann.is-collapsed{padding:8px 14px}
+      .vc-site-ann-head{display:flex;align-items:center;gap:10px;min-width:0}
+      .vc-site-ann-badge{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:#67e8f9;flex:none}
+      .vc-site-ann-prev{display:none;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:rgba(226,232,240,.8)}
+      .vc-site-ann.is-collapsed .vc-site-ann-prev{display:block}
+      .vc-site-ann-btn{margin-left:auto;flex:none;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);color:#e2e8f0;border-radius:8px;padding:4px 10px;font-size:12px;font-weight:600;cursor:pointer}
+      .vc-site-ann-btn:hover{background:rgba(255,255,255,.14)}
+      .vc-site-ann-body{margin:0;font-size:14px;line-height:1.5;color:#f1f5f9;overflow-wrap:anywhere}
+      .vc-site-ann.is-collapsed .vc-site-ann-body{display:none}
+    </style>
+    <div class="vc-site-ann" id="vc-site-ann-box">
+      <div class="vc-site-ann-head">
+        <span class="vc-site-ann-badge">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h2l4 5V5L6 10H4a1 1 0 0 0-1 1z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+          Announcement
+        </span>
+        <span class="vc-site-ann-prev"><?= vc_e($vcAnnText) ?></span>
+        <button type="button" class="vc-site-ann-btn" id="vc-site-ann-toggle" aria-expanded="true">Hide</button>
+      </div>
+      <p class="vc-site-ann-body"><?= nl2br(vc_e($vcAnnText)) ?></p>
+    </div>
+    <script>
+      (function(){
+        var w = document.getElementById('vc-site-ann'), box = document.getElementById('vc-site-ann-box'), btn = document.getElementById('vc-site-ann-toggle');
+        if (!w || !box || !btn) return;
+        var id = w.getAttribute('data-ann-id') || '', key = 'vc-site-ann-collapsed';
+        function apply(col){
+          box.classList.toggle('is-collapsed', col);
+          btn.textContent = col ? 'Show' : 'Hide';
+          btn.setAttribute('aria-expanded', String(!col));
+        }
+        try { apply(id && localStorage.getItem(key) === id); } catch(_) {}
+        btn.addEventListener('click', function(){
+          var next = !box.classList.contains('is-collapsed');
+          try { if (next) localStorage.setItem(key, id); else localStorage.removeItem(key); } catch(_) {}
+          apply(next);
+        });
+      })();
+    </script>
+  </div>
+<?php
+    endif;
 }
 
 /**
