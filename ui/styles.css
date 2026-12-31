@@ -4331,6 +4331,7 @@ details.cp3-details > summary { display: inline-flex; align-items: center; min-h
 .vc-ann-reopen .icon { width: .85rem; height: .85rem; color: #ff4db0; }
 .vc-ann-reopen:hover { background: rgba(30, 22, 56, 0.96); border-color: rgba(255, 77, 176, 0.68); }
 .vc-ann-bar.is-hidden .vc-ann-reopen { display: inline-flex; }
+details.log .log-copy { margin-top: .5rem; }
 
 /* ---- Money, BuckMe pending: the queued deposits one by one (PR #939) ---- */
 .mg3-deps { grid-column: 1 / -1; }

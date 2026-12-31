@@ -227,9 +227,12 @@ def _chapter_titles():
 
 
 def _about(mid):
-    """The mission's text in the page's other languages, and the English one where it has no 'bio' (missiontext.py), or None."""
+    """The mission's text in the page's other languages, and the English one where it has no 'bio' (missiontext.py,
+    missiontext_i18n.py), or None."""
     import missiontext
-    return {k: v for k, v in (('en', missiontext.EN.get(mid)), ('pt-BR', missiontext.PT.get(mid))) if v} or None
+    import missiontext_i18n
+    return {k: v for k, v in (('en', missiontext.EN.get(mid)), ('pt-BR', missiontext.PT.get(mid)),
+                              *((lang, t.get(mid)) for lang, t in missiontext_i18n.TEXT.items())) if v} or None
 
 
 def _stats(save):

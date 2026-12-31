@@ -5099,10 +5099,12 @@
   function missingAmmoSection(s, d) {
     const M = d.missingAmmo, picks = draftOf(s.file).missingAmmo || {};
     const open = (M?.characters || []).filter(c => !c.problem).flatMap(c => c.missing.map(x => [c.key, x.id]));
-    const left = open.filter(([who, id]) => !(picks[who] || []).includes(id)).length;
+    const byItself = new Set((M?.characters || []).flatMap(c => (c.missing || []).filter(x => x.nonLethal || x.byItself).map(x => x.id)));
+    const left = open.filter(([who, id]) => !byItself.has(id) && !(picks[who] || []).includes(id)).length;
     const head = `<div class="group consumables" id="missing-ammo"><div class="section-head">
         <p>Adds ordinary ammo types a character isn’t carrying yet, at a full load. Each type takes one inventory slot, up to ${nf.format(M?.itemMax ?? 5328)} in all. Grenades, sticky bombs, Molotovs and Flash Grenades come with their weapons under Add guns, so they aren’t listed here.</p>
-        <p class="note">New in this version, not tested on a PS5 yet: grenade launcher, flare gun, RPG and speargun ammo and the Coil Shocker charge. Their full load isn’t known, so they come with as many as a game save holds.</p></div>`;
+        <p class="note">New in this version, not tested on a PS5 yet: grenade launcher, flare gun, RPG and speargun ammo and the Coil Shocker charge. Their full load isn’t known, so they come with as many as a game save holds.</p>
+        <p class="note">Minigun ammo isn’t added with all the others, because nobody has found a minigun in the story yet. You can still add it by itself.</p></div>`;
     if (!M) return head + '<div class="callout">This part of the save can’t be read yet.</div></div>';
     const acts = `<div class="row cons-acts"><button class="btn small" data-act="mammo-all" ${left ? '' : 'disabled'}>Add all missing</button>
         <button class="btn small quiet" data-act="mammo-none" ${consCount(picks) ? '' : 'disabled'}>Clear</button></div>`;
@@ -5126,11 +5128,13 @@
     const s = slotOf(S.slot), d = draftOf(s.file), M = S.detail[s.file]?.missingAmmo;
     d.missingAmmo ||= {};
     if (a === 'mammo-all') {
-      for (const c of M?.characters || []) {
-        if (c.problem) continue;
+      for (const who of M?.characters || []) {
+        if (who.problem) continue;
+        const c = {...who, missing: who.missing.filter(x => !x.byItself)};          // minigun ammo stays as it is
         let room = Math.max(0, (c.itemsFree ?? 0) - consRows(s.file, c.key));
-        const ids = c.missing.filter(() => room-- > 0).map(x => x.id);
-        if (ids.length) d.missingAmmo[c.key] = ids; else delete d.missingAmmo[c.key];
+        const own = who.missing.filter(x => x.byItself && d.missingAmmo[c.key]?.includes(x.id) && room-- > 0).map(x => x.id);
+        const ids = c.missing.filter(x => !x.nonLethal && room-- > 0).map(x => x.id);
+        if (own.length || ids.length) d.missingAmmo[c.key] = [...own, ...ids]; else delete d.missingAmmo[c.key];
       }
     } else if (a === 'mammo-none') d.missingAmmo = {};
     else {
@@ -23102,7 +23106,7 @@
   // tabindex: a long log scrolls inside its box, so the keyboard can scroll it too
   // Show details: what a job wrote, behind a summary drawn as a small button (styles.css details.log), so it is found
   // under an error without hunting for it (Discord, 1.51.0)
-  const logBlock = job => (job.log || []).length ? `<details class="log"><summary>${ic('chevron-down')}<span>Show details</span></summary><pre tabindex="0">${esc(vcStreamerRedact(job.log.map(l => l.m).join('\n')))}</pre></details>` : '';
+  const logBlock = job => (job.log || []).length ? `<details class="log"><summary>${ic('chevron-down')}<span>Show details</span></summary><pre tabindex="0">${esc(vcStreamerRedact(job.log.map(l => l.m).join('\n')))}</pre><button type="button" class="btn small log-copy" data-act="log-copy">${ic('copy')}Copy details</button></details>` : '';
 
   // ------------------------------------------------------------ pending bar
   // ---- copying one save's edits to others (issue #27): the server matches each edit to the same thing in each save
@@ -23834,6 +23838,20 @@
       renderRoute(); renderMain(); renderSigninLeft(); renderJob(); renderPending();
       if (v === 'help' && b.dataset.help) { helpGo(b.dataset.help, b.dataset.entry); return; }   // a Help link: its answer, open
       window.scrollTo(0, 0); main.focus({preventScroll: true}); return;
+    }
+    if (a === 'log-copy') {                     // a job's Show details: copy the whole log (PR #960)
+      const box = b.closest('details.log'), pre = box?.querySelector('pre');
+      if (!pre) return;
+      const text = [box.querySelector('.log-keys')?.textContent.trim(), pre.textContent].filter(Boolean).join('\n');
+      const done = () => toast(T('Copied.'), 'ok');
+      const fail = () => {
+        const now = pre.isConnected ? pre : document.querySelector('details.log[open] pre');
+        if (now) { const r = document.createRange(); r.selectNodeContents(now); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); }
+        let ok = false; try { ok = !!now && document.execCommand('copy'); } catch { /* left selected */ }
+        if (ok) done(); else toast(T('Couldn’t copy it. Allow this page to use the clipboard and try again.'), 'error');
+      };
+      if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(done, fail); else fail();
+      return;
     }
     if (a === 'copy-code') {                    // a command in Help: to the clipboard, else selected for Ctrl+C
       const pre = document.getElementById(b.dataset.code), text = pre?.textContent || '';

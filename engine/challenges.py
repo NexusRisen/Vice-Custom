@@ -92,6 +92,7 @@ import json
 import re
 
 import challengetext
+import challengetext_i18n
 import cheatdata
 import featurelib as fl
 
@@ -121,7 +122,7 @@ OTHER_SETS = {
 # The names and goals known by id (challengetext.py: where they come from and how each got its id): (title, goal). GOALS:
 # the goal in the page's other languages, where there is one.
 KNOWN = {i: (title, en) for i, (title, en, _pt) in challengetext.TEXT.items()}
-GOALS = {i: {'pt-BR': pt} for i, (_title, _en, pt) in challengetext.TEXT.items()}
+GOALS = {i: {'pt-BR': pt, **{lang: goals[i] for lang, goals in challengetext_i18n.TEXT.items()}} for i, (_title, _en, pt) in challengetext.TEXT.items()}
 REWARDS = {   # game text: 'Spawns a <vehicle>. To unlock: Complete 5 / all <category> challenges.'
     'combat': ('Speeder 700 GT', 'Bravado Banshee'), 'criminal': ('Maibatsu Sanchez', 'Western Zombie Bobber'),
     'exploration': ('Nagasaki Sea Sparrow', 'Nagasaki Carbon RS'), 'fitness': ('Tuff BMX', "'65 Vapid Dominator"),

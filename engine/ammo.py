@@ -64,6 +64,7 @@ STANDARD = tuple(t for t in savedit.AMMO_TYPES if t in savedit.AMMO_FULL)
 SPECIAL = {'launched_grenade': 12, 'special_flare': 6, 'special_stun': 12, 'launched_rpg': 5, 'speargun': 10}
 # 1.57.0: non-lethal ammo at its full load (WHAT IS OFFERED); never part of 'all'
 NONLETHAL = dict(savedit.AMMO_NONLETHAL)
+BY_ITSELF = ('minigun',)                                        # an ordinary type the page's Add all missing leaves out (#617)
 AMOUNT = dict({t: savedit.AMMO_FULL[t] for t in STANDARD}, **SPECIAL, **NONLETHAL)
 ORDER = [savedit.AMMO_HASH[t] for t in STANDARD + tuple(SPECIAL) + tuple(NONLETHAL)]
 ALL = [h for h in ORDER if savedit.AMMO_ITEMS[h] not in NONLETHAL]      # what 'all' adds
@@ -120,7 +121,7 @@ def read(b):
             if h not in st.rows:
                 c['missing'].append({'id': fl.hexid(h), 'type': kind, 'name': ITEM_NAME[h],
                                      'label': LABEL[h], 'full': FULL[h], 'special': kind in SPECIAL,
-                                     'nonLethal': kind in NONLETHAL})
+                                     'nonLethal': kind in NONLETHAL, 'byItself': kind in BY_ITSELF})
         chars.append(c)
     return {'feature': FEATURE, 'characters': chars, 'itemLimit': ITEM_LIMIT, 'itemMax': ITEM_MAX, 'itemSeen': money.ITEM_SEEN,
             'itemHeadroom': ITEM_HEADROOM, 'risk': 'experimental'}
