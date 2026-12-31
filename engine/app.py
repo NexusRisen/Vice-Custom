@@ -7109,6 +7109,12 @@ class H(BaseHTTPRequestHandler):
                 return self._send(200, garage.mod_catalogue(models))
             except Exception as e:
                 return self._send(500, {'error': 'internal', 'detail': repr(e)[:300]})
+        if path == '/api/garage/liveries':             # every livery of every model, for the Wraps section (static data)
+            try:
+                import garage
+                return self._send(200, garage.livery_catalogue())
+            except Exception as e:
+                return self._send(500, {'error': 'internal', 'detail': repr(e)[:300]})
         if path == '/api/garage/partswap':             # the Mod shop's parts from other cars for a model (static data;
             try:                                       # garage.py PARTS FROM OTHER CARS, EXPERIMENTAL)
                 import garage

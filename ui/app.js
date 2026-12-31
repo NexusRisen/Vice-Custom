@@ -13146,15 +13146,17 @@
         </div>
       </header>`;
     if (G.problem) return head + `<div class="callout danger">${esc(ERR['save_' + G.problem] || ERR.save_layout_changed)}</div>`;
-    const plan = gaPlan(s.file), sub = ['mine', 'studio', 'trunks', 'add', 'police', 'special', 'props', 'share'].includes(S.ga.sub) ? S.ga.sub : 'mine';
+    const plan = gaPlan(s.file), sub = ['mine', 'check', 'studio', 'trunks', 'add', 'police', 'special', 'wraps', 'props', 'share'].includes(S.ga.sub) ? S.ga.sub : 'mine';
     const body = sub === 'add' ? gaAddCar(s, plan)
+      : sub === 'check' ? gaCheck(s, plan)
       : sub === 'trunks' ? gaTrunks(s)
       : sub === 'share' ? vshTab(s, plan)
       : sub === 'police' ? gaPolice(s, plan)
       : sub === 'studio' ? geEditor(s, plan)
-      : sub === 'special' ? gaEditions(s, plan) + gaStandouts(s, plan) + gaSpecials(s, plan, true)
+      : sub === 'special' ? gaEditions(s, plan) + gaArtWraps(s, plan) + gaStandouts(s, plan) + gaSpecials(s, plan, true)
+      : sub === 'wraps' ? wrTab(s, plan)
       : sub === 'props' ? gaProperties(s)
-      : gaGarages(s, plan) + gaTracker(s);
+      : gaCheckBanner(s, plan) + gaGarages(s, plan) + gaTracker(s);
     const expOn = gaExpOn(s.file);
     const expBar = `<div class="ga-exp-top vc-ga-exp${expOn ? ' is-on' : ''}"><label class="toggle exp-switch"><input type="checkbox" role="switch" id="ga-exp" data-ga-exp aria-describedby="ga-exp-top-help" ${expOn ? 'checked' : ''}><span class="track" aria-hidden="true"></span> ${sign('caution')}<strong>Experimental options</strong></label>
       <p class="note" id="ga-exp-top-help">Unlocks options not yet tested on PS5: story safehouses, impound lots, garages never on sale, cars without a record, and 3D editor mods &amp; liveries.</p></div>`;
@@ -13183,11 +13185,13 @@
     const addActive = !!(S.ga.replaceFor?.file === s.file || gaTarget(s.file, plan));
     const tabs = [
       ['mine', 'Your garages', 'car', nf.format(totalCars), mineStaged],
+      ['check', 'Garage check', 'checklist', nf.format(gaIssues(s, plan).filter(x => x.lv !== 'info').length), 0],
       ['studio', 'Mod shop', 'wrench', nf.format(geCars(s, plan).length), new Set([...Object.keys(g.mods || {}), ...Object.keys(g.swaps || {}), ...Object.keys(g.stance || {}), ...Object.keys(g.fuel || {})]).size + Object.values(g.add).filter(a => (a.mods && Object.keys(a.mods).length) || gaSirenOk(a.siren)).length],
       ['trunks', 'Car Trunks', 'trunk', nf.format((G.vehicles || []).filter(v => (v.trunk?.size || 0) > 0).length), Object.keys(g.trunks || {}).length],
       ['add', 'Add a car', 'plus', nf.format(visCatalog), addPicks, addActive],
       ['police', 'Police & emergency', 'wanted', nf.format((G.policeLooks || []).length), polPicks],
-      ['special', 'Edition & Special', 'trophy', nf.format(edSpecCount), specPicks],
+      ['special', 'Edition & Special', 'trophy', nf.format(edSpecCount + (G.artWraps || []).length), specPicks],
+      ['wraps', 'Wraps', 'palette', nf.format(wrAll(s).length), 0],
       ['props', 'Garages and properties', 'grid', `${nf.format(ownedProps)}/${nf.format(normProps.length)}`, propStaged],
       ['share', 'Share & import', 'send', nf.format((G.vehicles || []).filter(v => v.shareable).length), Object.keys(g.shared || {}).length],
     ];
@@ -13395,14 +13399,118 @@
   const GA3_SAVE = 'Select Save edits at the bottom of the page';
   const GA3_LEAD = {
     mine: ['Change the cars you have, or fill an empty spot with a new one.', ['Pick a garage', 'Pick a car, or a free spot', 'Change it', GA3_SAVE]],
+    check: ['Everything in your garages that looks wrong or needs a look, with a fix or what to do in the game.', ['Read what was found', 'Fix it here, or follow the steps', GA3_SAVE]],
     studio: ['Try new parts and a livery on a car in 3D.', ['Pick a car', 'Pick a part for each place on the car', GA3_SAVE]],
     trunks: ['Check each vehicle’s native trunk capacity, restore missing trunks, and pack stash bags with verified fence loot.', ['Pick a vehicle', 'Set trunk capacity and pack stash bags', GA3_SAVE]],
     add: ['Put a new car in one of your free spots.', ['Find a car', 'Select Add', 'Check its spot under Cars to add', GA3_SAVE]],
     police: ['Add police cars, fire trucks and ambulances.', ['Pick a look', 'Select Add', GA3_SAVE]],
-    special: ['Add edition cars, standout looks and special vehicles.', ['Pick a car', 'Select Add', GA3_SAVE]],
+    special: ['Add edition cars, artist wraps, standout looks and special vehicles.', ['Pick a car', 'Select Add', GA3_SAVE]],
+    wraps: ['Every wrap, livery and special paint of the game, on a new vehicle or on one you have.', ['Find a design', 'Choose: add, replace, or use on yours', GA3_SAVE]],
     props: ['Give your save garages and properties, so you have more spots.', ['Turn on a garage or property', GA3_SAVE]],
     share: ['Share your modded cars with short VV- codes, or import a shared car into a free garage spot.', ['Share a car or paste a VV- / VC- / SGV1- code', 'Check its parts and pick a garage spot', GA3_SAVE]],
   };
+
+  // ---- GARAGE CHECK (PR #990): everything in the save's garages and vehicles that looks wrong or needs attention,
+  // with 1-click fixes staged through Vice Custom's own draft (never removes cars).
+  const GA_LV = {bad: ['danger', 'Problem'], warn: ['caution', 'Needs attention'], info: ['info', 'Good to know']};
+  const GA_TYPES = {edition: ['Edition car', 'trophy'], police: ['Police or emergency', 'wanted'], standout: ['Standout', 'sparkles'], look: ['Game configuration', 'sparkles'], normal: ['Ordinary car', 'car']};
+  const gckFill = (tpl, ...a) => T(tpl).replace(/\{(\d+)\}/g, (_, i) => a[i] ?? '');
+  const gckSoOf = (file, v) => { const X = gaIndex(S.garage[file]); return v?.variant?.preset ? X.standouts.get(`${v.model}:${v.variant.preset}`) || null : null; };
+  const gckTypeOf = (file, v) => { const so = gckSoOf(file, v); return v.where === 'exclusive' ? 'edition' : v.policeLook || v.policeVariant || v.policeSpec ? 'police' : so ? (so.look ? 'look' : 'standout') : 'normal'; };
+  const gckTypeTag = k => `<span class="gsh-kind is-${k}">${ic(GA_TYPES[k][1])}<b>${esc(T(GA_TYPES[k][0]))}</b></span>`;
+  const gckWhere = (file, v) => { const X = gaIndex(S.garage[file]); return v.where === 'garage' && v.property ? `${gaPropText(X.props.get(v.property) || {name: v.property})}${v.spotIndex != null ? `, Bay ${v.spotIndex + 1}` : ''}` : gaLooseWhere(v); };
+  const gckRandPlate = used => {
+    const A = 'ABCDEFGHJKLMNPRSTUVWXYZ', D = '0123456789';
+    for (let i = 0; i < 60; i++) {
+      const p = `${A[Math.floor(Math.random() * A.length)]}${A[Math.floor(Math.random() * A.length)]}${D[Math.floor(Math.random() * D.length)]} ${D[Math.floor(Math.random() * D.length)]}${A[Math.floor(Math.random() * A.length)]}${A[Math.floor(Math.random() * A.length)]}`;
+      const k = p.replace(/ /g, '');
+      if (!used.has(k)) { used.add(k); return p; }
+    }
+    return 'VC7 777';
+  };
+  function gaIssues(s, plan) {
+    const file = s.file, G = S.garage[file], X = gaIndex(G), g = gaDraft(file), exp = gaExpOn(file), out = [];
+    const gone = v => g.remove[v.spotId] || g.remove[gaLooseId(v)] || g.replace[v.spotId];
+    const cars = (G.vehicles || []).filter(v => !gone(v)), spot = v => plan.spots.get(v.spotId);
+    const add = (id, lv, title, why, fix, list = [], o = {}) => out.push({id, lv, title, why, fix, cars: list, ...o});
+    const some = (id, lv, title, why, fix, list, o) => { if (list.length) add(id, lv, title, why, fix, list, o); };
+    const at = new Map(); for (const v of cars) if (v.where === 'garage' && v.spotId) at.set(v.spotId, [...(at.get(v.spotId) || []), v]);
+    some('same_spot', 'bad', 'Vehicles in the same spot', 'The save puts these vehicles in one spot, so one of them may not show in the game.', 'Open each car under Your garages and remove the one you don’t want. Keep a backup.', [...at.values()].filter(l => l.length > 1).flat());
+    some('not_owned', 'bad', 'Car in a garage you don’t own', 'The save has a car parked in a garage it doesn’t own.', 'Give your save that garage under Garages and properties, or remove the car under Your garages.', cars.filter(v => v.where === 'garage' && v.property && X.props.get(v.property) && !X.props.get(v.property).owned && !g.give[v.property]), {go: ['props', 'Garages and properties']});
+    const odd = (G.properties || []).filter(p => p.owned && p.layoutOk === false);
+    if (odd.length) add('layout', 'warn', 'Garage with an unexpected layout', 'Vice Custom can’t read how this garage is stored, so it leaves it alone.', 'Enter the garage in the game, save, then download the save again. If it is still listed, leave it as it is.', [], {names: odd.map(gaPropText)});
+    const hid = (G.properties || []).filter(p => p.owned && p.inGame === false && !g.unown?.[p.id]);
+    if (hid.length) add('hidden', 'warn', 'Garage the game doesn’t show', 'Your save owns a garage that isn’t in the game, so a car there can’t be reached.', 'Move on without it: park your cars in another garage.', [], {names: hid.map(gaPropText), go: ['props', 'Garages and properties']});
+    some('special', 'info', 'Special car in a garage that takes no new ones', 'The car can stay there. If you remove or replace it here, Vice Custom can’t put another special car in that spot.', 'Nothing to do.', cars.filter(v => v.where === 'garage' && spot(v) && !gaStandoutGarage(spot(v).garage) && ['standout', 'look'].includes(gckTypeOf(file, v))));
+    some('no_parts', 'bad', 'Car without its parts', 'This car has no parts record in the save. In the game it appears without wheels.', 'Remove it under Your garages, then add the car again under Add a car.', cars.filter(v => v.record === false && v.where !== 'exclusive'));
+    some('held', 'bad', 'Vehicle that can crash the game', 'On a PS5 the game crashed when a vehicle like this was called.', 'If the game crashes when you call it, remove it under Your garages.', cars.filter(v => v.heldBack));
+    const out2 = ['lucia', 'jason'].flatMap(w => { const l = cars.filter(v => v.storage === 'personal' && v.owner === w); return l.length > 1 ? l : []; });
+    some('out', 'bad', 'More than one personal car out at once', 'This save lists more than one active personal car for the same character.', 'Keep the one you drive and remove the extra under Your garages.', out2);
+    const nc = G.numberClashes;
+    if (nc?.count) add('number', 'bad', 'Duplicate vehicle record numbers', 'Two or more vehicle records share the same internal number in the save.', exp ? 'Vice Custom can renumber the clashing records cleanly.' : 'Turn on Experimental at the top of the Garage tab to fix this.', [], {names: nc.groups.flatMap(c => c.members.filter(m => m.renumber).map(m => m.label)), staged: !!g.renumber, stage: exp || g.renumber ? on => { if (on) g.renumber = true; else delete g.renumber; } : null});
+    const tr = cars.filter(v => v.trackerKind), can = tr.filter(v => v.untrackEdit && v.key && (exp || !v.untrackExp)), cant = tr.filter(v => !can.includes(v));
+    some('tracker', 'warn', 'Car with a tracker', 'A mod shop can refuse a car with a tracker.', 'Vice Custom can take the tracker out.', can, {staged: can.length && can.every(v => g.untrack[v.key]), stage: on => { for (const v of can) if (on) g.untrack[v.key] = true; else delete g.untrack[v.key]; }});
+    some('tracker_no', 'warn', 'Tracker that can’t be taken out here', 'A mod shop can refuse a car with a tracker.', 'Park the car in one of your garages in the game, save, then open the save here again.', cant);
+    const tag = cars.filter(v => v.untagEdit && v.key);
+    some('tag', 'warn', 'Red tag', GA_TAG_HELP.added || 'This vehicle has a red tag that can block mod shop customisation.', 'Clearing it changes only that flag. Keep a backup.', tag, {staged: tag.length && tag.every(v => g.untag[v.key]), stage: on => { for (const v of tag) if (on) g.untag[v.key] = true; else delete g.untag[v.key]; }});
+    some('armour', 'warn', 'Weak body armour', 'In players’ tests, bullets went through the body armour grade this car has.', 'Open the car (or click its shield badge) and select Make Bulletproof: it fits the grade that stops them.', cars.filter(v => v.protectionWeak));
+    some('plate', 'warn', 'Plate the game replaces', 'This plate ends in a blank, so the game shows another one instead.', 'Open the car and type a new plate.', cars.filter(v => v.plateReverts && !g.plates[v.key]));
+    const same = to => { const m = new Map(); for (const v of cars) { const p = String(to(v) || '').replace(/ /g, ''); if (p) m.set(p, [...(m.get(p) || []), v]); } return [...m.values()].filter(l => l.length > 1); };
+    const own = v => v.plateState === 'set' ? v.plate : '', was = same(own), dup = same(v => g.plates[v.key]?.to || own(v)), free = [...new Set([...was, ...dup].flat())];
+    some('same_plate', 'info', 'Cars with the same plate', 'We know of no harm from this, but it makes the cars hard to tell apart.', 'Give each its own random plate here, or edit each car’s plate under Your garages.', free, {
+      own: true, staged: !dup.length, fixLabel: 'Give random plates', stage: !dup.length || dup.some(l => l.filter(v => v.plateEdit && v.key).length) ? on => {
+        if (!on) { for (const v of free) delete g.plates[v.key]; return; }
+        const used = new Set(cars.map(v => String(g.plates[v.key]?.to || own(v) || '').replace(/ /g, '')));
+        for (const l of dup) { const keep = l.find(v => !(v.plateEdit && v.key)) || l[0]; for (const v of l) if (v !== keep && v.plateEdit && v.key) g.plates[v.key] = {key: v.key, from: v.plate || '', to: gckRandPlate(used)}; }
+      } : null});
+    some('trunk', 'info', 'Trunk that isn’t the game’s size', 'The game gives this model another trunk size.', 'If the game doesn’t show your bags, set the usual size under Car Trunks.', cars.filter(v => v.trunkGame != null && v.where !== 'exclusive' && (v.trunk?.size || 0) !== v.trunkGame && (v.trunk?.size || 0) > 0), {go: ['trunks', 'Car Trunks']});
+    some('called', 'info', 'Vehicle that only comes by phone', 'Its garage spot holds the road car it is called as.', 'Call it with ScooterBrothers in the game instead of taking it out of the garage.', cars.filter(v => v.callOnly));
+    some('impound', 'info', 'Impounded car', 'This car is in an impound lot, so it isn’t in any of your garages.', 'Get it back in the game when you want it. It can stay there: your save works either way.', cars.filter(v => v.where === 'impound'));
+    some('waiting', 'info', 'Edition car waiting for delivery', 'The game hasn’t delivered this car yet.', 'Load the save in the game and wait for the delivery.', cars.filter(v => v.where === 'exclusive' && !v.record));
+    const n = gaVehicles(file, plan), max = G.maxVehicles || 40;
+    if (n > max) add('limit', 'bad', 'Too many vehicles', gckFill('The phone lists at most {0} vehicles, and this save has {1} with your picks.', nf.format(max), nf.format(n)), 'Remove a car under Your garages to add another.', [], {go: ['mine', 'Your garages']});
+    else if (n > 30) add('many', 'info', 'More than 30 vehicles', 'You have more than 30 vehicles. Some players report ScooterBrothers stops delivering near the 40-vehicle cap.', 'If ScooterBrothers stops delivering, remove cars you don’t use.', [], {go: ['mine', 'Your garages']});
+    if (G.itemsFree != null && G.itemsFree < 100) add('slots', 'warn', 'Few inventory slots left', 'Each car and its parts use inventory slots of the save.', 'Sell or remove things you don’t use before you add more cars.', []);
+    const order = {bad: 0, warn: 1, info: 2};
+    return out.filter(x => x.cars.length || x.names?.length || x.go || x.id === 'slots').sort((p, q) => order[p.lv] - order[q.lv]);
+  }
+  function gaCheckBanner(s, plan) {
+    const n = gaIssues(s, plan).filter(x => x.lv !== 'info' && !x.staged).length;
+    return !n ? '' : `<div class="callout info gck-ban"><span>${esc(n === 1 ? '1 thing in your garages needs attention.' : `${nf.format(n)} things in your garages need attention.`)}</span> <button type="button" class="btn small" data-act="ga-sub" data-sub="check">${ic('checklist')}Garage check</button></div>`;
+  }
+  function gaCheck(s, plan) {
+    const file = s.file, G = S.garage[file], X = gaIndex(G), all = gaIssues(s, plan), cnt = lv => all.filter(x => x.lv === lv).length;
+    const fixable = all.filter(x => x.stage && !x.own), left = fixable.filter(x => !x.staged), done = fixable.filter(x => x.staged);
+    const name = v => v.variant?.name || X.byId.get(v.model)?.label || v.label || v.model;
+    const bad = new Map(); for (const x of all) if (x.lv !== 'info') for (const v of x.cars) bad.set(v.guid, x.staged ? bad.get(v.guid) || 'ok' : 'no');
+    const card = x => `<li class="gck-i is-${x.lv}${x.staged ? ' is-done' : ''}" id="gck-${x.id}"><div class="gck-h">${sign(GA_LV[x.lv][0])}<h4>${esc(T(x.title))}</h4><span class="gck-lv">${x.staged ? 'Will be fixed' : GA_LV[x.lv][1]}</span></div>
+      <p>${esc(T(x.why))}</p><p class="ga3-problem-fix"><b>How to fix it:</b> <span>${esc(T(x.fix))}</span></p>
+      ${x.cars.length ? `<ul class="gck-cars">${x.cars.map(v => `<li><button type="button" class="chip-btn" data-act="ga-check-car" data-guid="${esc(v.guid)}" aria-label="${esc(`${T('Open this car')}: ${name(v)}`)}"><span data-no-i18n>${esc(name(v))}${v.plate ? ` · ${esc(v.plate)}` : ''}</span> <small data-no-i18n>${esc(gckWhere(file, v))}</small>${ic('chevron-right')}</button></li>`).join('')}</ul>` : ''}
+      ${x.names?.length ? `<p class="note" data-no-i18n>${esc(x.names.join(', '))}</p>` : ''}
+      ${x.stage || x.go ? `<div class="world-acts">${x.stage ? (x.staged ? `<span class="note">Save edits to apply it.</span> <button type="button" class="btn small quiet" data-act="ga-check-undo" data-id="${x.id}">Undo</button>` : `<button type="button" class="btn small primary" data-act="ga-check-fix" data-id="${x.id}">${ic('wrench')}${x.fixLabel || 'Fix it'}</button>`) : ''}${x.go ? `<button type="button" class="btn small" data-act="ga-sub" data-sub="${x.go[0]}">${ic('arrow-right', true)}${esc(T(x.go[1]))}</button>` : ''}</div>` : ''}</li>`;
+    const sum = `<div class="gck-sum">${['bad', 'warn', 'info'].map(lv => `<div class="gck-n is-${lv}"><b class="fig" data-no-i18n>${nf.format(cnt(lv))}</b><span>${{bad: 'Problems', warn: 'Needs attention', info: 'Good to know'}[lv]}</span></div>`).join('')}
+      <div class="gck-all">${left.length ? `<button type="button" class="btn primary" data-act="ga-check-fix" data-id="all">${ic('wrench')}Fix all that Vice Custom can <span data-no-i18n>(${nf.format(left.length)})</span></button>` : ''}${done.length ? `<button type="button" class="btn small quiet" data-act="ga-check-undo" data-id="all">Undo the fixes</button>` : ''}
+        <p class="note">Nothing is removed by these buttons. Your save changes only when you save your edits. These are notices: none of them stops you from saving.</p></div></div>`;
+    const chip = v => `<li class="gck-car${bad.get(v.guid) === 'no' ? ' is-bad' : ''}"><button type="button" class="gck-carb" data-act="ga-check-car" data-guid="${esc(v.guid)}" aria-label="${esc(`${T('Open this car')}: ${name(v)}`)}">${ic(bad.get(v.guid) === 'no' ? 'sign-caution' : 'check')}<span data-no-i18n>${esc(name(v))}</span></button>${gckTypeTag(gckTypeOf(file, v))}</li>`;
+    const row = x => { const cs = x.spots.map(o => o.car?.v).filter(Boolean), used = x.spots.filter(o => o.car && !(o.car.v && gaDraft(file).remove[o.id])).length, free = x.spots.length - used, takesAll = gaStandoutGarage(x);
+      return `<tr><th scope="row"><span data-no-i18n>${esc(gaPropText(x.prop))}</span><small>${esc(T(x.ambient ? 'Parking' : GA_KIND[x.kind] || 'Standard garage'))}</small></th>
+        <td data-l="${esc(T('What it takes'))}"><span class="ga-flag${takesAll ? ' free' : ''}">${takesAll ? 'Takes every car' : x.ambient ? 'Ordinary and police cars, with Experimental on' : 'Ordinary and police cars'}</span></td>
+        <td data-l="${esc(T('Spots'))}">${free ? `<span class="gck-free">${esc(`${nf.format(free)} of ${nf.format(x.spots.length)} free`)}</span>` : 'Full'}</td>
+        <td data-l="${esc(T('Vehicles'))}">${cs.length ? `<ul class="gck-in">${cs.map(chip).join('')}</ul>` : '<span class="note">No car</span>'}</td></tr>`; };
+    const placed = new Set([...plan.spots.values()].map(o => o.car?.v).filter(Boolean)), loose = (G.vehicles || []).filter(v => !placed.has(v));
+    const groups = new Map(); for (const v of loose) { const k = gaLooseWhere(v); groups.set(k, [...(groups.get(k) || []), v]); }
+    const table = `<section class="group"><div class="section-head"><h3>Your garages and what is in them</h3><p>Each garage, what Vice Custom can put there, the room left and the kind of each car. Select a car to open it.</p></div>
+      <div class="gck-scroll"><table class="gck-t"><thead><tr><th scope="col">Garage</th><th scope="col">What it takes</th><th scope="col">Spots</th><th scope="col">Vehicles</th></tr></thead><tbody>${plan.garages.filter(x => x.kind !== 'impound' && x.spots.length).map(row).join('')}
+        ${[...groups].map(([k, l]) => `<tr><th scope="row">${esc(T(k))}<small>Not in a garage</small></th><td></td><td></td><td data-l="${esc(T('Vehicles'))}"><ul class="gck-in">${l.map(chip).join('')}</ul></td></tr>`).join('')}</tbody></table></div></section>`;
+    const Y = `<span class="gck-y">${ic('check')}<span>Yes</span></span>`, E = `<span class="gck-e">${sign('caution')}<span>With Experimental on</span></span>`, N = `<span class="gck-x">${ic('close')}<span>No</span></span>`;
+    const rules = [['normal', Y, Y, E, N], ['police', Y, Y, E, N], ['standout', E, N, N, N], ['look', E, N, N, N], ['edition', N, '<span class="gck-y">Its own garage</span>', N, N]];
+    const head = ['Standard garage', 'Edition garage', 'Safehouse parking', 'Impound lot'];
+    const guide = `<section class="group"><div class="section-head"><h3>Which car goes in which garage</h3><p>What Vice Custom can put where. A car that is there already can stay. The game may have limits of its own that aren’t known yet.</p></div>
+      <div class="gck-scroll"><table class="gck-t is-rules"><thead><tr><th scope="col">Type</th>${head.map(h => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rules.map(([k, ...c]) => `<tr><th scope="row">${gckTypeTag(k)}</th>${c.map((x, i) => `<td data-l="${esc(T(head[i]))}">${x}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>`;
+    const list = lvs => all.filter(x => lvs.includes(x.lv)).map(card).join('');
+    return `<div class="gck">${sum}${all.some(x => x.lv !== 'info') ? `<ul class="gck-l" role="list">${list(['bad', 'warn'])}</ul>` : `<p class="gck-ok">${ic('check')}<span>No problems found in your garages.</span></p>`}
+      ${cnt('info') ? `<details class="gck-info" data-keep="gckInfo" ${S.keep?.gckInfo ? 'open' : ''}><summary>Good to know <span data-no-i18n>(${nf.format(cnt('info'))})</span></summary><ul class="gck-l" role="list">${list(['info'])}</ul></details>` : ''}${table}${guide}</div>`;
+  }
   // the changes waiting on a spot: a car picked for it, a parked car removed, replaced or changed
   function ga3SpotWaiting(file, o) {
     const g = gaDraft(file), v = o.car?.v;
@@ -14681,6 +14789,213 @@
     if (!a) return null;
     delete g.add[r.key]; a.spot = r.to; gaPut(g, a); gaTidy(file);
     return a;
+  }
+  // ---- ARTIST WRAPS (PR #1010): artist-made wraps from garage.py art_wraps(), added on their model with livery mod
+  const gaArt16 = file => { const G = S.garage[file]; return (G._art ||= (G.artWraps || []).map(x => ({model: x.model, preset: 'art-' + x.word, name: x.name, wrap: [x.word], art: true}))); };
+  function gaArtWraps(s, plan) {
+    const list = gaArt16(s.file), X = gaIndex(S.garage[s.file]), exp = gaExpOn(s.file), why = gaAddBlock(s.file, plan), adds = Object.values(gaDraft(s.file).add);
+    if (!list.length) return '';
+    const card = x => { const m = X.byId.get(x.model), on = adds.filter(a => a.model === x.model && a.mods?.livery === x.wrap[0]).length, dis = !exp || why || !m || m.editionMissing || S.ga.replaceFor;
+      return `<li class="ga-card${on ? ' on' : ''}"><div class="ga-card-media">${gaPic(m || {model: x.model}, 'ga-card-pic')}${on ? `<div class="ga-card-badges"><span class="wd-tag ga-tag--picked">${esc(`${nf.format(on)} picked`)}</span></div>` : ''}</div>
+        <div class="ga-card-body"><span class="nm" data-no-i18n>${esc(x.name)}</span><span class="sub" data-no-i18n>${esc(m?.label || x.model)}</span></div>
+        <div class="ga-card-foot"><button type="button" class="btn small" data-act="ga-art-add" data-id="${esc(x.preset)}" aria-label="${esc(`${T('Add')}: ${x.name}, ${m?.label || ''}`)}"${dis ? ' disabled' : ''}>${ic('plus')}${esc(T('Add'))}</button></div></li>`; };
+    return `<div class="group ga-art" id="ga-art"><div class="section-head"><h3>${esc(T('Artist wraps'))}</h3>${riskTag('experimental')}
+        <p>${esc(T('Wraps artists made for the game, such as Felipe Pantone’s on the Emerus. Each is added on the vehicle its mod shop has it for, into the first free spot. The pictures don’t show the wrap.'))}</p></div>
+      ${exp ? '' : ga3Problem(esc(T('Standout vehicles are added only with Experimental on.')), esc(T('Turn on Experimental at the top of this tab.')), ga3ExpBtn())}${exp && why ? gaBlockNote(s.file, plan, why, false, 'ga-art-limit') : ''}
+      <ul class="ga-grid so-grid">${list.map(card).join('')}</ul></div>`;
+  }
+
+  // ---- WRAPS (PR #1010): every wrap, livery and special paint in the game, with 3 actions:
+  // Add to a garage, Replace a vehicle, or Apply onto any of your own vehicles (same-model via g.mods.livery, cross-model via g.swaps.livery).
+  const WR = {d: null, state: 'idle', dlg: null, id: '', w: '', mode: 'add', q: '', kind: '', mine: false, max: 0, msg: '', undo: null};
+  const WR_KINDS = [['', 'All'], ['wrap', 'Wraps'], ['paint', 'Special paint'], ['race', 'Racing and sponsors'], ['street', 'Art and street style'], ['flame', 'Flames'], ['stripe', 'Stripes and two-tone'], ['other', 'No name in the game’s data']];
+  const WR_KIND_ICON = {wrap: 'sparkles', paint: 'palette', race: 'trophy', street: 'image', flame: 'gem', stripe: 'sliders', other: 'info'};
+  const WR_PAGE = 60;
+  const WR_KIND_OF = [['paint', /mystery paint|lowrider classic|^retro (?!stripe|rider|flame)|^\d+ retro|^vintage (fill|outline)|showroom/i], ['flame', /flame|fire|burn|incinerat|blaz/i],
+    ['race', /rac(e|er|ing|ers)\b|rally|sponsor|sports|speed|prix|\bpro\b|drift|circuit|edition|special\b|raceway|\brs\b/i], ['stripe', /stripe|fill|two.?tone|outline|accent|\blines?\b|side stripe|top tone|lick/i]];
+  const WR_RACE = new Set(['cc528b4a']);
+  const wrKindOf = n => (n ? (WR_KIND_OF.find(([, re]) => re.test(n)) || ['street'])[0] : 'other');
+  function wrData() {
+    if (WR.state === 'idle' && typeof fetch === 'function') {
+      WR.state = 'wait';
+      api('/api/garage/liveries').then(r => { WR.d = r?.models ? r : null; WR.state = WR.d ? 'ok' : 'old'; }).catch(() => { WR.state = 'old'; }).then(() => { if (S.tab === 'garage' && S.ga.sub === 'wraps') gaRender(); });
+    }
+    return WR.d;
+  }
+  function wrAll(s) {
+    const G = S.garage[s.file], X = gaIndex(G), D = wrData();
+    if (G._wr && G._wrD === D) return G._wr;
+    const out = [], nameOf = w => D?.names?.[w] || '', label = m => X.byId.get(m)?.label || '';
+    for (const so of [...X.standouts.values(), ...gaArt16(s.file)]) {
+      const wrap = so.wrap || [];
+      if (so.mission || (!wrap.length && so.look)) continue;
+      out.push({id: `so:${so.model}:${so.preset}`, model: so.model, name: so.name, words: wrap, so, kinds: [wrap.length ? 'wrap' : 'paint', ...(wrap.some(w => WR_RACE.has(w)) ? ['race'] : [])]});
+    }
+    const had = new Set(out.flatMap(x => x.words.map(w => `${x.model}:${w}`)));
+    for (const [m, ws] of Object.entries(D?.models || {})) {
+      if (!X.byId.get(m)) continue;
+      const by = new Map();
+      for (const w of ws) {
+        if (had.has(`${m}:${w}`)) continue;
+        const n = nameOf(w), base = n.replace(/ \d+$/, '');
+        if (!by.has(base)) by.set(base, []);
+        by.get(base).push(w);
+      }
+      for (const [name, words] of by) out.push({id: `livery:${m}:${name}`, model: m, name, words: words.sort((a, b) => nameOf(a).localeCompare(nameOf(b), undefined, {numeric: true})), kinds: [wrKindOf(name)]});
+    }
+    const rank = x => ['wrap', 'paint', 'race', 'street', 'flame', 'stripe', 'other'].indexOf(x.kinds[0]);
+    for (const x of out) { x.label = label(x.model); x.text = [x.name, x.label, X.byId.get(x.model)?.name, ...x.words.map(nameOf)].filter(Boolean).join(' ').toLowerCase(); }
+    out.sort((a, b) => rank(a) - rank(b) || (a.name || a.label).localeCompare(b.name || b.label, undefined, {numeric: true}) || a.label.localeCompare(b.label));
+    G._wrD = D;
+    return (G._wr = out);
+  }
+  const wrGet = (s, id) => wrAll(s).find(x => x.id === id);
+  const wrVarName = (s, x, w) => (x.so ? x.name : WR.d?.names?.[w] || gckFill('Design {0}', nf.format(x.words.indexOf(w) + 1)));
+  const wrTitle = x => x.name || T('Designs with no name');
+  const wrMyModels = s => new Set((S.garage[s.file]?.vehicles || []).map(v => v.model));
+  function wrList(s) {
+    const q = WR.q.toLowerCase().trim().split(/\s+/).filter(Boolean), mine = WR.mine ? wrMyModels(s) : null;
+    return wrAll(s).filter(x => (!WR.kind || x.kinds.includes(WR.kind)) && (!mine || mine.has(x.model)) && q.every(w => x.text.includes(w)));
+  }
+  const wrTag = k => `<span class="wr-kind is-${k}">${ic(WR_KIND_ICON[k])}${esc(T(WR_KINDS.find(x => x[0] === k)[1]))}</span>`;
+  function wrTab(s, plan) {
+    if (!S.models3d) m3dLoad();
+    const all = wrAll(s), n = all.reduce((t, x) => t + Math.max(1, x.words.length), 0), exp = gaExpOn(s.file), models = new Set(all.map(x => x.model)).size;
+    const old = WR.state === 'old' ? `<div class="callout warn">${esc(T('Vice Custom is still running an older engine. Restart it to load every livery.'))}</div>` : '';
+    return `<div class="group wr" id="wr"><div class="section-head"><h3>${esc(T('Wraps, liveries and special paint'))}</h3>${riskTag('experimental')}
+        <p>${esc(gckFill('{0} designs for {1} models, from the game’s own data. Pick one, then choose: a new vehicle, one in the place of yours, or the wrap on a vehicle you already own.', nf.format(n), nf.format(models)))}</p></div>
+      ${old}${exp ? '' : ga3Problem(esc(T('Wraps and liveries are written only with Experimental on.')), esc(T('Turn on Experimental at the top of this tab.')), ga3ExpBtn())}
+      <div class="wr-tools"><span class="search">${ic('search')}<input type="search" id="wr-find" data-wr-find value="${esc(WR.q)}" placeholder="${esc(T('Search by design, sponsor or vehicle'))}" aria-label="${esc(T('Search by design, sponsor or vehicle'))}" autocomplete="off" spellcheck="false"></span>
+        <button type="button" class="ga-pill small${WR.mine ? ' is-on' : ''}" data-act="ga-wr-mine" aria-pressed="${WR.mine}">${ic(WR.mine ? 'check' : 'car')}<span>${esc(T('Made for a vehicle I have'))}</span></button></div>
+      <div class="ga-prop-filters" role="group" aria-label="${esc(T('Kind of art'))}">${WR_KINDS.map(([k, l]) => `<button type="button" class="ga-pill small${WR.kind === k ? ' is-on' : ''}" data-act="ga-wr-kind" data-kind="${k}" aria-pressed="${WR.kind === k}">${k ? ic(WR_KIND_ICON[k]) : ''}<span>${esc(T(l))}</span><span class="n" data-no-i18n>${nf.format(all.filter(x => !k || x.kinds.includes(k)).length)}</span></button>`).join('')}</div>
+      <div id="wr-cards">${wrCards(s)}</div></div>`;
+  }
+  function wrCards(s) {
+    const list = wrList(s), max = WR.max || WR_PAGE, X = gaIndex(S.garage[s.file]), mine = wrMyModels(s);
+    if (!list.length) return `<p class="note">${esc(T(WR.state === 'wait' ? 'Loading the designs…' : 'No design matches. Clear the search or pick another kind.'))}</p>`;
+    const card = x => { const m = X.byId.get(x.model), name = wrTitle(x), so = x.so && !x.so.art ? x.so : null;
+      return `<li><button type="button" class="wr-card" data-act="ga-wr-open" data-id="${esc(x.id)}" aria-haspopup="dialog"><span class="wr-pic">${gaPic(m || {model: x.model}, '', so)}${x.words.length > 1 ? `<span class="wr-n" data-no-i18n>${esc(gckFill('{0} designs', nf.format(x.words.length)))}</span>` : ''}</span>
+        <b data-no-i18n>${esc(name)}</b><small data-no-i18n>${esc(x.label)}</small><span class="wr-tags">${x.kinds.map(wrTag).join('')}${mine.has(x.model) ? `<span class="wr-kind is-mine">${ic('car')}${esc(T('Fits yours'))}</span>` : ''}</span></button></li>`; };
+    return `<p class="note" role="status" data-no-i18n>${esc(gckFill('{0} found', nf.format(list.length)))}</p><ul class="wr-grid">${list.slice(0, max).map(card).join('')}</ul>${list.length > max ? `<button type="button" class="btn" data-act="ga-wr-more"><span>${esc(T('Show more'))}</span> <span data-no-i18n>(${nf.format(list.length - max)})</span></button>` : ''}`;
+  }
+  const WR_MODES = [['add', 'Add to a garage', 'plus'], ['rep', 'Replace a vehicle', 'refresh'], ['mine', 'Use on my vehicle', 'palette']];
+  function wrNewWhy(s, x) {
+    const m = gaIndex(S.garage[s.file]).byId.get(x.model);
+    if (x.so?.called) return T('This version comes only when you call it. Add it under Edition & Special.');
+    if (x.so && !x.so.art) return '';
+    return !m || m.editionMissing || (m.special && !gaClassSpecial(m)) || !gaPickable(m, true, false) || gaAutoRecord(m) !== 'donor' ? T('Vice Custom can’t add this model with parts of its own. You can still use the wrap on a vehicle you have.') : '';
+  }
+  const wrSpotWhy = (x, o) => (x.so && !x.so.art && !gaStandoutGarage(o.garage) ? T('Takes ordinary cars only: this version goes only into a standard garage.') : '');
+  const wrRow = (thumb, name, sub, tag, act, why = '') => `<li class="wr-row${why ? ' is-off' : ''}"><span class="wr-th">${thumb}</span><span class="wr-t"><b data-no-i18n>${esc(name)}</b>${sub ? `<small data-no-i18n>${esc(sub)}</small>` : ''}${why ? `<small class="wr-why">${esc(why)}</small>` : ''}${tag}</span>${act}</li>`;
+  function wrAddRows(s, x) {
+    const plan = gaPlan(s.file), n = gaVehicles(s.file, plan), max = S.garage[s.file].maxVehicles || 40, props = `<button type="button" class="btn small" data-act="ga-wr-go" data-sub="props">${esc(T('Garages and properties'))}</button>`;
+    if (n >= max) return ga3Problem(esc(T(`The phone lists at most ${nf.format(max)} vehicles, and this save has ${nf.format(n)} with your picks.`)), esc(T('Use Replace a vehicle instead, or remove a car under Your garages.')), '');
+    const free = plan.garages.filter(q => !q.ambient && q.kind !== 'impound' && q.prop?.inGame !== false).flatMap(q => gaSpotOrder(q).map(k => q.spots.find(o => o.index === k))).filter(o => o && !o.car);
+    const rows = free.map(o => { const why = wrSpotWhy(x, o), sp = T(`Bay ${o.index + 1}`);
+      return [why, wrRow(ic('pin'), gaPropText(o.garage.prop), sp, '', `<button type="button" class="btn small primary" data-act="ga-wr-add" data-spot="${esc(o.id)}"${why ? ' disabled' : ''} aria-label="${esc(`${T('Add here')}: ${gaPropText(o.garage.prop)}, ${sp}`)}">${ic('plus')}${esc(T('Add here'))}</button>`, why)]; });
+    if (!rows.some(r => !r[0])) return ga3Problem(esc(T(x.so && !x.so.art ? 'No free spot in a standard garage you own.' : 'No free spot in a garage you own.')), esc(T('Give a garage under Garages and properties, or use Replace a vehicle instead.')), props) + (rows.length ? `<ul class="wr-rows">${rows.map(r => r[1]).join('')}</ul>` : '');
+    return `<ul class="wr-rows">${rows.sort((a, b) => !!a[0] - !!b[0]).map(r => r[1]).join('')}</ul>`;
+  }
+  function wrRepRows(s, x) {
+    const X = gaIndex(S.garage[s.file]), plan = gaPlan(s.file), rows = [];
+    for (const o of plan.spots.values()) {
+      const v = o.car?.v, a = o.car?.pick;
+      if ((!v && !a) || a?.edition || a?.shared || o.garage.kind === 'impound' || o.garage.ambient) continue;
+      const m = X.byId.get((v || a).model), so = v ? gckSoOf(s.file, v) : gaStandout(X, a);
+      const why = wrSpotWhy(x, o) || (v && gaOnlyCar(s.file, v) ? T('This is the only car left in the save.') : '');
+      rows.push([why, wrRow(gaPicImg(a ? gaPickModel(m, a) : m, v), so?.name || m?.label || (v || a).model, [`${gaPropText(o.garage.prop)}, ${T(`Bay ${o.index + 1}`)}`, v?.plate].filter(Boolean).join(' · '), a ? `<span class="wr-kind is-mine">${esc(T('New in this edit'))}</span>` : '',
+        `<button type="button" class="btn small primary" data-act="ga-wr-rep" data-spot="${esc(o.id)}"${why ? ' disabled' : ''} aria-label="${esc(`${T('Replace')}: ${so?.name || m?.label || ''}`)}">${ic('refresh')}${esc(T('Replace'))}</button>`, why)]);
+    }
+    return rows.length ? `<ul class="wr-rows">${rows.sort((a, b) => !!a[0] - !!b[0]).map(r => r[1]).join('')}</ul>` : `<p class="note">${esc(T('No vehicle in your garages to replace yet.'))}</p>`;
+  }
+  function wrMineRows(s, x, w) {
+    if (!w) return `<p class="note">${esc(T('This version has no separate livery part — use Add to a garage or Replace a vehicle to get its full look.'))}</p>`;
+    const X = gaIndex(S.garage[s.file]), g = gaDraft(s.file), cars = geCars(s, gaPlan(s.file)).filter(c => c.kind === 'car' && c.v?.key && c.v.record), rows = [];
+    for (const c of cars.sort((a, b) => (b.model === x.model) - (a.model === x.model))) {
+      const k = c.v.key, curLiv = g.swaps?.[k]?.livery?.part || (g.mods?.[k] && 'livery' in g.mods[k] ? g.mods[k].livery : c.v.mods?.slots?.livery?.part);
+      const on = curLiv === w, same = c.model === x.model, so = gckSoOf(s.file, c.v);
+      rows.push(wrRow(gaPicImg(X.byId.get(c.model), c.v), so?.name || c.label, [so ? c.label : '', c.where, c.v?.plate].filter(Boolean).join(' · '),
+        `<span class="wr-kind is-${same ? 'mine' : 'off'}">${ic(same ? 'check' : 'info')}${esc(T(same ? 'Made for this model' : 'Made for another model (cross-model swap)'))}</span>`,
+        `<button type="button" class="btn small${on ? ' is-on' : ' primary'}" data-act="ga-wr-put" data-car="${esc(c.id)}" aria-pressed="${!!on}">${ic(on ? 'check' : 'palette')}${esc(T(on ? 'On this vehicle' : 'Apply'))}</button>`));
+    }
+    return rows.length ? `<ul class="wr-rows">${rows.join('')}</ul>` : `<p class="note">${esc(T('No vehicle in your garages can take a livery yet. Park one in a garage in the game, save, and load the save here.'))}</p>`;
+  }
+  function wrDraw() {
+    const s = slotOf(S.slot), d = WR.dlg, x = s && S.garage[s.file]?.vehicles && wrGet(s, WR.id);
+    if (!d || !x) return;
+    const f = d.contains(document.activeElement) ? document.activeElement : null, side = d.querySelector('.wr-side'), top = side?.scrollTop || 0;
+    const w = x.words.includes(WR.w) ? WR.w : x.words[0] || '', exp = gaExpOn(s.file), mode = WR.mode, why = mode === 'mine' ? '' : wrNewWhy(s, x), full = x.so && !x.so.art;
+    const m = gaIndex(S.garage[s.file]).byId.get(x.model), title = full || x.words.length < 2 ? wrTitle(x) : wrVarName(s, x, w);
+    const lead = {add: full ? 'A new vehicle with everything this version has. Pick its spot.' : 'A new vehicle of this model with this design on. Pick its spot.', rep: 'The new vehicle goes into the spot of the one you pick, which leaves your garage.', mine: 'Applies the wrap directly onto one of your garage vehicles. On another model, it uses cross-model part swap (experimental).'}[mode];
+    d.querySelector('.wr-box').innerHTML = `<header><div><h2 id="wr-title" data-no-i18n>${esc(title)}</h2><p class="note" data-no-i18n>${esc(x.label)}</p></div><button type="button" class="btn small quiet" data-act="ga-wr-close">${ic('close')}${esc(T('Close'))}</button></header>
+      <div class="wr-look"><div class="wr-big">${gaPic(m || {model: x.model}, '', full ? x.so : null)}</div>
+        <div class="wr-tags">${x.kinds.map(wrTag).join('')}</div>
+        ${x.words.length > 1 ? `<h3>${esc(T('Designs'))}</h3><div class="wr-vars">${x.words.map(v => `<button type="button" class="gc-chip${v === w ? ' is-on' : ''}" data-act="ga-wr-var" data-w="${v}" aria-pressed="${v === w}">${v === w ? ic('check') : ''}<span data-no-i18n>${esc(wrVarName(s, x, v))}</span></button>`).join('')}</div>` : ''}</div>
+      <div class="wr-side"><div class="wr-modes" role="tablist" aria-label="${esc(T('What to do with it'))}">${WR_MODES.map(([k, l, i]) => `<button type="button" role="tab" class="wr-mode${mode === k ? ' is-on' : ''}" data-act="ga-wr-mode" data-mode="${k}" aria-selected="${mode === k}">${ic(i)}<span>${esc(T(l))}</span></button>`).join('')}</div>
+        ${!exp ? ga3Problem(esc(T('Wraps and liveries are written only with Experimental on.')), esc(T('Turn on Experimental at the top of this tab.')), `<button type="button" class="btn small" data-act="ga-wr-exp">${esc(T('Turn on Experimental'))}</button>`)
+          : why ? ga3Problem(esc(why), '', '') : `<p class="note">${esc(T(lead))}</p>${mode === 'add' ? wrAddRows(s, x) : mode === 'rep' ? wrRepRows(s, x) : wrMineRows(s, x, w)}`}</div>
+      <footer class="gc-foot"><p class="gc-msg" role="status" data-no-i18n>${esc(WR.msg || T('Not tested on a PS5, so keep a backup. Nothing is written until you save your edits.'))}</p>${WR.undo ? `<button type="button" class="btn small" data-act="ga-wr-undo">${ic('restore')}${esc(T('Undo'))}</button>` : ''}<button type="button" class="btn small" data-act="ga-wr-close">${esc(T('Close'))}</button></footer>`;
+    const side2 = d.querySelector('.wr-side'); if (side2) side2.scrollTop = top;
+    if (f && !f.isConnected) d.querySelector('[data-act="ga-wr-close"]')?.focus({preventScroll: true});
+  }
+  function wrOpen(id, w = '', mode = '') {
+    const s = slotOf(S.slot), x = s && wrGet(s, id);
+    if (!x) return;
+    WR.dlg?.close();
+    Object.assign(WR, {id, w: w || x.words[0] || '', msg: '', undo: null, mode: mode || WR.mode});
+    const from = document.activeElement, d = WR.dlg = document.createElement('dialog');
+    d.className = 'dialog gc wr-dlg'; d.setAttribute('aria-labelledby', 'wr-title');
+    d.innerHTML = '<div class="wr-box"></div>';
+    d.addEventListener('close', () => { d.remove(); if (WR.dlg !== d) return; WR.dlg = null; WR.undo = null; (from?.isConnected ? from : main.querySelector(`[data-act="ga-wr-open"][data-id="${CSS.escape(id)}"]`))?.focus({preventScroll: true}); });
+    d.addEventListener('click', e => { if (e.target === d) d.close(); });
+    document.body.append(d); d.showModal(); wrDraw(); d.querySelector('.wr-mode.is-on')?.focus({preventScroll: true});
+  }
+  function wrAct(a, b) {
+    const s = slotOf(S.slot), x = s && wrGet(s, WR.id);
+    if (a === 'ga-wr-kind') { WR.kind = b.dataset.kind; WR.max = 0; gaRender(); $(`[data-act="ga-wr-kind"][data-kind="${WR.kind}"]`)?.focus({preventScroll: true}); return; }
+    if (a === 'ga-wr-mine') { WR.mine = !WR.mine; WR.max = 0; gaRender(); $('[data-act="ga-wr-mine"]')?.focus({preventScroll: true}); return; }
+    if (a === 'ga-wr-more') { WR.max = (WR.max || WR_PAGE) + WR_PAGE * 2; const m = $('#wr-cards'); if (m) m.innerHTML = wrCards(s); return; }
+    if (a === 'ga-wr-open') { wrOpen(b.dataset.id, b.dataset.w || '', b.dataset.mode || ''); return; }
+    if (a === 'ga-wr-close') { WR.dlg?.close(); return; }
+    if (a === 'ga-wr-go') { WR.dlg?.close(); S.ga.sub = b.dataset.sub; gaRender(); $(`#ga-tab-${S.ga.sub}`)?.focus({preventScroll: true}); return; }
+    if (a === 'ga-wr-exp') { const cb = $('#ga-exp'); if (cb) { cb.checked = true; cb.dispatchEvent(new Event('change', {bubbles: true})); } else { S.ga.exp = true; gaRender(); } wrDraw(); return; }
+    if (a === 'ga-wr-mode') { WR.mode = b.dataset.mode; WR.msg = ''; wrDraw(); return; }
+    if (a === 'ga-wr-var') { WR.w = b.dataset.w; WR.msg = ''; wrDraw(); return; }
+    if (a === 'ga-wr-undo') {
+      if (s && WR.undo) { draftOf(s.file).garage = JSON.parse(WR.undo); WR.undo = null; WR.msg = T('Undone.'); gaTidy(s.file); gaRender(); wrDraw(); }
+      return;
+    }
+    if (!s || !x || !gaExpOn(s.file)) return;
+    const g = gaDraft(s.file), w = x.words.includes(WR.w) ? WR.w : x.words[0] || '', was = JSON.stringify(g), name = x.words.length > 1 ? wrVarName(s, x, w) : wrTitle(x), full = x.so && !x.so.art;
+    if (a === 'ga-wr-add' || a === 'ga-wr-rep') {
+      const rep = a === 'ga-wr-rep', o = gaPlan(s.file).spots.get(b.dataset.spot), v = rep && o?.car?.v, oldPick = rep && o?.car?.pick ? o.car.key : '';
+      if (!o || (rep ? !(v || oldPick) : o.car) || wrNewWhy(s, x) || wrSpotWhy(x, o) || (v && gaOnlyCar(s.file, v))) { WR.msg = T('That spot can’t take it any more. Pick another.'); wrDraw(); return; }
+      if (oldPick) delete g.add[oldPick];
+      if (v) { g.remove[o.id] = {spot: o.id, ident: v.key || o.id, model: v.model, label: v.label}; delete g.replace[o.id]; }
+      gaPut(g, {model: x.model, spot: o.id, record: 'donor', ...(full ? {standout: x.so.preset} : w ? {mods: {livery: w}} : {})});
+      gaTidy(s.file);
+      const at = `${gaPropText(o.garage.prop)}, ${T(`Bay ${o.index + 1}`)}`;
+      WR.undo = was; WR.msg = rep ? gckFill('{0} takes that spot in {1}. It is written when you save your edits.', name, at) : gckFill('{0} goes to {1}. It is written when you save your edits.', name, at);
+      gaRender(); wrDraw(); return;
+    }
+    if (a === 'ga-wr-put' && w) {
+      const car = geCars(s, gaPlan(s.file)).find(c => c.id === b.dataset.car), on = b.getAttribute('aria-pressed') === 'true';
+      if (!car || car.kind !== 'car' || !car.v?.key) return;
+      const k = car.v.key;
+      if (on) {
+        if (g.swaps?.[k]) { delete g.swaps[k].livery; if (!Object.keys(g.swaps[k]).length) delete g.swaps[k]; }
+        if (g.mods?.[k]) { delete g.mods[k].livery; if (!Object.keys(g.mods[k]).length) delete g.mods[k]; }
+      } else if (car.model === x.model) {
+        if (g.swaps?.[k]) { delete g.swaps[k].livery; if (!Object.keys(g.swaps[k]).length) delete g.swaps[k]; }
+        (g.mods[k] ||= {}).livery = w;
+      } else {
+        if (g.mods?.[k]) { delete g.mods[k].livery; if (!Object.keys(g.mods[k]).length) delete g.mods[k]; }
+        (g.swaps[k] ||= {}).livery = {part: w, from: x.model};
+      }
+      gaTidy(s.file);
+      WR.undo = was; WR.msg = on ? gckFill('{0} comes off {1}.', name, car.label) : gckFill('{0} goes on {1}. It is written when you save your edits.', name, car.label);
+      gaRender(); wrDraw();
+    }
   }
   function gaStandouts(s, plan) {
     const G = S.garage[s.file], X = gaIndex(G), W = S.ga, g = gaDraft(s.file);
@@ -22151,6 +22466,8 @@
     ['Experimental options', [W_EDIT, W_WD], 'experimental switch untested advanced allow pieces not given hairstyles tattoos equip hash guns trunk', {tab: 'wardrobe', find: 'Experimental options'}],
     ['Garage', [W_EDIT], 'cars vehicles garage', {tab: 'garage'}],
     ['Your garages', [W_EDIT, W_GA], 'my cars remove replace plates', {tab: 'garage', ga: 'mine'}],
+    ['Garage check', [W_EDIT, W_GA], 'check problems errors fix inconsistency garage cars compatible standout which garage takes', {tab: 'garage', ga: 'check'}],
+    ['Wraps, liveries & artist wraps', [W_EDIT, W_GA], 'wraps liveries decals artist felipe pantone special paint stripes flames racing', {tab: 'garage', ga: 'wraps'}],
     ['Tracker removal', [W_EDIT, W_GA, 'Your garages'], 'tracker red tag mamba randy', {tab: 'garage', ga: 'mine', find: 'Tracker removal'}],
     ['Change a car: plate, upgrades, remove or replace', [W_EDIT, W_GA, 'Your garages'], 'customize customise plate licence license turbo nitrous transmission upgrade remove replace delete car', {tab: 'garage', ga: 'mine', find: 'Change this car'}],
     ['Add a car to a free spot', [W_EDIT, W_GA, 'Your garages'], 'empty spot free spot park add car here', {tab: 'garage', ga: 'mine', find: 'Add a car here'}],
@@ -25342,9 +25659,35 @@
       const g = gaDraft(s.file), list = () => { const m = $('#ga-models'); if (m) m.innerHTML = gaModelList(s, gaPlan(s.file), gaCanAdd(s.file, gaPlan(s.file))); };
       if (a === 'ga-sub') {
         const sub = b.dataset.sub;
-        if (['mine', 'studio', 'trunks', 'add', 'police', 'special', 'props', 'share'].includes(sub)) { S.ga.sub = sub; gaRender(); $(`#ga-tab-${sub}`)?.focus({preventScroll: true}); }
+        if (['mine', 'check', 'studio', 'trunks', 'add', 'police', 'special', 'wraps', 'props', 'share'].includes(sub)) { S.ga.sub = sub; gaRender(); $(`#ga-tab-${sub}`)?.focus({preventScroll: true}); }
         return;
       }
+      if (a === 'ga-check-fix' || a === 'ga-check-undo') {
+        const on = a === 'ga-check-fix', id = b.dataset.id;
+        for (const x of gaIssues(s, gaPlan(s.file))) if (x.stage && (id === 'all' ? !x.own : id === x.id)) x.stage(on);
+        gaTidy(s.file); gaRender();
+        $(`[data-act="${on ? 'ga-check-undo' : 'ga-check-fix'}"][data-id="${CSS.escape(id)}"]`)?.focus({preventScroll: true});
+        return;
+      }
+      if (a === 'ga-check-car') {
+        const v = (G.vehicles || []).find(x => x.guid === b.dataset.guid);
+        if (!v) return;
+        const placed = v.spotId && gaPlan(s.file).spots.get(v.spotId)?.car?.v === v;
+        S.ga.sub = 'mine'; S.ga.mineQ = ''; S.ga.garageKey = placed ? v.property : '__loose';
+        if (placed) S.ga.open[`${s.file}:${v.spotId}`] = true;
+        gaRender();
+        const at = placed ? $(`[data-act="ga-customize"][data-spot="${CSS.escape(v.spotId)}"]`) : $(`[data-act="ga-rmloose"][data-rid="${CSS.escape(gaLooseId(v))}"]`);
+        (at?.closest('li, .ga-car, .ga-spot') || $('#ga-mine-body'))?.scrollIntoView({block: 'center'}); at?.focus({preventScroll: true});
+        return;
+      }
+      if (a === 'ga-art-add') {
+        const x = gaArt16(s.file).find(x => x.preset === b.dataset.id), plan = gaPlan(s.file), o = x && !gaAddBlock(s.file, plan) && gaSpotFor(s.file, plan);
+        if (!o || !gaExpOn(s.file)) return;
+        gaPut(g, {model: x.model, spot: o.id, record: 'donor', mods: {livery: x.wrap[0]}});
+        gaTidy(s.file); gaRender(); $(`[data-act="ga-art-add"][data-id="${CSS.escape(x.preset)}"]`)?.focus({preventScroll: true});
+        return;
+      }
+      if (a.startsWith('ga-wr-')) { wrAct(a, b); return; }
       if (a === 'ga-fleet-toggle') {
         const k = b.dataset.key;
         if (['repairAll', 'refuelAll', 'cleanAll', 'biggerTrunkAll'].includes(k)) {
@@ -26118,6 +26461,7 @@
     const el = e.target;
     if (window.VCBackends?.onInput(el)) return;
     if (el.dataset?.gaDrive !== undefined) { gaDriveSlide(el); return; }
+    if (el.dataset?.wrFind !== undefined) { const s = slotOf(S.slot), box = $('#wr-cards'); WR.q = el.value; WR.max = 0; if (s && box && S.garage[s.file]) box.innerHTML = wrCards(s); return; }
     if (el.hasAttribute?.('data-nw-search')) {
       NW_UI.q = el.value;
       NW_UI.limit = 60;

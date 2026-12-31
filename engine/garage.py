@@ -2365,6 +2365,40 @@ def _mod_catalogue(mh):
             for sl, d in gmods.slots(mh).items()]
 
 
+@functools.lru_cache(maxsize=1)
+def art_wraps():
+    """The wraps artists made for the game's mod shop ("Artist Felipe Pantone" on the Emerus): [{model, word, name}], by name.
+    Each is an option of its model's livery slot with a shop item (garagemods), so it is added as that slot's mod."""
+    names = {w: n for w, n in gmods.NAME.items() if n.startswith(('Artist ', 'Artists '))}
+    return sorted(({'model': fl.hexid(mh), 'word': fl.hexid(w), 'name': names[w]}
+                   for mh in gmods.MODS if mh in MODELS and mh not in HELD_BACK
+                   for w in (gmods.slots(mh).get('livery') or {}).get('options', ())
+                   if w in names and gmods.ITEM.get(w)), key=lambda x: x['name'])
+
+
+@functools.lru_cache(maxsize=1)
+def livery_catalogue():
+    """Every livery of every model with a livery slot (the Mod shop's options, plus the livery parts its Standout Vehicles
+    and game configurations wear): {models: {model hex: [part hex]}, names: {part hex: the game's name of it}}."""
+    so_liv = {}
+    for (mh, _preset), recipe in standout.offered():
+        lw = _livery_words(mh)
+        if not lw:
+            continue
+        for w in recipe.get('parts') or ():
+            if isinstance(w, int) and w in lw:
+                so_liv.setdefault(mh, []).append(w)
+    models, names = {}, {}
+    for mh in gmods.MODS:
+        if mh not in MODELS:
+            continue
+        ws = dict.fromkeys((*(gmods.slots(mh).get('livery') or {}).get('options', ()), *so_liv.get(mh, ())))
+        if ws:
+            models[fl.hexid(mh)] = [fl.hexid(w) for w in ws]
+            names.update({fl.hexid(w): gmods.NAME[w] for w in ws if w in gmods.NAME})
+    return {'models': models, 'names': names}
+
+
 def mod_catalogue(models):
     """The mod editor's catalogue (MODS; EXPERIMENTAL) for some models (hashes or hex): {experimental, tested, note,
     slots: [{slot, hash, label, new}] (every editor slot, in order), models: {model hex: _mod_catalogue}, names: {part
@@ -7375,6 +7409,7 @@ def read(b):
            'appNames': [{'hash': fl.hexid(h), 'text': en, 'list': 'first' if label.startswith('VEH_NAME_') else 'last'}
                         for label, h, en in vn.NAMES],
            'share': {'experimental': True, 'tested': True}}
+    out['artWraps'] = art_wraps()
     out['standouts'] = []
     for (mh, preset), recipe in standout.offered():
         try:
@@ -7387,6 +7422,7 @@ def read(b):
                                  'registered': bool(row['children'] and row['children'][0][1] == S_REGISTRATION),
                                  'plate': standout.PLATES.get((mh, preset)), 'image': standout.picture(mh, preset),
                                  'look': (mh, preset) in standout.CONFIG_LOOKS, 'config': standout.config(mh, preset),
+                                 'wrap': [fl.hexid(w) for w in recipe.get('parts') or () if isinstance(w, int) and w in _livery_words(mh)],
                                  # GAME VARIANTS (1.54.0): a standout from the game's data, not tested on a PS5; its note,
                                  # and whether it is called with ScooterBrothers rather than driven out (oversized)
                                  'game': (mh, preset) in standout.GAME, 'note': standout.note(mh, preset),
