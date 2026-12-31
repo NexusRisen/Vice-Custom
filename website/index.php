@@ -243,11 +243,11 @@ vc_render_head([
           </p>
 
           <div class="vc-os-dl-bar" role="group" aria-label="Download Vice Custom for Windows, macOS, or Linux">
-            <a class="vc-os-btn vc-os-btn-win" data-os-dl="windows" href="<?= vc_e($installerUrl) ?>" aria-label="Download Vice Custom for Windows">
+            <a class="vc-os-btn vc-os-btn-win" data-os-dl="windows" href="<?= vc_e($portableUrl) ?>" aria-label="Download Vice Custom for Windows (Portable ZIP)">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.55 10.6 4.5v7.05H3V5.55zm0 12.9 7.6 1.05v-7H3v5.95zm8.55 1.18L21 21v-8.45h-9.45v7.08zm0-15.26v7.18H21V3l-9.45 1.37z"/></svg>
               <span class="vc-os-btn-text">
                 <strong>Windows</strong>
-                <small>Setup.exe &middot; v<?= vc_e($version) ?></small>
+                <small>Portable ZIP &middot; v<?= vc_e($version) ?></small>
               </span>
             </a>
             <a class="vc-os-btn vc-os-btn-mac" data-os-dl="macos" href="<?= vc_e($macosUrl) ?>" aria-label="Download Vice Custom for macOS">
@@ -279,7 +279,7 @@ vc_render_head([
           </div>
 
           <div class="vc-hero-meta">
-            <span><strong style="color:var(--gold);">&bull;</strong> <a href="<?= vc_e($portableUrl) ?>">Windows Portable ZIP (<?= vc_e($portableSize) ?>)</a></span>
+            <span><strong style="color:var(--gold);">&bull;</strong> <a href="<?= vc_e($installerUrl) ?>">Windows Setup.exe (<?= vc_e($installerSize) ?>)</a></span>
             <?php if ($macosDmgUrl !== ''): ?>
             <span><strong style="color:var(--pink);">&bull;</strong> <a href="<?= vc_e($macosDmgUrl) ?>">macOS Apple Silicon DMG (<?= vc_e($macosDmgSize) ?>)</a></span>
             <?php endif; ?>
