@@ -20,9 +20,18 @@ $shaText = vc_latest_sha256_text($latest);
 $vtRows = $shaText !== '' ? vc_parse_sha256_sums($shaText, is_array($latest['assets'] ?? null) ? $latest['assets'] : []) : [];
 $vtSetupRow = null;
 foreach ($vtRows as $vr) {
-    if (str_ends_with(strtolower($vr['file']), 'setup.exe')) {
+    $fl = strtolower($vr['file']);
+    if (str_contains($fl, 'windows-x64') && str_ends_with($fl, '.zip')) {
         $vtSetupRow = $vr;
         break;
+    }
+}
+if (!$vtSetupRow) {
+    foreach ($vtRows as $vr) {
+        if (str_ends_with(strtolower($vr['file']), 'installer.zip')) {
+            $vtSetupRow = $vr;
+            break;
+        }
     }
 }
 $vtSealUrl = $vtSetupRow['vt_url'] ?? '/releases.php';
