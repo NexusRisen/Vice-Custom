@@ -4801,7 +4801,7 @@ def public_state(polling=False):
         s['hasSession'] = bool(STATE['session'])
         if s['console']:
             s['console']['sameSubnet'] = same_subnet(s['console']['host'])
-        s['job'] = json.loads(json.dumps(JOB)); s['job']['log'] = s['job']['log'][-40:]
+        s['job'] = json.loads(json.dumps(JOB)); s['job']['log'] = s['job']['log'][-200:]      # PR #1018: keep full job log
         now = time.time()
         for c in (s['job'].get('crypto') or {}).values():      # seconds since the save job started, for the page
             c['elapsed'] = max(0, int(now - c.pop('since', now)))

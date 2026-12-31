@@ -124,7 +124,13 @@
     ['wanted', 'Wanted levels', 'How often and how long the police were after you. Times are in hours.'],
     ['records', 'Records', 'Combat, vehicle and other counters.'],
     ['trophies', 'Trophy counters', 'Counters behind some of the trophies. A PS5 keeps edited values, even above the game\u2019s own totals. Raising one may make the game award the trophy the next time the counter goes up, and trophy sites such as PSNProfiles may flag that. The things a counter counts are not changed, so the numbers can stop matching.'],
-    ['gadgets', 'Gadgets', 'Flags for gadgets you picked up.']];
+    ['gadgets', 'Gadgets', 'Flags for gadgets you picked up.'],
+    // more of the game's own stats screens (savedit.py EXTRA_STATS, PR #999)
+    ['combat', 'Combat', 'Who you fought, and how it ended.'],
+    ['crime', 'Robberies', 'Stores, registers and safes you robbed.'],
+    ['vehicles', 'Vehicles', 'Vehicles you stole, destroyed, repaired and registered.'],
+    ['activities', 'Food, trips and races', 'What you ate, drank and smoked, and how you got around.'],
+    ['spending', 'Money spent', 'Records of money you spent or lost. Changing these does not add or take money.']];
   const TYPE_MAX = {int32: 2147483647, u32: 4294967295, int64: 9007199254740991, int16: 32767, u8: 255, float: 1e12};
   const STAGE = {
     pair_waiting_console: 'Waiting for the PS5', pair_reading: 'Reading the pairing request', paired: 'Paired',
@@ -1529,6 +1535,17 @@
   // automatic check after it: the owner's "scrolling the Wardrobe pulls me back to the top" (1.51.0). keepScrolls
   // notes each scrolled element under main by its classes and its place among elements with the same classes, and the
   // function it returns puts the new drawing's matching elements back there.
+  function keepJobs() {
+    const id = b => [b.dataset.job, b.dataset.jobFor, b.dataset.stall != null].join('|');
+    const kept = [...main.querySelectorAll('[data-job], [data-stall]')].filter(b => b.dataset.html).map(b => [id(b), b, keepLogs(b)]);
+    return () => {
+      const fresh = [...main.querySelectorAll('[data-job], [data-stall]')];
+      for (const [k, b, back] of kept) {
+        const i = fresh.findIndex(f => id(f) === k);
+        if (i >= 0) { fresh.splice(i, 1)[0].replaceWith(b); back(); }
+      }
+    };
+  }
   function keepScrolls() {
     const sel = el => el.tagName.toLowerCase() + [...el.classList].filter(c => !c.startsWith('is-')).map(c => '.' + CSS.escape(c)).join('');
     const out = [];
@@ -1779,9 +1796,11 @@
     const tabChanged = view === 'edit' && S.tab !== S.shownTab;
     const had = main.contains(document.activeElement) && document.activeElement !== main ? focusKey(document.activeElement) : null;
     S.mainKey = key; S.shownView = view; S.shownTab = view === 'edit' ? S.tab : null;
+    const jobs = newView ? null : keepJobs();
     const scroll = window.scrollY, inner = keepScrolls(), editor = view === 'edit' ? keepEditor(newView || tabChanged) : null;
     const studio = view === 'edit' ? keepStudio(newView || tabChanged) : null;
     main.innerHTML = (xboxUI() && view === 'edit' ? window.SGXboxFlow.editorNav() : '') + ({connect: viewConnect, signin: viewSignin, pair: viewPair, download: viewDownload, edit: viewEdit, send: viewSend, credits: viewCredits, help: viewHelp, usage: viewUsage})[view]();
+    jobs?.();
     if (xboxUI() && view === 'edit') main.insertAdjacentHTML('beforeend', window.SGXboxFlow.editorSend());
     const kept = editor ? editor() : false;      // the wardrobe editor: the same elements, patched (keepEditor), before anything mounts in it
     const keptStudio = studio ? studio() : false; // the 3D garage studio: patched in place (keepStudio) before geMount() runs
@@ -10969,6 +10988,26 @@
     : `Outfit slot ${nf.format(sl.number)}: an empty record with a number, which Vice Custom doesn’t know. It is left as it is.`;
   const ofUnknownNote = c => c.unknownSlots?.length ? `<div class="callout of-unknown" role="status">${c.unknownSlots.map(sl => `<p>${esc(ofUnknownLine(sl))}</p>`).join('')}
       <p class="note">${esc('Everything else still works: add outfits to the other slots, change them in the Outfit editor, and add Story outfits. To empty it, choose Clear this slot (experimental) under Your outfit slots.')}</p></div>` : '';
+  // THE NAME OF A SAVED OUTFIT, changed on its row: the game keeps no text of its own there, only which of its names the
+  // outfit has, so it is picked from the names the Outfit editor offers (outfiteditor.py labels). The pieces stay as they are
+  function ofNameCtl(c, file, r) {
+    const who = c.key, E = oeChar(file, who), sl = E?.slots?.find(x => x.slot === r.slot);
+    if (!OE.data[file]) { setTimeout(() => oeLoad(file)); return ''; }
+    if (!sl || sl.empty || sl.unknown || r.worn || !['', undefined, null, 'editor'].includes(r.by) || !oeNow(file, who, E, r.slot)?.kits?.length) return '';
+    const now = oeNow(file, who, E, r.slot).label, seen = new Set();
+    const list = E.labels.filter(l => l.name && (l.hash === now || !E.labels.some(x => x.hash === now && x.name === l.name)) && (l.hash === now || !seen.has(l.name)) && seen.add(l.name)).sort((a, b) => a.name.localeCompare(b.name));
+    return `<label class="of-name-ctl"><span>${esc(T('Name in the game'))}</span><select data-of-name="${who}|${esc(r.slot)}">${list.some(l => l.hash === now) ? '' : `<option value="${esc(now)}" selected>0x${esc(now.toUpperCase())}</option>`}${list.map(l => `<option value="${esc(l.hash)}"${l.hash === now ? ' selected' : ''}>${esc(l.name)}</option>`).join('')}</select></label>`;
+  }
+  // only the name differs from the save
+  const ofRenamed = (file, who, slot) => { const E = oeChar(file, who), o = E?.slots?.some(x => x.slot === slot) && oeOrig(E, slot), n = E && draftOf(file).outfitEditor?.[who]?.slots?.[slot]; return !!(o && n && n.label !== o.label && oeSame(n.kits, o.kits)); };
+  function onOfName(el) {
+    const s = slotOf(S.slot), [who, slot] = el.dataset.ofName.split('|'), E = s && oeChar(s.file, who), n = E && oeNow(s.file, who, E, slot);
+    if (!n || !E.labels.some(l => l.hash === el.value)) return;
+    const o = oeOrig(E, slot), same = o && oeSame(o.kits, n.kits);
+    oeSet(s.file, who, slot, {...n, label: el.value, ...(same ? {flag: o.flag} : {})});
+    wdRender(true); renderPending(); renderCounts();
+    $(`[data-of-name="${CSS.escape(who + '|' + slot)}"]`)?.focus({preventScroll: true});
+  }
   function ofSlotRow(c, file, r, titleDisp, titleOf) {
     const who = c.key, choice = ofSlotChoice(file, who, r.slot), h = ofSlotHeld(c, r);
     const labWords = h.label && h.label !== '00000000' ? (h.label === 'cbe62f7c' ? 'Outfit'
@@ -10977,7 +11016,7 @@
       : h.label && h.label !== '00000000' ? `<span data-no-i18n>${esc('0x' + h.label.toUpperCase())}</span>` : '';
     const names = h.kits.map(g => ofGarmentName(g)).filter(Boolean), main = [...new Set(names)].slice(0, 4), more = h.kits.length - main.length;
     const pieces = r.by === 'clear' || (r.edited && !r.target) ? '<span>Empty</span>' : !h.kits.length ? '<span>No garments</span>' : `<span data-no-i18n>${esc(main.join(', '))}</span>${more > 0 ? ` <span>${esc(more === 1 ? '+1 more' : `+${nf.format(more)} more`)}</span>` : ''}`;
-    const status = r.by === 'editor' ? (r.occupied ? 'Changed in the Outfit editor' : 'Emptied in the Outfit editor')
+    const status = ofRenamed(file, who, r.slot) ? 'Renamed when you save' : r.by === 'editor' ? (r.occupied ? 'Changed in the Outfit editor' : 'Emptied in the Outfit editor')
       : r.by === 'add' ? 'Added from Saved outfits when you save' : r.by === 'replace' ? 'Replaced when you save' : r.by === 'clear' ? 'Emptied when you save' : '';
     const key = `${who}|${r.slot}`, open = !!S.wd.ofSlotOpen?.[key], heldId = !r.edited ? (r.outfit || r.has) : null;
     const preview = open && h.kits.length ? `<div class="of-card-preview">${outfitPreviewHtml({who, title: ofSlotNum(r), compact: true, art: null, photoKey: '',
@@ -11000,7 +11039,7 @@
         ${r.listed === false ? '<span class="note">The game doesn’t list this slot at the wardrobe, so an outfit in it doesn’t show.</span>' : ''}
         ${r.unknown && !r.edited ? '<span class="note">Vice Custom doesn’t know this record (pieces with no outfit name, probably written by another tool), so it leaves it as it is unless you clear it. Clearing writes the game’s own empty outfit and is not tested on a PS5.</span>' : ''}</span>
       <span class="of-slot-acts">${h.kits.length ? `<button type="button" class="btn small quiet" data-act="of-slot-preview" data-key="${esc(key)}" aria-expanded="${open}">${ic('eye')}<span>${open ? 'Hide preview' : 'Preview'}</span></button>` : ''}
-        ${oshCan(oshResolve(`ofs:${who}:${r.slot}`)) ? oshMenu(`ofs:${who}:${r.slot}`, ofSlotNum(r)) : ''}${ctl}</span>${preview}</li>`;
+        ${oshCan(oshResolve(`ofs:${who}:${r.slot}`)) ? oshMenu(`ofs:${who}:${r.slot}`, ofSlotNum(r)) : ''}${ofNameCtl(c, file, r)}${ctl}</span>${preview}</li>`;
   }
   // the part's page: the intro (with the car trunk tip and the Discord's outfit showcase), the room left under the game's
   // limit of 10 (and a warning when a save has 11 filled), the actions, the ready-made outfits' cards, then the occupied
@@ -11064,6 +11103,7 @@
     const plan = ofSlotPlan(s.file, who), occupied = plan ? plan.rows.filter(r => !r.empty || r.by) : [];
     const slots = occupied.length ? `<div class="of-slots"><h4>Your outfit slots</h4>
         <p class="note">Each outfit slot this save uses, numbered as in the Outfit editor (the game doesn’t list slot 6), with what it will hold when you save. Empty one to free it, or replace it with any of the saved outfits below.</p>
+        <p class="note">Name in the game changes what the wardrobe shows. The game keeps no text of your own there, so pick one of its names.</p>
         <ul class="of-slot-list" aria-label="Your outfit slots">${occupied.map(r => ofSlotRow(c, s.file, r, titleDisp, titleOf)).join('')}</ul>
         <div class="row"><button type="button" class="btn small quiet" data-act="osh-pack" data-who="${who}">${ic('download')}<span>${esc(`Download ${whoName(who)}’s outfits as one file`)}</span></button></div></div>` : '';
     const artCount = Object.keys(S.outfitArt?.items || {}).length + Object.keys(ART.outfits || {}).length;
@@ -13823,6 +13863,7 @@
         + (c?.v && !rm && !rep ? gaTrackerNote(s.file, c.v) : rep ? gaAddNote(rep.police) : c?.pick ? gaAddNote(c.pick.police) : '')
         + (c?.v && !rm && !rep ? ga3TrackerFix(s.file, c.v) : '');
       const panel = open ? gaCustomizePanel(s.file, c.v, o, sid) : '';
+      const shield = !c?.v || rm || rep ? '' : gaShield(s.file, c.v);
       const cls = c.pick || rep || dirtyCar ? 'is-new' : rm ? 'is-removing' : 'is-taken';
       const subLine = `<span class="ga-vcard-sub">${m?.class ? `<span>${esc(gaClass(m.class))}</span> · ` : ''}${gaPropIn(x.prop)}${x.ambient ? ' · <span>Parking</span>' : ''}</span>`;
       const repOwnerCtl = rep && !rep.shared ? `<label class="ga-sel ga-repl-owner"><span>Registered to</span><select data-ga-repl-owner="${esc(o.id)}"><option value=""${!rep.owner ? ' selected' : ''}>Shared</option><option value="jason"${rep.owner === 'jason' ? ' selected' : ''}>Jason</option><option value="lucia"${rep.owner === 'lucia' ? ' selected' : ''}>Lucia</option></select></label>`
@@ -13833,7 +13874,7 @@
             <span class="ga-spot-badge" id="${sid}-n">${esc(`Bay ${o.index + 1}`)}</span>
             ${badge ? `<div class="ga-vcard-badges">${badge}</div>` : ''}</div>
           <div class="ga-vcard-body">
-            <div class="ga-vcard-title">${carName(so ? {label: so.name} : m)}${subLine}${gaM3d(m, so?.config ?? null)}</div>
+            <div class="ga-vcard-title">${carName(so ? {label: so.name} : m)}${shield}${subLine}${gaM3d(m, so?.config ?? null)}</div>
             ${rep ? `<div class="ga-repl-banner"><span class="vh">Will be replaced by</span>${ic('arrow-right', true)}${carName(rep.police ? {label: rep.label} : repM || {label: rep.label || rep.model})}${repOwnerCtl}</div>` : ''}
             ${meta}
             ${c?.v ? gaCarActions(s.file, c.v, o, sid) : c?.pick?.shared ? `<div class="ga-car-acts"><button class="btn small quiet" data-act="vsh-undo" data-uid="${esc(c.pick.shared.uid)}">${ic('restore')}Undo</button></div>`
@@ -13929,7 +13970,7 @@
               <span class="ga-spot-badge">${gaLooseWhere(v)}</span>
               ${topRight ? `<div class="ga-vcard-badges">${topRight}</div>` : ''}</div>
             <div class="ga-vcard-body">
-              <div class="ga-vcard-title"><span class="nm" id="${lid}-n" data-no-i18n>${esc(m.label || m.name || m.model)}</span>${subLine}${gaM3d(m)}</div>
+              <div class="ga-vcard-title"><span class="nm" id="${lid}-n" data-no-i18n>${esc(m.label || m.name || m.model)}</span>${rm ? '' : gaShield(s.file, v)}${subLine}${gaM3d(m)}</div>
               ${metaChips ? `<div class="ga-car-meta">${metaChips}</div>` : ''}${rm ? '' : gaTrackerNote(s.file, v) + ga3TrackerFix(s.file, v)}
               ${warn}${act}
             </div>
@@ -14298,6 +14339,21 @@
           <option value="lucia"${cur === 'lucia' ? ' selected' : ''}>Lucia</option>
         </select></label></div>
       <p class="ga-mod-note">Choose whether this vehicle is shared or owned by Jason or Lucia.</p></div>`;
+  }
+  // THE SHIELD: beside a car in the lists, both grades of protection (5 of 5) in one click, and back with another.
+  // Uses the Customize panel's Make Bulletproof + Stack both grades ('stack'), so it is written the same way.
+  function gaShield(file, v) {
+    if (!v?.key) return '';
+    const edit = !!v.protectionEdit, exp = gaExpOn(file);
+    const g = gaDraft(file), k = v.key, on = k in (g.bulletproof || {}) ? g.bulletproof[k] : null;
+    const n = on === 'stack' ? 5 : on === true ? 3 : on === false ? 0 : v.protectionStacked ? 5 : (v.protection || []).length;
+    const picked = on === 'stack', have = n === 5 && !picked;
+    const why = !edit ? 'This record cannot be edited safely.'
+      : have ? 'This car has the full protection already (5 of 5).'
+      : !exp ? 'Turn on Experimental at the top of the Garage tab to make this car bulletproof.' : '';
+    const say = why || (picked ? 'Full protection picked (5 of 5). Select again to undo.'
+      : 'Make this car bulletproof, with both grades (5 of 5). Players say the game drops the second grades after a ScooterBrothers call.');
+    return `<button type="button" class="ga-shield${n === 5 ? ' is-full' : n ? ' is-part' : ''}${picked ? ' is-picked' : ''}" data-act="ga-shield" data-key="${esc(k)}" aria-pressed="${n === 5}" title="${esc(T(say))}" aria-label="${esc(`${T('Bulletproof')} ${n}/5. ${T(say)}`)}"${why ? ' disabled' : ''}>${ic('armour')}<b data-no-i18n>${n}/5</b></button>`;
   }
   function gaBulletproofCtl(file, v) {
     if (!v?.key || !v?.protectionEdit || !gaExpOn(file)) return '';
@@ -17770,7 +17826,7 @@
       const limit = maxText(f);
       const hay = fold(`${f.label} ${T(f.label)} ${catName} ${T(catName)} ${f.id}`);
       const keys = f.entries.map(e => `${OWNER[e.owner]}: ${e.group}:${e.row} (#${e.base}${e.qual ? ' / #' + e.qual : ''})`).join('<br>');
-      return `<li class="pp3-stat" data-pp3-hay="${esc(hay)}" ${pp3Match(hay, q) ? '' : 'hidden'}><div class="pp3-stat-main"><div class="pp3-field-head"><span class="name">${esc(f.label)}</span>${own}</div>
+      return `<li class="pp3-stat" data-pp3-hay="${esc(hay)}" ${pp3Match(hay, q) ? '' : 'hidden'}><div class="pp3-stat-main"><div class="pp3-field-head"><span class="name">${esc(f.label)}</span>${own}${f.extra && !['combat', 'crime', 'vehicles', 'activities', 'spending'].includes(f.category) ? riskTag('caution') : ''}${zeroBtn(s.file, f)}</div>
         <div class="pp3-sub">${limit ? `<span class="pp3-range-note">${esc(limit)}</span>` : ''}${pp3More(`<p>${esc(f.help)}</p><p class="pp3-raw" data-no-i18n>${esc(keys).replace(/&lt;br&gt;/g, '<br>')}</p>`)}</div></div>
         <div class="inputs pp3-stat-vals" data-spec="${esc(f.id)}">${f.entries.filter(e => !(f.autoTotal && e.owner === 0)).map(e => {
           const type = forced || e.type;
@@ -17812,12 +17868,22 @@
       ${boostBar(s.file)}${cats}<p class="empty" data-pp3-none ${none ? '' : 'hidden'}>No stats match this search.</p></div>`;
   }
 
+  // Deaths and Times busted back to zero in one click (PR #1000)
+  const ZERO = {deaths: f => f.id === 'deaths', busted: f => f.id === 'busted'};
+  const zeroRows = (file, id) => (S.detail[file]?.featured || []).filter(ZERO[id]).flatMap(f => f.entries.filter(e => !(f.autoTotal && e.owner === 0)).map(e => ({f, e})));
+  function zeroBtn(file, f) {
+    if (!ZERO[f.id]) return '';
+    const d = draftOf(file).stats, rows = zeroRows(file, f.id), k = x => `${x.e.group}:${x.e.row}`;
+    const left = rows.some(x => (d[k(x)]?.newValue ?? x.e.value) !== 0), done = rows.some(x => d[k(x)]?.newValue === 0);
+    return `<span class="zero-acts"><button type="button" class="btn small" data-act="stat-zero" data-id="${f.id}" ${left ? '' : 'disabled'}>${ic('restore')}${left ? 'Set to zero' : 'Already zero'}</button>${done ? `<button type="button" class="btn small quiet" data-act="stat-zero-undo" data-id="${f.id}">Undo</button>` : ''}</span>`;
+  }
+
   // Max all: every stat below that has a limit goes up to it (the game’s own total where it has one). It never lowers a
   // value, leaves the Progress percentages to the Completion tab, and leaves each game-wide total to update itself.
   function boostPlan(file) {
     const out = [];
     for (const f of S.detail[file]?.featured || []) {
-      if (f.category === 'progress' || f.max == null) continue;
+      if (f.category === 'progress' || f.extra || f.max == null) continue;
       for (const e of f.entries) {
         if (e.type === 'bool' || (e.owner === 0 && f.entries.some(x => x.owner !== 0)) || typeof e.value !== 'number') continue;
         out.push({f, e});
@@ -19264,6 +19330,9 @@
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   // the month in the page's language (the game's date is kept as it is)
   const monthName = m => { try { return new Intl.DateTimeFormat(document.documentElement.lang || 'en', {month: 'long', timeZone: 'UTC'}).format(new Date(Date.UTC(2000, m - 1, 1))); } catch { return MONTHS[m - 1] || ''; } };
+  const worldDay = c => Math.round(Date.UTC(c.year, c.month - 1, c.day) / 86400000) + 1;   // the clock's first day is 1 January 1970
+  const TIMES = [[0, 'Midnight', 'sun-moon'], [4, 'Before dawn', 'sun-moon'], [7, 'Morning', 'time'], [10, 'Late morning', 'time'], [12, 'Midday', 'time'], [15, 'Afternoon', 'time'], [17, 'Late afternoon', 'time'], [20, 'Evening', 'sun-moon']];
+  const worldBackClock = (c, h, m = 0) => h * 60 + m < c.hour * 60 + c.minute;
   // 1.53.0 (rd3): the World tab is "Lucia and Jason" on the Edit home, so it opens on them: two columns side by side, one
   // at a time on a phone (a Lucia or Jason switch), each field a calm card with one plain line, the control, and the
   // full text under Show details. Health, armour, the relationship, the time of day and the map follow.
@@ -19272,20 +19341,24 @@
     const t = {hour: d.time?.hour ?? c.hour, minute: d.time?.minute ?? c.minute, second: d.time?.second ?? c.second ?? 0,
       month: d.time?.month ?? c.month, day: d.time?.day ?? c.day};
     const maxDay = new Date(Date.UTC(c.year, t.month, 0)).getUTCDate() || 31;
+    const day0 = worldDay(c), dayAfter = worldDay({year: c.year, month: t.month, day: t.day});
     const hp = d.health ?? w.health;
     const arm = d.armour === 'full' ? w.armourMax : w.armour;
     const F = w.fog, R = w.radio, CT = w.contacts;
-    const timePresets = [['Dawn', 6, 0], ['Noon', 12, 0], ['Sunset', 18, 30], ['Midnight', 0, 0]].map(([lbl, h, m]) => {
-      const on = Number(t.hour) === h && Number(t.minute) === m;
-      return `<button type="button" class="btn small vc-tp-btn${on ? ' is-on' : ''}" data-act="vc-time-preset" data-h="${h}" data-m="${m}" aria-pressed="${on}">${lbl} <span>${two(h)}:${two(m)}</span></button>`;
-    }).join('');
-    const time = worldField('Time of day & calendar', 'tested', `Now ${two(c.hour)}:${two(c.minute)}:${two(c.second ?? 0)} on ${c.day} ${monthName(c.month)} ${c.year} in the game. Changing the calendar date also updates LastTimeOfDay and may shift time-based cooldowns.`,
-      `<div class="vc-time-presets" role="group" aria-label="Quick time presets" data-no-i18n>${timePresets}</div>
+    const todChip = ([h, name, icon]) => {
+      const on = !!d.time && Number(t.hour) === h && Number(t.minute) === 0 && Number(t.second) === 0;
+      const late = worldBackClock(c, h, 0);
+      return `<button type="button" class="tod${on ? ' is-on' : ''}" style="--sky: var(--tod-${h})" data-act="time-pick" data-hour="${h}" aria-pressed="${on}">${ic(icon)}<span class="tod-n">${name}</span><span class="tod-h" data-no-i18n>${two(h)}:00</span><span class="tod-d">${late ? 'Next day' : 'Same day'}</span></button>`;
+    };
+    const time = worldField('Time of day & calendar', 'tested', `The game counts its time from the start of the story, so Vice Custom shows the day of your game (day ${nf.format(day0)}) alongside the raw calendar (${c.day} ${monthName(c.month)} ${c.year}). Changing the calendar date also updates LastTimeOfDay and may shift time-based cooldowns.`,
+      `<div class="tod-row" role="group" aria-label="Time of day">${TIMES.map(todChip).join('')}</div>
+        ${d.time ? `<p class="tod-to"><b>${esc(`Will be day ${nf.format(dayAfter)}, ${two(t.hour)}:${two(t.minute)}.`)}</b> <span class="note">Save edits to apply it.</span> <button type="button" class="btn small quiet" data-act="time-undo">Undo</button></p>` : ''}
         <div class="cell narrow ${d.time ? 'changed' : ''}"><label for="w-hour">Hour</label><span class="with-unit"><input id="w-hour" type="number" min="0" max="23" step="1" value="${t.hour}" data-world="hour"></span><span class="pp3-range-note">0 to 23</span></div>
         <div class="cell narrow ${d.time ? 'changed' : ''}"><label for="w-min">Minute</label><span class="with-unit"><input id="w-min" type="number" min="0" max="59" step="1" value="${two(t.minute)}" data-world="minute"></span><span class="pp3-range-note">0 to 59</span></div>
         <div class="cell narrow ${d.time ? 'changed' : ''}"><label for="w-sec">Second</label><span class="with-unit"><input id="w-sec" type="number" min="0" max="59" step="1" value="${two(t.second)}" data-world="second"></span><span class="pp3-range-note">0 to 59</span></div>
         <div class="cell narrow ${d.time ? 'changed' : ''}"><label for="w-month">Month</label><span class="with-unit"><input id="w-month" type="number" min="1" max="12" step="1" value="${t.month}" data-world="month"></span><span class="pp3-range-note">1 to 12</span></div>
-        <div class="cell narrow ${d.time ? 'changed' : ''}"><label for="w-day">Day</label><span class="with-unit"><input id="w-day" type="number" min="1" max="${maxDay}" step="1" value="${t.day}" data-world="day"></span><span class="pp3-range-note">1 to ${maxDay}</span></div>`);
+        <div class="cell narrow ${d.time ? 'changed' : ''}"><label for="w-day">Day</label><span class="with-unit"><input id="w-day" type="number" min="1" max="${maxDay}" step="1" value="${t.day}" data-world="day"></span><span class="pp3-range-note">1 to ${maxDay}</span></div>`,
+      `<b>${esc(`Now it is day ${nf.format(day0)} of your game, ${two(c.hour)}:${two(c.minute)}.`)}</b>`);
     const health = worldField('Health', 'tested', `Now ${nf2.format(w.health)}. Up to ${nf.format(w.healthMax)}; above 100 is overpowered health.`,
       `<div class="cell pp3-slide ${d.health != null ? 'changed' : ''}"><label for="w-hp">Health</label><span class="with-unit"><input id="w-hp" type="number" min="1" max="${w.healthMax}" step="any" value="${hp}" data-world="health" data-was="${esc(nf2.format(w.health))}">
           <button class="btn small" data-act="world-fill" data-what="health">Max</button></span>
@@ -19295,7 +19368,7 @@
         : `<button class="btn small" data-act="world-fill" data-what="armour" ${w.armour >= w.armourMax ? 'disabled' : ''}>${w.armour >= w.armourMax ? 'Already full' : 'Fill armour'}</button>`);
     const mapPct = F && !F.problem && F.mapTotal ? Math.min(100, Math.round(((d.fog === 'known' ? F.known : F.regions) / F.mapTotal) * 100)) : null;
     const kpis = `<div class="vc-world-kpis" data-no-i18n>
-        <div class="vc-mkpi is-net"><span>In-Game Clock</span><b class="fig">${two(t.hour)}:${two(t.minute)}:${two(t.second)}</b><small>${t.day} ${esc(monthName(t.month))} ${c.year}</small></div>
+        <div class="vc-mkpi is-net"><span>In-Game Clock</span><b class="fig">${two(t.hour)}:${two(t.minute)}:${two(t.second)}</b><small>Day ${nf.format(dayAfter)} · ${t.day} ${esc(monthName(t.month))}</small></div>
         <div class="vc-mkpi is-cash"><span>Health &amp; Armour</span><b class="fig">${nf2.format(hp)} HP</b><small>Armour ${nf2.format(arm)} / ${nf2.format(w.armourMax)}</small></div>
         <div class="vc-mkpi is-bank"><span>Leonida Map</span><b class="fig">${mapPct != null ? `${mapPct}%` : '–'}</b><small>${F && !F.problem ? `${nf.format(d.fog === 'known' ? F.known : F.regions)} / ${nf.format(F.mapTotal)} regions` : 'Map unavailable'}</small></div>
         <div class="vc-mkpi is-pend"><span>Radio &amp; Phone</span><b class="fig">${R && !R.problem ? (R.lockedMusic ? `${nf.format(R.lockedMusic)} locked` : 'All music') : '–'}</b><small>${CT && !CT.problem ? `${nf.format(CT.onPhones)} phone contacts` : 'Radio & contacts'}</small></div>
@@ -19307,6 +19380,7 @@
         </div>
       </header>`;
     return `<div class="pp3 pp3-world">${banner}${kpis}
+      ${quickGroup(s)}
       ${characterGroups(s)}
       <section class="group pp3-group vc-world-sec" aria-labelledby="pp3-hp-h"><div class="vc-world-sec-h"><h3 id="pp3-hp-h">${ic('health')}Health &amp; Armour</h3><span class="vc-sec-sub">Shared vitality &amp; vest protection</span></div><div class="pp3-cards">${health}${armour}</div></section>
       ${relationshipGroup(w.player, d)}
@@ -20612,6 +20686,66 @@
       <header class="pp3-char-head"><img class="pp3-face" src="art/${key}-avatar-256.webp" alt="" width="256" height="256" decoding="async">
         <div class="pp3-char-t"><h3 id="who-${c.key}-h">${esc(c.name)}</h3><span class="pp3-edits"><span>Edits waiting</span> <span class="tag" data-count="world-${c.key}"></span></span></div>${everything}</header>
       <div class="pp3-cards">${rows}</div></section>`;
+  }
+
+  // the quick actions at the top of Lucia and Jason: everything to the top for both, or for one of them, and their
+  // relationship. Each button makes the same picks as the fields below it, so every rule there holds here too.
+  const MAX_SKILLS = 60;                                     // the highest the game's own saves hold (player.py SKILL_CHOICES)
+  const relMaxed = (R, top) => R.problem === 'relationship_locked' && !R.disabled && R.value != null && R.cap != null
+    && (R.level ?? 0) === top && (R.value >= R.cap || R.value >= 90);
+  function maxPlan(w, d, who) {
+    const L = w.levels && !w.levels.problem ? w.levels.characters.find(x => x.key === who) : null, G = w.growth?.characters?.find(x => x.key === who);
+    const c = w.player?.characters?.find(x => x.key === who), out = {levels: {}, growth: {}, own: {}};
+    for (const a of LEVELS) { const x = L?.levels?.[a]; if (x && (x.value !== x.max || x.stuck) && d.levels?.[who]?.[a] !== x.max) out.levels[a] = x.max; }
+    for (const q of CAPACITIES) { const x = G?.capacities?.[q]; if (x && !x.outOfStep && (x.value !== x.max || x.consistent === false) && d.growth?.[who]?.[q] !== x.max) out.growth[q] = x.max; }
+    const own = d[who] || {};
+    if (c && !c.attributesProblem) {
+      if (c.meter != null && c.meter < (w.player.meterFull ?? 100) && !own.meter) out.own.meter = 'full';
+      if (c.skills && Math.min(...c.skills) < MAX_SKILLS && !(own.skills >= MAX_SKILLS)) out.own.skills = MAX_SKILLS;
+    }
+    if (c?.vest?.state === 'can_add' && !own.vest && !own.wearVest && !own.removeVest) out.own.vest = true;
+    return out;
+  }
+  function quickRun(file, fn) {
+    const has = quickLast(file), was = has ? has.was : JSON.stringify(draftOf(file).world);
+    fn();
+    (S.quickUndo ||= {})[file] = {was, now: JSON.stringify(draftOf(file).world)};
+  }
+  const quickLast = file => { const q = S.quickUndo?.[file]; return q && q.now !== q.was && q.now === JSON.stringify(draftOf(file).world) ? q : null; };
+  function maxBars(w, d, who) {
+    const c = w.growth?.characters?.find(x => x.key === who), all = d.growth || {}, ch = {};
+    if (all[who]) for (const q of CAPACITIES) if (c?.capacities?.[q]?.outOfStep && all[who][q] != null) ch[q] = all[who][q];
+    for (const q of CAPACITIES) { const x = c?.capacities?.[q]; if (x && !x.outOfStep && (x.value !== x.max || x.consistent === false)) ch[q] = x.max; }
+    if (Object.keys(ch).length) all[who] = ch; else delete all[who];
+    if (Object.keys(all).length) d.growth = all; else delete d.growth;
+  }
+  const maxCount = p => Object.values(p).reduce((n, x) => n + Object.keys(x).length, 0);
+  const maxShared = (w, d) => ({...(w.health < w.healthMax && d.health !== w.healthMax ? {health: w.healthMax} : {}), ...(w.armour < w.armourMax && d.armour !== 'full' ? {armour: 'full'} : {})});
+  function relMaxPick(P) {
+    const R = P?.relationship, top = P?.relationshipForceLevel ?? 3;
+    if (!R || R.value == null) return null;
+    if (R.problem) return ['relationship_locked', 'relationship_disabled'].includes(R.problem) && !relMaxed(R, top) ? 'force' : null;
+    return R.level != null && R.level > top ? 'force' : R.value < R.cap ? R.cap : null;
+  }
+  function quickGroup(s) {
+    const w = S.world[s.file], d = draftOf(s.file).world, P = w.player;
+    if (!P) return '';
+    const shared = Object.keys(maxShared(w, d)).length, left = who => maxCount(maxPlan(w, d, who)) + shared, have = P.characters.map(c => c.key);
+    const face = k => `<img src="art/${k}-avatar-256.webp" alt="" width="256" height="256" decoding="async">`;
+    const btn = (who, title, n) => `<button type="button" class="qk-btn qk-${who}" data-act="world-fill" data-what="everything" data-who="${who}" ${n ? '' : 'disabled'}>
+        <span class="qk-faces" aria-hidden="true">${who === 'both' ? have.map(face).join('') : face(who)}</span><span class="qk-t">${title}</span>
+        <span class="qk-s">${n ? esc(n === 1 ? '1 change to make' : `${nf.format(n)} changes to make`) : 'All at the top'}</span></button>`;
+    const R = P.relationship || {}, pick = relMaxPick(P), staged = d.relationshipForce || (d.relationship != null && d.relationship === R.cap), cap = pick === 'force' ? 100 : R.cap;
+    const rel = R.value == null ? '' : `<button type="button" class="qk-btn qk-rel" data-act="rel-max" ${pick == null || staged ? 'disabled' : ''}>
+        <span class="qk-faces" aria-hidden="true">${ic('heart')}</span><span class="qk-t">Max the relationship</span>
+        <span class="qk-s">${staged ? 'Picked' : pick == null ? (R.problem && !relMaxed(R, P.relationshipForceLevel ?? 3) ? 'Can’t be changed in this save' : 'All at the top') : `<span data-no-i18n>${nf2.format(R.value)} → ${nf.format(cap)}</span>`}</span></button>`;
+    const note = pick === 'force' && !staged && R.problem ? '<p class="note">The story has locked the relationship. Max it out overrides that, and it can go down again until you replay the finale.</p>'
+      : pick != null && pick !== 'force' && R.cap < 100 ? `<p class="note">${esc(`At this point in the story the relationship goes up to ${nf.format(R.cap)}.`)}</p>` : '';
+    const any = quickLast(s.file);
+    return `<section class="group qk" aria-labelledby="qk-h"><div class="section-head"><h3 id="qk-h">Max everything</h3>${riskTag('experimental')}
+        <p>One click for strength, cardio and focus, the health, stamina, melee and focus bars, the special meter, skills to 60, health and armour. Health and armour are shared by both.</p></div>
+      <div class="qk-row">${have.length > 1 ? btn('both', 'Max both', have.reduce((n, k) => n + maxCount(maxPlan(w, d, k)), 0) + shared) : ''}${have.map(k => btn(k, k === 'jason' ? 'Max Jason' : 'Max Lucia', left(k))).join('')}${rel}</div>
+      ${note}${any ? `<p class="qk-done"><span class="note">Picked. Save edits to apply it.</span> <button type="button" class="btn small quiet" data-act="quick-undo">${ic('undo')}Undo</button></p>` : ''}</section>`;
   }
 
   function relationshipGroup(P, d) {
@@ -23106,7 +23240,19 @@
   // tabindex: a long log scrolls inside its box, so the keyboard can scroll it too
   // Show details: what a job wrote, behind a summary drawn as a small button (styles.css details.log), so it is found
   // under an error without hunting for it (Discord, 1.51.0)
-  const logBlock = job => (job.log || []).length ? `<details class="log"><summary>${ic('chevron-down')}<span>Show details</span></summary><pre tabindex="0">${esc(vcStreamerRedact(job.log.map(l => l.m).join('\n')))}</pre><button type="button" class="btn small log-copy" data-act="log-copy">${ic('copy')}Copy details</button></details>` : '';
+  // PR #1018: timestamped log lines with elapsed gap since previous line
+  function logLines(log) {
+    const two = (n, k = 2) => String(n).padStart(k, '0');
+    let last = null;
+    return (Array.isArray(log) ? log : []).map(l => {
+      if (typeof l === 'string' || !Number.isFinite(l?.t)) return typeof l === 'string' ? l : l?.m || '';
+      const d = new Date(Math.round(l.t * 10) * 100), gap = last == null ? 0 : Math.max(0, l.t - last);
+      last = l.t;
+      const took = gap < 60 ? gap.toFixed(1) + 's' : `${Math.floor(gap / 60)}m${two(Math.floor(gap % 60))}s`;
+      return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}.${Math.floor(d.getMilliseconds() / 100)}  ${('+' + took).padStart(7)}  ${l.m || ''}`;
+    }).filter(Boolean);
+  }
+  const logBlock = job => (job.log || []).length ? `<details class="log"><summary>${ic('chevron-down')}<span>Show details</span></summary><pre tabindex="0" data-no-i18n>${esc(vcStreamerRedact(logLines(job.log).join('\n')))}</pre><button type="button" class="btn small log-copy" data-act="log-copy">${ic('copy')}Copy details</button></details>` : '';
 
   // ------------------------------------------------------------ pending bar
   // ---- copying one save's edits to others (issue #27): the server matches each edit to the same thing in each save
@@ -24302,6 +24448,17 @@
       S.mainKey = ''; renderMain(); renderPending(); renderCounts();
       return;
     }
+    if (a === 'stat-zero' || a === 'stat-zero-undo') {
+      const d = draftOf(S.slot).stats;
+      for (const {f, e} of zeroRows(S.slot, b.dataset.id)) {
+        const k = `${e.group}:${e.row}`;
+        if (a === 'stat-zero-undo') { if (d[k]?.newValue === 0) delete d[k]; }
+        else if (e.value !== 0) d[k] = {group: e.group, row: e.row, base: e.base, qual: e.qual, owner: e.owner, value: e.value, newValue: 0, label: `${f.label} (${OWNER[e.owner]})`};
+        else delete d[k];
+      }
+      S.mainKey = ''; renderMain(); renderPending(); renderCounts();
+      return;
+    }
     if (a === 'stats-max' || a === 'stats-max-undo') {
       const d = draftOf(S.slot).stats;
       for (const {f, e} of boostPlan(S.slot)) {
@@ -25209,6 +25366,16 @@
       if (a.startsWith('ga-pol-')) { gpAct(b); return; }
       if (a === 'ga-exp-goto') { const x = $('#ga-exp'); x?.scrollIntoView({block: 'center', behavior: motionOK() ? 'smooth' : 'auto'}); x?.focus({preventScroll: true}); return; }
       if (a === 'ga-siren-reset') { delete g.sirens[b.dataset.key]; gaTidy(s.file); gaRender(); return; }
+      if (a === 'ga-shield') {
+        if (!gaExpOn(s.file)) return;
+        const k = b.dataset.key, v = (G.vehicles || []).find(x => x.key === k);
+        if (!v?.protectionEdit) return;
+        if (b.classList.contains('is-picked')) delete g.bulletproof[k];
+        else g.bulletproof[k] = 'stack';
+        gaTidy(s.file); gaRender();
+        $(`[data-act="ga-shield"][data-key="${CSS.escape(k)}"]`)?.focus({preventScroll: true});
+        return;
+      }
       if (a === 'ga-drive-reset') { delete g.drives[b.dataset.key]; gaTidy(s.file); gaRender(); return; }
       if (a === 'ga-owner-reset') { delete g.owners[b.dataset.key]; gaTidy(s.file); gaRender(); return; }
       if (a === 'ga-gfilter') { S.ga.garageKey = b.dataset.key || ''; gaRender(); return; }
@@ -25446,9 +25613,46 @@
       onTeleport(box.querySelector('[data-tp="x"]'));
       return;
     }
+    if (a === 'time-pick') {                    // a time of day by its name, always forward: next day when it is past already
+      const s = slotOf(S.slot), w = S.world[s?.file];
+      if (!s || !w) return;
+      const d = draftOf(s.file).world, c = w.clock, h = Number(b.dataset.hour);
+      const dt = new Date(Date.UTC(c.year, c.month - 1, c.day + (worldBackClock(c, h, 0) ? 1 : 0)));
+      const t = {hour: h, minute: 0, second: 0, month: dt.getUTCMonth() + 1, day: dt.getUTCDate()};
+      if (t.hour === c.hour && t.minute === c.minute && t.second === (c.second ?? 0) && t.month === c.month && t.day === c.day) delete d.time;
+      else d.time = t;
+      S.mainKey = ''; renderMain(); renderPending(); renderCounts();
+      return;
+    }
+    if (a === 'time-undo') { const s = slotOf(S.slot); if (s) delete draftOf(s.file).world.time; S.mainKey = ''; renderMain(); renderPending(); renderCounts(); return; }
+    if (a === 'quick-undo') {                   // back to the picks there were before the quick actions
+      const s = slotOf(S.slot), q = s && quickLast(s.file);
+      if (q) { draftOf(s.file).world = JSON.parse(q.was); delete S.quickUndo[s.file]; }
+      S.mainKey = ''; renderMain(); renderPending(); renderCounts();
+      return;
+    }
+    if (a === 'rel-max') {
+      const s = slotOf(S.slot), w = s && S.world[s.file], d = s && draftOf(s.file).world, pick = relMaxPick(w?.player);
+      if (pick == null) return;
+      quickRun(s.file, () => { if (pick === 'force') { d.relationshipForce = true; delete d.relationship; delete d.relationshipLevel; delete d.relationshipRaiseCap; } else { d.relationship = pick; delete d.relationshipForce; } });
+      S.mainKey = ''; renderMain(); renderPending(); renderCounts();
+      return;
+    }
     if (a === 'world-fill' || a === 'world-undo') {
       const s = slotOf(S.slot), w = S.world[s.file], d = draftOf(s.file).world, what = b.dataset.what, who = b.dataset.who;
-      if (what === 'levels' || what === 'everything') {   // one character's strength, cardio and focus, raised to the highest (a save with Jason at LVL 5 already keeps it)
+      if (what === 'everything') {                // Max both, Max Lucia, Max Jason: every pick maxPlan names, and Undo
+        quickRun(s.file, () => { for (const k of who === 'both' ? w.player.characters.map(c => c.key) : [who]) {
+          const p = maxPlan(w, d, k), c = w.levels?.characters?.find(x => x.key === k);
+          if (Object.keys(p.levels).length) {
+            const ch = {...(d.levels?.[k] || {}), ...p.levels};
+            if (p.levels.muscle != null) { delete ch.body; if (c?.weight?.lockedAtTop && ch.weight > 0) delete ch.weight; }
+            d.levels = {...(d.levels || {}), [k]: ch};
+          }
+          maxBars(w, d, k);
+          if (Object.keys(p.own).length) d[k] = {...(d[k] || {}), ...p.own};
+        }
+        Object.assign(d, maxShared(w, d)); });
+      } else if (what === 'levels') {   // one character's strength, cardio and focus, raised to the highest (a save with Jason at LVL 5 already keeps it)
         const c = w.levels?.characters?.find(x => x.key === who), all = d.levels || {}, ch = {};
         for (const a of LEVELS) { const x = c?.levels?.[a]; if (x && x.value < x.max) ch[a] = x.max; }
         if (all[who]?.body != null && ch.muscle == null) ch.body = all[who].body;   // a body repair stays unless strength moves
@@ -25584,16 +25788,6 @@
       } else if (what === 'health') d.health = w.healthMax;
       else if (a === 'world-fill') d.armour = 'full';
       else delete d.armour;
-      if (what === 'everything') {                // also fill the four bars and the special meter for that character
-        const c = w.growth?.characters?.find(x => x.key === who), all = d.growth || {}, ch = {};
-        for (const q of CAPACITIES) { const x = c?.capacities?.[q]; if (x && (x.value !== x.max || x.consistent === false)) ch[q] = x.max; }
-        if (Object.keys(ch).length) all[who] = ch; else delete all[who];
-        if (Object.keys(all).length) d.growth = all; else delete d.growth;
-        const cur = w.player?.characters?.find(x => x.key === who);
-        if (cur && cur.meter < (w.player.meterFull ?? 100)) {
-          const pc = d[who] || {}; pc.meter = 'full'; d[who] = pc;
-        }
-      }
       S.mainKey = ''; renderMain(); renderPending(); renderCounts();
       return;
     }
@@ -26025,6 +26219,7 @@
   });
   document.addEventListener('change', e => {
     const el = e.target;
+    if (el.matches?.('select[data-of-name]')) { onOfName(el); return; }
     if (el.matches?.('[data-oe-ver]')) { OEV.state = el.value; return; }
     if (el.matches?.('[data-npc-ah-part], [data-npc-ah-slot], [data-npc-ah-state], [data-npc-ah-anyway]') && window.VCNpcSwap) {
       const ah = window.VCNpcSwap.state.ah;

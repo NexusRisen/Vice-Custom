@@ -907,6 +907,61 @@ FEATURED = [s if s.id not in TESTED_ON_PS5 else s._replace(
             for s in FEATURED]
 
 
+# More rows of the game's own stats screens (PR #999, matched against gamelabels.GAME_LABELS).
+# Each is an ordinary counter in the save; Max all leaves them alone.
+EXTRA_HELP_TEXT = 'A counter from the game’s own stats screens. Not tested on a PS5 yet.'
+SPENT_HELP_TEXT = 'A record of money you spent or lost. Changing it does not add or take money. Not tested on a PS5 yet.'
+EXTRA_STATS = (
+    ('time', 'distance', ('By walking', 'By running', 'By swimming', 'Underwater', 'By land vehicle', 'By watercraft', 'By aircraft', 'By parachute')),
+    ('wanted', 'count', ('Crimes reported', 'Escaped from cops', 'K9 units evaded', 'Wanted evaded on foot', 'Wanted evaded in land vehicle',
+                         'Wanted evaded in watercraft', 'Wanted evaded in aircraft', '1-star wanted level failures', '2-star wanted level failures',
+                         '3-star wanted level failures', '4-star wanted level failures', '5-star wanted level failures', '6-star wanted level failures',
+                         'Heat areas cleared', 'Appearance recognition cleared', 'Clothing recognition cleared', 'Vehicle recognition cleared',
+                         'Partner recognition cleared')),
+    ('wanted', 'ms', ('Longest wanted duration', 'Time spent in heat areas')),
+    ('records', 'count', ('Deaths by combat', 'Deaths by falling', 'Deaths by drowning', 'Deaths by explosion', 'Deaths by fire', 'Deaths by traffic',
+                          'Deaths while wanted')),
+    ('combat', 'count', ('Stealth takedowns', 'Enemies killed', 'Enemies incapacitated', 'Civilians killed', 'Civilians incapacitated', 'Cops killed',
+                         'Cops incapacitated', 'NOOSE agents killed', 'NOOSE agents incapacitated', 'Military killed', 'Military incapacitated',
+                         'Kingfishers: members killed', 'Animals killed', 'Weapon incapacitations', 'Vehicles incapacitated')),
+    ('combat', 'ms', ('Time in combat',)),
+    ('crime', 'count', ('Robberies committed', 'Clean robberies committed', 'Convenience stores: total robberies', 'Cash registers robbed', 'Safes robbed',
+                        'Lockboxes robbed', 'CCTV footage destroyed')),
+    ('vehicles', 'count', ('Cars stolen', 'Motorcycles stolen', 'Bicycles stolen', 'ATVs stolen', 'Watercraft stolen', 'Planes stolen', 'Helicopters stolen',
+                           'Cop vehicles stolen', 'Vehicles hotwired', 'Keys cloned', 'Total vehicles registered', 'Vehicles refueled', 'Vehicles recharged',
+                           "Vehicles resprayed at Pay 'n' Sprays", 'Vehicles impounded', 'Land vehicles destroyed', 'Watercraft destroyed', 'Aircraft destroyed',
+                           'Owned vehicles destroyed', 'Destroyed vehicles repaired')),
+    ('activities', 'count', ('Food eaten', 'Drinks consumed', 'Alcoholic drinks consumed', 'ZOMBIX taken', 'Adrenaline taken', 'Cigarettes smoked', 'Cigars smoked',
+                             'Weed smoked', 'Vapes used', 'RydeMe trips', 'Public transport taken', "Hit 'N' Run VC: total races entered",
+                             "Hit 'N' Run VC: races won", "Hit 'N' Run VC: races lost")),
+    ('activities', 'ms', ('Time holding hands', 'Binoculars: time used')),
+    ('spending', 'money', ('Spent on clothing', 'Spent on vehicle mods', 'Spent on garages', 'Spent on tattoos', 'Spent on hair & facial hair', 'Spent on makeup',
+                           'Spent on piercings', 'Spent on nail services', 'Spent on body armor', 'Spent on ammo', 'Spent on explosives', 'Spent on melee weapons',
+                           'Spent on parachutes', 'Spent on food', 'Spent on fast food', 'Spent on snacks', 'Spent on drinks', 'Spent on alcohol', 'Spent on activities',
+                           'Taxi rides paid for', 'RydeMe trips paid for', 'Road tolls paid', 'Vehicle registration costs', 'Vehicle recovery costs',
+                           'Lost on death', 'Lost on arrest')))
+EXTRA_IDS = set()
+
+
+def _extra_specs():
+    by_name = {}
+    for (base, qual, owner), name in gamelabels.GAME_LABELS.items():
+        by_name.setdefault(name[:-8] if name.endswith((' (Lucia)', ' (Jason)')) else name, set()).add((base, qual))
+    have = {(_h(s.base), _h(s.qual)) for s in FEATURED}
+    for cat, unit, names in EXTRA_STATS:
+        for name in names:
+            rows = by_name.get(name.upper()) or set()
+            if len(rows) != 1 or rows & have:
+                continue
+            (base, qual), = rows
+            sid = 'x_' + re.sub('[^a-z0-9]+', '_', name.lower()).strip('_')
+            EXTRA_IDS.add(sid)
+            yield Spec(sid, cat, name, SPENT_HELP_TEXT if cat == 'spending' else EXTRA_HELP_TEXT, 'caution', unit, base, qual, LUCIA_JASON)
+
+
+FEATURED += list(_extra_specs())
+
+
 # The most each featured stat should be set to: the game's own total where it has one (from its stats screens and
 # 100% checklist), otherwise a limit far above what a long playthrough reaches and far below where a counter could
 # overflow as the game keeps adding to it. Raw units: milliseconds, metres, dollars or a count.
@@ -968,7 +1023,7 @@ def featured(sec_txt):
         auto = (entries[0]['type'] != 'bool' and {0, 1, 2} <= set(vals) and _same(entries[0]['type'], vals[0], vals[1] + vals[2]))
         cap, why = SPEC_MAX.get(spec.id, (DEFAULT_MAX.get(spec.unit), ''))
         out.append({'id': spec.id, 'category': spec.category, 'label': spec.label, 'help': spec.help, 'risk': spec.risk,
-                    'unit': spec.unit, 'autoTotal': bool(auto), 'entries': entries, 'max': cap, 'maxWhy': why})
+                    'unit': spec.unit, 'extra': spec.id in EXTRA_IDS, 'autoTotal': bool(auto), 'entries': entries, 'max': cap, 'maxWhy': why})
     return out
 
 
