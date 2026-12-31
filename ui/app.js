@@ -14870,11 +14870,20 @@
       <div class="ga-prop-filters" role="group" aria-label="${esc(T('Kind of art'))}">${WR_KINDS.map(([k, l]) => `<button type="button" class="ga-pill small${WR.kind === k ? ' is-on' : ''}" data-act="ga-wr-kind" data-kind="${k}" aria-pressed="${WR.kind === k}">${k ? ic(WR_KIND_ICON[k]) : ''}<span>${esc(T(l))}</span><span class="n" data-no-i18n>${nf.format(all.filter(x => !k || x.kinds.includes(k)).length)}</span></button>`).join('')}</div>
       <div id="wr-cards">${wrCards(s)}</div></div>`;
   }
+  const wrPicImg = (m, so = null, big = false) => {
+    if (so?.image) return `<img src="art/standouts/${esc(so.image)}" alt="" loading="lazy" decoding="async">`;
+    const key = gaCarKey(m, so), dir = key && S.models3d?.manifest?.carpics?.dir;
+    if (dir) return `<img src="${esc(`${dir}${key}-${big ? 640 : 320}.webp`)}" alt="" loading="lazy" decoding="async">`;
+    const a = gaArt(m);
+    if (a) return `<img src="art/vehicles/${esc(a[1])}" alt="" loading="lazy" decoding="async">`;
+    const ext = window.VCExplorerArt?.vehicle(m?.name || m?.model);
+    return ext ? `<img src="${esc(ext)}" data-vc-ext="1" alt="" loading="lazy" decoding="async">` : ic(gaIcon(m));
+  };
   function wrCards(s) {
     const list = wrList(s), max = WR.max || WR_PAGE, X = gaIndex(S.garage[s.file]), mine = wrMyModels(s);
     if (!list.length) return `<p class="note">${esc(T(WR.state === 'wait' ? 'Loading the designs…' : 'No design matches. Clear the search or pick another kind.'))}</p>`;
     const card = x => { const m = X.byId.get(x.model), name = wrTitle(x), so = x.so && !x.so.art ? x.so : null;
-      return `<li><button type="button" class="wr-card" data-act="ga-wr-open" data-id="${esc(x.id)}" aria-haspopup="dialog"><span class="wr-pic">${gaPic(m || {model: x.model}, '', so)}${x.words.length > 1 ? `<span class="wr-n" data-no-i18n>${esc(gckFill('{0} designs', nf.format(x.words.length)))}</span>` : ''}</span>
+      return `<li><button type="button" class="wr-card" data-act="ga-wr-open" data-id="${esc(x.id)}" aria-haspopup="dialog"><span class="wr-pic">${wrPicImg(m || {model: x.model}, so, false)}${x.words.length > 1 ? `<span class="wr-n" data-no-i18n>${esc(gckFill('{0} designs', nf.format(x.words.length)))}</span>` : ''}</span>
         <b data-no-i18n>${esc(name)}</b><small data-no-i18n>${esc(x.label)}</small><span class="wr-tags">${x.kinds.map(wrTag).join('')}${mine.has(x.model) ? `<span class="wr-kind is-mine">${ic('car')}${esc(T('Fits yours'))}</span>` : ''}</span></button></li>`; };
     return `<p class="note" role="status" data-no-i18n>${esc(gckFill('{0} found', nf.format(list.length)))}</p><ul class="wr-grid">${list.slice(0, max).map(card).join('')}</ul>${list.length > max ? `<button type="button" class="btn" data-act="ga-wr-more"><span>${esc(T('Show more'))}</span> <span data-no-i18n>(${nf.format(list.length - max)})</span></button>` : ''}`;
   }
@@ -14928,7 +14937,7 @@
     const m = gaIndex(S.garage[s.file]).byId.get(x.model), title = full || x.words.length < 2 ? wrTitle(x) : wrVarName(s, x, w);
     const lead = {add: full ? 'A new vehicle with everything this version has. Pick its spot.' : 'A new vehicle of this model with this design on. Pick its spot.', rep: 'The new vehicle goes into the spot of the one you pick, which leaves your garage.', mine: 'Applies the wrap directly onto one of your garage vehicles. On another model, it uses cross-model part swap (experimental).'}[mode];
     d.querySelector('.wr-box').innerHTML = `<header><div><h2 id="wr-title" data-no-i18n>${esc(title)}</h2><p class="note" data-no-i18n>${esc(x.label)}</p></div><button type="button" class="btn small quiet" data-act="ga-wr-close">${ic('close')}${esc(T('Close'))}</button></header>
-      <div class="wr-look"><div class="wr-big">${gaPic(m || {model: x.model}, '', full ? x.so : null)}</div>
+      <div class="wr-look"><div class="wr-big">${wrPicImg(m || {model: x.model}, full ? x.so : null, true)}</div>
         <div class="wr-tags">${x.kinds.map(wrTag).join('')}</div>
         ${x.words.length > 1 ? `<h3>${esc(T('Designs'))}</h3><div class="wr-vars">${x.words.map(v => `<button type="button" class="gc-chip${v === w ? ' is-on' : ''}" data-act="ga-wr-var" data-w="${v}" aria-pressed="${v === w}">${v === w ? ic('check') : ''}<span data-no-i18n>${esc(wrVarName(s, x, v))}</span></button>`).join('')}</div>` : ''}</div>
       <div class="wr-side"><div class="wr-modes" role="tablist" aria-label="${esc(T('What to do with it'))}">${WR_MODES.map(([k, l, i]) => `<button type="button" role="tab" class="wr-mode${mode === k ? ' is-on' : ''}" data-act="ga-wr-mode" data-mode="${k}" aria-selected="${mode === k}">${ic(i)}<span>${esc(T(l))}</span></button>`).join('')}</div>
