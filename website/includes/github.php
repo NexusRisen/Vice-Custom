@@ -32,8 +32,13 @@ function vc_normalize_github_release(array $rel): array
         ];
         $assets[] = $item;
         $low = strtolower($name);
-        if (str_ends_with($low, 'setup.exe') || (str_ends_with($low, '.exe') && $installer === null)) {
+        if (str_ends_with($low, 'installer.zip')) {
             $installer = $item;
+            $relDownloads += $dl;
+        } elseif ((str_ends_with($low, 'setup.exe') || str_ends_with($low, '.exe')) && $installer === null) {
+            $installer = $item;
+            $relDownloads += $dl;
+        } elseif (str_ends_with($low, 'setup.exe') || str_ends_with($low, '.exe')) {
             $relDownloads += $dl;
         } elseif (str_contains($low, 'windows') && str_ends_with($low, '.zip')) {
             $portable = $item;
@@ -145,8 +150,8 @@ function vc_github_releases(bool $forceRefresh = false): array
             'html_url' => VC_GITHUB_RELEASES_URL . '/tag/v' . VC_FALLBACK_VERSION,
             'body' => "Native Windows desktop executable, custom Setup wizard, live GarlicSaves queue tracking, and signed Ed25519 auto-updates.",
             'installer' => [
-                'name' => 'ViceCustom-' . VC_FALLBACK_VERSION . '-Setup.exe',
-                'url' => VC_GITHUB_RELEASES_URL . '/download/v' . VC_FALLBACK_VERSION . '/ViceCustom-' . VC_FALLBACK_VERSION . '-Setup.exe',
+                'name' => 'ViceCustom-' . VC_FALLBACK_VERSION . '-Installer.zip',
+                'url' => VC_GITHUB_RELEASES_URL . '/download/v' . VC_FALLBACK_VERSION . '/ViceCustom-' . VC_FALLBACK_VERSION . '-Installer.zip',
                 'size' => 38534144,
                 'downloads' => 0,
             ],
@@ -336,7 +341,10 @@ function vc_parse_sha256_sums(string $shaText, array $assets = []): array
         $hash = strtolower($m[1]);
         $file = basename(trim($m[2]));
         $low = strtolower($file);
-        if (str_ends_with($low, 'setup.exe') || str_ends_with($low, '.exe')) {
+        if (str_ends_with($low, 'installer.zip')) {
+            $plat = 'Windows Installer (ZIP)';
+            $badge = 'gold';
+        } elseif (str_ends_with($low, 'setup.exe') || str_ends_with($low, '.exe')) {
             $plat = 'Windows Installer';
             $badge = 'gold';
         } elseif (str_contains($low, 'windows') && str_ends_with($low, '.zip')) {

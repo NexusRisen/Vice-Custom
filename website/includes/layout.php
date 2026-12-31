@@ -28,7 +28,7 @@ function vc_render_head(array $opts = []): void
     $ogImgAlt = $opts['og_image_alt'] ?? 'Vice Custom GTA VI Save Editor for PS5, Xbox Series X|S, and PC';
     $schemaJson = $opts['schema'] ?? '';
     $breadcrumbs = is_array($opts['breadcrumbs'] ?? null) ? $opts['breadcrumbs'] : [];
-    $installerUrl = $latest['portable']['url'] ?? $latest['installer']['url'] ?? VC_GITHUB_RELEASES_URL;
+    $installerUrl = $latest['installer']['url'] ?? VC_GITHUB_RELEASES_URL;
     $macosUrl = $latest['macos']['url'] ?? VC_GITHUB_RELEASES_URL;
     $linuxUrl = $latest['linux']['url'] ?? VC_GITHUB_RELEASES_URL;
     $assetV = $version . '.26';
@@ -254,7 +254,7 @@ function vc_render_footer(array $gh = [], string $active = ''): void
 {
     $latest = $gh['latest'] ?? [];
     $version = $latest['version'] ?? VC_FALLBACK_VERSION;
-    $installerUrl = $latest['portable']['url'] ?? $latest['installer']['url'] ?? VC_GITHUB_RELEASES_URL;
+    $installerUrl = $latest['installer']['url'] ?? VC_GITHUB_RELEASES_URL;
     $macosUrl = $latest['macos']['url'] ?? VC_GITHUB_RELEASES_URL;
     $linuxUrl = $latest['linux']['url'] ?? VC_GITHUB_RELEASES_URL;
     $assetV = $version . '.26';

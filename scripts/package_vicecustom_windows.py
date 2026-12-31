@@ -334,8 +334,17 @@ def build_release(out_dir: Path, sign: bool = True, fresh_runtime: bool = False)
     setup_sha = hashlib.sha256(setup_path.read_bytes()).hexdigest()
     print(f'Packaged {setup_path.name}: {setup_path.stat().st_size:,} bytes (SHA-256 {setup_sha[:16]}...)')
 
+    # 8b. Wrap Setup.exe inside ViceCustom-<version>-Installer.zip so browsers don't block direct .exe downloads
+    inst_zip_name = f'ViceCustom-{version}-Installer.zip'
+    inst_zip_path = out_dir / inst_zip_name
+    with zipfile.ZipFile(inst_zip_path, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=6) as z:
+        z.write(setup_path, arcname=setup_name)
+    inst_zip_sha = hashlib.sha256(inst_zip_path.read_bytes()).hexdigest()
+    print(f'Packaged {inst_zip_path.name}: {inst_zip_path.stat().st_size:,} bytes (SHA-256 {inst_zip_sha[:16]}...)')
+
     # 9. Include any cross-platform macOS / Linux release artifacts (from build_out/cross_artifacts or local macOS packager)
     entries = [
+        (inst_zip_sha, inst_zip_name),
         (setup_sha, setup_name),
         (zip_sha, zip_name),
     ]

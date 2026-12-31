@@ -82,6 +82,7 @@ jobs:
         with:
           name: vicecustom-windows-unsigned
           path: |
+            build_out/release/ViceCustom-*-Installer.zip
             build_out/release/ViceCustom-*-Setup.exe
             build_out/release/ViceCustom-*-windows-x64.zip
           if-no-files-found: error
