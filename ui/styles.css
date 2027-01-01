@@ -6392,3 +6392,25 @@ button.gg3-sw.gg3-hit, li.gg3-sw.gg3-hit .gg3-chip { outline: 2px dotted var(--s
 .gtr-tables th, .gtr-tables td { padding: .32rem .5rem .32rem 0; text-align: start; border-bottom: 1px solid var(--sg-line-2); font-weight: 400; }
 .gtr-tables thead th { color: var(--sg-text-3); font-size: var(--sg-text-label); }
 .gtr-tables tbody th { color: var(--sg-text-1); font-weight: 600; }
+
+/* Phase 3: Vice Custom Looks Studio (ui/vcwardrobe.js) */
+.vcl-studio { display: grid; gap: var(--sg-space-3); }
+.vcl-subnav, .vcl-bar { display: flex; flex-wrap: wrap; gap: .45rem; }
+.vcl-tools input { width: 100%; max-width: 34rem; box-sizing: border-box; }
+.vcl-wear-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .6rem; margin-bottom: .75rem; }
+.vcl-kpi { display: grid; gap: .15rem; padding: .75rem .9rem; border-radius: var(--sg-radius-md); background: var(--sg-surface-1); border: 1px solid var(--sg-line-1); }
+.vcl-kpi b { font-size: 1.5rem; line-height: 1.1; }
+.vcl-kpi span { font-size: var(--sg-text-small); color: var(--sg-text-2); }
+.vcl-wear-list { list-style: none; margin: .4rem 0 .8rem; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .5rem; }
+.vcl-wear-item { display: grid; gap: .2rem; padding: .55rem .75rem; border-radius: var(--sg-radius-md); background: var(--sg-surface-1); border: 1px solid var(--sg-line-1); font-size: var(--sg-text-small); }
+.vcl-wear-meta { color: var(--sg-text-2); font-size: .78rem; }
+.vcl-grid { list-style: none; margin: .4rem 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(14.5rem, 1fr)); gap: .65rem; }
+.vcl-card { display: grid; gap: .45rem; align-content: space-between; padding: .7rem .8rem; border-radius: var(--sg-radius-md); background: var(--sg-surface-1); border: 1px solid var(--sg-line-1); font-size: var(--sg-text-small); }
+.vcl-card.is-on { border-color: var(--sg-accent-solid); box-shadow: 0 0 0 1px color-mix(in srgb, var(--sg-accent-solid) 45%, transparent); }
+.vcl-card-top { display: flex; justify-content: space-between; align-items: start; gap: .4rem; }
+.vcl-card-meta { color: var(--sg-text-2); font-size: .78rem; overflow-wrap: anywhere; }
+.vcl-tag { flex: none; padding: .1rem .45rem; border-radius: 99px; font-size: .72rem; border: 1px solid var(--sg-line-2); color: var(--sg-text-2); }
+.vcl-eye-head, .vcl-swatch-row { display: flex; align-items: center; gap: .65rem; }
+.vcl-eye-img { width: 2.6rem; height: 2.6rem; border-radius: 50%; object-fit: cover; border: 1px solid var(--sg-line-2); background: var(--sg-night-950); flex: none; }
+.vcl-swatch { width: 2.2rem; height: 2.2rem; border-radius: 50%; border: 1px solid var(--sg-line-2); flex: none; }
+.vcl-credit { margin-top: .5rem; opacity: .8; }

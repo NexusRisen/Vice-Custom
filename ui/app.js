@@ -8250,6 +8250,7 @@
       ['fursuit', 'Fursuit', 'sparkles', 'Jason’s fursuit in custom colours (1.68.0)', '', fsStaged(s.file)],
       ['barber', 'Barber & Hair', 'scissors', 'Hairstyles, beards, eye colour and magazine styles', '', bbStaged(s.file, who) + msStaged(s.file, who) + (ecStagedWho(s.file, who) ? 1 : 0)],
       ['npcswap', 'NPC Swap', 'user', 'Swap Lucia (female) & Jason (male) looks in the same save', '1,300+ looks', clCount(d.charLooks) + (d.world?.npcswap ? 1 : 0)],
+      ['vclooks', 'Looks Studio', 'palette', 'Wearing now, 4,802 NPC clothes, 1,033 eyes, hair colours, skin tones & NPC tattoos', '6,400+ looks', (d.charLooks?.[who]?.custom || []).length],
       ['tools', 'Tools & fixes', 'wrench', 'Story hair, item codes and shop fixes', tools.avail ? `${nf.format(tools.avail)} tools` : '', tools.staged],
     ];
     return `<nav class="ga-tabs wd-tabs wd3-tabs vc-wd-tabs" role="tablist" aria-label="Wardrobe sections">${tabs.map(([id, label, icon, line, count, staged]) => `
@@ -8421,7 +8422,7 @@
     const X = wdIndex(), R = S.items[s.file], W = S.wd;
     if (!X || !R) return loading('Reading this save…');
     const who = W.who, c = wdChar(s.file, who);
-    const sub = ['clothing', 'weapons', 'outfits', 'editor', 'fursuit', 'barber', 'npcswap', 'tools'].includes(W.sub) ? W.sub : 'clothing';
+    const sub = ['clothing', 'weapons', 'outfits', 'editor', 'fursuit', 'barber', 'npcswap', 'vclooks', 'tools'].includes(W.sub) ? W.sub : 'clothing';
     const head = `<header class="vc-studio-banner vc-wd-banner">
         <div class="vc-sb-main">
           <div class="vc-sb-title"><h2>Wardrobe &amp; Gear</h2>${riskTag('caution')}</div>
@@ -8440,6 +8441,7 @@
       : sub === 'tools' ? wdToolsStage(s, who)
       : sub === 'barber' ? `<div class="wd-barber">${wdBarberStage(s, who)}</div>`
       : sub === 'npcswap' ? wdNpcSwapStage(s)
+      : sub === 'vclooks' ? (window.VCWardrobe ? window.VCWardrobe.render(s.file, who, {draftOf, redraw: () => wdRender(true), commitDraft: () => { renderPending(); renderCounts(); }}) : '<p class="note">Looks Studio loading…</p>')
       : wdClothingStage(s, gunsHere);
     return head + wdSubTabs(s, gunsHere, sub) + wdExpPanel()
       + `<div class="wd3-sum-warn" id="wd3-sum-warn" aria-live="polite">${wdSummary(s, true)}</div>`
@@ -9690,7 +9692,7 @@
       const tabsEl = $('.wd-tabs');
       if (tabsEl && WDX) {
         const who = S.wd.who, gunsHere = [...wdGuns(s.file, who)].filter(g => (WDX.fits[g] || []).length);
-        const sub = ['clothing', 'weapons', 'outfits', 'editor', 'fursuit', 'barber', 'npcswap', 'tools'].includes(S.wd.sub) ? S.wd.sub : 'clothing';
+        const sub = ['clothing', 'weapons', 'outfits', 'editor', 'fursuit', 'barber', 'npcswap', 'vclooks', 'tools'].includes(S.wd.sub) ? S.wd.sub : 'clothing';
         tabsEl.outerHTML = wdSubTabs(s, gunsHere, sub);
       }
       fsMount();
@@ -25455,7 +25457,7 @@
       if (a === 'wd-who') { W.who = b.dataset.who; W.limit = WD_PAGE; W.q = ''; W.partKind = ''; wdRender(true); return; }
       if (a === 'wd-sub') {
         const sub = b.dataset.sub;
-        if (['clothing', 'weapons', 'outfits', 'editor', 'fursuit', 'barber', 'npcswap', 'tools'].includes(sub)) {
+        if (['clothing', 'weapons', 'outfits', 'editor', 'fursuit', 'barber', 'npcswap', 'vclooks', 'tools'].includes(sub)) {
           W.sub = sub; W.limit = WD_PAGE;
           if (sub === 'npcswap') ensureNpcSwapData(s.file);
           wdRender(true); $(`#wd-tab-${sub}`)?.focus({preventScroll: true});
