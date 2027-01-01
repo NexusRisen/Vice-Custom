@@ -2463,6 +2463,7 @@ def _mods_for_build(mh, d, pairs):
     if d.get('kind') == 'stock':
         d2 = dict(d, parts_hex=struct.pack('<%dI' % len(new), *new).hex(), words=len(new),
                   bytes=d['bytes'] + 4 * (len(new) - len(words)))
+        d2.pop('parts', None)                           # a standout's build holds its words here, and they win (_build_words)
     else:
         raw, crc = record_set_words(bytes.fromhex(d['hex']), new)
         d2 = dict(d, hex=raw.hex(), crc=crc, words=len(new), bytes=len(raw))
@@ -3534,6 +3535,7 @@ def _police_kit_for_build(mh, d, spec):
     if d.get('kind') == 'stock':
         d2 = dict(d, parts_hex=struct.pack('<%dI' % len(new), *new).hex(), words=len(new),
                   bytes=d['bytes'] + 4 * (len(new) - len(words)))
+        d2.pop('parts', None)                           # a standout's build holds its words here, and they win (_build_words)
     else:
         raw, crc = record_set_words(bytes.fromhex(d['hex']), new)
         d2 = dict(d, hex=raw.hex(), crc=crc, words=len(new), bytes=len(raw))
@@ -4361,8 +4363,8 @@ def _choice(choice):
             # the mods of an added car (MODS): EXPERIMENTAL, and only on a car that gets a record (the words go in it)
             if not exp:
                 raise fl.FeatureError('experimental_only')
-            if edition or record == 'none' or 'standout' in a:
-                raise fl.FeatureError('bad_request')
+            if edition or record == 'none' or ('standout' in a and a.get('slotModel') is not None):
+                raise fl.FeatureError('bad_request')    # a standout's own build takes mods as any other; not one that is called
             _check_mods(mh, amods)
         asiren = _siren_spec(a['siren']) if a.get('siren') is not None else None
         if asiren:
@@ -5581,7 +5583,12 @@ def _build(v, ctx, gives, adds, upgrades=()):
         if a.get('mods'):                               # MODS on an added car (EXPERIMENTAL): its build's words and rows
             if rec_src is None:
                 raise fl.FeatureError('mod_no_record')
+            was = _slot_words(mh, _build_words(rec_src)) if so else {}
             rec_src, mod_rows = _mods_for_build(mh, rec_src, a['mods'])
+            if so:                                      # a standout brings rows of its own: the one of a part changed here goes
+                now = _slot_words(mh, _build_words(rec_src))
+                gone = {J('slotid_vmod_%s_base_%s' % (MODELS[mh]['name'], sl)) for sl, _w in a['mods'] if was.get(sl) != now.get(sl)}
+                child_specs = [c for c in child_specs if c[1] not in gone]
         if a.get('siren'):                              # LIGHTS AND SIREN on an added police car (EXPERIMENTAL)
             if rec_src is None:
                 raise fl.FeatureError('mod_no_record')
@@ -7425,6 +7432,7 @@ def read(b):
                         for label, h, en in vn.NAMES],
            'share': {'experimental': True, 'tested': True}}
     out['artWraps'] = art_wraps()
+    out['standoutMods'] = True                          # PR #1006: an added standout takes parts, paint and wheels in the same edit
     out['standouts'] = []
     for (mh, preset), recipe in standout.offered():
         try:

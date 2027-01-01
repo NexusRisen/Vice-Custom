@@ -11876,7 +11876,7 @@
         ...(pl && !pl.error ? {plate: gaPlateText(pl.l, pl.r)} : {}), ...(a.police === true && !a.edition ? {police: true, record: 'donor'} : {}),
         ...(a.police === true && !a.edition && /^[0-9a-f]{8}$/.test(String(a.variant || '')) ? {variant: String(a.variant)} : {}),
         ...(a.standout && a.police !== true && !a.edition && /^[0-9a-f]{8}$/.test(String(a.standout)) ? {standout: String(a.standout), record: 'donor'} : {}),
-        ...(geModsOk(a.mods) && !a.edition && !a.standout ? {mods: geModsOk(a.mods)} : {}),
+        ...(geModsOk(a.mods) && !a.edition && !(a.standout && a.slotModel) ? {mods: geModsOk(a.mods)} : {}),
         ...(gaSirenOk(a.siren) && a.police === true && !a.edition && !a.standout ? {siren: gaSirenOk(a.siren)} : {}),
         ...(gaPoliceKitOk(a.policeKit) && a.policeKit?.enable !== false && !a.edition && !a.standout ? {policeKit: gaPoliceKitOk(a.policeKit), record: 'donor'} : {}),
         ...(gaOwnerOk(a.owner) && !a.edition ? {owner: gaOwnerOk(a.owner)} : {}),
@@ -11960,7 +11960,7 @@
         const apk = !a.edition && !a.standout && a.record !== 'none' && !gaSirenOk(a.siren) ? gaPoliceKitOk(a.policeKit) : null;
         if (apk && apk.enable === false) delete apk.enable;
         const pkSlots = new Set(Object.keys(apk?.mods || {}));
-        const cleanMods = a.mods && Object.keys(a.mods).length && a.record === 'donor' && !a.edition && !a.standout && !(a.armed && a.slotModel)
+        const cleanMods = a.mods && Object.keys(a.mods).length && a.record === 'donor' && !a.edition && !(a.standout && a.slotModel) && !(a.armed && a.slotModel)
           ? Object.fromEntries(Object.entries(a.mods).filter(([sl]) => !pkSlots.has(sl))) : null;
         return {model: a.model, ...(a.edition ? {edition: true} : {}), ...(a.spot ? {spot: a.spot} : {}), ...(a.record ? {record: a.record} : {}),
                   ...(a.plate && a.record === 'donor' ? {plate: a.plate} : {}), ...(a.police ? {police: true} : {}), ...(a.police && a.variant ? {variant: a.variant} : {}),
