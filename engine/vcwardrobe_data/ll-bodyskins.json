@@ -1,0 +1,1051 @@
+{
+"format": "ll-bodyskins/1",
+"note": "LeonidaLabsSE 0.68: NPC hands and feet (body skin) pairs per body, with the age of the base skin the game builds each on (its template chain: female 12a8c6ab hands / 1081db81 legs and male 8f69536d hands / fcab0128 legs are the older skins, male af25e090 hands the middle-aged one). From the SixNG scan (NPC skin hashes), 30 Dec 2026.",
+"age": {
+"0001dc74": "young",
+"0182b7aa": "young",
+"021208c8": "young",
+"02506232": "young",
+"05761ffc": "older",
+"06bed6f8": "young",
+"07d27af3": "young",
+"07f31306": "young",
+"085575a3": "young",
+"098bb855": "young",
+"09a9d095": "young",
+"0d0ffbae": "older",
+"0e906361": "young",
+"0eafad52": "young",
+"115c9349": "young",
+"117e020c": "young",
+"11dbdfbf": "older",
+"152847e3": "young",
+"18cf22e3": "young",
+"19c25032": "young",
+"19cc4248": "young",
+"1b56a917": "young",
+"1e035c9a": "young",
+"200d85a5": "older",
+"2199dbd1": "young",
+"25789079": "young",
+"26ed03a6": "young",
+"2bf65238": "young",
+"2c4eaa09": "young",
+"2d338191": "young",
+"2e983408": "older",
+"316cc30d": "young",
+"31a2cfa7": "young",
+"322b75c7": "young",
+"32b4fa79": "older",
+"3634aca6": "young",
+"3737c189": "older",
+"3ad598a9": "older",
+"3cc9d6e0": "young",
+"3cd54088": "young",
+"41d08dc6": "young",
+"45270712": "young",
+"460f9188": "young",
+"47756642": "older",
+"47c590ab": "young",
+"480e73df": "middle",
+"4845169d": "older",
+"48f70771": "older",
+"492eee75": "young",
+"499da9b2": "young",
+"49bec1e7": "young",
+"4a597a36": "young",
+"4aa86d70": "young",
+"4dacb222": "young",
+"4f23e598": "young",
+"504d0d6a": "young",
+"53a75c53": "young",
+"54b23226": "young",
+"566682c8": "young",
+"57dfac1f": "middle",
+"58c1192a": "older",
+"5c9871da": "young",
+"6219b6a2": "young",
+"6229fa4a": "older",
+"6326fdcb": "young",
+"6675a3a8": "young",
+"6834c5ba": "young",
+"692aa56e": "older",
+"6a18f72f": "older",
+"6a54ab80": "older",
+"6bfccada": "young",
+"6c6b7602": "older",
+"6e4a125f": "young",
+"70117f90": "young",
+"70145642": "young",
+"733367a8": "young",
+"74b2ebcc": "young",
+"75555c96": "older",
+"77cb8151": "middle",
+"7e445d8c": "young",
+"7ffd5c92": "young",
+"806b7d17": "young",
+"8669b4b1": "young",
+"88eb74e6": "young",
+"8ab7c48b": "young",
+"8c352341": "young",
+"9290502f": "middle",
+"952f57c7": "young",
+"96956faa": "young",
+"983ef93c": "young",
+"9bade3ef": "young",
+"9d4b2c81": "older",
+"a0816e1c": "young",
+"a1137023": "young",
+"a4b8479a": "middle",
+"a6577e3d": "young",
+"aa4c0a3f": "young",
+"ab5052f7": "middle",
+"ab917c53": "young",
+"b471ebf7": "older",
+"b50cef8a": "young",
+"b54c5b99": "young",
+"b812545a": "older",
+"b9bab173": "young",
+"ba0bfa29": "older",
+"bc717a02": "young",
+"bd301170": "young",
+"bfdc9a15": "middle",
+"c148fef2": "young",
+"c1ad5152": "young",
+"c3a643c5": "older",
+"c4a50ff5": "young",
+"c689737e": "older",
+"c842ddd5": "young",
+"cad079d6": "older",
+"cb047daf": "older",
+"cc6385ee": "young",
+"cd13a1a6": "young",
+"cecb7e21": "middle",
+"d1478b4f": "young",
+"d16402d4": "young",
+"d1f69b2d": "young",
+"d2d31d4a": "young",
+"d74a821c": "young",
+"d865f7f2": "young",
+"d8d24eca": "older",
+"d908929b": "middle",
+"dedbc979": "young",
+"e1b598c9": "older",
+"e4bfafef": "young",
+"e85b5efb": "older",
+"eba01e6e": "young",
+"ec2efb45": "young",
+"f177fc87": "young",
+"f31d3444": "older",
+"f46061ae": "young",
+"f552f633": "young",
+"fb235731": "young",
+"fd44db9a": "young",
+"ff8e3bfa": "young"
+},
+"bodies": {
+"lucia": [
+{
+"hands": "806b7d17",
+"feet": "2d338191",
+"npcs": [
+"Mandy",
+"Bailey",
+"Briana",
+"Valentina",
+"Cellerica Jenna",
+"Debora"
+],
+"n": 23,
+"age": "young",
+"cat": "Fair / Very pale",
+"ita": 55.5
+},
+{
+"hands": "d16402d4",
+"feet": "19c25032",
+"npcs": [
+"Sexyy Red",
+"Arnica",
+"Brittney Billysgang",
+"Cerise",
+"Darianna",
+"Jacki"
+],
+"n": 16,
+"age": "young",
+"cat": "Deep",
+"ita": -15.5
+},
+{
+"hands": "098bb855",
+"feet": "cd13a1a6",
+"npcs": [
+"Bailey Moore",
+"Cellerica Cassie",
+"Cellerica Lauren",
+"Connie Gardner",
+"Deputy Preci",
+"Dress mini & Undies swimming (F)"
+],
+"n": 10,
+"age": "young",
+"cat": "Light",
+"ita": 53.6
+},
+{
+"hands": "6675a3a8",
+"feet": "06bed6f8",
+"npcs": [
+"Andrea",
+"Alicia",
+"Bianca Celestino",
+"Camila Fuentes",
+"Cellerica Natalie",
+"Janice"
+],
+"n": 9,
+"age": "young",
+"cat": "Medium",
+"ita": 34.0
+},
+{
+"hands": "a6577e3d",
+"feet": "085575a3",
+"npcs": [
+"Cecilia Richardson",
+"Courtney",
+"Erin Henshaw",
+"Marissa Tercio",
+"Nancy Buchanan",
+"Sam Billysgang"
+],
+"n": 8,
+"age": "young",
+"cat": "Fair / Very pale",
+"ita": 57.7
+},
+{
+"hands": "bc717a02",
+"feet": "a1137023",
+"npcs": [
+"Cal Sister",
+"Courtney Maypole",
+"Farmer Wendy",
+"Hotelwoman",
+"Lori",
+"Shannon Long"
+],
+"n": 6,
+"age": "young",
+"cat": "Light",
+"ita": 52.4
+},
+{
+"hands": "5c9871da",
+"feet": "19cc4248",
+"npcs": [
+"Ali",
+"Zaria Luckett",
+"Full body romper & Shoes sandals (F)",
+"Bra strapless & Shorts jeans (F)",
+"Background NPC (F) #19"
+],
+"n": 5,
+"age": "young",
+"cat": "Deep",
+"ita": -24.9
+},
+{
+"hands": "4a597a36",
+"feet": "ab917c53",
+"npcs": [
+"Andy",
+"Nicole",
+"Bra bikini & Undies swimming (F)"
+],
+"n": 4,
+"age": "young",
+"cat": "Light",
+"ita": 42.1
+},
+{
+"hands": "0001dc74",
+"feet": "d1f69b2d",
+"npcs": [
+"Jess",
+"Party Exassist",
+"Tank top cropped & Shoes sneakers (F) #3"
+],
+"n": 3,
+"age": "young",
+"cat": "Light",
+"ita": 46.8
+},
+{
+"hands": "d1478b4f",
+"feet": "88eb74e6",
+"npcs": [
+"Maryam Ansari",
+"Tr1 Influencer",
+"Bra sports & Base bottoms sports (F)"
+],
+"n": 3,
+"age": "young",
+"cat": "Medium",
+"ita": 34.7
+},
+{
+"hands": "f177fc87",
+"feet": "0182b7aa",
+"npcs": [
+"Viper",
+"Shirt crop & Pants leggings (F)"
+],
+"n": 3,
+"age": "young",
+"cat": "Tan / Olive-bronze",
+"ita": 25.9
+},
+{
+"hands": "0e906361",
+"feet": "322b75c7",
+"npcs": [
+"Vicki",
+"T-shirt crewneck & Pants cargo (F) #4"
+],
+"n": 2,
+"age": "young",
+"cat": "Fair / Very pale",
+"ita": 65.3
+},
+{
+"hands": "f552f633",
+"feet": "54b23226",
+"npcs": [
+"Jaylah",
+"Liz Jackson"
+],
+"n": 2,
+"age": "young",
+"cat": "Rich / Darkest",
+"ita": -32.5
+},
+{
+"hands": "9bade3ef",
+"feet": "3634aca6",
+"npcs": [
+"Lexy Campbell",
+"Bra bikini & Shorts jeans (F)"
+],
+"n": 2,
+"age": "young",
+"cat": "Deep",
+"ita": -13.5
+},
+{
+"hands": "499da9b2",
+"feet": "09a9d095",
+"npcs": [
+"Lorena Caminos",
+"Mia"
+],
+"n": 2,
+"age": "young",
+"cat": "Medium",
+"ita": 33.0
+},
+{
+"hands": "c842ddd5",
+"feet": "b50cef8a",
+"npcs": [
+"Statewide Attorney",
+"T-shirt crewneck & Pants cargo (F)"
+],
+"n": 2,
+"age": "young",
+"cat": "Deep",
+"ita": -23.3
+},
+{
+"hands": "dedbc979",
+"feet": "ff8e3bfa",
+"npcs": [
+"Yvonne",
+"Shirt casual & Tank top casual (F)"
+],
+"n": 2,
+"age": "young",
+"cat": "Fair / Very pale",
+"ita": 57.4
+},
+{
+"hands": "d74a821c",
+"feet": "117e020c",
+"npcs": [
+"Belinda Harrington"
+],
+"n": 1,
+"age": "young",
+"cat": "Fair / Very pale",
+"ita": 55.2
+},
+{
+"hands": "45270712",
+"feet": "02506232",
+"npcs": [
+"Yolanda"
+],
+"n": 1,
+"age": "young",
+"cat": "Rich / Darkest",
+"ita": -42.4
+},
+{
+"hands": "c689737e",
+"feet": "f31d3444",
+"npcs": [
+"Annabelle",
+"Cellerica Megan",
+"Hammer Lady",
+"Iris",
+"Keys Lady",
+"Mommy"
+],
+"n": 9,
+"age": "older",
+"cat": "Fair / Very pale",
+"ita": 56.2
+},
+{
+"hands": "cb047daf",
+"feet": "d8d24eca",
+"npcs": [
+"Dorean",
+"Firewitch",
+"Mam Matthews",
+"Rhonda",
+"Rita",
+"Shirley Baker"
+],
+"n": 7,
+"age": "older",
+"cat": "Light",
+"ita": 52.3
+},
+{
+"hands": "6a54ab80",
+"feet": "6e4a125f",
+"npcs": [
+"Celine",
+"Pants jeans & Shoes flipflops (F)",
+"Sweatshirt crewneck & Shoes sneakers (F)"
+],
+"n": 3,
+"age": "older",
+"cat": "Light",
+"ita": 52.0
+},
+{
+"hands": "2e983408",
+"feet": "26ed03a6",
+"npcs": [
+"Evelyn",
+"Scarlet Sun",
+"Shirt casual & Pants dress (F)"
+],
+"n": 3,
+"age": "older",
+"cat": "Light",
+"ita": 52.9
+},
+{
+"hands": "6229fa4a",
+"feet": "e1b598c9",
+"npcs": [
+"Ines Denis",
+"Shorts jeans & Shoes flipflops (F) #3"
+],
+"n": 2,
+"age": "older",
+"cat": "Deep",
+"ita": 3.3
+},
+{
+"hands": "47756642",
+"feet": "31a2cfa7",
+"npcs": [
+"Emelda"
+],
+"n": 1,
+"age": "older",
+"cat": "Medium",
+"ita": 37.9
+},
+{
+"hands": "48f70771",
+"feet": "e85b5efb",
+"npcs": [
+"Guillerma"
+],
+"n": 1,
+"age": "older",
+"cat": "Medium",
+"ita": 40.5
+},
+{
+"hands": "58c1192a",
+"feet": "6c6b7602",
+"npcs": [
+"Linda"
+],
+"n": 1,
+"age": "older",
+"cat": "Fair / Very pale",
+"ita": 72.5
+}
+],
+"jason": [
+{
+"hands": "4aa86d70",
+"feet": "952f57c7",
+"npcs": [
+"Anchor Bartender",
+"BJ",
+"Cal Brother in Law",
+"Cameron",
+"Chart Bestman",
+"Cullen"
+],
+"n": 39,
+"age": "young",
+"cat": "Light",
+"ita": 52.6
+},
+{
+"hands": "2bf65238",
+"feet": "2199dbd1",
+"npcs": [
+"Bledar",
+"Chester",
+"Erjon",
+"Alex",
+"Artim",
+"Bar Aviator 1"
+],
+"n": 31,
+"age": "young",
+"cat": "Light",
+"ita": 51.1
+},
+{
+"hands": "bd301170",
+"feet": "566682c8",
+"npcs": [
+"Danny",
+"Elonzo",
+"Beelzebub",
+"Benicio Banda",
+"Bones",
+"Cellerica Tourguard"
+],
+"n": 31,
+"age": "young",
+"cat": "Medium",
+"ita": 31.4
+},
+{
+"hands": "7ffd5c92",
+"feet": "115c9349",
+"npcs": [
+"Amb Race Organizer",
+"DJ Pretzel",
+"Mason Hughes",
+"Pete Galecki",
+"Rob Car Salesman",
+"Sparky"
+],
+"n": 30,
+"age": "young",
+"cat": "Light",
+"ita": 53.6
+},
+{
+"hands": "733367a8",
+"feet": "53a75c53",
+"npcs": [
+"Cal",
+"Doug",
+"Arnold Rubio",
+"Bud",
+"Charles Ferbrache",
+"Chart Bachelor"
+],
+"n": 24,
+"age": "young",
+"cat": "Fair / Very pale",
+"ita": 55.8
+},
+{
+"hands": "8c352341",
+"feet": "6326fdcb",
+"npcs": [
+"Niko Bellic",
+"Beau Carson",
+"Carter Abbott",
+"Catfish",
+"Chris Cranford",
+"Deputy Giordano"
+],
+"n": 21,
+"age": "young",
+"cat": "Light",
+"ita": 53.6
+},
+{
+"hands": "18cf22e3",
+"feet": "316cc30d",
+"npcs": [
+"Bush",
+"Dre'Quan",
+"DWNPLY",
+"Bar Aviator 2",
+"Boobie",
+"Boobie Driver"
+],
+"n": 16,
+"age": "young",
+"cat": "Deep",
+"ita": -20.1
+},
+{
+"hands": "3cd54088",
+"feet": "0eafad52",
+"npcs": [
+"Abe Gonzales",
+"Burim",
+"Cisco Billysgang",
+"Hector Bookie",
+"Karim",
+"Lucky the Dancer"
+],
+"n": 16,
+"age": "young",
+"cat": "Medium",
+"ita": 34.1
+},
+{
+"hands": "6219b6a2",
+"feet": "d2d31d4a",
+"npcs": [
+"Andr\u00e9s",
+"Billy",
+"Castro",
+"Big Mike",
+"Cryptonut",
+"Dave"
+],
+"n": 14,
+"age": "young",
+"cat": "Medium",
+"ita": 33.9
+},
+{
+"hands": "ec2efb45",
+"feet": "1b56a917",
+"npcs": [
+"DJ TipDollaz",
+"Dook",
+"Arlo Williams",
+"Cordite Brown",
+"Dylan Mac",
+"Kamal"
+],
+"n": 13,
+"age": "young",
+"cat": "Deep",
+"ita": -25.7
+},
+{
+"hands": "8669b4b1",
+"feet": "b54c5b99",
+"npcs": [
+"DJ Sj Manager",
+"Dr Ray Dangelo",
+"Jerry Turner",
+"Kodak",
+"Moses Watkins",
+"RunThaGauntlet"
+],
+"n": 6,
+"age": "young",
+"cat": "Deep",
+"ita": -19.7
+},
+{
+"hands": "fd44db9a",
+"feet": "49bec1e7",
+"npcs": [
+"Luis",
+"Skinny",
+"Pants jeans & Shoes sneakers (M)"
+],
+"n": 4,
+"age": "young",
+"cat": "Medium",
+"ita": 35.5
+},
+{
+"hands": "aa4c0a3f",
+"feet": "983ef93c",
+"npcs": [
+"Rocky Chavez",
+"T-shirt crewneck & Pants jeans (M) #23",
+"T-shirt polo & Pants jeans (M) #10"
+],
+"n": 4,
+"age": "young",
+"cat": "Light",
+"ita": 52.5
+},
+{
+"hands": "504d0d6a",
+"feet": "2c4eaa09",
+"npcs": [
+"Chart Friend",
+"Kevin Kueh",
+"Shoes loafers (M)"
+],
+"n": 3,
+"age": "young",
+"cat": "Light",
+"ita": 42.8
+},
+{
+"hands": "47c590ab",
+"feet": "fb235731",
+"npcs": [
+"Farm Monster Man",
+"F M Pulpecik"
+],
+"n": 3,
+"age": "young",
+"cat": "Rich / Darkest",
+"ita": -41.6
+},
+{
+"hands": "07f31306",
+"feet": "70117f90",
+"npcs": [
+"Freddie",
+"Marlon Clay",
+"Pooch"
+],
+"n": 3,
+"age": "young",
+"cat": "Deep",
+"ita": -28.5
+},
+{
+"hands": "6bfccada",
+"feet": "c148fef2",
+"npcs": [
+"M\u00e9ndez",
+"Y Valet Svr",
+"T-shirt polo & Pants jeans (M)"
+],
+"n": 3,
+"age": "young",
+"cat": "Medium",
+"ita": 30.6
+},
+{
+"hands": "460f9188",
+"feet": "a0816e1c",
+"npcs": [
+"Jalen Wang",
+"T-shirt polo & Pants dress (M)"
+],
+"n": 2,
+"age": "young",
+"cat": "Light",
+"ita": 46.6
+},
+{
+"hands": "2bf65238",
+"feet": "d865f7f2",
+"npcs": [
+"Donnie"
+],
+"n": 1,
+"age": "young",
+"cat": "Light",
+"ita": 51.1
+},
+{
+"hands": "41d08dc6",
+"feet": "6834c5ba",
+"npcs": [
+"Dealergoon Milton"
+],
+"n": 1,
+"age": "young",
+"cat": "Rich / Darkest",
+"ita": -41.8
+},
+{
+"hands": "3cc9d6e0",
+"feet": "c1ad5152",
+"npcs": [
+"Frankie Delight"
+],
+"n": 1,
+"age": "young",
+"cat": "Fair / Very pale",
+"ita": 58.0
+},
+{
+"hands": "e4bfafef",
+"feet": "7e445d8c",
+"npcs": [
+"Levi"
+],
+"n": 1,
+"age": "young",
+"cat": "Light",
+"ita": 41.8
+},
+{
+"hands": "cc6385ee",
+"feet": "8ab7c48b",
+"npcs": [
+"Marv Carpenter"
+],
+"n": 1,
+"age": "young",
+"cat": "Deep",
+"ita": -8.9
+},
+{
+"hands": "4dacb222",
+"feet": "152847e3",
+"npcs": [
+"Phil Cassidy"
+],
+"n": 1,
+"age": "young",
+"cat": "Light",
+"ita": 50.8
+},
+{
+"hands": "021208c8",
+"feet": "74b2ebcc",
+"npcs": [
+"Raul"
+],
+"n": 1,
+"age": "young",
+"cat": "Tan / Olive-bronze",
+"ita": 25.1
+},
+{
+"hands": "f46061ae",
+"feet": "70145642",
+"npcs": [
+"Vypertec"
+],
+"n": 1,
+"age": "young",
+"cat": "Fair / Very pale",
+"ita": 56.2
+},
+{
+"hands": "57dfac1f",
+"feet": "eba01e6e",
+"npcs": [
+"Alvan West",
+"Farmer Ronny",
+"Giorgio Gallo",
+"Joe Lannuzzi",
+"Todd Bancroft"
+],
+"n": 15,
+"age": "middle",
+"cat": "Fair / Very pale",
+"ita": 55.8
+},
+{
+"hands": "ab5052f7",
+"feet": "4f23e598",
+"npcs": [
+"Brian"
+],
+"n": 1,
+"age": "middle",
+"cat": "Light",
+"ita": 54.4
+},
+{
+"hands": "9290502f",
+"feet": "1e035c9a",
+"npcs": [
+"Hotel Playboy"
+],
+"n": 1,
+"age": "middle",
+"cat": "Light",
+"ita": 45.8
+},
+{
+"hands": "480e73df",
+"feet": "96956faa",
+"npcs": [
+"Omar Dawoud"
+],
+"n": 1,
+"age": "middle",
+"cat": "Tan / Olive-bronze",
+"ita": 24.1
+},
+{
+"hands": "77cb8151",
+"feet": "b471ebf7",
+"npcs": [
+"Aussie",
+"Bert",
+"Buddy Krever",
+"Delights DJ",
+"Dr. Merle",
+"Jeff"
+],
+"n": 17,
+"age": "older",
+"cat": "Fair / Very pale",
+"ita": 55.2
+},
+{
+"hands": "11dbdfbf",
+"feet": "b812545a",
+"npcs": [
+"Older Jason",
+"Chester Fuller",
+"Kenny Brewster",
+"Naked John",
+"Pool Shark",
+"Pants jeans & Shoes sneakers (M) #8"
+],
+"n": 9,
+"age": "older",
+"cat": "Light",
+"ita": 54.9
+},
+{
+"hands": "ba0bfa29",
+"feet": "3737c189",
+"npcs": [
+"Gustavo",
+"Enrique Romero",
+"Frank",
+"Shirt dress & Jacket suit (M) #11"
+],
+"n": 6,
+"age": "older",
+"cat": "Tan / Olive-bronze",
+"ita": 25.5
+},
+{
+"hands": "cecb7e21",
+"feet": "05761ffc",
+"npcs": [
+"C\u00e9sar",
+"Jos\u00e9 Berm\u00fadez",
+"Rolo Cristobal"
+],
+"n": 3,
+"age": "older",
+"cat": "Medium",
+"ita": 31.7
+},
+{
+"hands": "c3a643c5",
+"feet": "cad079d6",
+"npcs": [
+"Halifax",
+"Percy",
+"T-shirt crewneck & Pants jeans (M) #5"
+],
+"n": 3,
+"age": "older",
+"cat": "Fair / Very pale",
+"ita": 60.3
+},
+{
+"hands": "75555c96",
+"feet": "3ad598a9",
+"npcs": [
+"Dante Fresh",
+"Kenton"
+],
+"n": 2,
+"age": "older",
+"cat": "Deep",
+"ita": -10.7
+},
+{
+"hands": "4845169d",
+"feet": "692aa56e",
+"npcs": [
+"Brian Bradley"
+],
+"n": 1,
+"age": "older",
+"cat": "Tan / Olive-bronze",
+"ita": 26.0
+},
+{
+"hands": "a4b8479a",
+"feet": "0d0ffbae",
+"npcs": [
+"Herbert Watson"
+],
+"n": 1,
+"age": "older",
+"cat": "Deep",
+"ita": -23.8
+},
+{
+"hands": "bfdc9a15",
+"feet": "200d85a5",
+"npcs": [
+"Li Chong"
+],
+"n": 1,
+"age": "older",
+"cat": "Light",
+"ita": 47.0
+},
+{
+"hands": "9d4b2c81",
+"feet": "6a18f72f",
+"npcs": [
+"Royce"
+],
+"n": 1,
+"age": "older",
+"cat": "Deep",
+"ita": -18.8
+},
+{
+"hands": "d908929b",
+"feet": "32b4fa79",
+"npcs": [
+"Terro"
+],
+"n": 1,
+"age": "older",
+"cat": "Deep",
+"ita": -21.8
+}
+]
+}
+}

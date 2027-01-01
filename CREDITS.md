@@ -24,6 +24,7 @@ Vice Custom and Save Garage build on the work of the projects and people below. 
 | **[GTAVIMap](https://jeanropke.github.io/GTAVIMap/)** | [jeanropke](https://github.com/jeanropke) | Its data may be reused, subject to the rights of the game's owners (its code may not) | Map data: the places on the Teleport map (`ui/map/places.json`, `ui/map/places-vehicles.json`): their positions, categories, names and notes. |
 | **[gta6-hash-database](https://github.com/NotHGM/gta6-hash-database)** | [NotHGM](https://github.com/NotHGM) | MIT | The clothing data (`engine/garmentdata.py`) names garments by hashing over the game's model file names it lists, and links each garment to its model. |
 | **[save-garage-jb-ps5](https://github.com/chewlord76/save-garage-jb-ps5)** | [chewlord76](https://github.com/chewlord76) & [earthonion](https://github.com/earthonion) | GPL-3.0 | **Vice Custom JB** direct-LAN jailbroken PS5 bridge (`engine/jbps5.py`) and companion payload (`ps5-payload/`, `assets/ps5/vicecustom-jb-ps5.elf`, using `garlic-savemgr` CMP modules). |
+| **[LeonidaLabsSE](https://github.com/Boyley1996/LeonidaLabsSE)** | [Boyley1996](https://github.com/Boyley1996) | GPL-3.0 | Vice Custom Clothing & Looks catalogs (`engine/npcclothes.py`, `engine/npcoutfits.py`, `engine/llnude.py`, `engine/vcwardrobe_data/*.json`) and hosted wardrobe preview & 3D assets (`https://vicecustom.net/assets/wardrobe/`). |
 
 In detail:
 

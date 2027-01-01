@@ -64,6 +64,8 @@ fi
   --add-data "$ROOT/docs:docs" \
   --add-data "$ROOT/engine/workers:engine/workers" \
   --add-data "$ROOT/engine/bodysliders.json:engine" \
+  --add-data "$ROOT/engine/npcclothes.json:engine" \
+  --add-data "$ROOT/engine/vcwardrobe_data:engine/vcwardrobe_data" \
   --add-data "$ROOT/LICENSE:." \
   --add-data "$ROOT/NOTICE:." \
   --add-data "$ROOT/CREDITS.md:." \

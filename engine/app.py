@@ -7115,6 +7115,44 @@ class H(BaseHTTPRequestHandler):
                 return self._send(200, garage.livery_catalogue())
             except Exception as e:
                 return self._send(500, {'error': 'internal', 'detail': repr(e)[:300]})
+        if path == '/api/wardrobe/vc-catalog':         # Vice Custom Clothing & Looks summary + CDN base (Phase 2)
+            try:
+                import vcwardrobe
+                return self._send(200, vcwardrobe.catalog_summary())
+            except Exception as e:
+                return self._send(500, {'error': 'internal', 'detail': repr(e)[:300]})
+        if path == '/api/wardrobe/vc-section':         # Vice Custom Clothing & Looks static JSON section
+            try:
+                import vcwardrobe
+                name = (parse_qs(url.query).get('name') or [''])[0]
+                data = vcwardrobe.section_data(name)
+                if data is None:
+                    return self._send(404, {'error': 'not_found'})
+                return self._send(200, data)
+            except Exception as e:
+                return self._send(500, {'error': 'internal', 'detail': repr(e)[:300]})
+        if path == '/api/wardrobe/vc-clothes':         # Searchable NPC clothes catalog with all colour states
+            try:
+                import vcwardrobe
+                q = parse_qs(url.query)
+                body = (q.get('body') or [''])[0] or None
+                slot = (q.get('slot') or [''])[0] or None
+                search = (q.get('q') or [''])[0] or None
+                offset = int((q.get('offset') or ['0'])[0] or 0)
+                limit = int((q.get('limit') or ['200'])[0] or 200)
+                return self._send(200, vcwardrobe.clothes(body=body, slot=slot, q=search, offset=offset, limit=limit))
+            except Exception as e:
+                return self._send(500, {'error': 'internal', 'detail': repr(e)[:300]})
+        if path == '/api/wardrobe/vc-wearing':         # Live equipped kits, body-kits, and tattoos for open save
+            try:
+                import vcwardrobe
+                slot = (parse_qs(url.query).get('slot') or [''])[0]
+                if not slot:
+                    return self._send(400, {'error': 'bad_request'})
+                return self._send(200, vcwardrobe.wearing(slot_bytes(slot)))
+            except Exception as e:
+                code = str(e) if type(e).__name__ == 'FeatureError' else 'internal'
+                return self._send(400 if code != 'internal' else 500, {'error': code, 'detail': repr(e)[:300]})
         if path == '/api/garage/partswap':             # the Mod shop's parts from other cars for a model (static data;
             try:                                       # garage.py PARTS FROM OTHER CARS, EXPERIMENTAL)
                 import garage
