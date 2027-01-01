@@ -14273,6 +14273,8 @@
     }
     return `<label class="ga-sel"><span>Spot</span><select id="ga-spot-${a.uid}" data-ga-spot="${esc(key)}">${opts.join('')}</select></label>`;
   }
+  const GA_HALF = 3, GA_GAP = 2, GA_DONOR = 'VIC  CUS';                // garage.py's PLATE_HALF, PLATE_GAP and DONOR_PLATE
+  const GA_LEN = 2 * GA_HALF + GA_GAP;
   // ---- PR #989: Give each car its own plate (in sequence, at random, or by hand)
   const PT_LEN = 2 * GA_HALF, PT_L = 'BCDFGHJKLMNPRSTVWXYZ', PT_D = '0123456789';
   const PT_STYLES = {abc123: 'LLLDDD', game: 'LLDDDL', mixed: 'AAAAAA'};
@@ -14433,8 +14435,6 @@
   // (the game drops a plate whose last position is blank; #161). More than 3 in the right box makes one block of 7 or 8
   // with the left box, across the emblem and ending at position 8 (PLATE BLOCK: PAR + TYGRL is PARTYGRL). Built on
   // NexusRisen's pull request #38 and HelloMoon-1's #41
-  const GA_HALF = 3, GA_GAP = 2, GA_DONOR = 'VIC  CUS';                // garage.py's PLATE_HALF, PLATE_GAP and DONOR_PLATE
-  const GA_LEN = 2 * GA_HALF + GA_GAP;
   const gaLay = (l, r) => r.length > GA_HALF ? (l + r).padStart(GA_LEN)                                // the plate's 8 positions
     : l.padEnd(GA_HALF) + ' '.repeat(GA_GAP) + r.padStart(GA_HALF);
   const gaPlateText = (l, r) => gaLay(l, r).replace(/ +$/, '');                                  // the plate as read() shows it
