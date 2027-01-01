@@ -8449,27 +8449,24 @@
     else if (place === 'experimental') findGo({tab: 'wardrobe', find: 'Experimental options'});
   }
   let NW3_M3D = null;
+  const NW3_CDN = 'https://vicecustom.net/assets/wardrobe/3d';
   function nw3Models3d() {
     const M = S.models3d;
     if (!M) return null;
     if (M.manifest?.chars?.lucia || M.manifest?.chars?.jason) return M;
-    if (!M.six?.on) return M;
     if (NW3_M3D && NW3_M3D._src === M) return NW3_M3D;
-    const chars = {}, items = {lucia: {}, jason: {}};
-    for (const w of ['lucia', 'jason']) {
-      const ch = w3dChar(w);
-      if (!ch || !Array.isArray(ch.base?.web) || !ch.base.web.length) continue;
-      const parts = [...ch.base.web];
-      if (ch.beard?.web) parts.push(ch.beard.web);
-      chars[w] = {
-        base: {web: parts[0]},
-        baseParts: parts.slice(1),
-        hair: ch.hair || null,
-        hairColor: ch.hairColor || null,
-        layers: {}, poses: {}, six: true,
-      };
-    }
-    const sg = M.six.garments || {};
+    const chars = {
+      lucia: {
+        base: {web: {url: `${NW3_CDN}/own/lucia.glb`, size: 5065888, meshopt: true}},
+        hair: null, layers: {}, poses: {}, six: true,
+      },
+      jason: {
+        base: {web: {url: `${NW3_CDN}/own/jason.glb`, size: 5840432, meshopt: true}},
+        hair: null, layers: {}, poses: {}, six: true,
+      },
+    };
+    const items = {lucia: {}, jason: {}};
+    const sg = (M.six?.on && M.six.garments) || {};
     for (const id of Object.keys(sg)) {
       const sx = sg[id], fn = String(sx?.[0] || '').toLowerCase();
       const isF = /_fr\d_|_f_/.test(fn), isM = /_mr\d_|_m_/.test(fn);
