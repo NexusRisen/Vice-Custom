@@ -8472,7 +8472,11 @@
       const targets = isF && !isM ? ['lucia'] : isM && !isF ? ['jason'] : ['lucia', 'jason'];
       for (const w of targets) {
         const it = w3dItem(w, id);
-        if (it) items[w][id] = it;
+        if (it) {
+          const wd = WDX?.byId?.get(id), gg = typeof gg3Of === 'function' ? gg3Of(id) : null;
+          it.label = wd?.name || gg?.name || '';
+          items[w][id] = it;
+        }
       }
     }
     NW3_M3D = {...M, _src: M, manifest: {web3d: true, chars, items, looks: {lucia: {}, jason: {}}, backdrops: {}}};
@@ -8504,6 +8508,7 @@
         return S.state?.platform?.source || 'ps5';
       },
       models3d: () => nw3Models3d(), loadModels3d: () => m3dLoad(), viewerModule: () => m3dModule(),
+      thumb: (who, id) => w3eThumb(who, id),
       quality: () => m3dQuality(), setQuality: q => m3dPick(q), guard: kind => m3dGuard(kind),
       toast: (msg, kind) => toast(msg, kind), lost: q => m3dLost(q).again,
       outfitEditor: async (force = false) => { const f = file(); if (!f) return null; await oeLoad(f, force); return OE.data[f] || null; },

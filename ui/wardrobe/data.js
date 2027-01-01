@@ -194,9 +194,9 @@ export function create(ctx = {}) {
       const key = `${who[0].toUpperCase()}:d:${g.similar ? id : g.drawable || id}`;
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(id);
-      items.set(id, {id, n: null, c: cs[0], s: cs[1], sl: null, p: part, m: -1, cn: g.tag || '', rgb, f, fs: f ? [f] : [],
+      items.set(id, {id, n: g.label || g.name || null, c: cs[0], s: cs[1], sl: null, p: part, m: -1, cn: g.tag || '', rgb, f, fs: f ? [f] : [],
         fit: 'own', src: g.src, tint: rgbCss(g.tint), ly: g.layer || '', hides: g.hides || [], hair: !!g.hair, sim: !!g.similar,
-        r: 0, isNew: false, t: null, k: t, lb: ''});
+        r: 0, isNew: false, t: null, k: t, lb: g.label || ''});
     }
     const models = [...groups].sort((a, b) => CAT_KEYS.indexOf(items.get(a[1][0]).c) - CAT_KEYS.indexOf(items.get(b[1][0]).c) || (a[0] < b[0] ? -1 : 1));
     models.forEach(([, ids], i) => { for (const h of ids) items.get(h).m = i; });
@@ -298,9 +298,12 @@ export function create(ctx = {}) {
     }
     const hair = x.c === 'hair';
     const listed = x.t === 1 || (hair ? C.hairThumbs : C.thumbs)?.has?.(x.id);
-    if (!listed || !C.base) return null;
-    const f = srcOf(C.base, `thumbs/${hair ? 'hair/' : ''}${who}/${x.id}.webp`, 0, WEBP);
-    return f ? {url: f.url} : null;
+    if (listed && C.base) {
+      const f = srcOf(C.base, `thumbs/${hair ? 'hair/' : ''}${who}/${x.id}.webp`, 0, WEBP);
+      if (f) return {url: f.url};
+    }
+    const fallback = typeof host.thumb === 'function' ? host.thumb(who, x.id) : '';
+    return fallback ? {url: fallback} : null;
   }
   function build(who, id) {
     const C = L[who], x = C?.items.get(id);
