@@ -18273,8 +18273,9 @@
         X.editionOf[p.id] ? `<span class="wd-tag wd-tag--edition" data-no-i18n>${esc(X.editionOf[p.id])}</span>` : '',
         p.storyGiven ? '<span class="wd-tag">Given by the story</span>' : '', p.layout === 'mega' ? '<span class="wd-tag wd-tag--edited">Edited saves only</span>' : ''].filter(Boolean).join('');
       const rmBtn = exp && p.owned && p.removable
-        ? `<div class="row" style="margin-top:.45rem"><button type="button" class="btn small ${rm ? 'quiet' : 'danger'}" data-act="ga-rmprop" data-pid="${esc(p.id)}" ${!rm && carsN ? 'disabled title="Move or remove all vehicles from this garage first"' : ''}>${rm ? 'Undo remove' : carsN ? `Empty garage first (${carsN} ${carsN === 1 ? 'car' : 'cars'})` : 'Remove garage'}</button></div>` : '';
-      return `<li class="ga-prop-card${on || rm ? ' on' : ''}${p.owned ? ' owned' : ''}"><label><input type="checkbox" id="ga-give-${esc(p.id)}" data-ga-give="${esc(p.id)}" ${p.owned || on ? 'checked' : ''} ${p.owned ? 'disabled' : ''}>
+        ? `<div class="row" style="margin-top:.45rem"><button type="button" class="btn small ${rm ? 'quiet' : 'danger'}" data-act="ga-rmprop" data-pid="${esc(p.id)}" ${!rm && carsN ? 'disabled title="Move or remove all vehicles from this garage first"' : ''}>${rm ? 'Undo remove' : carsN ? `Empty first (${carsN} ${carsN === 1 ? 'car' : 'cars'})` : p.kind === 'impound' ? 'Remove impound lot' : 'Remove garage'}</button></div>` : '';
+      const noGive = p.owned || p.kind === 'impound';
+      return `<li class="ga-prop-card${on || rm ? ' on' : ''}${p.owned ? ' owned' : ''}"><label><input type="checkbox" id="ga-give-${esc(p.id)}" data-ga-give="${esc(p.id)}" ${p.owned || on ? 'checked' : ''} ${noGive ? 'disabled' : ''}>
         <span class="txt">${gaPropTitle(p)}<span class="sub">${spotsText(p)}</span></span>${chips ? `<span class="tags">${chips}</span>` : ''}</label>${rmBtn}</li>`;
     };
     const normal = G.properties.filter(p => !GA_EXP.has(p.kind)), more = G.properties.filter(p => GA_EXP.has(p.kind));

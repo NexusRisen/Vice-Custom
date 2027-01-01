@@ -4298,7 +4298,7 @@ def _choice(choice):
             pid = _hexid(x, 'bad_request')
             if pid not in PROPERTIES:
                 raise fl.FeatureError('unknown_property')
-            if PROPERTIES[pid]['kind'] not in ('garage', 'edition', 'unavailable'):
+            if PROPERTIES[pid]['kind'] not in ('garage', 'edition', 'unavailable', 'impound'):
                 raise fl.FeatureError('bad_request')
             if pid not in remove_props:
                 remove_props.append(pid)
@@ -7027,7 +7027,7 @@ def _apply_remove_properties(b, pids):
     changes = {}
     for pid in pids:
         p = PROPERTIES[pid]
-        if p['kind'] not in ('edition', 'unavailable'):
+        if p['kind'] not in ('edition', 'unavailable', 'impound'):
             continue
         hits = ctx['unlock'].get(pid) or []
         if len(hits) == 1:
@@ -7765,7 +7765,7 @@ def read(b):
                                   for c in p['containers'] if c[3] in GARAGES],
                       'catalog': st_[3] if st_ else None, 'counted': p['counted'], 'sold': p['sold'],
                       'storyGiven': p['storyGiven'],
-                      'removable': pid in v['owned'] and p['kind'] in ('garage', 'edition', 'unavailable')})
+                      'removable': pid in v['owned'] and p['kind'] in ('garage', 'edition', 'unavailable', 'impound')})
     out['properties'] = props
     cat = []
     police = set(police_models())
