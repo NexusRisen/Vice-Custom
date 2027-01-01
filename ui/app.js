@@ -8486,7 +8486,7 @@
     return {
       draftOf,
       redraw: () => {
-        const el = document.querySelector('#vcl-studio-slot');
+        const el = document.querySelector('[data-wdx-region="studio"]') || document.querySelector('#vcl-studio-slot');
         if (el && window.VCWardrobe) el.innerHTML = window.VCWardrobe.render(f, S.wd.who, nw3VcApi(f));
       },
       commitDraft: () => { renderPending(); renderCounts(); },
@@ -8498,9 +8498,13 @@
     return {
       contract: 1, version: PAGE_VERSION || '', demo: !!window.SG_DEMO, file,
       who: () => (S.wd.who === 'jason' ? 'jason' : 'lucia'),
+      renderStudio: (el, w) => {
+        const f = file();
+        if (el && f && window.VCWardrobe) el.innerHTML = window.VCWardrobe.render(f, w || S.wd.who, nw3VcApi(f));
+      },
       onWho: w => {
         if (S.wd.who !== w) S.wd.who = w;
-        const el = document.querySelector('#vcl-studio-slot'), f = file();
+        const el = document.querySelector('[data-wdx-region="studio"]') || document.querySelector('#vcl-studio-slot'), f = file();
         if (el && f && window.VCWardrobe) el.innerHTML = window.VCWardrobe.render(f, w, nw3VcApi(f));
       },
       api, T, esc, lang: () => document.documentElement.lang || 'en', experimental: () => wdExp(),
@@ -8636,7 +8640,7 @@
     if (!gunsHere.includes(W.gun)) W.gun = gunsHere[0] || null;
     const stage = sub === 'weapons' ? wdWeaponsStage(s, gunsHere)
       : sub === 'outfits' ? `<div class="group wd-stage-card">${ofMain(s, who)}</div>`
-      : sub === 'editor' ? `<div class="group wd-stage-card">${nw3Switch()}${nw3On() ? nw3Html() : oeMain(s, who)}<div id="vcl-studio-slot" style="margin-top:1.1rem">${window.VCWardrobe ? window.VCWardrobe.render(s.file, who, nw3VcApi(s.file)) : ''}</div></div>`
+      : sub === 'editor' ? `<div class="group wd-stage-card">${nw3Switch()}${nw3On() ? nw3Html() : `${oeMain(s, who)}<div id="vcl-studio-slot" style="margin-top:1.1rem">${window.VCWardrobe ? window.VCWardrobe.render(s.file, who, nw3VcApi(s.file)) : ''}</div>`}</div>`
       : sub === 'fursuit' ? `<div class="group wd-stage-card">${fsStage()}</div>`
       : sub === 'tools' ? wdToolsStage(s, who)
       : sub === 'barber' ? `<div class="wd-barber">${wdBarberStage(s, who)}</div>`

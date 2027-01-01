@@ -240,7 +240,10 @@
 }
 /* one panel at a time beside the stage (the tab picked); the phone's sheet decides its own (below) */
 .wdx-shell:not([data-wdx-layout="phone"])[data-wdx-panel="looks"] .wdx-p-browse,
-.wdx-shell:not([data-wdx-layout="phone"]):not([data-wdx-panel="looks"]) .wdx-p-looks { display: none; }
+.wdx-shell:not([data-wdx-layout="phone"])[data-wdx-panel="studio"] .wdx-p-browse,
+.wdx-shell:not([data-wdx-layout="phone"]):not([data-wdx-panel="looks"]) .wdx-p-looks,
+.wdx-shell:not([data-wdx-layout="phone"]):not([data-wdx-panel="studio"]) .wdx-p-studio { display: none; }
+.wdx-p-studio { overflow: auto; padding: .2rem .1rem .6rem; }
 /* the panels' headings are for screen readers beside the stage (the tabs show their names) */
 .wdx-ph {
   display: flex; align-items: center; gap: .5rem; margin: 0; padding: 0; min-inline-size: 0;
@@ -483,7 +486,7 @@
 .wdx-shell[data-wdx-full="true"] .wdx-back { display: inline-grid; }
 .wdx-shell[data-wdx-full="true"] .wdx-full-b, .wdx-shell[data-wdx-full="true"] .wdx-sum { display: none; }
 .wdx-shell[data-wdx-full="true"] .wdx-panel { display: grid; grid-area: sheet; border-start-start-radius: 0; border-start-end-radius: 0; border-block-start: 0; box-shadow: none; background: var(--sg-surface-1); }
-.wdx-shell[data-wdx-full="true"]:not([data-wdx-panel="browse"]) .wdx-p-browse, .wdx-shell[data-wdx-full="true"]:not([data-wdx-panel="looks"]) .wdx-p-looks { display: none; }
+.wdx-shell[data-wdx-full="true"]:not([data-wdx-panel="browse"]) .wdx-p-browse, .wdx-shell[data-wdx-full="true"]:not([data-wdx-panel="looks"]) .wdx-p-looks, .wdx-shell[data-wdx-full="true"]:not([data-wdx-panel="studio"]) .wdx-p-studio { display: none; }
 .wdx-shell[data-wdx-full="true"] .wdx-grip {
   grid-area: grip; display: grid; place-items: center; block-size: 44px; margin-block-end: calc(-1 * .4rem); padding: 0; border: 1px solid var(--sg-line-1); border-block-end: 0;
   border-start-start-radius: var(--sg-radius-lg); border-start-end-radius: var(--sg-radius-lg); background: var(--sg-surface-1); cursor: grab; touch-action: none;

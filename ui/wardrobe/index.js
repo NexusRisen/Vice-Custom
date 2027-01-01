@@ -131,9 +131,10 @@ function shellHtml(who) {
     <div class="wdx-split" data-wdx-split role="separator" tabindex="0" aria-orientation="vertical" aria-controls="wdx-side" aria-label="Resize Browse" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><span aria-hidden="true"></span></div>
     <button type="button" class="wdx-grip" data-wdx-grip aria-label="Resize the panel" aria-expanded="true"><span aria-hidden="true"></span></button>
     <div class="wdx-side" id="wdx-side" data-wdx-side>
-      <div class="wdx-side-tabs" role="tablist" aria-label="Wardrobe panels" data-wdx-rove="side">${tab('browse', 'Browse', 'grid')}${tab('looks', 'Looks', 'sparkles')}</div>
+      <div class="wdx-side-tabs" role="tablist" aria-label="Wardrobe panels" data-wdx-rove="side">${tab('browse', 'Browse', 'grid')}${tab('looks', 'Looks', 'sparkles')}${tab('studio', 'Studio', 'palette')}</div>
       ${panel('browse', 'Browse', 'grid')}
       ${panel('looks', 'Looks', 'sparkles')}
+      ${panel('studio', 'Studio', 'palette')}
     </div>
     <section class="wdx-wearbox" id="wdx-p-wearing" data-wdx-panel-of="wearing" aria-label="Wearing"><div class="wdx-wearing" data-wdx-region="wearing"></div></section>
     <footer class="wdx-foot" data-wdx-region="footer">
@@ -390,15 +391,15 @@ function applyUi(ctx) {
   sh.dataset.wdxRail = rail;
   sh.dataset.wdxSheet = SHEETS.includes(ui.sheet) ? ui.sheet : 'half';
   // the phone's sheet holds Looks, Browse or the Wearing list (elsewhere Wearing is the strip under the stage)
-  sh.dataset.wdxPanel = ui.panel === 'looks' || ui.panel === 'wearing' ? ui.panel : 'browse';
+  sh.dataset.wdxPanel = ui.panel === 'looks' || ui.panel === 'studio' || ui.panel === 'wearing' ? ui.panel : 'browse';
   sh.dataset.wdxPhoto = String(!!ui.photo);
   sh.dataset.wdxCompare = ui.compare || '';
   sh.dataset.wdxDrawer = String(L === 'tablet' && me.ui.drawer);
   sh.dataset.wdxFull = String(L === 'phone' && me.ui.full);
   const stage = ctx.region('stage');
   if (stage) stage.setAttribute('aria-busy', String((ui.busy || 0) > 0));
-  // the side panel's tabs: Browse unless Looks is picked (the phone's Wearing panel is the strip elsewhere)
-  const side = sh.dataset.wdxPanel === 'looks' ? 'looks' : 'browse';
+  // the side panel's tabs: Browse unless Looks or Studio is picked (the phone's Wearing panel is the strip elsewhere)
+  const side = sh.dataset.wdxPanel === 'looks' ? 'looks' : sh.dataset.wdxPanel === 'studio' ? 'studio' : 'browse';
   for (const b of qa(ctx, '[data-wdx-side-tab]')) b.setAttribute('aria-selected', String(b.dataset.wdxSideTab === side));
   const db = q(ctx, '[data-wdx-drawer-toggle]');
   if (db) db.setAttribute('aria-expanded', sh.dataset.wdxDrawer);
@@ -408,8 +409,8 @@ function applyUi(ctx) {
   if (ui.rail !== rail) ctx.store.set({ui: {...ui, rail}});            // the Looks module draws itself as the rail is
   // a panel out of sight is out of the tab order too (the phone's other panel, a closed drawer)
   const quick = sh.dataset.wdxQuick === 'true', shut = L === 'tablet' && !me.ui.drawer && !quick;
-  const hide = L === 'phone' ? {looks: sh.dataset.wdxPanel !== 'looks', browse: sh.dataset.wdxPanel !== 'browse', wearing: me.ui.full && sh.dataset.wdxPanel !== 'wearing'}
-    : {looks: side !== 'looks' || shut, browse: side !== 'browse' || shut, wearing: false};
+  const hide = L === 'phone' ? {looks: sh.dataset.wdxPanel !== 'looks', browse: sh.dataset.wdxPanel !== 'browse', studio: sh.dataset.wdxPanel !== 'studio', wearing: me.ui.full && sh.dataset.wdxPanel !== 'wearing'}
+    : {looks: side !== 'looks' || shut, browse: side !== 'browse' || shut, studio: side !== 'studio' || shut, wearing: false};
   for (const [k, off] of Object.entries(hide)) { const p = q(ctx, `[data-wdx-panel-of="${k}"]`); if (p) p.inert = off || !!ui.photo; }
 }
 
@@ -871,7 +872,7 @@ async function setWho(ctx, who) {
   const changed = ctx.store.get().who !== who;
   ctx.store.set({who, selected: null, hover: null});
   ctx.bus.emit('char:change', {who});
-  if (changed) { ctx.announce(who === 'jason' ? 'Dressing Jason.' : 'Dressing Lucia.'); ctx.host.onWho?.(who); }
+  if (changed) { ctx.announce(who === 'jason' ? 'Dressing Jason.' : 'Dressing Lucia.'); ctx.host.onWho?.(who); ctx.host.renderStudio?.(ctx.region('studio'), who); }
   syncBar(ctx);
   drawFooter(ctx);
   charsCard(ctx);
@@ -959,6 +960,7 @@ export async function mount(root, host = {}) {
     }
   }
   drawQuality(ctx);
+  host.renderStudio?.(ctx.region('studio'), ctx.store.get().who);
   const B = ctx.bus;
   me.offs.push(
     B.on('outfit:change', d => { me.ui.touched = true; syncBar(ctx); drawFooter(ctx); if (d?.who && d.who === ctx.store.get().who) { /* the builder announces what changed */ } }),
@@ -1169,6 +1171,7 @@ export function update() {
   const q3 = ctx.host.quality?.();
   if (q3 && q3 !== ctx.store.get().quality) ctx.store.set({quality: q3});
   drawQuality(ctx);
+  host.renderStudio?.(ctx.region('studio'), ctx.store.get().who);
   drawFooter(ctx);
   charsCard(ctx);
   // a redraw of the page moves the editor's root (app.js nw3Mount): a dialog that was open is shown as a modal again

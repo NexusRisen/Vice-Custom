@@ -659,7 +659,7 @@ export function create(ctx = {}) {
       const m = host.models3d?.(), base = m?.assets?.base;
       if (base && m?.manifest?.thumbs?.[w]?.has?.(id)) { try { t = {url: new URL(`thumbs/${w}/${id}.webp`, base).href}; } catch { t = null; } }
     }
-    if (t?.url) return `<img class="wdx-chip-pic" src="${esc(t.url)}" alt="" loading="lazy" decoding="async" crossorigin="anonymous">`;
+    if (t?.url) return `<img class="wdx-chip-pic" src="${esc(t.url)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">`;
     // a sprite sheet's cell, scaled to the chip's picture whatever its size (percentages of the sheet, as Browse does)
     if (t?.sheet && t.sw > 0 && t.sh > 0 && t.w > 0 && t.h > 0) {
       const px = t.sw > t.w ? (t.x / (t.sw - t.w)) * 100 : 0, py = t.sh > t.h ? (t.y / (t.sh - t.h)) * 100 : 0;
