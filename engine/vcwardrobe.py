@@ -109,10 +109,16 @@ def wearing(save_bytes):
     """Inspect what Lucia and Jason are currently wearing in the save, classifying bare-body kits via llnude.KITS."""
     import charlooks
     import garmentnames
+    import outfiteditor
     import tattoos
 
     out = {'cdn': CDN_BASE, 'characters': {}}
     cl = charlooks.read(save_bytes)
+    try:
+        oe = outfiteditor.read(save_bytes)
+        oe_by_who = {c.get('key'): c for c in (oe.get('characters') or []) if isinstance(c, dict)}
+    except Exception:
+        oe_by_who = {}
     tats = tattoos.read(save_bytes)
     ta_chars = tats.get('characters') or {}
     if isinstance(ta_chars, list):
@@ -121,11 +127,29 @@ def wearing(save_bytes):
         tat_by_who = ta_chars
     gn_map = getattr(garmentnames, 'NAMES', None) or getattr(garmentnames, 'GARMENT_NAMES', {})
 
+    def _collect(entries, dest, seen):
+        for entry in (entries or []):
+            if isinstance(entry, (list, tuple)) and entry:
+                h = str(entry[0]).lower()
+                st = str(entry[1]).lower() if len(entry) > 1 else npcclothes.BASE_STATE
+            elif isinstance(entry, dict):
+                h = str(entry.get('id') or entry.get('hash') or '').lower()
+                st = str(entry.get('state') or npcclothes.BASE_STATE).lower()
+            elif isinstance(entry, str) and entry:
+                h = entry.lower()
+                st = npcclothes.BASE_STATE
+            else:
+                continue
+            if not h or (h, st) in seen:
+                continue
+            seen.add((h, st))
+            dest.append((h, st))
+
     for who in ('lucia', 'jason'):
         c = (cl.get('characters') or {}).get(who) or {}
         own = c.get('own') or {}
         recs = own.get('records') or {}
-        # Prefer the active worn record + body record (deduped by hash+state)
+        # Prefer the active worn record + body record (deduped by hash+state), plus outfiteditor current kits/lookPieces (covers NPC swaps like Mandy)
         active_rec = (own.get('worn') or {}).get('active')
         ordered_keys = []
         if active_rec and active_rec in recs:
@@ -136,19 +160,10 @@ def wearing(save_bytes):
         kits_raw = []
         seen = set()
         for rk in ordered_keys:
-            for entry in (recs.get(rk) or []):
-                if isinstance(entry, (list, tuple)) and entry:
-                    h = str(entry[0]).lower()
-                    st = str(entry[1]).lower() if len(entry) > 1 else npcclothes.BASE_STATE
-                elif isinstance(entry, dict):
-                    h = str(entry.get('id') or entry.get('hash') or '').lower()
-                    st = str(entry.get('state') or npcclothes.BASE_STATE).lower()
-                else:
-                    continue
-                if not h or (h, st) in seen:
-                    continue
-                seen.add((h, st))
-                kits_raw.append((h, st))
+            _collect(recs.get(rk), kits_raw, seen)
+        oe_cur = (oe_by_who.get(who) or {}).get('current') or {}
+        _collect(oe_cur.get('kits'), kits_raw, seen)
+        _collect(oe_cur.get('lookPieces'), kits_raw, seen)
 
         worn, body_kits = [], []
         for h, st in kits_raw:

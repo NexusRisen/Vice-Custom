@@ -1894,6 +1894,7 @@
     if (main.querySelector('[data-gp3d-host]')) gpMount(); else if (GP.viewer || S.ga.pol.want) gpClose();   // the Police section's 3D preview
     if (main.querySelector('[data-ge3d-host]')) geMount(); else if (GE.viewer || S.ga.ge.want) geClose();   // the 3D garage editor
     fsMount();                                                                                               // Jason's custom-colour fursuit (Save Garage 1.68.0)
+    nw3Mount();                                                                                              // 3D Wardrobe Studio (Outfit Editor)
     // the long texts shortened (More help) and the warnings folded now, not a frame later: the page has its final height
     // before its scroll goes back, so nothing moves after (the 1.52.0 jump of 100 to 200 pixels on every pick)
     if (!['help', 'credits', 'usage'].includes(view)) { clampLong(); foldWarnings(); }
@@ -8404,6 +8405,154 @@
       loadSlots: () => { const f = file(); return f ? oeLoad(f) : Promise.resolve(); },
     };
   }
+  // ---- 3D Wardrobe Studio (ui/wardrobe/, built on Save Garage & LeonidaLabsSE)
+  const NW3 = {root: null, inst: null, run: null, again: false, reveal: false, failed: '', edit: null};
+  const nw3On = () => {
+    if (NW3.failed) return false;
+    try { return localStorage.getItem('vc.nw3') !== '0'; } catch { return true; }
+  };
+  function nw3Set(on) {
+    NW3.failed = '';
+    try { localStorage.setItem('vc.nw3', on ? '1' : '0'); } catch {}
+    if (on) NW3.reveal = true; else nw3Close();
+  }
+  const nw3Switch = () => `<div class="row nw3-switch" style="justify-content:space-between;align-items:center;margin-bottom:.65rem;flex-wrap:wrap;gap:.5rem">
+    <span class="note" style="margin:0">${nw3On() ? '3D Wardrobe Studio (live 3D character, Browse, Looks, Photo mode &amp; Wearing strip)' : 'Classic Outfit Editor'}${NW3.failed ? ` — 3D Studio fallback (${esc(NW3.failed)})` : ''}</span>
+    <button type="button" class="btn small quiet" data-act="nw3-toggle">${nw3On() ? 'Switch to Classic Editor' : 'Open 3D Wardrobe Studio'}</button>
+  </div>`;
+  const nw3Html = () => `<div class="wdx-host" data-wdx-host></div>`;
+  function nw3CharLooks(f) {
+    const R = f && S.items[f]?.charLooks;
+    if (!R?.characters) return null;
+    const pick = clEdit(draftOf(f).charLooks), out = {experimental: wdExp(), who: {}};
+    for (const who of ['lucia', 'jason']) {
+      const c = R.characters[who] || {}, list = (R.presets?.[who] || []).filter(p => p.id !== 'own');
+      const named = list.find(p => p.id === c.now);
+      out.who[who] = {
+        now: named ? 'preset' : c.now || null, nowName: named ? named.name : null, nowId: named ? named.id : null,
+        problem: c.problem || null, picked: pick[who] || null,
+        presets: list.map(p => ({
+          id: p.id, name: p.name, about: p.about || '', src: p.src || '',
+          pieces: (p.kits?.face || 0) + (p.kits?.hair || 0) + (p.kits?.body || 0),
+          outfit: p.kits?.outfit || 0, confirmed: !!p.confirmed, tested: !!p.confirmed,
+          players: 0, gen: !!p.gen, playersLabel: '', whole: !!p.whole, kind: p.kind || 'cast',
+          faceOnly: !!p.faceOnly, skinUnsure: false, note: p.note || '', aka: p.aka || '',
+          model: p.model || '', face: '',
+        })),
+      };
+    }
+    return out;
+  }
+  function nw3GoTo(place, who) {
+    if (['lucia', 'jason'].includes(who)) S.wd.who = who;
+    if (place === 'charlooks' || place === 'modelswap') nsOpen(who, place === 'modelswap');
+    else if (place === 'experimental') findGo({tab: 'wardrobe', find: 'Experimental options'});
+  }
+  function nw3Host() {
+    const file = () => slotOf(S.slot)?.file || '';
+    return {
+      contract: 1, version: PAGE_VERSION || '', demo: !!window.SG_DEMO, file,
+      who: () => (S.wd.who === 'jason' ? 'jason' : 'lucia'),
+      api, T, esc, lang: () => document.documentElement.lang || 'en', experimental: () => wdExp(),
+      platform: () => {
+        try { if (window.SGPlatformChoice?.getPlatform?.() === 'xbox') return 'xbox'; } catch {}
+        return S.state?.platform?.source || 'ps5';
+      },
+      models3d: () => S.models3d || null, loadModels3d: () => m3dLoad(), viewerModule: () => m3dModule(),
+      quality: () => m3dQuality(), setQuality: q => m3dPick(q), guard: kind => m3dGuard(kind),
+      toast: (msg, kind) => toast(msg, kind), lost: q => m3dLost(q).again,
+      outfitEditor: async (force = false) => { const f = file(); if (!f) return null; await oeLoad(f, force); return OE.data[f] || null; },
+      editorDraft: who => { const f = file(); return f ? JSON.parse(JSON.stringify(draftOf(f).outfitEditor?.[who] || {slots: {}})) : {slots: {}}; },
+      stageSlot: (who, slot, target, opts) => {
+        const f = file(); if (!f) return;
+        if (opts && typeof opts === 'object') {
+          const d = oeDraft(f, who);
+          if ('allowUntested' in opts) { if (opts.allowUntested) d.allowUntested = true; else delete d.allowUntested; }
+          if ('acknowledgeUnverified' in opts) d.acknowledgeUnverified = !!opts.acknowledgeUnverified;
+        }
+        oeSet(f, who, slot, target); wdRender(false);
+      },
+      lastCheck: () => OE.check[file()] || null,
+      outfitSlots: who => {
+        const f = file(), c = f && OE.data[f] && !OE.data[f].loading ? oeChar(f, who) : null;
+        if (!c || c.problem) return [];
+        return c.slots.map((sl, i) => {
+          const x = oeSlotLabel(c, sl, f, who);
+          return {slot: sl.slot, number: i + 1, listed: sl.listed !== false, name: x.name && x.name !== 'Outfit' ? x.name : '',
+            empty: !x.t, pieces: x.t ? x.t.kits.length : 0, free: oeFree(f, who, c, sl), edited: x.edited, staged: oeStaged(f, who, sl.slot)?.by || null};
+        });
+      },
+      takeEdit: () => {
+        const e = NW3.edit, f = file(); NW3.edit = null;
+        const c = e && e.file === f ? oeChar(f, e.who) : null;
+        if (!c || c.problem || !c.slots.some(x => x.slot === e.slot && !x.unknown)) return null;
+        const t = oeNow(f, e.who, c, e.slot);
+        return t?.kits?.length ? {who: e.who, slot: e.slot, label: t.label, flag: t.flag || 0, allowUnwritten: !!t.allowUnwritten, kits: t.kits.map(k => [k[0], k[1]])} : null;
+      },
+      charLooks: () => nw3CharLooks(file()),
+      useCharLook: (who, id) => {
+        const f = file(); if (!f || !['lucia', 'jason'].includes(who)) return false;
+        const d = draftOf(f); d.charLooks ||= {};
+        if (id) d.charLooks[who] = {...(d.charLooks[who] || {}), preset: id};
+        else if (d.charLooks[who]) { delete d.charLooks[who].preset; if (!Object.keys(d.charLooks[who]).length) delete d.charLooks[who]; }
+        if (!Object.keys(d.charLooks).length) delete d.charLooks;
+        wdRender(false); return true;
+      },
+      goTo: (place, who) => nw3GoTo(place, who),
+      npcLook: who => {
+        const f = file(), R = f && S.items[f]?.charLooks, c = R?.characters?.[who];
+        if (!c || !c.now || c.now === 'own') return {own: true, label: '', pieces: []};
+        const p = (R.presets?.[who] || []).find(x => x.id === c.now);
+        const name = p?.name || c.now;
+        return {id: c.now, name, label: `Dressing ${who === 'jason' ? 'Jason' : 'Lucia'} as ${name}`, pieces: [...(oeChar(f, who)?.current?.lookPieces || [])]};
+      },
+      pickModel: (who, id) => {
+        const f = file(); if (!f || !['lucia', 'jason'].includes(who)) return false;
+        const d = draftOf(f); d.charLooks ||= {};
+        if (id) d.charLooks[who] = {...(d.charLooks[who] || {}), preset: id};
+        else if (d.charLooks[who]) delete d.charLooks[who].preset;
+        wdRender(false); return true;
+      },
+      wearNow: (who, kits) => {
+        const f = file(); if (!f || !['lucia', 'jason'].includes(who)) return false;
+        const d = draftOf(f); d.npcDress ||= {};
+        if (kits && kits.length) d.npcDress[who] = {kits: kits.map(k => [k[0], k[1]])};
+        else { delete d.npcDress[who]; if (!Object.keys(d.npcDress).length) delete d.npcDress; }
+        wdRender(false); return true;
+      },
+      wornNow: who => draftOf(file()).npcDress?.[who]?.kits || null,
+      npcWearInfo: () => { const R = S.items[file()]; return R && typeof R.npcWear === 'object' ? R.npcWear : null; },
+      npcWearStage: (who, kits) => {
+        const f = file(); if (!f) return [];
+        const d = draftOf(f); d.npcWear ||= {};
+        const kept = Array.isArray(kits) ? kits.map(k => [k[0], k[1]]) : [];
+        if (kept.length) d.npcWear[who] = kept; else delete d.npcWear[who];
+        if (!Object.keys(d.npcWear).length) delete d.npcWear;
+        wdRender(false); return kept;
+      },
+      npcWearGet: who => draftOf(file()).npcWear?.[who] || [],
+      close: () => { nw3Set(false); wdRender(true); },
+    };
+  }
+  function nw3Mount() {
+    const ph = main.querySelector('[data-wdx-host]');
+    if (!ph) { nw3Close(); return; }
+    if (!NW3.root) { NW3.root = document.createElement('div'); NW3.root.className = 'wdx-root'; }
+    if (NW3.root.parentNode !== ph) ph.append(NW3.root);
+    if (NW3.inst) { NW3.inst.update?.(); return; }
+    if (NW3.run) { NW3.again = true; return; }
+    const root = NW3.root;
+    NW3.again = false;
+    NW3.run = import('./wardrobe/index.js' + m3dVer()).then(m => m.mount(root, nw3Host()))
+      .then(inst => { if (NW3.root === root) { NW3.inst = inst; if (NW3.again) { NW3.again = false; inst?.update?.(); } } else inst?.unmount?.(); })
+      .catch(e => { console.error('3D Wardrobe Studio:', e); if (NW3.root === root) { nw3Close(); NW3.failed = String(e?.message || 'module'); S.mainKey = ''; renderMain(); } })
+      .finally(() => { NW3.run = null; if (NW3.root && !NW3.inst && !NW3.failed) nw3Mount(); });
+  }
+  function nw3Close() {
+    try { NW3.inst?.unmount?.(); } catch (e) { console.error('3D Wardrobe Studio:', e); }
+    NW3.root?.remove();
+    NW3.root = null; NW3.inst = null;
+  }
   function fsMount() {
     const ph = main.querySelector('[data-fursuit-host]');
     if (!ph) { FS.inst?.close(); FS.root?.remove(); FS.root = FS.inst = null; return; }
@@ -8436,7 +8585,7 @@
     if (!gunsHere.includes(W.gun)) W.gun = gunsHere[0] || null;
     const stage = sub === 'weapons' ? wdWeaponsStage(s, gunsHere)
       : sub === 'outfits' ? `<div class="group wd-stage-card">${ofMain(s, who)}</div>`
-      : sub === 'editor' ? `<div class="group wd-stage-card">${oeMain(s, who)}</div>`
+      : sub === 'editor' ? `<div class="group wd-stage-card">${nw3Switch()}${nw3On() ? nw3Html() : oeMain(s, who)}</div>`
       : sub === 'fursuit' ? `<div class="group wd-stage-card">${fsStage()}</div>`
       : sub === 'tools' ? wdToolsStage(s, who)
       : sub === 'barber' ? `<div class="wd-barber">${wdBarberStage(s, who)}</div>`
@@ -9696,6 +9845,7 @@
         tabsEl.outerHTML = wdSubTabs(s, gunsHere, sub);
       }
       fsMount();
+      nw3Mount();
     }
     renderPending(); renderCounts();
   }
@@ -25451,6 +25601,7 @@
       $(a === 'bb-src' ? `[data-act="bb-src"][data-src="${CSS.escape(S.wd.bbSrc)}"]` : '[data-act="bb-more"]')?.focus({preventScroll: true});
       return;
     }
+    if (a === 'nw3-toggle') { nw3Set(!nw3On()); wdRender(true); return; }
     if (a.startsWith('wd-')) {                  // Wardrobe and gear
       const s = slotOf(S.slot), W = S.wd, d = draftOf(S.slot);
       if (!s || !WDX) return;
