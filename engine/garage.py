@@ -4275,19 +4275,33 @@ def _choice(choice):
     props = choice.get('properties')
     adds = [] if adds is None else adds
     props = {} if props is None else props
-    if not isinstance(adds, list) or not isinstance(props, dict) or set(props) - {'give', 'giveStory', 'ledger'}:
+    if not isinstance(adds, list) or not isinstance(props, dict) or set(props) - {'give', 'giveStory', 'remove', 'ledger'}:
         raise fl.FeatureError('bad_request')
     give = props.get('give')
     give = [] if give is None else give
     give_story = props.get('giveStory')
     give_story = [] if give_story is None else give_story
+    remove_prop = props.get('remove')
+    remove_prop = [] if remove_prop is None else remove_prop
     ledger = props.get('ledger', True)
-    if not isinstance(give, list) or not isinstance(give_story, list) or not isinstance(ledger, bool):
+    if not isinstance(give, list) or not isinstance(give_story, list) or not isinstance(remove_prop, list) or not isinstance(ledger, bool):
         raise fl.FeatureError('bad_request')
     for x in give_story:
         pid = _hexid(x, 'bad_request')
         if pid not in PROPERTIES:
             raise fl.FeatureError('unknown_property')
+    remove_props = []
+    if remove_prop:
+        if not exp:
+            raise fl.FeatureError('experimental_only')
+        for x in remove_prop:
+            pid = _hexid(x, 'bad_request')
+            if pid not in PROPERTIES:
+                raise fl.FeatureError('unknown_property')
+            if PROPERTIES[pid]['kind'] not in ('garage', 'edition', 'unavailable'):
+                raise fl.FeatureError('bad_request')
+            if pid not in remove_props:
+                remove_props.append(pid)
     gives = []
     for x in give:
         pid = _hexid(x, 'bad_request')
@@ -4297,6 +4311,8 @@ def _choice(choice):
             raise fl.FeatureError('experimental_only')
         if pid not in gives:
             gives.append(pid)
+    if set(gives) & set(remove_props):
+        raise fl.FeatureError('bad_request')
     out = []
     for a in adds:
         if not isinstance(a, dict):
@@ -4693,7 +4709,7 @@ def _choice(choice):
             if sh not in CAR_RADIO_BY_HASH:
                 raise fl.FeatureError('bad_request')
             fleet['radioAll'] = sh
-    return {'add': out, 'give': gives, 'ledger': ledger, 'experimental': exp, 'autosave': autosave, 'plates': edits,
+    return {'add': out, 'give': gives, 'removeProps': remove_props, 'ledger': ledger, 'experimental': exp, 'autosave': autosave, 'plates': edits,
             'upgrades': upgrades, 'remove': remove, 'replace': replace, 'untag': untag, 'untrack': untrack, 'tracker': tracker,
             'mods': mods, 'sirens': sirens, 'policeKit': police_kit, 'owners': owners, 'moves': moves, 'specs': specs, 'drives': drives, 'trunks': trunks,
             'stance': stance, 'fuel': fuel, 'condition': condition, 'radios': radios, 'fleet': fleet, 'bulletproof': protection}
@@ -6973,6 +6989,73 @@ def _apply(b, req):
     return b, log
 
 
+def _apply_remove_properties(b, pids):
+    """Remove empty owned garages/edition properties (EXPERIMENTAL): drops the property row + its empty garage/parking
+    containers, resets edition/unavailable unlock states back to 0, and decrements propertiesowned for counted garages.
+    Refuses non-empty garages (garage_not_empty), story safehouses/impounds, or missing properties (stale_item)."""
+    if not pids:
+        return b, []
+    s = fl.Save(b)
+    t = s.text(SEC_INV)
+    v = _view(t)
+    ctx = _context(s, v)
+    removed, seen, log = [], set(), []
+    for pid in pids:
+        if pid not in v['owned']:
+            raise fl.FeatureError('stale_item')
+        prop_info = v['owned'][pid]
+        prop_row = prop_info['row'] if isinstance(prop_info, dict) and 'row' in prop_info else prop_info
+        sub = _subtree(v, prop_row['guid'])
+        if any(r['list'] == 2 for r in sub):
+            raise fl.FeatureError('garage_not_empty')
+        if any(r['list'] != 1 for r in sub):
+            raise fl.FeatureError('remove_unsupported')
+        for r in sub:
+            if id(r) not in seen:
+                seen.add(id(r))
+                removed.append(r)
+        p = PROPERTIES[pid]
+        log.append({'what': 'garage', 'step': 'property_remove', 'property': fl.hexid(pid), 'kind': p['kind'],
+                    'label': 'Garage removed: ' + property_label(pid), 'from': 'owned', 'to': 'removed',
+                    'experimental': True, 'counted': p['counted'], 'rows': len(sub)})
+    lay = _remove_layout(v, removed)
+    t2 = _remove_inventory(t, v, lay)
+    _verify_inventory(t2, v, _expected_after_remove(v, lay))
+    s.set_text(SEC_INV, t2)
+    # Reset K_UNLOCK_STATES back to 0 for edition/unavailable garages (e.g. Crosstown Garage 6 -> 0); leave regular
+    # purchasable garages at 15 so they remain buyable on Vice City Real Estate.
+    changes = {}
+    for pid in pids:
+        p = PROPERTIES[pid]
+        if p['kind'] not in ('edition', 'unavailable'):
+            continue
+        hits = ctx['unlock'].get(pid) or []
+        if len(hits) == 1:
+            n, sec, pos, old = hits[0]
+            if old != 0:
+                changes.setdefault(n, []).append((pos, old, 0))
+    if changes:
+        before = {n: json.loads(s.secs[n]) for n in changes}
+        _write_unlock(s, changes)
+        for n, edits in changes.items():
+            doc = before[n]
+            data = doc[fl.CODE][fl.key(s.ents[n][0])][K_UNLOCK_STATES]['$data']
+            for pos, old, new in edits:
+                data[pos] = new
+            if json.loads(s.secs[n]) != doc:
+                raise fl.FeatureError('verify_failed')
+    counted = sum(1 for pid in pids if PROPERTIES[pid]['counted'])
+    if counted:
+        st = fl.Stats(s.text(fl.STATS))
+        old = st.value('propertiesowned')
+        if old is not None:
+            st.set('propertiesowned', 0, max(0, old - counted), 'Properties owned')
+            txt, slog = st.apply()
+            if slog:
+                s.set_text(fl.STATS, txt)
+    return s.build(), log
+
+
 def _apply_main(b, req):
     """_apply less the trunk edits. Any trunkEdit on an add is collected into req['_added_trunks']."""
     log = []
@@ -6992,6 +7075,9 @@ def _apply_main(b, req):
                 else:
                     kept_drives.append(de)
             req = dict(req, drives=kept_drives)
+    if req.get('removeProps'):
+        b, rplog = _apply_remove_properties(b, req['removeProps'])
+        log += rplog
     if req['untrack']:                                  # trackers out of parked cars (REMOVE TRACKER), in place
         b, ulog = _apply_untrack(b, req)
         log += ulog
@@ -7678,7 +7764,8 @@ def read(b):
                       'garages': [{'garage': 'garage_0%d' % GARAGES[c[3]], 'ambient': c[1] == S_AMBIENT}
                                   for c in p['containers'] if c[3] in GARAGES],
                       'catalog': st_[3] if st_ else None, 'counted': p['counted'], 'sold': p['sold'],
-                      'storyGiven': p['storyGiven']})
+                      'storyGiven': p['storyGiven'],
+                      'removable': pid in v['owned'] and p['kind'] in ('garage', 'edition', 'unavailable')})
     out['properties'] = props
     cat = []
     police = set(police_models())
