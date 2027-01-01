@@ -21,6 +21,7 @@
     sections: {},
     wearing: {},
     loading: {},
+    live: {lucia: {eyeUrl: null, tattoos: [], skinRgb: null, hairRgb: null}, jason: {eyeUrl: null, tattoos: [], skinRgb: null, hairRgb: null}},
     hostApi: null,
   };
 
@@ -171,7 +172,7 @@
       const img = v.t ? `<img class="vcl-eye-img" src="${CDN}/eyes/${esc(v.t)}.webp" alt="" loading="lazy" decoding="async">` : '';
       return `<li class="vcl-card vcl-eye-card${on ? ' is-on' : ''}">
         <div class="vcl-eye-head">${img}<div><strong data-no-i18n>${esc(v.c || ('Eye 0x' + h.toUpperCase()))}</strong><div class="vcl-card-meta" data-no-i18n><code>${esc(h)}</code></div></div></div>
-        <button type="button" class="btn small${on ? ' is-on' : ' primary'}" data-vcl-put="piece" data-hash="${esc(h)}">${on ? 'Picked (Undo)' : 'Apply eyes'}</button>
+        <button type="button" class="btn small${on ? ' is-on' : ' primary'}" data-vcl-put="piece" data-hash="${esc(h)}" data-live-eye="${v.t ? esc(`${CDN}/eyes/${v.t}.webp`) : ''}">${on ? 'Picked (Undo)' : 'Apply eyes'}</button>
       </li>`;
     }).join('');
     return `<div class="vcl-tools"><input type="search" class="in" data-vcl-q value="${esc(ST.q)}" placeholder="Search NPC eyes (e.g. demon, green, blue, hazel, amber)…" autocomplete="off" spellcheck="false"></div>
@@ -193,7 +194,7 @@
       const bg = c.grad || c.rgb || '#666';
       return `<li class="vcl-card${on ? ' is-on' : ''}">
         <div class="vcl-swatch-row"><span class="vcl-swatch" style="background:${esc(bg)}"></span><div><strong data-no-i18n>${esc(c.n || c.colour || h)}</strong><div class="vcl-card-meta" data-no-i18n><code>${esc(h)}</code></div></div></div>
-        <button type="button" class="btn small${on ? ' is-on' : ' primary'}" data-vcl-put="piece" data-hash="${esc(h)}">${on ? 'Picked (Undo)' : 'Apply colour'}</button>
+        <button type="button" class="btn small${on ? ' is-on' : ' primary'}" data-vcl-put="piece" data-hash="${esc(h)}" data-live-hair="${esc(c.rgb || '')}">${on ? 'Picked (Undo)' : 'Apply colour'}</button>
       </li>`;
     }).join('');
     return `<div class="vcl-tools"><input type="search" class="in" data-vcl-q value="${esc(ST.q)}" placeholder="Search hair colours (blonde, violet, silver, crimson, character name)…" autocomplete="off" spellcheck="false"></div>
@@ -221,7 +222,7 @@
       const whoSample = (t.who || []).slice(0, 3).join(', ');
       return `<li class="vcl-card${on ? ' is-on' : ''}">
         <div class="vcl-swatch-row"><span class="vcl-swatch" style="background:${esc(t.rgb || '#c9a087')}"></span><div><strong data-no-i18n>${esc(groups[String(t.g)] || 'Skin tone')}</strong><div class="vcl-card-meta" data-no-i18n><code>${esc(t.id)}</code>${whoSample ? ` · ${esc(whoSample)}` : ''}</div></div></div>
-        <button type="button" class="btn small${on ? ' is-on' : ' primary'}" data-vcl-put="piece" data-hash="${esc(t.id)}">${on ? 'Picked (Undo)' : 'Apply tone'}</button>
+        <button type="button" class="btn small${on ? ' is-on' : ' primary'}" data-vcl-put="piece" data-hash="${esc(t.id)}" data-live-skin="${esc(t.rgb || '')}">${on ? 'Picked (Undo)' : 'Apply tone'}</button>
       </li>`;
     }).join('');
     return `<div class="vcl-tools"><input type="search" class="in" data-vcl-q value="${esc(ST.q)}" placeholder="Search skin tones by character or hash…" autocomplete="off" spellcheck="false"></div>
@@ -243,7 +244,7 @@
       return `<li class="vcl-card${on ? ' is-on' : ''}">
         <div class="vcl-card-top"><strong data-no-i18n>${esc((npcs && npcs[0]) || ('Tattoo 0x' + h.toUpperCase()))}</strong></div>
         <div class="vcl-card-meta" data-no-i18n><code>${esc(h)}</code>${npcs && npcs.length > 1 ? ` · +${npcs.length - 1} NPCs` : ''}</div>
-        <button type="button" class="btn small${on ? ' is-on' : ' primary'}" data-vcl-put="piece" data-hash="${esc(h)}">${on ? 'Picked (Undo)' : 'Apply tattoo'}</button>
+        <button type="button" class="btn small${on ? ' is-on' : ' primary'}" data-vcl-put="piece" data-hash="${esc(h)}" data-live-tat="${esc(h)}">${on ? 'Picked (Undo)' : 'Apply tattoo'}</button>
       </li>`;
     }).join('');
     return `<div class="vcl-tools"><input type="search" class="in" data-vcl-q value="${esc(ST.q)}" placeholder="Search NPC tattoos by NPC name or hash…" autocomplete="off" spellcheck="false"></div>
@@ -298,7 +299,17 @@
     if (bMore) { ST.limit += 120; redraw(); return; }
     const bPut = e.target.closest?.('[data-vcl-put]');
     if (bPut) {
-      togglePiece(file, who, {part: bPut.dataset.vclPut || 'piece', hash: bPut.dataset.hash, state: bPut.dataset.state || ''});
+      const h = bPut.dataset.hash, wasOn = isStaged(file, who, h, bPut.dataset.state || '');
+      togglePiece(file, who, {part: bPut.dataset.vclPut || 'piece', hash: h, state: bPut.dataset.state || ''});
+      const lv = ST.live[who] || (ST.live[who] = {eyeUrl: null, tattoos: [], skinRgb: null, hairRgb: null});
+      if ('liveEye' in bPut.dataset) lv.eyeUrl = wasOn ? null : (bPut.dataset.liveEye || null);
+      if ('liveSkin' in bPut.dataset) lv.skinRgb = wasOn ? null : (bPut.dataset.liveSkin || null);
+      if ('liveHair' in bPut.dataset) lv.hairRgb = wasOn ? null : (bPut.dataset.liveHair || null);
+      if ('liveTat' in bPut.dataset) {
+        const th = bPut.dataset.liveTat;
+        lv.tattoos = wasOn ? lv.tattoos.filter(x => x !== th) : [...new Set([...lv.tattoos, th])];
+      }
+      ST.hostApi?.paintLive?.({who, ...lv});
       redraw();
     }
   });

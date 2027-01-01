@@ -970,6 +970,7 @@ export async function mount(root, host = {}) {
     B.on('viewer:lost', () => { const t = 'The 3D view stopped and switched to Simple quality.'; note(ctx, t); ctx.announce(t); }),
     B.on('photo:open', () => setUi(ctx, {photo: true})),
     B.on('photo:close', () => setUi(ctx, {photo: false})),
+    B.on('viewer:ready', () => { if (me.liveSpec) paintLive(me.liveSpec); }),
     B.on('error', d => {
       try { console.warn('New Wardrobe:', d?.module || '?', d?.code || '', d?.detail || ''); } catch { /* no console */ }
       if (d?.code !== 'load' || d?.module !== 'index') note(ctx, 'Part of the editor had a problem. The rest still works.');
@@ -1117,7 +1118,27 @@ export async function mount(root, host = {}) {
   drawFooter(ctx);
   debugHook(ctx, me);
   await openEdit(ctx);
-  return {ctx, update, unmount};
+  let liveMod = null;
+  async function paintLive(spec) {
+    if (!spec || typeof spec !== 'object') return;
+    me.liveSpec = spec;
+    const t3 = ctx.viewer?.three?.();
+    const root = t3?.viewer?.base?.root;
+    if (!root) return;
+    try {
+      liveMod ||= await import(`./ll-live3d.js${v}`);
+      const w = ctx.store.get().who;
+      if (spec.who && spec.who !== w) return;
+      if ('eyeUrl' in spec) await liveMod.paintEyes(root, spec.eyeUrl || null);
+      if ('tattoos' in spec) await liveMod.paintTattoos(root, w, spec.tattoos || []);
+      if ('skinRgb' in spec) liveMod.paintSkin(root, spec.skinRgb || null);
+      if ('hairRgb' in spec) liveMod.paintHair(root, spec.hairRgb || null);
+      t3.viewer.render();
+    } catch (e) {
+      try { console.warn('Live 3D look:', e); } catch {}
+    }
+  }
+  return {ctx, update, unmount, paintLive};
 }
 
 // the QA hook (CONTRACT.md, index.js): read-only numbers for tests/ui/wardrobe3d (whose probe sets window.__wdxQA before

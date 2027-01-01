@@ -8490,6 +8490,7 @@
         if (el && window.VCWardrobe) el.innerHTML = window.VCWardrobe.render(f, S.wd.who, nw3VcApi(f));
       },
       commitDraft: () => { renderPending(); renderCounts(); },
+      paintLive: spec => NW3.inst?.paintLive?.(spec),
     };
   }
   function nw3Host() {
