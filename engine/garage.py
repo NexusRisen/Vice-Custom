@@ -4273,13 +4273,19 @@ def _choice(choice):
     props = choice.get('properties')
     adds = [] if adds is None else adds
     props = {} if props is None else props
-    if not isinstance(adds, list) or not isinstance(props, dict) or set(props) - {'give', 'ledger'}:
+    if not isinstance(adds, list) or not isinstance(props, dict) or set(props) - {'give', 'giveStory', 'ledger'}:
         raise fl.FeatureError('bad_request')
     give = props.get('give')
     give = [] if give is None else give
+    give_story = props.get('giveStory')
+    give_story = [] if give_story is None else give_story
     ledger = props.get('ledger', True)
-    if not isinstance(give, list) or not isinstance(ledger, bool):
+    if not isinstance(give, list) or not isinstance(give_story, list) or not isinstance(ledger, bool):
         raise fl.FeatureError('bad_request')
+    for x in give_story:
+        pid = _hexid(x, 'bad_request')
+        if pid not in PROPERTIES:
+            raise fl.FeatureError('unknown_property')
     gives = []
     for x in give:
         pid = _hexid(x, 'bad_request')
