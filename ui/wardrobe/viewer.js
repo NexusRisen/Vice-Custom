@@ -631,7 +631,7 @@ export function create(ctx = {}) {
     if (!el || paused) return;
     C = charOf(w);
     if (!C) {
-      if (!host.models3d?.() && host.loadModels3d) { waitModels = w; note(t('Loading the 3D model…')); try { host.loadModels3d(); } catch { /* the page says why */ } }
+      if ((!host.models3d?.() || host.models3d?.()?.loading) && host.loadModels3d) { waitModels = w; note(t('Loading the 3D model…')); try { host.loadModels3d(); } catch { /* the page says why */ } }
       else if (host.models3d?.()?.failed) note(t('Couldn’t get the model. Check your internet connection and try again.'), true);
       return;
     }
@@ -659,12 +659,17 @@ export function create(ctx = {}) {
       const {THREE, S, L} = M;
       const tiers = S.tiersFor(C.base, 'web');
       const hairT = C.hair ? S.tiersFor(C.hair, 'web') : [];
-      const [eb, eh] = await Promise.all([template(tiers[0].src, 'web', {signal, priority: -10, kind: 'base'}),
-        hairT[0] ? template(hairT[0].src, 'web', {signal, priority: -5}).catch(e => { if (isAbort(e)) throw e; return null; }) : null]);
+      const extraParts = Array.isArray(C.baseParts) ? C.baseParts : [];
+      const [eb, eh, ...ep] = await Promise.all([
+        template(tiers[0].src, 'web', {signal, priority: -10, kind: 'base'}),
+        hairT[0] ? template(hairT[0].src, 'web', {signal, priority: -5}).catch(e => { if (isAbort(e)) throw e; return null; }) : null,
+        ...extraParts.map(ps => template(ps, 'web', {signal, priority: -9, kind: 'base'}).catch(e => { if (isAbort(e)) throw e; return null; })),
+      ]);
       if (cj !== charJob || v !== view) throw abortErr();
       clearAll();
       const U = L.pieceUniforms(THREE);
       const obj = instance(eb, U, {base: true});
+      for (const pe of ep) if (pe) obj.add(instance(pe, U, {base: true}));
       v.useBase(obj, {meshLayers: C.layers || {}});
       base = {key: eb.key, tier: 'web', uniforms: U, src: C.base};
       if (eh) putBaseHair([{slot: 'base-hair', entry: eh, tier: 'web'}], {fade: false});

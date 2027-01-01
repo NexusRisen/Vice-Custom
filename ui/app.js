@@ -8448,6 +8448,40 @@
     if (place === 'charlooks' || place === 'modelswap') nsOpen(who, place === 'modelswap');
     else if (place === 'experimental') findGo({tab: 'wardrobe', find: 'Experimental options'});
   }
+  let NW3_M3D = null;
+  function nw3Models3d() {
+    const M = S.models3d;
+    if (!M) return null;
+    if (M.manifest?.chars?.lucia || M.manifest?.chars?.jason) return M;
+    if (!M.six?.on) return M;
+    if (NW3_M3D && NW3_M3D._src === M) return NW3_M3D;
+    const chars = {}, items = {lucia: {}, jason: {}};
+    for (const w of ['lucia', 'jason']) {
+      const ch = w3dChar(w);
+      if (!ch || !Array.isArray(ch.base?.web) || !ch.base.web.length) continue;
+      const parts = [...ch.base.web];
+      if (ch.beard?.web) parts.push(ch.beard.web);
+      chars[w] = {
+        base: {web: parts[0]},
+        baseParts: parts.slice(1),
+        hair: ch.hair || null,
+        hairColor: ch.hairColor || null,
+        layers: {}, poses: {}, six: true,
+      };
+    }
+    const sg = M.six.garments || {};
+    for (const id of Object.keys(sg)) {
+      const sx = sg[id], fn = String(sx?.[0] || '').toLowerCase();
+      const isF = /_fr\d_|_f_/.test(fn), isM = /_mr\d_|_m_/.test(fn);
+      const targets = isF && !isM ? ['lucia'] : isM && !isF ? ['jason'] : ['lucia', 'jason'];
+      for (const w of targets) {
+        const it = w3dItem(w, id);
+        if (it) items[w][id] = it;
+      }
+    }
+    NW3_M3D = {...M, _src: M, manifest: {web3d: true, chars, items, looks: {lucia: {}, jason: {}}, backdrops: {}}};
+    return NW3_M3D;
+  }
   function nw3Host() {
     const file = () => slotOf(S.slot)?.file || '';
     return {
@@ -8458,7 +8492,7 @@
         try { if (window.SGPlatformChoice?.getPlatform?.() === 'xbox') return 'xbox'; } catch {}
         return S.state?.platform?.source || 'ps5';
       },
-      models3d: () => S.models3d || null, loadModels3d: () => m3dLoad(), viewerModule: () => m3dModule(),
+      models3d: () => nw3Models3d(), loadModels3d: () => m3dLoad(), viewerModule: () => m3dModule(),
       quality: () => m3dQuality(), setQuality: q => m3dPick(q), guard: kind => m3dGuard(kind),
       toast: (msg, kind) => toast(msg, kind), lost: q => m3dLost(q).again,
       outfitEditor: async (force = false) => { const f = file(); if (!f) return null; await oeLoad(f, force); return OE.data[f] || null; },
