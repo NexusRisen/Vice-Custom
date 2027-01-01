@@ -6305,3 +6305,90 @@ button.gg3-sw.gg3-hit, li.gg3-sw.gg3-hit .gg3-chip { outline: 2px dotted var(--s
   .wr-row { grid-template-columns: 4rem minmax(0, 1fr); } .wr-row .btn { grid-column: 1 / -1; } .wr-th { width: 4rem; }
 }
 @media (prefers-reduced-motion: reduce) { .wr-card { transition: none; } .wr-card:hover { transform: none; } }
+
+/* PR #1037: newest manual save highlight */
+.newest.is-top, .dl-tag.newest.is-top, :is(.save, .enc-save).is-top .newest { border-color: var(--sg-green, #3ddc97); background: rgb(61 220 151 / .14); color: #3ddc97; font-weight: 700; }
+.save.is-top, .enc-save.is-top { border-color: #3ddc97; box-shadow: 0 0 0 1px #3ddc97; }
+
+/* PR #1025: Copy details beside Show details */
+.log-box { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .6rem; margin-top: .6rem; }
+.log-box > details.log { margin-top: 0; min-width: 0; }
+.log-box > details.log[open] { flex: 1 0 100%; }
+.log-box > .log-copy { flex: none; min-height: 2rem; }
+
+/* PR #1028: Show all & Back to top */
+.sg-show-all { margin-inline-start: .5rem; }
+.sg-to-top { position: fixed; inset-inline-start: var(--sg-space-4); bottom: calc(var(--bar-h, 0px) + var(--sg-space-4)); z-index: var(--sg-z-bar);
+  display: grid; place-items: center; width: 3rem; height: 3rem; padding: 0; border-radius: 50%; cursor: pointer;
+  border: 1px solid var(--sg-line-2); background: var(--sg-sun-gold); color: #14102b; box-shadow: 0 6px 18px rgb(0 0 0 / .45);
+  opacity: 0; visibility: hidden; transform: translateY(1rem) scale(.8);
+  transition: opacity .25s, transform .25s, visibility .25s; }
+.sg-to-top.is-shown { opacity: 1; visibility: visible; transform: none; }
+.sg-to-top:hover { transform: translateY(-.2rem); }
+.sg-to-top svg { width: 1.4rem; height: 1.4rem; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+@media (prefers-reduced-motion: reduce) { .sg-to-top { transition: none; } }
+@media (max-width: 600px) { .sg-to-top { width: 2.5rem; height: 2.5rem; inset-inline-start: .5rem; } }
+
+/* PR #996: Criminal profile cards */
+.prof-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .55rem; flex: 1 1 100%; }
+.prof { --pc: #aaa; position: relative; display: grid; justify-items: center; align-content: start; gap: .15rem; padding: .7rem .4rem .6rem; text-align: center; border-radius: var(--sg-radius-md); cursor: pointer;
+  color: var(--sg-text-1); border: 2px solid color-mix(in srgb, var(--pc) 40%, transparent); background: color-mix(in srgb, var(--pc) 13%, var(--sg-surface-1)); }
+.prof-professional { --pc: #f6c945; } .prof-hardened { --pc: #f28b36; } .prof-violent { --pc: #a566ff; } .prof-psycho { --pc: #c3c0d4; } .prof-psycho_breaking { --pc: #8f8ba6; } .prof-irredeemable { --pc: #66637a; }
+.prof.is-on { border-color: var(--pc); box-shadow: 0 0 0 2px color-mix(in srgb, var(--pc) 45%, transparent); background: color-mix(in srgb, var(--pc) 28%, var(--sg-surface-1)); }
+.prof-face { width: 3.4rem; height: 3.4rem; overflow: visible; }
+.pf-skin { fill: var(--pc); } .pf-ink { fill: #17142a; } .pf-line { fill: none; stroke: #17142a; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; } .pf-crack { fill: none; stroke: #17142a; stroke-width: 2; stroke-linejoin: round; }
+.prof-n { font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.prof-v { font-variant-numeric: tabular-nums; font-weight: 700; }
+.prof-d { font-size: var(--sg-text-small); color: var(--sg-text-2); line-height: 1.3; }
+.prof-now { font-size: var(--sg-text-small); font-weight: 700; }
+.prof-now:empty { display: none; }
+.prof-scale { position: relative; flex: 1 1 100%; height: 2.6rem; margin: .3rem .5rem 0; }
+.prof-bar { position: absolute; inset: auto 0 0; height: .6rem; border-radius: 1rem; background: linear-gradient(90deg, #66637a, #c3c0d4 12%, #a566ff 40%, #f28b36 70%, #f6c945 96%); }
+.prof-pin { position: absolute; bottom: -.2rem; width: 3px; height: 1rem; background: #fff; border-radius: 2px; transform: translateX(-50%); }
+.prof-pin b { position: absolute; bottom: 1.1rem; left: 50%; transform: translateX(-50%); font-size: var(--sg-text-small); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.prof-ends { display: flex; gap: .35rem; flex: 1 1 100%; margin: 0; font-size: var(--sg-text-small); color: var(--sg-text-2); }
+.prof-gap { flex: 1; }
+.prof:focus-visible { outline: 2px solid var(--sg-focus); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { .prof:hover { filter: brightness(1.15); } }
+@media (max-width: 40rem) { .prof-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* PR #989: Give each car its own plate */
+.ga-bulk-d { margin: .75rem 0; padding: .6rem .85rem; border-radius: var(--sg-radius-md); border: 1px solid var(--sg-line-1); background: var(--sg-surface-1); }
+.ga-bulk-d > summary { display: flex; align-items: center; gap: .5rem; cursor: pointer; font-weight: 700; }
+.ga-bulk-d > summary .icon { width: 1rem; height: 1rem; }
+.ga-bulk-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .5rem; }
+.pt { display: grid; gap: var(--sg-space-4); margin-top: .75rem; scroll-margin-top: calc(var(--top-room, 7.5rem) + 1rem); }
+.pt-step { min-width: 0; margin: 0; padding: 0; border: 0; }
+.pt-step legend { padding: 0; margin-bottom: .6rem; font-weight: 700; }
+.pt-chips { display: flex; flex-wrap: wrap; gap: .5rem; }
+.pt-chips [aria-pressed="true"] { border-color: #4dd0e1; background: rgb(77 208 225 / .18); }
+.pt-ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: .8rem; }
+.pt-way { display: grid; align-content: start; justify-items: start; gap: .6rem; padding: 1rem; border-radius: var(--sg-radius-md); background: var(--sg-surface-1); border: 1px solid var(--sg-line-1); }
+.pt-way h4, .pt-way p { margin: 0; }
+.pt-seq { display: flex; flex-wrap: wrap; gap: .7rem; }
+.pt-seq label { display: grid; gap: .25rem; font-size: var(--sg-text-small); }
+.pt-seq input { width: 8rem; text-transform: uppercase; }
+.pt input[type="text"] { min-height: var(--sg-control-h-sm); padding: .4rem .7rem; border: 1px solid var(--sg-line-2); border-radius: var(--sg-radius-md); background: var(--sg-night-950); color: var(--sg-text-1); font: inherit; font-weight: 700; letter-spacing: .06em; }
+.pt input[type="text"]:focus-visible { outline: 2px solid var(--sg-focus); outline-offset: 1px; }
+.pt input[aria-invalid="true"] { border-color: #ff6b6b; }
+.pt-ex { font-size: 1.1rem; color: var(--sg-text-1); }
+.pt-warn { color: #ffd166; }
+.pt-list { list-style: none; margin: .6rem 0 0; padding: 0; }
+.pt-row { display: grid; grid-template-columns: minmax(9rem, 1.4fr) 8rem 12rem 8rem minmax(7rem, 1fr); align-items: center; gap: .4rem .9rem; padding: .5rem .3rem; border-bottom: 1px solid var(--sg-line-1); }
+.pt-row.is-off { opacity: .6; }
+.pt-car { display: flex; align-items: center; gap: .6rem; min-width: 0; overflow-wrap: anywhere; }
+.pt-new { display: flex; align-items: center; gap: .3rem; }
+.pt-new input { width: 100%; min-width: 0; text-transform: uppercase; }
+.pt-pic { justify-self: start; width: fit-content; }
+.pt-st { font-size: var(--sg-text-small); font-weight: 700; }
+.pt-row.is-ok .pt-st { color: #3ddc97; } .pt-row:is(.is-bad, .is-same) .pt-st { color: #ff8b8b; }
+@media (max-width: 60rem) { .pt-row { grid-template-columns: minmax(0, 1fr) auto; } .pt-new { grid-column: 1 / -1; } .pt-pic:empty, .pt-st:empty { display: none; } }
+
+/* PR #980: Car Trunks loot value & buyer payout table */
+.gtr-worth { margin-top: 1rem; }
+.gtr-worth summary { cursor: pointer; font-weight: 600; }
+.gtr-tables { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 1rem 2rem; align-items: start; margin-top: .6rem; }
+.gtr-tables table { width: 100%; border-collapse: collapse; font-size: var(--sg-text-small); font-variant-numeric: tabular-nums; }
+.gtr-tables th, .gtr-tables td { padding: .32rem .5rem .32rem 0; text-align: start; border-bottom: 1px solid var(--sg-line-2); font-weight: 400; }
+.gtr-tables thead th { color: var(--sg-text-3); font-size: var(--sg-text-label); }
+.gtr-tables tbody th { color: var(--sg-text-1); font-weight: 600; }

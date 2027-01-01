@@ -968,25 +968,33 @@ TRUNK_BAGS = (
     {'id': '970d49ae', 'label': 'Jewelry Stash Bag (A)', 'kind': 'jewelry'},
     {'id': '0f8b3aa4', 'label': 'Jewelry Stash Bag (B)', 'kind': 'jewelry'},
 )
-# Verified in-game fence values: Marked Bills T5 $180/unit ($17,820 for x99), Cocaine $1,200/brick ($118,800 for x99
-# at Tyrone). Marked Bills T1-T4 and the 5 newly cataloged game-save commodities have None until confirmed at a fence.
+# Verified in-game fence values and reported ranges (PR #980 LOOT VALUES):
+# unitValue is the conservative payout at the best buyer (Tyrone for narcotics, Yasmani for jewelry & marked bills);
+# unitHigh is the highest reported payout; sure=True marks exact confirmed payouts without a range star.
 TRUNK_COMMODITIES = (
-    {'id': 'e60d02f5', 'label': 'Cocaine', 'unitValue': 1200, 'bag': '8c703474'},
-    {'id': 'c4068de5', 'label': 'Half Brick Cocaine', 'unitValue': None, 'bag': '970d49ae'},
-    {'id': '446b2ffd', 'label': 'Crystal (Meth)', 'unitValue': 830, 'bag': '8c703474'},
-    {'id': 'faef2a6a', 'label': 'Marked Bills T5', 'unitValue': 180, 'bag': '0f8b3aa4'},
-    {'id': '4d394efd', 'label': 'Marked Bills T4', 'unitValue': None, 'bag': '0f8b3aa4'},
-    {'id': '0e75d177', 'label': 'Marked Bills T3', 'unitValue': None, 'bag': '0f8b3aa4'},
-    {'id': '20b875fc', 'label': 'Marked Bills T2', 'unitValue': None, 'bag': '970d49ae'},
-    {'id': '38aa25df', 'label': 'Marked Bills T1', 'unitValue': None, 'bag': '8c703474'},
+    {'id': 'e60d02f5', 'label': 'Cocaine', 'unitValue': 1200, 'unitHigh': 1600, 'bag': '8c703474'},
+    {'id': 'c4068de5', 'label': 'Half Brick Cocaine', 'unitValue': 600, 'unitHigh': 800, 'bag': '970d49ae'},
+    {'id': '446b2ffd', 'label': 'Crystal (Meth)', 'unitValue': 830, 'unitHigh': 1100, 'bag': '8c703474'},
+    {'id': 'faef2a6a', 'label': 'Marked Bills T5', 'unitValue': 180, 'sure': True, 'bag': '0f8b3aa4'},
+    {'id': '4d394efd', 'label': 'Marked Bills T4', 'unitValue': 360, 'sure': True, 'bag': '0f8b3aa4'},
+    {'id': '0e75d177', 'label': 'Marked Bills T3', 'unitValue': 900, 'sure': True, 'bag': '0f8b3aa4'},
+    {'id': '20b875fc', 'label': 'Marked Bills T2', 'unitValue': 3600, 'sure': True, 'bag': '970d49ae'},
+    {'id': '38aa25df', 'label': 'Marked Bills T1', 'unitValue': 1800, 'sure': True, 'bag': '8c703474'},
     {'id': 'f0c21b48', 'label': 'Jewelry High', 'unitValue': 210, 'bag': '970d49ae'},
     {'id': '961ede90', 'label': 'Jewelry Low', 'unitValue': 90, 'bag': '970d49ae'},
     {'id': 'c7e59bac', 'label': 'Jewelry', 'unitValue': None, 'bag': '8c703474'},
     {'id': '8f07f1c7', 'label': 'Imitation Jewelry', 'unitValue': None, 'bag': '970d49ae'},
-    {'id': 'befb879f', 'label': 'Weed', 'unitValue': 0, 'bag': '8c703474'},
-    {'id': '2344ad8c', 'label': 'Lean (Purple Drank)', 'unitValue': 0, 'bag': '8c703474'},
-    {'id': '1447376b', 'label': 'Acid', 'unitValue': None, 'bag': '970d49ae'},
-    {'id': '849efa14', 'label': 'Shrooms', 'unitValue': None, 'bag': '0f8b3aa4'},
+    {'id': 'befb879f', 'label': 'Weed', 'unitValue': 450, 'unitHigh': 600, 'bag': '8c703474'},
+    {'id': '2344ad8c', 'label': 'Lean (Purple Drank)', 'unitValue': 150, 'unitHigh': 200, 'bag': '8c703474'},
+    {'id': '1447376b', 'label': 'Acid', 'unitValue': 100, 'unitHigh': 560, 'bag': '970d49ae'},
+    {'id': '849efa14', 'label': 'Shrooms', 'unitValue': 80, 'unitHigh': 600, 'bag': '0f8b3aa4'},
+)
+TRUNK_BUYERS = (
+    {'name': 'Tyrone', 'narcotics': 100, 'jewelry': 71, 'bills': 78},
+    {'name': 'Yasmani', 'narcotics': 67, 'jewelry': 100, 'bills': 100},
+    {'name': 'Dunk', 'narcotics': 33, 'jewelry': 29, 'bills': None},
+    {'name': 'Donnie', 'narcotics': 33, 'jewelry': None, 'bills': None},
+    {'name': 'Brian', 'narcotics': 27, 'jewelry': None, 'bills': None},
 )
 TRUNK_QTY_MAX = 99
 _TRUNK_UNIT = {c['id']: c['unitValue'] or 0 for c in TRUNK_COMMODITIES}
@@ -1015,6 +1023,7 @@ TRUNK_CATALOG = {
     'qtyMax': TRUNK_QTY_MAX,
     'bags': list(TRUNK_BAGS),
     'commodities': list(TRUNK_COMMODITIES),
+    'buyers': list(TRUNK_BUYERS),
     'presets': list(TRUNK_PRESETS),
 }
 _TRUNK_ITEMS_CACHE = None

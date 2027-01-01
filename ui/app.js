@@ -803,8 +803,8 @@
         ${why ? `<div class="pb-why"><span class="pb-label">Why this happened</span><p>${why}</p></div>` : ''}</div>
       ${steps.length ? `<div class="pb-fix"><span class="pb-label">How to fix it</span><ol class="pb-steps">${steps.map(li).join('')}</ol></div>` : ''}
       ${acts ? `<div class="pb-acts">${acts}</div>` : ''}
-      ${raw ? `<details class="log pb-details"><summary>${ic('chevron-down')}<span>Show details</span></summary><div class="pb-raw"><pre tabindex="0" data-no-i18n>${esc(raw)}</pre>
-        <button type="button" class="btn small" data-act="pb-copy">${ic('copy')}Copy details</button></div></details>` : ''}
+      ${raw ? `<div class="log-box"><details class="log pb-details"><summary>${ic('chevron-down')}<span>Show details</span></summary><div class="pb-raw"><pre tabindex="0" data-no-i18n>${esc(raw)}</pre></div></details>
+        <button type="button" class="btn small log-copy" data-act="pb-copy">${ic('copy')}Copy details</button></div>` : ''}
     </section>`;
   }
   // a card that just appeared: in view and focused, once (a redraw of the same problem leaves the page where it is).
@@ -1760,6 +1760,76 @@
     const r = b.getBoundingClientRect(), w = row.getBoundingClientRect();
     if (r.left < w.left) row.scrollLeft -= w.left - r.left; else if (r.right > w.right) row.scrollLeft += r.right - w.right;
   }
+  // ---- THE PAGE STAYS WHERE IT IS (PR #1030)
+  // Keeps what was clicked/changed at its viewport height across redraws, and keeps a running transfer's progress board in view.
+  const PLACE_MS = 2500, PLACE = {at: null, hold: 0};
+  const PLACE_OFF = '.more-help, [data-act$="more"], [data-act="go"], [data-act="tab"], [data-act="sub-jump"], [data-act="upload"], [data-act="download"], [data-act="pair"], [role="tab"], [data-view], a[href], dialog *';
+  const placeKey = e => { const d = Object.entries(e.dataset || {}).filter(([k]) => k !== 'html').map(([k, v]) => k + '=' + v).sort().join(';');
+    return [e.tagName, e.id, e.name || '', d || (e.id ? '' : (e.getAttribute('aria-label') || e.textContent || '').trim().replace(/\d+/g, '#').slice(0, 60))].join('|'); };
+  const placeWhere = () => [S.shownView, S.tab, S.ga?.sub].join('|');
+  const placeSticky = e => { for (let x = e; x && x !== main; x = x.parentElement) if (/sticky|fixed/.test(getComputedStyle(x).position)) return true; return false; };
+  function placeMark(e) {
+    if (!e || !main.contains(e) || !e.getClientRects().length || placeSticky(e)) return null;
+    const key = placeKey(e), n = [...main.getElementsByTagName(e.tagName)].filter(x => placeKey(x) === key).indexOf(e);
+    return {e, key, n, tag: e.tagName, y: e.getBoundingClientRect().top, where: placeWhere(), until: performance.now() + PLACE_MS};
+  }
+  function placeMiddle() {
+    for (const f of [.4, .3, .5, .6, .2]) {
+      const e = document.elementFromPoint(innerWidth / 2, innerHeight * f)?.closest('button, summary, label, li, h1, h2, h3, h4, p, tr, section, .panel, .card');
+      const m = e && main.contains(e) ? placeMark(e) : null;
+      if (m) return m;
+    }
+    return null;
+  }
+  function placeKeep(m = PLACE.at) {
+    if (!m) return;
+    if (performance.now() > m.until || m.where !== placeWhere()) { if (PLACE.at === m) PLACE.at = null; return; }
+    if (!m.e.isConnected) m.e = [...main.getElementsByTagName(m.tag)].filter(x => placeKey(x) === m.key)[m.n] || m.e;
+    if (!m.e.isConnected || !m.e.getClientRects().length) return;
+    const d = m.e.getBoundingClientRect().top - m.y;
+    if (Math.abs(d) > innerHeight * .6) { if (PLACE.at === m) PLACE.at = null; return; }
+    if (Math.abs(d) >= 1) window.scrollBy({top: d, behavior: 'instant'});
+  }
+  for (const t of ['click', 'change', 'input']) document.addEventListener(t, e => {
+    if (!e.isTrusted) return;
+    const c = e.target.closest?.('button, summary, input, select, textarea, label');
+    if (!c || c.closest(PLACE_OFF)) { PLACE.at = null; return; }
+    PLACE.at = main.contains(c) ? placeMark(c) : placeMiddle();
+  }, true);
+  const placeFree = () => { PLACE.at = null; BOARD.held = false; };
+  for (const t of ['wheel', 'touchmove']) document.addEventListener(t, placeFree, {capture: true, passive: true});
+  document.addEventListener('keydown', e => { if (['PageUp', 'PageDown', 'Home', 'End'].includes(e.key) || (['ArrowUp', 'ArrowDown', ' '].includes(e.key) && e.target === document.body)) placeFree(); }, true);
+  const intoView = Element.prototype.scrollIntoView;
+  Element.prototype.scrollIntoView = function (...a) { PLACE.at = null; return intoView.apply(this, a); };
+  const focusOn = HTMLElement.prototype.focus;
+  HTMLElement.prototype.focus = function (o) {
+    const m = PLACE.at;
+    if (m && !o && main.contains(this)) {
+      if (this === m.e || placeKey(this) === m.key) { placeKeep(m); return focusOn.call(this, {preventScroll: true}); }
+      PLACE.at = null;
+    }
+    return o ? focusOn.call(this, o) : focusOn.call(this);
+  };
+  new MutationObserver(() => placeKeep()).observe(main, {childList: true, subtree: true});
+  if (typeof ResizeObserver === 'function') new ResizeObserver(() => placeKeep()).observe(main);
+  const BOARD = {id: null, held: false}, BOARD_KINDS = ['pair', 'download', 'upload'];
+  function boardKeep(job) {
+    if (!BOARD_KINDS.includes(job?.kind)) return;
+    const id = job.kind + '|' + job.id;
+    if (job.status !== 'running') {
+      if (BOARD.id === id && BOARD.held && job.status === 'done') window.scrollTo({top: 0, behavior: 'instant'});
+      if (BOARD.id === id) Object.assign(BOARD, {id: null, held: false});
+      return;
+    }
+    const box = [...main.querySelectorAll('[data-job] .job')].find(x => x.getClientRects().length);
+    if (!box) return;
+    if (BOARD.id !== id) Object.assign(BOARD, {id, held: true});
+    if (!BOARD.held) return;
+    PLACE.at = null;
+    const mast = document.querySelector('.mast'), under = mast && getComputedStyle(mast).position === 'sticky' ? mast.getBoundingClientRect().bottom : 0;
+    const d = box.getBoundingClientRect().top - under - 12;
+    if (Math.abs(d) >= 2) window.scrollBy({top: d, behavior: 'instant'});
+  }
   function renderMain() {
     const st = S.state;
     const view = viewFor(st);
@@ -1797,6 +1867,10 @@
     const had = main.contains(document.activeElement) && document.activeElement !== main ? focusKey(document.activeElement) : null;
     S.mainKey = key; S.shownView = view; S.shownTab = view === 'edit' ? S.tab : null;
     const jobs = newView ? null : keepJobs();
+    const place = newView || tabChanged ? null : PLACE.at || placeMiddle();
+    if (!newView && !tabChanged) {
+      main.style.minHeight = main.offsetHeight + 'px'; clearTimeout(PLACE.hold); PLACE.hold = setTimeout(() => { main.style.minHeight = ''; }, 1500);
+    } else { clearTimeout(PLACE.hold); main.style.minHeight = ''; }
     const scroll = window.scrollY, inner = keepScrolls(), editor = view === 'edit' ? keepEditor(newView || tabChanged) : null;
     const studio = view === 'edit' ? keepStudio(newView || tabChanged) : null;
     main.innerHTML = (xboxUI() && view === 'edit' ? window.SGXboxFlow.editorNav() : '') + ({connect: viewConnect, signin: viewSignin, pair: viewPair, download: viewDownload, edit: viewEdit, send: viewSend, credits: viewCredits, help: viewHelp, usage: viewUsage})[view]();
@@ -1835,7 +1909,10 @@
       }
     } else if (newView && !S.scrollTo) {
       window.scrollTo(0, 0);
+    } else if (!newView && window.scrollY !== scroll) {
+      window.scrollTo(0, scroll);
     }
+    placeKeep(place);
     if (!newView && !tabChanged) inner();        // the panels that scroll on their own (the Wardrobe's clothes picker) stay where they were
     if (keptStudio) studio.restoreScroll();
     if (!kept) pickerBack();
@@ -2044,9 +2121,10 @@
         delKind: 'recovery', delLabel: `${T('Recovered copy')}, ${dateOf('@' + r.created)}`,
         sub: `<span class="dl-sub">Download date: ${when(r.date)}</span>`, data: ` data-latest="${r.date === latestDate}" data-sent="${sent.has(r.date)}"`});
     };
-    const edited = f => card({act: 'saved-edit', id: f.id, icon: 'pc', title: slotLabel(f.name), date: '@' + f.modified,
+    const firstManual = files.length > 1 ? files.findIndex(f => !/^(memory\.dat|sdimg_sce_sdmemory|SARC0015)$/i.test(String(f.name || '').split(/[\\/]/).pop())) : -1;
+    const edited = (f, i) => card({act: 'saved-edit', id: f.id, icon: 'pc', title: slotLabel(f.name), date: '@' + f.modified,
       delKind: 'edited', delLabel: `${T(slotLabel(f.name))}, ${dateOf('@' + f.modified)}`,
-      tags: otherPlatform(f.platform) ? [platTag(f.platform)] : []});
+      tags: [i === firstManual ? `<span class="dl-tag newest is-top">${esc(T('Newest manual save'))}</span>` : !i && files.length > 1 && '<span class="dl-tag newest">Newest</span>', otherPlatform(f.platform) && platTag(f.platform)].filter(Boolean)});
     const more = (key, summary, list, open) => `<details class="dl-more" data-keep="${key}" ${S.keep[key] ?? open ? 'open' : ''}><summary>${summary}${n(list.length)}</summary>
         <ul class="dl-list">${list.join('')}</ul></details>`;
     const recs = history.recoveries || [];
@@ -3000,6 +3078,11 @@
     try { return new Intl.DateTimeFormat(dateLang(), {dateStyle: 'medium', timeStyle: 'short'}).format(d); }
     catch { return ymdhm(d); }
   }
+  // the newest MANUAL save of a list ({savedAt, auto}), so Autosave doesn't hide which manual save is latest (PR #1037)
+  const topManual = list => { const t = list.length > 1 ? list.filter(x => !x.auto && savedOf(x.savedAt)).map(x => x.savedAt) : []; return t.length ? t.reduce((a, b) => (b > a ? b : a)) : null; };
+  const topIs = (at, auto, top) => !!top && !auto && at === top;
+  const topTag = (at, auto, top, newest = null) => topIs(at, auto, top) && at !== newest ? `<span class="newest is-top">${esc(T('Newest manual save'))}</span>` : '';
+  const topCls = (at, auto, top) => topIs(at, auto, top) ? ' is-top' : '';
   // the newest savedAt of a list of saves, when two or more of them have one: the save with it is tagged Newest
   const newestOf = list => { const t = list.map(x => x?.savedAt).filter(v => savedOf(v)); return t.length > 1 ? t.reduce((a, b) => (b > a ? b : a)) : null; };
   // "Saved 30 Nov 2026, 14:32" under a save's mission title, and Newest on the newest save of the list (newest: that
@@ -12703,6 +12786,30 @@
     if (list) list.scrollTop = top;
     $(`[data-ga-trb="${k}"]${k === 'pick' ? `[data-guid="${el.dataset.guid}"]` : k === 'item' ? `[data-i="${i}"]` : el.type === 'radio' ? `[value="${el.value}"]` : ''}`)?.focus({preventScroll: true});
   }
+  // PR #980: what trunk loot is worth, with range where reports vary and buyer payout table
+  function gaLootWorth(byId, contents) {
+    const w = {lo: 0, hi: 0, star: false, unknown: false};
+    for (const c of contents || []) {
+      const cm = byId.get(c.item), n = c.qty || 0;
+      if (!cm?.unitValue) { if (n) w.unknown = true; continue; }
+      w.lo += cm.unitValue * n; w.hi += (cm.unitHigh || cm.unitValue) * n;
+      if (!cm.sure) w.star = true;
+    }
+    return w;
+  }
+  const gaWorthText = w => !w.lo ? '' : (w.hi > w.lo ? T('{0} to {1}').replace('{0}', '$' + nf.format(w.lo)).replace('{1}', '$' + nf.format(w.hi)) : '$' + nf.format(w.lo)) + (w.star ? '\u00a0*' : '');
+  const gaTrunkWorth = (G, slots) => gaLootWorth(new Map((G.trunkCatalog?.commodities || []).map(c => [c.id, c])), (slots || []).flatMap(sl => sl.contents || []));
+  function gaLootTables(cat) {
+    const one = (c, n) => gaWorthText(gaLootWorth(new Map([[c.id, c]]), [{item: c.id, qty: n}])) || T('Not known yet');
+    const pct = p => p == null ? T('Not known yet') : p === 100 ? '100%' : `~${p}%`;
+    return `<details class="gtr-worth" data-keep="lootWorth" ${S.keep.lootWorth ? 'open' : ''}><summary>What the loot is worth</summary>
+      <p class="note">${esc(T('* From players and guides, who don’t all agree, so the amount can vary. Without a star, players were paid exactly that.'))} ${esc(T('Marked Bills T1 to T4 were seen on a PS5 in chapter 4. Another chapter may pay differently.'))}</p>
+      <div class="gtr-tables"><table><thead><tr><th>Loot</th><th>One</th><th>A bag of 99</th></tr></thead><tbody>${(cat.commodities || []).map(c => `
+        <tr><th scope="row">${esc(c.label)}</th><td>${esc(one(c, 1))}</td><td>${esc(one(c, 99))}</td></tr>`).join('')}</tbody></table>
+      ${(cat.buyers || []).length ? `<div><p class="note">${esc(T('The best buyer pays these amounts: Tyrone for narcotics, Yasmani for jewelry and marked bills. The others pay a part of them.'))}</p>
+        <table><thead><tr><th>Buyer</th><th>Narcotics</th><th>Jewelry</th><th>Marked bills</th></tr></thead><tbody>${cat.buyers.map(b => `
+        <tr><th scope="row" data-no-i18n>${esc(b.name)}</th><td>${esc(pct(b.narcotics))}</td><td>${esc(pct(b.jewelry))}</td><td>${esc(pct(b.bills))}</td></tr>`).join('')}</tbody></table></div>` : ''}</div></details>`;
+  }
   function gaTrunks(s) {
     if (!S.models3d) m3dLoad();
     const G = S.garage[s.file], X = gaIndex(G), cat = G.trunkCatalog || {sizes: [0, 2, 4, 6, 10], bags: [], commodities: [], presets: [], items: []};
@@ -12734,7 +12841,7 @@
     const picOf = v => gaPicImg(X.byId.get(v.model), v);
     const whereLbl = w => w === 'garage' ? 'Garage' : w === 'storage' ? 'Storage' : w === 'exclusive' ? 'Exclusive' : w === 'impound' ? 'Impound' : (w || 'Vehicle');
     const railItems = vehs.length ? vehs.map(v => {
-      const st = gaTrunkState(s.file, v), val = gaTrunkVal(G, st.slots), on = v.guid === sel.guid;
+      const st = gaTrunkState(s.file, v), worth = gaWorthText(gaTrunkWorth(G, st.slots)), on = v.guid === sel.guid;
       const pct = st.size > 0 ? Math.min(100, Math.round(100 * st.slots.length / st.size)) : 0;
       const noNat = !v.nativeTrunk && !(v.trunk?.size > 0);
       return `<button type="button" class="gtr-veh${on ? ' is-on' : ''}${st.dirty ? ' is-dirty' : ''}" data-act="ga-tr-sel" data-guid="${esc(v.guid)}">
@@ -12745,14 +12852,14 @@
             <span>${esc(whereLbl(v.where))}</span>
             <span class="gtr-sep">·</span>
             <span>${st.size ? `${st.slots.length}/${st.size} slots` : noNat ? 'No trunk class' : 'No trunk'}</span>
-            ${val ? `<span class="gtr-cash">$${nf.format(val)}</span>` : ''}
+            ${worth ? `<span class="gtr-cash">${esc(worth)}</span>` : ''}
           </span>
           ${st.size ? `<span class="gtr-mini-bar" aria-hidden="true"><span style="width:${pct}%"></span></span>` : ''}
         </span>
       </button>`;
     }).join('') : '<p class="note gtr-rail-empty">No vehicles match your search.</p>';
 
-    const st = gaTrunkState(s.file, sel), val = gaTrunkVal(G, st.slots), qtyMax = cat.qtyMax || 99;
+    const st = gaTrunkState(s.file, sel), worth = gaTrunkWorth(G, st.slots), qtyMax = cat.qtyMax || 99;
     const nativeSz = sel.nativeTrunk || 0;
     const isExclusive = sel.where === 'exclusive' || !!sel.trunk?.equipped;
     const isNoTrunkClass = !nativeSz && !(sel.trunk?.size > 0);
@@ -12766,13 +12873,15 @@
       const isOver = n > 0 && nativeSz > 0 && n > nativeSz;
       return `<button type="button" class="gtr-sz${st.size === n ? ' is-on' : ''}${isNative ? ' is-native' : ''}${isOver ? ' is-over' : ''}" data-act="ga-tr-size" data-guid="${esc(sel.guid)}" data-size="${n}">${esc(sizeNames[n] || String(n))}${isNative ? '<span class="gtr-sz-tag">Native</span>' : ''}</button>`;
     }).join('');
+    const oneWorth = c => gaWorthText(gaLootWorth(commById, [{item: c.id, qty: 1}]));
+    const preWorth = pid => gaWorthText(gaLootWorth(commById, (cat.presets || []).find(x => x.id === pid)?.contents));
     const quickPresets = [
-      ['cocaine_99', 'Cocaine x99', '$118.8k', 'narc'],
-      ['meth_99', 'Crystal x99', '$82.2k', 'narc'],
-      ['jewelry_99', 'Jewelry x99', '$20.8k', 'jewel'],
-      ['marked_t5_99', 'Marked Bills T5 x99', '$17.8k', 'cash'],
-      ['weed_99', 'Weed x99', 'Stash', 'narc'],
-      ['lean_99', 'Lean x99', 'Stash', 'narc'],
+      ['cocaine_99', 'Cocaine x99', preWorth('cocaine_99') || '$118.8k', 'narc'],
+      ['meth_99', 'Crystal x99', preWorth('meth_99') || '$82.2k', 'narc'],
+      ['jewelry_99', 'Jewelry x99', preWorth('jewelry_99') || '$20.8k', 'jewel'],
+      ['marked_t5_99', 'Marked Bills T5 x99', preWorth('marked_t5_99') || '$17.8k', 'cash'],
+      ['weed_99', 'Weed x99', preWorth('weed_99') || 'Stash', 'narc'],
+      ['lean_99', 'Lean x99', preWorth('lean_99') || 'Stash', 'narc'],
     ];
 
     const itemGroups = [
@@ -12791,7 +12900,7 @@
     const itemOpts = itemOptsFor('');
     const commOptsFor = key => {
       const want = S.ga.trunkAddc?.[key] || '';
-      return (cat.commodities || []).map(c => `<option value="${esc(c.id)}"${c.id === want ? ' selected' : ''}>${esc(c.label)}${c.unitValue ? ` ($${nf.format(c.unitValue)})` : ''}</option>`).join('');
+      return (cat.commodities || []).map(c => `<option value="${esc(c.id)}"${c.id === want ? ' selected' : ''}>${esc(c.label)}${oneWorth(c) ? ` (${esc(oneWorth(c))})` : ''}</option>`).join('');
     };
     const trunkQtyFor = (key, def) => { const v = S.ga.trunkQty?.[key]; return v === undefined ? def : v; };
 
@@ -12806,11 +12915,11 @@
         const badgeCls = isBag ? (bag.kind === 'narcotics' ? 'is-narc' : 'is-jewel') : itemInfo?.group === 'Weapons' ? 'is-wep' : itemInfo?.group === 'Consumables' ? 'is-cons' : 'is-item';
         const badgeTxt = isBag ? 'Stash Bag' : `${itemInfo?.group || 'Item'} · Exp`;
         const lbl = bag?.label || itemInfo?.label || commById.get(sl.item)?.label || ('Item 0x' + sl.item);
-        const slotVal = (sl.contents || []).reduce((sum, c) => sum + ((commById.get(c.item)?.unitValue || 0) * (c.qty || 0)), 0);
+        const slotWorth = gaWorthText(gaLootWorth(commById, sl.contents));
         const rows = (sl.contents || []).map((c, ci) => {
           const cm = commById.get(c.item);
           const clbl = cm?.label || ('0x' + c.item);
-          const sub = cm?.unitValue ? `$${nf.format(cm.unitValue * (c.qty || 0))}` : `0x${c.item}`;
+          const sub = gaWorthText(gaLootWorth(commById, [c])) || `0x${c.item}`;
           const valInput = cm?.unitValue ? `<label class="gtr-val-wrap" title="Target dollar value ($${cm.unitValue}/unit, max $${nf.format(cm.unitValue * qtyMax)})"><span>$</span><input class="gtr-val" type="number" min="${cm.unitValue}" max="${cm.unitValue * qtyMax}" step="${cm.unitValue}" value="${cm.unitValue * (c.qty || 1)}" data-ga-tr-cval="${esc(sel.guid)}" data-slot="${i}" data-ci="${ci}" data-unit="${cm.unitValue}" aria-label="Target dollar value"></label>` : '';
           return `<div class="gtr-comm">
             <div class="gtr-comm-l"><span class="gtr-comm-name">${esc(clbl)}</span><span class="gtr-comm-sub">${esc(sub)}</span></div>
@@ -12833,7 +12942,7 @@
               <span class="gtr-slot-n">Slot ${i + 1}</span>
               <span class="gtr-badge ${badgeCls}">${esc(badgeTxt)}</span>
               <span class="gtr-slot-name">${esc(lbl)}</span>
-              ${slotVal ? `<span class="gtr-slot-val">$${nf.format(slotVal)}</span>` : ''}
+              ${slotWorth ? `<span class="gtr-slot-val">${esc(slotWorth)}</span>` : ''}
             </div>
             <button type="button" class="btn small quiet" data-act="ga-tr-rmslot" data-guid="${esc(sel.guid)}" data-slot="${i}">${ic('trash')}Empty</button>
           </div>
@@ -12912,7 +13021,7 @@
                   ${sel.plate ? `<span class="gtr-pill" data-no-i18n>${esc(sel.plate)}</span>` : ''}
                   <span class="gtr-pill">${esc(nativePill)}</span>
                   <span class="gtr-pill is-slots">${st.size ? `${st.slots.length} / ${st.size} slots` : 'No trunk'}</span>
-                  ${val ? `<span class="gtr-pill is-cash">$${nf.format(val)} cargo</span>` : ''}
+                  ${gaWorthText(worth) ? `<span class="gtr-pill is-cash">${esc(gaWorthText(worth))} cargo</span>` : ''}
                 </div>
               </div>
             </div>
@@ -12943,7 +13052,8 @@
           </div>
           <p class="note gtr-fence-note">Stash bags (qty 1 per slot) with commodities are console-tested. Fence payouts depend on contact rate (High 100%, Medium ~67%, Low ~33%; Tyrone pays 100% on Narcotics). Non-bag items require Experimental.</p>
         </div>
-        <div class="gtr-grid">${slotCards.join('')}</div>`
+        ${worth.unknown ? `<p class="note gtr-unknown">${esc(T('Some of the loot here has no known value, so it isn’t counted.'))}</p>` : ''}
+        <div class="gtr-grid">${slotCards.join('')}</div>${gaLootTables(cat)}`
           : `<div class="gtr-empty-box"><p class="gtr-empty-h"><strong>No trunk storage on this vehicle yet.</strong></p>${nativeSz ? `<p class="note">This car's native GTA VI trunk is <b>${nativeSz} slots</b>. Restore it below or pick a size above to start packing stash bags.</p><p style="margin:.75rem 0 0"><button type="button" class="btn small primary" data-act="ga-tr-size" data-guid="${esc(sel.guid)}" data-size="${nativeSz}">${ic('plus')}Restore native trunk (${nativeSz} slots)</button></p>` : `<p class="note">This vehicle class has no native trunk storage in GTA VI. Adding trunk storage requires Experimental options and is untested on this model.</p>`}</div>`}
       </section>
     </div>`;
@@ -13895,7 +14005,7 @@
         </div>
       </div>
     </details>`;
-    return `<div class="group ga-own">${hero}${fleetDeck}
+    return `<div class="group ga-own">${hero}${fleetDeck}${gaPlateBox(s)}
       <div class="section-head vh"><h3>Your garages</h3>${riskTag('tested')}
         <p id="ga-plate-help">Select Change this car to change a parked car’s plate or add Turbo, Transmission and Nitrous, tested on a PS5. A plate takes up to 3 letters or numbers on each side of the state emblem. New body parts and liveries are in the Mod shop.</p></div>
       <div class="ga-mine-bar">
@@ -14157,6 +14267,161 @@
     }
     return `<label class="ga-sel"><span>Spot</span><select id="ga-spot-${a.uid}" data-ga-spot="${esc(key)}">${opts.join('')}</select></label>`;
   }
+  // ---- PR #989: Give each car its own plate (in sequence, at random, or by hand)
+  const PT_LEN = 2 * GA_HALF, PT_L = 'BCDFGHJKLMNPRSTVWXYZ', PT_D = '0123456789';
+  const PT_STYLES = {abc123: 'LLLDDD', game: 'LLDDDL', mixed: 'AAAAAA'};
+  const PT = file => { const x = S.ga.pt; return x?.file === file ? x : (S.ga.pt = {file, scope: '', off: {}, vals: {}, pre: '', start: '1', style: 'abc123', undo: null, done: 0, msg: ''}); };
+  const ptKey = p => String(p || '').toUpperCase().replace(/ /g, '');
+  const ptCars = file => {
+    const G = S.garage[file], X = gaIndex(G), g = gaDraft(file), out = [];
+    for (const v of G?.vehicles || []) {
+      if (g.remove[v.spotId] || g.remove[gaLooseId(v)] || g.replace[v.spotId]) continue;
+      if (v.key) out.push({key: v.key, v, name: v.variant?.name || X.byId.get(v.model)?.label || v.label || v.model});
+    }
+    for (const [ak, a] of Object.entries(g.add || {})) {
+      if (a.shared || a.edition) continue;
+      const m = X.byId.get(a.model);
+      out.push({key: 'add:' + ak, ak, a, name: m?.label || a.label || a.model});
+    }
+    return out;
+  };
+  const ptNow = (g, c) => c.a ? c.a.plate || GA_DONOR : g.plates[c.key]?.to ?? (c.v.plateState === 'placeholder' ? '' : c.v.plate || '');
+  const ptCan = c => !!c.a || !!(c.v?.plateEdit && c.v?.key);
+  function ptRepeats(file) {
+    const g = gaDraft(file), by = new Map();
+    for (const c of ptCars(file)) { const k = ptKey(ptNow(g, c)); if (k) by.set(k, [...(by.get(k) || []), c]); }
+    return [...by.values()].filter(l => l.length > 1).flatMap(l => { const keep = l.find(c => !ptCan(c)) || l[0]; return l.filter(c => c !== keep && ptCan(c)); });
+  }
+  const ptEmpty = file => { const g = gaDraft(file); return ptCars(file).filter(c => ptCan(c) && !ptNow(g, c)); };
+  function ptScope(file, scope) {
+    if (scope === 'all') return ptCars(file).filter(ptCan);
+    const want = new Set([...(scope !== 'empty' ? ptRepeats(file) : []), ...(scope !== 'rep' ? ptEmpty(file) : [])].map(c => c.key));
+    return ptCars(file).filter(c => want.has(c.key));
+  }
+  function ptRandom(used, style = 'abc123', rnd = Math.random) {
+    const pick = s => s[Math.floor(rnd() * s.length)], one = {L: PT_L, D: PT_D, A: PT_L + PT_D};
+    for (let i = 0; i < 5000; i++) {
+      const p = [...PT_STYLES[style]].map(k => pick(one[k])).join('');
+      if (!used.has(p) && /[A-Z]/.test(p) && /\d/.test(p)) { used.add(p); return p; }
+    }
+    return '';
+  }
+  function ptSequence(pre, start, n, used) {
+    const w = PT_LEN - pre.length;
+    if (!/^[A-Z0-9]+$/.test(pre) || w < 1) return {list: [], error: 'text'};
+    if (!/^\d+$/.test(start) || String(Number(start)).length > w) return {list: [], error: 'start'};
+    const list = [];
+    for (let i = Number(start); list.length < n && i < 10 ** w; i++) { const p = pre + String(i).padStart(w, '0'); if (!used.has(p)) { used.add(p); list.push(p); } }
+    return {list, error: list.length < n ? 'few' : ''};
+  }
+  function ptUsed(file, but) { const g = gaDraft(file), no = new Set(but.map(c => c.key)); return new Set(ptCars(file).filter(c => !no.has(c.key)).map(c => ptKey(ptNow(g, c))).filter(Boolean)); }
+  function ptRows(file) {
+    const P = PT(file), g = gaDraft(file), list = ptScope(file, P.scope), on = list.filter(c => !P.off[c.key] && P.vals[c.key]);
+    const seen = new Map(); for (const k of ptUsed(file, on)) seen.set(k, 1);
+    for (const c of on) { const k = ptKey(P.vals[c.key]); seen.set(k, (seen.get(k) || 0) + 1); }
+    return list.map(c => {
+      const val = P.vals[c.key] || '', off = !!P.off[c.key], pl = val ? gaParsePlate(val) : null, err = pl?.error || '';
+      const out = pl && !err ? gaPlateText(pl.l, pl.r) : '', p8 = pl && !err ? gaLay(pl.l, pl.r) : '';
+      return {c, now: ptNow(g, c), val, off, out, p8, st: off || !val ? '' : err ? 'bad' : seen.get(ptKey(val)) > 1 ? 'same' : 'ok', err};
+    });
+  }
+  function ptSet(file, c, to, undo) {
+    const g = gaDraft(file);
+    if (c.a) { undo && (undo.adds[c.ak] = c.a.plate ?? null); c.a.plate = to; return; }
+    if (undo) undo.plates[c.key] = g.plates[c.key] ? {...g.plates[c.key]} : null;
+    if (to === c.v.plate) delete g.plates[c.key]; else g.plates[c.key] = {key: c.key, from: c.v.plate || '', to};
+  }
+  const PT_SCOPES = [['rep', 'Repeated plates'], ['empty', 'Without a plate'], ['both', 'Repeated and without'], ['all', 'All cars']];
+  const PT_SAY = {bad: 'Not a valid plate', same: 'Another car has it', ok: 'Will change'};
+  const PT_ERR = {text: 'Type 1 to 5 letters or numbers for the text.', start: 'That number is too long for this text.', few: 'There aren’t enough numbers left for every car. Use a shorter text or a lower first number.'};
+  function gaPlateTool(s) {
+    const file = s.file, P = PT(file);
+    if (!ptCars(file).some(ptCan)) return '';
+    const n = Object.fromEntries(PT_SCOPES.map(([k]) => [k, ptScope(file, k).length]));
+    if (!P.scope) P.scope = n.rep ? 'rep' : n.empty ? 'empty' : 'all';
+    const rows = ptRows(file), on = rows.filter(x => !x.off), ok = rows.filter(x => x.st === 'ok'), wrong = rows.some(x => ['bad', 'same'].includes(x.st));
+    const seq = P.pre ? ptSequence(P.pre, P.start, on.length || 1, ptUsed(file, on.map(x => x.c))) : null;
+    const row = x => { const id = esc(x.c.key), name = x.c.name;
+      return `<li class="pt-row${x.st ? ` is-${x.st}` : ''}${x.off ? ' is-off' : ''}"><label class="pt-car"><input type="checkbox" data-pt-on="${id}"${x.off ? '' : ' checked'}><span data-no-i18n>${esc(name)}</span></label>
+        <span class="pt-now">${x.now ? `<span class="ga-mini-plate" data-no-i18n dir="ltr">${esc(x.now)}</span>` : '<span class="ga-mini-plate is-none">No plate saved</span>'}</span>
+        <span class="pt-new"><input type="text" class="in" data-pt-val="${id}" value="${esc(x.val)}" maxlength="8" placeholder="${esc(T('New plate'))}" aria-label="${esc(`${T('New plate')}: ${name}`)}" autocomplete="off" spellcheck="false" dir="ltr"${x.off ? ' disabled' : ''}${['bad', 'same'].includes(x.st) ? ' aria-invalid="true"' : ''}>
+          <button type="button" class="btn small quiet" data-pt="one" data-key="${id}" aria-label="${esc(`${T('Random plate')}: ${name}`)}" title="${esc(T('Random plate'))}"${x.off ? ' disabled' : ''}>${ic('refresh')}</button></span>
+        ${x.p8 ? `<span class="ga-plate-pv pt-pic" data-no-i18n dir="ltr">${gaPlatePic(x.p8)}</span>` : '<span class="pt-pic"></span>'}
+        <span class="pt-st" role="status">${x.st === 'bad' ? esc(ERR['save_' + x.err] || T(PT_SAY.bad)) : x.st ? PT_SAY[x.st] : ''}</span></li>`; };
+    return `<section class="group pt" id="pt" aria-labelledby="pt-h"><div class="section-head"><h3 id="pt-h">Give each car its own plate</h3>${riskTag('tested')}
+        <p>Number them in sequence, make them at random, or type them yourself. You can change any of them in the list before you use it.</p></div>
+      <fieldset class="pt-step"><legend><span data-no-i18n>1. </span><span>Which cars</span></legend><div class="pt-chips">${PT_SCOPES.map(([k, l]) => `<button type="button" class="chip-btn" data-pt="scope" data-scope="${k}" aria-pressed="${P.scope === k}"><span>${l}</span> <b data-no-i18n>${nf.format(n[k])}</b></button>`).join('')}</div>
+        ${P.scope === 'rep' && n.rep ? '<p class="note">One car keeps each repeated plate. The others are listed here.</p>' : ''}
+        ${P.scope !== 'rep' && n.empty ? '<p class="note">Filling in an empty plate is optional: the game picks one when the car comes out.</p>' : ''}</fieldset>
+      ${!rows.length ? `<p class="note">No car to change here.</p>` : `<fieldset class="pt-step"><legend><span data-no-i18n>2. </span><span>Fill in the plates</span></legend><div class="pt-ways">
+        <div class="pt-way"><h4>In sequence</h4><div class="pt-seq"><label><span>Text</span><input type="text" class="in" data-pt-pre value="${esc(P.pre)}" maxlength="5" placeholder="VJB" autocomplete="off" spellcheck="false" dir="ltr"></label>
+          <label><span>First number</span><input type="text" inputmode="numeric" class="in" data-pt-start value="${esc(P.start)}" maxlength="5" autocomplete="off" dir="ltr"></label></div>
+          <p class="note">${seq?.list.length ? `<b class="pt-ex" data-no-i18n dir="ltr">${esc(seq.list[0])}${seq.list.length > 1 ? ` → ${esc(seq.list.at(-1))}` : ''}</b> ` : ''}${seq?.error ? `<span class="pt-warn">${PT_ERR[seq.error]}</span>` : seq ? '' : 'For example VJB and 1 make VJB001, VJB002 and so on. FA and 2015 make FA2015, FA2016.'}</p>
+          <button type="button" class="btn small primary" data-pt="seq"${seq?.list.length && on.length ? '' : ' disabled'}>${ic('list')}Fill in sequence</button></div>
+        <div class="pt-way"><h4>At random</h4><label class="ga-sel"><span>Style</span><select data-pt-style>${[['abc123', 'ABC123'], ['game', 'AB123C'], ['mixed', 'A1B2C3']].map(([k, l]) => `<option value="${k}"${P.style === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+          <p class="note">Every plate is different, and none is a plate you already have.</p>
+          <button type="button" class="btn small primary" data-pt="rnd"${on.length ? '' : ' disabled'}>${ic('refresh')}Fill at random</button></div></div></fieldset>
+      <fieldset class="pt-step"><legend><span data-no-i18n>3. </span><span>Check the list, then use it</span></legend>
+        <div class="ga-bulk-bar"><button type="button" class="btn small quiet" data-pt="tick">Select all</button><button type="button" class="btn small quiet" data-pt="untick">Select none</button>${rows.some(x => x.val) ? '<button type="button" class="btn small quiet" data-pt="clear">Empty the list</button>' : ''}</div>
+        ${P.msg ? `<p class="callout warn" role="status">${PT_ERR[P.msg]}</p>` : ''}
+        <ul class="pt-list" role="list">${rows.map(row).join('')}</ul></fieldset>`}
+      <div class="ga-bulk-bar"><button type="button" class="btn primary" data-pt="apply"${ok.length && !wrong ? '' : ' disabled'}>${ic('check')}${esc(!ok.length ? 'Use these plates' : ok.length === 1 ? 'Use this plate on 1 car' : `Use these plates on ${nf.format(ok.length)} cars`)}</button>
+        ${wrong ? '<span class="note pt-warn">Fix the plates marked in the list first.</span>' : ''}
+        ${P.undo ? `<button type="button" class="btn small quiet" data-pt="undo">${ic('restore')}Undo</button>` : ''}
+        ${P.done ? `<span class="ga-flag new" role="status">${esc((P.done === 1 ? T('Changed on 1 car') : T('Changed on {0} cars').replace('{0}', nf.format(P.done))) + '. ' + T('Not saved yet.'))}</span>` : ''}</div></section>`;
+  }
+  const gaPlateBox = s => { const h = gaPlateTool(s); return h && `<details class="ga-bulk-d" data-keep="ptOpen" ${S.keep?.ptOpen ? 'open' : ''}><summary>${ic('tag')}<span>Give each car its own plate</span></summary>${h}</details>`; };
+  function ptRefocus(sel, pos) {
+    gaRender();
+    const n = main.querySelector(sel);
+    if (!n) return;
+    n.focus({preventScroll: true});
+    if (pos != null && n.setSelectionRange) n.setSelectionRange(pos, pos);
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest?.('[data-pt]'), s = slotOf(S.slot);
+    if (!b || b.disabled || !s || !S.garage[s.file]) return;
+    const file = s.file, P = PT(file), k = b.dataset.pt, on = () => ptRows(file).filter(x => !x.off).map(x => x.c);
+    let to = `[data-pt="${k}"]${b.dataset.key ? `[data-key="${CSS.escape(b.dataset.key)}"]` : ''}${b.dataset.scope ? `[data-scope="${b.dataset.scope}"]` : ''}`;
+    if (k !== 'undo' && k !== 'apply') { P.done = 0; P.msg = ''; }
+    if (k === 'open') { S.ga.sub = 'mine'; (S.keep ||= {}).ptOpen = true; P.scope = b.dataset.scope; gaRender(); $('#pt')?.scrollIntoView({block: 'start'}); $(`#pt [data-pt="scope"][data-scope="${b.dataset.scope}"]`)?.focus({preventScroll: true}); return; }
+    if (k === 'scope') P.scope = b.dataset.scope;
+    else if (k === 'tick' || k === 'untick') { for (const c of ptScope(file, P.scope)) if (k === 'tick') delete P.off[c.key]; else P.off[c.key] = true; }
+    else if (k === 'clear') { P.vals = {}; to = '[data-pt="seq"]'; }
+    else if (k === 'seq') { const l = on(), q = ptSequence(P.pre, P.start, l.length, ptUsed(file, l)); l.forEach((c, i) => { P.vals[c.key] = q.list[i] || ''; }); P.msg = q.error; }
+    else if (k === 'rnd') { const l = on(), used = ptUsed(file, l); for (const c of l) P.vals[c.key] = ptRandom(used, P.style); }
+    else if (k === 'one') { const l = on(), c = l.find(x => x.key === b.dataset.key), used = ptUsed(file, l); for (const x of l) if (x !== c && P.vals[x.key]) used.add(ptKey(P.vals[x.key])); if (c) P.vals[c.key] = ptRandom(used, P.style); }
+    else if (k === 'apply') {
+      const rows = ptRows(file), undo = {plates: {}, adds: {}};
+      if (rows.some(x => ['bad', 'same'].includes(x.st))) return;
+      const ok = rows.filter(x => x.st === 'ok');
+      for (const x of ok) { ptSet(file, x.c, x.out, undo); delete P.vals[x.c.key]; }
+      P.undo = ok.length ? undo : null; P.done = ok.length; to = '[data-pt="undo"]';
+      gaTidy(file);
+    } else if (k === 'undo') {
+      const g = gaDraft(file), u = P.undo; P.undo = null; P.done = 0; to = '[data-pt="scope"][aria-pressed="true"]';
+      for (const [key, x] of Object.entries(u?.plates || {})) if (x) g.plates[key] = x; else delete g.plates[key];
+      for (const [key, x] of Object.entries(u?.adds || {})) if (g.add[key]) { if (x) g.add[key].plate = x; else delete g.add[key].plate; }
+      gaTidy(file);
+    }
+    ptRefocus('#pt ' + to);
+  });
+  document.addEventListener('input', e => {
+    const el = e.target, s = slotOf(S.slot);
+    if (!s || !S.garage[s.file] || e.isComposing || !el.matches?.('[data-pt-pre],[data-pt-start],[data-pt-val]')) return;
+    const P = PT(s.file), d = el.dataset, pos = el.selectionStart; P.done = 0; P.msg = '';
+    if (d.ptPre !== undefined) { P.pre = el.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); ptRefocus('[data-pt-pre]', Math.min(pos, P.pre.length)); }
+    else if (d.ptStart !== undefined) { P.start = el.value.replace(/\D/g, ''); ptRefocus('[data-pt-start]', Math.min(pos, P.start.length)); }
+    else { P.vals[d.ptVal] = el.value.toUpperCase(); ptRefocus(`[data-pt-val="${CSS.escape(d.ptVal)}"]`, pos); }
+  });
+  document.addEventListener('change', e => {
+    const el = e.target, s = slotOf(S.slot);
+    if (!s || !S.garage[s.file] || !el.matches?.('[data-pt-on],[data-pt-style]')) return;
+    const P = PT(s.file); P.done = 0;
+    if (el.dataset.ptOn !== undefined) { if (el.checked) delete P.off[el.dataset.ptOn]; else P.off[el.dataset.ptOn] = true; ptRefocus(`[data-pt-on="${CSS.escape(el.dataset.ptOn)}"]`); }
+    else { P.style = el.value; ptRefocus('[data-pt-style]'); }
+  });
+
   // plates as the game lays them out (garage.py's PLATES): a half of up to 3 letters or numbers either side of the state
   // emblem, which covers positions 4 and 5; a short left half starts at position 1, a short right half ends at position 8
   // (the game drops a plate whose last position is blank; #161). More than 3 in the right box makes one block of 7 or 8
@@ -21285,6 +21550,20 @@
     '1: Breaking point 1 (Nearing Irredeemable)',
     '2: Breaking point 2 (Almost Irredeemable)',
     '3: Irredeemable (permanent hold)'];
+  // PR #996: Lucia & Jason criminal profiles as visual cards
+  const PROFILE_CARD = {
+    professional: ['Professional', 'Clean crimes, nobody hurt'], hardened: ['Hardened', 'Force when it is needed'],
+    violent: ['Violent', 'Aggressive, many hurt'], psycho: ['Psycho', 'Extreme violence'],
+    psycho_breaking: ['Psycho, breaking point', 'Close to no way back'], irredeemable: ['Irredeemable', 'The game keeps it for good']};
+  function profFace(key) {
+    const n = ['professional', 'hardened', 'violent', 'psycho', 'psycho_breaking', 'irredeemable'].indexOf(key), h = 3 + n * 1.3;
+    const mouth = ['M23 42q9 6 18 0', 'M24 43h16', 'M23 45q9-6 18 0', 'M21 41q11 11 22 0q-11 3-22 0z', 'M21 41q11 11 22 0q-11 3-22 0z', 'M21 46l4-4 4 4 3-4 3 4 4-4 4 4'][n] || 'M24 43h16';
+    const tilt = [0, 2, 4, 5, 5.5, 6.5][n] || 0;
+    return `<svg class="prof-face" viewBox="0 0 64 64" aria-hidden="true"><path class="pf-skin" d="M16 20C12 ${18 - h} 9 ${16 - h} 8 ${14 - h / 2}C7 ${22 - h / 2} 10 26 13 28zM48 20C52 ${18 - h} 55 ${16 - h} 56 ${14 - h / 2}C57 ${22 - h / 2} 54 26 51 28z"/>
+      <path class="pf-skin" d="M32 12c13 0 20 8 20 20 0 14-9 25-20 25S12 46 12 32c0-12 7-20 20-20z"/>
+      <path class="pf-ink" d="M19 ${29 - tilt / 2}l10 ${tilt}v3q-6 3-10-1zM45 ${29 - tilt / 2}l-10 ${tilt}v3q6 3 10-1z"/><path class="pf-line" d="${mouth}"/>
+      ${n >= 4 ? '<path class="pf-crack" d="M38 12l-4 8 5 5-4 7"/>' : ''}${n === 5 ? '<path class="pf-crack" d="M13 36l7 2 2 6 5 3M51 38l-6 1-3 6"/>' : ''}</svg>`;
+  }
   function profileField(P, c, dc) {
     const was = nf2.format(c.profile), tier = (P.profiles || []).find(x => x.key === c.profileTier);
     const hasEdit = dc.profile != null || dc.profileLevel != null || !!dc.profileForce;
@@ -21324,8 +21603,16 @@
       + (hasEdit ? `<div class="world-acts"><button type="button" class="btn small" data-act="world-undo" data-what="profileAll" data-who="${c.key}">Undo</button></div>` : '')
       + `</div></details>`;
     const line = 'How the game rates your crimes, from Professional (best) to Irredeemable (worst).' + (tier ? ` The game shows this as ${tier.name}.` : '');
-    return worldField('Criminal profile', P.risk?.profile?.[c.key] || 'experimental', help, `<div class="cell ${hasEdit ? 'changed' : ''}"><label class="ga-sel"><span>Profile</span>
-      <select data-world-profile data-who="${c.key}">${opts.join('')}</select></label><span class="was">${wasTxt}</span></div>${customCtl}${force ? `<div class="world-acts">${force} ${riskTag(P.risk?.profileForce || 'experimental')}</div>` : ''}`, line);
+    const now = hasEdit ? matched?.key : c.profileTier;
+    const at = v => Math.max(0, Math.min(100, (v - P.profileMin) / (P.profileMax - P.profileMin) * 100)).toFixed(1);
+    const cards = `<div class="prof-row" role="group" aria-label="Criminal profile">${(P.profiles || []).map(x => `<button type="button" class="prof prof-${x.key}${now === x.key ? ' is-on' : ''}" data-act="prof-pick" data-who="${c.key}" data-key="${esc(x.key)}" aria-pressed="${now === x.key}">
+        ${profFace(x.key)}<span class="prof-n">${PROFILE_CARD[x.key]?.[0] || esc(x.name)}</span><span class="prof-v" data-no-i18n>${sign(x.value)}</span><span class="prof-d">${PROFILE_CARD[x.key]?.[1] || ''}</span>
+        <span class="prof-now">${now !== x.key ? '' : hasEdit ? 'Picked' : 'Now'}</span></button>`).join('')}</div>
+      <div class="prof-scale" aria-hidden="true"><span class="prof-bar"></span><span class="prof-pin" style="left:${at(effScore)}%"><b data-no-i18n>${nf2.format(effScore)}</b></span></div>
+      <p class="prof-ends"><span data-no-i18n>${nf.format(P.profileMin)}</span> <span>Worst</span><span class="prof-gap"></span><span>Best</span> <span data-no-i18n>${sign(P.profileMax)}</span></p>
+      <p class="note">Each card writes a score that belongs to its profile. The exact score where one profile turns into the next isn’t known yet.</p>
+      ${hasEdit ? `<p class="world-acts"><span class="note">Save edits to apply it.</span> <button type="button" class="btn small quiet" data-act="prof-pick" data-who="${c.key}" data-key="">Undo</button></p>` : ''}`;
+    return worldField('Criminal profile', P.risk?.profile?.[c.key] || 'experimental', help, `${cards}${force ? `<div class="world-acts">${force} ${riskTag(P.risk?.profileForce || 'experimental')}</div>` : ''}${customCtl}`, line);
   }
   function onProfilePick(el) {
     const s = slotOf(S.slot);
@@ -22037,6 +22324,7 @@
             <div class="row"><button type="button" class="btn small" data-act="recent-open">${ic('save')}View Recent Saves</button>
               <button type="button" class="btn small quiet" data-act="recent-folder">Open Downloads folder</button></div></div>
           <div class="row"><button class="btn" data-act="go" data-view="edit">Edit more</button></div>
+          ${logBlock(job)}
           <details class="other-save adv st3-fold" data-keep="sendWontLoad" ${S.keep.sendWontLoad ? 'open' : ''}><summary>${ic('chevron-down')}If the save won’t load</summary>
             <div class="adv-body stack"><div class="st3-steps"><ol class="how"><li><strong>Delete the GTA VI save on the PS5 again.</strong>${st3Screen(st3Menu(PS5_MENU_DELETE))}</li>
               <li><strong>Click Put the originals back.</strong><span class="path">This swaps your untouched saves back in.</span></li>
@@ -23443,7 +23731,8 @@
           html = (STAGES[job.kind] ? `<div class="job pl-job pl-job-failed">${pipeHead(job, '')}${stageList(job)}</div>` : '')
             + jobProblem({...job.error, slot: job.error?.slot || job.slotFile, log: job.log || []}, job.kind, 'job|' + (job.id ?? '') + '|' + (job.error?.code || ''));
         } else if (job.status === 'done') {
-          html = `<div class="job ok pl-job">${pipeHead(job, stage)}${stageList(job)}${backupNote(job)}</div>`;
+          html = `<div class="job ok pl-job">${pipeHead(job, stage)}${stageList(job)}${backupNote(job)}</div>`
+            + (['pair', 'download', 'upload'].includes(job.kind) ? logBlock(job) : '');
         }
       }
       if (box.dataset.html !== html) {           // only real changes: the page translates what it shows, and keeps focus
@@ -23455,6 +23744,7 @@
     }
     jobAlerts(job);
     renderStall();
+    boardKeep(job);
   }
 
   // for an error a sign-in fixes (GarlicSaves refused the sign-in, or there is none yet), the problem card's own button
@@ -23578,7 +23868,7 @@
       return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}.${Math.floor(d.getMilliseconds() / 100)}  ${('+' + took).padStart(7)}  ${l.m || ''}`;
     }).filter(Boolean);
   }
-  const logBlock = job => (job.log || []).length ? `<details class="log"><summary>${ic('chevron-down')}<span>Show details</span></summary><pre tabindex="0" data-no-i18n>${esc(vcStreamerRedact(logLines(job.log).join('\n')))}</pre><button type="button" class="btn small log-copy" data-act="log-copy">${ic('copy')}Copy details</button></details>` : '';
+  const logBlock = job => (job.log || []).length ? `<div class="log-box"><details class="log"><summary>${ic('chevron-down')}<span>Show details</span></summary><pre tabindex="0" data-no-i18n>${esc(vcStreamerRedact(logLines(job.log).join('\n')))}</pre></details><button type="button" class="btn small log-copy" data-act="log-copy">${ic('copy')}Copy details</button></div>` : '';
 
   // ------------------------------------------------------------ pending bar
   // ---- copying one save's edits to others (issue #27): the server matches each edit to the same thing in each save
@@ -24161,11 +24451,12 @@
       return;
     }
     if (a === 'pb-copy') {                      // Show details: the details, with the version and system, for a report
-      const pre = b.closest('.pb-raw')?.querySelector('pre'), card = b.closest('.pb-card');
+      const pre = (b.closest('.log-box') || b.closest('.pb-raw'))?.querySelector('pre'), card = b.closest('.pb-card');
       const text = vcStreamerRedact([`Vice Custom ${S.state?.version || PAGE_VERSION || ''}`.trim(), navigator.userAgentData?.platform || navigator.platform || '',
         card ? 'Problem: ' + card.dataset.pb : '', pre?.textContent || ''].filter(Boolean).join('\n'));
       const done = () => { b.innerHTML = `${ic('check')}${esc(T('Copied.'))}`; };
-      const select = () => { const r = document.createRange(); r.selectNodeContents(pre); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+      const select = () => { const d = pre?.closest?.('details'); if (d) d.open = true;
+        const r = document.createRange(); r.selectNodeContents(pre); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
         try { if (document.execCommand('copy')) done(); } catch { /* left selected */ } };
       if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(done, select); else select();
       return;
@@ -24311,14 +24602,14 @@
       if (v === 'help' && b.dataset.help) { helpGo(b.dataset.help, b.dataset.entry); return; }   // a Help link: its answer, open
       window.scrollTo(0, 0); main.focus({preventScroll: true}); return;
     }
-    if (a === 'log-copy') {                     // a job's Show details: copy the whole log (PR #960)
-      const box = b.closest('details.log'), pre = box?.querySelector('pre');
+    if (a === 'log-copy') {                     // a job's Show details: copy the whole log (PR #960 / #1025)
+      const box = b.closest('.log-box') || b.closest('details.log'), pre = box?.querySelector('pre');
       if (!pre) return;
       const text = [box.querySelector('.log-keys')?.textContent.trim(), pre.textContent].filter(Boolean).join('\n');
       const done = () => toast(T('Copied.'), 'ok');
       const fail = () => {
-        const now = pre.isConnected ? pre : document.querySelector('details.log[open] pre');
-        if (now) { const r = document.createRange(); r.selectNodeContents(now); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); }
+        const now = pre.isConnected ? pre : document.querySelector('.log-box pre, details.log[open] pre');
+        if (now) { const d = now.closest?.('details'); if (d) d.open = true; const r = document.createRange(); r.selectNodeContents(now); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); }
         let ok = false; try { ok = !!now && document.execCommand('copy'); } catch { /* left selected */ }
         if (ok) done(); else toast(T('Couldn’t copy it. Allow this page to use the clipboard and try again.'), 'error');
       };
@@ -25965,6 +26256,7 @@
       onTeleport(box.querySelector('[data-tp="x"]'));
       return;
     }
+    if (a === 'prof-pick') { onProfilePick({dataset: b.dataset, value: b.dataset.key}); $(`[data-act="prof-pick"][data-who="${b.dataset.who}"][data-key="${b.dataset.key}"]`)?.focus({preventScroll: true}); return; }
     if (a === 'time-pick') {                    // a time of day by its name, always forward: next day when it is past already
       const s = slotOf(S.slot), w = S.world[s?.file];
       if (!s || !w) return;
@@ -27342,6 +27634,62 @@
       $('#vsh-msg')?.scrollIntoView({block: 'nearest', behavior: motionOK() ? 'smooth' : 'auto'});
     },
   });
+
+  // ------------------------------------------------------------ long lists: Show all & Back to top (PR #1028)
+  const PAGE_MORE = ['more', 'ga-more', 'ga-wr-more', 'wd-more', 'wd-tt-more', 'gg-more', 'gg3-more', 'bb-more', 'bb-cmore', 'cl-more',
+    'ns-more', 'nl-more', 'nh-page', 'rc-more', 'w3e-more', 'sd-more', 'npc-more'];
+  const moreSelector = b => 'button' + Object.entries(b.dataset).map(([k, v]) =>
+    `[data-${k.replace(/[A-Z]/g, c => '-' + c.toLowerCase())}="${CSS.escape(v)}"]`).join('');
+  async function showAll(more, all) {
+    const sel = moreSelector(more);
+    all.disabled = true;
+    for (let i = 0, b = more; b && i < 200; i++) {
+      const was = b.textContent;
+      b.click();
+      for (let t = 0; t < 100; t++) {
+        await new Promise(r => setTimeout(r, 50));
+        b = document.querySelector(sel);
+        if (!b || b.textContent !== was) break;
+      }
+      if (b && b.textContent === was) break;
+    }
+    all.disabled = false;
+  }
+  function addShowAll() {
+    for (const more of document.querySelectorAll(PAGE_MORE.map(a => `button[data-act="${a}"]`).join())) {
+      if (!/\d/.test(more.textContent) || more.nextElementSibling?.classList.contains('sg-show-all')) continue;
+      const all = document.createElement('button');
+      all.type = 'button';
+      all.className = more.className + ' sg-show-all';
+      all.textContent = T('Show all');
+      all.addEventListener('click', e => { e.stopPropagation(); showAll(more.isConnected ? more : document.querySelector(moreSelector(more)), all); });
+      more.after(all);
+    }
+  }
+  function backToTop() {
+    const nav = document.querySelector('#main .edit-nav');
+    const under = nav ? Math.max(0, nav.getBoundingClientRect().bottom) : 0;
+    const bar = [...document.querySelectorAll('#main .wd-tools')].find(el => el.offsetParent && el.getBoundingClientRect().top < under - 40);
+    window.scrollTo({top: bar ? window.scrollY + bar.getBoundingClientRect().top - under - 12 : 0, behavior: motionOK() ? 'smooth' : 'auto'});
+  }
+  if (typeof MutationObserver === 'function' && document.body) {
+    const up = document.createElement('button');
+    up.type = 'button';
+    up.className = 'sg-to-top';
+    up.setAttribute('aria-label', T('Back to top'));
+    up.title = T('Back to top');
+    up.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
+    up.addEventListener('click', backToTop);
+    document.body.appendChild(up);
+    const seen = () => up.classList.toggle('is-shown', window.scrollY > 500);
+    window.addEventListener('scroll', seen, {passive: true});
+    let queued = false;
+    new MutationObserver(() => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(() => { queued = false; addShowAll(); seen(); });
+    }).observe(document.body, {childList: true, subtree: true});
+  }
 
   // ------------------------------------------------------------ start
   lanQr();
