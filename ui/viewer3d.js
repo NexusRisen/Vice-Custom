@@ -146,12 +146,53 @@ async function download(src, {onProgress, signal} = {}) {
 }
 
 export const disposeTree = root => root?.traverse(o => {
-  if (o.geometry) o.geometry.dispose();
+  if (o.geometry && !o.geometry.userData?.sgCached) o.geometry.dispose();
   for (const m of [].concat(o.material || [])) {
-    for (const v of Object.values(m)) if (v && v.isTexture) v.dispose();
+    for (const v of Object.values(m)) if (v && v.isTexture && !v.userData?.sgCached) v.dispose();
     m.dispose();
   }
 });
+export function shareTree(root) {
+  root?.traverse(o => {
+    if (o.geometry) o.geometry.userData.sgCached = true;
+    for (const m of [].concat(o.material || [])) for (const v of Object.values(m)) if (v && v.isTexture) v.userData.sgCached = true;
+  });
+  return root;
+}
+export function shareGeometry(root) {
+  root?.traverse(o => {
+    if (!o.isMesh || !o.geometry || o.geometry.userData?.sgShell || o.geometry.isInstancedBufferGeometry) return;
+    const a = o.geometry, g = new THREE.BufferGeometry();
+    if (a.index) g.setIndex(new THREE.BufferAttribute(a.index.array.slice(), 1));
+    for (const [k, v] of Object.entries(a.attributes)) g.setAttribute(k, v);
+    g.morphAttributes = a.morphAttributes; g.morphTargetsRelative = a.morphTargetsRelative;
+    for (const x of a.groups) g.addGroup(x.start, x.count, x.materialIndex);
+    g.boundingBox = a.boundingBox; g.boundingSphere = a.boundingSphere;
+    g.userData = {sgShell: true};
+    o.geometry = g;
+  });
+  return root;
+}
+export function copyScene(obj) {
+  const c = obj.clone(true);
+  c.traverse(o => { if (o.material) o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone(); });
+  const map = new Map(), a = [], b = [];
+  obj.traverse(o => a.push(o));
+  c.traverse(o => b.push(o));
+  if (a.length === b.length) a.forEach((o, i) => map.set(o, b[i]));
+  for (const o of b) if (o.isSkinnedMesh && o.skeleton) {
+    const bones = o.skeleton.bones.map(x => map.get(x) || x);
+    if (bones.some((x, i) => x !== o.skeleton.bones[i])) o.bind(new THREE.Skeleton(bones, o.skeleton.boneInverses), o.bindMatrix);
+  }
+  return c;
+}
+export const STUDIO_PANELS = Object.freeze([
+  {az: -42, el: 28, w: 1.7, h: 2.1, c: [1, 0.98, 0.95], i: 7},
+  {az: 55, el: 8, w: 2.6, h: 2.2, c: [0.86, 0.92, 1], i: 1.7},
+  {az: -135, el: 18, w: 0.55, h: 2.4, c: [0.7, 0.82, 1], i: 4.5},
+  {az: 138, el: 16, w: 0.55, h: 2.4, c: [1, 0.8, 0.68], i: 3.8},
+  {az: 0, el: 78, w: 1.6, h: 1.6, c: [1, 1, 1], i: 1.6},
+]);
 const meshesOf = root => { const out = []; root?.traverse(o => { if (o.isMesh) out.push(o); }); return out; };
 const matName = m => String(m?.name || '');
 // each mesh its own materials, so a tint or a paint never reaches another piece that shared one
