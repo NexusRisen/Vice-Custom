@@ -6384,14 +6384,17 @@ button.gg3-sw.gg3-hit, li.gg3-sw.gg3-hit .gg3-chip { outline: 2px dotted var(--s
 .pt-row.is-ok .pt-st { color: #3ddc97; } .pt-row:is(.is-bad, .is-same) .pt-st { color: #ff8b8b; }
 @media (max-width: 60rem) { .pt-row { grid-template-columns: minmax(0, 1fr) auto; } .pt-new { grid-column: 1 / -1; } .pt-pic:empty, .pt-st:empty { display: none; } }
 
-/* PR #980: Car Trunks loot value & buyer payout table */
-.gtr-worth { margin-top: 1rem; }
-.gtr-worth summary { cursor: pointer; font-weight: 600; }
+/* PR #980 + PR #1048: Car Trunks loot value & buyer payout table with colour-coded loot */
+.gtr-worth { margin-top: 1rem; padding: .7rem .9rem; border-radius: var(--sg-radius-md); border: 1px solid color-mix(in srgb, var(--sg-accent-solid) 32%, var(--sg-line-1)); background: color-mix(in srgb, var(--sg-surface-2) 86%, var(--sg-accent-solid) 5%); }
+.gtr-worth summary { cursor: pointer; font-weight: 650; color: var(--sg-text-1); }
 .gtr-tables { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 1rem 2rem; align-items: start; margin-top: .6rem; }
 .gtr-tables table { width: 100%; border-collapse: collapse; font-size: var(--sg-text-small); font-variant-numeric: tabular-nums; }
-.gtr-tables th, .gtr-tables td { padding: .32rem .5rem .32rem 0; text-align: start; border-bottom: 1px solid var(--sg-line-2); font-weight: 400; }
+.gtr-tables th, .gtr-tables td { padding: .36rem .5rem .36rem 0; text-align: start; border-bottom: 1px solid var(--sg-line-2); font-weight: 400; }
 .gtr-tables thead th { color: var(--sg-text-3); font-size: var(--sg-text-label); }
 .gtr-tables tbody th { color: var(--sg-text-1); font-weight: 600; }
+.gtr-dot { display: inline-block; width: .6rem; height: .6rem; border-radius: 50%; margin-inline-end: .45rem; vertical-align: -1px; background: var(--gtr-c, #9aa4b2); box-shadow: 0 0 0 2px color-mix(in srgb, var(--gtr-c, #9aa4b2) 25%, transparent); }
+.gtr-val-hi { color: #3ddc97; font-weight: 650; }
+.gtr-pct-100 { color: #3ddc97; font-weight: 700; }
 
 /* Phase 3: Vice Custom Looks Studio (ui/vcwardrobe.js) */
 .vcl-studio { display: grid; gap: var(--sg-space-3); }

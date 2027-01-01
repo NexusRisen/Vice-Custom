@@ -8,7 +8,7 @@ from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import urlsplit, parse_qs, quote, unquote
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import money, garlic, savedit, updater, slotreuse, savetimes, gtatitles, drafts, recentsaves, showcase, backends
+import money, garlic, savedit, updater, slotreuse, savetimes, gtatitles, drafts, savemgr, recentsaves, showcase, backends
 import winfirewall
 import assetcache
 import models3d
@@ -3319,11 +3319,11 @@ def patch_finish(ready, enc=None):
 LOCAL_PREVIOUS = {}
 SAVED_AT = 'saved-at.txt'                       # in a decrypted-edits folder: when the PS5 wrote the save (open_decrypted)
 SESSION_FIELDS = ('session', 'slots', 'user', 'users', 'title', 'fileCount', 'selectionId',
-                  'entryId', 'readyToUpload', 'skipped', 'reuseSummary', 'platform', 'encrypted', 'jbPs5', 'titleCopy')
+                  'entryId', 'readyToUpload', 'skipped', 'reuseSummary', 'platform', 'encrypted', 'jbPs5', 'titleCopy', 'saveMgr')
 
 
 def open_decrypted(filename, data, subtitle='', platform=None, saved_at=None, encrypted=None, jbps5=None, in_job=False,
-                   record_original=True, session_key=None):
+                   record_original=True, session_key=None, save_mgr=None):
     """Open a decrypted save on its own (localEdit). platform, for a save that came from another platform or with its
     container (docs/API.md, "Saves from other platforms"): {'info': what state.platform shows, 'container': the ASAV it
     came in or None, 'base': the profile zip it came from or None}; kept in the session's platform/ folder, so the
@@ -3370,11 +3370,74 @@ def open_decrypted(filename, data, subtitle='', platform=None, saved_at=None, en
         LOCAL_PREVIOUS.update({key: STATE.get(key) for key in SESSION_FIELDS})
         STATE.update(localEdit=True, session=str(dest), slots=[slot], user=None, users=[], title=None, fileCount=1,
                      selectionId=session_key or secrets.token_hex(12), entryId=None, readyToUpload=False, skipped=[], reuseSummary=None,
-                     platform=public, encrypted=enc, jbPs5=jb, titleCopy=None)
+                     platform=public, encrypted=enc, jbPs5=jb, titleCopy=None, saveMgr=save_mgr)
         CACHE.clear()
         if record_original:
-            orig_plat = 'ps5' if (jb is not None or enc is not None) else ('xbox' if (platform and str(platform.get('kind', '')).startswith('xbox')) else 'local')
+            orig_plat = 'ps5' if (jb is not None or enc is not None or save_mgr is not None) else ('xbox' if (platform and str(platform.get('kind', '')).startswith('xbox')) else 'local')
             backup_original_slots([slot], platform=orig_plat)
+
+
+SAVE_MGR_LOCK = threading.Lock()
+SAVE_MGR_CLEANUP = {}
+
+
+def save_mgr_action(action, body):
+    """PR #1041: Optional LAN Garlic SaveMgr bridge. Only the open local edit can write back, and only to its original console and slot."""
+    if not isinstance(body, dict):
+        raise Fail('bad_request')
+    if not SAVE_MGR_LOCK.acquire(blocking=False):
+        raise Fail('busy')
+    client = None
+    try:
+        with LOCK:
+            if JOB['status'] == 'running':
+                raise Fail('busy')
+            if action == 'apply':
+                target = STATE.get('saveMgr')
+                if not target or not STATE.get('localEdit') or body.get('selectionId') != STATE['selectionId']:
+                    raise Fail('selection_changed')
+                client = savemgr.Client(target['host'])
+                slot = STATE['slots'][0]
+                if not slot['modified']:
+                    raise Fail('no_change')
+                edited = local_result(slot).read_bytes()
+                validate_recovery(edited)
+            else:
+                client = savemgr.Client(body.get('host'))
+                if action == 'open' and STATE.get('localEdit'):
+                    raise Fail('busy')
+        if action == 'cleanup':
+            if client.host in SAVE_MGR_CLEANUP:
+                client = SAVE_MGR_CLEANUP[client.host]
+                client.finish(cancel=True)
+                del SAVE_MGR_CLEANUP[client.host]
+            return {'ok': True}
+        if client.host in SAVE_MGR_CLEANUP:
+            raise Fail('savemgr_cleanup', 'Retry SaveMgr cleanup before starting another transfer.')
+        if action == 'list':
+            return {'slots': client.catalog()}
+        if action == 'open':
+            key = body.get('id')
+            if not isinstance(key, str):
+                raise Fail('bad_slot')
+            save, data = client.pull(key)
+            source = {k: save[k] for k in ('id', 'title', 'profile', 'name')}
+            source.update(host=client.host, original=hashlib.sha256(data).hexdigest())
+            open_decrypted(save['name'], data, save_mgr=source)
+        elif action == 'apply':
+            client.push(target['id'], target['original'], edited)
+            with LOCK:
+                if STATE.get('saveMgr') == target:
+                    close_decrypted(body['selectionId'])
+        else:
+            raise Fail('bad_request')
+        return public_state()
+    except savemgr.Error as exc:
+        if client and client.transfer:
+            SAVE_MGR_CLEANUP[client.host] = client
+        raise Fail('savemgr_cleanup' if client and client.transfer else 'savemgr', str(exc)) from exc
+    finally:
+        SAVE_MGR_LOCK.release()
 
 
 def offline_backups():
@@ -4801,6 +4864,9 @@ def public_state(polling=False):
                     s['snapshot']['recovery'] = recovery_key(active)
         s.pop('session', None)
         s['hasSession'] = bool(STATE['session'])
+        if isinstance(s.get('saveMgr'), dict):
+            s['saveMgr'].pop('original', None)
+            s['saveMgr'].pop('id', None)
         if s['console']:
             s['console']['sameSubnet'] = same_subnet(s['console']['host'])
         s['job'] = json.loads(json.dumps(JOB)); s['job']['log'] = s['job']['log'][-200:]      # PR #1018: keep full job log
@@ -7470,6 +7536,8 @@ class H(BaseHTTPRequestHandler):
                     return self._send(200, public_state())
             elif path in ('/api/patch', '/api/restore') and body.get('selectionId') and body['selectionId'] != STATE.get('selectionId'):
                 raise Fail('selection_changed')         # a page that shows another download (a save's file names repeat)
+            if path.startswith('/api/local-savemgr/'):
+                return self._send(200, save_mgr_action(path.rsplit('/', 1)[1], body))
             if path == '/api/discover':
                 cons = discover()
                 return self._send(200, {'consoles': cons})

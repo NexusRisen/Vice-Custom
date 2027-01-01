@@ -196,7 +196,7 @@ N_PARTS, VEST_PART, VEST_ARMOUR = 6, 1, 150.0
 STRONG_VEST_CHOICES = (150, 10000, 10000000)      # PS5-tested vest armour values (150 stock, 10k, 10M god-tier)
 VEST_ARMOUR_MAX = 10000000.0
 KEYS = ('lucia', 'jason', 'relationship', 'relationshipForce')  # the World tab's edits handled here
-CHAR_KEYS = ('meter', 'skills', 'profile', 'profileLevel', 'profileForce', 'vest', 'wearVest', 'vestArmour', 'removeVest')
+CHAR_KEYS = ('meter', 'skills', 'profile', 'profileLevel', 'profileForce', 'vest', 'wearVest', 'vestArmour', 'spareVests', 'removeVest')
 # why the Save data browser keeps the relationship's own fields read-only (see raw_rules)
 STORY_LIMIT = 'set by the story to limit the relationship'
 PROFILE_LEVEL_UNKNOWN = 'the criminal profile\'s breaking points (3: Irredeemable): use the World tab'
@@ -654,8 +654,10 @@ def read(b):
     try:
         import items
         vest_rows = items.vest_status(inv_txt) if inv_txt is not None else {}
+        spares = items.spare_status(inv_txt) if inv_txt is not None else {}
     except (fl.FeatureError, KeyError, ValueError, TypeError, IndexError, AttributeError):
         vest_rows = {}
+        spares = {}
     chars = []
     for who, name in CHARACTERS:
         c = {'key': who, 'name': name, 'meter': None, 'skills': None, 'profile': None, 'profileTier': None, 'profileLevel': None, 'profileHeld': False,
@@ -695,7 +697,8 @@ def read(b):
         else:
             anything = state != 'no_vest'                       # a layout problem is shown only where there is a vest to remove
         c['vest'].update({'newRows': vr.get('newRows', 0), 'vests': vr.get('vests'), 'locker': vr.get('locker'), 'worn': vr.get('worn'),
-                          'canRemove': problem is None and bool(anything), 'removeProblem': problem if anything else None})
+                          'canRemove': problem is None and bool(anything), 'removeProblem': problem if anything else None,
+                          'spare': spares.get(who) or {'problem': 'armour_layout'}})
         chars.append(c)
     rel = {'problem': 'layout_changed'}
     if root is not None:
@@ -716,7 +719,7 @@ def read(b):
             'risk': {'profileForce': 'experimental', 'profileLevel': 'experimental', 'meter': 'caution',
                      'skills': 'experimental', 'profile': {'jason': 'tested', 'lucia': 'experimental'},
                      'relationship': 'tested',
-                     'vest': 'tested', 'wearVest': 'experimental', 'removeVest': 'tested'}}
+                     'vest': 'tested', 'wearVest': 'experimental', 'spareVests': 'tested', 'removeVest': 'tested'}}
 
 
 # ---------------------------------------------------------------- apply
@@ -777,8 +780,12 @@ def _checked(edit):
             if va not in STRONG_VEST_CHOICES:
                 raise fl.FeatureError('out_of_range')
             cc['vestArmour'] = va
+        if c.get('spareVests') is not None:
+            if c['spareVests'] is not True:
+                raise fl.FeatureError('bad_request')
+            cc['spareVests'] = True
         if c.get('removeVest') is not None:
-            if c['removeVest'] is not True or cc.get('vest') or cc.get('wearVest') or cc.get('vestArmour') is not None:
+            if c['removeVest'] is not True or cc.get('vest') or cc.get('wearVest') or cc.get('vestArmour') is not None or cc.get('spareVests'):
                 raise fl.FeatureError('bad_request')        # removing the vest and giving it armour or putting it on contradict
             cc['removeVest'] = True
         out[who] = cc
@@ -972,6 +979,15 @@ def apply(b, edit):
     remove_want = [who for who, _ in CHARACTERS if (edit.get(who) or {}).get('removeVest')]
     if remove_want:                                  # remove body armour (issue #95): inventory rows, armour, the outfit worn now
         _remove_vests(s, remove_want, log)
+    spare_want = [who for who, _ in CHARACTERS if (edit.get(who) or {}).get('spareVests')]
+    if spare_want:                                   # PR #1045: fill free locker vest slots (up to 3)
+        import items
+        inv2, filled = items.fill_spare_vests(s.text(money.SEC_INV), spare_want)
+        for who, r in filled.items():
+            log.append({'what': 'world', 'label': 'Spare vests (%s)' % NAME[who], 'from': r['from'], 'to': r['to'],
+                        'character': who, 'items': r['items']})
+        if filled:
+            s.set_text(money.SEC_INV, inv2)
     if not log:
         return b, []
     return s.build(), log

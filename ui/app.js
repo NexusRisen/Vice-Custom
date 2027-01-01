@@ -2799,7 +2799,7 @@
   // a decrypted file open on its own (localEdit): export it, send it to a PS5 in a save of one of its downloads, or close it
   async function localFileAction(action) {
     const st = S.state, current = slotOf(S.slot);
-    if (running() || !current) return;
+    if (running() || !current || (st.saveMgr && manager.busy)) return;
     if (action === 'local-return' && dirty(current)) {
       if (saveGuard(() => saveCurrentSlot())) { pendingReturnAfterSave = true; return; }
       return;
@@ -2841,6 +2841,7 @@
   // the Edit step for a file open on its own: what it is and what can be done with it
   // (with saves from other platforms: where it is from, then where it goes, PS5 first, each with its steps)
   const localPanel = s => {
+    if (S.state.saveMgr) return managerPanel(s);
     const p = S.state.platform, src = p?.source || 'ps5', at = p && p.kind !== 'download' && p.kind !== 'jsav';
     // 1.52.0 (the owner: "not overwhelming"): on a phone the box took a whole screen before every section, so there it
     // is one line that opens on tap; on a computer it starts open. Opened or closed by hand, it stays that way
@@ -3002,6 +3003,100 @@
     return (window.SGPlatformChoice.isSupported() ? '<div class="sgpm-return-row"><button class="btn small quiet" type="button" data-vc-plat="xbox" data-no-i18n>Switch to Xbox Series X|S</button><button class="btn small quiet sgpm-return" type="button" data-sgpm-choice="reset">Choose your console</button></div>' : '') + viewPSConnect();
   }
 
+  // PR #1041: Optional LAN Garlic SaveMgr bridge (kept separate from Data Transfer & ViceSaves)
+  const manager = {host: '', consoles: [], slots: [], busy: false, message: '', cleanup: false};
+  const managerLabel = slot => [slot.profile, slot.title, slot.name === 'memory.dat' ? 'Autosave' : label({inner: slot.name}), slot.name].join(' · ');
+  function managerNotice() {
+    if (!manager.message && !manager.cleanup) return '';
+    return `<div class="note" role="status" aria-live="polite" style="margin-top:.5rem">${esc(manager.message)}
+      ${manager.cleanup ? ' <button class="btn small" type="button" data-act="savemgr-cleanup">Retry cleanup</button>' : ''}</div>`;
+  }
+  function managerPicker() {
+    if (!onThisComputer() || S.state.webEdit || returnFile) return '';
+    return `<details class="other-save adv st3-fold" data-keep="saveMgr" ${S.keep.saveMgr ? 'open' : ''}>
+      <summary>${ic('chevron-down')}Edit with Garlic SaveMgr on your PS5</summary>
+      <div class="adv-body">
+        <p class="detail">Close GTA VI, start SaveMgr on your PS5 and leave it running. Use a trusted home network. No pairing or sign-in is needed.</p>
+        <div class="row"><button class="btn primary small" type="button" data-act="savemgr-discover" ${manager.busy ? 'disabled' : ''}>${ic('search')}Find my PS5</button></div>
+        ${manager.consoles.length ? `<div class="fields st3-found">${manager.consoles.map(c => `
+          <div class="field"><div class="name">${esc(c.name)}<span class="help">${esc(c.host)}</span></div>
+          <div class="inputs"><button class="btn small" type="button" data-act="savemgr-pick" data-host="${esc(c.host)}" ${manager.busy ? 'disabled' : ''}>Use this PS5</button></div></div>`).join('')}</div>` : ''}
+        <details class="other-save adv st3-fold" data-keep="savemgrManual" ${S.keep.savemgrManual ? 'open' : ''}>
+          <summary>${ic('chevron-down')}Enter the PS5 IP address manually</summary>
+          <form data-form="savemgr" class="st3-ip">
+            <label for="savemgr-ip">PS5 IP address</label>
+            <input id="savemgr-ip" class="ip" required autocomplete="off" inputmode="decimal" placeholder="192.168.1.50" value="${esc(manager.host)}">
+            <button class="btn small" type="submit" ${manager.busy ? 'disabled' : ''}>List GTA VI saves</button>
+          </form>
+        </details>
+        ${managerNotice()}
+        ${manager.slots.length ? `<h3 style="margin-top:.75rem">Choose a save slot (${manager.slots.length})</h3>
+          <div class="stack">${manager.slots.map(slot => `
+          <button class="btn" type="button" data-act="savemgr-open" data-id="${esc(slot.id)}" ${manager.busy ? 'disabled' : ''}>${esc(managerLabel(slot))}</button>`).join('')}</div>` : ''}
+      </div>
+    </details>`;
+  }
+  function managerPanel(s) {
+    const source = S.state.saveMgr;
+    return `<section class="panel local-file">
+      <h2 class="h3">Garlic SaveMgr</h2>
+      <p class="detail" data-no-i18n>${esc(managerLabel(source))} · ${esc(source.host)}</p>
+      <p class="detail">The PS5 save is unmounted while you edit. Save your edits here, then send them back to this slot. SaveMgr handles encryption.</p>
+      <div class="row">
+        <button type="button" class="btn primary" data-act="savemgr-apply" ${manager.busy || !s.modified || dirty(s) ? 'disabled' : ''}>Send back with SaveMgr</button>
+        <button type="button" class="btn" data-act="local-export">Export the file</button>
+        <button type="button" class="btn quiet" data-act="local-close">Close the file</button>
+      </div>
+      ${managerNotice()}
+    </section>`;
+  }
+  async function managerAction(action, id) {
+    if (manager.busy || running() || S.saving) return;
+    const st = S.state, source = st.saveMgr;
+    const host = source?.host || manager.host;
+    if (action === 'apply') {
+      const s = slotOf(S.slot);
+      if (!source || !s?.modified || dirty(s)) return;
+      if (!confirm(T('Replace this save on your PS5 with your saved edits?') + '\n' + managerLabel(source) + ' · ' + host)) return;
+    }
+    if (action === 'open' && dirtySlots(st).length && !confirm(T('Open another save? Edits you haven’t saved here are lost.'))) return;
+    if (action === 'discover') manager.consoles = [];
+    if (action === 'list' || action === 'discover') manager.slots = [];
+    manager.busy = true;
+    manager.message = action === 'discover' ? 'Looking for PS5 consoles…' : action === 'apply' ? 'Sending your edited save…' : 'Contacting SaveMgr…';
+    S.keep.saveMgr = true;
+    S.mainKey = ''; renderMain();
+    try {
+      const data = action === 'discover' ? await api('/api/discover', {})
+        : await api('/api/local-savemgr/' + action, action === 'apply' ? {selectionId: st.selectionId} : {host, id});
+      manager.cleanup = false;
+      manager.message = '';
+      if (action === 'discover') {
+        manager.consoles = data.consoles || [];
+        if (!manager.consoles.length) manager.message = 'No PS5 answered. Check your network or enter its IP address manually.';
+      } else if (action === 'list') {
+        manager.slots = data.slots || [];
+        if (!manager.slots.length) manager.message = 'No installed GTA VI story saves were found.';
+      } else if (action === 'cleanup') {
+        manager.message = 'Cleanup complete. Check your save on the PS5 before trying again.';
+      } else {
+        manager.slots = [];
+        S.manualView = action === 'open' ? 'edit' : null;
+        S.tab = 'overview'; S.mainKey = '';
+        onState(data);
+        if (action === 'apply') toast('Save sent back with SaveMgr.', 'ok');
+        main.focus({preventScroll: true});
+        window.scrollTo({top: 0});
+      }
+    } catch (e) {
+      manager.cleanup = e.code === 'savemgr_cleanup';
+      manager.message = e.detail || ERR[e.code] || 'SaveMgr did not confirm the operation. Check your PS5 before retrying.';
+      if (source) { S.tab = 'overview'; toast(manager.message, 'error'); }
+    } finally {
+      manager.busy = false;
+      S.mainKey = ''; renderMain(); renderPending();
+    }
+  }
   function viewPSConnect() {
     const list = S.consoles, found = !!list?.length;
     return `
@@ -3028,6 +3123,7 @@
             <input id="ip" class="ip vc-priv-input" inputmode="decimal" autocomplete="off" placeholder="192.168.1.50">
             <button class="btn" type="submit">Use this address</button></form>
             <p class="note">The PS5 shows its IP address here:</p>${st3Menu(['Settings', 'Network', 'Connection Status', 'View Connection Status'])}</div></details>
+        ${managerPicker()}
         ${returnFile ? '' : `<div class="st3-other"><p class="st3-other-h">No PS5 with you, or a save from somewhere else?</p><p class="note olp-d" id="olp-d">A VIctory, Xbox or Whiplash save, a decrypted file, or an earlier download.</p>${localFold()}</div>`}
       </div>
       <details class="caps" data-keep="caps" ${S.keep.caps ? 'open' : ''}><summary><h2 id="caps-h">What you can change</h2>${ic('chevron-down')}</summary>
@@ -13011,16 +13107,18 @@
   }
   const gaWorthText = w => !w.lo ? '' : (w.hi > w.lo ? T('{0} to {1}').replace('{0}', '$' + nf.format(w.lo)).replace('{1}', '$' + nf.format(w.hi)) : '$' + nf.format(w.lo)) + (w.star ? '\u00a0*' : '');
   const gaTrunkWorth = (G, slots) => gaLootWorth(new Map((G.trunkCatalog?.commodities || []).map(c => [c.id, c])), (slots || []).flatMap(sl => sl.contents || []));
+  const gaLootColour = id => /cocaine/i.test(id) ? '#63d2ff' : /meth|crystal/i.test(id) ? '#56a8ff' : /weed/i.test(id) ? '#4ad97b'
+    : /lean/i.test(id) ? '#c084fc' : /jewel/i.test(id) ? '#fbbf24' : /bill|cash|marked/i.test(id) ? '#fb923c' : '#9aa4b2';
   function gaLootTables(cat) {
     const one = (c, n) => gaWorthText(gaLootWorth(new Map([[c.id, c]]), [{item: c.id, qty: n}])) || T('Not known yet');
-    const pct = p => p == null ? T('Not known yet') : p === 100 ? '100%' : `~${p}%`;
+    const pct = p => p == null ? T('Not known yet') : p === 100 ? '<span class="gtr-pct-100">100%</span>' : `~${p}%`;
     return `<details class="gtr-worth" data-keep="lootWorth" ${S.keep.lootWorth ? 'open' : ''}><summary>What the loot is worth</summary>
       <p class="note">${esc(T('* From players and guides, who don’t all agree, so the amount can vary. Without a star, players were paid exactly that.'))} ${esc(T('Marked Bills T1 to T4 were seen on a PS5 in chapter 4. Another chapter may pay differently.'))}</p>
       <div class="gtr-tables"><table><thead><tr><th>Loot</th><th>One</th><th>A bag of 99</th></tr></thead><tbody>${(cat.commodities || []).map(c => `
-        <tr><th scope="row">${esc(c.label)}</th><td>${esc(one(c, 1))}</td><td>${esc(one(c, 99))}</td></tr>`).join('')}</tbody></table>
+        <tr><th scope="row"><span class="gtr-dot" style="--gtr-c:${gaLootColour(c.id || c.label)}" aria-hidden="true"></span>${esc(c.label)}</th><td>${esc(one(c, 1))}</td><td class="${c.unitValue ? 'gtr-val-hi' : ''}">${esc(one(c, 99))}</td></tr>`).join('')}</tbody></table>
       ${(cat.buyers || []).length ? `<div><p class="note">${esc(T('The best buyer pays these amounts: Tyrone for narcotics, Yasmani for jewelry and marked bills. The others pay a part of them.'))}</p>
         <table><thead><tr><th>Buyer</th><th>Narcotics</th><th>Jewelry</th><th>Marked bills</th></tr></thead><tbody>${cat.buyers.map(b => `
-        <tr><th scope="row" data-no-i18n>${esc(b.name)}</th><td>${esc(pct(b.narcotics))}</td><td>${esc(pct(b.jewelry))}</td><td>${esc(pct(b.bills))}</td></tr>`).join('')}</tbody></table></div>` : ''}</div></details>`;
+        <tr><th scope="row" data-no-i18n>${esc(b.name)}</th><td>${pct(b.narcotics)}</td><td>${pct(b.jewelry)}</td><td>${pct(b.bills)}</td></tr>`).join('')}</tbody></table></div>` : ''}</div></details>`;
   }
   function gaTrunks(s) {
     if (!S.models3d) m3dLoad();
@@ -21464,6 +21562,14 @@
         'Puts the vest on, so the armour bar shows when the save loads.');
     }
     // remove body armour (issue #95): the game keeps a vest as a permanent wardrobe item, so its colour can't be changed.
+    if (V.spare && !V.spare.problem && !dc.removeVest) {
+      const sp = V.spare, full = sp.have >= sp.max;
+      rows += worldField('Spare vests', 'tested', 'Fills the free vest slots in this character’s locker (up to 3).',
+        full ? `<span class="note" data-no-i18n>${sp.have} / ${sp.max} in locker (full)</span>`
+          : dc.spareVests ? pending('spareVests', `Will fill to ${sp.max} / ${sp.max}.`)
+          : `<button class="btn small" data-act="world-fill" data-what="spareVests" data-who="${c.key}">Fill the locker (${sp.have} of ${sp.max})</button>`,
+        full ? '' : `${sp.have} of ${sp.max} in locker.`);
+    }
     // This takes the character's vests out (the wardrobe's, worn or not, and the locker's spares), clears the armour kept
     // for them and takes a worn vest out of the outfit on now, so a new vest can be bought in the game and its colour
     // picked (player.py removeVest, items.remove_vests). Experimental: not tested on a PS5 yet. Offered whenever there is
@@ -24279,6 +24385,8 @@
     const d = draftOf(s.file);
     const n = editCount(d, s.file);
     const isDirty = dirty(s);
+    const sendWithManager = main.querySelector('[data-act="savemgr-apply"]');
+    if (sendWithManager) sendWithManager.disabled = manager.busy || !s.modified || isDirty || running() || !!S.saving;
     main.querySelector('[data-act="local-return"]')?.classList.toggle('primary', !isDirty);     // the bar's Save edits is the one then
     if (S.saving && Date.now() - S.saving.at > 180000) S.saving = null;   // never stuck on: the request ended long ago
     const busy = running() || !!S.saving, saving = !!S.saving || (running() && st.job.kind === 'patch');
@@ -24325,6 +24433,7 @@
           e.vestArmour != null && {label: `Stronger vest (${name})`, value: c?.vest?.max != null ? nf.format(Math.round(c.vest.max)) : '', newValue: nf.format(e.vestArmour)},
           e.armour != null && {label: `Body armour (${name})`, value: c?.vest?.armour != null ? nf2.format(c.vest.armour) : '', newValue: e.armour === 'full' ? (P?.vestArmour ?? 150) : e.armour},
           e.wearVest && {label: `Wear the vest (${name})`, value: '', newValue: 'on'},
+          e.spareVests && {label: `Spare vests (${name})`, value: c?.vest?.spare?.have != null ? `${c.vest.spare.have} / ${c.vest.spare.max}` : '', newValue: `${c?.vest?.spare?.max || 3} / ${c?.vest?.spare?.max || 3}`},
           e.removeVest && {label: `Remove body armour (${name})`, value: c?.vest?.vests ?? '', newValue: 'removed'}];
       }),
       ...Object.entries(w.levels || {}).flatMap(([k, ch]) => {
@@ -24869,6 +24978,15 @@
       if (running()) return;
       act('/api/pair/forget', {}, st => { onState(st); toast('Pairing removed.', 'ok'); });
       return;
+    }
+    if (a === 'savemgr-pick') {
+      if (manager.busy) return;
+      manager.host = b.dataset.host;
+      S.keep.savemgrManual = false;
+      managerAction('list'); return;
+    }
+    if (['savemgr-discover', 'savemgr-open', 'savemgr-apply', 'savemgr-cleanup'].includes(a)) {
+      managerAction(a.slice('savemgr-'.length), b.dataset.id); return;
     }
     if (['local-export','local-close','local-return'].includes(a)) { localFileAction(a); return; }
     if (a === 'enc-pick') { encOpen(b.dataset.name); return; }           // an encrypted save of a folder or zip
@@ -26580,7 +26698,8 @@
           ch[what] = what === 'meter' ? 'full' : true;
           if (what === 'profileForce') delete ch.profileLevel;
           if (what === 'wearVest') delete ch.vest; else if (what === 'vest') delete ch.wearVest;   // wear includes the armour the plain vest edit adds, so the two are one choice
-          if (what === 'removeVest') { delete ch.vest; delete ch.wearVest; delete ch.armour; delete ch.vestArmour; }     // removing the vest and adding, wearing or setting armour contradict
+          if (what === 'removeVest') { delete ch.vest; delete ch.wearVest; delete ch.armour; delete ch.vestArmour; delete ch.spareVests; }     // removing the vest and adding, wearing or setting armour contradict
+          if (what === 'spareVests') delete ch.removeVest;
           else if (what === 'vest' || what === 'wearVest') delete ch.removeVest;
         }
         if (Object.keys(ch).length) d[who] = ch; else delete d[who];
@@ -27594,6 +27713,13 @@
   document.addEventListener('submit', e => {
     const f = e.target;
     if (f.dataset.eqForm !== undefined) { e.preventDefault(); return; }   // the item-hash form: Enter does nothing (no inline handler: the page's CSP)
+    if (f.dataset.form === 'savemgr') {
+      e.preventDefault();
+      if (manager.busy) return;
+      manager.host = $('#savemgr-ip')?.value?.trim() || '';
+      managerAction('list');
+      return;
+    }
     if (f.dataset.form !== 'ip') return;
     e.preventDefault();
     const host = $('#ip').value.trim();
