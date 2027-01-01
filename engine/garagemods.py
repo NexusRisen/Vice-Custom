@@ -8942,6 +8942,34 @@ LABELS = dict(SLOTS)
 NAME = {wd: n for n, x in NAMES.items() for wd in words(x)}
 GROUP = {wd: g for g, x in GROUPS.items() for wd in words(x)}
 
+# Community-discovered liveries (JJTrick): P-996 LAZER (0xb39b0ae6) & Buzzard (0x2f03547b)
+_LAZER_LIVERIES = '050bd455326de6783c4b861b5e303dfc67ee51787985f4a7834b0831b7bb39b1'
+MODS.setdefault(0xb39b0ae6, {})['livery'] = (_LAZER_LIVERIES, '', True)
+for _w in words(_LAZER_LIVERIES):
+    LOOSE_SLOT.setdefault(_w, 'livery')
+NAME.update({
+    # P-996 LAZER
+    0x834b0831: 'Camo Splinter (Black, Olive & Tan)',
+    0x7985f4a7: 'Alternate Camo Splinter (Black, Tan & Gray)',
+    0x67ee5178: 'Camo Splinter Tiger Stripes (Black, Gray & Gold)',
+    0x5e303dfc: 'Dark Gray Splinter Camo',
+    0x326de678: 'Light Gray Splinter Camo',
+    0x050bd455: 'Fractured Camo (Blue, Red & Gray)',
+    0xb7bb39b1: 'Fractured Camo (Black, Gold & Gray)',
+    0x3c4b861b: 'Dazzle Camo (White & Black Lines)',
+    # Buzzard
+    0xc3541d9e: 'Vice City Police (Blue)',
+    0x93fdb35c: 'Vice-Dale Police (Green)',
+    0x4abdc844: 'Mariana County Sheriff',
+    0x5264784d: 'Leonard County Sheriff',
+    0x49ecd9c7: 'Kelly County Sheriff',
+    0x1d8c9179: 'Lummox County Sheriff',
+    0xd472eab3: 'NOOSE',
+    0x0bcb4e5b: 'US Army (Black)',
+    0x3cf62d6f: 'All Black (No Markings)',
+    0x38cb11b9: 'Stock',
+})
+
 
 def slots(mh):
     """{suffix: {"options": (word, ...), "stock": (word, ...), "nullable": bool}} of a model, in SLOTS order; {} for
