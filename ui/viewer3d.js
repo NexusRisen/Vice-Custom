@@ -679,6 +679,36 @@ export class Viewer {
     if (opts.signal?.aborted) { disposeTree(obj); throw new DOMException('aborted', 'AbortError'); }
     return this.putSlot(slot, obj, {tint, layer, hides, fabric, defer});
   }
+  setStance(stance, draw = true) {
+    if (!this.base) return false;
+    this.base.stance = stance && typeof stance.bones === 'object' ? stance : null;
+    this.posed();
+    if (this.slots.size) this.cull(false);
+    if (draw) this.render();
+    return true;
+  }
+  posed() {
+    this.base.llPoseN = (this.base.llPoseN || 0) + 1;
+    const {bones, rest, pose, stance} = this.base, list = pose && typeof pose.bones === 'object' ? pose.bones : {};
+    for (const [name, b] of bones) { const r = rest.get(name); b.position.copy(r[0]); b.quaternion.copy(r[1]); b.scale.copy(r[2]); }
+    const num = v => Array.isArray(v) && v.every(Number.isFinite);
+    for (const [name, x] of Object.entries(list)) {
+      const b = bones.get(name);
+      if (!b || !x) continue;
+      if (num(x.t) && x.t.length === 3) b.position.fromArray(x.t);
+      if (num(x.r) && x.r.length === 4) b.quaternion.fromArray(x.r).normalize();
+      if (num(x.s) && x.s.length === 3) b.scale.fromArray(x.s);
+    }
+    const q = new THREE.Quaternion();
+    for (const [name, x] of Object.entries(stance?.bones || {})) {
+      const b = bones.get(name);
+      if (!b || !x) continue;
+      if (num(x.r) && x.r.length === 4) b.quaternion.multiply(q.fromArray(x.r).normalize());
+      if (num(x.t) && x.t.length === 3) b.position.add(new THREE.Vector3().fromArray(x.t));
+    }
+    for (const sl of this.slots.values()) if (sl.root?.userData?.sgGrafted) this.poseGrafted(sl.root.userData.sgGrafted, list);
+    this.base.root.updateMatrixWorld(true);
+  }
   renameSlot(from, to) {
     const s = this.slots.get(from);
     if (!s || from === to) return false;

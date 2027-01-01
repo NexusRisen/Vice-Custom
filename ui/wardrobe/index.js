@@ -37,7 +37,7 @@ export const BUDGETS = Object.freeze({
   manifestGzipBytes: 400 * 1024,                // the per-character wardrobe manifest, over the wire
 });
 // the layouts by the window's width (CSS px): the widest one whose limit the width is under, else 'desktop'
-export const LAYOUTS = Object.freeze([['phone', 700], ['tablet', 1024], ['compact', 1280]]);
+export const LAYOUTS = Object.freeze([['phone', 620], ['tablet', 760], ['compact', 1080]]);
 // the phone's bottom sheet heights, smallest first
 export const SHEETS = Object.freeze(['peek', 'half', 'full']);
 // the keyboard shortcuts the editor answers (the help sheet lists them): [keys, English description, where]
