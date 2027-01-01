@@ -7146,10 +7146,11 @@ class H(BaseHTTPRequestHandler):
         if path == '/api/wardrobe/vc-wearing':         # Live equipped kits, body-kits, and tattoos for open save
             try:
                 import vcwardrobe
-                slot = (parse_qs(url.query).get('slot') or [''])[0]
-                if not slot:
-                    return self._send(400, {'error': 'bad_request'})
-                return self._send(200, vcwardrobe.wearing(slot_bytes(slot)))
+                slot_name = (parse_qs(url.query).get('slot') or [''])[0]
+                s = slot_by_file(slot_name) if slot_name else None
+                if not s:
+                    return self._send(404, {'error': 'not_found'})
+                return self._send(200, vcwardrobe.wearing(slot_latest_bytes(s)))
             except Exception as e:
                 code = str(e) if type(e).__name__ == 'FeatureError' else 'internal'
                 return self._send(400 if code != 'internal' else 500, {'error': code, 'detail': repr(e)[:300]})

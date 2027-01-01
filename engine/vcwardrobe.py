@@ -114,24 +114,44 @@ def wearing(save_bytes):
     out = {'cdn': CDN_BASE, 'characters': {}}
     cl = charlooks.read(save_bytes)
     tats = tattoos.read(save_bytes)
-    tat_by_who = {c['key']: c for c in (tats.get('characters') or [])}
+    ta_chars = tats.get('characters') or {}
+    if isinstance(ta_chars, list):
+        tat_by_who = {c.get('key'): c for c in ta_chars if isinstance(c, dict)}
+    else:
+        tat_by_who = ta_chars
     gn_map = getattr(garmentnames, 'NAMES', None) or getattr(garmentnames, 'GARMENT_NAMES', {})
 
     for who in ('lucia', 'jason'):
         c = (cl.get('characters') or {}).get(who) or {}
-        kits_raw = c.get('kits') or c.get('currentKits') or []
+        own = c.get('own') or {}
+        recs = own.get('records') or {}
+        # Prefer the active worn record + body record (deduped by hash+state)
+        active_rec = (own.get('worn') or {}).get('active')
+        ordered_keys = []
+        if active_rec and active_rec in recs:
+            ordered_keys.append(active_rec)
+        for rk in recs:
+            if rk not in ordered_keys:
+                ordered_keys.append(rk)
+        kits_raw = []
+        seen = set()
+        for rk in ordered_keys:
+            for entry in (recs.get(rk) or []):
+                if isinstance(entry, (list, tuple)) and entry:
+                    h = str(entry[0]).lower()
+                    st = str(entry[1]).lower() if len(entry) > 1 else npcclothes.BASE_STATE
+                elif isinstance(entry, dict):
+                    h = str(entry.get('id') or entry.get('hash') or '').lower()
+                    st = str(entry.get('state') or npcclothes.BASE_STATE).lower()
+                else:
+                    continue
+                if not h or (h, st) in seen:
+                    continue
+                seen.add((h, st))
+                kits_raw.append((h, st))
+
         worn, body_kits = [], []
-        for entry in kits_raw:
-            if isinstance(entry, (list, tuple)) and entry:
-                h = str(entry[0]).lower()
-                st = str(entry[1]).lower() if len(entry) > 1 else npcclothes.BASE_STATE
-            elif isinstance(entry, dict):
-                h = str(entry.get('id') or entry.get('hash') or '').lower()
-                st = str(entry.get('state') or npcclothes.BASE_STATE).lower()
-            else:
-                continue
-            if not h:
-                continue
+        for h, st in kits_raw:
             is_body = h in llnude.KITS
             npc_hit = npcclothes.lookup(h, st) or (npcclothes.lookup(h)[:1] or [None])[0]
             gn = gn_map.get(h)
@@ -142,10 +162,11 @@ def wearing(save_bytes):
             else:
                 worn.append(item)
         tc = tat_by_who.get(who) or {}
+        tat_list = tc.get('tattoos') or tc.get('owned') or tc.get('items') or []
         out['characters'][who] = {
             'now': c.get('now') or 'own',
             'worn': worn,
             'bodyKits': body_kits,
-            'tattoos': [t for t in (tc.get('tattoos') or []) if t.get('owned') or t.get('applied')],
+            'tattoos': [t for t in tat_list if isinstance(t, dict) and (t.get('owned') or t.get('applied') or t.get('on'))],
         }
     return out
