@@ -871,7 +871,7 @@ async function setWho(ctx, who) {
   const changed = ctx.store.get().who !== who;
   ctx.store.set({who, selected: null, hover: null});
   ctx.bus.emit('char:change', {who});
-  if (changed) ctx.announce(who === 'jason' ? 'Dressing Jason.' : 'Dressing Lucia.');
+  if (changed) { ctx.announce(who === 'jason' ? 'Dressing Jason.' : 'Dressing Lucia.'); ctx.host.onWho?.(who); }
   syncBar(ctx);
   drawFooter(ctx);
   charsCard(ctx);
