@@ -62,14 +62,18 @@ CONSUMABLES = (
     ('manifestick_pure', J('consumable_pocket_manifestick_002'), 10),
 )
 
-# Pocket items in catalog_sp never seen in game-only saves; never included in 'all'
+# Pocket items in catalog_sp never seen in game-only saves (plus Ammo Pack, Explosives Pack & Parachute from PR #1036); never included in 'all'
 EXPERIMENTAL = (
     ('trauma_kit', J('consumable_pocket_trauma_kit_001'), 10),
     ('first_aid_kit', J('consumable_pocket_first_aid_kit_001'), 10),
     ('energy_bar', J('consumable_pocket_health_bar_001'), 10),
     ('vet_pills', J('consumable_pocket_vet_pills_001'), 2),
     ('pet_snacks', J('consumable_pocket_petsnack_001'), 10),
+    ('ammo_pack', J('consumable_pocket_ammo_bag_001'), 3),
+    ('explosives_pack', J('consumable_pocket_explosives_bag_001'), 3),
+    ('parachute', J('tool_parachute_backpack'), 1),
 )
+SLOT = {J('tool_parachute_backpack'): J('slotid_tool')}
 
 ALL_CONSUMABLES = CONSUMABLES + EXPERIMENTAL
 ORDER = [h for _, h, _ in CONSUMABLES]
@@ -93,6 +97,9 @@ RAW_NAME = {
     J('consumable_pocket_health_bar_001'): 'consumable_pocket_health_bar_001',
     J('consumable_pocket_vet_pills_001'): 'consumable_pocket_vet_pills_001',
     J('consumable_pocket_petsnack_001'): 'consumable_pocket_petsnack_001',
+    J('consumable_pocket_ammo_bag_001'): 'consumable_pocket_ammo_bag_001',
+    J('consumable_pocket_explosives_bag_001'): 'consumable_pocket_explosives_bag_001',
+    J('tool_parachute_backpack'): 'tool_parachute_backpack',
 }
 
 # Official GTA VI in-game display names
@@ -111,6 +118,9 @@ LABEL = {
     J('consumable_pocket_health_bar_001'): 'Energy Bar',
     J('consumable_pocket_vet_pills_001'): 'Veterinary Pills',
     J('consumable_pocket_petsnack_001'): 'Pet Snacks x10',
+    J('consumable_pocket_ammo_bag_001'): itemnames.ITEM_LABELS.get(J('consumable_pocket_ammo_bag_001'), 'Ammo Pack'),
+    J('consumable_pocket_explosives_bag_001'): itemnames.ITEM_LABELS.get(J('consumable_pocket_explosives_bag_001'), 'Explosives Pack'),
+    J('tool_parachute_backpack'): itemnames.ITEM_LABELS.get(J('tool_parachute_backpack'), 'Parachute'),
 }
 
 # Short helper subtitles where colloquial names differ from the in-game brand name
@@ -133,7 +143,7 @@ class _State:
         qty = guns._column(inv[money.K_MAIN][Q], False)
         self.rows = {}                                           # item -> {'pos', 'guid', 'qty'}
         for r in self.view['rows']:
-            if r['item'] not in MOST or r['slot'] != POCKET:
+            if r['item'] not in MOST or r['slot'] != SLOT.get(r['item'], POCKET):
                 continue                                         # other items, and a consumable kept elsewhere (the safehouse)
             if r['list'] != 1 or r['parent_guid'] != self.view['root'] or r['item'] in self.rows or qty[r['pos']] < 1:
                 raise fl.FeatureError('consumables_layout')
@@ -224,7 +234,7 @@ class _NewRows:
     """The rows a character gets, in the form items._layout takes: one pocket row per consumable added."""
 
     def __init__(self, st, add):
-        self.rows = [{'list': 1, 'item': h, 'slot': POCKET, 'parent': ('old', st.view['root']), 'qty': q, 'eq': False,
+        self.rows = [{'list': 1, 'item': h, 'slot': SLOT.get(h, POCKET), 'parent': ('old', st.view['root']), 'qty': q, 'eq': False,
                       'extra': {}} for h, q in add]
 
 

@@ -591,25 +591,31 @@ def serve_command(sock, oracle_host, oracle_port, prepare_ipv6=None, address_att
                 # and once a data connection has come every later answer gives the address it reached (DATA_REACHED).
                 want_global, why = should_advertise_global(peer_ip)
                 reached = DATA_REACHED["ipv6"]
-                if reached is not None:
-                    # the console's data connection already reached this address: give it the same one (issue #158)
-                    address = reached
-                    print("[compat] advertising the IPv6 data address the PS5's last data connection reached (%s)"
-                          % address_kind(address), flush=True)
-                elif want_global:
-                    try:
-                        address = local_global_ipv6(sock)
-                        print("[compat] advertising a global IPv6 data address (%s)" % why, flush=True)
-                    except LocalIPv6Unavailable:
+                try:
+                    if reached is not None:
+                        # the console's data connection already reached this address: give it the same one (issue #158)
+                        address = reached
+                        print("[compat] advertising the IPv6 data address the PS5's last data connection reached (%s)"
+                              % address_kind(address), flush=True)
+                    elif want_global:
+                        try:
+                            address = local_global_ipv6(sock)
+                            print("[compat] advertising a global IPv6 data address (%s)" % why, flush=True)
+                        except LocalIPv6Unavailable:
+                            address = select_link_local(sock, address_attempts, sub if cmd == 0x91 else None)
+                            print("[compat] wanted a global IPv6 data address but found none; using link-local", flush=True)
+                    else:
                         address = select_link_local(sock, address_attempts, sub if cmd == 0x91 else None)
-                        print("[compat] wanted a global IPv6 data address but found none; using link-local", flush=True)
-                else:
-                    address = select_link_local(sock, address_attempts, sub if cmd == 0x91 else None)
-                if prepare_ipv6 is None:
-                    raise ValueError("IPv6 data listener was not configured")
-                prepare_ipv6()
-                print("[compat] the PS5 asked for the newer console info: IPv6 data, oracle keys", flush=True)
-                watch_data_connection(address)
+                    if prepare_ipv6 is None:
+                        raise ValueError("IPv6 data listener was not configured")
+                    prepare_ipv6()
+                    print("[compat] the PS5 asked for the newer console info: IPv6 data, oracle keys", flush=True)
+                    watch_data_connection(address)
+                except LocalIPv6Unavailable:
+                    # PR #1021: if this PC has no IPv6 address on the adapter facing the PS5, fall back to IPv4 automatically
+                    extended = False
+                    address = DATA_ADDRESS
+                    print("[compat] no IPv6 address on this adapter for the PS5: falling back to IPv4 automatically", flush=True)
             else:
                 address = DATA_ADDRESS
                 print("[compat] IPv4 send-back: the PS5 asked for the newer console info and gets the legacy one" if forced

@@ -265,8 +265,8 @@ AMMO_TYPES = ('pistol', 'revolver', 'smg', 'rifle', 'shotgun', 'sniper', 'marksm
               # 1.55.0: the grenade launcher, flare gun and Coil Shocker, and the Molotov and Flash Grenade (their ids are
               # ammo_<type>, the item database's names; game-written saves hold each at slotid_ammo under the character)
               'launched_grenade', 'special_flare', 'special_stun', 'molotov', 'thrown_flashbang',
-              # Non-lethal ammo handed out by Chapter 5 missions (AMMO_NONLETHAL below)
-              'pistol_rubber', 'rifle_rubber', 'sniper_non_lethal')
+              # Non-lethal ammo handed out by Chapter 5 missions (AMMO_NONLETHAL below; #1031 adds shotgun_bag)
+              'pistol_rubber', 'rifle_rubber', 'sniper_non_lethal', 'shotgun_bag')
 AMMO_ITEMS = {joaat('ammo_' + t): t for t in AMMO_TYPES}
 AMMO_ITEMS[0x785b097b] = 'speargun'          # ammo_launched_spear (the item database's name); 'speargun' since 1.4x
 AMMO_HASH = {t: h for h, t in AMMO_ITEMS.items()}
@@ -274,7 +274,7 @@ AMMO_HASH = {t: h for h, t in AMMO_ITEMS.items()}
 _AMMO_TEXT = {'launched_grenade': 'Grenade launcher ammo', 'special_flare': 'Flare gun ammo', 'special_stun': 'Coil Shocker charge',
               'molotov': 'Molotov', 'thrown_flashbang': 'Flash grenade',
               'pistol_rubber': 'Rubber pistol ammo', 'rifle_rubber': 'Rubber assault rifle ammo',
-              'sniper_non_lethal': 'Sniper rifle non-lethal ammo'}
+              'sniper_non_lethal': 'Sniper rifle non-lethal ammo', 'shotgun_bag': 'Shotgun non-lethal ammo'}
 
 
 def _sentence(text):
@@ -291,7 +291,7 @@ SLOT_AMMO = joaat('slotid_ammo')
 # standard type leaves in a real save. The full amount of grenades, sticky bombs, RPG and speargun ammo isn't known.
 AMMO_FULL = {'pistol': 100, 'shotgun': 100, 'marksman': 120, 'rifle': 300, 'sniper': 80,
              'revolver': 100, 'smg': 300, 'mg': 200, 'minigun': 300, 'sporting': 200}
-AMMO_NONLETHAL = {'pistol_rubber': 100, 'rifle_rubber': 300, 'sniper_non_lethal': 80}
+AMMO_NONLETHAL = {'pistol_rubber': 100, 'rifle_rubber': 300, 'sniper_non_lethal': 80, 'shotgun_bag': 100}
 # The most Vice Custom writes where the full load isn't known. Where it is, the full load is the limit: tested on a PS5,
 # the game cut 9,999 rounds back to a full load when it loaded the save.
 AMMO_MAX = 9999

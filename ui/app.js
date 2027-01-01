@@ -5206,7 +5206,8 @@
     const head = `<div class="group consumables" id="missing-ammo"><div class="section-head">
         <p>Adds ordinary ammo types a character isn’t carrying yet, at a full load. Each type takes one inventory slot, up to ${nf.format(M?.itemMax ?? 5328)} in all. Grenades, sticky bombs, Molotovs and Flash Grenades come with their weapons under Add guns, so they aren’t listed here.</p>
         <p class="note">New in this version, not tested on a PS5 yet: grenade launcher, flare gun, RPG and speargun ammo and the Coil Shocker charge. Their full load isn’t known, so they come with as many as a game save holds.</p>
-        <p class="note">Minigun ammo isn’t added with all the others, because nobody has found a minigun in the story yet. You can still add it by itself.</p></div>`;
+        <p class="note">Minigun ammo isn’t added with all the others, because nobody has found a minigun in the story yet. You can still add it by itself.</p>
+        <p class="note">Non-lethal ammo (pistol, assault rifle, sniper, and shotgun) is added individually only. In the game, non-lethal ammo counts appear in blue on the weapon wheel and HUD (rubber assault rifle ammo has been confirmed usable on PS5).</p></div>`;
     if (!M) return head + '<div class="callout">This part of the save can’t be read yet.</div></div>';
     const acts = `<div class="row cons-acts"><button class="btn small" data-act="mammo-all" ${left ? '' : 'disabled'}>Add all missing</button>
         <button class="btn small quiet" data-act="mammo-none" ${consCount(picks) ? '' : 'disabled'}>Clear</button></div>`;
@@ -6468,10 +6469,13 @@
     const now = R?.characters?.[who]?.now || 'own';
     const active = picked?.restore ? 'own' : picked?.preset || now;
     const fits = who === 'lucia' ? [
+      ['swim', T('Bikini'), ['77d5865b', 'afead15f']],
+      ['gym', T('Workout clothes') + ' · Cellerica', ['8a534493', '29c7452c']],
       ['fit', 'Slim Fit Tank + Training Leggings', ['62d2e13b', '7d8094c9']],
       ['dress', 'Scoop Neck Side Slit Dress (Black)', ['0e758813']],
       ['sports', 'Sports Bodysuit', ['f6b9ab99']],
     ] : [
+      ['swim', T('Boxer briefs'), ['8b5c736e']],
       ['fit', 'Fitted Tank + Sports Shorts', ['dea658c2', '711ebc42']],
       ['casual', 'Muscle Tank + Classic Joggers', ['088192ed', '239be3cc']],
       ['sport', 'Eris Sports Tank + Sports Shorts', ['b5eedcd7', '711ebc42']],
@@ -6486,7 +6490,7 @@
       });
     }
     const source = JSON.stringify([file, who, active]);
-    if (bodyChoice?.source !== source) bodyChoice = {source, model: '', outfit: 'fit'};
+    if (bodyChoice?.source !== source) bodyChoice = {source, model: '', outfit: 'swim'};
     const fit = fits.find(x => x[0] === bodyChoice.outfit) || fits[0];
     const model = bodyChoice.model || active;
     const presets = (R?.presets?.[who] || []).filter(p => p.id !== 'own');
