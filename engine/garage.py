@@ -7765,8 +7765,10 @@ def read(b):
                                   for c in p['containers'] if c[3] in GARAGES],
                       'catalog': st_[3] if st_ else None, 'counted': p['counted'], 'sold': p['sold'],
                       'storyGiven': p['storyGiven'],
+                      'misplacedImpound': (pid in v['owned'] and p['kind'] == 'impound' and (v['owned'][pid]['row']['parent_guid'] == v['storage']['guid'] or (st_ is not None and st_[3] != 0))),
                       'removable': pid in v['owned'] and p['kind'] in ('garage', 'edition', 'unavailable', 'impound')})
     out['properties'] = props
+    out['badImpounds'] = [p['id'] for p in props if p.get('misplacedImpound')]
     cat = []
     police = set(police_models())
     for mh, m in MODELS.items():

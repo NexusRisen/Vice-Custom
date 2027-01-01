@@ -18286,9 +18286,15 @@
     const pfBar = `<div class="ga-prop-filters" role="group" aria-label="Filter properties">
       ${[['all', 'All', normal.length], ['available', 'Available', availN], ['owned', 'Owned', ownedN]].map(([k, lab, cnt]) => `
         <button type="button" class="ga-pill small${pf === k ? ' is-on' : ''}" data-act="ga-pfilter" data-filter="${k}" aria-pressed="${pf === k}"><span>${lab}</span><span class="n" data-no-i18n>${nf.format(cnt)}</span></button>`).join('')}</div>`;
+    const badImp = (G.badImpounds || []).filter(pid => { const p = G.properties.find(x => x.id === pid); return p && p.owned && !carsInProp(pid); });
+    const badAllStaged = badImp.length > 0 && badImp.every(pid => g.removeProps?.[pid]);
+    const badImpBanner = (G.badImpounds || []).length ? `<div class="callout warn" style="margin-bottom:.75rem">
+      <strong>Impound lot fix available:</strong> This save has ${G.badImpounds.length} impound ${G.badImpounds.length === 1 ? 'lot' : 'lots'} stored in the wrong property slot or unlock state (which shouldn’t appear as a garage in-game).
+      <div class="row" style="margin-top:.45rem"><button type="button" class="btn small ${badAllStaged ? 'quiet' : 'primary'}" data-act="ga-fix-impounds" ${!badImp.length ? 'disabled title="Move or remove vehicles from the impound lot first"' : ''}>${badAllStaged ? 'Undo impound fix' : badImp.length ? `Fix ${badImp.length} misplaced impound ${badImp.length === 1 ? 'lot' : 'lots'}` : 'Empty impound lot first'}</button></div>
+    </div>` : '';
     return `<div class="group ga-props"><div class="section-head"><h3>Garages and properties</h3>${riskTag('caution')}
         <p>Gives a garage the way the game records one you own, with its spots empty. A garage Vice City Real Estate sells also gets a $0 purchase in the bank’s history, as buying it would add; nothing is paid.</p></div>
-      ${pfBar}
+      ${badImpBanner}${pfBar}
       ${shownNormal.length ? `<ul class="ga-prop-grid">${shownNormal.map(item).join('')}</ul>` : '<p class="note">No properties match this filter.</p>'}
       <div class="ga-exp">
         <div class="row ga-exp-here"><span class="ga-exp-lbl">Experimental: story safehouses, impound lots and garages never on sale</span>
@@ -26366,6 +26372,15 @@
       if (a === 'ga-rmprop') {
         const pid = b.dataset.pid, g = gaDraft(s.file);
         if (g.removeProps[pid]) delete g.removeProps[pid]; else { g.removeProps[pid] = true; g.exp = true; }
+        gaTidy(s.file); gaRender(); return;
+      }
+      if (a === 'ga-fix-impounds') {
+        const g = gaDraft(s.file), bad = G.badImpounds || [];
+        const allOn = bad.length > 0 && bad.every(pid => g.removeProps[pid]);
+        for (const pid of bad) {
+          if (allOn) delete g.removeProps[pid];
+          else { g.removeProps[pid] = true; g.exp = true; }
+        }
         gaTidy(s.file); gaRender(); return;
       }
       if (a === 'ga-standout-room') {          // #186: a car picked in a standard garage's spot moves, so a standout fits
