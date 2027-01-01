@@ -193,6 +193,22 @@ export const STUDIO_PANELS = Object.freeze([
   {az: 138, el: 16, w: 0.55, h: 2.4, c: [1, 0.8, 0.68], i: 3.8},
   {az: 0, el: 78, w: 1.6, h: 1.6, c: [1, 1, 1], i: 1.6},
 ]);
+function studioRoom() {
+  const scene = new THREE.Scene();
+  const box = new THREE.Mesh(new THREE.BoxGeometry(12, 8, 12), new THREE.MeshBasicMaterial({color: new THREE.Color(0.03, 0.032, 0.038), side: THREE.BackSide}));
+  box.position.y = 2.5;
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), new THREE.MeshBasicMaterial({color: new THREE.Color(0.05, 0.05, 0.055)}));
+  floor.rotation.x = -Math.PI / 2; floor.position.y = -1.4;
+  scene.add(box, floor);
+  for (const p of STUDIO_PANELS) {
+    const a = THREE.MathUtils.degToRad(p.az), e = THREE.MathUtils.degToRad(p.el), d = 4.2;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(p.w, p.h), new THREE.MeshBasicMaterial({color: new THREE.Color(...p.c).multiplyScalar(p.i), side: THREE.DoubleSide}));
+    m.position.set(Math.sin(a) * Math.cos(e) * d, Math.sin(e) * d, Math.cos(a) * Math.cos(e) * d);
+    m.lookAt(0, 0, 0);
+    scene.add(m);
+  }
+  return scene;
+}
 const meshesOf = root => { const out = []; root?.traverse(o => { if (o.isMesh) out.push(o); }); return out; };
 const matName = m => String(m?.name || '');
 // each mesh its own materials, so a tint or a paint never reaches another piece that shared one
@@ -662,6 +678,59 @@ export class Viewer {
     const obj = await this.open(src, opts);
     if (opts.signal?.aborted) { disposeTree(obj); throw new DOMException('aborted', 'AbortError'); }
     return this.putSlot(slot, obj, {tint, layer, hides, fabric, defer});
+  }
+  renameSlot(from, to) {
+    const s = this.slots.get(from);
+    if (!s || from === to) return false;
+    this.removeSlot(to, false);
+    this.slots.delete(from);
+    this.slots.set(to, s);
+    if (this.lit === from) this.lit = to;
+    return true;
+  }
+  replaceBase(obj, {meshLayers = {}} = {}) {
+    if (!this.base) return null;
+    const old = meshesOf(this.base.root).filter(o => !this.isSlotMesh(o));
+    const fresh = meshesOf(obj);
+    for (const o of fresh) {
+      const k = Object.keys(meshLayers).find(g => o.name.startsWith(g));
+      o.userData.sgLayer = k ? meshLayers[k] : '';
+      const was = old.find(x => x.name === o.name);
+      if (was) o.userData.sgHidden = was.userData.sgHidden;
+    }
+    const wrap = new THREE.Group();
+    for (const o of fresh) wrap.add(o);
+    this.bindToBase(wrap);
+    for (const o of fresh) this.base.root.add(o);
+    obj.traverse(o => { if (o.isMesh && !fresh.includes(o)) disposeTree(o); });
+    return {fresh, old};
+  }
+  isSlotMesh(o) {
+    for (let p = o; p && p !== this.base?.root; p = p.parent) for (const s of this.slots.values()) if (s.root === p) return true;
+    return false;
+  }
+  dropMeshes(list = []) {
+    for (const o of list) { o.parent?.remove(o); disposeTree(o); }
+    if (this.base) this.cull(false);
+    this.render();
+  }
+  setTier(q) {
+    if (!this.renderer || (q !== 'web' && q !== 'hd') || this.quality === 'simple' || this.quality === q) return false;
+    this.quality = q;
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, q === 'hd' ? 2 : 1.5));
+    this.anisotropy = Math.min(this.renderer.capabilities.getMaxAnisotropy?.() || 1, q === 'hd' ? 8 : 4);
+    const sm = q === 'hd' ? 2048 : 1024;
+    if (this.key?.shadow) { this.key.shadow.mapSize.set(sm, sm); this.key.shadow.map?.dispose(); this.key.shadow.map = null; }
+    this.resize();
+    return true;
+  }
+  studioEnv() {
+    if (this.studioMap || !this.renderer) return this.studioMap || null;
+    const pmrem = new THREE.PMREMGenerator(this.renderer), room = studioRoom();
+    this.studioMap = pmrem.fromScene(room, 0.02).texture;
+    room.traverse(o => { o.geometry?.dispose(); o.material?.dispose?.(); });
+    pmrem.dispose();
+    return this.studioMap;
   }
   // a parsed piece into a slot (setSlot, or the page's own loading of several at once)
   putSlot(slot, obj, {tint = null, layer = '', hides = [], fabric = false, defer = false} = {}) {
