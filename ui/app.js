@@ -4342,6 +4342,7 @@
                            ...(msCount(d.magazineStyles) ? {magazineStyles: msEdit(d.magazineStyles)} : {}),
                            ...(gaCount(d.garage) ? {garage: gaEdit(d.garage)} : {}),
                            ...(cgCount(d.carGuns) ? {carGuns: cgEdit(d.carGuns)} : {}),
+                           ...(vcBypassLimit() ? {bypassItemLimit: true} : {}),
                            ...(consCount(d.consumables) ? {consumables: JSON.parse(JSON.stringify(d.consumables))} : {}),
                            ...(consCount(d.missingAmmo) ? {missingAmmo: JSON.parse(JSON.stringify(d.missingAmmo))} : {}),
                            ...(ofCount(d.outfits) ? {outfits: ofEdit(d.outfits)} : {}),
@@ -8486,7 +8487,7 @@
     return {
       draftOf,
       redraw: () => {
-        const el = document.querySelector('[data-wdx-region="studio"]') || document.querySelector('#vcl-studio-slot');
+        const el = document.querySelector('#vcl-studio-slot');
         if (el && window.VCWardrobe) el.innerHTML = window.VCWardrobe.render(f, S.wd.who, nw3VcApi(f));
       },
       commitDraft: () => { renderPending(); renderCounts(); },
@@ -8498,13 +8499,9 @@
     return {
       contract: 1, version: PAGE_VERSION || '', demo: !!window.SG_DEMO, file,
       who: () => (S.wd.who === 'jason' ? 'jason' : 'lucia'),
-      renderStudio: (el, w) => {
-        const f = file();
-        if (el && f && window.VCWardrobe) el.innerHTML = window.VCWardrobe.render(f, w || S.wd.who, nw3VcApi(f));
-      },
       onWho: w => {
         if (S.wd.who !== w) S.wd.who = w;
-        const el = document.querySelector('[data-wdx-region="studio"]') || document.querySelector('#vcl-studio-slot'), f = file();
+        const el = document.querySelector('#vcl-studio-slot'), f = file();
         if (el && f && window.VCWardrobe) el.innerHTML = window.VCWardrobe.render(f, w, nw3VcApi(f));
       },
       api, T, esc, lang: () => document.documentElement.lang || 'en', experimental: () => wdExp(),
@@ -8640,7 +8637,7 @@
     if (!gunsHere.includes(W.gun)) W.gun = gunsHere[0] || null;
     const stage = sub === 'weapons' ? wdWeaponsStage(s, gunsHere)
       : sub === 'outfits' ? `<div class="group wd-stage-card">${ofMain(s, who)}</div>`
-      : sub === 'editor' ? `<div class="group wd-stage-card">${nw3Switch()}${nw3On() ? nw3Html() : `${oeMain(s, who)}<div id="vcl-studio-slot" style="margin-top:1.1rem">${window.VCWardrobe ? window.VCWardrobe.render(s.file, who, nw3VcApi(s.file)) : ''}</div>`}</div>`
+      : sub === 'editor' ? `<div class="group wd-stage-card">${nw3Switch()}${nw3On() ? nw3Html() : oeMain(s, who)}<div id="vcl-studio-slot" style="margin-top:1.1rem">${window.VCWardrobe ? window.VCWardrobe.render(s.file, who, nw3VcApi(s.file)) : ''}</div></div>`
       : sub === 'fursuit' ? `<div class="group wd-stage-card">${fsStage()}</div>`
       : sub === 'tools' ? wdToolsStage(s, who)
       : sub === 'barber' ? `<div class="wd-barber">${wdBarberStage(s, who)}</div>`
@@ -9340,13 +9337,18 @@
     return S.wd.exp;
   }
   const WD_EXP_GO = 'Turn on Experimental options at the top of Wardrobe and gear to use it.';
+  const VC_BYPASS_LIMIT = 'vc.bypassItemLimit';
+  const vcBypassLimit = () => { try { return wdExp() && localStorage.getItem(VC_BYPASS_LIMIT) === '1'; } catch { return false; } };
   function wdExpPanel() {
-    const on = wdExp(), go = (sub, label) => `<button type="button" class="link" data-act="wd-sub" data-sub="${sub}">${esc(label)}</button>`;
+    const on = wdExp(), bypass = vcBypassLimit(), go = (sub, label) => `<button type="button" class="link" data-act="wd-sub" data-sub="${sub}">${esc(label)}</button>`;
     // 1.53.1: the bar of the Garage's and the Guns' switch (.ga-exp-top), at the top of the section, lit when on
     return `<div class="ga-exp-top wd-exp-top${on ? ' is-on' : ''}">
       <label class="toggle exp-switch"><input type="checkbox" role="switch" data-wd-exp aria-describedby="wd-exp-help" ${on ? 'checked' : ''}><span class="track" aria-hidden="true"></span> ${sign('caution')}<strong>Experimental options</strong></label>
       <p class="note${on ? ' warn' : ''}" id="wd-exp-help">Shows extra options that haven’t been tested on a PS5 yet. They can make the game hide an outfit or drop a piece of clothing, so keep a backup of your save.</p>
-      ${on ? `<ul class="wd-exp-list">
+      ${on ? `<div class="row" style="margin:.45rem 0 .25rem;align-items:center;gap:.65rem;flex-wrap:wrap">
+        <label class="toggle exp-switch"><input type="checkbox" role="switch" data-vc-bypass-limit ${bypass ? 'checked' : ''}><span class="track" aria-hidden="true"></span> <strong>Bypass inventory slot limit</strong></label>
+        <span class="note${bypass ? ' warn' : ''}" style="margin:0">Allows edits past the usual 5,328-slot cap (for saves that already work over the limit).</span>
+      </div><ul class="wd-exp-list">
         <li><span>Save clothes the game hasn’t given the character, one outfit at a time:</span> ${go('editor', 'Outfit editor')} <span>(Advanced options)</span></li>
         <li><span>Save pieces marked “Not tested yet”, worn an untested way:</span> ${go('editor', 'Outfit editor')} <span>(Advanced options)</span></li>
         <li><span>Save untested ways of wearing a piece, and untested outfit names:</span> ${go('editor', 'Outfit editor')} <span>(Advanced options)</span></li>
@@ -9862,7 +9864,7 @@
     let left = 0;
     for (const who of ['lucia', 'jason']) {
       const used = wdClothingSlots(file, who);   // null: the inventory's size isn't known, so no cap (as before)
-      let room = used == null ? Infinity : Math.max(0, (WDX.limit ?? 4095) - used);
+      let room = (vcBypassLimit() || used == null) ? Infinity : Math.max(0, (WDX.limit ?? 4095) - used);
       const keys = new Set(wdPicks(file, who).map(p => p.item));
       for (const [c, , clothing] of WD_CATS)
         if (clothing || c === 'piercings') for (const e of wdOffered(file, who, c)) {
@@ -27469,6 +27471,12 @@
       try { localStorage.setItem(WD_EXP, el.checked ? '1' : '0'); } catch { /* this page only */ }
       wdRender(true);
       $('[data-wd-exp]')?.focus();
+      return;
+    }
+    if (el.dataset.vcBypassLimit !== undefined) {
+      try { localStorage.setItem(VC_BYPASS_LIMIT, el.checked ? '1' : '0'); } catch { /* this page only */ }
+      wdRender(true);
+      $('[data-vc-bypass-limit]')?.focus();
       return;
     }
     if (el.dataset.wdHairmulti !== undefined) {   // the override of one hairstyle per edit; off again keeps the latest pick only

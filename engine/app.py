@@ -3045,6 +3045,8 @@ def patch_edits(body):
         if not isinstance(body['garage'], dict):
             raise ValueError('garage must be an object')
         edits['garage'] = body['garage']
+    if body.get('bypassItemLimit') is True:
+        edits['bypassItemLimit'] = True
     if body.get('carGuns'):                     # Guns on any parked road vehicle (carguns.py, experimental)
         if not isinstance(body['carGuns'], dict):
             raise ValueError('carGuns must be an object')

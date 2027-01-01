@@ -427,6 +427,9 @@ def apply(b, edits):
     'fog', radio.py's 'radio', phonecontacts.py's 'contacts' and, while TELEPORT is on, teleport.py's 'teleport' (refused
     as bad_request otherwise). A bad_request names
     the part and the field it was about (named)."""
+    if edits.get('bypassItemLimit') and not money.bypass_active():
+        with money.bypass_item_limit(True):
+            return apply(b, edits)
     fix_log = []
     if edits.get('fixInventory'):                    # first: a character's inventory repaired (invrepair.py, experimental), so the
         import invrepair                             # parts below that refuse a damaged inventory can work on the repaired one

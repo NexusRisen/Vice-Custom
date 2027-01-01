@@ -1106,7 +1106,7 @@ def _write_kits(t, invs, views, plans):
     award ids appended to AwardIds with a count of 1, then checks that nothing else changed. (new text, {who: {guid of
     an unequipped kit}})."""
     for who, p in plans.items():
-        if len(views[who]['items']) + len(p['rows']) > ITEM_MAX:
+        if not money.bypass_active() and len(views[who]['items']) + len(p['rows']) > ITEM_MAX:
             raise fl.FeatureError('item_limit')
     t2 = t
     unequipped = {}
@@ -1504,7 +1504,7 @@ def _add_guns(b, want):
                         any_experimental = True
         if not add:
             continue
-        if len(view['items']) + sum(wp['rows'] for wp in add) > ITEM_MAX:
+        if not money.bypass_active() and len(view['items']) + sum(wp['rows'] for wp in add) > ITEM_MAX:
             raise fl.FeatureError('item_limit')
         plan[who] = (view, add)
     if not plan:
@@ -1846,7 +1846,7 @@ def _extend(b, extra):
         plan = _ext_plan(view, who, extra['variants'].get(who), extra['mods'].get(who), extra['named'], extra['legendary'].get(who))
         if not plan['rows']:
             continue
-        if len(view['items']) + len(plan['rows']) > ITEM_MAX:
+        if not money.bypass_active() and len(view['items']) + len(plan['rows']) > ITEM_MAX:
             raise fl.FeatureError('item_limit')
         plans[who] = (view, plan)
     if not plans:

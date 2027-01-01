@@ -161,6 +161,21 @@ ITEM_HEADROOM = 300
 # edit) when that is more than the cap: removing 100 garments makes room for 100 rows of a car in the same edit, while
 # an edit that only adds still can't take a save past the cap or past what it had.
 _EDIT_START = contextvars.ContextVar('sg_item_edit_start', default=None)
+_BYPASS_LIMIT = contextvars.ContextVar('sg_item_bypass_limit', default=False)
+
+
+@contextlib.contextmanager
+def bypass_item_limit(on=True):
+    """Opt-in Experimental override: allow edits to exceed ITEM_MAX/ITEM_HEADROOM for saves that already work past the cap."""
+    tok = _BYPASS_LIMIT.set(bool(on))
+    try:
+        yield
+    finally:
+        _BYPASS_LIMIT.reset(tok)
+
+
+def bypass_active():
+    return bool(_BYPASS_LIMIT.get())
 
 
 @contextlib.contextmanager
@@ -182,12 +197,16 @@ def item_cap(n, most=None, headroom=None, who=None):
     """The most Items entries an edit may leave a character's inventory with when it has n now: ITEM_MAX plus
     ITEM_HEADROOM, or n when that is more, so a save is never refused for what it has already, or what `who` had when the
     edit began (edit_start) when that is more still (most and headroom: a module's own copies, which the tests lower)."""
+    if _BYPASS_LIMIT.get():
+        return max(n + 100000, 100000)
     most = ITEM_MAX if most is None else most
     return max(most + (ITEM_HEADROOM if headroom is None else headroom), n, _start(who))
 
 
 def item_over(n, add, most=None, headroom=None, who=None):
     """True when adding `add` Items entries to an inventory of n passes item_cap. Adding none never does."""
+    if _BYPASS_LIMIT.get():
+        return False
     return add > 0 and n + add > item_cap(n, most, headroom, who)
 
 

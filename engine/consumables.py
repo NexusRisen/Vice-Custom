@@ -324,7 +324,7 @@ def apply(b, choice):
                 else:
                     expect[h] = cur
         if change_ or add_ or drop_:
-            if len(st.view['items']) - len(drop_) + len(add_) > ITEM_MAX:
+            if not money.bypass_active() and len(st.view['items']) - len(drop_) + len(add_) > ITEM_MAX:
                 raise fl.FeatureError('item_limit')
             plans[who] = (st, change_, add_, drop_, expect)
     if not plans:

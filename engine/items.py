@@ -688,7 +688,7 @@ def apply(b, choice):
     for who, nth in sorted(((w, NTH[w]) for w in plans), key=lambda x: x[1]):      # Lucia's GUIDs first, then Jason's
         p = plans[who]
         n_items = len(_column(invs[nth][money.K_ITEMS]))
-        if n_items + len(p.rows) > ITEM_MAX:
+        if not money.bypass_active() and n_items + len(p.rows) > ITEM_MAX:
             raise fl.FeatureError('item_limit')
         laid[who] = _layout(p, invs[nth], next_guid)
     t2 = t
@@ -789,7 +789,7 @@ def add_pocket_rows(b, who, ids, qty=1):
         view = guns._view(invs[nth], who)
     except fl.FeatureError as e:
         raise fl.FeatureError('items_layout' if str(e) == 'guns_layout' else str(e)) from e
-    if len(view['items']) + len(ids) > ITEM_MAX:
+    if not money.bypass_active() and len(view['items']) + len(ids) > ITEM_MAX:
         raise fl.FeatureError('item_limit')
     high, used, low = _console(invs)
     at = [low]

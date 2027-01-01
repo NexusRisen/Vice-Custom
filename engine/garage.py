@@ -2266,7 +2266,7 @@ def _apply_mods(b, req):
         t, v = t2, _view(t2)
     new_rows = [(p['guid'], item, slot) for p in plan for item, slot in p['add']]
     if new_rows:
-        if len(v['items']) + len(new_rows) > ITEM_BUDGET:
+        if not money.bypass_active() and len(v['items']) + len(new_rows) > ITEM_BUDGET:
             raise fl.FeatureError('item_limit')
         guids = _Guids(_context(s, v)['guids'], v['own_hi'])
         block = guids.block(len(new_rows))
@@ -3606,7 +3606,7 @@ def _apply_police_kit(b, req):
         t, v = t2, _view(t2)
     new_rows = [(p['guid'], item, slot) for p in plan for item, slot in p['add']]
     if new_rows:
-        if len(v['items']) + len(new_rows) > ITEM_BUDGET:
+        if not money.bypass_active() and len(v['items']) + len(new_rows) > ITEM_BUDGET:
             raise fl.FeatureError('item_limit')
         guids = _Guids(_context(s, v)['guids'], v['own_hi'])
         block = guids.block(len(new_rows))
@@ -6421,7 +6421,7 @@ def _apply_trunks(b, req):
                 raise fl.FeatureError('bad_request')
             if tslots and any(sl['slotIndex'] >= use_size for sl in tslots):
                 raise fl.FeatureError('bad_request')
-            if len(v['items']) + 1 > ITEM_BUDGET:
+            if not money.bypass_active() and len(v['items']) + 1 > ITEM_BUDGET:
                 raise fl.FeatureError('item_limit')
             ctx = _context(s, v)
             guids = _Guids(ctx['guids'], v['own_hi'])
@@ -6485,7 +6485,7 @@ def _apply_trunks(b, req):
             if tslots:
                 ctx = _context(s, v)
                 needed = sum(1 + len(sl['contents']) for sl in tslots)
-                if len(v['items']) + needed > ITEM_BUDGET:
+                if not money.bypass_active() and len(v['items']) + needed > ITEM_BUDGET:
                     raise fl.FeatureError('item_limit')
                 guids = _Guids(ctx['guids'], v['own_hi'])
                 block = guids.block(needed)
@@ -7108,7 +7108,7 @@ def _apply_main(b, req):
     for o in objects:
         if o['what'] == 'vehicle' and o['add'].get('trunk_edit'):
             req['_added_trunks'].append(dict(o['add']['trunk_edit'], guid=o['rows'][0]['guid'] & M64))
-    if len(v['items']) + len(rows) > ITEM_BUDGET and rows:
+    if not money.bypass_active() and len(v['items']) + len(rows) > ITEM_BUDGET and rows:
         raise fl.FeatureError('item_limit')
     if len(v['vehicles']) + sum(1 for r in rows if r['list'] == 2) > MAX_VEHICLES and rows:
         raise fl.FeatureError('vehicle_limit')
