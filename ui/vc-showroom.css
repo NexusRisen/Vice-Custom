@@ -1,0 +1,2005 @@
+/* ============================================================================
+   VICE CUSTOM — CLEAN VICE CITY SHOWROOM (Phase 1)
+   Refined dark surfaces, crisp 1px hairlines, restrained cyan/magenta accents,
+   clean typographic hierarchy, and zero double-boxed clutter.
+   ============================================================================ */
+
+:root {
+  --vcs-bg-card: rgba(13, 17, 30, 0.88);
+  --vcs-bg-elev: rgba(19, 25, 44, 0.92);
+  --vcs-bg-inset: rgba(8, 11, 21, 0.65);
+  --vcs-line: rgba(255, 255, 255, 0.08);
+  --vcs-line-hi: rgba(255, 255, 255, 0.16);
+  --vcs-cyan: #26e6d8;
+  --vcs-pink: #ff2e93;
+  --vcs-gold: #ffd166;
+  --vcs-text-dim: rgba(203, 213, 235, 0.72);
+  --vcs-shadow-sm: 0 8px 24px -14px rgba(0, 0, 0, 0.65);
+  --vcs-shadow-md: 0 18px 40px -20px rgba(0, 0, 0, 0.78);
+}
+
+/* ============================================================================
+   1. MAIN PAGE (EDIT HOME) — HERO, SAVE STRIP, TASK HUB, QUICK BOOSTS, GLANCE
+   ============================================================================ */
+
+.vc-save-hero {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(560px 180px at 0% 0%, rgba(38, 230, 216, 0.09), transparent 70%),
+    radial-gradient(480px 180px at 100% 0%, rgba(255, 46, 147, 0.08), transparent 70%),
+    var(--vcs-bg-card) !important;
+  border: 1px solid var(--vcs-line) !important;
+  border-radius: 18px !important;
+  box-shadow: var(--vcs-shadow-md) !important;
+  padding: 1.35rem 1.5rem !important;
+}
+.vc-save-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--vcs-cyan), var(--vcs-pink) 60%, transparent 100%);
+  opacity: 0.75;
+}
+.vc-save-hero .vc-hero-top {
+  gap: 0.75rem 1rem !important;
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.vc-save-hero .vc-hero-title {
+  margin-top: 0.9rem !important;
+}
+.vc-save-hero .vc-hero-title h1 {
+  font-size: clamp(1.5rem, 2.4vw, 2.05rem) !important;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: #f8fafc !important;
+}
+.vc-save-hero .vc-hero-chips {
+  gap: 0.45rem !important;
+  margin-top: 0.5rem;
+}
+.vc-save-hero .vc-hero-chip {
+  background: rgba(255, 255, 255, 0.04) !important;
+  border: 1px solid var(--vcs-line) !important;
+  border-radius: 999px !important;
+  padding: 3px 10px !important;
+  font-size: 0.78rem !important;
+}
+.vc-save-hero .vc-hero-acts .btn {
+  border-radius: 10px !important;
+  font-weight: 600;
+  transition: transform 140ms ease, border-color 140ms ease, background 140ms ease;
+}
+.vc-save-hero .vc-hero-acts .btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: rgba(38, 230, 216, 0.4) !important;
+}
+
+/* Save Slot Switcher */
+.saves {
+  gap: 0.6rem !important;
+  margin-top: 0.85rem !important;
+}
+.saves .save {
+  background: var(--vcs-bg-card) !important;
+  border: 1px solid var(--vcs-line) !important;
+  border-radius: 12px !important;
+  box-shadow: none !important;
+  transition: transform 140ms ease, border-color 140ms ease, background 140ms ease;
+}
+.saves .save:hover {
+  transform: translateY(-1px);
+  border-color: var(--vcs-line-hi) !important;
+  background: var(--vcs-bg-elev) !important;
+}
+.saves .save[aria-pressed="true"] {
+  border-color: rgba(38, 230, 216, 0.6) !important;
+  background: linear-gradient(155deg, rgba(38, 230, 216, 0.11), var(--vcs-bg-elev)) !important;
+  box-shadow: 0 0 0 1px rgba(38, 230, 216, 0.2) !important;
+}
+
+/* Task Hub — Clean Showroom Destination Grid */
+.vc-hub {
+  margin-top: 1.25rem !important;
+  background: none !important;
+  border: 0 !important;
+  padding: 0 !important;
+  box-shadow: none !important;
+}
+.vc-hub .vc-sec-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.85rem;
+}
+.vc-hub .hub-h {
+  font-size: 1.15rem !important;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  margin: 0;
+}
+.vc-hub .hub-grid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17.5rem), 1fr)) !important;
+  gap: 0.75rem !important;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.vc-hub .hub-grid > li {
+  display: flex;
+}
+.vc-hub .task {
+  width: 100%;
+  background: var(--vcs-bg-card) !important;
+  border: 1px solid var(--vcs-line) !important;
+  border-radius: 14px !important;
+  padding: 1rem 1.05rem !important;
+  box-shadow: var(--vcs-shadow-sm) !important;
+  transition: transform 160ms ease, border-color 160ms ease, background 160ms ease, box-shadow 160ms ease !important;
+}
+.vc-hub .task:hover {
+  transform: translateY(-2px);
+  background: var(--vcs-bg-elev) !important;
+  border-color: rgba(38, 230, 216, 0.4) !important;
+  box-shadow: 0 14px 28px -16px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(38, 230, 216, 0.14) !important;
+}
+.vc-hub .task .task-ic {
+  width: 2.35rem !important;
+  height: 2.35rem !important;
+  border-radius: 10px !important;
+  background: rgba(38, 230, 216, 0.08) !important;
+  border: 1px solid rgba(38, 230, 216, 0.18) !important;
+  color: var(--vcs-cyan) !important;
+  display: grid;
+  place-items: center;
+}
+.vc-hub .task:hover .task-ic {
+  background: rgba(38, 230, 216, 0.16) !important;
+  border-color: rgba(38, 230, 216, 0.4) !important;
+}
+.vc-hub .task .task-t {
+  font-size: 0.96rem !important;
+  font-weight: 700 !important;
+  color: #f8fafc !important;
+}
+.vc-hub .task .task-d {
+  font-size: 0.82rem !important;
+  color: var(--vcs-text-dim) !important;
+  line-height: 1.4;
+}
+.vc-hub .task .task-go {
+  color: rgba(148, 163, 184, 0.55);
+  transition: transform 150ms ease, color 150ms ease;
+}
+.vc-hub .task:hover .task-go {
+  transform: translateX(3px);
+  color: var(--vcs-cyan);
+}
+
+/* More Tools Strip */
+.vc-more-tools {
+  margin-top: 0.95rem !important;
+  padding: 0.75rem 1rem !important;
+  border-radius: 14px !important;
+  background: var(--vcs-bg-inset) !important;
+  border: 1px solid var(--vcs-line) !important;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem 1rem;
+}
+.vc-more-tools .more-tools-h {
+  margin: 0 !important;
+  font-size: 0.74rem !important;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--vcs-text-dim);
+}
+.vc-more-tools .tool-row {
+  margin: 0 !important;
+  gap: 0.45rem !important;
+}
+.vc-more-tools .chip-btn {
+  border-radius: 999px !important;
+  background: rgba(255, 255, 255, 0.04) !important;
+  border: 1px solid var(--vcs-line) !important;
+  font-size: 0.82rem !important;
+  padding: 0.38rem 0.78rem !important;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+.vc-more-tools .chip-btn:hover {
+  border-color: rgba(38, 230, 216, 0.4) !important;
+  background: rgba(38, 230, 216, 0.09) !important;
+}
+
+/* Quick Boosts Studio (Clean, Breathable) */
+.vc-studio-wrap {
+  margin-top: 1.25rem !important;
+  background: var(--vcs-bg-card) !important;
+  border: 1px solid var(--vcs-line) !important;
+  border-radius: 18px !important;
+  box-shadow: var(--vcs-shadow-sm) !important;
+  padding: 1.2rem 1.35rem !important;
+}
+.vc-studio-wrap .vc-easy-guide {
+  background: var(--vcs-bg-inset) !important;
+  border: 1px solid var(--vcs-line) !important;
+  border-radius: 12px !important;
+  padding: 0.55rem 0.85rem !important;
+  margin-bottom: 1rem !important;
+}
+.vc-studio-wrap .vc-boost-grid {
+  gap: 0.65rem !important;
+}
+.vc-studio-wrap .vc-boost {
+  background: rgba(255, 255, 255, 0.025) !important;
+  border: 1px solid var(--vcs-line) !important;
+  border-radius: 13px !important;
+  transition: transform 150ms ease, border-color 150ms ease, background 150ms ease;
+}
+.vc-studio-wrap .vc-boost:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: var(--vcs-line-hi) !important;
+  background: rgba(255, 255, 255, 0.05) !important;
+}
+.vc-studio-wrap .vc-boost--hero {
+  background: linear-gradient(145deg, rgba(38, 230, 216, 0.1), rgba(255, 46, 147, 0.08), rgba(16, 21, 38, 0.9)) !important;
+  border-color: rgba(38, 230, 216, 0.32) !important;
+}
+.vc-studio-wrap .vc-boost.is-on {
+  border-color: var(--vcs-cyan) !important;
+  background: rgba(38, 230, 216, 0.12) !important;
+}
+
+/* At a Glance Snapshot */
+.vc-glance-sec {
+  margin-top: 1.25rem !important;
+  background: var(--vcs-bg-card) !important;
+  border: 1px solid var(--vcs-line) !important;
+  border-radius: 18px !important;
+  box-shadow: var(--vcs-shadow-sm) !important;
+  padding: 1.2rem 1.35rem !important;
+}
+
+/* Sticky Section Command Dock */
+.vc-cmd-dock {
+  background: rgba(11, 15, 27, 0.88) !important;
+  border: 1px solid var(--vcs-line) !important;
+  border-radius: 16px !important;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: var(--vcs-shadow-sm) !important;
+}
+
+/* ============================================================================
+   2. GARAGE & AUTO STUDIO — CLEAN SHOWROOM TOP DECK + LEFT SIDEBAR WORKSPACE
+   ============================================================================ */
+
+.vc-ga-shell {
+  display: grid;
+  gap: 1rem;
+  margin-top: 0.75rem;
+}
+
+/* Top Showroom Command Deck */
+.vc-ga-top {
+  position: relative;
+  overflow: hidden;
+  border-radius: 18px;
+  border: 1px solid var(--vcs-line);
+  background:
+    radial-gradient(520px 180px at 0% 0%, rgba(38, 230, 216, 0.1), transparent 68%),
+    radial-gradient(460px 180px at 100% 0%, rgba(255, 46, 147, 0.09), transparent 68%),
+    var(--vcs-bg-card);
+  box-shadow: var(--vcs-shadow-md);
+  padding: 1.2rem 1.35rem 1.15rem;
+  display: grid;
+  gap: 1rem;
+}
+.vc-ga-top::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--vcs-cyan), var(--vcs-pink) 58%, transparent 100%);
+  opacity: 0.8;
+}
+.vc-ga-top-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.9rem 1.5rem;
+}
+.vc-ga-top .vc-ga-banner {
+  background: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  flex: 1 1 22rem;
+}
+.vc-ga-top .vc-sb-title {
+  gap: 0.65rem;
+}
+.vc-ga-top .vc-sb-title h2 {
+  font-size: clamp(1.35rem, 2vw, 1.75rem) !important;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: #f8fafc !important;
+  margin: 0;
+}
+.vc-ga-top .vc-sb-lead {
+  max-width: 60ch;
+  font-size: 0.88rem;
+  color: var(--vcs-text-dim);
+  margin: 0.3rem 0 0;
+}
+
+/* Compact Experimental Switch Pill */
+.vc-ga-top .vc-ga-exp {
+  flex: 0 1 21rem;
+  margin: 0 !important;
+  padding: 0.65rem 0.9rem !important;
+  border-radius: 12px !important;
+  background: var(--vcs-bg-inset) !important;
+  border: 1px solid var(--vcs-line) !important;
+  display: grid;
+  gap: 0.3rem;
+  transition: border-color 160ms ease, background 160ms ease;
+}
+.vc-ga-top .vc-ga-exp.is-on {
+  border-color: rgba(255, 209, 102, 0.48) !important;
+  background: linear-gradient(155deg, rgba(255, 209, 102, 0.09), var(--vcs-bg-inset)) !important;
+}
+.vc-ga-top .vc-ga-exp .note {
+  margin: 0;
+  font-size: 0.74rem;
+  line-height: 1.35;
+  color: var(--vcs-text-dim);
+}
+
+/* Telemetry Row (#ga-sum) */
+.vc-ga-top .vc-ga-sum {
+  margin: 0 !important;
+  padding: 0 !important;
+  background: none !important;
+  border: 0 !important;
+}
+.vc-ga-top .ga-hud {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)) !important;
+  gap: 0.65rem !important;
+}
+.vc-ga-top .ga-stat {
+  background: var(--vcs-bg-inset) !important;
+  border: 1px solid var(--vcs-line) !important;
+  border-radius: 12px !important;
+  padding: 0.7rem 0.85rem !important;
+  display: grid;
+  gap: 0.35rem;
+}
+.vc-ga-top .ga-stat.is-active {
+  border-color: rgba(255, 209, 102, 0.45) !important;
+}
+.vc-ga-top .ga-stat.is-over {
+  border-color: rgba(248, 113, 113, 0.6) !important;
+}
+.vc-ga-top .ga-stat-top .lbl {
+  font-size: 0.72rem !important;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--vcs-text-dim);
+}
+.vc-ga-top .ga-stat-top b {
+  font-size: 0.96rem !important;
+  font-weight: 800;
+  color: #f8fafc;
+}
+.vc-ga-top .ga-bar {
+  height: 4px !important;
+  border-radius: 999px !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+.vc-ga-top .ga-stat small {
+  font-size: 0.74rem !important;
+  color: var(--vcs-text-dim);
+}
+
+/* 2-Column Showroom Workspace */
+.vc-ga-workspace {
+  display: grid;
+  grid-template-columns: 236px minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+/* Clean Sticky Left Sidebar (beats .ga-tabs.vc-ga-tabs specificity in vice-theme.css) */
+.ga-tabs.vc-ga-tabs.vc-ga-sidebar {
+  position: sticky;
+  top: 5.2rem;
+  border-radius: 16px;
+  border: 1px solid var(--vcs-line);
+  background: var(--vcs-bg-card);
+  box-shadow: var(--vcs-shadow-sm);
+  padding: 0.75rem 0.6rem !important;
+  display: grid !important;
+  grid-template-columns: 1fr !important;
+  gap: 0.9rem !important;
+  margin: 0 !important;
+}
+.ga-tabs.vc-ga-tabs.vc-ga-sidebar .vc-ga-nav-grp {
+  display: grid !important;
+  grid-template-columns: 1fr !important;
+  gap: 0.22rem;
+  min-width: 0;
+}
+.ga-tabs.vc-ga-tabs.vc-ga-sidebar .vc-ga-nav-h {
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(148, 163, 184, 0.58);
+  padding: 0.1rem 0.6rem 0.25rem;
+}
+.ga-tabs.vc-ga-tabs.vc-ga-sidebar .ga-tab.vc-ga-tab {
+  position: relative;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 0.65rem !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  min-height: 2.55rem !important;
+  padding: 0.42rem 0.6rem !important;
+  border-radius: 10px !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  color: rgba(226, 232, 248, 0.8) !important;
+  text-align: left !important;
+  cursor: pointer;
+  box-shadow: none !important;
+  transform: none !important;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.ga-tabs.vc-ga-tabs.vc-ga-sidebar .ga-tab.vc-ga-tab:hover:not(.is-on) {
+  background: rgba(255, 255, 255, 0.05) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+  color: #ffffff !important;
+  transform: none !important;
+}
+.ga-tabs.vc-ga-tabs.vc-ga-sidebar .ga-tab.vc-ga-tab.is-on {
+  background: rgba(38, 230, 216, 0.12) !important;
+  border-color: rgba(38, 230, 216, 0.36) !important;
+  color: #ffffff !important;
+  box-shadow: none !important;
+}
+.ga-tabs.vc-ga-tabs.vc-ga-sidebar .ga-tab.vc-ga-tab.is-on::before {
+  content: "";
+  position: absolute;
+  left: -1px;
+  top: 22%;
+  bottom: 22%;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--vcs-cyan);
+}
+.ga-tabs.vc-ga-tabs.vc-ga-sidebar .ga-tab.vc-ga-tab.is-pulse {
+  border-color: rgba(255, 46, 147, 0.5) !important;
+}
+.ga-tabs.vc-ga-tabs.vc-ga-sidebar .vc-ga-tab-ic {
+  width: 1.85rem !important;
+  height: 1.85rem !important;
+  border-radius: 8px !important;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.ga-tabs.vc-ga-tabs.vc-ga-sidebar .vc-ga-tab-txt {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 0.4rem;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.ga-tabs.vc-ga-tabs.vc-ga-sidebar .ga-tab.vc-ga-tab .ga-tab-lbl {
+  font-size: 0.85rem !important;
+  font-weight: 600 !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ga-tabs.vc-ga-tabs.vc-ga-sidebar .ga-tab.vc-ga-tab .ga-tab-n {
+  font-size: 0.72rem !important;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--vcs-text-dim) !important;
+  flex: none;
+}
+.ga-tabs.vc-ga-tabs.vc-ga-sidebar .ga-tab.vc-ga-tab.is-on .ga-tab-n {
+  background: rgba(38, 230, 216, 0.2);
+  color: #b8fff9 !important;
+}
+.ga-tabs.vc-ga-tabs.vc-ga-sidebar .ga-tab.vc-ga-tab .ga-tab-dot {
+  position: static !important;
+  margin-left: 0.15rem;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  display: inline-grid;
+  place-items: center;
+  font-size: 0.68rem;
+  font-weight: 800;
+  background: var(--vcs-pink) !important;
+  color: #ffffff !important;
+  flex: none;
+}
+
+/* Right Stage Canvas — Single Clean Surface (No Double Boxes) */
+.vc-ga-stage-shell {
+  min-width: 0;
+  border-radius: 18px;
+  border: 1px solid var(--vcs-line);
+  background: var(--vcs-bg-card);
+  box-shadow: var(--vcs-shadow-sm);
+  padding: 1.25rem 1.35rem !important;
+}
+.vc-ga-stage-shell > .vc-ga-lead {
+  margin: 0 0 1rem !important;
+  padding: 0.65rem 0.9rem !important;
+  border-radius: 11px !important;
+  background: var(--vcs-bg-inset) !important;
+  border: 1px solid var(--vcs-line) !important;
+}
+.vc-ga-stage-shell > .group {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  margin-top: 0 !important;
+}
+.vc-ga-stage-shell > .group + .group {
+  margin-top: 1.25rem !important;
+  padding-top: 1.25rem !important;
+  border-top: 1px solid var(--vcs-line) !important;
+  border-radius: 0 !important;
+}
+
+/* Responsive Tablet & Mobile (< 980px) */
+@media (max-width: 980px) {
+  .vc-ga-workspace {
+    grid-template-columns: 1fr;
+  }
+  .ga-tabs.vc-ga-tabs.vc-ga-sidebar {
+    position: static;
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 0.4rem !important;
+    padding: 0.6rem !important;
+  }
+  .ga-tabs.vc-ga-tabs.vc-ga-sidebar .vc-ga-nav-grp {
+    display: contents !important;
+  }
+  .ga-tabs.vc-ga-tabs.vc-ga-sidebar .vc-ga-nav-h {
+    display: none;
+  }
+  .ga-tabs.vc-ga-tabs.vc-ga-sidebar .ga-tab.vc-ga-tab {
+    width: auto !important;
+    flex: 0 0 auto;
+    padding: 0.42rem 0.72rem !important;
+  }
+  .ga-tabs.vc-ga-tabs.vc-ga-sidebar .ga-tab.vc-ga-tab.is-on::before {
+    left: 16%;
+    right: 16%;
+    top: auto;
+    bottom: -1px;
+    width: auto;
+    height: 3px;
+    border-radius: 3px 3px 0 0;
+  }
+}
+
+/* Light theme compatibility */
+:root[data-theme="light"] .vc-save-hero,
+:root[data-theme="light"] .vc-hub .task,
+:root[data-theme="light"] .vc-studio-wrap,
+:root[data-theme="light"] .vc-glance-sec,
+:root[data-theme="light"] .vc-ga-top,
+:root[data-theme="light"] .vc-ga-sidebar,
+:root[data-theme="light"] .vc-ga-stage-shell {
+  background: rgba(255, 255, 255, 0.92) !important;
+  border-color: rgba(15, 23, 42, 0.1) !important;
+  box-shadow: 0 10px 26px -16px rgba(15, 23, 42, 0.16) !important;
+}
+:root[data-theme="light"] .vc-save-hero .vc-hero-title h1,
+:root[data-theme="light"] .vc-hub .task .task-t,
+:root[data-theme="light"] .vc-ga-top .vc-sb-title h2,
+:root[data-theme="light"] .vc-ga-top .ga-stat-top b {
+  color: #0f172a !important;
+}
+:root[data-theme="light"] .vc-ga-top .ga-stat,
+:root[data-theme="light"] .vc-ga-top .vc-ga-exp,
+:root[data-theme="light"] .vc-more-tools,
+:root[data-theme="light"] .vc-ga-stage-shell > .vc-ga-lead {
+  background: rgba(241, 245, 249, 0.85) !important;
+  border-color: rgba(15, 23, 42, 0.08) !important;
+}
+:root[data-theme="light"] .vc-ga-sidebar .vc-ga-tab {
+  color: #334155 !important;
+}
+:root[data-theme="light"] .vc-ga-sidebar .vc-ga-tab.is-on {
+  color: #0f172a !important;
+  background: rgba(14, 165, 233, 0.1) !important;
+}
+
+/* ============================================================================
+   PHASE 2 — YOUR GARAGES · GARAGE CHECK · PROPERTIES · CAR TRUNKS
+   ============================================================================ */
+
+/* ---- 2A. YOUR GARAGES (Garage selector cards + Vehicle showroom cards) ---- */
+.vc-ga-stage-shell .ga-mine-bar,
+.vc-ga-stage-shell .ga-up-bar {
+  background: var(--vcs-bg-inset) !important;
+  border: 1px solid var(--vcs-line) !important;
+  border-radius: 12px !important;
+  padding: 0.7rem 0.9rem !important;
+}
+
+/* Garage selector tiles */
+.vc-ga-stage-shell .ga3-gcard {
+  background: var(--vcs-bg-inset) !important;
+  border: 1px solid var(--vcs-line) !important;
+  border-radius: 13px !important;
+  overflow: hidden;
+  transition: transform 150ms ease, border-color 150ms ease, background 150ms ease, box-shadow 150ms ease;
+}
+.vc-ga-stage-shell .ga3-gcard:hover {
+  transform: translateY(-2px);
+  border-color: var(--vcs-line-hi) !important;
+  background: var(--vcs-bg-elev) !important;
+}
+.vc-ga-stage-shell .ga3-gcard.is-on {
+  border-color: rgba(38, 230, 216, 0.62) !important;
+  background: linear-gradient(155deg, rgba(38, 230, 216, 0.12), var(--vcs-bg-elev)) !important;
+  box-shadow: 0 0 0 1px rgba(38, 230, 216, 0.18), 0 10px 24px -16px rgba(38, 230, 216, 0.5) !important;
+}
+.vc-ga-stage-shell .ga3-gcard-t {
+  font-weight: 700 !important;
+  color: #f8fafc;
+}
+.vc-ga-stage-shell .ga3-gcard-sub {
+  color: var(--vcs-text-dim) !important;
+}
+.vc-ga-stage-shell .ga3-gcard-bar .ga-bar {
+  height: 4px !important;
+  border-radius: 999px !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+
+/* Vehicle showroom cards */
+.vc-ga-stage-shell .ga-vcard {
+  background: rgba(10, 14, 25, 0.82) !important;
+  border: 1px solid var(--vcs-line) !important;
+  border-radius: 15px !important;
+  overflow: hidden;
+  box-shadow: var(--vcs-shadow-sm) !important;
+  transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease, background 160ms ease;
+}
+.vc-ga-stage-shell .ga-vcard:hover {
+  transform: translateY(-2px);
+  border-color: var(--vcs-line-hi) !important;
+  box-shadow: 0 14px 30px -16px rgba(0, 0, 0, 0.85) !important;
+}
+.vc-ga-stage-shell .ga-vcard.is-open {
+  border-color: rgba(38, 230, 216, 0.5) !important;
+  box-shadow: 0 0 0 1px rgba(38, 230, 216, 0.16), var(--vcs-shadow-md) !important;
+}
+.vc-ga-stage-shell .ga-vcard.is-new {
+  border-color: rgba(61, 220, 151, 0.52) !important;
+}
+.vc-ga-stage-shell .ga-vcard.is-removing {
+  border-color: rgba(248, 113, 113, 0.55) !important;
+  opacity: 0.82;
+}
+.vc-ga-stage-shell .ga-vcard.is-target {
+  border-color: rgba(255, 46, 147, 0.6) !important;
+  box-shadow: 0 0 0 1px rgba(255, 46, 147, 0.22) !important;
+}
+.vc-ga-stage-shell .ga-vcard-empty {
+  background: rgba(9, 12, 22, 0.45) !important;
+  border: 1px dashed rgba(255, 255, 255, 0.14) !important;
+}
+.vc-ga-stage-shell .ga-vcard-empty:hover {
+  border-color: rgba(38, 230, 216, 0.45) !important;
+  background: rgba(38, 230, 216, 0.05) !important;
+}
+.vc-ga-stage-shell .ga-vcard-media {
+  background:
+    radial-gradient(ellipse at 50% 62%, rgba(38, 230, 216, 0.11), transparent 68%),
+    linear-gradient(180deg, rgba(18, 24, 42, 0.85), rgba(9, 12, 22, 0.95)) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.vc-ga-stage-shell .ga-spot-badge {
+  background: rgba(8, 11, 21, 0.78) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  backdrop-filter: blur(8px);
+  border-radius: 999px !important;
+  font-weight: 700;
+}
+.vc-ga-stage-shell .ga-vcard-body {
+  padding: 0.9rem 1rem 0.95rem !important;
+}
+.vc-ga-stage-shell .ga-vcard-title .nm {
+  font-size: 0.98rem !important;
+  font-weight: 700 !important;
+  color: #f8fafc;
+}
+.vc-ga-stage-shell .ga-vcard-sub {
+  font-size: 0.78rem !important;
+  color: var(--vcs-text-dim) !important;
+}
+.vc-ga-stage-shell .ga-car-acts {
+  gap: 0.4rem !important;
+  padding-top: 0.55rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+.vc-ga-stage-shell .ga-custom {
+  margin-top: 0.75rem !important;
+  padding: 0.9rem 1rem !important;
+  border-radius: 12px !important;
+  background: var(--vcs-bg-inset) !important;
+  border: 1px solid var(--vcs-line) !important;
+}
+
+/* ---- 2B. GARAGE CHECK (Diagnostic Health Dashboard) ---- */
+.vc-ga-stage-shell .gck-ban {
+  border-radius: 14px !important;
+  background: var(--vcs-bg-inset) !important;
+  border: 1px solid var(--vcs-line) !important;
+  padding: 0.85rem 1.05rem !important;
+}
+.vc-ga-stage-shell .gck-sum {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)) !important;
+  gap: 0.65rem !important;
+  margin: 0.85rem 0 1.05rem !important;
+}
+.vc-ga-stage-shell .gck-sum > * {
+  background: var(--vcs-bg-inset) !important;
+  border: 1px solid var(--vcs-line) !important;
+  border-radius: 13px !important;
+  padding: 0.8rem 0.95rem !important;
+}
+.vc-ga-stage-shell .gck-i {
+  background: var(--vcs-bg-inset) !important;
+  border: 1px solid var(--vcs-line) !important;
+  border-left: 3px solid var(--vcs-cyan) !important;
+  border-radius: 13px !important;
+  padding: 0.95rem 1.1rem !important;
+  margin-bottom: 0.7rem;
+}
+.vc-ga-stage-shell .gck-i.is-bad {
+  border-left-color: #f87171 !important;
+  border-color: rgba(248, 113, 113, 0.25) !important;
+}
+.vc-ga-stage-shell .gck-i.is-done {
+  border-left-color: #3ddc97 !important;
+  border-color: rgba(61, 220, 151, 0.28) !important;
+}
+.vc-ga-stage-shell .gck-h {
+  font-size: 0.96rem !important;
+  font-weight: 700 !important;
+  color: #f8fafc;
+}
+.vc-ga-stage-shell .gck-carb {
+  border-radius: 999px !important;
+  background: rgba(255, 255, 255, 0.045) !important;
+  border: 1px solid var(--vcs-line) !important;
+  padding: 0.3rem 0.7rem !important;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+.vc-ga-stage-shell .gck-carb:hover {
+  border-color: rgba(38, 230, 216, 0.45) !important;
+  background: rgba(38, 230, 216, 0.1) !important;
+}
+.vc-ga-stage-shell .gck-ok {
+  border-radius: 14px !important;
+  background: linear-gradient(155deg, rgba(61, 220, 151, 0.1), var(--vcs-bg-inset)) !important;
+  border: 1px solid rgba(61, 220, 151, 0.32) !important;
+  padding: 1.05rem 1.2rem !important;
+}
+
+/* ---- 2C. GARAGES & PROPERTIES (Real-Estate Showroom Grid) ---- */
+.vc-ga-stage-shell .ga-prop-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem !important;
+  padding: 0.55rem 0.7rem;
+  border-radius: 12px;
+  background: var(--vcs-bg-inset);
+  border: 1px solid var(--vcs-line);
+  margin-bottom: 0.95rem !important;
+}
+.vc-ga-stage-shell .ga-prop-filters .ga-pill {
+  border-radius: 999px !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  color: var(--vcs-text-dim);
+  font-weight: 600;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.vc-ga-stage-shell .ga-prop-filters .ga-pill:hover {
+  background: rgba(255, 255, 255, 0.05) !important;
+  color: #f8fafc;
+}
+.vc-ga-stage-shell .ga-prop-filters .ga-pill.is-on {
+  background: rgba(38, 230, 216, 0.14) !important;
+  border-color: rgba(38, 230, 216, 0.42) !important;
+  color: #ffffff !important;
+}
+.vc-ga-stage-shell .ga-prop-grid {
+  gap: 0.75rem !important;
+}
+.vc-ga-stage-shell .ga-prop-card {
+  background: rgba(10, 14, 25, 0.82) !important;
+  border: 1px solid var(--vcs-line) !important;
+  border-radius: 14px !important;
+  padding: 0.95rem 1.05rem !important;
+  box-shadow: var(--vcs-shadow-sm) !important;
+  transition: transform 150ms ease, border-color 150ms ease, background 150ms ease;
+}
+.vc-ga-stage-shell .ga-prop-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--vcs-line-hi) !important;
+  background: var(--vcs-bg-elev) !important;
+}
+.vc-ga-stage-shell .ga-prop-card.is-owned {
+  border-color: rgba(61, 220, 151, 0.34) !important;
+}
+.vc-ga-stage-shell .ga-prop-card.is-picked,
+.vc-ga-stage-shell .ga-prop-card.is-on {
+  border-color: rgba(38, 230, 216, 0.55) !important;
+  box-shadow: 0 0 0 1px rgba(38, 230, 216, 0.18) !important;
+}
+
+/* ---- 2D. CAR TRUNKS (Clean Inventory & Stash Studio) ---- */
+.vc-ga-stage-shell .gtr-back-bar {
+  background: var(--vcs-bg-inset) !important;
+  border: 1px solid var(--vcs-line) !important;
+  border-radius: 12px !important;
+  padding: 0.6rem 0.85rem !important;
+}
+.vc-ga-stage-shell .gtr-bulk,
+.vc-ga-stage-shell .gtr-cap-box,
+.vc-ga-stage-shell .gtr-hero {
+  background: var(--vcs-bg-inset) !important;
+  border: 1px solid var(--vcs-line) !important;
+  border-radius: 14px !important;
+}
+.vc-ga-stage-shell .gtr-slot {
+  background: rgba(10, 14, 25, 0.82) !important;
+  border: 1px solid var(--vcs-line) !important;
+  border-radius: 14px !important;
+  padding: 0.9rem 1rem !important;
+  box-shadow: var(--vcs-shadow-sm) !important;
+  transition: border-color 150ms ease;
+}
+.vc-ga-stage-shell .gtr-slot.is-filled {
+  border-color: rgba(38, 230, 216, 0.25) !important;
+}
+.vc-ga-stage-shell .gtr-slot.is-empty {
+  border-style: dashed !important;
+  background: rgba(9, 12, 22, 0.45) !important;
+}
+.vc-ga-stage-shell .gtr-comm {
+  background: rgba(255, 255, 255, 0.03) !important;
+  border: 1px solid rgba(255, 255, 255, 0.06) !important;
+  border-radius: 10px !important;
+  padding: 0.5rem 0.7rem !important;
+}
+.vc-ga-stage-shell .gtr-pre {
+  border-radius: 10px !important;
+  border: 1px solid var(--vcs-line) !important;
+  background: rgba(255, 255, 255, 0.035) !important;
+  transition: transform 140ms ease, border-color 140ms ease, background 140ms ease;
+}
+.vc-ga-stage-shell .gtr-pre:hover {
+  transform: translateY(-1px);
+  border-color: rgba(38, 230, 216, 0.45) !important;
+  background: rgba(38, 230, 216, 0.1) !important;
+}
+
+/* Light theme overrides for Phase 2 */
+:root[data-theme="light"] .vc-ga-stage-shell .ga3-gcard,
+:root[data-theme="light"] .vc-ga-stage-shell .ga-vcard,
+:root[data-theme="light"] .vc-ga-stage-shell .ga-prop-card,
+:root[data-theme="light"] .vc-ga-stage-shell .gtr-slot,
+:root[data-theme="light"] .vc-ga-stage-shell .gck-i {
+  background: rgba(255, 255, 255, 0.94) !important;
+  border-color: rgba(15, 23, 42, 0.1) !important;
+}
+:root[data-theme="light"] .vc-ga-stage-shell .ga3-gcard-t,
+:root[data-theme="light"] .vc-ga-stage-shell .ga-vcard-title .nm,
+:root[data-theme="light"] .vc-ga-stage-shell .gck-h {
+  color: #0f172a !important;
+}
+:root[data-theme="light"] .vc-ga-stage-shell .ga-vcard-media {
+  background: linear-gradient(180deg, rgba(241, 245, 249, 0.95), rgba(226, 232, 240, 0.9)) !important;
+}
+
+/* ============================================================================
+   GARAGE SYSTEM RENOVATION — FLEET TOOLBAR, LIST VIEW, DRAG-AND-DROP & DRAWERS
+   ============================================================================ */
+
+/* Smart Fleet Toolbar */
+.vc-fleet-bar {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.9rem 1rem;
+  border-radius: 14px;
+  border: 1px solid var(--vcs-line);
+  background: rgba(9, 13, 24, 0.78);
+  margin-bottom: 1rem;
+}
+.vc-fleet-bar-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  align-items: center;
+  justify-content: space-between;
+}
+.vc-fleet-bar-top .ga-mine-search {
+  flex: 1 1 260px;
+  margin: 0 !important;
+}
+.vc-fleet-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+.vc-fleet-sel {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.6rem;
+  border-radius: 10px;
+  border: 1px solid var(--vcs-line);
+  background: rgba(255, 255, 255, 0.03);
+  font-size: 0.76rem;
+  color: var(--vcs-text-dim);
+}
+.vc-fleet-sel select {
+  background: transparent;
+  border: 0;
+  color: #f8fafc;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  outline: none;
+}
+.vc-fleet-sel select option {
+  background: #0d1221;
+  color: #f8fafc;
+}
+.vc-view-seg {
+  display: inline-flex;
+  padding: 0.18rem;
+  border-radius: 10px;
+  border: 1px solid var(--vcs-line);
+  background: rgba(255, 255, 255, 0.03);
+  gap: 0.15rem;
+}
+.vc-view-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.32rem 0.65rem;
+  border-radius: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--vcs-text-dim);
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease;
+}
+.vc-view-btn svg {
+  width: 0.88rem;
+  height: 0.88rem;
+}
+.vc-view-btn.is-on {
+  background: rgba(38, 230, 216, 0.16);
+  color: #ffffff;
+}
+.vc-fleet-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem 0.85rem;
+  align-items: center;
+  justify-content: space-between;
+}
+.vc-pill-grp {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+}
+.vc-fchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.3rem 0.68rem;
+  border-radius: 999px;
+  border: 1px solid var(--vcs-line);
+  background: rgba(255, 255, 255, 0.03);
+  color: rgba(226, 232, 248, 0.82);
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
+}
+.vc-fchip:hover {
+  border-color: var(--vcs-line-hi);
+  color: #ffffff;
+}
+.vc-fchip.is-on {
+  border-color: var(--vcs-cyan);
+  background: rgba(38, 230, 216, 0.14);
+  color: #ffffff;
+}
+.vc-fchip.is-jason.is-on {
+  border-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.16);
+}
+.vc-fchip.is-lucia.is-on {
+  border-color: var(--vcs-pink);
+  background: rgba(255, 46, 147, 0.16);
+}
+.vc-fchip--clear {
+  border-color: rgba(248, 113, 113, 0.4);
+  color: #fca5a5;
+}
+.vc-fchip--clear svg {
+  width: 0.76rem;
+  height: 0.76rem;
+}
+.vc-drag-tip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.72rem;
+  color: var(--vcs-text-dim);
+  margin-left: auto;
+}
+.vc-drag-tip svg {
+  width: 0.82rem;
+  height: 0.82rem;
+  color: var(--vcs-cyan);
+}
+.vc-bay-sub {
+  font-weight: 500;
+  font-size: 0.76rem;
+  color: var(--vcs-text-dim);
+  margin-left: 0.5rem;
+}
+
+/* Compact List View Mode */
+.vc-ga-stage-shell .ga-spot-grid.ga3-cars.vc-ga-list {
+  grid-template-columns: 1fr !important;
+  gap: 0.5rem !important;
+}
+.vc-ga-stage-shell .ga-spot-grid.ga3-cars.vc-ga-list > .ga-vcard .ga-vcard-top {
+  display: grid !important;
+  grid-template-columns: 156px minmax(0, 1fr) !important;
+  align-items: center;
+}
+.vc-ga-stage-shell .ga-spot-grid.ga3-cars.vc-ga-list > .ga-vcard .ga-vcard-media {
+  height: 100% !important;
+  min-height: 92px;
+  aspect-ratio: 16 / 9;
+  border-bottom: 0 !important;
+  border-right: 1px solid var(--vcs-line) !important;
+}
+.vc-ga-stage-shell .ga-spot-grid.ga3-cars.vc-ga-list > .ga-vcard .ga-vcard-body {
+  display: flex !important;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem !important;
+  padding: 0.65rem 0.9rem !important;
+}
+.vc-ga-stage-shell .ga-spot-grid.ga3-cars.vc-ga-list > .ga-vcard .ga-car-acts {
+  margin-top: 0 !important;
+  padding-top: 0 !important;
+  border-top: 0 !important;
+  flex-shrink: 0;
+}
+
+/* Drag-and-Drop Visual Feedback */
+.vc-drag-grip {
+  position: absolute;
+  top: 0.55rem;
+  right: 0.55rem;
+  z-index: 3;
+  padding: 0.16rem 0.36rem;
+  border-radius: 6px;
+  background: rgba(7, 10, 20, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: rgba(226, 232, 248, 0.75);
+  font-size: 0.75rem;
+  line-height: 1;
+  letter-spacing: -0.05em;
+  cursor: grab;
+  backdrop-filter: blur(8px);
+}
+.vc-ga-stage-shell .ga-vcard.is-draggable {
+  cursor: grab;
+}
+.vc-ga-stage-shell .ga-vcard.is-dragging {
+  opacity: 0.42 !important;
+  transform: scale(0.97) !important;
+}
+.vc-ga-stage-shell [data-ga-drop-spot].vc-drop-valid {
+  outline: 2px dashed rgba(38, 230, 216, 0.75) !important;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px rgba(38, 230, 216, 0.14) !important;
+}
+.vc-ga-stage-shell [data-ga-drop-spot].vc-drop-over {
+  outline: 2px solid var(--vcs-cyan) !important;
+  background: rgba(38, 230, 216, 0.12) !important;
+  transform: scale(1.02) !important;
+}
+
+/* Slide-Over Vehicle Inspector & Quick-Add Drawers */
+.vc-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1040;
+  background: rgba(5, 8, 18, 0.62);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  animation: vcsFadeIn 150ms ease;
+}
+.vc-ga-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(560px, 95vw);
+  z-index: 1050;
+  display: flex;
+  flex-direction: column;
+  background: rgba(11, 15, 28, 0.97);
+  border-left: 1px solid rgba(38, 230, 216, 0.28);
+  box-shadow: -24px 0 60px rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  animation: vcsSlideIn 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.vc-ga-drawer--add {
+  width: min(640px, 96vw);
+}
+@keyframes vcsFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes vcsSlideIn {
+  from { transform: translateX(28px); opacity: 0.4; }
+  to { transform: translateX(0); opacity: 1; }
+}
+.vc-drawer-head {
+  padding: 1rem 1.2rem 0.75rem;
+  border-bottom: 1px solid var(--vcs-line);
+  background:
+    radial-gradient(420px 140px at 0% 0%, rgba(38, 230, 216, 0.1), transparent 70%),
+    radial-gradient(380px 140px at 100% 0%, rgba(255, 46, 147, 0.08), transparent 70%),
+    rgba(13, 18, 33, 0.95);
+  display: grid;
+  gap: 0.85rem;
+  flex-shrink: 0;
+}
+.vc-drawer-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+.vc-drawer-eyebrow {
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--vcs-cyan);
+}
+.vc-drawer-nav-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.vc-drawer-pos {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--vcs-text-dim);
+  padding: 0 0.25rem;
+}
+.vc-drawer-close {
+  padding: 0.32rem !important;
+}
+.vc-drawer-hero {
+  display: grid;
+  grid-template-columns: 156px minmax(0, 1fr);
+  gap: 0.9rem;
+  align-items: center;
+}
+.vc-drawer-pic {
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--vcs-line);
+  background: linear-gradient(180deg, rgba(16, 22, 40, 0.92), rgba(9, 13, 24, 0.98));
+  aspect-ratio: 16 / 10;
+  display: grid;
+  place-items: center;
+}
+.vc-drawer-pic img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.vc-drawer-title {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #f8fafc;
+  letter-spacing: -0.02em;
+}
+.vc-drawer-sub {
+  margin: 0.2rem 0 0.45rem;
+  font-size: 0.8rem;
+  color: var(--vcs-text-dim);
+}
+.vc-drawer-flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+}
+.vc-drawer-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.vc-drawer-tabs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  gap: 0.35rem;
+  padding: 0.25rem;
+  border-radius: 11px;
+  background: rgba(7, 10, 20, 0.82);
+  border: 1px solid var(--vcs-line);
+}
+.vc-drawer-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.46rem 0.65rem;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--vcs-text-dim);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+.vc-drawer-tab svg {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+.vc-drawer-tab:hover:not(.is-on) {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.04);
+}
+.vc-drawer-tab.is-on {
+  background: rgba(38, 230, 216, 0.14);
+  border-color: rgba(38, 230, 216, 0.4);
+  color: #ffffff;
+}
+.vc-drawer-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 1rem 1.2rem 2rem;
+  display: grid;
+  gap: 0.9rem;
+  align-content: start;
+}
+.vc-drawer-body .ga-mod-sec {
+  margin: 0 !important;
+  padding: 0.9rem 1rem !important;
+  border-radius: 13px !important;
+  border: 1px solid var(--vcs-line) !important;
+  background: rgba(16, 21, 38, 0.72) !important;
+}
+
+/* Visual Bay Move / Swap Grid inside Inspector */
+.vc-bay-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+}
+.vc-bay-tile {
+  display: grid;
+  gap: 0.2rem;
+  text-align: left;
+  padding: 0.65rem 0.75rem;
+  border-radius: 11px;
+  border: 1px solid var(--vcs-line);
+  background: rgba(9, 13, 24, 0.75);
+  cursor: pointer;
+  transition: transform 130ms ease, border-color 130ms ease, background 130ms ease;
+}
+.vc-bay-tile:hover {
+  transform: translateY(-1px);
+  border-color: var(--vcs-cyan);
+  background: rgba(38, 230, 216, 0.09);
+}
+.vc-bay-tile.is-picked {
+  border-color: var(--vcs-cyan);
+  background: rgba(38, 230, 216, 0.16);
+}
+.vc-bay-tile-n {
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--vcs-cyan);
+}
+.vc-bay-tile-t {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vc-bay-tile-act {
+  font-size: 0.7rem;
+  color: var(--vcs-text-dim);
+}
+.vc-insp-exp-cta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 0.5rem;
+}
+.vc-insp-tr-list {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+.vc-insp-tr-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.42rem 0.65rem;
+  border-radius: 8px;
+  background: rgba(9, 13, 24, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 0.8rem;
+  color: #e2e8f0;
+}
+
+/* In-Place Quick-Add Drawer Grid */
+.vc-qadd-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+.vc-qadd-search {
+  flex: 1 1 220px;
+  margin: 0 !important;
+}
+.vc-qadd-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 0.65rem;
+}
+.vc-qadd-card {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr) auto;
+  gap: 0.65rem;
+  align-items: center;
+  padding: 0.55rem 0.65rem;
+  border-radius: 12px;
+  border: 1px solid var(--vcs-line);
+  background: rgba(16, 21, 38, 0.78);
+  transition: border-color 140ms ease, background 140ms ease;
+}
+.vc-qadd-card:hover {
+  border-color: rgba(38, 230, 216, 0.45);
+  background: rgba(20, 27, 48, 0.92);
+}
+.vc-qadd-pic {
+  width: 88px;
+  height: 54px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: rgba(9, 13, 24, 0.9);
+  display: grid;
+  place-items: center;
+}
+.vc-qadd-pic img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.vc-qadd-info {
+  min-width: 0;
+  display: grid;
+  gap: 0.14rem;
+}
+.vc-qadd-info strong {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vc-qadd-info span {
+  font-size: 0.72rem;
+  color: var(--vcs-text-dim);
+}
+.vc-qadd-more {
+  display: flex;
+  justify-content: center;
+  margin-top: 0.5rem;
+}
+
+/* Light theme overrides for Fleet Toolbar & Drawers */
+:root[data-theme="light"] .vc-fleet-bar,
+:root[data-theme="light"] .vc-ga-drawer {
+  background: rgba(255, 255, 255, 0.97) !important;
+  border-color: rgba(15, 23, 42, 0.12) !important;
+}
+:root[data-theme="light"] .vc-drawer-head {
+  background: rgba(248, 250, 252, 0.98) !important;
+}
+:root[data-theme="light"] .vc-drawer-title,
+:root[data-theme="light"] .vc-bay-tile-t,
+:root[data-theme="light"] .vc-qadd-info strong,
+:root[data-theme="light"] .vc-fleet-sel select {
+  color: #0f172a !important;
+}
+:root[data-theme="light"] .vc-drawer-body .ga-mod-sec,
+:root[data-theme="light"] .vc-bay-tile,
+:root[data-theme="light"] .vc-qadd-card,
+:root[data-theme="light"] .vc-fchip {
+  background: rgba(241, 245, 249, 0.92) !important;
+  border-color: rgba(15, 23, 42, 0.1) !important;
+  color: #1e293b !important;
+}
+
+/* ============================================================================
+   NEAT & ORGANIZED SHOWROOM POLISH — COMPACT HEADER, GARAGE STRIP & FILTER ROW
+   ============================================================================ */
+
+/* Single-Row Compact Showroom Command Header */
+.vc-ga-top.vc-ga-top--clean {
+  display: flex !important;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.2rem;
+  padding: 0.85rem 1.15rem !important;
+  border-radius: 16px !important;
+}
+.vc-ga-brand {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem 1rem;
+}
+.vc-ga-brand h2 {
+  margin: 0 !important;
+  font-size: 1.15rem !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.02em;
+  color: #f8fafc;
+}
+.vc-ga-kpis {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+.vc-ga-kpi {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  padding: 0.22rem 0.6rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--vcs-line);
+  font-size: 0.73rem;
+  color: var(--vcs-text-dim);
+}
+.vc-ga-kpi b {
+  color: #f8fafc;
+  font-weight: 800;
+}
+.vc-ga-kpi.is-hot {
+  border-color: rgba(255, 46, 147, 0.45);
+  background: rgba(255, 46, 147, 0.12);
+  color: #fbcfe8;
+}
+.vc-ga-top-r {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.vc-ga-exp-pill {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.28rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid var(--vcs-line);
+  background: rgba(9, 13, 24, 0.72);
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--vcs-text-dim);
+  cursor: pointer;
+}
+.vc-ga-exp-pill.is-on {
+  border-color: rgba(255, 209, 102, 0.5);
+  background: rgba(255, 209, 102, 0.12);
+  color: #fde68a;
+}
+.vc-ga-subhead {
+  padding: 0 0 0.75rem;
+  margin-bottom: 0.75rem;
+  border-bottom: 1px solid var(--vcs-line);
+}
+.vc-ga-subhead p {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--vcs-text-dim);
+}
+
+/* Neat Horizontal Garage Selector Pill Strip */
+.vc-ga-own--neat {
+  display: grid;
+  gap: 0.75rem;
+}
+.vc-gstrip {
+  list-style: none;
+  margin: 0;
+  padding: 0.25rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  border-radius: 13px;
+  border: 1px solid var(--vcs-line);
+  background: rgba(9, 13, 24, 0.72);
+}
+.vc-gpill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  padding: 0.4rem 0.72rem;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: rgba(226, 232, 248, 0.78);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.vc-gpill:hover:not(.is-on) {
+  background: rgba(255, 255, 255, 0.05);
+  color: #ffffff;
+}
+.vc-gpill.is-on {
+  background: rgba(38, 230, 216, 0.14);
+  border-color: rgba(38, 230, 216, 0.42);
+  color: #ffffff;
+}
+.vc-gpill-c {
+  padding: 0.08rem 0.42rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--vcs-text-dim);
+}
+.vc-gpill.is-on .vc-gpill-c {
+  background: rgba(38, 230, 216, 0.2);
+  color: #ffffff;
+}
+.vc-gpill.is-full .vc-gpill-c {
+  color: #fde68a;
+}
+.vc-gpill-dot {
+  padding: 0.06rem 0.38rem;
+  border-radius: 999px;
+  background: rgba(255, 46, 147, 0.22);
+  color: #fbcfe8;
+  font-size: 0.66rem;
+  font-weight: 800;
+}
+
+/* Single-Row Neat Filter Bar */
+.vc-fleet-bar.vc-fleet-bar--neat {
+  display: flex !important;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.55rem 0.7rem !important;
+  margin: 0 !important;
+  border-radius: 13px;
+}
+.vc-fleet-bar--neat .ga-mine-search {
+  flex: 1 1 220px;
+  margin: 0 !important;
+}
+.vc-mini-sel {
+  height: 2.15rem;
+  padding: 0 0.6rem;
+  border-radius: 9px;
+  border: 1px solid var(--vcs-line);
+  background: rgba(16, 21, 38, 0.9);
+  color: #e2e8f0;
+  font-size: 0.77rem;
+  font-weight: 600;
+  cursor: pointer;
+  outline: none;
+}
+.vc-mini-sel:focus {
+  border-color: var(--vcs-cyan);
+}
+.vc-mini-sel option {
+  background: #0d1221;
+  color: #f8fafc;
+}
+
+/* Compact Collapsible Fleet Tools Accordion */
+.vc-fleet-deck.vc-fleet-deck--neat {
+  margin: 0 !important;
+  border-radius: 13px !important;
+  border: 1px solid var(--vcs-line) !important;
+  background: rgba(9, 13, 24, 0.68) !important;
+}
+.vc-fleet-deck--neat > .vc-fleet-sum {
+  padding: 0.6rem 0.85rem !important;
+}
+.vc-fleet-hint {
+  font-size: 0.73rem;
+  color: var(--vcs-text-dim);
+  font-weight: 500;
+  margin-left: 0.35rem;
+}
+
+/* Cleaner Garage Section Spacing */
+.vc-ga-own--neat .ga-gsec.ga3-gsec {
+  margin-top: 0 !important;
+  margin-bottom: 1rem !important;
+}
+.vc-ga-own--neat .ga-gsec-head {
+  padding-bottom: 0.55rem !important;
+  margin-bottom: 0.75rem !important;
+}
+
+/* Light theme overrides for Clean Top Bar & Strip */
+:root[data-theme="light"] .vc-ga-brand h2,
+:root[data-theme="light"] .vc-ga-kpi b {
+  color: #0f172a !important;
+}
+:root[data-theme="light"] .vc-gstrip,
+:root[data-theme="light"] .vc-fleet-deck.vc-fleet-deck--neat {
+  background: rgba(248, 250, 252, 0.94) !important;
+  border-color: rgba(15, 23, 42, 0.1) !important;
+}
+:root[data-theme="light"] .vc-gpill {
+  color: #334155 !important;
+}
+:root[data-theme="light"] .vc-gpill.is-on {
+  color: #0f172a !important;
+}
+:root[data-theme="light"] .vc-mini-sel {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border-color: rgba(15, 23, 42, 0.12) !important;
+}
+
+/* ============================================================================
+   PHASE 3 — MOD SHOP, ADD A CAR, POLICE & EMERGENCY, EDITION & SPECIAL,
+             WRAPS, AND SHARE & IMPORT (SLEEK VICE CITY SHOWROOM)
+   ============================================================================ */
+
+/* Compact Section Headers + Collapsible Info Fold */
+.vc-ga-stage-shell .vc-ga-sh {
+  display: grid;
+  gap: 0.35rem;
+  margin-bottom: 0.85rem !important;
+}
+.vc-ga-sh-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+}
+.vc-ga-sh-row h3 {
+  margin: 0 !important;
+  font-size: 1.15rem !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.02em;
+  color: #f8fafc;
+}
+.vc-ga-sh > p {
+  margin: 0 !important;
+  font-size: 0.84rem;
+  color: var(--vcs-text-dim);
+}
+.vc-info-fold {
+  margin-top: 0.25rem;
+  border-radius: 10px;
+  border: 1px solid var(--vcs-line);
+  background: rgba(9, 13, 24, 0.62);
+  padding: 0.4rem 0.75rem;
+}
+.vc-info-fold > summary {
+  cursor: pointer;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--vcs-cyan);
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.vc-info-fold > summary::before {
+  content: "▸";
+  font-size: 0.72rem;
+  transition: transform 140ms ease;
+}
+.vc-info-fold[open] > summary::before {
+  transform: rotate(90deg);
+}
+.vc-info-fold > p {
+  margin: 0.45rem 0 0 !important;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  color: var(--vcs-text-dim);
+}
+
+/* 3A. Police & Emergency (.group.gp) */
+.vc-gp-cmd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem 1rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: 14px;
+  border: 1px solid var(--vcs-line);
+  background: rgba(9, 13, 24, 0.76);
+  margin-bottom: 0.9rem;
+}
+.vc-gp-cmd .gp-target {
+  margin: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+}
+.vc-gp-cmd .gp-bulk {
+  margin: 0 !important;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.vc-gp-cmd .gp-bulk-note {
+  font-size: 0.75rem;
+  color: var(--vcs-text-dim);
+}
+.vc-ga-stage-shell .gp-ed {
+  border-radius: 16px !important;
+  border: 1px solid var(--vcs-line) !important;
+  background: rgba(10, 14, 25, 0.84) !important;
+  box-shadow: var(--vcs-shadow-sm) !important;
+  overflow: hidden;
+  margin-bottom: 1rem !important;
+}
+.vc-ga-stage-shell .gp-groups {
+  display: flex !important;
+  flex-wrap: wrap;
+  gap: 0.35rem !important;
+  padding: 0.28rem !important;
+  border-radius: 12px;
+  border: 1px solid var(--vcs-line);
+  background: rgba(9, 13, 24, 0.72);
+  margin-bottom: 1rem !important;
+}
+.vc-ga-stage-shell .gp-group .ga-sub {
+  font-size: 0.94rem !important;
+  font-weight: 800 !important;
+  color: #f8fafc;
+  padding-bottom: 0.45rem;
+  border-bottom: 1px solid var(--vcs-line);
+  margin: 1rem 0 0.75rem !important;
+}
+.vc-ga-stage-shell .ga-grid.gp-grid,
+.vc-ga-stage-shell .ga-grid.so-grid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(235px, 1fr)) !important;
+  gap: 0.75rem !important;
+}
+.vc-ga-stage-shell .ga-grid > li {
+  border-radius: 14px !important;
+  border: 1px solid var(--vcs-line) !important;
+  background: rgba(12, 16, 29, 0.88) !important;
+  box-shadow: var(--vcs-shadow-sm) !important;
+  overflow: hidden;
+  transition: transform 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+.vc-ga-stage-shell .ga-grid > li:hover {
+  transform: translateY(-2px);
+  border-color: rgba(38, 230, 216, 0.42) !important;
+  box-shadow: var(--vcs-shadow-md) !important;
+}
+
+/* 3B. Add a Car (.group.ga-add) */
+.vc-ga-stage-shell .ga-layout .wd-cats {
+  border-radius: 14px !important;
+  border: 1px solid var(--vcs-line) !important;
+  background: rgba(9, 13, 24, 0.76) !important;
+  padding: 0.45rem !important;
+}
+.vc-ga-stage-shell .ga-layout .wd-cat {
+  border-radius: 9px !important;
+  padding: 0.44rem 0.65rem !important;
+  transition: background 140ms ease, color 140ms ease;
+}
+.vc-ga-stage-shell .ga-layout .wd-cat[aria-pressed="true"] {
+  background: rgba(38, 230, 216, 0.14) !important;
+  border-color: rgba(38, 230, 216, 0.4) !important;
+  color: #ffffff !important;
+}
+.vc-ga-stage-shell .ga-layout .wd-tools {
+  padding: 0.6rem 0.75rem !important;
+  border-radius: 13px !important;
+  border: 1px solid var(--vcs-line) !important;
+  background: rgba(9, 13, 24, 0.76) !important;
+  margin-bottom: 0.85rem !important;
+}
+.vc-ga-stage-shell .ga-add .wd-legend {
+  margin-top: 1.25rem !important;
+  padding: 0.85rem 1rem !important;
+  border-radius: 13px !important;
+  border: 1px solid var(--vcs-line) !important;
+  background: rgba(9, 13, 24, 0.65) !important;
+}
+
+/* 3C. Mod Shop (.group.ge.vc-studio) — preserves 3D canvas framing */
+.vc-ga-stage-shell .group.ge.vc-studio {
+  border-radius: 16px !important;
+  border: 1px solid var(--vcs-line) !important;
+  background: rgba(9, 13, 24, 0.86) !important;
+  box-shadow: var(--vcs-shadow-md) !important;
+}
+.vc-ga-stage-shell .vc-studio .vc-insp,
+.vc-ga-stage-shell .vc-studio .vc-dock {
+  background: rgba(12, 16, 29, 0.9) !important;
+  border-color: var(--vcs-line) !important;
+}
+
+/* 3D. Wraps (.group.wr) */
+.vc-ga-stage-shell .group.wr .wr-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  align-items: center;
+  padding: 0.6rem 0.75rem;
+  border-radius: 13px;
+  border: 1px solid var(--vcs-line);
+  background: rgba(9, 13, 24, 0.76);
+  margin-bottom: 0.75rem;
+}
+.vc-ga-stage-shell .group.wr .ga-prop-filters {
+  padding: 0.28rem;
+  border-radius: 12px;
+  border: 1px solid var(--vcs-line);
+  background: rgba(9, 13, 24, 0.7);
+  margin-bottom: 0.9rem;
+}
+.vc-ga-stage-shell .wr-grid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)) !important;
+  gap: 0.75rem !important;
+}
+.vc-ga-stage-shell .wr-card {
+  width: 100%;
+  border-radius: 14px !important;
+  border: 1px solid var(--vcs-line) !important;
+  background: rgba(12, 16, 29, 0.88) !important;
+  box-shadow: var(--vcs-shadow-sm) !important;
+  overflow: hidden;
+  transition: transform 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+.vc-ga-stage-shell .wr-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(38, 230, 216, 0.45) !important;
+  box-shadow: var(--vcs-shadow-md) !important;
+}
+
+/* 3E. Share & Import (.group.vsh) */
+.vc-ga-stage-shell .group.vsh {
+  padding: 1rem 1.15rem !important;
+  border-radius: 16px !important;
+  border: 1px solid var(--vcs-line) !important;
+  background: rgba(10, 14, 25, 0.78) !important;
+  box-shadow: var(--vcs-shadow-sm) !important;
+  margin-bottom: 1rem !important;
+}
+.vc-ga-stage-shell .group.vsh .osh-in {
+  padding: 0.85rem 0.95rem !important;
+  border-radius: 13px !important;
+  border: 1px solid var(--vcs-line) !important;
+  background: rgba(16, 21, 38, 0.72) !important;
+}
+.vc-ga-stage-shell .group.vsh .vsh-list.vsh-mine > li {
+  border-radius: 11px !important;
+  border: 1px solid var(--vcs-line) !important;
+  background: rgba(16, 21, 38, 0.72) !important;
+  padding: 0.6rem 0.85rem !important;
+  transition: border-color 140ms ease;
+}
+.vc-ga-stage-shell .group.vsh .vsh-list.vsh-mine > li:hover:not(.is-off) {
+  border-color: rgba(38, 230, 216, 0.38) !important;
+}
+
+/* Light theme overrides for Phase 3 */
+:root[data-theme="light"] .vc-ga-sh-row h3,
+:root[data-theme="light"] .vc-ga-stage-shell .gp-group .ga-sub {
+  color: #0f172a !important;
+}
+:root[data-theme="light"] .vc-gp-cmd,
+:root[data-theme="light"] .vc-info-fold,
+:root[data-theme="light"] .vc-ga-stage-shell .gp-ed,
+:root[data-theme="light"] .vc-ga-stage-shell .gp-groups,
+:root[data-theme="light"] .vc-ga-stage-shell .ga-grid > li,
+:root[data-theme="light"] .vc-ga-stage-shell .ga-layout .wd-cats,
+:root[data-theme="light"] .vc-ga-stage-shell .ga-layout .wd-tools,
+:root[data-theme="light"] .vc-ga-stage-shell .wr-card,
+:root[data-theme="light"] .vc-ga-stage-shell .group.vsh,
+:root[data-theme="light"] .vc-ga-stage-shell .group.vsh .osh-in,
+:root[data-theme="light"] .vc-ga-stage-shell .group.vsh .vsh-list.vsh-mine > li {
+  background: rgba(255, 255, 255, 0.94) !important;
+  border-color: rgba(15, 23, 42, 0.1) !important;
+}

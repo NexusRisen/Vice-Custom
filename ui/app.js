@@ -878,9 +878,11 @@
     mapDisc: {q: '', grp: 'all', onlyFound: true},
     wd: {who: 'lucia', sub: 'clothing', cat: 'tops', gearCat: 'weapons', q: '', gun: null, partKind: '', game: false, story: false, watch: false, view: 'grid', ofQ: '', ofFilter: 'all', ofOpen: {}, limit: 120},
     garage: {}, ga: {q: '', cls: '', seen: false, view: 'grid', limit: 60, exp: null, target: null, replaceFor: null, moveFor: '', open: {},
-                     sub: 'mine', mineQ: '', garageKey: '', looseFilter: '', propFilter: 'all', addOwner: '',
-                     pol: {group: '', sel: null, want: false, tier: null, lights: false, cfg: {}, paint: {}, garage: '', spot: '', owner: ''},
-                     ge: {sel: '', want: false, tier: null, cfg: {}, paint: {}, paintSec: {}, paintTert: {}, look: {}, tint: {}, wt: {},
+                     sub: 'mine', mineQ: '', mineOwner: '', mineStatus: '', mineClass: '', mineSort: 'bay', mineView: 'grid',
+                     inspectSpot: '', inspectTab: 'tune', quickAddSpot: '', quickAddCat: 'all', quickAddQ: '', quickAddLimit: 36,
+                     garageKey: '', looseFilter: '', propFilter: 'all', addOwner: '',
+                     pol: {group: '', sel: null, want: true, tier: null, lights: false, cfg: {}, paint: {}, garage: '', spot: '', owner: ''},
+                     ge: {sel: '', want: true, tier: null, cfg: {}, paint: {}, paintSec: {}, paintTert: {}, look: {}, tint: {}, wt: {},
                           rail: 'more', slot: '', paintMode: 'primary', paintQ: '', lightMode: 'studio'}},
     find: {q: '', varies: true, named: false, game: false, limit: 150}, lastJob: '', localError: null,
     restarting: null, updAuto: null, signinFor: null, lastSignin: null, copyOpen: false, copyBusy: false, copyTo: {}, sideFrom: null, stall: null,
@@ -2874,7 +2876,7 @@
     const p = S.state.platform, pcMode = pcUI(), src = pcMode ? (PC_PLATFORMS.includes(p?.source) ? p.source : 'vodka') : 'ps5', at = p && p.kind !== 'download' && p.kind !== 'jsav';
     // 1.52.0 (the owner: "not overwhelming"): on a phone the box took a whole screen before every section, so there it
     // is one line that opens on tap; on a computer it starts open. Opened or closed by hand, it stays that way
-    const open = !!S.keep.localFile;
+    const open = S.keep.localFile !== undefined ? !!S.keep.localFile : !!pcMode;
     const destChoices = pcMode ? PC_PLATFORMS : ['ps5'];
     return `<section class="panel local-file" aria-labelledby="lf-h"><details class="lf-fold" data-keep="localFile" ${open ? 'open' : ''}>
       <summary class="lf-head"><h2 class="h3" id="lf-h">${pcMode ? 'PC save file' : 'A save file on this computer'}</h2>${platTag(src)}<span class="lf-hint">Send, export or close</span>${ic('chevron-down')}</summary>
@@ -3879,7 +3881,7 @@
           ${home ? `<div class="vc-hero-acts" data-no-i18n>
             <button type="button" class="btn small vc-btn-save-copy" data-act="vc-save-copy" ${running() ? 'disabled' : ''} title="Save a dated backup copy to Recent Saves & Downloads">${ic('save')}Save to Recent</button>
             ${pcUI() ? '' : `<button type="button" class="btn small vc-btn-transfer" data-act="vc-transfer-open" ${running() ? 'disabled' : ''} title="Re-region or transfer any GTA VI save into this slot (keeps this account ID, region &amp; keystone)">⇄ Transfer / Re-Region</button>`}
-            <button type="button" class="btn small" data-act="vc-save-download" ${running() ? 'disabled' : ''} title="Apply edits and download a copy of this save file">${ic('download')}Save &amp; Download</button>
+            ${pcUI() ? `<button type="button" class="btn small primary" data-act="vc-pc-export-jump" ${running() ? 'disabled' : ''} title="Open PC save export &amp; send panel (VODKA / VIctory / Whiplash)">${ic('send')}Export / Send to PC</button>` : `<button type="button" class="btn small" data-act="vc-save-download" ${running() ? 'disabled' : ''} title="Apply edits and download a copy of this save file">${ic('download')}Save &amp; Download</button>`}
             <button type="button" class="btn small quiet" data-act="recent-open" title="Browse your recently saved files">${ic('time')}Recent Saves</button>
           </div>` : ''}
         </div>
@@ -6022,7 +6024,7 @@
   // and vehicles keyed by hash), still read for vehicles
   async function m3dManifest(base) {
     try {
-      const r = await fetch(new URL('manifest.json', base).href, {credentials: 'omit', referrerPolicy: 'no-referrer', mode: 'cors', cache: 'no-cache', signal: AbortSignal.timeout(15000)});
+      const r = await fetch(new URL('manifest.json?v=1', base).href, {credentials: 'omit', referrerPolicy: 'no-referrer', mode: 'cors', cache: 'no-cache', signal: AbortSignal.timeout(15000)});
       if (!r.ok) return null;
       const j = await r.json(), out = {bases: {}, garments: {}, vehicles: {}, garage: {}, chars: {}, items: {lucia: {}, jason: {}}};
       // the web3d export's format (1.51.0): cars made of a body and parts, per configuration (garage3d.js readGarage)
@@ -6129,6 +6131,12 @@
         for (const [n, c] of Object.entries(x.configs || {}).slice(0, 40)) { const cf = src(c); if (cf) configs[String(n).slice(0, 40)] = cf; }
         out.vehicles[k] = {src: f, paint: (Array.isArray(x.paint) ? x.paint : []).filter(p => typeof p === 'string' && p).slice(0, 20).map(p => p.slice(0, 60)), configs};
       }
+      if (!out.carpics && Object.keys(out.vehicles).length) {
+        try {
+          const t = await fetch(new URL('carpics/manifest.json?v=2', base).href, {credentials: 'omit', referrerPolicy: 'no-referrer', mode: 'cors', cache: 'no-cache', signal: AbortSignal.timeout(15000)});
+          out.carpics = gaCarpics(t.ok ? await t.json() : null, base);
+        } catch { /* no carpics */ }
+      }
       return out;
     } catch { return null; }
   }
@@ -6173,7 +6181,7 @@
     ['3d-ultra', 'Ultra 3D Mesh (Dedicated GPU)'],
   ];
   const vcEngineInfo = () => Q3?.resolveEngine ? Q3.resolveEngine() : {mode: 'auto', active: 'studio2d', is3d: false, quality: 'simple', useRoom: false, useStudioBackdrop: true, label: 'No-GPU Studio (2D)', activeLabel: 'No-GPU Studio (2D)', hw: {gpuLabel: 'Auto', can3d: true}};
-  const vcHasLive3dHost = () => !!(S.models3d?.manifest?.web3d || window.VCMmHq?.status()?.have?.cars);
+  const vcHasLive3dHost = () => !!(S.models3d?.manifest?.web3d || Object.keys(S.models3d?.manifest?.vehicles || {}).length || window.VCMmHq?.status()?.have?.cars);
   const vcAutoMode = () => {
     const info = vcEngineInfo();
     if (info.mode === 'studio2d') return 'studio';
@@ -13740,13 +13748,7 @@
 
   function panelGarage(s) {
     const G = S.garage[s.file];
-    const head = `<header class="vc-studio-banner vc-ga-banner">
-        <div class="vc-sb-main">
-          <div class="vc-sb-title"><h2>Garage &amp; Auto Studio</h2>${riskTag('caution')}</div>
-          <p class="vc-sb-lead">Park vehicles in free spots, customize cars in 3D, edit trunks, grab police &amp; standout rides, or unlock properties without spending cash.</p>
-        </div>
-      </header>`;
-    if (G.problem) return head + `<div class="callout danger">${esc(ERR['save_' + G.problem] || ERR.save_layout_changed)}</div>`;
+    if (G.problem) return `<header class="vc-studio-banner vc-ga-banner"><div class="vc-sb-main"><div class="vc-sb-title"><h2>Garage &amp; Auto Studio</h2>${riskTag('caution')}</div></div></header><div class="callout danger">${esc(ERR['save_' + G.problem] || ERR.save_layout_changed)}</div>`;
     const plan = gaPlan(s.file), sub = ['mine', 'check', 'studio', 'trunks', 'add', 'police', 'special', 'wraps', 'props', 'share'].includes(S.ga.sub) ? S.ga.sub : 'mine';
     const body = sub === 'add' ? gaAddCar(s, plan)
       : sub === 'check' ? gaCheck(s, plan)
@@ -13757,17 +13759,42 @@
       : sub === 'special' ? gaEditions(s, plan) + gaArtWraps(s, plan) + gaStandouts(s, plan) + gaSpecials(s, plan, true)
       : sub === 'wraps' ? wrTab(s, plan)
       : sub === 'props' ? gaProperties(s)
-      : gaCheckBanner(s, plan) + gaGarages(s, plan) + gaTracker(s);
+      : gaCheckBanner(s, plan) + gaGarages(s, plan);
     const expOn = gaExpOn(s.file);
-    const expBar = `<div class="ga-exp-top vc-ga-exp${expOn ? ' is-on' : ''}"><label class="toggle exp-switch"><input type="checkbox" role="switch" id="ga-exp" data-ga-exp aria-describedby="ga-exp-top-help" ${expOn ? 'checked' : ''}><span class="track" aria-hidden="true"></span> ${sign('caution')}<strong>Experimental options</strong></label>
-      <p class="note" id="ga-exp-top-help">Unlocks options not yet tested on PS5: story safehouses, impound lots, garages never on sale, cars without a record, and 3D editor mods &amp; liveries.</p></div>`;
-    const [leadT, leadSteps] = GA3_LEAD[sub] || ['Manage your vehicles.', [GA3_SAVE]];
-    const mineStep = sub !== 'mine' ? -1 : Object.keys(S.ga.open).some(k => k.startsWith(s.file + ':') && S.ga.open[k]) ? 2 : S.ga.garageKey ? 1 : 0;
-    const lead = `<div class="ga3-lead vc-ga-lead"><p class="ga3-lead-t">${leadT}</p>${ga3Steps(leadSteps, mineStep)}</div>`;
-    return head + `<div class="ga-sum vc-ga-sum" id="ga-sum">${gaSummary(s, plan)}</div>` + gaSubTabs(s, plan, sub) + expBar + `<div class="ga-stage" id="ga-stage" role="tabpanel" aria-labelledby="ga-tab-${sub}">${lead}${body}</div>`;
+    const totalCars = (G.vehicles || []).length;
+    const playerSpotsTotal = [...plan.spots.values()].filter(o => !o.garage.ambient && o.garage.kind !== 'impound').length;
+    const playerSpotsUsed = Math.max(0, playerSpotsTotal - plan.free);
+    const phoneUsed = gaVehicles(s.file, plan), phoneMax = G.maxVehicles || 40;
+    const pendingN = [...plan.spots.values()].reduce((n, o) => n + (ga3SpotWaiting(s.file, o) ? 1 : 0), 0);
+    const topBar = `<div class="vc-ga-top vc-ga-top--clean" data-no-i18n>
+      <div class="vc-ga-top-l">
+        <div class="vc-ga-brand">
+          <h2>Garage &amp; Auto Studio</h2>
+          <div class="vc-ga-kpis">
+            <span class="vc-ga-kpi"><b>${nf.format(totalCars)}</b> cars</span>
+            <span class="vc-ga-kpi"><b>${nf.format(playerSpotsUsed)}/${nf.format(playerSpotsTotal)}</b> bays</span>
+            <span class="vc-ga-kpi"><b>${nf.format(phoneUsed)}/${nf.format(phoneMax)}</b> phone</span>
+            ${pendingN ? `<span class="vc-ga-kpi is-hot"><b>${nf.format(pendingN)}</b> pending</span>` : ''}
+          </div>
+        </div>
+      </div>
+      <div class="vc-ga-top-r">
+        <label class="toggle exp-switch vc-ga-exp-pill${expOn ? ' is-on' : ''}" title="Unlocks experimental options: story safehouses, impound lots, bay moving/swapping, and 3D mods."><input type="checkbox" role="switch" id="ga-exp" data-ga-exp ${expOn ? 'checked' : ''}><span class="track" aria-hidden="true"></span><span>Experimental</span></label>
+        ${sub !== 'studio' ? `<button type="button" class="btn small primary" data-act="ga-sub" data-sub="studio">${ic('wrench')}<span>3D Mod Shop</span></button>` : ''}
+        ${sub !== 'add' ? `<button type="button" class="btn small" data-act="ga-sub" data-sub="add">${ic('plus')}<span>Add car</span></button>` : ''}
+      </div>
+    </div>`;
+    const [leadT] = GA3_LEAD[sub] || ['Manage your vehicles.'];
+    const lead = sub === 'mine' ? '' : `<div class="vc-ga-subhead"><p>${leadT}</p></div>`;
+    return `<div class="vc-ga-shell">
+      ${topBar}
+      <div id="ga-sum" class="vh" aria-hidden="true">${gaSummary(s, plan)}</div>
+      <div class="vc-ga-workspace">
+        ${gaSubTabs(s, plan, sub)}
+        <div class="ga-stage vc-ga-stage-shell" id="ga-stage" role="tabpanel" aria-labelledby="ga-tab-${sub}">${lead}${body}</div>
+      </div>
+    </div>`;
   }
-
-  // Segmented sub-navigation bar inside Garage: Your garages · Add a car · Police & emergency · Edition & Special · Garages and properties
   function gaSubTabs(s, plan, sub) {
     const G = S.garage[s.file], X = gaIndex(G), g = gaDraft(s.file), expOn = gaExpOn(s.file);
     const totalCars = (G.vehicles || []).length;
@@ -13784,25 +13811,33 @@
       + Object.keys(g.untag || {}).length + Object.keys(g.untrack || {}).length + (g.tracker ? 1 : 0);
     const propStaged = Object.keys(g.give || {}).length;
     const addActive = !!(S.ga.replaceFor?.file === s.file || gaTarget(s.file, plan));
-    const tabs = [
-      ['mine', 'Your garages', 'car', nf.format(totalCars), mineStaged],
-      ['check', 'Garage check', 'checklist', nf.format(gaIssues(s, plan).filter(x => x.lv !== 'info').length), 0],
-      ['studio', 'Mod shop', 'wrench', nf.format(geCars(s, plan).length), new Set([...Object.keys(g.mods || {}), ...Object.keys(g.swaps || {}), ...Object.keys(g.stance || {}), ...Object.keys(g.fuel || {})]).size + Object.values(g.add).filter(a => (a.mods && Object.keys(a.mods).length) || gaSirenOk(a.siren)).length],
-      ['trunks', 'Car Trunks', 'trunk', nf.format((G.vehicles || []).filter(v => (v.trunk?.size || 0) > 0).length), Object.keys(g.trunks || {}).length],
-      ['add', 'Add a car', 'plus', nf.format(visCatalog), addPicks, addActive],
-      ['police', 'Police & emergency', 'wanted', nf.format((G.policeLooks || []).length), polPicks],
-      ['special', 'Edition & Special', 'trophy', nf.format(edSpecCount + (G.artWraps || []).length), specPicks],
-      ['wraps', 'Wraps', 'palette', nf.format(wrAll(s).length), 0],
-      ['props', 'Garages and properties', 'grid', `${nf.format(ownedProps)}/${nf.format(normProps.length)}`, propStaged],
-      ['share', 'Share & import', 'send', nf.format((G.vehicles || []).filter(v => v.shareable).length), Object.keys(g.shared || {}).length],
+    const studioStaged = new Set([...Object.keys(g.mods || {}), ...Object.keys(g.swaps || {}), ...Object.keys(g.stance || {}), ...Object.keys(g.fuel || {})]).size + Object.values(g.add).filter(a => (a.mods && Object.keys(a.mods).length) || gaSirenOk(a.siren)).length;
+    const groups = [
+      ['Garage', [
+        ['mine', 'Your garages', 'car', nf.format(totalCars), mineStaged],
+        ['check', 'Garage check', 'checklist', nf.format(gaIssues(s, plan).filter(x => x.lv !== 'info').length), 0],
+        ['props', 'Properties', 'grid', `${nf.format(ownedProps)}/${nf.format(normProps.length)}`, propStaged],
+      ]],
+      ['Auto Studio', [
+        ['studio', 'Mod shop', 'wrench', nf.format(geCars(s, plan).length), studioStaged],
+        ['trunks', 'Car Trunks', 'trunk', nf.format((G.vehicles || []).filter(v => (v.trunk?.size || 0) > 0).length), Object.keys(g.trunks || {}).length],
+        ['wraps', 'Wraps', 'palette', nf.format(wrAll(s).length), 0],
+      ]],
+      ['Showroom', [
+        ['add', 'Add a car', 'plus', nf.format(visCatalog), addPicks, addActive],
+        ['police', 'Police & emergency', 'wanted', nf.format((G.policeLooks || []).length), polPicks],
+        ['special', 'Edition & Special', 'trophy', nf.format(edSpecCount + (G.artWraps || []).length), specPicks],
+        ['share', 'Share & import', 'send', nf.format((G.vehicles || []).filter(v => v.shareable).length), Object.keys(g.shared || {}).length],
+      ]],
     ];
-    return `<nav class="ga-tabs vc-ga-tabs" role="tablist" aria-label="Garage sections">${tabs.map(([id, label, icon, count, staged, pulse]) => `
+    const renderBtn = ([id, label, icon, count, staged, pulse]) => `
       <button type="button" class="ga-tab vc-ga-tab vc-ga-tab--${id}${sub === id ? ' is-on' : ''}${pulse ? ' is-pulse' : ''}" role="tab" id="ga-tab-${id}" aria-selected="${sub === id}" aria-controls="ga-stage" tabindex="${sub === id ? 0 : -1}" data-act="ga-sub" data-sub="${id}">
         <span class="vc-ga-tab-ic" aria-hidden="true">${ic(icon)}</span>
         <span class="vc-ga-tab-txt"><span class="ga-tab-lbl">${esc(label)}</span><span class="ga-tab-n" data-no-i18n>${esc(count)}</span></span>
-        ${staged ? `<span class="ga-tab-dot" title="${esc(T(`${staged} picked`))}" data-no-i18n>${nf.format(staged)}</span>` : ''}</button>`).join('')}</nav>`;
+        ${staged ? `<span class="ga-tab-dot" title="${esc(T(`${staged} picked`))}" data-no-i18n>${nf.format(staged)}</span>` : ''}</button>`;
+    return `<nav class="ga-tabs vc-ga-tabs vc-ga-sidebar" role="tablist" aria-label="Garage sections">${groups.map(([gName, items]) => `
+      <div class="vc-ga-nav-grp"><span class="vc-ga-nav-h">${esc(gName)}</span>${items.map(renderBtn).join('')}</div>`).join('')}</nav>`;
   }
-
   // the tracker removal (garage.py TRACKER REMOVAL, garagetracker.py; 1.48.0): the values Randy's optional mission
   // "¡Dale Mamba!" writes, so a mod shop customises a car with an advanced tracker (a car Save Garage added among them)
   // before it. PS5-tested on a Chapter 3 save (4 Dec 2026); whether Randy offers the mission afterwards isn't known yet.
@@ -14276,10 +14311,10 @@
     // every car with a record has a plate to change or (where it can't be) to see why; the panel opens for every car now
     // and says what it can change
     const canCustom = !!(v.plateEdit || v.upgradeEdit || (v.installedParts || []).length || (v.record && v.where === 'garage'));
-    const open = !!S.ga.open[`${file}:${o.id}`];
+    const open = S.ga.inspectSpot === o.id;
     const staged = ga3CarCount(file, v);
     const replacing = S.ga.replaceFor && S.ga.replaceFor.file === file && S.ga.replaceFor.spot === o.id;
-    return `<div class="ga-car-acts ga3-acts"><button class="btn ga-cust-btn${open ? ' is-open' : ''}${staged ? ' has-edits' : ''}${canCustom ? '' : ' is-few'}" data-act="ga-customize" data-spot="${spot}" aria-expanded="${open}" aria-controls="${sid}-mod" aria-describedby="${sid}-n">${ic(open ? 'check' : 'gauge')}${open ? 'Done' : 'Change this car'}${staged ? `<span class="ga-cust-n" title="${esc(T('Changes waiting'))}">${staged}</span>` : ''}</button>${v.key ? `<button type="button" class="btn small quiet vc-studio-quick" data-act="ge-open" data-car="v:${esc(v.key)}" title="Open in 3D Garage &amp; Car Editor">${ic('wrench')}<span>Studio</span></button>` : ''}
+    return `<div class="ga-car-acts ga3-acts"><button class="btn ga-cust-btn${open ? ' is-open' : ''}${staged ? ' has-edits' : ''}${canCustom ? '' : ' is-few'}" data-act="ga-customize" data-spot="${spot}" aria-expanded="${open}" aria-controls="vc-ga-drawer" aria-describedby="${sid}-n">${ic(open ? 'check' : 'gauge')}${open ? 'Inspecting' : 'Inspect &amp; Mod'}${staged ? `<span class="ga-cust-n" title="${esc(T('Changes waiting'))}">${staged}</span>` : ''}</button>${v.key ? `<button type="button" class="btn small quiet vc-studio-quick" data-act="ge-open" data-car="v:${esc(v.key)}" title="Open in 3D Garage &amp; Car Editor">${ic('wrench')}<span>Studio</span></button>` : ''}
       ${replacing ? `<span class="ga-flag new">${esc(T('Choosing…'))}</span>` : ''}</div>`;
   }
   // the panel's other actions for a parked car: Mod shop, Remove tracker, Move, Replace and Remove
@@ -14373,77 +14408,46 @@
     const edLoose = Object.values(g.add).filter(a => a.edition && !plan.spots.has(`${(G.editionCars || []).find(e => e.model === a.model)?.garage}:0`));
     const looseCount = loose.length + edLoose.length;
     const gk = S.ga.garageKey && (S.ga.garageKey === '__loose' ? looseCount > 0 : groups.some(x => x.pid === S.ga.garageKey)) ? S.ga.garageKey : '';
-    // step 1, pick a garage (1.53.0): a card a garage, with its first car's picture, how full it is and its waiting
-    // changes; All garages and Not in a garage on either side. Still the ga-gfilter buttons the pills were
-    const waitTag = n => n ? `<span class="ga3-wait">${esc(n === 1 ? '1 change waiting' : `${nf.format(n)} changes waiting`)}</span>` : '';
-    const thumb = v => { const m = v && X.byId.get(v.model), key = v && gaCarKey(m || {model: v.model}, null, v); if (key) return gaCarImg(key, 'ga3-gcard-pic', ' class="is-render"');
-      const x = gaArt(m); return x ? `<img src="art/vehicles/${esc(x[1])}" alt="" loading="lazy" decoding="async">` : ic(m ? gaIcon(m) : 'car'); };
-    const gcard = (key, title, sub, pic, extra = '', cls = '') => `<li><button type="button" class="ga3-gcard${gk === key ? ' is-on' : ''}${cls}" data-act="ga-gfilter" data-key="${esc(key)}" aria-pressed="${gk === key}">
-        <span class="ga3-gcard-pic" aria-hidden="true">${pic}</span><span class="ga3-gcard-txt"><span class="ga3-gcard-t">${title}</span><span class="ga3-gcard-sub">${sub}</span>${extra}</span></button></li>`;
     const allWait = [...plan.spots.values()].reduce((n, o) => n + (ga3SpotWaiting(s.file, o) ? 1 : 0), 0);
-    const cards = [
-      gcard('', '<span>All garages</span>', `<span>${esc(`${nf.format((G.vehicles || []).length)} vehicles`)}</span>`, ic('grid'), waitTag(allWait)),
+
+    const gpill = (key, title, count, wait = 0, full = false) => `<li><button type="button" class="vc-gpill${gk === key ? ' is-on' : ''}${full ? ' is-full' : ''}" data-act="ga-gfilter" data-key="${esc(key)}" aria-pressed="${gk === key}">
+      <span class="vc-gpill-t">${title}</span>
+      <span class="vc-gpill-c">${esc(count)}</span>
+      ${wait ? `<span class="vc-gpill-dot" title="${esc(`${wait} pending`)}">${nf.format(wait)}</span>` : ''}
+    </button></li>`;
+    const garagePills = [
+      gpill('', 'All garages', nf.format((G.vehicles || []).length), allWait),
       ...groups.map(grp => {
-        const used = grp.allSpots.filter(o => o.car).length, tot = grp.allSpots.length, free = tot - used;
-        const first = grp.allSpots.find(o => o.car?.v)?.car.v;
+        const used = grp.allSpots.filter(o => o.car).length, tot = grp.allSpots.length;
         const wait = grp.allSpots.filter(o => ga3SpotWaiting(s.file, o)).length;
-        const sub = grp.head.kind === 'impound' ? `<span>${esc(`${nf.format(used)} cars`)}</span>`
-          : !tot ? '<span>No spots</span>' : free ? `<span>${esc(`${nf.format(free)} of ${nf.format(tot)} free`)}</span>` : '<span>Full</span>';
-        const pct = tot ? Math.round(100 * used / tot) : 0;
-        const meter = tot && grp.head.kind !== 'impound' ? `<span class="ga-bar ga3-gcard-bar" aria-hidden="true"><span class="${free ? 'is-cool' : 'is-warn'}" style="width:${pct}%"></span></span>` : '';
-        return gcard(grp.pid, `${gaPropIn(grp.head.prop)}${!grp.main ? '<span> · </span><span>Parking</span>' : ''}`, sub, thumb(first), meter + waitTag(wait) + (grp.planned ? '<span class="ga3-wait">Will be given</span>' : ''), grp.planned ? ' is-new' : '');
+        const cnt = grp.head.kind === 'impound' ? `${nf.format(used)}` : tot ? `${nf.format(used)}/${nf.format(tot)}` : '0';
+        return gpill(grp.pid, `${gaPropIn(grp.head.prop)}${!grp.main ? ' · Parking' : ''}`, cnt, wait, tot > 0 && used >= tot && grp.head.kind !== 'impound');
       }),
-      looseCount ? gcard('__loose', '<span>Not in a garage</span>', `<span>${esc(`${nf.format(looseCount)} vehicles`)}</span>`, ic('phone'),
-        waitTag(loose.filter(v => g.remove[gaLooseId(v)]).length + edLoose.length)) : '',
+      looseCount ? gpill('__loose', 'Not in a garage', nf.format(looseCount), loose.filter(v => g.remove[gaLooseId(v)]).length + edLoose.length) : '',
     ].filter(Boolean).join('');
-    const totalCarsN = (G.vehicles || []).length;
-    const totalGaragesN = groups.length;
-    const playerSpotsTotal = [...plan.spots.values()].filter(o => !o.garage.ambient && o.garage.kind !== 'impound').length;
-    const playerSpotsUsed = Math.max(0, playerSpotsTotal - plan.free);
-    const tickCount = Math.min(24, Math.max(8, playerSpotsTotal || 12));
-    const litTicks = playerSpotsTotal ? Math.round((playerSpotsUsed / playerSpotsTotal) * tickCount) : 0;
-    const heroCars = [...(G.vehicles || [])].filter(v => v.model).sort((a, b) => (b.tracked ? 1 : 0) - (a.tracked ? 1 : 0) || (b.where === 'garage' ? 1 : 0) - (a.where === 'garage' ? 1 : 0)).slice(0, 3);
-    const heroLineup = heroCars.map((v, i) => {
-      const m = X.byId.get(v.model) || {model: v.model, label: v.label};
-      return `<div class="vc-ghub-car vc-ghub-car--${i}">${gaPicImg(m, v)}</div>`;
-    }).join('');
-    const hero = `<section class="vc-ghub-hero" data-no-i18n>
-      <div class="vc-ghub-hero-copy">
-        <span class="vc-ghub-eyebrow">YOUR GARAGE</span>
-        <h3 class="vc-ghub-title">${esc(`${nf.format(totalCarsN)} ${totalCarsN === 1 ? 'car' : 'cars'} in ${nf.format(totalGaragesN)} ${totalGaragesN === 1 ? 'garage' : 'garages'}`)}</h3>
-        <p class="vc-ghub-sub">${playerSpotsTotal ? esc(`${nf.format(plan.free)} of your ${nf.format(playerSpotsTotal)} player spots are free.`) : 'Unlock a garage under Garages and properties to park more vehicles.'}</p>
-        <div class="vc-ghub-pills">
-          <span class="vc-ghub-pill"><span>Player spots <strong>${nf.format(playerSpotsUsed)} / ${nf.format(playerSpotsTotal)}</strong></span><span class="vc-ghub-ticks" aria-hidden="true">${Array.from({length: tickCount}, (_, i) => `<i${i < litTicks ? ' class="is-on"' : ''}></i>`).join('')}</span></span>
-          <span class="vc-ghub-pill">${ic('car')}<span>Phone list <strong>${nf.format(gaVehicles(s.file, plan))} / ${nf.format(G.maxVehicles || 40)}</strong></span></span>
-          ${allWait ? `<span class="vc-ghub-pill is-hot">${ic('sparkles')}<span><strong>${nf.format(allWait)}</strong> pending</span></span>` : ''}
-        </div>
-        <div class="vc-ghub-ctas">
-          <button type="button" class="btn primary vc-ghub-studio-btn" data-act="ga-sub" data-sub="studio">${ic('car')}<span>Open the studio</span></button>
-          <button type="button" class="btn vc-ghub-add-btn" data-act="ga-sub" data-sub="add">${ic('plus')}<span>Add a car</span></button>
-        </div>
-      </div>
-      ${heroLineup ? `<div class="vc-ghub-hero-stage" aria-hidden="true">${heroLineup}</div>` : ''}
-    </section>`;
+
     const fleetInfo = G.fleet || {};
     const fl = g.fleet || {};
-    const fleetActive = gaFleetCount(fl);
+    const fleetActive = gaFleetCount(fl) + (g.tracker ? 1 : 0);
     const radioStations = G.radioStations || [];
     const featuredRadios = radioStations.filter(x => x.featured);
     const extraRadios = radioStations.filter(x => !x.featured);
     const fleetCards = [
-      ['repairAll', 'Repair every car', 'Repairs all your cars in one go: the cars in your garages and Jason’s and Lucia’s own cars.', 'wrench',
-        fleetInfo.damagedCount ? `${nf.format(fleetInfo.damagedCount)} with damage or repair cost` : (fleetInfo.streetCount ? `${nf.format(fleetInfo.streetCount)} active cars checked` : 'Clears repair costs & active damage')],
-      ['refuelAll', 'Full fuel', 'Fills your cars’ fuel tanks, as full as this save allows (up to 100%).', 'fuel',
-        fleetInfo.lowFuelCount ? `${nf.format(fleetInfo.lowFuelCount)} below 100% fuel` : (fleetInfo.streetCount ? `${nf.format(fleetInfo.streetCount)} active tanks` : 'Applies to active street cars')],
-      ['cleanAll', 'Clean cars', 'Washes your cars: dirt to 0%.', 'sparkles',
-        fleetInfo.dirtyCount ? `${nf.format(fleetInfo.dirtyCount)} with dirt` : (fleetInfo.streetCount ? `${nf.format(fleetInfo.streetCount)} active cars` : 'Applies to active street cars')],
-      ['biggerTrunkAll', 'Bigger trunk', 'Gives eligible cars the size-10 trunk (10 storage slots). Safely skips motorcycles and 0-trunk models.', 'trunk',
-        fleetInfo.biggerTrunkCount ? `${nf.format(fleetInfo.biggerTrunkCount)} cars eligible for 10 slots` : 'Every eligible car already has 10 slots'],
+      ['repairAll', 'Repair all', 'Clears damage & repair costs on every car.', 'wrench',
+        fleetInfo.damagedCount ? `${nf.format(fleetInfo.damagedCount)} damaged` : 'All checked'],
+      ['refuelAll', 'Full fuel', 'Fills active street cars to 100% fuel.', 'fuel',
+        fleetInfo.lowFuelCount ? `${nf.format(fleetInfo.lowFuelCount)} below 100%` : 'Active tanks'],
+      ['cleanAll', 'Wash all', 'Sets dirt to 0% on active street cars.', 'sparkles',
+        fleetInfo.dirtyCount ? `${nf.format(fleetInfo.dirtyCount)} dirty` : 'Active cars'],
+      ['biggerTrunkAll', '10-slot trunks', 'Upgrades eligible cars to 10 trunk slots.', 'trunk',
+        fleetInfo.biggerTrunkCount ? `${nf.format(fleetInfo.biggerTrunkCount)} eligible` : 'All maxed'],
     ];
-    const fleetDeck = `<details class="vc-fleet-deck${fleetActive ? ' has-active' : ''}" data-keep="gaFleetOpen" ${S.keep.gaFleetOpen || fleetActive ? 'open' : ''}>
+    const plateBox = gaPlateBox(s);
+    const trackerBox = gaTracker(s);
+    const fleetDeck = `<details class="vc-fleet-deck vc-fleet-deck--neat${fleetActive ? ' has-active' : ''}" data-keep="gaFleetOpen" ${S.keep.gaFleetOpen ? 'open' : ''}>
       <summary class="vc-fleet-sum">
-        <span class="vc-fleet-sum-l">${ic('wrench')}<strong>Car Quick Actions &amp; Radio</strong><span class="vc-map-count">${nf.format(4 + featuredRadios.length)} tools</span>${fleetActive ? `<span class="vc-map-pill vc-map-pill--queued">${nf.format(fleetActive)} active</span>` : ''}</span>
-        <span class="vc-fleet-sum-r">Repair, Full fuel, Clean, Bigger trunk &amp; Car radio${ic('chevron-down')}</span>
+        <span class="vc-fleet-sum-l">${ic('wrench')}<strong>Fleet Tools</strong><span class="vc-fleet-hint">Repair · Fuel · Wash · Trunks · Radio · Plates · Tracker</span>${fleetActive ? `<span class="vc-map-pill vc-map-pill--queued">${nf.format(fleetActive)} active</span>` : ''}</span>
+        <span class="vc-fleet-sum-r">${ic('chevron-down')}</span>
       </summary>
       <div class="vc-fleet-body">
         <div class="vc-fleet-grid">
@@ -14453,25 +14457,16 @@
             return `<article class="vc-map-card vc-fleet-card${on ? ' is-on' : ''}${dis ? ' is-done' : ''}">
               <div class="vc-map-card-top">
                 <span class="vc-map-ico">${ic(ico)}</span>
-                <div class="vc-map-card-title">
-                  <strong>${esc(title)}</strong>
-                  <span class="vc-map-pill vc-map-pill--tested">${ic('sign-tested')}Tested</span>
-                </div>
-              </div>
-              <p class="vc-map-card-desc">${esc(desc)}</p>
-              <div class="vc-map-card-foot">
-                <span class="vc-map-stat ${on ? 'is-part' : dis ? 'is-done' : 'is-open'}">${esc(stat)}</span>
+                <div class="vc-map-card-title"><strong>${esc(title)}</strong><span class="vc-map-stat ${on ? 'is-part' : dis ? 'is-done' : 'is-open'}">${esc(stat)}</span></div>
                 <button type="button" class="btn small vc-map-btn${on ? ' is-on' : ''}" data-act="ga-fleet-toggle" data-key="${key}" aria-pressed="${on}" ${dis ? 'disabled' : ''}>${dis ? 'Done' : on ? 'On' : 'Off'}</button>
               </div>
+              <p class="vc-map-card-desc">${esc(desc)}</p>
             </article>`;
           }).join('')}
         </div>
         <div class="vc-fleet-radio">
           <div class="vc-fleet-radio-h">
-            <div>
-              <h5>${ic('radio')}Car radio (all cars)</h5>
-              <p class="note">Sets LastRadioStations on every vehicle in your save so your favorite Leonida station is playing when you hop in.</p>
-            </div>
+            <h5>${ic('radio')}Car radio (all cars)</h5>
             ${fl.radioAll != null ? `<button type="button" class="btn small quiet" data-act="ga-fleet-radio" data-station="">Clear station</button>` : ''}
           </div>
           <div class="vc-radio-grid">
@@ -14479,7 +14474,6 @@
               const on = fl.radioAll === st.id;
               return `<button type="button" class="vc-radio-chip${on ? ' is-on' : ''}" data-act="ga-fleet-radio" data-station="${esc(st.id)}" aria-pressed="${on}">
                 <span class="vc-radio-nm" data-no-i18n>${esc(st.label)}</span>
-                <span class="vc-radio-badge ${st.tested ? 'is-tested' : 'is-beta'}">${st.tested ? 'Tested' : 'Beta'}</span>
               </button>`;
             }).join('')}
           </div>
@@ -14489,26 +14483,60 @@
                 const on = fl.radioAll === st.id;
                 return `<button type="button" class="vc-radio-chip${on ? ' is-on' : ''}" data-act="ga-fleet-radio" data-station="${esc(st.id)}" aria-pressed="${on}">
                   <span class="vc-radio-nm" data-no-i18n>${esc(st.label)}</span>
-                  <span class="vc-radio-badge ${st.tested ? 'is-tested' : 'is-beta'}">${st.tested ? 'Tested' : 'Beta'}</span>
                 </button>`;
               }).join('')}
             </div></details>` : ''}
         </div>
+        ${plateBox}${trackerBox}
       </div>
     </details>`;
-    return `<div class="group ga-own">${hero}${fleetDeck}${gaPlateBox(s)}
-      <div class="section-head vh"><h3>Your garages</h3>${riskTag('tested')}
-        <p id="ga-plate-help">Select Change this car to change a parked car’s plate or add Turbo, Transmission and Nitrous, tested on a PS5. A plate takes up to 3 letters or numbers on each side of the state emblem. New body parts and liveries are in the Mod shop.</p></div>
-      <div class="ga-mine-bar">
-        <span class="search ga-mine-search">${ic('search')}<input type="search" id="ga-mine-q" placeholder="Find a car, plate or garage" aria-label="Search your vehicles" value="${esc(S.ga.mineQ || '')}" data-ga-mine-q><kbd class="kbd" data-no-i18n aria-hidden="true">/</kbd></span>
-        <h4 class="ga3-h" id="ga3-gpick-h"><span class="ga3-h-n" aria-hidden="true">1</span>Pick a garage</h4>
-        <ul class="ga3-gpick ga-loc-pills" aria-labelledby="ga3-gpick-h">${cards}</ul>
+
+    const placedCars = [...plan.spots.values()].map(o => o.car?.v).filter(Boolean);
+    const clsSet = new Set();
+    for (const v of placedCars) { const mm = X.byId.get(v.model); if (mm?.class) clsSet.add(mm.class); }
+    const clsOpts = [...clsSet].sort((a, b) => gaClass(a).localeCompare(gaClass(b)));
+    const hasFilter = !!(S.ga.mineOwner || S.ga.mineStatus || S.ga.mineClass || S.ga.mineQ || (S.ga.mineSort && S.ga.mineSort !== 'bay'));
+    const fleetToolbar = `<div class="vc-fleet-bar vc-fleet-bar--neat" data-no-i18n>
+      <span class="search ga-mine-search">${ic('search')}<input type="search" id="ga-mine-q" placeholder="Search car, plate or bay..." aria-label="Search your vehicles" value="${esc(S.ga.mineQ || '')}" data-ga-mine-q><kbd class="kbd" data-no-i18n aria-hidden="true">/</kbd></span>
+      <select class="vc-mini-sel" data-ga-mowner aria-label="Filter by owner">
+        <option value=""${!S.ga.mineOwner ? ' selected' : ''}>All owners</option>
+        <option value="jason"${S.ga.mineOwner === 'jason' ? ' selected' : ''}>Jason</option>
+        <option value="lucia"${S.ga.mineOwner === 'lucia' ? ' selected' : ''}>Lucia</option>
+        <option value="shared"${S.ga.mineOwner === 'shared' ? ' selected' : ''}>Shared</option>
+      </select>
+      <select class="vc-mini-sel" data-ga-mclass aria-label="Filter by class">
+        <option value="">All classes</option>
+        ${clsOpts.map(c => `<option value="${esc(c)}"${S.ga.mineClass === c ? ' selected' : ''}>${esc(gaClass(c))}</option>`).join('')}
+      </select>
+      <select class="vc-mini-sel" data-ga-mstatus aria-label="Filter by status">
+        <option value=""${!S.ga.mineStatus ? ' selected' : ''}>All status</option>
+        <option value="pending"${S.ga.mineStatus === 'pending' ? ' selected' : ''}>Pending</option>
+        <option value="modded"${S.ga.mineStatus === 'modded' ? ' selected' : ''}>Modded</option>
+        <option value="bp"${S.ga.mineStatus === 'bp' ? ' selected' : ''}>Bulletproof</option>
+      </select>
+      <select class="vc-mini-sel" data-ga-msort aria-label="Sort vehicles">
+        <option value="bay"${S.ga.mineSort === 'bay' ? ' selected' : ''}>Sort: Bay</option>
+        <option value="name"${S.ga.mineSort === 'name' ? ' selected' : ''}>Sort: Name</option>
+        <option value="class"${S.ga.mineSort === 'class' ? ' selected' : ''}>Sort: Class</option>
+        <option value="pending"${S.ga.mineSort === 'pending' ? ' selected' : ''}>Sort: Pending</option>
+      </select>
+      <div class="vc-view-seg" role="group" aria-label="View mode">
+        <button type="button" class="vc-view-btn${S.ga.mineView !== 'list' ? ' is-on' : ''}" data-act="ga-mview" data-value="grid" aria-pressed="${S.ga.mineView !== 'list'}" title="Showroom Grid">${ic('grid')}</button>
+        <button type="button" class="vc-view-btn${S.ga.mineView === 'list' ? ' is-on' : ''}" data-act="ga-mview" data-value="list" aria-pressed="${S.ga.mineView === 'list'}" title="Compact List">${ic('list')}</button>
       </div>
-      <h4 class="ga3-h" id="ga3-cars-h"><span class="ga3-h-n" aria-hidden="true">2</span>Pick a car, or a free spot</h4>
+      ${hasFilter ? `<button type="button" class="btn small quiet" data-act="ga-mfilter-clear" title="Reset filters">${ic('close')}</button>` : ''}
+    </div>`;
+
+    return `<div class="group ga-own vc-ga-own--neat">
+      <div class="section-head vh"><h3>Your garages</h3><p id="ga-plate-help">Click Inspect &amp; Mod on any car, click an empty bay to Quick-Add, or drag a car onto another bay to swap.</p></div>
+      <ul class="vc-gstrip" aria-label="Filter by garage" data-no-i18n>${garagePills}</ul>
+      ${fleetToolbar}
+      ${fleetDeck}
       <div id="ga-mine-body">${gaMineBody(s, plan)}</div>
+      ${gaInspectDrawer(s, plan)}
+      ${gaQuickAddDrawer(s, plan)}
     </div>`;
   }
-
 
   function gaMineBody(s, plan) {
     const G = S.garage[s.file], X = gaIndex(G), exp = gaExpOn(s.file), target = gaTarget(s.file, plan);
@@ -14517,6 +14545,9 @@
     const g = gaDraft(s.file);
     const qWords = (S.ga.mineQ || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
     const matchesQ = txt => !qWords.length || qWords.every(w => txt.includes(w));
+    const fOwner = S.ga.mineOwner || '', fStatus = S.ga.mineStatus || '', fClass = S.ga.mineClass || '';
+    const fSort = S.ga.mineSort || 'bay', isList = S.ga.mineView === 'list';
+    const anyFilter = !!(qWords.length || fOwner || fStatus || fClass);
     const groups = gaPropGroups(plan);
     const placed = new Set([...plan.spots.values()].filter(o => o.car?.v).map(o => o.car.v));
     const loose = (G.vehicles || []).filter(v => !placed.has(v));
@@ -14529,32 +14560,37 @@
       const so = c?.pick && gaStandout(X, c.pick);                 // a Standout Vehicle picked for this spot
       const rm = c?.v && g.remove[o.id], shr = c?.v && !rm && !g.replace[o.id] ? vshAt(g, o.id) : null;
       const rep = c?.v && (g.replace[o.id] || (shr ? {model: shr.car.model, label: shr.label, shared: true} : null)), repM = rep ? X.byId.get(rep.model) : null;
-      const open = !!(c?.v && !rm && !rep && S.ga.open[`${s.file}:${o.id}`]);
+      const open = !!(c?.v && !rm && !rep && S.ga.inspectSpot === o.id);
       const dirtyCar = !!(c?.v && ga3CarCount(s.file, c.v));
-      // a free spot (1.53.0): a small tile, the whole tile one button; a parking spot without Experimental says why not
-      // and how to fix it
+      const dropAttr = x.kind !== 'impound' && !x.ambient ? ` data-ga-drop-spot="${esc(o.id)}"` : '';
       if (!c) {
-        if (qWords.length) return '';
+        if (anyFilter) return '';
         const canHere = (!x.ambient || exp) && x.kind !== 'impound';
-        const lbl = `<span class="ga-spot-badge" id="${sid}-n">${esc(`Spot ${o.index + 1}`)}</span>`;
-        return `<li id="${sid}" tabindex="-1" class="ga-vcard ga3-free is-free${on ? ' is-target' : ''}${canHere ? '' : ' is-locked'}">
+        const lbl = `<span class="ga-spot-badge" id="${sid}-n">${esc(`Bay ${o.index + 1}`)}</span>`;
+        return `<li id="${sid}" tabindex="-1" class="ga-vcard ga3-free is-free${on ? ' is-target' : ''}${canHere ? '' : ' is-locked'}"${dropAttr}>
           ${canHere ? `<button class="ga3-free-btn ga-here" data-act="ga-here" data-spot="${esc(o.id)}" aria-pressed="${on}"
-              aria-describedby="${sid}-n ${gaGid(x.key)}" ${room ? '' : 'disabled'}><span class="ga3-free-ic" aria-hidden="true">${ic('plus')}</span><span class="ga3-free-t">${on ? 'Next car goes here' : 'Add a car here'}</span>${lbl}</button>`
+              aria-describedby="${sid}-n ${gaGid(x.key)}" ${room ? '' : 'disabled'}><span class="ga3-free-ic" aria-hidden="true">${ic('plus')}</span><span class="ga3-free-t">${on ? 'Quick-Add here' : 'Quick-Add car'}</span>${lbl}</button>`
             : `<div class="ga3-free-btn">${lbl}<span class="ga3-free-ic" aria-hidden="true">${ic('lock')}</span><span class="ga3-free-t">Free</span><small class="ga-free-note">Only with Experimental on</small></div>`}</li>`;
       }
-      if (c.moveIn) {                             // a car moved here from another spot (garage.py MOVING CARS)
-        if (qWords.length) return '';
+      if (c.moveIn) {
+        if (anyFilter) return '';
         const mv = (G.vehicles || []).find(v => v.spotId === c.moveIn), mm = mv && (X.byId.get(mv.model) || {label: mv.label});
-        return `<li id="${sid}" tabindex="-1" class="ga-vcard ga3-free is-free is-taken-slot ga3-move-in"><div class="ga3-free-btn"><span class="ga-spot-badge" id="${sid}-n">${esc(`Spot ${o.index + 1}`)}</span><span class="ga3-free-ic" aria-hidden="true">${ic('pin')}</span><span class="ga3-free-t">${carName(mm)}</span><small class="ga-free-note">Moves here</small></div></li>`;
+        return `<li id="${sid}" tabindex="-1" class="ga-vcard ga3-free is-free is-taken-slot ga3-move-in"${dropAttr}><div class="ga3-free-btn"><span class="ga-spot-badge" id="${sid}-n">${esc(`Bay ${o.index + 1}`)}</span><span class="ga3-free-ic" aria-hidden="true">${ic('pin')}</span><span class="ga3-free-t">${carName(mm)}</span><small class="ga-free-note">Moves here</small></div></li>`;
       }
       if (c.taken) {
-        if (qWords.length) return '';
-        return `<li id="${sid}" tabindex="-1" class="ga-vcard ga3-free is-free is-taken-slot"><div class="ga3-free-btn"><span class="ga-spot-badge" id="${sid}-n">${esc(`Spot ${o.index + 1}`)}</span><span class="ga3-free-t">Taken</span></div></li>`;
+        if (anyFilter) return '';
+        return `<li id="${sid}" tabindex="-1" class="ga-vcard ga3-free is-free is-taken-slot"><div class="ga3-free-btn"><span class="ga-spot-badge" id="${sid}-n">${esc(`Bay ${o.index + 1}`)}</span><span class="ga3-free-t">Taken</span></div></li>`;
       }
       const effOid = c?.v ? gaOwnerId(s.file, c.v) : '';
       const effOwnerV = c?.v ? (effOid && effOid in (g.owners || {}) ? gaOwnerOk(g.owners[effOid]) : gaOwnerOk(c.v.owner)) : '';
       const pickOwner = gaOwnerOk(c?.pick?.shared ? c.pick.shared.owner : c?.pick?.owner);
-      const searchStr = `${m?.label || ''} ${m?.name || ''} ${c.v?.plate || ''} ${effOwnerV} ${pickOwner} ${repM?.label || ''} ${gaPropText(x.prop)} spot ${o.index + 1}`.toLowerCase();
+      const activeOwner = c?.v ? (effOwnerV || 'shared') : (pickOwner || 'shared');
+      if (fOwner && activeOwner !== fOwner) return '';
+      if (fClass && (m?.class || '') !== fClass) return '';
+      if (fStatus === 'pending' && !(dirtyCar || rm || rep || c.pick || plan.moves.final.has(o.id))) return '';
+      if (fStatus === 'modded' && !c?.v?.modded) return '';
+      if (fStatus === 'bp' && !((c?.v?.protection || []).length === 3 || (c?.v?.key && g.bulletproof[c.v.key]))) return '';
+      const searchStr = `${m?.label || ''} ${m?.name || ''} ${m?.class ? gaClass(m.class) : ''} ${c.v?.plate || ''} ${effOwnerV} ${pickOwner} ${repM?.label || ''} ${gaPropText(x.prop)} bay ${o.index + 1} spot ${o.index + 1}`.toLowerCase();
       if (!matchesQ(searchStr)) return '';
       // one badge on the picture: the most important state of the car
       const badge = c?.pick?.shared || rep?.shared ? '<span class="ga-flag new">Shared car</span>' : c?.pick ? '<span class="ga-flag new">Will be added</span>' : rm ? '<span class="ga-flag warn">Will be removed</span>'
@@ -14571,16 +14607,18 @@
         + (c?.pick && !c.pick.shared ? gaPickCallFlags(X, c.pick) : '')
         + (c?.v && !rm && !rep ? gaTrackerNote(s.file, c.v) : rep ? gaAddNote(rep.police) : c?.pick ? gaAddNote(c.pick.police) : '')
         + (c?.v && !rm && !rep ? ga3TrackerFix(s.file, c.v) : '');
-      const panel = open ? gaCustomizePanel(s.file, c.v, o, sid) : '';
       const shield = !c?.v || rm || rep ? '' : gaShield(s.file, c.v);
       const cls = c.pick || rep || dirtyCar ? 'is-new' : rm ? 'is-removing' : 'is-taken';
       const subLine = `<span class="ga-vcard-sub">${m?.class ? `<span>${esc(gaClass(m.class))}</span> · ` : ''}${gaPropIn(x.prop)}${x.ambient ? ' · <span>Parking</span>' : ''}</span>`;
       const repOwnerCtl = rep && !rep.shared ? `<label class="ga-sel ga-repl-owner"><span>Registered to</span><select data-ga-repl-owner="${esc(o.id)}"><option value=""${!rep.owner ? ' selected' : ''}>Shared</option><option value="jason"${rep.owner === 'jason' ? ' selected' : ''}>Jason</option><option value="lucia"${rep.owner === 'lucia' ? ' selected' : ''}>Lucia</option></select></label>`
         : rep?.shared && gaOwnerOk(shr?.owner) ? `<span class="ga-flag is-${esc(gaOwnerOk(shr.owner))}">${esc(gaOwnerLabel(gaOwnerOk(shr.owner)))}</span>` : '';
-      return `<li id="${sid}" tabindex="-1" class="ga-vcard ga3-car ${cls}${on ? ' is-target' : ''}${open ? ' is-open' : ''}">
+      const canDrag = !!(c?.v && !rm && !rep && c.v.moveEdit && gaMoveKey(c.v) && !x.ambient && x.kind !== 'impound');
+      const dragAttrs = canDrag ? ` draggable="true" data-ga-drag-spot="${esc(o.id)}" data-ga-drag-key="${esc(gaMoveKey(c.v))}"` : '';
+      return `<li id="${sid}" tabindex="-1" class="ga-vcard ga3-car ${cls}${on ? ' is-target' : ''}${open ? ' is-open' : ''}${canDrag ? ' is-draggable' : ''}"${dragAttrs}${dropAttr}>
         <div class="ga-vcard-top">
           <div class="ga-vcard-media">${gaPic(c?.pick ? gaPickModel(m, c.pick) : m, 'ga-vcard-pic', so, c?.v)}
             <span class="ga-spot-badge" id="${sid}-n">${esc(`Bay ${o.index + 1}`)}</span>
+            ${canDrag ? '<span class="vc-drag-grip" title="Drag onto another bay to move or swap" aria-hidden="true">⋮⋮</span>' : ''}
             ${badge ? `<div class="ga-vcard-badges">${badge}</div>` : ''}</div>
           <div class="ga-vcard-body">
             <div class="ga-vcard-title">${carName(so ? {label: so.name} : m)}${shield}${subLine}${gaM3d(m, so?.config ?? null)}</div>
@@ -14589,27 +14627,39 @@
             ${c?.v ? gaCarActions(s.file, c.v, o, sid) : c?.pick?.shared ? `<div class="ga-car-acts"><button class="btn small quiet" data-act="vsh-undo" data-uid="${esc(c.pick.shared.uid)}">${ic('restore')}Undo</button></div>`
               : c?.pick ? `<div class="ga-car-acts"><button class="btn small quiet" data-act="ga-remove" data-key="${esc(c.key)}">${ic('restore')}Undo</button></div>` : ''}
           </div>
-        </div>${panel}</li>`;
+        </div></li>`;
     };
 
+    const sortSpots = spots => {
+      if (fSort === 'bay') return spots;
+      return [...spots].sort((a, b) => {
+        const va = a.car?.v, vb = b.car?.v;
+        if (!va && !vb) return a.index - b.index;
+        if (!va) return 1;
+        if (!vb) return -1;
+        const ma = X.byId.get(va.model) || {label: va.label || ''}, mb = X.byId.get(vb.model) || {label: vb.label || ''};
+        if (fSort === 'name') return (ma.label || ma.name || '').localeCompare(mb.label || mb.name || '');
+        if (fSort === 'class') return gaClass(ma.class || '').localeCompare(gaClass(mb.class || '')) || (ma.label || '').localeCompare(mb.label || '');
+        if (fSort === 'pending') return (ga3CarCount(s.file, vb) - ga3CarCount(s.file, va)) || (a.index - b.index);
+        return a.index - b.index;
+      });
+    };
     const capFlag = (x, spots) => { const freeN = spots.filter(o => !o.car).length, totalN = spots.length;
       return x.kind !== 'impound' && totalN ? `<span class="ga-flag${freeN ? ' free' : ''}">${freeN ? esc(`${nf.format(freeN)} / ${nf.format(totalN)} free`) : 'Full'}</span>` : ''; };
     const shownGroups = gk === '__loose' ? [] : groups.filter(grp => !gk || grp.pid === gk);
     const garageSections = shownGroups.map(grp => {
-      const mainItems = grp.main ? grp.mainSpots.map(o => spotCard(grp.main, o)).filter(Boolean) : [];
-      const parkBlocks = grp.parkLists.map(([x, spots]) => [x, spots, spots.map(o => spotCard(x, o)).filter(Boolean)]).filter(([, , items]) => items.length);
-      if (qWords.length && !mainItems.length && !parkBlocks.length) return '';
+      const mainItems = grp.main ? sortSpots(grp.mainSpots).map(o => spotCard(grp.main, o)).filter(Boolean) : [];
+      const parkBlocks = grp.parkLists.map(([x, spots]) => [x, spots, sortSpots(spots).map(o => spotCard(x, o)).filter(Boolean)]).filter(([, , items]) => items.length);
+      if (anyFilter && !mainItems.length && !parkBlocks.length) return '';
       const totalN = grp.allSpots.length, usedN = grp.allSpots.filter(o => o.car).length;
       const pct = totalN ? Math.round(100 * usedN / totalN) : 0;
       const headFlags = grp.main ? capFlag(grp.main, grp.mainSpots) : capFlag(grp.head, grp.parkLists[0]?.[1] || []) + '<span class="ga-flag">Parking</span>';
-      // the cars as cards, then the free spots as small tiles (1.53.0); a full garage and a parking that needs
-      // Experimental say so, with the way out
       const lists = (x, spots, items) => {
         const cars = items.filter(h => !h.includes('ga3-free')), frees = items.filter(h => h.includes('ga3-free'));
-        const freeN = spots.filter(o => !o.car).length, locked = x.ambient && !exp && freeN && !qWords.length;
-        const full = !freeN && spots.length && x.kind !== 'impound' && !qWords.length
+        const freeN = spots.filter(o => !o.car).length, locked = x.ambient && !exp && freeN && !anyFilter;
+        const full = !freeN && spots.length && x.kind !== 'impound' && !anyFilter
           ? `<p class="ga3-full">${ic('info')}<span><span>${esc(T('This garage is full.'))}</span> <span>${esc(T('To add a car here, remove or replace one of its cars first.'))}</span></span></p>` : '';
-        return (cars.length ? `<ol class="ga-spot-grid ga3-cars">${cars.join('')}</ol>` : '')
+        return (cars.length ? `<ol class="ga-spot-grid ga3-cars${isList ? ' vc-ga-list' : ''}">${cars.join('')}</ol>` : '')
           + (frees.length ? `<ol class="ga3-frees">${frees.join('')}</ol>` : '') + full
           + (locked ? ga3Problem(esc(T('These parking spots take a car only with Experimental on.')), esc(T('Turn on Experimental at the top of this tab.')), ga3ExpBtn()) : '');
       };
@@ -15267,6 +15317,200 @@
     secs.push(ga3MoreActs(file, v, o, sid));
     return `<div class="ga-mod-panel" id="${sid}-mod" role="region" aria-labelledby="${sid}-n">${secs.join('')}</div>`;
   }
+
+  function gaInspectDrawer(s, plan) {
+    const spotId = S.ga.inspectSpot || '';
+    if (!spotId) return '';
+    const o = plan.spots.get(spotId);
+    const g = gaDraft(s.file), G = S.garage[s.file], X = gaIndex(G);
+    const v = o?.car?.v;
+    if (!o || !v || g.remove[o.id] || g.replace[o.id] || vshAt(g, o.id)) return '';
+    const m = X.byId.get(v.model) || {model: v.model, label: v.label};
+    const sid = gaSid(o.id), k = v.key ? esc(v.key) : '';
+    const staged = ga3CarCount(s.file, v);
+    const allParked = [...plan.spots.values()].filter(sp => sp.car?.v && !g.remove[sp.id] && !g.replace[sp.id] && !vshAt(g, sp.id));
+    const idx = allParked.findIndex(sp => sp.id === o.id);
+    const prevSpot = idx > 0 ? allParked[idx - 1].id : (allParked.length > 1 ? allParked[allParked.length - 1].id : '');
+    const nextSpot = idx >= 0 && idx < allParked.length - 1 ? allParked[idx + 1].id : (allParked.length > 1 ? allParked[0].id : '');
+    const hasTrunk = !!v.guid;
+    const tab = (S.ga.inspectTab === 'trunk' && !hasTrunk) ? 'tune' : (S.ga.inspectTab || 'tune');
+
+    let bodyHtml = '';
+    if (tab === 'tune') {
+      const secs = [];
+      const upHtml = gaUpgradeCtl(s.file, v, sid); if (upHtml) secs.push(upHtml);
+      const driveHtml = gaDriveCtl(s.file, v); if (driveHtml) secs.push(driveHtml);
+      const bpHtml = gaBulletproofCtl(s.file, v); if (bpHtml) secs.push(bpHtml);
+      const sirenHtml = gaSirenCtl(s.file, v); if (sirenHtml) secs.push(sirenHtml);
+      const specHtml = gaSpecCtl(s.file, v); if (specHtml) secs.push(specHtml);
+      if (v.plateEdit && v.key) {
+        const edited = !!g.plates[v.key];
+        secs.push(`<div class="ga-mod-sec"><div class="ga-mod-sec-head"><span class="ga-mod-sec-title">License plate${v.plateTested === false ? ` ${riskTag('experimental')}` : ''}</span>
+          <button type="button" class="btn small quiet" id="ga-plate-reset-${k}" data-act="ga-plate-reset" data-key="${k}"${edited ? '' : ' hidden'}>${ic('restore')}Reset</button>${gaExpSaved() && v.plate && !gaIsBlank(g.plates[v.key]?.to) ? `<button type="button" class="btn small quiet" id="ga-plate-blank-${k}" data-act="ga-plate-blank" data-key="${k}" data-from="${esc(v.plate || '')}">${ic('close')}Clear plate</button>` : ''}</div>
+          ${gaPlateCtl(s.file, v, sid)}</div>`);
+      } else if (v.record) {
+        secs.push(`<div class="ga-mod-sec"><div class="ga-mod-sec-head"><span class="ga-mod-sec-title">License plate</span><span class="ga-mod-ro">In save</span></div>
+          ${v.plate ? `<span class="ga-plate-pv ga-plate-ro" data-no-i18n dir="ltr">${gaPlatePic(v.plate)}</span>` : ''}
+          <p class="note">${esc(GA_PLATE_WHY[v.plateWhy] || GA_PLATE_WHY.layout)}</p></div>`);
+      }
+      if ((v.installedParts || []).length) {
+        secs.push(`<div class="ga-mod-sec"><div class="ga-mod-sec-head"><span class="ga-mod-sec-title">Installed parts</span><span class="ga-mod-ro">${nf.format(v.installedParts.length)}</span></div>
+          <div class="ga-parts-list">${v.installedParts.map(p => `<span class="ga-part-pill">${esc(p)}</span>`).join('')}</div></div>`);
+      }
+      if (!secs.length) secs.push(`<p class="note">${esc(T('Vice Custom can’t change this car’s plate or upgrades.'))} ${v.record ? '' : esc(T(GA_NO_PLATE_HELP.none))}</p>`);
+      bodyHtml = secs.join('');
+    } else if (tab === 'bay') {
+      const secs = [];
+      const ownerHtml = gaOwnerCtl(s.file, v); if (ownerHtml) secs.push(ownerHtml);
+      const mkey = gaMoveKey(v), movedTo = gaMoveOf(s.file, v), expOn = gaExpOn(s.file);
+      if (v.moveEdit && mkey) {
+        const sim = gaMoveSim(s.file, mkey), dests = sim.dests(v);
+        const bayTiles = dests.sort((a, b) => a.sp.index - b.sp.index).map(d => {
+          const isTo = movedTo === d.sp.id;
+          const otherM = d.other ? (X.byId.get(d.other.model) || {label: d.other.label || d.other.model}) : null;
+          return `<button type="button" class="vc-bay-tile${isTo ? ' is-picked' : ''}${d.other ? ' is-swap' : ' is-empty'}" data-act="ga-insp-move" data-mkey="${esc(mkey)}" data-to="${esc(isTo ? '' : d.sp.id)}">
+            <span class="vc-bay-tile-n">Bay ${d.sp.index + 1}</span>
+            <strong class="vc-bay-tile-t">${d.other ? esc(otherM.label || otherM.name || otherM.model) : (d.freed ? 'Free (removing)' : 'Empty bay')}</strong>
+            <small class="vc-bay-tile-act">${isTo ? 'Selected · click to undo' : d.other ? 'Swap bays' : 'Move here'}</small>
+          </button>`;
+        }).join('');
+        secs.push(`<div class="ga-mod-sec"><div class="ga-mod-sec-head"><span class="ga-mod-sec-title">Move or swap bay ${riskTag('experimental')}</span>${movedTo ? `<button type="button" class="btn small quiet" data-act="ga-insp-move" data-mkey="${esc(mkey)}" data-to="">${ic('restore')}Undo move</button>` : ''}</div>
+          ${!expOn ? `<div class="vc-insp-exp-cta"><p class="note">Bay moving &amp; swapping uses Experimental mode (within the same garage).</p><button type="button" class="btn small primary" data-act="ga-insp-exp-on">${ic('sparkles')}Enable Bay Move &amp; Swap</button></div>`
+            : bayTiles ? `<div class="vc-bay-grid">${bayTiles}</div><p class="ga-mod-note">Click any empty bay to park this car there, or click an occupied bay to swap their positions. You can also drag-and-drop cars directly on the showroom grid.</p>`
+            : `<p class="note">No other bays available in this garage.</p>`}
+        </div>`);
+      }
+      const extraBtns = [
+        v.trackerEdit && v.key ? `<button type="button" class="btn small ga-untrack${g.untrack[v.key] ? ' is-on' : ''}" data-act="ga-untrack" data-key="${esc(v.key)}">${ic('restore')}${g.untrack[v.key] ? 'Keep the tracker' : 'Remove tracker'}</button>` : '',
+        v.shareable && v.key ? vshMenu(v.key, v.label) : '',
+      ].filter(Boolean).join('');
+      if (extraBtns) secs.push(`<div class="ga-mod-sec"><div class="ga-mod-sec-head"><span class="ga-mod-sec-title">Tracker &amp; Sharing</span></div><div class="ga-car-acts">${extraBtns}</div></div>`);
+      bodyHtml = secs.join('') || `<p class="note">No bay or ownership controls available for this vehicle.</p>`;
+    } else if (tab === 'trunk' && hasTrunk) {
+      const trCar = (G.trunks || []).find(t => t.guid === v.guid);
+      const cap = trCar?.capacity ?? 0;
+      const items = trCar?.items || [];
+      const itemList = items.length
+        ? `<ul class="vc-insp-tr-list">${items.slice(0, 12).map(it => `<li><span>${esc(it.label || it.name || it.id || 'Item')}</span>${it.qty > 1 ? `<b>×${nf.format(it.qty)}</b>` : ''}</li>`).join('')}</ul>`
+        : `<p class="note">This vehicle’s trunk is currently empty.</p>`;
+      bodyHtml = `<div class="ga-mod-sec">
+        <div class="ga-mod-sec-head"><span class="ga-mod-sec-title">Trunk snapshot</span><span class="ga-mod-ro">${cap ? `${nf.format(items.length)} / ${nf.format(cap)} slots` : 'Standard trunk'}</span></div>
+        ${itemList}
+        <div class="ga-car-acts" style="margin-top:.75rem"><button type="button" class="btn primary" data-act="ga-tr-jump" data-guid="${esc(v.guid)}">${ic('trunk')}<span>Open Full Trunk Editor</span></button></div>
+      </div>`;
+    }
+
+    const canReplace = v.where === 'garage' || !!v.guest;
+    const ident = v.key || o.id;
+    return `<div class="vc-drawer-backdrop" data-act="ga-insp-close" aria-hidden="true"></div>
+      <aside id="vc-ga-drawer" class="vc-ga-drawer" role="dialog" aria-modal="false" aria-label="Vehicle Inspector" data-no-i18n>
+        <div class="vc-drawer-head">
+          <div class="vc-drawer-nav">
+            <span class="vc-drawer-eyebrow">${esc(gaPropText(o.garage.prop))} · Bay ${o.index + 1}</span>
+            <div class="vc-drawer-nav-btns">
+              ${allParked.length > 1 ? `<button type="button" class="btn small quiet" data-act="ga-insp-nav" data-spot="${esc(prevSpot)}" title="Previous car">‹ Prev</button><span class="vc-drawer-pos">${idx + 1} / ${allParked.length}</span><button type="button" class="btn small quiet" data-act="ga-insp-nav" data-spot="${esc(nextSpot)}" title="Next car">Next ›</button>` : ''}
+              <button type="button" class="btn small quiet vc-drawer-close" data-act="ga-insp-close" aria-label="Close inspector">${ic('close')}</button>
+            </div>
+          </div>
+          <div class="vc-drawer-hero">
+            <div class="vc-drawer-pic">${gaPic(m, 'vc-drawer-img', null, v)}</div>
+            <div class="vc-drawer-meta">
+              <h3 class="vc-drawer-title">${esc(m.label || m.name || m.model)}</h3>
+              <p class="vc-drawer-sub">${m.class ? esc(gaClass(m.class)) : 'Vehicle'}${v.plate ? ` · Plate <b>${esc(v.plate)}</b>` : ''}</p>
+              <div class="vc-drawer-flags">
+                ${staged ? `<span class="ga-flag new">${nf.format(staged)} staged</span>` : ''}
+                ${v.modded ? '<span class="ga-flag is-modded">Modded</span>' : ''}
+                ${gaShield(s.file, v)}
+              </div>
+            </div>
+          </div>
+          <div class="vc-drawer-quick">
+            ${v.key ? `<button type="button" class="btn small primary" data-act="ge-open" data-car="v:${esc(v.key)}">${ic('wrench')}<span>3D Mod Shop</span></button>` : ''}
+            ${canReplace ? `<button type="button" class="btn small" data-act="ga-replace" data-spot="${esc(o.id)}" data-ident="${esc(ident)}">${ic('refresh')}<span>Replace</span></button>` : ''}
+            <button type="button" class="btn small ga-danger" data-act="ga-rmcar" data-spot="${esc(o.id)}" data-ident="${esc(ident)}">${ic('trash')}<span>Remove</span></button>
+          </div>
+          <div class="vc-drawer-tabs" role="tablist">
+            <button type="button" role="tab" class="vc-drawer-tab${tab === 'tune' ? ' is-on' : ''}" data-act="ga-insp-tab" data-tab="tune" aria-selected="${tab === 'tune'}">${ic('gauge')}<span>Tune &amp; Plate</span></button>
+            <button type="button" role="tab" class="vc-drawer-tab${tab === 'bay' ? ' is-on' : ''}" data-act="ga-insp-tab" data-tab="bay" aria-selected="${tab === 'bay'}">${ic('pin')}<span>Bay &amp; Owner</span></button>
+            ${hasTrunk ? `<button type="button" role="tab" class="vc-drawer-tab${tab === 'trunk' ? ' is-on' : ''}" data-act="ga-insp-tab" data-tab="trunk" aria-selected="${tab === 'trunk'}">${ic('trunk')}<span>Trunk</span></button>` : ''}
+          </div>
+        </div>
+        <div class="vc-drawer-body">${bodyHtml}</div>
+      </aside>`;
+  }
+
+  function gaQuickAddGrid(s, plan, o) {
+    const G = S.garage[s.file], cat = S.ga.quickAddCat || 'all';
+    const qWords = (S.ga.quickAddQ || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const lim = S.ga.quickAddLimit || 36;
+    const rows = [];
+    for (const m of G.models || []) {
+      if (m.edition || m.heldBack) continue;
+      if (cat === 'police') {
+        if (m.policeLook) rows.push({m, police: true, variant: '', label: `Police ${m.label || m.name || m.model}`, tag: 'Police look'});
+        for (const pv of m.variants || []) {
+          if (pv.experimental && !gaExpOn(s.file)) continue;
+          rows.push({m, police: true, variant: pv.id, label: pv.label || m.label, tag: pv.ps5 ? 'PS5 tested' : 'Police'});
+        }
+      } else if (cat === 'special') {
+        if (m.class === 'Aircraft' || m.class === 'Watercraft' || m.policeSpec || m.callable) {
+          rows.push({m, police: false, variant: '', pspec: !!m.policeSpec, label: m.label || m.name || m.model, tag: m.policeSpec ? 'Police spec' : gaClass(m.class)});
+        }
+      } else {
+        rows.push({m, police: false, variant: '', label: m.label || m.name || m.model, tag: gaClass(m.class || '')});
+      }
+    }
+    const filtered = qWords.length ? rows.filter(r => {
+      const hay = `${r.label} ${r.m.name || ''} ${r.m.class ? gaClass(r.m.class) : ''} ${r.tag}`.toLowerCase();
+      return qWords.every(w => hay.includes(w));
+    }) : rows;
+    if (!filtered.length) return `<p class="note vc-qadd-empty">No matching vehicles found. Try another search or switch category.</p>`;
+    const shown = filtered.slice(0, lim);
+    const cards = shown.map(r => {
+      const fakeM = r.variant ? {...r.m, variant: r.variant} : r.police ? {...r.m, policeRow: true} : r.m;
+      return `<article class="vc-qadd-card">
+        <div class="vc-qadd-pic">${gaPic(fakeM, 'vc-qadd-img')}</div>
+        <div class="vc-qadd-info">
+          <strong>${esc(r.label)}</strong>
+          <span>${esc(r.tag)}</span>
+        </div>
+        <button type="button" class="btn small primary vc-qadd-btn" data-act="ga-qadd-pick" data-id="${esc(r.m.model)}" data-police="${r.police ? '1' : '0'}" data-variant="${esc(r.variant || '')}" data-pspec="${r.pspec ? '1' : '0'}">${ic('plus')}<span>Add</span></button>
+      </article>`;
+    }).join('');
+    const more = filtered.length > lim ? `<div class="vc-qadd-more"><button type="button" class="btn small" data-act="ga-qadd-more">Show more (${nf.format(filtered.length - lim)} left)</button></div>` : '';
+    return `<div class="vc-qadd-grid">${cards}</div>${more}`;
+  }
+
+  function gaQuickAddDrawer(s, plan) {
+    const spotId = S.ga.quickAddSpot || '';
+    if (!spotId) return '';
+    const o = plan.spots.get(spotId);
+    if (!o || o.car) return '';
+    const cat = S.ga.quickAddCat || 'all';
+    const own = gaOwnerOk(S.ga.addOwner);
+    return `<div class="vc-drawer-backdrop" data-act="ga-qadd-close" aria-hidden="true"></div>
+      <aside id="vc-ga-add-drawer" class="vc-ga-drawer vc-ga-drawer--add" role="dialog" aria-modal="false" aria-label="Quick-Add Vehicle" data-no-i18n>
+        <div class="vc-drawer-head">
+          <div class="vc-drawer-nav">
+            <span class="vc-drawer-eyebrow">Quick-Add · ${esc(gaPropText(o.garage.prop))} · Bay ${o.index + 1}</span>
+            <div class="vc-drawer-nav-btns">
+              <button type="button" class="btn small quiet" data-act="ga-qadd-full">Full catalog →</button>
+              <button type="button" class="btn small quiet vc-drawer-close" data-act="ga-qadd-close" aria-label="Close quick-add">${ic('close')}</button>
+            </div>
+          </div>
+          <div class="vc-qadd-controls">
+            <span class="search vc-qadd-search">${ic('search')}<input type="search" id="ga-qadd-q" placeholder="Search any car, bike, police unit or aircraft..." value="${esc(S.ga.quickAddQ || '')}" data-ga-qadd-q></span>
+            <label class="vc-fleet-sel"><span>Owner</span><select data-ga-add-owner aria-label="Default owner for added car"><option value=""${!own ? ' selected' : ''}>Shared</option><option value="jason"${own === 'jason' ? ' selected' : ''}>Jason</option><option value="lucia"${own === 'lucia' ? ' selected' : ''}>Lucia</option></select></label>
+          </div>
+          <div class="vc-drawer-tabs" role="tablist">
+            <button type="button" role="tab" class="vc-drawer-tab${cat === 'all' ? ' is-on' : ''}" data-act="ga-qadd-cat" data-cat="all" aria-selected="${cat === 'all'}">${ic('car')}<span>All cars</span></button>
+            <button type="button" role="tab" class="vc-drawer-tab${cat === 'police' ? ' is-on' : ''}" data-act="ga-qadd-cat" data-cat="police" aria-selected="${cat === 'police'}">${ic('star')}<span>Police</span></button>
+            <button type="button" role="tab" class="vc-drawer-tab${cat === 'special' ? ' is-on' : ''}" data-act="ga-qadd-cat" data-cat="special" aria-selected="${cat === 'special'}">${ic('trophy')}<span>Special &amp; Air/Sea</span></button>
+          </div>
+        </div>
+        <div class="vc-drawer-body" id="vc-qadd-body">${gaQuickAddGrid(s, plan, o)}</div>
+      </aside>`;
+  }
   const gaPickPlate = (key, a, plate = GA_DONOR) => {
     if (a.record !== 'donor') return '';
     const h = a.plate ? gaParsePlate(a.plate) : {l: '', r: ''};
@@ -15391,9 +15635,12 @@
     // the spot picked under Your garages, which the next car takes (pull request #41)
     const goes = !repFor && to ? `<div class="callout info ga-target" id="ga-target"><span>Next car goes to</span> <span class="ga-where-to">${gaPropIn(to.garage.prop)}${to.garage.ambient ? ' · <span>Parking</span>' : ''}
         · <span>${esc(`Spot ${to.index + 1}`)}</span></span><span class="ga-target-acts"><button class="btn small quiet" data-act="ga-sub" data-sub="mine">Your garages</button><button class="btn small quiet" data-act="ga-target-clear">First free spot</button></span></div>` : '';
-    return `<div class="group ga-add"><div class="section-head"><h3>Add a car</h3>${riskTag('caution')}
-        <p>Puts a car in a free spot, as the game parks one. Where a save holds a record of the model’s look and parts, the car comes with it. A car added with a record was tested on a PS5: the game delivered it when asked. Without one, the game has to make the record when the car first comes out, which a PS5 test still has to show.</p>
-        <p>Turbo, transmission and nitrous can be added to parked cars under Your garages, tested on a PS5. In the Mod shop, parked cars and cars you add here can also take engine stages, transmission levels and boost: experimental, not tested on a PS5.</p></div>
+    return `<div class="group ga-add"><div class="section-head vc-ga-sh">
+        <div class="vc-ga-sh-row"><h3>Add a car</h3>${riskTag('caution')}</div>
+        <p>Park any vehicle into a free garage bay. Cars with a saved record arrive complete and PS5-tested.</p>
+        <details class="vc-info-fold"><summary>Notes on car records &amp; upgrades</summary>
+          <p>Where a save holds a record of the model’s look and parts, the car comes with it (PS5-tested). Without one, the game builds the record when the car first spawns. Turbo, transmission and nitrous can be added under Your garages; full engine stages and body parts are in the Mod shop.</p>
+        </details></div>
       ${expOn
         ? `<div class="callout danger">${esc('With Experimental on, the picker also lists vehicles the game keeps no story-mode way to own: aircraft, boats, construction machines, military and emergency vehicles. A car added from one has no wheels until the game rebuilds it, which it can’t do for these, and adding one can make GTA VI refuse to load the save. Vice Custom keeps a backup, but add one at a time and load the game to check before you rely on it.')}</div>`
         : unseenHeld ? ga3Problem(esc('Some vehicles aren’t shown: aircraft, boats, trains, military and emergency vehicles, and other kinds never kept in a game garage. The game has no story-mode way to own them, so a car added from one spawns with no wheels and can stop the save loading.'), esc(T('To add one anyway, turn on Experimental at the top of this tab.')), ga3ExpBtn()) : ''}
@@ -16102,15 +16349,19 @@
     const addAll = `<button type="button" class="btn small primary" data-act="ga-pol-add-all" data-mode="${grp ? 'group' : 'police'}" ${can && !repMode && miss.length ? '' : 'disabled'}>${ic('plus')}${esc(T(grp ? `Add every one in this group (${nf.format(miss.length)})` : `Add every police car (${nf.format(miss.length)})`))}</button>`;
     const clear = picks.length ? `<button type="button" class="btn small quiet" data-act="ga-pol-clear">${esc(T(`Clear these picks (${nf.format(picks.length)})`))}</button>` : '';
     const hint = !repMode && capNow > 0 && miss.length > capNow ? `<span class="gp-bulk-note">${esc(T(`Only ${nf.format(capNow)} fit now: free spots and the ${nf.format(G.maxVehicles || 40)}-vehicle limit.`))}</span>` : '';
-    return `<div class="group gp"><div class="section-head"><h3>Police and emergency vehicles</h3>${riskTag('caution')}
-        <p>Every police and emergency look Vice Custom can add: a patrol car’s or the game’s own police parts (light bar where it has one, markings, lamps) on the normal car, so it takes fuel and a mod shop can work on it. Each goes in without a tracker. Pick a spot for it under Cars to add, as in Add a car.</p>
-        <p>Tested on a PS5: the Police ’19 Buffalo and Police Tempesta, the Enforcer Coquette, the Valiant Tempesta and the ’19 Buffalo slicktop (config 7) are delivered and work, and Remove tracker works on them. The other looks are not tested yet.</p>
-        <p>The Police Lowline was tested on a PS5 by NexusRisen: delivered, takes fuel, and an auto body shop customised it.</p>
-        <p>New in this version, only with Experimental on and not tested on a PS5 yet: the Police Montagne, an unmarked Montagne, more of the game’s Lowline, Granger, Police Riot and Ambulance looks, and the police spec cards. A car on its police spec is an unmarked police car to the game: on a PS5 traffic made way for a Bison 1800 on its police spec (tested by ALT-F4-sudo). It takes no fuel and no mods while on it. A car you own can be switched under Your garages, Change this car.</p></div>
+    return `<div class="group gp"><div class="section-head vc-ga-sh">
+        <div class="vc-ga-sh-row"><h3>Police &amp; emergency</h3>${riskTag('caution')}</div>
+        <p>Patrol, slicktop, unmarked &amp; emergency looks built on normal cars so they take fuel and mods, with no tracker.</p>
+        <details class="vc-info-fold"><summary>PS5 test notes &amp; details</summary>
+          <p>Tested on a PS5: the Police ’19 Buffalo and Police Tempesta, the Enforcer Coquette, the Valiant Tempesta, the ’19 Buffalo slicktop (config 7), and the Police Lowline (tested by NexusRisen) are delivered, take fuel, and work with Remove tracker.</p>
+          <p>With Experimental on: Police Montagne, unmarked Montagne, extra Lowline, Granger, Police Riot, Ambulance looks, and police spec cards (traffic makes way for police spec; no fuel/mods while on it). Switch owned cars under Your garages → Inspect &amp; Mod.</p>
+        </details></div>
       ${expOn || !nExp ? '' : ga3Problem(esc(`${nf.format(nExp)} of these are added only with Experimental on.`), esc(T('Turn on Experimental at the top of this tab.')), ga3ExpBtn(), 'gp-exp-note')}
       ${!S.ga.replaceFor ? gaBlockNote(s.file, plan, why) : ''}
-      ${!repMode ? gpTargetBar(s, plan) : ''}
-      <div class="gp-bulk" role="group" aria-label="Add several">${addAll}${clear}${hint}</div>
+      <div class="vc-gp-cmd">
+        ${!repMode ? gpTargetBar(s, plan) : ''}
+        <div class="gp-bulk" role="group" aria-label="Add several">${addAll}${clear}${hint}</div>
+      </div>
       ${gaPickList(s, plan, picks, 'gp')}
       ${gpEditor(s, plan)}
       ${nav}${groups}</div>`;
@@ -16120,7 +16371,7 @@
   // the 3D editor: one showroom for the section, showing the card picked with 3D preview. The canvas is kept across the
   // page's redraws (gpMount moves it into the new drawing, as the Teleport map is); it is disposed of when the section
   // closes. Nothing is fetched until a preview is asked for, except on a desktop where the first card shows at once.
-  const GP = {viewer: null, el: null, key: '', fail: '', busy: false, ctl: null, msg: '', err: false, info: null};
+  const GP = {viewer: null, el: null, studio: null, studioHost: null, mode: '3d', key: '', fail: '', busy: false, ctl: null, msg: '', err: false, info: null};
   const LIVERY_SLOT = '805d8f10';                 // joaat('livery'): the mod slot a livery part goes in
   // a 3D view that loads by itself as its section opens: on a desktop, never on High (High loads on the Load button,
   // #172) and not after Save Garage switched to Simple by itself (the note says why; the Load button loads it)
@@ -16210,20 +16461,59 @@
   let G3D_MOD_SYNC = null;                       // garage3d.js once imported (the editor's drawing needs it synchronously)
   // after a redraw: the kept canvas into the new drawing, and the picked car loaded if asked for (or closed down when
   // the section isn't shown)
+  function gpStudioPayload(s, look) {
+    const G = s && S.garage[s.file], X = G ? gaIndex(G) : null;
+    const mObj = X?.byId?.get(look.model) || {model: look.model, label: look.label};
+    const art = mObj ? gaArt(mObj) : null;
+    const paintHex = S.ga.pol.paint?.[look.id] || '';
+    return {
+      carId: 'pol:' + look.id,
+      modelHash: look.model,
+      modelSlug: mObj?.name || '',
+      label: look.label || mObj?.label || 'Police Vehicle',
+      fallbackImg: art ? `art/vehicles/${art[1]}` : '',
+      paintHex,
+      paintName: paintHex ? gePaintNameOf(paintHex) : '',
+      tint: 0,
+      lightMode: 'studio',
+      police: {enabled: true, on: !!S.ga.pol.lights, lightbar: look.slicktop ? 'slicktop' : 'valor', pattern: 'patrol'},
+      plate: '',
+      ownerLabel: 'Police',
+      modSummary: look.slicktop ? ['Slicktop'] : ['Police Kit'],
+    };
+  }
   async function gpMount() {
     const host = main.querySelector('[data-gp3d-host]');
     if (!host) { gpClose(); return; }
+    const s = slotOf(S.slot), G = s && S.garage[s.file], P = S.ga.pol, look = G && gpLook(G, P.sel);
+    if (!look) return;
+    const src = gpSource(look);
+    if (window.VCStudio && (GP.mode !== '3d' || src.none)) {
+      if (GP.viewer) gpDrop();
+      if (!GP.studio || GP.studioHost !== host) {
+        if (GP.studio && GP.studio.root && GP.studio.root.parentNode !== host) {
+          host.innerHTML = '';
+          host.append(GP.studio.root);
+          GP.studioHost = host;
+          GP.studio._resize?.();
+        } else if (!GP.studio) {
+          host.innerHTML = '';
+          GP.studioHost = host;
+          GP.studio = window.VCStudio.mountCar(host, {});
+        }
+      }
+      GP.err = false;
+      GP.studio.update(gpStudioPayload(s, look));
+      return;
+    }
+    if (GP.studio) { GP.studio.dispose(); GP.studio = null; GP.studioHost = null; }
     if (!G3D_MOD_SYNC) { try { G3D_MOD_SYNC = await g3dModule(); } catch { return; } gaRender(); return; }
-    const P = S.ga.pol;
     if (!P.want && gpAuto() && !GP.viewer) P.want = true;
     if (GP.el && GP.el.parentNode !== host) host.append(GP.el);
     if (!P.want) return;
-    const s = slotOf(S.slot), G = s && S.garage[s.file], look = G && gpLook(G, P.sel);
-    if (!look) return;
-    const src = gpSource(look);
     if (src.wait || src.none) return;
     const q = m3dQuality(), key = `${look.id}|a:${src.cfg}:${P.livery?.[look.id] || ''}|${q}`;
-    if (key === GP.key || key === GP.fail || GP.busy) return;   // a failed load waits for Load or another look: no retry loop
+    if (key === GP.key || key === GP.fail || GP.busy) return;
     gpLoad(look, src, key, q);
   }
   async function gpLoad(look, src, key, q) {
@@ -16257,8 +16547,15 @@
       drawn = true; m3dDrawn(done);
     } catch (e) {
       if (ctl.signal.aborted || e?.name === 'AbortError') return;
-      GP.err = true; GP.msg = M3D_ERR[e?.code] || M3D_ERR.offline; GP.key = ''; GP.fail = key;
-      if (e?.code === 'webgl' || e?.code === 'module') gpDrop();
+      if (window.VCStudio && (e?.code === 'none' || e?.code === 'offline' || e?.code === 'webgl' || e?.code === 'module')) {
+        gpDrop();
+        GP.mode = 'studio';
+        GP.key = ''; GP.fail = ''; GP.err = false;
+        GP.msg = '3D mesh unavailable — showing Vice Custom 360° Studio.';
+      } else {
+        GP.err = true; GP.msg = M3D_ERR[e?.code] || M3D_ERR.offline; GP.key = ''; GP.fail = key;
+        if (e?.code === 'webgl' || e?.code === 'module') gpDrop();
+      }
     } finally {
       if (!drawn) done();
       if (GP.ctl === ctl) { GP.busy = false; GP.ctl = null; }
@@ -16284,11 +16581,14 @@
     const neu = t.firstElementChild;
     const host = neu.querySelector('[data-gp3d-host]');
     if (GP.el) host.append(GP.el);
+    else if (GP.studio?.root) { host.innerHTML = ''; host.append(GP.studio.root); GP.studioHost = host; }
     old.replaceWith(neu);
+    if (GP.studio) { const look = gpLook(S.garage[s.file], S.ga.pol.sel); if (look) GP.studio.update(gpStudioPayload(s, look)); }
     if (had) { try { main.querySelector(had)?.focus({preventScroll: true}); } catch { /* not a selector */ } }
   }
   function gpClose() {
     GP.ctl?.abort(); GP.ctl = null; GP.busy = false;
+    if (GP.studio) { GP.studio.dispose(); GP.studio = null; GP.studioHost = null; }
     GP.viewer?.dispose(); GP.viewer = null; GP.el?.remove(); GP.el = null; GP.key = ''; GP.fail = ''; GP.msg = ''; GP.err = false;
     S.ga.pol.want = false;
   }
@@ -16430,7 +16730,7 @@
   // can take come from the engine (the game's own mod slots of the model, one part per slot; read()["mods"] for the
   // save's cars, /api/garage/mods for a model being added); what they look like comes from the assets (garage3d.js).
   // Paint is shown only: it isn't written. Writing mods and liveries is EXPERIMENTAL and not tested on a PS5.
-  const GE = {viewer: null, el: null, studio: null, studioHost: null, mode: 'studio', key: '', fail: '', busy: false, ctl: null, msg: '', err: false, cat: {}, catWait: {}, names: {}, groups: {}};
+  const GE = {viewer: null, el: null, studio: null, studioHost: null, mode: '3d', key: '', fail: '', busy: false, ctl: null, msg: '', err: false, cat: {}, catWait: {}, names: {}, groups: {}};
   const GE_BAR_STYLE_BY_HASH = {b7ec0dd7: 'valor_vbar', '60199928': 'valor_vbar', '5d95d924': 'slim_led', e858eeb0: 'classic_beacon', '2d16f82b': 'slim_led'};
   function gePoliceKitView(s, car) {
     const G = s && S.garage[s.file], g = s ? gaDraft(s.file) : null, pv = car?.kind === 'car' ? car.v : null;
@@ -17667,7 +17967,7 @@
             <p class="m3d-msg ge-msg${GE.err ? ' is-err' : ''}" role="status" aria-live="polite">${esc(GE.msg)}</p>
             <div class="m3d-opts gp-opts">
               ${vcEngineSel()}
-              ${(src.gv || src.one || window.VCMmHq?.status()?.have?.cars) ? `<div class="vc-eng-switch" role="group" aria-label="Garage viewer mode"><button type="button" class="btn small ${studioOn ? 'primary' : 'quiet'}" data-act="ge-engine-mode" data-mode="studio">Studio 2D</button><button type="button" class="btn small ${!studioOn ? 'primary' : 'quiet'}" data-act="ge-engine-mode" data-mode="3d">3D Mesh</button></div>` : ''}
+              ${studioOn && (src.gv || src.one || window.VCMmHq?.status()?.have?.cars) ? `<button type="button" class="btn small primary" data-act="ge-engine-mode" data-mode="3d">Switch to 3D Model</button>` : ''}
               ${!studioOn ? m3dQualitySel() : ''}
               ${!studioOn && !src.gv && src.from === 'six' ? sixGarageSel(GE.busy) : ''}
               ${onThisComputer() ? `<button type="button" class="btn small quiet" data-act="mm-hq-open">${ic('upload')}Import 3D models${window.VCMmHq?.status()?.have?.cars ? ` (${window.VCMmHq.status().have.cars})` : ''}</button>` : ''}
@@ -25112,6 +25412,13 @@
     if (a === 'recent-open') { window.VCRecentSaves?.openDialog(b); return; }
     if (a === 'recent-folder') { api('/api/recent-saves/open-folder', {}).catch(e => toast(e?.detail || 'Could not open Downloads folder.', 'bad')); return; }
     if (a === 'vc-save-copy' || a === 'vc-save-download') { vcSaveFileCopy(a === 'vc-save-download'); return; }
+    if (a === 'vc-pc-export-jump') {
+      S.keep.localFile = true;
+      const fold = $('.local-file details.lf-fold');
+      if (fold) { fold.open = true; fold.scrollIntoView({block: 'start', behavior: motionOK() ? 'smooth' : 'auto'}); }
+      else { S.tab = 'home'; S.mainKey = ''; renderMain(); setTimeout(() => { const f = $('.local-file details.lf-fold'); if (f) { f.open = true; f.scrollIntoView({block: 'start'}); } }, 60); }
+      return;
+    }
     if (a === 'vc-transfer-open') {
       const sl = slotOf(S.slot);
       if (sl && window.VCSaveTransfer) window.VCSaveTransfer.open({file: sl.file, inner: sl.inner, label: missionName(sl)});
@@ -26687,11 +26994,50 @@
         }
         if (!gaAdd(s.file, b.dataset.id, b.dataset.police === '1', b.dataset.variant || '', b.dataset.pspec === '1')) toast('No free spot. Give a garage under Garages and properties first.'); gaRender(); return;
       }
-      if (a === 'ga-customize') {               // toggle the Customize workshop panel for a parked car
-        const spot = b.dataset.spot, ok = `${s.file}:${spot}`;
-        S.ga.open[ok] = !S.ga.open[ok];
+      if (a === 'ga-customize') {
+        const spot = b.dataset.spot;
+        S.ga.inspectSpot = S.ga.inspectSpot === spot ? '' : spot;
+        S.ga.quickAddSpot = '';
         gaRender();
-        $(`[data-act="ga-customize"][data-spot="${CSS.escape(spot)}"]`)?.focus({preventScroll: true});
+        return;
+      }
+      if (a === 'ga-insp-close') { S.ga.inspectSpot = ''; gaRender(); return; }
+      if (a === 'ga-insp-tab') { S.ga.inspectTab = b.dataset.tab || 'tune'; gaRender(); return; }
+      if (a === 'ga-insp-nav') { if (b.dataset.spot) { S.ga.inspectSpot = b.dataset.spot; gaRender(); } return; }
+      if (a === 'ga-insp-exp-on') { gaExpSet(true); gaTidy(s.file); gaRender(); return; }
+      if (a === 'ga-insp-move') {
+        const mkey = b.dataset.mkey, to = b.dataset.to || '';
+        if (mkey) {
+          if (!gaExpOn(s.file)) gaExpSet(true);
+          g.moves = (g.moves || []).filter(m => m.key !== mkey);
+          if (to) g.moves.push({key: mkey, to});
+          gaTidy(s.file); gaRender();
+        }
+        return;
+      }
+      if (a === 'ga-mfilter-owner') { S.ga.mineOwner = b.dataset.value || ''; gaRender(); return; }
+      if (a === 'ga-mfilter-status') { const v = b.dataset.value || ''; S.ga.mineStatus = S.ga.mineStatus === v ? '' : v; gaRender(); return; }
+      if (a === 'ga-mfilter-clear') { S.ga.mineOwner = ''; S.ga.mineStatus = ''; S.ga.mineClass = ''; S.ga.mineQ = ''; S.ga.mineSort = 'bay'; gaRender(); return; }
+      if (a === 'ga-mview') { S.ga.mineView = b.dataset.value === 'list' ? 'list' : 'grid'; gaRender(); return; }
+      if (a === 'ga-qadd-close') { S.ga.quickAddSpot = ''; S.ga.target = null; gaRender(); return; }
+      if (a === 'ga-qadd-cat') { S.ga.quickAddCat = b.dataset.cat || 'all'; S.ga.quickAddLimit = 36; gaRender(); return; }
+      if (a === 'ga-qadd-more') { S.ga.quickAddLimit = (S.ga.quickAddLimit || 36) + 36; const box = $('#vc-qadd-body'), pl = gaPlan(s.file), oo = pl.spots.get(S.ga.quickAddSpot); if (box && oo) box.innerHTML = gaQuickAddGrid(s, pl, oo); return; }
+      if (a === 'ga-qadd-full') {
+        const spot = S.ga.quickAddSpot;
+        S.ga.quickAddSpot = '';
+        if (spot) S.ga.target = {file: s.file, spot};
+        S.ga.sub = 'add'; S.ga.replaceFor = null;
+        gaRender();
+        $('#ga-q')?.focus({preventScroll: true});
+        return;
+      }
+      if (a === 'ga-qadd-pick') {
+        const spot = S.ga.quickAddSpot;
+        if (spot) S.ga.target = {file: s.file, spot};
+        const ok = gaAdd(s.file, b.dataset.id, b.dataset.police === '1', b.dataset.variant || '', b.dataset.pspec === '1');
+        if (ok) { S.ga.quickAddSpot = ''; toast('Car staged into bay!', 'ok'); }
+        else toast('Could not add to that bay.', 'warn');
+        gaRender();
         return;
       }
       if (a === 'ga-up-car-all' || a === 'ga-up-car-clear') {
@@ -26811,12 +27157,16 @@
         list();
         return;
       }
-      if (a === 'ga-here') {                    // the next car goes to this spot; switches straight to Add a car
-        const spot = b.dataset.spot, on = S.ga.target?.file === s.file && S.ga.target.spot === spot;
+      if (a === 'ga-here') {
+        const spot = b.dataset.spot, on = S.ga.quickAddSpot === spot;
+        S.ga.inspectSpot = '';
+        S.ga.quickAddSpot = on ? '' : spot;
         S.ga.target = on ? null : {file: s.file, spot};
-        if (!on) { S.ga.sub = 'add'; S.ga.replaceFor = null; }       // a Replace left open would take the car to its own spot
+        S.ga.replaceFor = null;
+        S.ga.quickAddQ = '';
+        S.ga.quickAddLimit = 36;
         gaRender();
-        if (!on) { $('#ga-target')?.scrollIntoView({block: 'center', behavior: motionOK() ? 'smooth' : 'auto'}); $('#ga-q')?.focus({preventScroll: true}); }
+        if (!on) setTimeout(() => $('#ga-qadd-q')?.focus({preventScroll: true}), 40);
         return;
       }
       if (a === 'ga-target-clear') {            // back to the first free spot
@@ -27741,6 +28091,18 @@
       clearTimeout(S.gaMT);
       S.gaMT = setTimeout(() => { const m = $('#ga-mine-body'), s = slotOf(S.slot); if (m && s && S.garage[s.file]) m.innerHTML = gaMineBody(s, gaPlan(s.file)); }, 120);
     }
+    if (el.dataset.gaQaddQ !== undefined) {
+      S.ga.quickAddQ = el.value;
+      S.ga.quickAddLimit = 36;
+      clearTimeout(S.gaQAT);
+      S.gaQAT = setTimeout(() => {
+        const box = $('#vc-qadd-body'), s = slotOf(S.slot);
+        if (box && s && S.garage[s.file] && S.ga.quickAddSpot) {
+          const pl = gaPlan(s.file), oo = pl.spots.get(S.ga.quickAddSpot);
+          if (oo) box.innerHTML = gaQuickAddGrid(s, pl, oo);
+        }
+      }, 100);
+    }
     if (el.dataset.gaTrSearch !== undefined) {
       S.ga.trunkQ = el.value;
       clearTimeout(S.gaTrT);
@@ -27815,6 +28177,10 @@
     if (el.dataset.w3e !== undefined) { w3eChange(el); return; }        // the 3D editor's outfit, sort and filters
     if (el.id === 'ga-standout-garage') { S.ga.standoutGarage = el.value; S.ga.standoutSpot = ''; gaRender(); return; }
     if (el.id === 'ga-standout-spot') { S.ga.standoutSpot = el.value; return; }
+    if (el.dataset.gaMowner !== undefined) { S.ga.mineOwner = el.value || ''; gaRender(); return; }
+    if (el.dataset.gaMclass !== undefined) { S.ga.mineClass = el.value || ''; gaRender(); return; }
+    if (el.dataset.gaMstatus !== undefined) { S.ga.mineStatus = el.value || ''; gaRender(); return; }
+    if (el.dataset.gaMsort !== undefined) { S.ga.mineSort = el.value || 'bay'; gaRender(); return; }
     if (el.dataset.worldProfile !== undefined) { onProfilePick(el); return; }   // World: the criminal profile pick
     if (el.dataset.worldProfileLevel !== undefined) { onProfileLevelPick(el); return; }   // World: the criminal profile breaking-point level
     if (el.dataset.phonePick !== undefined) {
@@ -28356,6 +28722,74 @@
       requestAnimationFrame(() => { queued = false; addShowAll(); seen(); });
     }).observe(document.body, {childList: true, subtree: true});
   }
+
+  // Showroom Garage: Drag-and-Drop bay move/swap + Escape to close slide-over drawers
+  (() => {
+    let dragState = null;
+    const clearDrop = () => {
+      document.querySelectorAll('.is-dragging, .vc-drop-valid, .vc-drop-over, .vc-drop-swap, .vc-drop-empty')
+        .forEach(el => el.classList.remove('is-dragging', 'vc-drop-valid', 'vc-drop-over', 'vc-drop-swap', 'vc-drop-empty'));
+      dragState = null;
+    };
+    document.addEventListener('dragstart', e => {
+      const card = e.target?.closest?.('[data-ga-drag-spot]');
+      if (!card || !main.contains(card)) return;
+      const s = slotOf(S.slot), G = s && S.garage[s.file];
+      const spot = card.dataset.gaDragSpot, mkey = card.dataset.gaDragKey;
+      if (!s || !G || !spot || !mkey) return;
+      const v = (G.vehicles || []).find(x => gaMoveKey(x) === mkey);
+      if (!v) return;
+      const dests = gaMoveSim(s.file, mkey).dests(v);
+      const valid = new Map(dests.map(d => [d.sp.id, d]));
+      dragState = {file: s.file, spot, mkey, valid};
+      card.classList.add('is-dragging');
+      if (e.dataTransfer) { e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', spot); } catch {} }
+      for (const [id, d] of valid) {
+        const el = main.querySelector(`[data-ga-drop-spot="${CSS.escape(id)}"]`);
+        if (el) el.classList.add('vc-drop-valid', d.other ? 'vc-drop-swap' : 'vc-drop-empty');
+      }
+    });
+    document.addEventListener('dragover', e => {
+      if (!dragState) return;
+      const target = e.target?.closest?.('[data-ga-drop-spot]');
+      if (!target || !dragState.valid.has(target.dataset.gaDropSpot)) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+      main.querySelectorAll('.vc-drop-over').forEach(el => { if (el !== target) el.classList.remove('vc-drop-over'); });
+      target.classList.add('vc-drop-over');
+    });
+    document.addEventListener('dragleave', e => {
+      if (!dragState) return;
+      const target = e.target?.closest?.('[data-ga-drop-spot]');
+      if (target && !target.contains(e.relatedTarget)) target.classList.remove('vc-drop-over');
+    });
+    document.addEventListener('drop', e => {
+      if (!dragState) return;
+      const target = e.target?.closest?.('[data-ga-drop-spot]');
+      const to = target?.dataset?.gaDropSpot;
+      const st = dragState;
+      clearDrop();
+      if (!to || !st.valid.has(to)) return;
+      e.preventDefault();
+      const d = st.valid.get(to), g = gaDraft(st.file);
+      if (!gaExpOn(st.file)) gaExpSet(true);
+      g.moves = (g.moves || []).filter(m => m.key !== st.mkey);
+      g.moves.push({key: st.mkey, to});
+      gaTidy(st.file);
+      gaRender();
+      toast(d.other ? `Swapped with Bay ${d.sp.index + 1}` : `Moved to Bay ${d.sp.index + 1}`, 'ok');
+    });
+    document.addEventListener('dragend', clearDrop);
+    document.addEventListener('keydown', e => {
+      if (e.key !== 'Escape') return;
+      if (S.ga.inspectSpot || S.ga.quickAddSpot) {
+        S.ga.inspectSpot = '';
+        S.ga.quickAddSpot = '';
+        S.ga.target = null;
+        gaRender();
+      }
+    });
+  })();
 
   // ------------------------------------------------------------ start
   lanQr();

@@ -176,7 +176,8 @@ function vc_render_showcase_visual(array $item, bool $large = false): void
 
     // ---- GALLERY CARD ($large === false) ----
     if (!$large) {
-        if ($hasUpload && !$isLegacyUpload) {
+        $hasCarpic = $isCar && !empty($media['vehicle_url']) && str_starts_with((string)$media['vehicle_url'], '/assets3d/carpics/');
+        if ($hasUpload && !$isLegacyUpload && !$hasCarpic) {
             $fb = (string)($media['fallback_url'] ?? '');
             ?>
             <img

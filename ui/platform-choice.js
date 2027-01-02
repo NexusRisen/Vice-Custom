@@ -5,7 +5,7 @@
 (function (window, document) {
   'use strict';
   const KEY = 'save-garage-platform';
-  const stored = () => { try { return window.localStorage.getItem(KEY); } catch { return null; } };
+  const stored = () => { try { return window.sessionStorage.getItem(KEY); } catch { return null; } };
   let platform = ['xbox', 'playstation', 'jbps5', 'pc'].includes(stored()) ? stored() : null;
   let supported = false;
   let refresh = () => {};
@@ -59,7 +59,7 @@
   function selectPlatform(value) {
     if (![null, 'xbox', 'playstation', 'jbps5', 'pc'].includes(value)) throw new TypeError('Unknown platform');
     platform = value;
-    try { value ? window.localStorage.setItem(KEY, value) : window.localStorage.removeItem(KEY); } catch { /* private window */ }
+    try { value ? window.sessionStorage.setItem(KEY, value) : window.sessionStorage.removeItem(KEY); } catch { /* private window */ }
     document.dispatchEvent(new CustomEvent('sgpm:platform-selected', {detail: {platform: value}}));
     refresh();
   }
@@ -72,9 +72,9 @@
   });
 
   window.SGPlatformChoice = Object.freeze({
-    // 'jbps5' and 'pc' work on every OS; 'xbox' only on Windows; otherwise 'playstation' (or null while the choice is open)
-    getPlatform: () => (platform === 'jbps5' || platform === 'pc') ? platform : (!supported ? 'playstation' : platform),
-    needsChoice: () => supported && !platform,
+    // Default landing page is always Choose your platform until picked for this session
+    getPlatform: () => (platform === 'xbox' && !supported) ? null : platform,
+    needsChoice: () => !platform,
     isSupported: () => supported,
     setSupported: value => { supported = value === true; },
     setRefresh: fn => { if (typeof fn !== 'function') throw new TypeError('refresh must be a function'); refresh = fn; },

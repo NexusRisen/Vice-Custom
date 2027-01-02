@@ -380,7 +380,33 @@ def apply(b, choice):
     s.set_text(SEC, t)
     txt, slog = st.apply()
     s.set_text(fl.STATS, txt)
-    return s.build(), log + slog
+    out_b = s.build()
+    # Issue #1098: also unlock the 17 challenge-earned cheats whose category/total counts are now met
+    earned = _earned_challenge_cheats(new_counter)
+    if earned:
+        try:
+            out_b, clog = apply_cheats(out_b, {'cheats': [fl.hexid(tr) for tr in earned]})
+            log += clog
+        except fl.FeatureError:
+            pass
+    return out_b, log + slog
+
+
+def _earned_challenge_cheats(new_counter):
+    """Return tracker ids of challenge-earned cheats whose category (5/10) or total (80) threshold is now met."""
+    earned = []
+    for sid, (ckey, _) in CATEGORY_OF.items():
+        if sid not in new_counter:
+            continue
+        _, now_n = new_counter[sid]
+        for tr, (_eff, how) in CHEAT_TEXT.items():
+            if now_n >= 5 and how == ('Complete 5 %s challenges.' % ckey):
+                earned.append(tr)
+            elif now_n >= 10 and how == ('Complete all %s challenges.' % ckey):
+                earned.append(tr)
+    if 0 in new_counter and new_counter[0][1] >= TOTAL:
+        earned.append(0xa976680f)
+    return list(dict.fromkeys(earned))
 
 
 # ---------------------------------------------------------------- cheats

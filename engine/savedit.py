@@ -1238,6 +1238,12 @@ def stunt_edits(sec_txt, ids, options=None):
                 r = ref('stuntscompleted', q)
                 if r:
                     put(r, max(r['value'], unique_now[q]), 'Stunts completed, repeats included: ' + q)
+                att = ref('stuntsattempted', q)
+                if att:
+                    comp_v = now(r) if r else unique_now[q]
+                    fail = ref('stuntsfailed', q)
+                    fail_v = fail['value'] if fail else 0
+                    put(att, max(att['value'], comp_v + fail_v), 'Stunts attempted: ' + q)
                 if q in STUNT_COUNTIES and unique_now[q] == total:     # all of the kind done: each county's total
                     kind, totals = STUNT_COUNTIES[q]
                     for c, n in totals.items():
@@ -1245,9 +1251,19 @@ def stunt_edits(sec_txt, ids, options=None):
                             'Unique stunts completed: %s, %s county' % (q, c))
     total_unique = sum(unique_now.values())
     put(ref('uniquestuntscompleted', 'totalstunts'), total_unique, 'Unique stunts completed')
+    nf_tot = ref('numfound', 'totalstunts')
+    if nf_tot:
+        found_sum = sum((now(ref('numfound', q)) or 0) for _, _, _, counters, _ in STUNT_GROUPS for q, _ in counters)
+        put(nf_tot, max(nf_tot['value'], found_sum), 'Stunts discovered')
     r = ref('stuntscompleted', 'totalstunts')
     if r:
         put(r, max(r['value'], total_unique), 'Stunts completed, repeats included')
+    att_tot = ref('stuntsattempted', 'totalstunts')
+    if att_tot:
+        comp_tot = now(r) if r else total_unique
+        fail_tot = ref('stuntsfailed', 'totalstunts')
+        fail_tot_v = fail_tot['value'] if fail_tot else 0
+        put(att_tot, max(att_tot['value'], comp_tot + fail_tot_v), 'Stunts attempted')
     pct = ref('totalprogressmade', 'totalstunts')
     if pct:
         put(pct, round(min(100.0, total_unique * 100.0 / STUNTS_FOR_100), 6), 'Stunts, part of 100% completion')

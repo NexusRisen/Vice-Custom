@@ -160,7 +160,49 @@ function vc_is_valid_upload_thumb(string $thumbPath): bool
 }
 
 /**
- * Resolve a vehicle showcase item to a GTA VI Explorer (six.mics.dev) WebP render URL.
+ * Compute GTA JOAAT-32 lowercase 8-hex hash for a vehicle model slug.
+ */
+function vc_joaat_hex(string $s): string
+{
+    $s = strtolower(trim($s));
+    $h = 0;
+    $len = strlen($s);
+    for ($i = 0; $i < $len; $i++) {
+        $h = ($h + ord($s[$i])) & 0xFFFFFFFF;
+        $h = ($h + (($h << 10) & 0xFFFFFFFF)) & 0xFFFFFFFF;
+        $h = ($h ^ (($h >> 6) & 0x03FFFFFF)) & 0xFFFFFFFF;
+    }
+    $h = ($h + (($h << 3) & 0xFFFFFFFF)) & 0xFFFFFFFF;
+    $h = ($h ^ (($h >> 11) & 0x001FFFFF)) & 0xFFFFFFFF;
+    $h = ($h + (($h << 15) & 0xFFFFFFFF)) & 0xFFFFFFFF;
+    return sprintf('%08x', $h & 0xFFFFFFFF);
+}
+
+/**
+ * Resolve a vehicle model slug or 8-hex hash to our self-hosted Vice Custom 3D render
+ * at /assets3d/carpics/v1/<hash>/0-640.webp when present on disk.
+ */
+function vc_carpic_url_for(string $key): string
+{
+    static $exists = [];
+    $k = strtolower(trim($key));
+    if ($k === '') {
+        return '';
+    }
+    $hex = preg_replace('/^0x/', '', $k) ?? $k;
+    if (!preg_match('/^[0-9a-f]{8}$/', $hex)) {
+        $hex = vc_joaat_hex($k);
+    }
+    if (!isset($exists[$hex])) {
+        $disk = dirname(__DIR__) . '/assets3d/carpics/v2/' . $hex . '/0-640.webp';
+        $exists[$hex] = is_file($disk);
+    }
+    return $exists[$hex] ? ('/assets3d/carpics/v2/' . $hex . '/0-640.webp') : '';
+}
+
+/**
+ * Resolve a vehicle showcase item to a self-hosted Vice Custom WebP render URL
+ * (falling back to GTA VI Explorer only when no local carpic exists).
  */
 function vc_explorer_vehicle_url(array $item): string
 {
@@ -177,12 +219,20 @@ function vc_explorer_vehicle_url(array $item): string
         if ($k === '') {
             return '';
         }
+        $local = vc_carpic_url_for($k);
+        if ($local !== '') {
+            return $local;
+        }
         if (isset($vName[$k])) {
             return vc_explorer_expand((string)$vName[$k]);
         }
         $hex = preg_replace('/^0x/', '', $k) ?? $k;
         if (strlen($hex) === 8 && isset($vHash[$hex])) {
             $target = (string)$vHash[$hex];
+            $localT = vc_carpic_url_for($target);
+            if ($localT !== '') {
+                return $localT;
+            }
             if (isset($vName[$target])) {
                 return vc_explorer_expand((string)$vName[$target]);
             }
@@ -476,6 +526,9 @@ function vc_showcase_resolve_media(array $item): array
 
     if ($isCar) {
         $vehUrl = vc_explorer_vehicle_url($item);
+        $vehAbs = ($vehUrl !== '' && str_starts_with($vehUrl, '/'))
+            ? ((defined('VC_BASE_URL') ? VC_BASE_URL : 'https://vicecustom.net') . $vehUrl)
+            : $vehUrl;
         $spinUrl = vc_explorer_vehicle_spin_url($vehUrl);
         if ($hasUpload) {
             return [
@@ -496,7 +549,7 @@ function vc_showcase_resolve_media(array $item): array
             'mode'              => 'explorer_vehicle',
             'source'            => 'explorer',
             'src'               => $vehUrl,
-            'abs_url'           => $vehUrl,
+            'abs_url'           => $vehAbs,
             'fallback_url'      => $vehUrl,
             'vehicle_url'       => $vehUrl,
             'vehicle_spin_url'  => $spinUrl,
