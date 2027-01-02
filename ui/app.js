@@ -976,7 +976,8 @@
   // and/or configure a Local Exploited PS5 (garlic-local-worker.elf) or Secondary Backup Provider on the Sign in step
   const relayPrimary = () => false;
   const backendReady = st => !!(st?.garlic?.signedIn || st?.backends?.cryptoReady);
-  const stepsOf = st => xboxUI() ? window.SGXboxFlow.steps : st?.garlic ? STEPS : STEPS.filter(([id]) => id !== 'signin');
+  const PC_STEPS = [['connect', 'Open PC Save'], ['edit', 'Edit & Save']];
+  const stepsOf = st => xboxUI() ? window.SGXboxFlow.steps : pcUI() ? PC_STEPS : st?.garlic ? STEPS : STEPS.filter(([id]) => id !== 'signin');
   // a step's chip: where you are, out of how many, and what comes next (the steps on the masthead show only numbers on a phone)
   // 1.53.0 (st3): "You are here: Step 2 of 6", Next, and a row of dots, one a step, the done ones lit
   function stepChip(id, st) {
@@ -1009,10 +1010,12 @@
   // everywhere else this is false and the steps below are the PS5's, as before
   const xboxUI = () => window.SGPlatformChoice?.getPlatform() === 'xbox';
   const jbUI = () => window.SGPlatformChoice?.getPlatform() === 'jbps5' || !!(S.state?.localEdit && S.state?.jbPs5);
+  const pcUI = () => window.SGPlatformChoice?.getPlatform() === 'pc';
   const viewFor = st => SIDE.includes(S.manualView) ? S.manualView : flowView(st);
   function flowView(st) {
     if (jbUI()) return window.VCJbFlow.getStep(st);
     if (xboxUI()) return window.SGXboxFlow.getStep();
+    if (pcUI()) return st.localEdit ? 'edit' : 'connect';
     if (st.xboxCloudSession) return 'connect';
     if (st.localEdit) return 'edit';
     const job = st.job || {};
@@ -1250,7 +1253,9 @@
   // ------------------------------------------------------------ header and route
   function renderFoot() {
     const st = S.state || {};
-    const connection = xboxUI() ? 'Runs on your own computer. Xbox saves are transferred through your Microsoft account’s cloud storage.' : 'Runs on your own computer. Your PS5 talks to it over your home network.';
+    const connection = xboxUI() ? 'Runs on your own computer. Xbox saves are transferred through your Microsoft account’s cloud storage.'
+      : pcUI() ? 'Runs on your own computer. Edits VODKA, VIctory, Whiplash, and local saves directly — no console login needed.'
+      : 'Runs on your own computer. Your PS5 talks to it over your home network.';
     const note = $('#connection-note');
     if (note && note.dataset.source !== connection) { note.textContent = connection; note.dataset.source = connection; }
     $('#version').textContent = st.version ? 'Version ' + st.version : '';
@@ -1412,7 +1417,7 @@
     }
   }
   function switchConsolePlatform(target) {
-    if (!['playstation', 'xbox', 'jbps5'].includes(target)) return;
+    if (!['playstation', 'xbox', 'jbps5', 'pc'].includes(target)) return;
     if (target === 'xbox' && !window.SGPlatformChoice?.isSupported?.()) return;
     if (running()) { toast('Wait for the current operation to finish.', 'info'); return; }
     const cur = window.SGPlatformChoice.getPlatform();
@@ -1428,7 +1433,7 @@
     }
     window.SGPlatformChoice.selectPlatform(target);
     window.scrollTo(0, 0);
-    toast(target === 'xbox' ? 'Switched to Xbox Series X|S mode.' : target === 'jbps5' ? 'Switched to Vice Custom JB (Jailbroken PS5) mode.' : 'Switched to PS5 mode.', 'ok');
+    toast(target === 'xbox' ? 'Switched to Xbox Series X|S mode.' : target === 'jbps5' ? 'Switched to Vice Custom JB (Jailbroken PS5) mode.' : target === 'pc' ? 'Switched to PC (VODKA / VIctory / Whiplash) mode.' : 'Switched to PS5 mode.', 'ok');
   }
   document.addEventListener('click', e => {
     const pBtn = e.target.closest?.('[data-vc-plat]');
@@ -1440,6 +1445,19 @@
     syncPlatformSwitch();
     if (jbUI()) { window.VCJbFlow.renderStatus(statusEl, S.state); return; }
     if (xboxUI()) { window.SGXboxFlow.renderStatus(statusEl); return; }
+    if (pcUI()) {
+      if (statusEl) statusEl.dataset.mode = 'pc';
+      const stPc = S.state || {};
+      const pcSrc = PLAT[stPc.platform?.source] || '';
+      const pcHtml = [
+        S.offline && !S.restarting ? '<span class="pill"><span class="dot bad"></span><b>Editor service not answering</b></span>' : '',
+        stPc.localEdit
+          ? `<span class="pill"><span class="dot ok"></span>Editing ${pcSrc ? esc(pcSrc) + ' (PC)' : 'a PC save'}</span>`
+          : '<span class="pill"><span class="dot ok"></span>PC mode · VODKA · VIctory · Whiplash</span>'
+      ].join('');
+      if (statusEl && statusEl.dataset.html !== pcHtml) { statusEl.innerHTML = pcHtml; statusEl.dataset.html = pcHtml; }
+      return;
+    }
     if (statusEl) { statusEl.dataset.mode = 'ps5'; delete statusEl.dataset.html; }
     const st = S.state || {};
     const c = st.console;
@@ -1489,7 +1507,8 @@
     if (xboxUI()) { window.SGXboxFlow.renderRoute(routeEl); placeSun(); mastArt(view); return; }
     const idx = steps.findIndex(x => x[0] === view);
     const html = steps.map(([id, name], i) => {
-      const done = st.localEdit ? false            // a file open on its own went through none of the steps
+      const done = pcUI() ? (id === 'connect' && !!st.localEdit)
+        : st.localEdit ? false            // a file open on its own went through none of the steps
         : id === 'signin' ? !!(backendReady(st) && !st.garlic?.refused)
         : i < idx || (id === 'pair' && st.paired) || (id === 'connect' && st.console) || (id === 'download' && st.hasSession);
       return `<li><button class="step ${id === view ? 'current' : done ? 'done' : ''}" data-act="go" data-view="${id}" ${available(id, st) && !running() ? '' : 'disabled'} aria-current="${id === view ? 'step' : 'false'}"><span class="n">${i + 1}</span>${name}</button></li>`;
@@ -2999,9 +3018,41 @@
       ${jobBox('recover')}</section>`;
   }
 
+  function viewPCConnect() {
+    platLoad();
+    const busy = running() ? 'disabled' : '';
+    return `<div class="sgpm-return-row"><button class="btn small quiet sgpm-return" type="button" data-sgpm-choice="reset">Choose your platform</button></div>
+      <section class="title-card st3-head">
+        ${stepChip('connect', S.state)}
+        <h1>PC Saves (VODKA · VIctory · Whiplash)</h1>
+        <p>No console or Xbox login required. Vice Custom detects your local <strong>VODKA</strong>, <strong>VIctory</strong>, and <strong>Whiplash</strong> <code>7952987A</code> save folders automatically — or open any local save file, folder, or export zip directly.</p>
+      </section>
+      <section class="panel local-picker" aria-labelledby="pc-lp-h">
+        <div class="lp-head"><h2 class="h3" id="pc-lp-h">Choose a PC save to edit</h2>
+          <p class="detail">When you finish editing, send your changes straight back into VODKA, VIctory, or Whiplash (with an automatic backup) or download a copy.</p></div>
+        <div class="file-pick local-origin-pick" data-local-origin-box data-no-i18n>${localOriginPickerHTML()}</div>
+        <div class="file-pick"><span class="porthole" aria-hidden="true">${ic('pc')}</span>
+          <div class="fp-text"><strong>Open a save file, folder, or zip</strong>
+            <p class="note">Choose a VODKA, VIctory, or Whiplash <code>7952987A</code> folder, export zip, or a decrypted save file (such as <code>SARC0001</code> or <code>memory.dat</code>), up to ${nf.format(Math.round(platMax() / 1048576))} MB.</p></div>
+          <div class="row fp-acts"><label class="btn small primary file-btn">${ic('upload')}<span>Choose a file</span><input type="file" data-local-open ${busy}></label>
+            <label class="btn small file-btn">${ic('upload')}<span>Choose a folder</span><input type="file" webkitdirectory data-local-folder ${busy}></label></div>
+          <p class="vh" role="status" data-plat-live></p></div>
+        <div class="fp-found" data-found>${foundBox()}</div>
+        <div data-pick-msg>${pickNote()}</div>
+        <div class="file-pick" data-no-i18n><span class="porthole" aria-hidden="true">${ic('save')}</span>
+          <div class="fp-text"><strong>Recent Saves &amp; Backups</strong>
+            <p class="note">Every copy you save from the editor is archived with date &amp; time in Recent Saves and your Downloads/Vice Custom Saves folder so you can reopen and keep editing anytime.</p></div>
+          <div class="row fp-acts"><button type="button" class="btn small" data-act="recent-open">${ic('save')}Open Recent Saves</button>
+            <button type="button" class="btn small quiet" data-act="recent-folder">Open Downloads folder</button></div></div>
+        <div class="local-recent" data-local-recent><p class="loading" role="status">Reading the saves on this computer…</p></div>
+        ${platGuides()}
+      </section>`;
+  }
+
   function viewConnect() {
     if (window.SGPlatformChoice.needsChoice()) return window.SGPlatformChoice.platformChoiceHTML();
-    return (window.SGPlatformChoice.isSupported() ? '<div class="sgpm-return-row"><button class="btn small quiet" type="button" data-vc-plat="xbox" data-no-i18n>Switch to Xbox Series X|S</button><button class="btn small quiet sgpm-return" type="button" data-sgpm-choice="reset">Choose your console</button></div>' : '') + viewPSConnect();
+    if (pcUI()) return viewPCConnect();
+    return (window.SGPlatformChoice.isSupported() ? '<div class="sgpm-return-row"><button class="btn small quiet" type="button" data-vc-plat="xbox" data-no-i18n>Switch to Xbox Series X|S</button><button class="btn small quiet" type="button" data-vc-plat="pc" data-no-i18n>Switch to PC (VODKA / VIctory)</button><button class="btn small quiet sgpm-return" type="button" data-sgpm-choice="reset">Choose your platform</button></div>' : '') + viewPSConnect();
   }
 
   // PR #1041: Optional LAN Garlic SaveMgr bridge (kept separate from Data Transfer & ViceSaves)
@@ -3650,7 +3701,7 @@
     }
   }
   function syncGarlicQueue(view) {
-    const want = !xboxUI() && !S.state?.localEdit && ['connect', 'signin', 'pair', 'download', 'send'].includes(view);
+    const want = !xboxUI() && !pcUI() && !S.state?.localEdit && ['connect', 'signin', 'pair', 'download', 'send'].includes(view);
     if (!want) {
       if (GQ.timer) { clearInterval(GQ.timer); GQ.timer = null; }
       return;
@@ -3659,7 +3710,7 @@
     if (!GQ.data || Date.now() - GQ.lastAt >= 15000) fetchGarlicQueue(false);
     if (!GQ.timer) GQ.timer = setInterval(() => {
       const v = viewFor(S.state || {});
-      if (!document.hidden && !xboxUI() && !S.state?.localEdit && ['connect', 'signin', 'pair', 'download', 'send'].includes(v)) {
+      if (!document.hidden && !xboxUI() && !pcUI() && !S.state?.localEdit && ['connect', 'signin', 'pair', 'download', 'send'].includes(v)) {
         fetchGarlicQueue(false);
       }
     }, 20000);
@@ -3815,7 +3866,7 @@
     ].filter(Boolean).join('') : '';
     const head = `<section class="title-card save-head vc-save-hero" aria-labelledby="save-h">
         <div class="vc-hero-top">
-          <div class="sh-meta">${slotTag(s)}${fileChip(s)}<span class="vc-dest-pill ${xboxUI() ? 'vc-dest-pill--xbox' : 'vc-dest-pill--ps5'}" data-no-i18n>${ic('console')}${xboxUI() ? 'Xbox Series X|S Cloud' : st.localEdit ? 'Local Save · PS5 / Xbox' : 'PS5 Data Transfer'}</span>${saved(s.savedAt, newest)}${s.modified && !st.localEdit ? '<span class="m">Edited</span>' : ''}</div>
+          <div class="sh-meta">${slotTag(s)}${fileChip(s)}<span class="vc-dest-pill ${xboxUI() ? 'vc-dest-pill--xbox' : pcUI() ? 'vc-dest-pill--pc' : 'vc-dest-pill--ps5'}" data-no-i18n>${ic(pcUI() ? 'pc' : 'console')}${xboxUI() ? 'Xbox Series X|S Cloud' : pcUI() ? (PLAT[st.platform?.source] ? PLAT[st.platform.source] + ' (PC)' : 'PC Local Save') : st.localEdit ? 'Local Save · PS5 / Xbox' : 'PS5 Data Transfer'}</span>${saved(s.savedAt, newest)}${s.modified && !st.localEdit ? '<span class="m">Edited</span>' : ''}</div>
           ${home ? `<div class="vc-hero-acts" data-no-i18n>
             <button type="button" class="btn small vc-btn-save-copy" data-act="vc-save-copy" ${running() ? 'disabled' : ''} title="Save a dated backup copy to Recent Saves & Downloads">${ic('save')}Save to Recent</button>
             <button type="button" class="btn small vc-btn-transfer" data-act="vc-transfer-open" ${running() ? 'disabled' : ''} title="Re-region or transfer any GTA VI save into this slot (keeps this account ID, region &amp; keystone)">⇄ Transfer / Re-Region</button>

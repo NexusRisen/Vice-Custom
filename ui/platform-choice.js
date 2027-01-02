@@ -6,15 +6,15 @@
   'use strict';
   const KEY = 'save-garage-platform';
   const stored = () => { try { return window.localStorage.getItem(KEY); } catch { return null; } };
-  let platform = ['xbox', 'playstation', 'jbps5'].includes(stored()) ? stored() : null;
+  let platform = ['xbox', 'playstation', 'jbps5', 'pc'].includes(stored()) ? stored() : null;
   let supported = false;
   let refresh = () => {};
 
   function platformChoiceHTML() {
     return `<div class="sgpm" data-sgpm-screen="platform">
-      <section class="title-card st3-head"><span class="step-chips"><span class="chip"><span class="st3-here">You are here:</span> <span>Step 1</span></span></span><h1>Choose your console</h1>
-        <p>Vice Custom edits GTA VI story saves from a retail PS5, a jailbroken PS5 over direct LAN (<strong>Vice Custom JB</strong>), or an Xbox Series console on Windows.</p></section>
-      <div class="sgpm-platforms sgpm-platforms--3" role="group" aria-label="Choose your console">
+      <section class="title-card st3-head"><span class="step-chips"><span class="chip"><span class="st3-here">You are here:</span> <span>Step 1</span></span></span><h1>Choose your platform</h1>
+        <p>Vice Custom edits GTA VI story saves from a retail PS5, a jailbroken PS5 over direct LAN (<strong>Vice Custom JB</strong>), an Xbox Series console on Windows, or <strong>PC</strong> (<strong>VODKA</strong>, <strong>VIctory</strong>, <strong>Whiplash</strong> &amp; local saves).</p></section>
+      <div class="sgpm-platforms sgpm-platforms--4" role="group" aria-label="Choose your platform">
         <button class="sgpm-choice" type="button" data-sgpm-choice="playstation">
           <svg class="icon" aria-hidden="true"><use href="#i-console"/></svg>
           <span class="sgpm-name">PS5</span>
@@ -32,6 +32,12 @@
           <span class="risk caution"><svg aria-hidden="true"><use href="#i-sign-caution"/></svg>Experimental, tested by players, Windows only</span>
           <span class="sgpm-note">Through the Xbox app on this PC and your Xbox cloud saves.</span>
         </button>` : ''}
+        <button class="sgpm-choice sgpm-choice--pc" type="button" data-sgpm-choice="pc">
+          <svg class="icon" aria-hidden="true"><use href="#i-pc"/></svg>
+          <span class="sgpm-name">PC</span>
+          <span class="risk info" style="font-size:.78rem;">VODKA · VIctory · Whiplash · Local</span>
+          <span class="sgpm-note">No console or Xbox login needed. Auto-detects local 7952987A saves or open any save file / zip.</span>
+        </button>
       </div>
       <div class="vc-splash-transfer" data-no-i18n>
         <div class="vc-splash-tr-copy">
@@ -51,7 +57,7 @@
   }
 
   function selectPlatform(value) {
-    if (![null, 'xbox', 'playstation', 'jbps5'].includes(value)) throw new TypeError('Unknown platform');
+    if (![null, 'xbox', 'playstation', 'jbps5', 'pc'].includes(value)) throw new TypeError('Unknown platform');
     platform = value;
     try { value ? window.localStorage.setItem(KEY, value) : window.localStorage.removeItem(KEY); } catch { /* private window */ }
     document.dispatchEvent(new CustomEvent('sgpm:platform-selected', {detail: {platform: value}}));
@@ -66,8 +72,8 @@
   });
 
   window.SGPlatformChoice = Object.freeze({
-    // 'jbps5' works on every OS; 'xbox' only on Windows; otherwise 'playstation' (or null while the choice is open)
-    getPlatform: () => platform === 'jbps5' ? 'jbps5' : (!supported ? 'playstation' : platform),
+    // 'jbps5' and 'pc' work on every OS; 'xbox' only on Windows; otherwise 'playstation' (or null while the choice is open)
+    getPlatform: () => (platform === 'jbps5' || platform === 'pc') ? platform : (!supported ? 'playstation' : platform),
     needsChoice: () => supported && !platform,
     isSupported: () => supported,
     setSupported: value => { supported = value === true; },
