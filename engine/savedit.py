@@ -395,7 +395,8 @@ def _step(part, fn, *args, **kw):
 # if it was the only edit, its reason is surfaced. Request-shape / wrong-pick errors still raise.
 _LOOK_DEFERRABLE = frozenset({'verify_failed', 'looks_layout', 'no_cache_room', 'no_eye_kit', 'bad_state', 'no_active_outfit'})
 _LOOK_NOTE = {'charLooks': ('charlooks', 'The character look'), 'npcDress': ('npcdress', 'The clothes worn over the NPC look'),
-              'npcWear': ('npcwear', 'The NPC garment'), 'fursuit': ('fursuit', 'Jason’s fursuit'), 'eyeColour': ('eyecolour', 'Eye colour')}
+              'npcWear': ('npcwear', 'The NPC garment'), 'fursuit': ('fursuit', 'Jason’s fursuit'),
+              'ponchoBag': ('ponchobag', 'Jason’s poncho & backpack'), 'eyeColour': ('eyecolour', 'Eye colour')}
 
 
 def _look_defer(part, fn, b, edit, deferred):
@@ -618,6 +619,10 @@ def apply(b, edits):
         import fursuit
         b, flog = _look_defer('fursuit', fursuit.apply, b, edits['fursuit'], deferred)
         log += flog
+    if edits.get('ponchoBag'):                       # Jason's Poncho & Backpacks selector (ponchobag.py)
+        import ponchobag
+        b, pblog = _look_defer('ponchoBag', ponchobag.apply, b, edits['ponchoBag'], deferred)
+        log += pblog
     if edits.get('eyeColour'):                       # Swap worn eye kit in head-set look records with render-cache
         import eyecolour                             # entry (eyecolour.py, experimental): holes-only
         b, elog = _look_defer('eyeColour', eyecolour.apply, b, edits['eyeColour'], deferred)

@@ -799,8 +799,15 @@ export function create(ctx = {}) {
     }
   }
   // Alt+Up/Down moves one of My looks; Escape closes a panel
-  function onKey(e) {
-    if (e.key === 'Escape' && view.panel) { view.panel = null; draw(); return; }
+  async function onKey(e) {
+    if (e.key === 'Escape' && view.panel) {
+      e.preventDefault();   // the Wardrobe handles an unclaimed Escape by closing the editor
+      const panel = view.panel;
+      view.panel = null;
+      await draw();
+      body?.querySelector(`[data-wdx-lk-act="${panel}-open"]`)?.focus();
+      return;
+    }
     if (!e.altKey || !['ArrowUp', 'ArrowDown'].includes(e.key)) return;
     const card = e.target.closest?.('[data-wdx-lk-sec="mine"] [data-wdx-lk-id]');
     if (!card) return;

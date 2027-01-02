@@ -4267,6 +4267,7 @@
     if (a.npcWear && typeof a.npcWear === 'object' && nwCount(a.npcWear)) d.npcWear = nwEdit(a.npcWear);
     if (a.eyeColour && typeof a.eyeColour === 'object' && ecCount(a.eyeColour)) d.eyeColour = ecEdit(a.eyeColour);
     if (a.fursuit && fsEdit(a.fursuit)) d.fursuit = fsEdit(a.fursuit);
+    if (a.ponchoBag && pbEdit(a.ponchoBag)) d.ponchoBag = pbEdit(a.ponchoBag);
     if (a.magazineStyles && msCount(a.magazineStyles)) d.magazineStyles = msEdit(a.magazineStyles);
     if (a.garage) gaMerge(d, a.garage, true);
     if (a.world) d.world = JSON.parse(JSON.stringify(a.world));
@@ -4496,6 +4497,7 @@
                            ...(nwCount(d.npcWear) ? {npcWear: {experimental: true, ...nwEdit(d.npcWear)}} : {}),
                            ...(ecCount(d.eyeColour) ? {eyeColour: {experimental: true, ...ecEdit(d.eyeColour)}} : {}),
                            ...(fsEdit(d.fursuit) ? {fursuit: {experimental: true, jason: fsEdit(d.fursuit)}} : {}),
+                           ...(pbEdit(d.ponchoBag) ? {ponchoBag: {experimental: true, ...pbEdit(d.ponchoBag)}} : {}),
                            ...(msCount(d.magazineStyles) ? {magazineStyles: msEdit(d.magazineStyles)} : {}),
                            ...(gaCount(d.garage) ? {garage: gaEdit(d.garage)} : {}),
                            ...(cgCount(d.carGuns) ? {carGuns: cgEdit(d.carGuns)} : {}),
@@ -4581,7 +4583,7 @@
     + (Array.isArray(g?.standout) ? g.standout.length : 0);
   const editCount = (d, file) => Object.keys(d.money).length + Object.keys(d.ammo).length + Object.keys(d.stats).length + worldCount(d.world)
                          + Object.keys(d.raw || {}).length + compCount(d.completion, file) + gunCount(d.guns) + wdCount(d.items) + rmCount(d.removeItems) + rcCount(d.removeClothes) + (d.fixVariants ? 1 : 0) + gtCount(d.giveTools) + gaCount(d.garage) + cgCount(d.carGuns)
-                         + shCount(d.storyHair) + ttCount(d.tattoos) + bbCount(d.barber) + nailsCount(d.nails) + (d.restoreSafehouse ? 1 : 0) + clCount(d.charLooks) + ndCount(d.npcDress) + nwCount(d.npcWear) + ecCount(d.eyeColour) + (fsEdit(d.fursuit) ? 1 : 0) + msCount(d.magazineStyles) + fiCount(d.fixInventory)
+                         + shCount(d.storyHair) + ttCount(d.tattoos) + bbCount(d.barber) + nailsCount(d.nails) + (d.restoreSafehouse ? 1 : 0) + clCount(d.charLooks) + ndCount(d.npcDress) + nwCount(d.npcWear) + ecCount(d.eyeColour) + (fsEdit(d.fursuit) ? 1 : 0) + (pbEdit(d.ponchoBag) ? 1 : 0) + msCount(d.magazineStyles) + fiCount(d.fixInventory)
                          + consCount(d.consumables) + consCount(d.missingAmmo) + ofCount(d.outfits) + (d.clearTrunkOutfits ? 1 : 0) + eqCount(d.equip) + oeCount(d.outfitEditor);
   const stable = v => v && typeof v === 'object' && !Array.isArray(v) ? `{${Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + stable(v[k])).join(',')}}` : JSON.stringify(v);
   const worldKey = w => stable(w || {});
@@ -4610,7 +4612,7 @@
   };
   const norm = e => JSON.stringify(['money', 'ammo', 'stats'].map(k => (e?.[k] || []).map(c => [c.inv, c.idx, c.group, c.row, c.newValue]).sort())) + worldKey(e?.world)
     + JSON.stringify((e?.raw || []).map(c => [rawKey(c.section, c.path), c.newValue]).sort()) + worldKey(e?.completion) + gunsKey(e?.guns) + '|' + itemsKey(e?.items) + '|' + rmKey(e?.removeItems) + '|' + rcKey(e?.removeClothing) + '|' + gaSig(e?.garage) + '|' + stable(cgEdit(e?.carGuns))
-    + '|' + stable(shEdit(e?.storyHair)) + '|' + ttKey(e) + '|' + stable(bbEdit(e?.barber)) + '|' + stable(nailsEdit(e?.nails)) + '|' + (e?.restoreSafehouse ? 'sh' + stable(e.restoreSafehouse) : '') + '|' + stable(clEdit(e?.charLooks)) + '|' + stable(ndEdit(e?.npcDress)) + '|' + stable(nwEdit(e?.npcWear)) + '|' + stable(ecEdit(e?.eyeColour)) + (fsEdit(e?.fursuit) ? '|fs' + stable(fsEdit(e.fursuit)) : '') + '|' + stable(msEdit(e?.magazineStyles))
+    + '|' + stable(shEdit(e?.storyHair)) + '|' + ttKey(e) + '|' + stable(bbEdit(e?.barber)) + '|' + stable(nailsEdit(e?.nails)) + '|' + (e?.restoreSafehouse ? 'sh' + stable(e.restoreSafehouse) : '') + '|' + stable(clEdit(e?.charLooks)) + '|' + stable(ndEdit(e?.npcDress)) + '|' + stable(nwEdit(e?.npcWear)) + '|' + stable(ecEdit(e?.eyeColour)) + (fsEdit(e?.fursuit) ? '|fs' + stable(fsEdit(e.fursuit)) : '') + (pbEdit(e?.ponchoBag) ? '|pb' + stable(pbEdit(e.ponchoBag)) : '') + '|' + stable(msEdit(e?.magazineStyles))
     + '|' + consSig(e?.consumables) + '|' + gunsKey(e?.missingAmmo) + '|' + ofKey(e?.outfits) + '|' + (e?.clearTrunkOutfits ? 'cto' + stable(e.clearTrunkOutfits) : '') + '|' + stable(eqEdit(e?.equip)) + '|' + stable(oeEdit(e?.outfitEditor)) + '|' + (e?.fixVariants === true ? 'v' : '') + '|' + [...(e?.fixInventory?.characters || [])].sort().join(',') + '|' + [...(e?.giveTools?.give || [])].sort().join(',');          // consumables accept {who: {id: qty}} or {who: [ids]}; missing ammo uses {who: [ids]}
   const dirty = s => norm(draftList(draftOf(s.file))) !== norm(s.applied);
 
@@ -8407,6 +8409,7 @@
       ['outfits', 'Saved outfits', 'hanger', 'Ready-made and story outfits', outfitAvail ? `${nf.format(outfitAvail)} outfits` : '', outfitStaged],
       ['editor', 'Outfit editor', 'sliders', 'Build and share custom 3D outfits', edCount ? `${edCount} slots` : '', edStaged],
       ['fursuit', 'Fursuit', 'sparkles', 'Jason’s fursuit in custom colours (1.68.0)', '', fsStaged(s.file)],
+      ['ponchobag', 'Backpacks & Poncho', 'armour', 'Attach Jason’s poncho & backpacks to worn or saved outfits', '', pbStaged(s.file)],
       ['barber', 'Barber & Hair', 'scissors', 'Hairstyles, beards, eye colour and magazine styles', '', bbStaged(s.file, who) + msStaged(s.file, who) + (ecStagedWho(s.file, who) ? 1 : 0)],
       ['npcswap', 'NPC Swap', 'user', 'Swap Lucia (female) & Jason (male) looks in the same save', '1,300+ looks', clCount(d.charLooks) + (d.world?.npcswap ? 1 : 0)],
       ['tools', 'Tools & fixes', 'wrench', 'Story hair, item codes and shop fixes', tools.avail ? `${nf.format(tools.avail)} tools` : '', tools.staged],
@@ -8776,18 +8779,131 @@
       .catch(e => { console.error('Fursuit:', e); root.textContent = T('The Fursuit part couldn’t load. Reload the page and try again.'); })
       .finally(() => { FS.run = null; if (FS.root && FS.root !== root) fsMount(); });
   }
+  // ---- Jason's Poncho & Backpacks selector (engine/ponchobag.py)
+  function pbUi(file) {
+    const all = S.items[file]?.ponchoBag?.slots || [];
+    const st = (S.pb ||= {})[file] ||= {target: 'worn', slots: all[0] ? [all[0].slot] : []};
+    if (!st.slots.length && all[0]) st.slots = [all[0].slot];
+    return st;
+  }
+  function pbEdit(x) {
+    if (!x || typeof x !== 'object') return null;
+    const out = {};
+    if (x.poncho) out.poncho = x.poncho;
+    if (x.backpack) out.backpack = x.backpack;
+    if (!out.poncho && !out.backpack) return null;
+    out.target = ['worn', 'slot', 'both'].includes(x.target) ? x.target : 'worn';
+    const slots = Array.isArray(x.slots) ? [...new Set(x.slots.filter(Boolean))] : (x.slot ? [x.slot] : []);
+    if ((out.target === 'slot' || out.target === 'both') && slots.length) out.slots = slots;
+    else if (out.target === 'slot' || out.target === 'both') out.target = 'worn';
+    return out;
+  }
+  const pbStaged = file => (pbEdit(draftOf(file).ponchoBag) ? 1 : 0);
+  function pbReview(pb, file) {
+    const e = pbEdit(pb);
+    if (!e) return [];
+    const data = S.items[file]?.ponchoBag, cat = data?.catalog || [];
+    const parts = [];
+    if (e.poncho === 'remove') parts.push('Remove Poncho');
+    else if (e.poncho) parts.push(e.poncho === 'hood_up' ? 'Poncho (Hood Up)' : 'Poncho (Hood Down)');
+    if (e.backpack === 'remove') parts.push('Remove Backpack');
+    else if (e.backpack) parts.push(cat.find(x => x.id === e.backpack)?.label || e.backpack);
+    const slotNames = (e.slots || []).map(sk => (data?.slots || []).find(x => x.slot === sk)?.name || sk);
+    const slotSummary = slotNames.length === 1 ? `Saved Outfit (${slotNames[0]})` : `${slotNames.length} Saved Outfits`;
+    const where = e.target === 'worn' ? 'worn outfit' : e.target === 'slot' ? slotSummary : `worn + ${slotSummary}`;
+    return [`Jason Backpacks & Poncho → ${where}: ${parts.join(' + ')}`];
+  }
+  function pbSet(file, patch) {
+    const ui = pbUi(file);
+    if ('target' in patch) ui.target = patch.target;
+    if ('slots' in patch) ui.slots = [...new Set((patch.slots || []).filter(Boolean))];
+    const d = draftOf(file);
+    const cur = {...(d.ponchoBag || {}), ...patch, target: ui.target, slots: [...ui.slots]};
+    if (!cur.poncho && !cur.backpack) delete d.ponchoBag;
+    else d.ponchoBag = cur;
+    wdRender(true);
+    renderPending();
+    renderCounts();
+  }
+  function pbStage(s) {
+    const data = S.items[s.file]?.ponchoBag;
+    if (!data) return '<p class="note">Backpacks &amp; Poncho data is not available for this save.</p>';
+    const ui = pbUi(s.file);
+    const d = draftOf(s.file).ponchoBag || {};
+    const exp = wdExp();
+    const target = ['worn', 'slot', 'both'].includes(d.target || ui.target) ? (d.target || ui.target) : 'worn';
+    const slots = data.slots || [];
+    const pickedSlots = new Set(Array.isArray(d.slots) && d.slots.length ? d.slots : ui.slots);
+    const poncho = d.poncho || '';
+    const bp = d.backpack || '';
+    const cat = data.catalog || [];
+    const groups = [...new Set(cat.map(x => x.group))];
+    const wornBpLbl = data.wornBackpack ? (cat.find(x => x.id === data.wornBackpack)?.label || data.wornBackpack) : 'None';
+    const wornPonchoLbl = data.wornPoncho === 'hood_up' ? 'Hood Up' : data.wornPoncho === 'hood_down' ? 'Hood Down' : data.wornPoncho ? 'Base' : 'None';
+    return `<div class="pb-wrap" data-no-i18n>
+      <div class="section-head"><h3>Jason’s Backpacks &amp; Poncho</h3>${riskTag('experimental')}
+        <p>Attach Jason’s hooded Poncho and/or any Backpack or Bag Straps straight onto his currently worn outfit, onto one or multiple Saved Outfits (keeping all other clothes on each outfit intact), or both. Render-cache entries are injected automatically.</p></div>
+      <div class="pb-status">
+        <span class="chip">Currently worn Poncho: <strong>${esc(wornPonchoLbl)}</strong></span>
+        <span class="chip">Currently worn Backpack: <strong>${esc(wornBpLbl)}</strong></span>
+      </div>
+      ${exp ? '' : `<div class="callout warn" style="margin:10px 0">Turn on <strong>Experimental options</strong> above to equip Poncho &amp; Backpacks.</div>`}
+      <div class="pb-sec">
+        <h4>1. Where to attach</h4>
+        <div class="pb-pills">
+          <button type="button" class="btn small${target === 'worn' ? ' primary' : ''}" data-act="pb-target" data-val="worn" ${exp ? '' : 'disabled'}>Wear right now (keeps current outfit)</button>
+          ${slots.length ? `<button type="button" class="btn small${target === 'slot' ? ' primary' : ''}" data-act="pb-target" data-val="slot" ${exp ? '' : 'disabled'}>Attach to Saved Outfits</button>
+          <button type="button" class="btn small${target === 'both' ? ' primary' : ''}" data-act="pb-target" data-val="both" ${exp ? '' : 'disabled'}>Both (Wear now + Saved Outfits)</button>` : ''}
+        </div>
+        ${(target === 'slot' || target === 'both') && slots.length ? `<div class="pb-slots-box">
+          <div class="pb-pills" style="margin-bottom:6px">
+            <span class="note">Choose one or more Saved Outfits (${pickedSlots.size} of ${slots.length} selected):</span>
+            <button type="button" class="btn small quiet" data-act="pb-slots-all" ${exp ? '' : 'disabled'}>Select all (${slots.length})</button>
+            <button type="button" class="btn small quiet" data-act="pb-slots-one" ${exp ? '' : 'disabled'}>First only</button>
+          </div>
+          <div class="pb-pills">${slots.map(sl => {
+            const on = pickedSlots.has(sl.slot);
+            const tags = [sl.poncho ? 'Poncho' : '', sl.backpack ? 'Backpack' : ''].filter(Boolean).join(', ');
+            const countTxt = sl.count ? `${sl.count} pcs` : 'Empty';
+            return `<button type="button" class="btn small${on ? ' primary' : ''}" data-act="pb-slot-toggle" data-val="${esc(sl.slot)}" aria-pressed="${on}" ${exp ? '' : 'disabled'}>${on ? ic('check') : ''}<span>${esc(sl.name)}</span> <small style="opacity:.7">${countTxt}${tags ? ' · ' + tags : ''}</small></button>`;
+          }).join('')}</div>
+        </div>` : ''}
+      </div>
+      <div class="pb-sec">
+        <h4>2. Poncho (<code>0xbb7ef593</code>)</h4>
+        <div class="pb-pills">
+          <button type="button" class="btn small${!poncho ? ' is-on' : ''}" data-act="pb-poncho" data-val="" ${exp ? '' : 'disabled'}>Keep as is</button>
+          <button type="button" class="btn small${poncho === 'hood_down' ? ' primary' : ''}" data-act="pb-poncho" data-val="hood_down" ${exp ? '' : 'disabled'}>Poncho — Hood Down</button>
+          <button type="button" class="btn small${poncho === 'hood_up' ? ' primary' : ''}" data-act="pb-poncho" data-val="hood_up" ${exp ? '' : 'disabled'}>Poncho — Hood Up</button>
+          <button type="button" class="btn small quiet${poncho === 'remove' ? ' is-on' : ''}" data-act="pb-poncho" data-val="remove" ${exp ? '' : 'disabled'}>Remove Poncho</button>
+        </div>
+      </div>
+      <div class="pb-sec">
+        <h4>3. Backpack &amp; Bag Straps</h4>
+        <div class="pb-pills" style="margin-bottom:8px">
+          <button type="button" class="btn small${!bp ? ' is-on' : ''}" data-act="pb-bp" data-val="" ${exp ? '' : 'disabled'}>Keep as is</button>
+          <button type="button" class="btn small quiet${bp === 'remove' ? ' is-on' : ''}" data-act="pb-bp" data-val="remove" ${exp ? '' : 'disabled'}>Remove Backpack</button>
+        </div>
+        ${groups.map(grp => `<div class="pb-grp"><span class="pb-grp-h">${esc(grp)}</span><div class="pb-pills">${cat.filter(x => x.group === grp).map(x =>
+          `<button type="button" class="btn small${bp === x.id ? ' primary' : ''}" data-act="pb-bp" data-val="${esc(x.id)}" ${exp ? '' : 'disabled'}>${esc(x.label)} <small style="opacity:.65">${esc(x.id)}</small></button>`
+        ).join('')}</div></div>`).join('')}
+      </div>
+      ${pbEdit(d) ? `<div class="row" style="margin-top:14px;align-items:center;gap:10px"><span class="note">Staged — click <strong>Save edits</strong> below to write to your save.</span><button type="button" class="btn small quiet" data-act="pb-clear">${ic('restore')}Clear selection</button></div>` : ''}
+    </div>`;
+  }
+
   function panelWardrobe(s) {
     const X = wdIndex(), R = S.items[s.file], W = S.wd;
     if (!X || !R) return loading('Reading this save…');
     const who = W.who, c = wdChar(s.file, who);
-    const sub = ['clothing', 'weapons', 'outfits', 'editor', 'fursuit', 'barber', 'npcswap', 'tools'].includes(W.sub) ? W.sub : 'clothing';
+    const sub = ['clothing', 'weapons', 'outfits', 'editor', 'fursuit', 'ponchobag', 'barber', 'npcswap', 'tools'].includes(W.sub) ? W.sub : 'clothing';
     const head = `<header class="vc-studio-banner vc-wd-banner">
         <div class="vc-sb-main">
           <div class="vc-sb-title"><h2>Wardrobe &amp; Gear</h2>${riskTag('caution')}</div>
           <p class="vc-sb-lead">Unlock clothes, outfits, hairstyles, tattoos and gun gear for Lucia and Jason. Everything stays in your draft until you save.</p>
           ${wd3Fold('wd3-about', 'How wardrobe unlocks work', `<p>Adds clothing in every colour, piercings, phone mods, weapons, editions and weapon parts to Lucia’s or Jason’s inventory. It leaves out hair, makeup and tattoos, because the game’s own shops (barber, salon, tattoo parlour) manage those, and filling them in breaks the shops. Add those one at a time from their lists if you want them. Everything listed was seen in a save, most of it only in saves another tool had edited, so the game may drop some items. Nothing a character has already is added again, and nothing is worn or fitted: do that in the game. Tested on a PS5 for clothing: it shows in the wardrobe once the save loads. Not checked yet: the other items, and whether everything stays after the game saves and loads again.</p>`, 'wd3-about')}
         </div>
-        ${(sub === 'editor' || sub === 'npcswap' || sub === 'fursuit') && c && !c.problem ? '' : `<div class="vc-sb-right">${wd3Who(s, who, true)}</div>`}
+        ${(sub === 'editor' || sub === 'npcswap' || sub === 'fursuit' || sub === 'ponchobag') && c && !c.problem ? '' : `<div class="vc-sb-right">${wd3Who(s, who, true)}</div>`}
       </header>`;
     if (!c || c.problem) return head + `<div class="callout danger">${esc(ERR['save_' + (c?.problem || 'items_layout')] || ERR.save_items_layout)}</div>` + wdFixInventory(s, who);
     const gunsHere = [...wdGuns(s.file, who)].filter(g => (X.fits[g] || []).length).sort((a, b) => (X.byId.get(a)?.name || a).localeCompare(X.byId.get(b)?.name || b));
@@ -8796,6 +8912,7 @@
       : sub === 'outfits' ? `<div class="group wd-stage-card">${ofMain(s, who)}</div>`
       : sub === 'editor' ? `<div class="group wd-stage-card">${nw3Switch()}${nw3On() ? nw3Html() : oeMain(s, who)}<div id="vcl-studio-slot" style="margin-top:1.1rem">${window.VCWardrobe ? window.VCWardrobe.render(s.file, who, nw3VcApi(s.file)) : ''}</div></div>`
       : sub === 'fursuit' ? `<div class="group wd-stage-card">${fsStage()}</div>`
+      : sub === 'ponchobag' ? `<div class="group wd-stage-card">${pbStage(s)}</div>`
       : sub === 'tools' ? wdToolsStage(s, who)
       : sub === 'barber' ? `<div class="wd-barber">${wdBarberStage(s, who)}</div>`
       : sub === 'npcswap' ? wdNpcSwapStage(s)
@@ -10054,7 +10171,7 @@
       const tabsEl = $('.wd-tabs');
       if (tabsEl && WDX) {
         const who = S.wd.who, gunsHere = [...wdGuns(s.file, who)].filter(g => (WDX.fits[g] || []).length);
-        const sub = ['clothing', 'weapons', 'outfits', 'editor', 'fursuit', 'barber', 'npcswap', 'tools'].includes(S.wd.sub) ? S.wd.sub : 'clothing';
+        const sub = ['clothing', 'weapons', 'outfits', 'editor', 'fursuit', 'ponchobag', 'barber', 'npcswap', 'tools'].includes(S.wd.sub) ? S.wd.sub : 'clothing';
         tabsEl.outerHTML = wdSubTabs(s, gunsHere, sub);
       }
       fsMount();
@@ -18839,7 +18956,7 @@
           <span class="pp3-edits"><span>Edits waiting</span> <span class="tag" data-count="stats"></span></span></div>
         <nav class="pp3-jump" aria-label="Groups of stats">${groups.map(([id, name]) => `<a class="chip-btn" href="#pp3-g-${id}" data-pp3-jump>${name}</a>`).join('')}</nav>
       </div>
-      ${boostBar(s.file)}${cats}<p class="empty" data-pp3-none ${none ? '' : 'hidden'}>No stats match this search.</p></div>`;
+      ${recordBar(s.file)}${boostBar(s.file)}${cats}<p class="empty" data-pp3-none ${none ? '' : 'hidden'}>No stats match this search.</p></div>`;
   }
 
   // Deaths and Times busted back to zero in one click (PR #1000)
@@ -18850,6 +18967,33 @@
     const d = draftOf(file).stats, rows = zeroRows(file, f.id), k = x => `${x.e.group}:${x.e.row}`;
     const left = rows.some(x => (d[k(x)]?.newValue ?? x.e.value) !== 0), done = rows.some(x => d[k(x)]?.newValue === 0);
     return `<span class="zero-acts"><button type="button" class="btn small" data-act="stat-zero" data-id="${f.id}" ${left ? '' : 'disabled'}>${ic('restore')}${left ? 'Set to zero' : 'Already zero'}</button>${done ? `<button type="button" class="btn small quiet" data-act="stat-zero-undo" data-id="${f.id}">Undo</button>` : ''}</span>`;
+  }
+
+  // CLEAN RECORD: one click each to clean a part of the record, and hits equal to the rounds fired (engine/recordfill.py)
+  const REC_BTN = [['deaths', 'All deaths'], ['civilians', 'Civilians killed'], ['cops', 'Cops killed'], ['noose', 'NOOSE agents killed'], ['military', 'Military killed'],
+    ['animals', 'Animals killed'], ['runover', 'Hit and run kills'], ['busted', 'Times busted'], ['failures', 'Failures'], ['down', 'Everyone incapacitated'],
+    ['crimes', 'Crimes and wanted levels'], ['damage', 'Crashes and damage taken']];
+  const recPlan = (file, id) => { const P = S.detail[file]?.recordFill?.plans || {}; return id === 'record' ? [...(P.clean || []), ...(P.accuracy || [])] : P[id] || []; };
+  const recIs = (d, x) => d[`${x[0]}:${x[1]}`]?.newValue === x[6];
+  const recDraft = (x, newValue) => ({group: x[0], row: x[1], base: x[2], qual: x[3], owner: x[4], value: x[5], newValue, label: x[7]});
+  function recordPress(file, id) {
+    const d = draftOf(file).stats, rows = recPlan(file, id), off = rows.every(x => recIs(d, x));
+    for (const x of rows) if (off) delete d[`${x[0]}:${x[1]}`]; else d[`${x[0]}:${x[1]}`] = recDraft(x, x[6]);
+    for (const [x, parts] of S.detail[file]?.recordFill?.law || []) {
+      const lost = parts.reduce((n, k) => n + (d[k] ? Number(d[k].value) - Number(d[k].newValue) : 0), 0), key = `${x[0]}:${x[1]}`;
+      if (lost > 0) d[key] = recDraft(x, Math.max(0, x[5] - lost)); else delete d[key];
+    }
+  }
+  function recordBar(file) {
+    if (!S.detail[file]?.recordFill) return '';
+    const d = draftOf(file).stats;
+    const btn = (id, name, main) => { const rows = recPlan(file, id), on = rows.length > 0 && rows.every(x => recIs(d, x));
+      return `<button type="button" class="btn small${main ? ' primary' : ''}${on ? ' is-on' : ''}" data-act="rec-fill" data-id="${id}" aria-pressed="${on}" ${rows.length ? '' : 'disabled'}>${on ? ic('check') : ''}<span>${esc(name)}</span></button>`; };
+    return `<section class="group rec-fill" aria-labelledby="rec-h"><div class="section-head"><h3 id="rec-h">Clean record</h3>${riskTag('experimental')}
+        <p>One press sets those numbers to zero for Lucia, Jason and both together. Press it again to take it back. Nothing is written until you save the edits.</p></div>
+      <div class="row">${btn('record', 'Exemplary record: all of it', true)}${btn('accuracy', 'Perfect accuracy')}${btn('clean', 'Everything to zero')}</div>
+      <div class="row">${REC_BTN.map(([id, name]) => btn(id, name)).join('')}</div>
+      <p class="note">Perfect accuracy sets the hits to the rounds fired, in total and for each weapon, the misses to zero and the headshots to at least the weapon kills. The game works accuracy out from hits and rounds, so the next miss lowers it again.</p></section>`;
   }
 
   // Max all: every stat below that has a limit goes up to it (the game’s own total where it has one). It never lowers a
@@ -21709,6 +21853,45 @@
     if (R.problem) return ['relationship_locked', 'relationship_disabled'].includes(R.problem) && !relMaxed(R, top) ? 'force' : null;
     return R.level != null && R.level > top ? 'force' : R.value < R.cap ? R.cap : null;
   }
+  // Four more quick actions for both of them: freeze needs, Professional profile, strongest vest, morning 07:00
+  function quickMore(w, d, id) {
+    const P = w.player, out = [];
+    if (id === 'seven') { const c = w.clock, t = d.time || c; return c && (t.hour !== 7 || t.minute !== 0 || t.days) ? [['time', {hour: 7, minute: 0}]] : []; }
+    for (const c of P?.characters || []) {
+      const own = d[c.key] || {}, V = c.vest || {};
+      if (id === 'freeze') { const f = w.levels?.characters?.find(x => x.key === c.key)?.freeze; if (f && !(d.levels?.[c.key]?.freeze != null ? d.levels[c.key].freeze === 1 : f.on)) out.push([c.key, {freeze: 1}]); }
+      else if (id === 'profile' && c.profile != null) {
+        const lv = own.profileForce ? 0 : own.profileLevel ?? c.profileLevel, ch = {};
+        if (Math.fround(own.profile ?? c.profile) !== Math.fround(P.profileMax)) ch.profile = P.profileMax;
+        if (lv) ch.profileLevel = 0;
+        if (Object.keys(ch).length) out.push([c.key, ch]);
+      } else if (id === 'vest' && ['can_add', 'worn', 'stored'].includes(V.state) && P.strongVests?.length) {
+        const top = Math.max(...P.strongVests), ch = {};
+        if (V.canWear) { if (!own.wearVest) ch.wearVest = true; } else if (V.state === 'can_add' && !own.vest) ch.vest = true;
+        if (own.strongVest !== top && !(V.max === top && V.armour === top && own.strongVest == null)) ch.strongVest = top;
+        if (Object.keys(ch).length) out.push([c.key, ch]);
+      }
+    }
+    return out;
+  }
+  function quickMoreRun(file, id) {
+    const w = S.world[file], d = draftOf(file).world;
+    quickRun(file, () => { for (const [who, ch] of quickMore(w, d, id)) {
+      if (who === 'time') { if (w.clock.hour === 7 && w.clock.minute === 0) delete d.time; else d.time = ch; continue; }
+      if (id === 'freeze') { d.levels = {...(d.levels || {}), [who]: {...(d.levels?.[who] || {}), ...ch}}; continue; }
+      const own = {...(d[who] || {}), ...ch};
+      if (id === 'profile') delete own.profileForce;
+      if (id === 'vest') { delete own.removeVest; if (own.wearVest) delete own.vest; }
+      d[who] = own;
+    } });
+  }
+  function quickMoreRow(s) {
+    const w = S.world[s.file], d = draftOf(s.file).world;
+    const btn = (id, icon, title, sub) => { const n = quickMore(w, d, id).length;
+      return `<button type="button" class="qk-btn qk-more" data-act="quick-more" data-id="${id}" ${n ? '' : 'disabled'}><span class="qk-faces" aria-hidden="true">${ic(icon)}</span><span class="qk-t">${title}</span><span class="qk-s">${n ? sub : 'Done or picked'}</span></button>`; };
+    return `<div class="qk-row">${btn('freeze', 'health', 'Turn all four on for both', 'No hunger, tiredness or fitness loss')}${btn('profile', 'user', 'Professional profile for both', `<span data-no-i18n>+${nf.format(w.player.profileMax)}</span>`)}
+      ${btn('vest', 'armour', 'Strongest vest on both', 'No damage at all')}${w.clock ? btn('seven', 'sun-moon', 'Morning of the same day', '<span data-no-i18n>07:00</span>') : ''}</div>`;
+  }
   function quickGroup(s) {
     const w = S.world[s.file], d = draftOf(s.file).world, P = w.player;
     if (!P) return '';
@@ -21727,6 +21910,7 @@
     return `<section class="group qk" aria-labelledby="qk-h"><div class="section-head"><h3 id="qk-h">Max everything</h3>${riskTag('experimental')}
         <p>One click for strength, cardio and focus, the health, stamina, melee and focus bars, the special meter, skills to 60, health and armour. Health and armour are shared by both.</p></div>
       <div class="qk-row">${have.length > 1 ? btn('both', 'Max both', have.reduce((n, k) => n + maxCount(maxPlan(w, d, k)), 0) + shared) : ''}${have.map(k => btn(k, k === 'jason' ? 'Max Jason' : 'Max Lucia', left(k))).join('')}${rel}</div>
+      ${quickMoreRow(s)}
       ${note}${any ? `<p class="qk-done"><span class="note">Picked. Save edits to apply it.</span> <button type="button" class="btn small quiet" data-act="quick-undo">${ic('undo')}Undo</button></p>` : ''}</section>`;
   }
 
@@ -24261,7 +24445,25 @@
       return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}.${Math.floor(d.getMilliseconds() / 100)}  ${('+' + took).padStart(7)}  ${l.m || ''}`;
     }).filter(Boolean);
   }
-  const logBlock = job => (job.log || []).length ? `<div class="log-box"><details class="log"><summary>${ic('chevron-down')}<span>Show details</span></summary><pre tabindex="0" data-no-i18n>${esc(vcStreamerRedact(logLines(job.log).join('\n')))}</pre></details><button type="button" class="btn small log-copy" data-act="log-copy">${ic('copy')}Copy details</button></div>` : '';
+  const logRow = text => {
+    const m = /^(\d{4}-\d\d-\d\d )(\S+)(\s+\+\S+\s\s)([^]*)$/.exec(text), msg = m ? m[4] : text;
+    const kind = /\b(error|failed|failure|refused|traceback|exception|timed out|couldn.t|can.t)\b/i.test(msg) ? 'bad' : /^stage: /.test(msg) ? 'step'
+      : /\b(answered|complete[d]?|uploaded|downloaded|ready|paired|saved)\b/i.test(msg) ? 'good' : /^\[\w+\]/.test(msg) ? 'wire' : '';
+    return `<span class="tl${kind ? ' is-' + kind : ''}">${m ? `<span class="tl-d">${m[1]}</span><span class="tl-t">${m[2]}</span><span class="tl-g">${m[3]}</span>` : ''}${esc(msg)}</span>`;
+  };
+  const termFoot = job => {
+    const p = job.progress, of = p && p.total ? Math.min(100, Math.round(100 * (p.files || 0) / p.total)) : null;
+    if (job.status === 'running') return `<div class="term-foot is-live"><span class="term-spin" aria-hidden="true">${'<i></i>'.repeat(6)}</span><span class="term-now">${esc(STAGE[job.stage] || 'Working…')}</span>${of == null ? ''
+      : `<span class="term-bar" aria-hidden="true"><i style="width: ${of}%"></i></span><span class="term-n" data-no-i18n>${p.files || 0}/${p.total}</span>`}</div>`;
+    const end = {done: ['is-good', 'check-circle', 'Done'], error: ['is-bad', 'danger', 'Failed'], failed: ['is-bad', 'danger', 'Failed']}[job.status];
+    return end ? `<div class="term-foot ${end[0]}">${ic(end[1])}<span class="term-now">${end[2]}</span></div>` : '';
+  };
+  const logBlock = job => (job.log || []).length ? `<div class="log-box"><details class="log"><summary>${ic('chevron-down')}<span>Show details</span></summary><div class="term"><div class="term-head" aria-hidden="true"><span class="term-dots"><i></i><i></i><i></i></span><span class="term-name" data-no-i18n>vice-custom — ${esc(job.kind || 'log')}</span></div><pre tabindex="0" data-no-i18n>${logLines(job.log).map(l => logRow(vcStreamerRedact(l))).join('\n')}</pre><button type="button" class="term-end" data-act="log-end">${ic('chevron-down')}<span>Newest line</span></button>${termFoot(job)}</div></details><button type="button" class="btn small log-copy" data-act="log-copy">${ic('copy')}Copy details</button></div>` : '';
+  const termEnd = pre => { if (pre) pre.scrollTop = pre.scrollHeight; };
+  const termUp = pre => pre.closest('.term')?.classList.toggle('is-up', pre.scrollTop + pre.clientHeight < pre.scrollHeight - 4);
+  document.addEventListener('click', e => { const d = e.target.closest?.('.log-box > details.log > summary')?.parentElement; if (d && !d.open) setTimeout(() => termEnd(d.querySelector('.term pre'))); }, true);
+  document.addEventListener('scroll', e => { if (e.target.nodeType === 1 && e.target.matches('.term pre')) termUp(e.target); }, {capture: true, passive: true});
+  document.addEventListener('animationstart', e => { if (e.target.matches?.('.term-spin i')) for (const x of e.target.getAnimations()) x.startTime = 0; }, true);
 
   // ------------------------------------------------------------ pending bar
   // ---- copying one save's edits to others (issue #27): the server matches each edit to the same thing in each save
@@ -24616,6 +24818,7 @@
       .concat(nwReview(d.npcWear, s.file))
       .concat(ecReview(d.eyeColour, s.file))
       .concat(fsReview(d.fursuit))
+      .concat(pbReview(d.ponchoBag, s.file))
       .concat(msReview(d.magazineStyles, s.file))
       .concat((d.fixInventory || []).map(k => { const R = S.items[s.file]?.invRepair?.characters?.find(x => x.key === k);
         return {label: k === 'lucia' ? 'Inventory fixed (Lucia)' : 'Inventory fixed (Jason)', value: '', newValue: R?.changes ? R.changes.rows + R.changes.items + (R.changes.orphans || 0) + (R.changes.reparented || 0) : 'yes'}; }))
@@ -24998,6 +25201,7 @@
       if (v === 'help' && b.dataset.help) { helpGo(b.dataset.help, b.dataset.entry); return; }   // a Help link: its answer, open
       window.scrollTo(0, 0); main.focus({preventScroll: true}); return;
     }
+    if (a === 'log-end') { termEnd(b.closest('.term')?.querySelector('pre')); return; }
     if (a === 'log-copy') {                     // a job's Show details: copy the whole log (PR #960 / #1025)
       const box = b.closest('.log-box') || b.closest('details.log'), pre = box?.querySelector('pre');
       if (!pre) return;
@@ -25470,6 +25674,12 @@
       S.mainKey = ''; renderMain(); renderPending(); renderCounts();
       return;
     }
+    if (a === 'rec-fill') {
+      recordPress(S.slot, b.dataset.id);
+      S.mainKey = ''; renderMain(); renderPending(); renderCounts();
+      $(`[data-act="rec-fill"][data-id="${b.dataset.id}"]`)?.focus({preventScroll: true});
+      return;
+    }
     if (a === 'stat-zero' || a === 'stat-zero-undo') {
       const d = draftOf(S.slot).stats;
       for (const {f, e} of zeroRows(S.slot, b.dataset.id)) {
@@ -25857,7 +26067,7 @@
       if (a === 'wd-who') { W.who = b.dataset.who; W.limit = WD_PAGE; W.q = ''; W.partKind = ''; wdRender(true); return; }
       if (a === 'wd-sub') {
         const sub = b.dataset.sub;
-        if (['clothing', 'weapons', 'outfits', 'editor', 'fursuit', 'barber', 'npcswap', 'tools'].includes(sub)) {
+        if (['clothing', 'weapons', 'outfits', 'editor', 'fursuit', 'ponchobag', 'barber', 'npcswap', 'tools'].includes(sub)) {
           W.sub = sub; W.limit = WD_PAGE;
           if (sub === 'npcswap') ensureNpcSwapData(s.file);
           wdRender(true); $(`#wd-tab-${sub}`)?.focus({preventScroll: true});
@@ -26689,7 +26899,21 @@
       S.mainKey = ''; renderMain(); renderPending(); renderCounts();
       return;
     }
+    if (a === 'pb-target') { const s = slotOf(S.slot); if (s && wdExp()) pbSet(s.file, {target: b.dataset.val}); return; }
+    if (a === 'pb-slot-toggle') {
+      const s = slotOf(S.slot); if (!s || !wdExp()) return;
+      const ui = pbUi(s.file), cur = new Set(ui.slots);
+      const val = b.dataset.val;
+      if (cur.has(val)) { if (cur.size > 1) cur.delete(val); } else cur.add(val);
+      pbSet(s.file, {slots: [...cur]}); return;
+    }
+    if (a === 'pb-slots-all') { const s = slotOf(S.slot); if (s && wdExp()) pbSet(s.file, {slots: (S.items[s.file]?.ponchoBag?.slots || []).map(x => x.slot)}); return; }
+    if (a === 'pb-slots-one') { const s = slotOf(S.slot), first = s && S.items[s.file]?.ponchoBag?.slots?.[0]?.slot; if (s && first && wdExp()) pbSet(s.file, {slots: [first]}); return; }
+    if (a === 'pb-poncho') { const s = slotOf(S.slot); if (s && wdExp()) pbSet(s.file, {poncho: b.dataset.val || null}); return; }
+    if (a === 'pb-bp') { const s = slotOf(S.slot); if (s && wdExp()) pbSet(s.file, {backpack: b.dataset.val || null}); return; }
+    if (a === 'pb-clear') { const s = slotOf(S.slot); if (s) { delete draftOf(s.file).ponchoBag; wdRender(true); renderPending(); renderCounts(); } return; }
     if (a === 'time-undo') { const s = slotOf(S.slot); if (s) delete draftOf(s.file).world.time; S.mainKey = ''; renderMain(); renderPending(); renderCounts(); return; }
+    if (a === 'quick-more') { quickMoreRun(S.slot, b.dataset.id); S.mainKey = ''; renderMain(); renderPending(); renderCounts(); return; }
     if (a === 'quick-undo') {                   // back to the picks there were before the quick actions
       const s = slotOf(S.slot), q = s && quickLast(s.file);
       if (q) { draftOf(s.file).world = JSON.parse(q.was); delete S.quickUndo[s.file]; }
@@ -27079,7 +27303,7 @@
     if (running()) { saveRefused('busy', STAGE[S.state.job.stage] || S.state.job.stage || ''); return false; }
     S.saveAsk = null;
     const d = draftList(draftOf(s.file));
-    const none = !d.money.length && !d.ammo.length && !d.stats.length && !Object.keys(d.world).length && !d.raw.length && !compCount(d.completion, s.file) && !gunCount(d.guns) && !d.items?.add?.length && !d.removeItems?.remove?.length && !d.removeClothing && !d.fixVariants && !d.giveTools && !d.fixInventory && !d.garage && !d.consumables && !d.missingAmmo && !d.outfits && !d.equip && !d.outfitEditor && !d.storyHair && !ttCount(d.tattoos) && !bbCount(d.barber) && !clCount(d.charLooks) && !ndCount(d.npcDress) && !nwCount(d.npcWear) && !ecCount(d.eyeColour) && !d.fursuit && !msCount(d.magazineStyles);
+    const none = !d.money.length && !d.ammo.length && !d.stats.length && !Object.keys(d.world).length && !d.raw.length && !compCount(d.completion, s.file) && !gunCount(d.guns) && !d.items?.add?.length && !d.removeItems?.remove?.length && !d.removeClothing && !d.fixVariants && !d.giveTools && !d.fixInventory && !d.garage && !d.consumables && !d.missingAmmo && !d.outfits && !d.equip && !d.outfitEditor && !d.storyHair && !ttCount(d.tattoos) && !bbCount(d.barber) && !clCount(d.charLooks) && !ndCount(d.npcDress) && !nwCount(d.npcWear) && !ecCount(d.eyeColour) && !d.fursuit && !d.ponchoBag && !msCount(d.magazineStyles);
     if (none && !s.modified) { saveRefused('no_change'); return false; }          // was a silent return
     if (none) {                                // this save's original only: the other saves keep their edits, saved or not
       S.saving = null; S.saveAsk = {file: s.file, kind: 'restore'}; renderPending(); return false;
@@ -27743,6 +27967,7 @@
     if (el.dataset.geSel !== undefined || el.dataset.geSlot !== undefined || el.dataset.geSirenBar !== undefined || el.dataset.geSirenLivery !== undefined
         || el.dataset.geSirenLights !== undefined || el.dataset.geSirenSound !== undefined) geSelect(el);
     if (el.dataset.geStance !== undefined) geStanceInput(el, true);
+    if (el.dataset.pbSlot !== undefined) { const s = slotOf(S.slot); if (s && wdExp()) pbSet(s.file, {slot: el.value}); return; }
     if (el.dataset.geFuel !== undefined) geFuelInput(el, true);
     if (el.dataset.gaTrb !== undefined) { gaTrunkBulkChange(el); return; }
     if (el.dataset.gaTrSize !== undefined || el.dataset.gaTrCqty !== undefined || el.dataset.gaTrCval !== undefined || el.dataset.gaTrSqty !== undefined || el.dataset.gaTrItemsel !== undefined || el.dataset.gaTrAddc !== undefined || el.dataset.gaTrAqty !== undefined || el.dataset.gaTrIqty !== undefined) gaTrunkChange(el);
@@ -28116,8 +28341,14 @@
     up.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
     up.addEventListener('click', backToTop);
     document.body.appendChild(up);
-    const seen = () => up.classList.toggle('is-shown', window.scrollY > 500);
+    const overControl = () => {
+      const r = up.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, w = r.width / 2 + 4, h = r.height / 2 + 4;
+      return [[0, 0], [-w, 0], [w, 0], [0, -h], [0, h], [-w, -h], [w, -h], [-w, h], [w, h]].some(([dx, dy]) =>
+        document.elementsFromPoint(x + dx, y + dy).some(e => main.contains(e) && e.closest('button, a, input, select, textarea, label, summary, [role="button"]')));
+    };
+    const seen = () => up.classList.toggle('is-shown', window.scrollY > 500 && !overControl());
     window.addEventListener('scroll', seen, {passive: true});
+    up.addEventListener('pointerenter', seen);
     let queued = false;
     new MutationObserver(() => {
       if (queued) return;

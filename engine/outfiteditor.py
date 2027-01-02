@@ -791,6 +791,61 @@ def check_pieces(b, edit):
     return out
 
 
+_CACHE_INJECT_KITS = frozenset({
+    'bb7ef593', '7fc9b400', 'b8574b4c',
+    '23a7d962', '3202c3e8', '3f06a5af', '5463bb35', '54e36b26', 'a31df94a',
+    '7bfefc6d', 'bb535be5',
+})
+
+
+def _inject_outfit_cache(t, writes, plan):
+    """Ensure any Poncho / Backpack / Bag Straps kit written to a Saved or Current outfit has its genuine
+    render-cache entry ($0xcabbe057) present in the character's look section so the console renders it."""
+    import charlooks as L
+    t2 = t
+    for who in WHO:
+        if who not in writes:
+            continue
+        wanted = []
+        for si in writes[who]:
+            for g, _ in plan[who][0][si][0]:
+                h = _hex(g)
+                if h in _CACHE_INJECT_KITS and h in L.ALL_CACHE and h not in wanted:
+                    wanted.append(h)
+        if not wanted:
+            continue
+        try:
+            st = L.worn_state(t2, who)
+        except Exception:
+            continue
+        if not st.get('cache') or not st['cache'][1]:
+            continue
+        (ca, cz), oldc = st['cache']
+        out = list(oldc)
+        ids = [L._kitid(e) for e in out]
+        changed = False
+        for h in wanted:
+            if h in ids:
+                continue
+            entry = L.ALL_CACHE[h]
+            hole = next((i for i in range(L.CACHE_A, min(len(out), L.CACHE_A + L.CACHE_B)) if out[i] == L.EMPTY_ENTRY), None)
+            if hole is None:
+                out.append(entry)
+            else:
+                out[hole] = entry
+            ids.append(h)
+            changed = True
+        if changed:
+            new_cache = b'[' + b','.join(out) + b']'
+            cand = t2[:ca] + new_cache + t2[cz:]
+            try:
+                json.loads(cand)
+            except ValueError as e:
+                raise fl.FeatureError('verify_failed') from e
+            t2 = cand
+    return t2
+
+
 def apply(b, edit):
     """-> (new bytes, log). See the module docstring. Clears and edits alike are 'set this slot to this record'."""
     plan = _norm(edit)
@@ -848,6 +903,7 @@ def apply(b, edit):
     for a, z, new in sorted((spans[who][si] + (rec,) for who, w in writes.items() for si, rec in w.items()), key=lambda x: -x[0]):
         t2 = t2[:a] + new + t2[z:]
     O._verify(t, t2, writes)
+    t2 = _inject_outfit_cache(t2, writes, plan)
     s.set_text(SEC, t2)
     out = s.build()
     old = {who: _recs(_entry(json.loads(t), who)) for who in writes}

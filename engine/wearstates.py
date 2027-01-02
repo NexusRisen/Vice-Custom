@@ -1717,5 +1717,9 @@ GAME = {
         0xff263eb5: ('model', (0x44e21c90,)),
         0xff5e50aa: ('model', (0x1465a09b,)),
         0xffbeee93: ('model', (0xcb0c56d7,)),
+        # Extracted from live console save (SARC0009): Poncho (Hood Down / Hood Up / Base), Saved Backpack, Bag Straps
+        0xbb7ef593: ('item', (0x9ed83011, 0xa03cdd16, 0x44e21c90)),
+        0x7fc9b400: ('item', (0x44e21c90,)),
+        0xb8574b4c: ('item', (0x44e21c90,)),
     },
 }

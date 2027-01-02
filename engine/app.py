@@ -82,7 +82,7 @@ elif os.name == 'nt':
     GT_DIR = Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
 else:
     GT_DIR = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'garlic-transfer'
-VERSION = '2.0.43'
+VERSION = '2.0.44'
 PORT = int(os.environ.get('SAVEGARAGE_PORT', '7283'))          # 7283 spells SAVE on a phone keypad
 # The UI listens on this computer only unless SAVEGARAGE_HOST says otherwise. SAVEGARAGE_ALLOW lists the client
 # networks that may use the UI and API (default: this computer). The Host and Origin checks below also accept
@@ -2128,6 +2128,12 @@ def slot_items(slot):
         except Exception as e:
             out['fursuit'] = None
             out['errors']['fursuit'] = repr(e)[:200]
+        try:                                    # Jason's Poncho & Backpacks selector (ponchobag.py)
+            import ponchobag
+            out['ponchoBag'] = ponchobag.read(b)
+        except Exception as e:
+            out['ponchoBag'] = None
+            out['errors']['ponchoBag'] = repr(e)[:200]
         return out
     return cached(('items', slot['file']), build)
 
@@ -2320,12 +2326,24 @@ def outfit_art_file(name):
     return data, ctype
 
 
+def slot_recordfill(slot):
+    """The quick buttons of the Stats tab that clean a record (recordfill.py); None when they can't be worked out."""
+    import recordfill
+
+    def build():
+        try:
+            return recordfill.plans(savedit.section(slot_bytes(slot), money.SEC_STAT))
+        except (money.SaveError, ValueError, KeyError, IndexError, TypeError):
+            return None
+    return cached(('recordfill', slot['file']), build)
+
+
 def slot_detail(slot):
     guns, err = slot_guns(slot)
     cons, cerr = slot_consumables(slot)
     mammo, merr = slot_missing_ammo(slot)
     errors = {k: v for k, v in (('guns', err), ('consumables', cerr), ('missingAmmo', merr)) if v}
-    return {'file': slot['file'], 'featured': slot_featured(slot), 'ammo': slot.get('ammo') or [], 'weapons': slot_weapons(slot),
+    return {'file': slot['file'], 'featured': slot_featured(slot), 'recordFill': slot_recordfill(slot), 'ammo': slot.get('ammo') or [], 'weapons': slot_weapons(slot),
             'guns': guns, 'consumables': cons, 'missingAmmo': mammo, 'errors': errors, 'applied': slot.get('applied'), 'modified': slot['modified']}
 
 
@@ -3041,6 +3059,10 @@ def patch_edits(body):
         if not isinstance(body['fursuit'], dict):
             raise ValueError('fursuit must be an object')
         edits['fursuit'] = body['fursuit']
+    if body.get('ponchoBag'):                   # Jason's Poncho & Backpacks selector (ponchobag.py, experimental)
+        if not isinstance(body['ponchoBag'], dict):
+            raise ValueError('ponchoBag must be an object')
+        edits['ponchoBag'] = body['ponchoBag']
     if body.get('garage'):                      # the Garage section's cars and properties (garage.py)
         if not isinstance(body['garage'], dict):
             raise ValueError('garage must be an object')

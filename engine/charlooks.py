@@ -640,9 +640,10 @@ def _recipe_check():
 _recipe_check()
 # their entries no built one has, for every look (a look's own entries of kits other looks wear stay its own: Niko's
 # head, eyes, hair and brows entries are Kodak's kit ids drawing Niko)
+import ponchobagdata as _PBG
 COMMUNITY_CACHE = {k: v.encode() for (who, _), d in _CM.items() for k, v in d['cache'].items()
                    if k not in GEN_CACHE and k not in C.OWN[who]}
-ALL_CACHE = {**GEN_CACHE, **SAVE_CACHE, **COMMUNITY_CACHE, **CW_CACHE}   # a working save's own bytes win over the built ones
+ALL_CACHE = {**GEN_CACHE, **SAVE_CACHE, **COMMUNITY_CACHE, **_PBG.ENTRIES, **CW_CACHE}   # a working save's own bytes win over the built ones
 
 
 def _unpack(s):

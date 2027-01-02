@@ -123,6 +123,14 @@ BAG_KINDS = {
                 'Another scuba air tank on a harness, a second model for Jason’s body that only passers-by wear', _TANK, True),
     'tank_l0': ('Air tank backpack', 'backpacktank_fr1_000', 'backpacktank_fr1_000_regular_ws00_full',
                 'The scuba air tank on its harness, the model of Lucia’s own (1f0413a1) in another colour', _TANK, True),
+    'poncho_j': ('Poncho', 'poncho_mr1_000', 'poncho_mr1_000_regular_ws00_full',
+                 'Hooded poncho extracted from a console save (supports Hood Down and Hood Up wear states)', ['poncho', 'hood', 'rain', 'cloak', 'cape', 'coat', 'jason'], True),
+    'pack_saved': ('Backpack (Saved Pack)', 'backpack_mr1_saved', 'backpack_mr1_saved_ws00_full',
+                   'Backpack kit extracted from a console save alongside the Poncho', _TANK + ['rucksack', 'pack', 'saved'], True),
+    'pack_extra': ('Backpack (Hidden Variant)', 'backpacktank_mr1_000', 'backpacktank_mr1_000_regular_ws00_full',
+                   'Additional backpack kit from the game’s backpack slot (0xa0d27180)', _TANK + ['rucksack', 'pack'], True),
+    'bagstrap_extra': ('Bag Straps', 'bagstraps_mr1_000', 'bagstraps_mr1_000_ws00_full',
+                       'Bag straps kit from the game’s bagstraps slot (0x36f78b53)', ['bag', 'bag straps', 'straps', 'backpack', 'harness', 'pack'], True),
 }
 
 
@@ -496,6 +504,18 @@ PIECES = [
     _bag('4dae84cd', 'jason', 'tank_j0', 'black', worn=['Chart Friend']),
     _bag('846ee34e', 'jason', 'tank_j0', 'green'),
     _bag('0d04898d', 'jason', 'tank_j1', None, internal='garment_backpacktank_mr1_001_002_001'),
+    # Poncho, Saved Backpack & newly uncovered Backpacks / Bag Straps (from SARC0009 + game cache)
+    _bag('bb7ef593', 'jason', 'poncho_j', 'hooded'),
+    _bag('7fc9b400', 'jason', 'pack_saved', None),
+    _bag('b8574b4c', 'jason', 'bagstrap_extra', 'saved pack'),
+    _bag('23a7d962', 'jason', 'pack_extra', 'variant 1'),
+    _bag('3202c3e8', 'jason', 'pack_extra', 'variant 2'),
+    _bag('3f06a5af', 'jason', 'pack_extra', 'variant 3'),
+    _bag('5463bb35', 'jason', 'pack_extra', 'variant 4'),
+    _bag('54e36b26', 'jason', 'pack_extra', 'variant 5'),
+    _bag('a31df94a', 'jason', 'pack_extra', 'variant 6'),
+    _bag('7bfefc6d', 'jason', 'bagstrap_extra', 'variant 1'),
+    _bag('bb535be5', 'jason', 'bagstrap_extra', 'variant 2'),
     # ---------------------------------------------------------------- bags: Lucia (fr1)
     _bag('f50ee0e8', 'lucia', 'waist_l1', 'white'),
     _bag('1b069848', 'lucia', 'waist_l1', 'black'),
