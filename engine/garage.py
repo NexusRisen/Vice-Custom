@@ -1015,6 +1015,15 @@ TRUNK_PRESETS = (
     _trunk_preset('weed_99', 'Weed', '8c703474', 'befb879f'),
     _trunk_preset('lean_99', 'Lean', '8c703474', '2344ad8c'),
 )
+# Six-packs of beer, each a trunk slot of its own (experimental, qty 1)
+import gamelabels as _gamelabels
+TRUNK_BEERS = tuple(
+    {'id': '%08x' % h, 'label': _gamelabels.QUALIFIER_LABELS[h], 'seen': seen}
+    for h, seen in (
+        (0xaef4a2d2, True), (0x0c6e5db4, True), (0x5377ebc6, True),
+        (0x1b91fbfb, False), (0xa97b9828, False),
+    )
+)
 _TRUNK_BAG_BY_ID = {b['id']: b for b in TRUNK_BAGS}
 TRUNK_BAG_ITEMS = frozenset(int(b['id'], 16) for b in TRUNK_BAGS)   # the slot items a trunk takes without experimental
 _TRUNK_COMM_BY_ID = {c['id']: c for c in TRUNK_COMMODITIES}
@@ -1025,6 +1034,7 @@ TRUNK_CATALOG = {
     'commodities': list(TRUNK_COMMODITIES),
     'buyers': list(TRUNK_BUYERS),
     'presets': list(TRUNK_PRESETS),
+    'beers': list(TRUNK_BEERS),
 }
 _TRUNK_ITEMS_CACHE = None
 _TRUNK_ITEM_LABELS = None
@@ -1045,6 +1055,8 @@ def _trunk_items():
     for key, h, max_q in _cons.ALL_CONSUMABLES:
         lbl = _cons.LABEL.get(h, key.replace('_', ' ').title())
         out.append({'id': '%08x' % (h & 0xffffffff), 'label': lbl, 'group': 'Consumables', 'maxQty': max_q, 'experimental': True})
+    for br in TRUNK_BEERS:
+        out.append({'id': br['id'], 'label': br['label'] + (' (seen in trunks)' if br['seen'] else ''), 'group': 'Six-Packs of Beer', 'maxQty': 1, 'experimental': True})
     weps = {}
     for x in _items.ITEMS.values():
         if x.get('k') == 'weapon':

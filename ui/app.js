@@ -1818,6 +1818,7 @@
   }, true);
   const placeFree = () => { PLACE.at = null; BOARD.held = false; };
   for (const t of ['wheel', 'touchmove']) document.addEventListener(t, placeFree, {capture: true, passive: true});
+  document.addEventListener('pointerdown', e => { if (e.target === document.documentElement && e.clientX >= document.documentElement.clientWidth) placeFree(); }, true);
   document.addEventListener('keydown', e => { if (['PageUp', 'PageDown', 'Home', 'End'].includes(e.key) || (['ArrowUp', 'ArrowDown', ' '].includes(e.key) && e.target === document.body)) placeFree(); }, true);
   const intoView = Element.prototype.scrollIntoView;
   Element.prototype.scrollIntoView = function (...a) { PLACE.at = null; return intoView.apply(this, a); };
@@ -2076,25 +2077,22 @@
           <div class="row fp-acts"><button type="button" class="btn small primary" data-act="recent-open">${ic('save')}Open Recent Saves</button>
             <button type="button" class="btn small quiet" data-act="recent-folder">Open Downloads folder</button></div></div>
         <div class="local-recent" data-local-recent><p class="loading" role="status">Reading the saves on this computer…</p></div>
-        <div class="file-pick local-origin-pick" data-local-origin-box data-no-i18n>${localOriginPickerHTML()}</div>
         <div class="file-pick"><span class="porthole" aria-hidden="true">${ic('pc')}</span>
           <div class="fp-text"><strong>Open a save file</strong>
-            <p class="note">A decrypted PS5 save, such as memory.dat or SARC0001, or a save from an Xbox, VIctory, Whiplash or VODKA: a file, a folder or a zip, of up to ${nf.format(Math.round(platMax() / 1048576))} MB.</p></div>
+            <p class="note">A decrypted PS5 save, such as memory.dat or SARC0001, or a zip of it, of up to ${nf.format(Math.round(platMax() / 1048576))} MB.</p></div>
           <div class="row fp-acts"><label class="btn small file-btn">${ic('upload')}<span>Choose a file</span><input type="file" data-local-open ${busy}></label>
             <label class="btn small file-btn">${ic('upload')}<span>Choose a folder</span><input type="file" webkitdirectory data-local-folder ${busy}></label></div>
           <p class="vh" role="status" data-plat-live></p></div>
         <div class="fp-found" data-found>${foundBox()}</div>
         ${encPick(busy)}
         <div data-pick-msg>${pickNote()}</div>
-        ${platGuides()}
       </section>`;
   }
   // the picker, folded away under the step's own action (Connect and Download): one main action on the screen, the other
   // ways to open a save one click away, open again next time when it was left open
   const localFold = () => onThisComputer() ? `<details class="other-save" data-keep="localPick" ${S.keep.localPick ? 'open' : ''}><summary>${ic('chevron-down')}Open a save on this computer</summary>${openLocal(false)}</details>` : '';
-  // the picker, also as a plain button beside the step's main action (1.53.0): under 1.52.0's fold alone, players didn't
-  // find where to open a VIctory, Xbox or Whiplash save any more. It opens the fold and brings it into view.
-  const localButton = () => onThisComputer() ? `<button type="button" class="btn" data-act="open-local-pick" aria-describedby="olp-d">${ic('pc')}Open a save on this computer</button><span class="note olp-d" id="olp-d">A VIctory, Whiplash, VODKA or Xbox save, a decrypted file, or an earlier download.</span>` : '';
+  // the picker, also as a plain button beside the step's main action (1.53.0): opens the fold and brings it into view.
+  const localButton = () => onThisComputer() ? `<button type="button" class="btn" data-act="open-local-pick" aria-describedby="olp-d">${ic('pc')}Open a save on this computer</button><span class="note olp-d" id="olp-d">A decrypted PS5 save file, or an earlier PS5 download.</span>` : '';
   // an edited file waiting for a download of its PS5 to go back in (Send to PS5, with no download open)
   const returnNote = () => `<div class="callout info return-note"><span><span>${slotLabel(returnFile.name)}</span>: <span>${S.state?.console ? 'Your save is ready to send to your PS5. Download from it below, or open an earlier download, then choose the save your file replaces.' : 'Your save is ready to send to your PS5. Find your PS5 below: a recent download from it that wasn’t sent back opens by itself.'}</span></span>
       <button class="link" type="button" data-act="return-cancel">Cancel</button></div>${journey('pick', otherPlatform(returnFrom) ? returnFrom : 'ps5', true)}`;
@@ -2626,12 +2624,23 @@
       <details class="plat-more" data-keep="keys" ${S.keep.keys ? 'open' : ''}><summary><span class="pm-text"><span>The key file for Xbox, VIctory and Whiplash saves</span><span data-keys-pill>${keysPill()}</span></span></summary>
         <div class="plat-more-body" data-keys>${keysBody()}</div></details></div>`;
 
+  const PC_PLATFORMS = ['vodka', 'victory', 'whiplash'];
+  const pcKeyGuide = () => `<div class="plat-guides">
+      <details class="plat-more" data-keep="keys" ${S.keep.keys ? 'open' : ''}><summary><span class="pm-text"><span>The key file for VODKA, VIctory and Whiplash saves</span><span data-keys-pill>${keysPill()}</span></span></summary>
+        <div class="plat-more-body" data-keys>${keysBody()}</div></details></div>`;
+
   // where an edited save goes (where: local, the file open on its own; download, a save of the PS5 download): the
   // platform, then how, its slot and its one action, with the steps on the other side
   function platState(where) {
     const st = S.state, sel = where === 'local' ? st.selectionId : S.slot + '|' + S.sig;
+    const pcMode = pcUI();
+    const defaultLocalDest = pcMode ? (PC_PLATFORMS.includes(st.platform?.source) ? st.platform.source : 'vodka') : 'ps5';
     let P = S.plat[where];
-    if (!P || P.sel !== sel) P = S.plat[where] = {sel, dest: where === 'local' ? st.platform?.source || 'ps5' : null, how: null, bases: {}, slot: null, busy: null, error: null, result: null};
+    if (!P || P.sel !== sel) P = S.plat[where] = {sel, dest: where === 'local' ? defaultLocalDest : null, how: null, bases: {}, slot: null, busy: null, error: null, result: null};
+    if (where === 'local') {
+      if (pcMode && !PC_PLATFORMS.includes(P.dest)) P.dest = defaultLocalDest;
+      else if (!pcMode && P.dest !== 'ps5') P.dest = 'ps5';
+    }
     // a saved edit since the last export: its download is out of date, so it goes (the destination picked stays).
     // The save's applied edits change with every save, a file on this computer's too; the slot list's signature doesn't.
     const mark = S.sig + '|' + JSON.stringify(slotOf(S.slot)?.applied || null);
@@ -2862,19 +2871,20 @@
   // (with saves from other platforms: where it is from, then where it goes, PS5 first, each with its steps)
   const localPanel = s => {
     if (S.state.saveMgr) return managerPanel(s);
-    const p = S.state.platform, src = p?.source || 'ps5', at = p && p.kind !== 'download' && p.kind !== 'jsav';
+    const p = S.state.platform, pcMode = pcUI(), src = pcMode ? (PC_PLATFORMS.includes(p?.source) ? p.source : 'vodka') : 'ps5', at = p && p.kind !== 'download' && p.kind !== 'jsav';
     // 1.52.0 (the owner: "not overwhelming"): on a phone the box took a whole screen before every section, so there it
     // is one line that opens on tap; on a computer it starts open. Opened or closed by hand, it stays that way
     const open = !!S.keep.localFile;
+    const destChoices = pcMode ? PC_PLATFORMS : ['ps5'];
     return `<section class="panel local-file" aria-labelledby="lf-h"><details class="lf-fold" data-keep="localFile" ${open ? 'open' : ''}>
-      <summary class="lf-head"><h2 class="h3" id="lf-h">A save file on this computer</h2>${platTag(src)}${otherPlatform(src) ? riskTag('platform') : ''}<span class="lf-hint">Send, export or close</span>${ic('chevron-down')}</summary>
+      <summary class="lf-head"><h2 class="h3" id="lf-h">${pcMode ? 'PC save file' : 'A save file on this computer'}</h2>${platTag(src)}<span class="lf-hint">Send, export or close</span>${ic('chevron-down')}</summary>
       <div class="lf-body">
       ${at ? `<p class="detail lf-from"><span>${kindText(p.kind, src)}</span>${p.fileName ? ` <span class="fn" data-no-i18n>${esc(p.fileName)}</span>` : ''}</p>` : ''}
-      <div data-origin-send data-no-i18n>${localOriginSendHTML(s)}</div>
-      <p class="detail">${otherPlatform(src) ? 'You’re editing a copy on this computer. Save your edits, then choose where you’ll play it.' : 'You’re editing a decrypted copy, without the PS5.'}</p>
-      ${S.state.encrypted ? `${encPanel(s)}<details class="other-save" data-keep="encOther" ${S.keep.encOther ? 'open' : ''}><summary>${ic('chevron-down')}Other ways to use this save</summary>` : ''}
-      <fieldset class="plat-dest"><legend>Where you’ll play it</legend><div class="plat-picks">${['ps5', ...XBOX_FORMAT].map(d => destPick('local', d, platState('local').dest)).join('')}</div></fieldset>
-      <div class="plat-out" data-plat-out="local">${destBody('local')}</div>${S.state.encrypted ? '</details>' : ''}
+      ${pcMode ? `<div data-origin-send data-no-i18n>${localOriginSendHTML(s)}</div>` : ''}
+      <p class="detail">${pcMode ? 'You’re editing a PC save on this computer. Save your edits, then send them back to your game folder or download a copy.' : 'You’re editing a decrypted PS5 save copy on this computer.'}</p>
+      ${!pcMode && S.state.encrypted ? `${encPanel(s)}<details class="other-save" data-keep="encOther" ${S.keep.encOther ? 'open' : ''}><summary>${ic('chevron-down')}Other ways to use this save</summary>` : ''}
+      ${destChoices.length > 1 ? `<fieldset class="plat-dest"><legend>Where you’ll play it</legend><div class="plat-picks">${destChoices.map(d => destPick('local', d, platState('local').dest)).join('')}</div></fieldset>` : ''}
+      <div class="plat-out" data-plat-out="local">${destBody('local')}</div>${!pcMode && S.state.encrypted ? '</details>' : ''}
       <div class="row"><button class="btn quiet" data-act="local-close">Close the file</button></div>
       <div data-pick-msg>${pickNote()}</div></div></details></section>`;
   };
@@ -3044,15 +3054,14 @@
             <p class="note">Every copy you save from the editor is archived with date &amp; time in Recent Saves and your Downloads/Vice Custom Saves folder so you can reopen and keep editing anytime.</p></div>
           <div class="row fp-acts"><button type="button" class="btn small" data-act="recent-open">${ic('save')}Open Recent Saves</button>
             <button type="button" class="btn small quiet" data-act="recent-folder">Open Downloads folder</button></div></div>
-        <div class="local-recent" data-local-recent><p class="loading" role="status">Reading the saves on this computer…</p></div>
-        ${platGuides()}
+        ${pcKeyGuide()}
       </section>`;
   }
 
   function viewConnect() {
     if (window.SGPlatformChoice.needsChoice()) return window.SGPlatformChoice.platformChoiceHTML();
     if (pcUI()) return viewPCConnect();
-    return (window.SGPlatformChoice.isSupported() ? '<div class="sgpm-return-row"><button class="btn small quiet" type="button" data-vc-plat="xbox" data-no-i18n>Switch to Xbox Series X|S</button><button class="btn small quiet" type="button" data-vc-plat="pc" data-no-i18n>Switch to PC (VODKA / VIctory)</button><button class="btn small quiet sgpm-return" type="button" data-sgpm-choice="reset">Choose your platform</button></div>' : '') + viewPSConnect();
+    return (window.SGPlatformChoice.isSupported() ? '<div class="sgpm-return-row"><button class="btn small quiet" type="button" data-vc-plat="xbox" data-no-i18n>Switch to Xbox Series X|S</button><button class="btn small quiet sgpm-return" type="button" data-sgpm-choice="reset">Choose your platform</button></div>' : '') + viewPSConnect();
   }
 
   // PR #1041: Optional LAN Garlic SaveMgr bridge (kept separate from Data Transfer & ViceSaves)
@@ -3869,7 +3878,7 @@
           <div class="sh-meta">${slotTag(s)}${fileChip(s)}<span class="vc-dest-pill ${xboxUI() ? 'vc-dest-pill--xbox' : pcUI() ? 'vc-dest-pill--pc' : 'vc-dest-pill--ps5'}" data-no-i18n>${ic(pcUI() ? 'pc' : 'console')}${xboxUI() ? 'Xbox Series X|S Cloud' : pcUI() ? (PLAT[st.platform?.source] ? PLAT[st.platform.source] + ' (PC)' : 'PC Local Save') : st.localEdit ? 'Local Save · PS5 / Xbox' : 'PS5 Data Transfer'}</span>${saved(s.savedAt, newest)}${s.modified && !st.localEdit ? '<span class="m">Edited</span>' : ''}</div>
           ${home ? `<div class="vc-hero-acts" data-no-i18n>
             <button type="button" class="btn small vc-btn-save-copy" data-act="vc-save-copy" ${running() ? 'disabled' : ''} title="Save a dated backup copy to Recent Saves & Downloads">${ic('save')}Save to Recent</button>
-            <button type="button" class="btn small vc-btn-transfer" data-act="vc-transfer-open" ${running() ? 'disabled' : ''} title="Re-region or transfer any GTA VI save into this slot (keeps this account ID, region &amp; keystone)">⇄ Transfer / Re-Region</button>
+            ${pcUI() ? '' : `<button type="button" class="btn small vc-btn-transfer" data-act="vc-transfer-open" ${running() ? 'disabled' : ''} title="Re-region or transfer any GTA VI save into this slot (keeps this account ID, region &amp; keystone)">⇄ Transfer / Re-Region</button>`}
             <button type="button" class="btn small" data-act="vc-save-download" ${running() ? 'disabled' : ''} title="Apply edits and download a copy of this save file">${ic('download')}Save &amp; Download</button>
             <button type="button" class="btn small quiet" data-act="recent-open" title="Browse your recently saved files">${ic('time')}Recent Saves</button>
           </div>` : ''}
@@ -3884,7 +3893,7 @@
     const autoNote = isAuto(s) && (!st.localEdit || xboxUI()) && home ? `<div class="callout autosave-head" role="note"><strong>This is the Autosave.</strong>
         <span>The game writes over the Autosave as soon as it saves again, so edits to it are easy to lose.</span>
         <span>For edits that stick, save to a manual slot in the game, download again and edit that save.</span></div>` : '';
-    const otherWays = !st.localEdit && onThisComputer() ? `<details class="other-save" data-keep="otherSave" ${S.keep.otherSave ? 'open' : ''}><summary>${ic('chevron-down')}Open another save</summary>${openLocal()}</details>${downloadOut()}` : '';
+    const otherWays = !st.localEdit && !pcUI() && onThisComputer() ? `<details class="other-save" data-keep="otherSave" ${S.keep.otherSave ? 'open' : ''}><summary>${ic('chevron-down')}Open another save</summary>${openLocal()}</details>` : '';
     const multi = (st.slots || []).length > 1;     // a file opened on its own is the only save: no row to choose from
     const row = `<div class="saves" role="group" aria-label="Choose a save">${sortedSlots(st).map(x => `
         <button class="save" data-act="slot" data-file="${esc(x.file)}" aria-pressed="${x.file === s.file}">
@@ -13252,6 +13261,7 @@
       ['Stash Bags', 'Stash Bags (Safe, qty 1)'],
       ['Commodities', 'Loose Commodities (Experimental)'],
       ['Consumables', 'Consumables (Experimental)'],
+      ['Six-Packs of Beer', 'Six-Packs of Beer (Experimental, qty 1)'],
       ['Weapons', 'Weapons (Experimental, qty 1)'],
     ];
     const itemOptsFor = key => {
@@ -26555,13 +26565,14 @@
       }
       if (a === 'ga-replace') {                 // choose a model for this car's spot; switches straight to Add a car
         const spot = b.dataset.spot, on = S.ga.replaceFor?.file === s.file && S.ga.replaceFor.spot === spot;
-        if (on) S.ga.replaceFor = null;
-        else { const car = gaCarAt(s.file, spot); S.ga.replaceFor = {file: s.file, spot, ident: b.dataset.ident || spot, label: car.label};
+        // pressed again ("Choosing…") it goes back to the cars with the same choice: only Cancel gives it up.
+        if (!on) { const car = gaCarAt(s.file, spot); S.ga.replaceFor = {file: s.file, spot, ident: b.dataset.ident || spot, label: car.label};
           delete g.remove[spot]; delete S.ga.open[`${s.file}:${spot}`];
           if (car.v?.key) { delete g.plates[car.v.key]; delete g.upgrades[car.v.key]; }
-          S.ga.sub = 'add'; }
+        }
+        S.ga.sub = 'add';
         gaRender();
-        if (!on) { $('#ga-replace-bar')?.scrollIntoView({block: 'center', behavior: motionOK() ? 'smooth' : 'auto'}); $('#ga-q')?.focus({preventScroll: true}); }
+        $('#ga-replace-bar')?.scrollIntoView({block: 'center', behavior: motionOK() ? 'smooth' : 'auto'}); $('#ga-q')?.focus({preventScroll: true});
         return;
       }
       if (a === 'ga-repl-cancel') {
@@ -26593,7 +26604,7 @@
       if (a === 'ga-here') {                    // the next car goes to this spot; switches straight to Add a car
         const spot = b.dataset.spot, on = S.ga.target?.file === s.file && S.ga.target.spot === spot;
         S.ga.target = on ? null : {file: s.file, spot};
-        if (!on) S.ga.sub = 'add';
+        if (!on) { S.ga.sub = 'add'; S.ga.replaceFor = null; }       // a Replace left open would take the car to its own spot
         gaRender();
         if (!on) { $('#ga-target')?.scrollIntoView({block: 'center', behavior: motionOK() ? 'smooth' : 'auto'}); $('#ga-q')?.focus({preventScroll: true}); }
         return;
@@ -27126,7 +27137,7 @@
     if (e.key === 'Escape' && !$('#passed').hidden) { $('#passed').hidden = true; return; }   // "Edits saved" closes on Escape too
     if (e.key === 'Escape' && e.target.type === 'search' && !e.target.value) { e.target.blur(); return; }
     if ((e.key === 'k' || e.key === 'K') && (e.ctrlKey || e.metaKey) && !e.altKey && !$('dialog[open]')) { e.preventDefault(); findOpen(); return; }   // Find a feature
-    if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !$('dialog[open]')) {
+    if (e.key === '/' && !e.defaultPrevented && !e.ctrlKey && !e.metaKey && !e.altKey && !$('dialog[open]')) {
       const tag = e.target.tagName;
       if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT' && !e.target.isContentEditable) {
         const box = $('input[type="search"]', main);

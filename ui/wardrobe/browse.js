@@ -313,6 +313,7 @@ export function create(ctx = {}) {
 
   // ---- state --------------------------------------------------------------------------------------------------------
   function setB(patch) {
+    if (patch.q === '') clearTimeout(qTimer);   // a pending keystroke must not restore a cleared search
     const next = {...B(), ...patch};
     if (store) store.set({browse: next});
     else { localB = next; apply(); }
@@ -986,18 +987,25 @@ export function create(ctx = {}) {
     if (redrawing) return;
     if (previewId && !(e.relatedTarget && space.contains(e.relatedTarget)) && !press) endPreview();
   }
+  function searchNow(q) {
+    typed = true; focusIdx = 0; scroller.scrollTop = 0;
+    setB({q});
+  }
   function onInput(e) {
     if (!e.target.matches('[data-wdx-q]') || composing) return;
     clearTimeout(qTimer);
     const v = e.target.value;
     box.querySelector('[data-wdx-qclear]').hidden = !v;
-    qTimer = setTimeout(() => { typed = true; focusIdx = 0; scroller.scrollTop = 0; setB({q: v}); }, 110);
+    qTimer = setTimeout(() => searchNow(v), 110);
   }
   function onSearchKey(e) {
-    if (!e.target.matches('[data-wdx-q]')) return;
-    if (e.key === 'ArrowDown' && res.ids.length) { e.preventDefault(); focusTile(0); }
-    else if (e.key === 'Enter' && res.ids.length) { e.preventDefault(); clearTimeout(qTimer); setB({q: e.target.value}); focusTile(0); }
-    else if (e.key === 'Escape' && e.target.value) { e.preventDefault(); e.target.value = ''; setB({q: ''}); }
+    if (!e.target.matches('[data-wdx-q]') || composing || e.isComposing) return;
+    if (e.key === 'ArrowDown' || e.key === 'Enter') {
+      // The old results can still be on screen, including an empty list.
+      clearTimeout(qTimer);
+      if (e.target.value !== B().q) searchNow(e.target.value);
+      if (res.ids.length) { e.preventDefault(); focusTile(0); }
+    } else if (e.key === 'Escape' && e.target.value) { e.preventDefault(); e.target.value = ''; setB({q: ''}); }
   }
   function onChange(e) {
     if (e.target.matches('[data-wdx-sort]')) { focusIdx = 0; scroller.scrollTop = 0; setB({sort: e.target.value}); }
